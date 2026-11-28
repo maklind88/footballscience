@@ -392,3 +392,7 @@ body.is-dark-mode #sessionPlannerWorkspace .session-post-notes-field textarea {
   max-width: 55%;
   margin-left: auto;
 }
+
+.session-player-board-stage.has-warnings {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}

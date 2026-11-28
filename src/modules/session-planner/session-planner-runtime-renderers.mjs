@@ -223,6 +223,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     normalizeAutoMode: normalizeSessionPlannerPlayerBoardAutoMode,
     getPlayerBoardTextColor: getSessionPlannerPlayerBoardTextColor,
     getPlayerBoardSummary: deps.getSessionPlannerPlayerBoardSummary,
+    getPlayerRoleProfile: getSessionPlannerPlayerBoardPlayerRoleProfile,
     getInitialLabelMap: getSessionPlannerPlayerBoardInitialLabelMap,
     getReadablePlayerBoardPositions: deps.getSessionPlannerReadablePlayerBoardPositions,
     getReadableSpacing: deps.getSessionPlannerPlayerBoardReadableSpacing,

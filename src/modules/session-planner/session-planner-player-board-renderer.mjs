@@ -59,6 +59,7 @@ export function createSessionPlannerPlayerBoardRenderer(options = {}) {
   const normalizeAutoMode = typeof options.normalizeAutoMode === "function" ? options.normalizeAutoMode : (value) => String(value || "balanced");
   const getPlayerBoardTextColor = typeof options.getPlayerBoardTextColor === "function" ? options.getPlayerBoardTextColor : () => "#1d1d1f";
   const getPlayerBoardSummary = typeof options.getPlayerBoardSummary === "function" ? options.getPlayerBoardSummary : () => ({ boardPlayers: [], rule: { label: "Availability", valueLabel: "available" }, temporaryBoardCount: 0, belowLimitCount: 0, hiddenZeroCount: 0, unconfirmedCount: 0 });
+  const getPlayerRoleProfile = typeof options.getPlayerRoleProfile === "function" ? options.getPlayerRoleProfile : () => ({});
   const getInitialLabelMap = typeof options.getInitialLabelMap === "function" ? options.getInitialLabelMap : () => new Map();
   const getReadablePlayerBoardPositions = typeof options.getReadablePlayerBoardPositions === "function" ? options.getReadablePlayerBoardPositions : () => new Map();
   const getReadableSpacing = typeof options.getReadableSpacing === "function" ? options.getReadableSpacing : () => ({});
@@ -285,7 +286,7 @@ return `
         .map(
           (row) => `
 <div class="session-player-board-warning-row is-${escapeHtml(row.key)}">
-<strong>${row.count}</strong>
+<strong>${row.count}${row.key === "out" ? (row.count === 1 ? " Player out" : " Players out") : ""}</strong>
 <span>${escapeHtml(row.label)}</span>
 <small>${escapeHtml(row.detail)}</small>
 </div>
@@ -564,8 +565,17 @@ return `
     </div>
   `;
 }
+function renderPlayerBoardAvailableCount(boardPlayers, block) {
+  const players = boardPlayers.filter((item) =>
+    !item.player?.playerBoardCustom || getPlayerBoardCustomPerson(block, item.player.id)?.kind !== "staff"
+  );
+  const goalkeepers = players.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
+  const outfield = players.length - goalkeepers;
+  return `<span class="session-player-board-available-count" aria-label="${outfield} outfield players + ${goalkeepers} goalkeepers available" title="Outfield players + goalkeepers">${outfield} + ${goalkeepers}</span>`;
+}
+
 function renderSessionPlannerPlayerBoard(block, { awardAction = "" } = {}) {
-const { boardPlayers, rule, temporaryBoardCount, belowLimitCount, hiddenZeroCount, unconfirmedCount } = getPlayerBoardSummary(block);
+const { boardPlayers, rule } = getPlayerBoardSummary(block);
 const labelMap = getInitialLabelMap(boardPlayers);
 const previewDensityClass =
 boardPlayers.length > 28 ? " is-ultra-dense" : boardPlayers.length > 18 ? " is-dense" : "";
@@ -587,10 +597,9 @@ return `
         <span>${escapeHtml(rule.label)}</span>
         <strong>${escapeHtml(rule.valueLabel)}</strong>
         <small>
-          ${boardPlayers.length} available${temporaryBoardCount ? ` · ${temporaryBoardCount} temporary` : ""}${belowLimitCount ? ` · ${belowLimitCount} below` : ""}${hiddenZeroCount ? ` · ${hiddenZeroCount} out` : ""}${unconfirmedCount ? ` · ${unconfirmedCount} not set` : ""}
+          ${renderPlayerBoardAvailableCount(boardPlayers, block)}
         </small>
       </div>
-      ${renderSessionPlannerPlayerBoardWarnings(block, { compact: true })}
       <button type="button" class="session-player-board-launch" data-session-open-player-board aria-label="Open Player Board">
         <span class="session-player-board-preview${previewDensityClass}" aria-hidden="true">
           ${renderSessionPlannerPlayerBoardLines()}
@@ -617,6 +626,7 @@ style="left: ${position.x}%; top: ${position.y}%; ${colorStyle}"
           }
         </span>
       </button>
+      ${renderSessionPlannerPlayerBoardWarnings(block, { compact: true })}
     </section>
   `;
 }
@@ -672,7 +682,7 @@ function renderSessionPlannerPlayerBoardOverlay(block, { awardAction = "" } = {}
 if (!getState().playerBoardOpen || !block) {
 return "";
 }
-const { boardPlayers, rule, belowLimitCount, hiddenZeroCount, unconfirmedCount } = getPlayerBoardSummary(block);
+const { boardPlayers, rule } = getPlayerBoardSummary(block);
 const warnings = getPlayerBoardWarnings(block, getState().selectedDate);
 const selectedItem = syncSelection(block);
 const labelMap = getInitialLabelMap(boardPlayers);
@@ -685,7 +695,7 @@ return `
             <span>Player Board</span>
             <h2>${escapeHtml(block.title || block.label || "Exercise players")}</h2>
             <small class="session-player-board-modal-count">
-              ${escapeHtml(rule.label)} · ${escapeHtml(rule.valueLabel)} · ${boardPlayers.length} available${belowLimitCount ? ` · ${belowLimitCount} below` : ""}${hiddenZeroCount ? ` · ${hiddenZeroCount} out` : ""}${unconfirmedCount ? ` · ${unconfirmedCount} not set` : ""}
+              ${escapeHtml(rule.label)} · ${escapeHtml(rule.valueLabel)} · ${renderPlayerBoardAvailableCount(boardPlayers, block)}
             </small>
           </div>
           <div class="session-player-board-modal-actions">
@@ -701,7 +711,6 @@ return `
 	            <div class="session-player-board-boardbar${warnings.hasWarnings ? " has-warnings" : ""}">
 	              <div class="session-player-board-boardbar-warning session-player-board-boardbar-left">
 	                ${renderSessionPlannerPlayerBoardAlignButton()}
-	                ${warnings.hasWarnings ? renderSessionPlannerPlayerBoardWarnings(block) : ""}
 	              </div>
 	              <div class="session-player-board-boardbar-actions">
 	                ${renderSessionPlannerPlayerBoardCopyTools(block)}
@@ -730,6 +739,7 @@ return `
               }
               ${renderSessionPlannerPlayerBoardCustomPersonEditor(block)}
             </div>
+            ${warnings.hasWarnings ? renderSessionPlannerPlayerBoardWarnings(block) : ""}
           </div>
         </div>
         ${renderSessionPlannerSelectionAssistantOverlay(block, boardPlayers)}

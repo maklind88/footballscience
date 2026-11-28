@@ -722,8 +722,8 @@ test("Session Planner app integration delegates autosave policy and block render
   expect(runtimeSource).toContain("sessionPlannerRenderer.renderEditableField(block, key, label, options)");
   expect(runtimeSource).toContain("sessionPlannerVisualRenderer.renderExerciseVisual(block, options)");
   expect(runtimeSource).toContain("sessionPlannerVisualRenderer.renderTacticalboardOverlay(block)");
-  expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block)");
-  expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block)");
+  expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block, options)");
+  expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block, options)");
   expect(runtimeSource).toContain("sessionPlannerPrintRenderer.renderOverlay(session)");
   expect(printRenderer).toContain("function renderSessionPlannerPrintDocument(session)");
   expect(printRenderer).toContain("renderDocument: renderSessionPlannerPrintDocument");

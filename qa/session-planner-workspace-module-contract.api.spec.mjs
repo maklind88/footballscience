@@ -73,7 +73,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   expect(html).toContain('data-session-delete-block="b1"');
   expect(html).toContain("session-tools-card");
   expect(html).toContain("data-session-preview-visual");
-  expect(html).toContain("data-session-restore-history");
+  expect(html).not.toContain("data-session-restore-history");
   expect(html).toContain("data-print-overlay");
   expect(html).toContain('class="session-overview-title">Training</h2>');
   expect(html).toContain("data-session-open-print");
@@ -114,7 +114,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
 
   const emptyTools = renderer.renderToolsPanel(null, historyContext);
   expect(emptyTools).toContain("Select a block");
-  expect(emptyTools).toContain("session-history-panel");
+  expect(emptyTools).not.toContain("session-history-panel");
 
   const dateStrip = renderer.renderDateStrip({
     selectedDate: "2026-05-31",

@@ -186,7 +186,6 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
         </div>
         <p class="session-empty-state">Select a block to work with media and player setup.</p>
-        ${renderHistoryPanel(historyContext)}
         ${historyContext.canEdit ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
       </aside>
     `;
@@ -220,7 +219,6 @@ export function createSessionPlannerWorkspaceRenderer({
         </div>
       </section>
       ${renderSessionPlannerPlayerBoard(block)}
-      ${renderHistoryPanel(historyContext)}
       ${historyContext.canEdit ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
     </aside>
   `;

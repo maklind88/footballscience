@@ -11,6 +11,7 @@ const unavailable = "No active player profile is linked to this account. Contact
 
 function createRpeResponseHandler({
   readActor = getCurrentActor, rpc = callCheckinRpc, readSources = readPerformanceSources, now = () => new Date(),
+  standalone = false,
 } = {}) {
   return async function performanceRpe(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
@@ -24,7 +25,7 @@ function createRpeResponseHandler({
       const write = req.method === "POST";
       const body = write ? await parseJsonBody(req, { maxBytes: 2048 }) : null;
       const params = new URL(req.url, "http://localhost").searchParams;
-      const includeProfile = params.get("view") === "profile";
+      const includeProfile = standalone || params.get("view") === "profile";
       const week = write ? body?.week : params.get("week");
       const end = checkinWeekEnd(week);
       if (!end) return fail(400, "Choose the Monday of the week.");
@@ -69,10 +70,15 @@ function createRpeResponseHandler({
         if (!includeProfile) return sendJson(res, 200, result);
         const fields = { p_user_id: actor.id, p_week: week };
         const profile = projectPlayerProfile(actor, player);
-        if (demo) return sendJson(res, 200, { ...result, profile, development: null, gps: [] });
+        if (demo) {
+          if (standalone && await rpc("read_courage_player_profile_modules", fields) !== null) {
+            throw new Error("Practice account received live player modules.");
+          }
+          return sendJson(res, 200, { ...result, profile, development: null, gps: [] });
+        }
         const modules = await rpc("read_courage_player_profile_modules", fields).catch(() => undefined);
         if (modules === null) return fail(403, unavailable);
-        if (modules === undefined) return sendJson(res, 200, { ...result, profile, modulesUnavailable: true });
+        if (modules === undefined && !standalone) return sendJson(res, 200, { ...result, profile, modulesUnavailable: true });
         const projection = projectPlayerModules(modules, portal.playerId, activities);
         if (!projection) return fail(503, "Your profile is temporarily unavailable. Try again.");
         return sendJson(res, 200, { ...result, profile, ...projection });

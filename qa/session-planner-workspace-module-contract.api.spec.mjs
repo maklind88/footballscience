@@ -139,3 +139,18 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   expect(medicalAvailability).toContain("1 available / 1 limited / 1 not set");
   expect(medicalAvailability).toContain("is-availability-75 has-count");
 });
+
+for (const [startDate, endDate] of [["2028-02-20", "2028-03-18"], ["2026-12-20", "2027-01-16"], ["2026-03-01", "2026-03-28"]]) {
+  test(`Session Planner appended dates remain consecutive from ${startDate}`, () => {
+    const renderer = createSessionPlannerWorkspaceRenderer({
+      parseDateValue: (value) => new Date(`${value}T12:00:00`),
+      formatDateValue: (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+    });
+    const html = renderer.renderDateStrip({ selectedDate: startDate, startDate, dayCount: 28 });
+    const values = [...html.matchAll(/data-session-date="([^"]+)"/g)].map((match) => match[1]);
+    expect(values).toHaveLength(28);
+    expect(new Set(values).size).toBe(28);
+    expect(values[0]).toBe(startDate);
+    expect(values.at(-1)).toBe(endDate);
+  });
+}

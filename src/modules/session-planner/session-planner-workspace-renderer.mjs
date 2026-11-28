@@ -55,11 +55,11 @@ export function createSessionPlannerWorkspaceRenderer({
     return new Intl.DateTimeFormat("en-GB", options).format(parseDateValue(dateValue));
   }
 
-  function renderDateStrip({ selectedDate = "", sessions = {}, hasScheduledSession = () => false } = {}) {
+  function renderDateStrip({ selectedDate = "", startDate: rangeStart = "", dayCount = 21, sessions = {}, hasScheduledSession = () => false } = {}) {
     const selectedDateObject = parseDateValue(selectedDate);
-    const startDate = new Date(selectedDateObject);
-    startDate.setDate(selectedDateObject.getDate() - 10);
-    return Array.from({ length: 21 }, (_, index) => {
+    const startDate = rangeStart ? parseDateValue(rangeStart) : new Date(selectedDateObject);
+    if (!rangeStart) startDate.setDate(selectedDateObject.getDate() - 10);
+    return Array.from({ length: Math.max(1, Math.min(77, Math.trunc(dayCount) || 21)) }, (_, index) => {
       const date = new Date(startDate);
       date.setDate(startDate.getDate() + index);
       const dateValue = formatDateValue(date);
@@ -293,7 +293,7 @@ export function createSessionPlannerWorkspaceRenderer({
 
     return `
     ${renderWorkspaceHeader(`
-      <div class="session-date-controls" aria-label="Session date navigation">
+      <div class="session-date-controls" data-session-selected-date="${escapeHtml(selectedDate)}" aria-label="Session date navigation">
         <button type="button" class="session-date-nav-button" data-session-scroll-dates="-1" aria-label="Previous dates">&larr;</button>
         <div class="session-date-strip" aria-label="Session date selector">
           ${renderSessionPlannerDateStrip()}

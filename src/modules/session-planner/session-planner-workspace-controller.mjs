@@ -1,3 +1,4 @@
+import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
 import { bindSessionsOfflinePreparation } from "./session-planner-offline-preparation.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
 import { createSessionPlannerTacticalFramesController } from "./session-planner-tactical-frames-controller.mjs";
@@ -261,7 +262,7 @@ local.sessionPlannerPlayerBoardSelectionState = null;
 local.sessionPlannerTacticalPendingPoint = null;
 getSessionPlannerSelectedSession();
 syncSessionPlannerSelectedBlockHistoryBaselines();
-renderSessionPlannerWorkspace();
+renderSessionPlannerWorkspace({ resetDateStrip: true });
 }
 function selectSessionPlannerBlock(blockId) {
 const session = getSessionPlannerSelectedSession();
@@ -1707,21 +1708,23 @@ ui.sessionPlannerWorkspace
 ?.querySelectorAll("textarea[data-session-field]")
 .forEach((textarea) => resizeSessionPlannerTextarea(textarea));
 }
-function scrollSessionPlannerDateStrip(direction) {
-const dateStrip = ui.sessionPlannerWorkspace?.querySelector(".session-date-strip");
-if (!dateStrip) {
-return;
-}
-const datePill = dateStrip.querySelector(".session-date-pill");
-const pillGap = 8;
-const pillWidth = datePill?.getBoundingClientRect().width ?? 52;
-const scrollDistance = (pillWidth + pillGap) * 7;
-const targetLeft = Math.max(0, dateStrip.scrollLeft + direction * scrollDistance);
-const prefersReducedMotion = win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-dateStrip.scrollTo({
-left: targetLeft,
-behavior: prefersReducedMotion ? "auto" : "smooth",
+const dateNavigation = createSessionPlannerDateNavigation({
+getStrip: () => ui.sessionPlannerWorkspace?.querySelector(".session-date-strip"),
+renderRange: (startDate, dayCount) => sessionPlannerWorkspaceRenderer.renderDateStrip({
+startDate, dayCount,
+selectedDate: local.sessionPlannerState?.selectedDate,
+sessions: local.sessionPlannerState?.sessions,
+hasScheduledSession: getScheduleSessionEventForDate,
+}),
+shiftDate: (dateValue, days) => {
+const date = parseScheduleDateValue(dateValue);
+date.setDate(date.getDate() + days);
+return formatScheduleDateValue(date);
+},
+win,
 });
+function scrollSessionPlannerDateStrip(direction) {
+dateNavigation.scroll(direction);
 }
 function jumpSessionPlannerToToday() {
 selectSessionPlannerDate(formatScheduleDateValue(new Date()));
@@ -2721,11 +2724,12 @@ if (!retainedTacticalOverlay) tacticalPlaybackController.stop();
 const retainedTacticalFocus = retainedTacticalOverlay?.contains(document.activeElement) ? document.activeElement : null;
 const previousDateControls = ui.sessionPlannerWorkspace.querySelector(".session-date-controls");
 const previousRenderedSelectedDate =
+previousDateControls?.dataset.sessionSelectedDate ??
 previousDateControls?.querySelector(".session-date-pill.is-active")?.dataset.sessionDate ?? "";
 const previousDateStripScrollLeft = previousDateControls?.querySelector(".session-date-strip")?.scrollLeft ?? 0;
 const preserveDateStripScroll = options.preserveDateStripScroll ?? false;
 const canReuseDateControls =
-Boolean(previousDateControls) && previousRenderedSelectedDate === local.sessionPlannerState?.selectedDate;
+!options.resetDateStrip && Boolean(previousDateControls) && previousRenderedSelectedDate === local.sessionPlannerState?.selectedDate;
 const alignSelectedDate = options.alignSelectedDate ?? !canReuseDateControls;
 ensurePeriodizationState();
 const session = getSessionPlannerSelectedSession();
@@ -2803,6 +2807,7 @@ if (dateStrip) {
 dateStrip.scrollLeft = previousDateStripScrollLeft;
 }
 }
+dateNavigation.mount();
 win.requestAnimationFrame(resizeSessionPlannerTextareas);
 renderSessionPlannerToast();
 if (preserveDateStripScroll && !canReuseDateControls) {

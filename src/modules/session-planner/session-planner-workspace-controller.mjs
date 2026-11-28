@@ -2136,7 +2136,7 @@ local.sessionPlannerPlayerBoardSelectedPlayerId = "";
 return selectedItem;
 }
 function getSessionPlannerPlayerBoardAutoTargetItems(block) {
-const boardPlayers = getSessionPlannerPlayerBoardPlayers(block);
+const boardPlayers = getSessionPlannerPlayerBoardPlayers(block).filter(({ player }) => player.playerBoardKind !== "staff");
 const selectedIds = normalizeSessionPlannerPlayerBoardSelectedIds(local.sessionPlannerPlayerBoardSelectedPlayerIds, block);
 if (!selectedIds.length) {
 return boardPlayers;

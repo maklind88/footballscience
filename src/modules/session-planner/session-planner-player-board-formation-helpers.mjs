@@ -290,13 +290,13 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
 
 
 
-  function shouldAutoUseGoalkeeperSlots(items, formation, teamCount) {
+  function shouldAutoUseGoalkeeperSlots(items, formation) {
     const outfieldSlotCount = formation.reduce((total, count) => total + count, 0);
     if (!outfieldSlotCount) {
       return false;
     }
     const goalkeeperCount = items.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
-    return goalkeeperCount > 0;
+    return goalkeeperCount > 0 || outfieldSlotCount === 10;
   }
 
   function scoreFormationFit(item, slot, fitOptions = {}) {
@@ -363,7 +363,7 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
   function assignAutoFormationTeams(items, teamCount, mode, block, formation) {
     const normalizedTeamCount = normalizeTeamCount(teamCount);
     const normalizedMode = normalizeAutoMode(mode);
-    const includeGoalkeeperSlot = shouldAutoUseGoalkeeperSlots(items, formation, normalizedTeamCount);
+    const includeGoalkeeperSlot = shouldAutoUseGoalkeeperSlots(items, formation);
     const snapshot = getMyTeam();
     const myTeamSlots = normalizedMode === "best-xi" && getMyTeamFormation(snapshot) ? createMyTeamSlots(snapshot) : null;
     const allSlots = Array.from({ length: normalizedTeamCount }, (_, teamIndex) => {
@@ -372,7 +372,7 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
         : createAutoTeamSlotPlan(formation, teamIndex, normalizedTeamCount, includeGoalkeeperSlot);
       return slots.map(slot => ({ ...slot, teamIndex }));
     });
-    const remainingItems = items.filter(item => item?.player?.id && !item.player.playerBoardCustom);
+    const remainingItems = items.filter(item => item?.player?.id && item.player.playerBoardKind !== "staff");
     const matched = [];
     // Best XI fills the first team's ordered depth chart before choosing the next team.
     // Other modes match both teams together so a scarce specialist is not displaced.
@@ -386,7 +386,7 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
       matched.push(...batch);
     }
     refinePositionTeams(matched, {
-      mode: normalizedMode, snapshot, getFit: positionSelection.getFit,
+      mode: normalizedMode, snapshot, getFit: positionSelection.getFit, slots: allSlots.flat(),
       priority: item => Number(getItemPriorityScore(item)) || 0,
       relation: (a, b) => getRelationScore(a, b, block),
     });
@@ -414,10 +414,27 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
   }
 
   function assignFormationSlots(selectedItems, slots, fitOptions = {}) {
-    return positionSelection.assign(selectedItems, slots, {
-      bestXi: Boolean(fitOptions.prioritize),
-      score: (item, slot) => scoreFormationFit(item, slot, fitOptions),
-    }).map(({ item, slot }) => ({ playerId: item.player.id, position: { x: slot.x, y: slot.y } }));
+    const remainingItems = [...selectedItems];
+    const assignments = [];
+    slots.forEach((slot) => {
+      if (!remainingItems.length) {
+        return;
+      }
+      let bestIndex = 0;
+      let bestScore = Number.POSITIVE_INFINITY;
+      remainingItems.forEach((item, index) => {
+        const score = scoreFormationFit(item, slot, fitOptions);
+        if (score < bestScore) {
+          bestIndex = index;
+          bestScore = score;
+        }
+      });
+      const [item] = remainingItems.splice(bestIndex, 1);
+      if (item?.player?.id) {
+        assignments.push({ playerId: item.player.id, position: { x: slot.x, y: slot.y } });
+      }
+    });
+    return assignments;
   }
 
   return {

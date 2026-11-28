@@ -1589,7 +1589,9 @@ periodizationOptionLibrary,
 readPeriodizationState,
 renderSessionPlannerWorkspace,
 runtimeRendererDeps: {
-getSessionPlannerMyTeam: () => readSessionPlannerMyTeamSnapshot(win.localStorage, scoutingStorageKey),
+getSessionPlannerMyTeam: () => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("scouting"))
+  ? readSessionPlannerMyTeamSnapshot(win.localStorage, scoutingStorageKey)
+  : null,
 buildMedicalPlayerFromPlayerProfile,
 canEditSessionPlanner,
 clamp,

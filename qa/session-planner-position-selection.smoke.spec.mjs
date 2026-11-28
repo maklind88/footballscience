@@ -15,7 +15,10 @@ test('Best XI reads My Team without visiting Scouting, skips out players, saves 
       rosterType:'squad', countsInSquad:true, status:'available', rosterOrder:i*2+rank+1,
     })));
     const slots = Object.fromEntries(Object.keys(positions).map(slot => [slot,[`${slot}-0`,`${slot}-1`]]));
-    const block = {id:'positions',label:'Block 1',title:'Position selection',minutes:15,diagram:'empty',tacticalElements:[],playerBoardPositions:{},playerBoardColors:{}};
+    const coachId = 'player-board-person-qa-coach';
+    const block = {id:'positions',label:'Block 1',title:'Position selection',minutes:15,diagram:'empty',tacticalElements:[],
+      playerBoardPositions:{[coachId]:{x:12,y:32}},playerBoardColors:{[coachId]:'#22c55e'},
+      playerBoardCustomPeople:[{ id:coachId, name:'Test coach', kind:'staff', role:'Coach' }]};
     localStorage.setItem(key,JSON.stringify({selectedDate:date,sessions:{[date]:{id:'s',date,title:'Training',selectedBlockId:block.id,blocks:[block]}}}));
     localStorage.setItem('football-player-profiles-v1',JSON.stringify({schemaVersion:3,rosterVersion:'position-qa',players,removedPlayerIds:[]}));
     localStorage.setItem('football-medical-team-v1',JSON.stringify({rosterVersion:'position-qa',selectedDate:date,players,injuryPlans:[],records:players.map(player => ({id:`medical-${player.id}`,playerId:player.id,date,status:player.id==='rb-0'?'unavailable':'available',participation:player.id==='rb-0'?0:100,createdAt:`${date}T08:00:00Z`}))}));
@@ -28,9 +31,12 @@ test('Best XI reads My Team without visiting Scouting, skips out players, saves 
   const before = await readBlock(page);
   await page.getByRole('combobox',{name:'Auto select mode'}).selectOption('best-xi');
   await page.getByRole('button',{name:'Auto Select',exact:true}).click();
-  await expect.poll(async () => Object.keys((await readBlock(page)).playerBoardColors || {}).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await readBlock(page)).playerBoardColors['gk-0']).toBeTruthy();
   const after = await readBlock(page);
   const firstColor = after.playerBoardColors['gk-0'];
+  const coachId = 'player-board-person-qa-coach';
+  expect(after.playerBoardColors[coachId]).toBe(before.playerBoardColors[coachId]);
+  expect(after.playerBoardPositions[coachId]).toEqual(before.playerBoardPositions[coachId]);
   expect(firstColor).toBeTruthy();
   expect(after.playerBoardColors['rb-1']).toBe(firstColor);
   expect(after.playerBoardColors['rb-0']).toBeUndefined();

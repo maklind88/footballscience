@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createSessionPlannerPlayerBoardFormationHelpers } from '../src/modules/session-planner/session-planner-player-board-formation-helpers.mjs';
 import { createSessionPlannerPlayerBoardProfileHelpers } from '../src/modules/session-planner/session-planner-player-board-profile-helpers.mjs';
-import { createPositionSelection, readSessionPlannerMyTeamSnapshot, createMyTeamSlots } from '../src/modules/session-planner/session-planner-position-selection.mjs';
+import { createPositionSelection, readSessionPlannerMyTeamSnapshot, createMyTeamSlots, formationPositionKeys } from '../src/modules/session-planner/session-planner-position-selection.mjs';
 const profile = createSessionPlannerPlayerBoardProfileHelpers();
 const item = (id, primaryRole, priority = 50, secondaryRoles = []) => ({ player: { id, name: id, primaryRole, priority, secondaryRoles } });
 const depth = { gk: ['gk1','gk2'], lb: ['lb1','lb2'], lcb: ['lcb1','lcb2'], rcb: ['rcb1','rcb2'], rb: ['rb1','rb2'], dmf: ['dm1','dm2'], lcmf: ['lm1','lm2'], rcmf: ['rm1','rm2'], lw: ['lw1','lw2'], cf: ['st1','st2'], rw: ['rw1','rw2'] };
@@ -98,4 +98,36 @@ test('Keep relations improves compatible partnerships without swapping positions
   expect(byId.get('cb2').teamIndex).toBe(byId.get('st1').teamIndex);
   expect(result.unfilledSlots).toEqual([]);
   expect(byId.get('cb1').position.y).toBeGreaterThan(byId.get('st2').position.y);
+});
+
+test('Best XI resolves a Medical board token to its squad ID before ranking candidates', () => {
+  const snapshot = myTeam();
+  const players = squad().map(({ player }) => ({
+    player: { ...player, id: `medical-${player.id}`, profileId: player.id },
+  }));
+  const firstTeam = helpers(() => snapshot).assignAutoFormationTeams(players, 1, 'best-xi', {}, [4,3,3]);
+  expect(firstTeam.map(player => player.playerId).sort()).toEqual(Object.values(depth).map(([id]) => `medical-${id}`).sort());
+});
+
+test('Balanced spreads a short squad across teams without moving anyone out of position', () => {
+  const result = helpers().assignAutoFormationTeams([item('cb','CB'), item('st','ST')], 2, 'balanced', {}, [1,1]);
+  expect(new Set(result.map(assignment => assignment.teamIndex))).toEqual(new Set([0, 1]));
+  expect(result.find(assignment => assignment.playerId === 'cb').position.y).toBeGreaterThan(result.find(assignment => assignment.playerId === 'st').position.y);
+  expect(result.unfilledSlots).toHaveLength(2);
+});
+
+test('common formations have compatible slots for wingbacks and central midfielders', () => {
+  const h = helpers();
+  expect(formationPositionKeys([3,4,3], 1, 0)).toContain('lwb');
+  expect(formationPositionKeys([3,5,2], 1, 4)).toContain('rwb');
+  expect(formationPositionKeys([4,2,3,1], 1, 1)).toContain('8');
+  expect(formationPositionKeys([3,3,1], 1, 1)).toContain('8');
+  const result = h.assignAutoFormationTeams([item('cb','CB')], 1, 'balanced', {}, [4,3,3]);
+  expect(result.unfilledSlots).toContainEqual({ teamIndex: 0, label: 'GK' });
+});
+
+test('manual Place can arrange the players the coach expressly selected', () => {
+  const h = helpers();
+  const slots = h.createFormationSlots([1,1]);
+  expect(h.assignFormationSlots([item('one','ST'), item('two','ST')], slots)).toHaveLength(2);
 });

@@ -270,7 +270,7 @@ function auditUserSnapshot(user = {}) {
   };
 }
 
-module.exports = async (req, res) => {
+async function handleProfileImage(req, res, readActor, saveAuthUser) {
   sendCorsHeaders(res);
 
   if (req.method === "OPTIONS") {
@@ -284,7 +284,7 @@ module.exports = async (req, res) => {
     return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
   }
 
-  const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization);
+  const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
   if (!actor) {
     return sendJson(res, 401, { ok: false, reason: "You must be signed in." });
   }
@@ -315,7 +315,7 @@ module.exports = async (req, res) => {
     }
 
     if (method === "DELETE" || body.remove === true) {
-      const result = await updateAuthUser(targetId, { profileImageUrl: "" });
+      const result = await saveAuthUser(targetId, { profileImageUrl: "" }, req);
       if (!result.ok) {
         return sendJson(res, result.status || 400, {
           ok: false,
@@ -352,10 +352,10 @@ module.exports = async (req, res) => {
       return sendJson(res, 500, { ok: false, reason: upload.reason || "Profile image could not be uploaded." });
     }
 
-    const result = await updateAuthUser(targetId, {
+    const result = await saveAuthUser(targetId, {
       ...(actor.playerOnly ? {} : buildProfilePatch(body)),
       profileImageUrl: upload.publicUrl,
-    });
+    }, req);
     if (!result.ok) {
       await removeProfileImageObject(upload.publicUrl);
       return sendJson(res, result.status || 400, {
@@ -387,4 +387,11 @@ module.exports = async (req, res) => {
 
     return sendJson(res, 500, { ok: false, reason: error?.message || "Profile image API failed." });
   }
-};
+}
+
+function createProfileImageHandler({ readActor = getCurrentActor, saveAuthUser = updateAuthUser } = {}) {
+  return (req, res) => handleProfileImage(req, res, readActor, saveAuthUser);
+}
+
+module.exports = createProfileImageHandler();
+module.exports.createProfileImageHandler = createProfileImageHandler;

@@ -1,0 +1,11 @@
+{
+  "name": "football-science-player",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

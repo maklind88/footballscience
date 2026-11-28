@@ -9,6 +9,10 @@ const portal = byId("portal");
 const dateInput = byId("date");
 const signout = byId("signout");
 const retry = byId("retry");
+const standalone = document.documentElement.dataset.playerApp === "standalone";
+const endpoints = standalone
+  ? { checkins: "/api/checkins", session: "/api/session", account: "/api/account", photo: "/api/photo" }
+  : { checkins: "/api/performance-rpe", session: "/api/client-config", account: "/api/admin-users", photo: "/api/profile-image" };
 let accessToken = "";
 let currentLoad;
 let busyForm;
@@ -109,7 +113,7 @@ async function request(url, options) {
 }
 
 function playerRequest(week, data, signal) {
-  return request(`/api/performance-rpe?view=profile&week=${encodeURIComponent(week)}`, {
+  return request(`${endpoints.checkins}?view=profile&week=${encodeURIComponent(week)}`, {
     method: data ? "POST" : "GET",
     headers: { Authorization: `Bearer ${accessToken}`, ...(data ? { "Content-Type": "application/json" } : {}) },
     body: data ? JSON.stringify({ ...data, week }) : undefined,
@@ -166,14 +170,14 @@ async function saveAccount(event) {
   button.disabled = true;
   notice.textContent = "Saving…";
   try {
-    let path = "/api/admin-users";
+    let path = endpoints.account;
     let method = "PATCH";
-    let body = { id: account.id, firstName: values.firstName, lastName: values.lastName };
+    let body = { ...(standalone ? { action: "name" } : { id: account.id }), firstName: values.firstName, lastName: values.lastName };
     if (form.id === "password-form") {
       if (values.password !== values.confirm) throw new Error("Passwords do not match.");
-      body = { id: account.id, password: values.password };
+      body = { ...(standalone ? { action: "password" } : { id: account.id }), password: values.password };
     } else if (form.id === "photo-form") {
-      path = "/api/profile-image";
+      path = endpoints.photo;
       method = "POST";
       body = { imageDataUrl: await createProfileImageDataUrl(values.photo) };
     }
@@ -232,7 +236,7 @@ login.addEventListener("submit", async (event) => {
   button.disabled = true;
   status.textContent = "Signing in…";
   try {
-    const data = await request("/api/client-config", {
+    const data = await request(endpoints.session, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),

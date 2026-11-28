@@ -48,6 +48,7 @@ The user may speak directly with any specialist chat or ask the Project Lead for
 | Presentation Mode | Full-screen/read-only delivery surfaces across approved module content | Owns presentation behavior, not the underlying Schedule, Session, Medical, Gameplan, Set Pieces, or FS Player records |
 | Leaderboard | Points, competitions, monthly tables, rankings and leaderboard rules | Does not silently derive or write another module's protected records |
 | Profile / Account | Personal profile, account menu, settings, profile image and logout | Admin/Auth owns account administration and permission changes |
+| Football Science Player (Profile / Account) | Mobile player app, self-service account UI and its separate Vercel release | Admin/Auth owns account linking and staff exclusion; IDP and Performance own publication, GPS, Wellness and RPE records |
 | Admin / Auth | Users, roles, permissions, account administration and Supabase-backed auth flows | Security-sensitive work is Safe Lane and must preserve server-side self-protection |
 | Game Simulator | Simulator experience, engine, controls, tutorial and simulator runtime | Broad engine/autopilot restructuring needs an explicitly scoped task and Safe Lane |
 

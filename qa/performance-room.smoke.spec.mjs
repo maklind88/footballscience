@@ -658,7 +658,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   expect(requests).toEqual([]);
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
-  await expect(room.getByRole("link", { name: /Player Profile/ })).toHaveAttribute("href", "/player");
+  await expect(room.getByRole("link", { name: /Player Profile/ })).toHaveAttribute("href", "https://player.footballscience.xyz/");
   await expect(room.getByRole("cell", { name: "Account not linked" })).toHaveCount(2);
   await room.getByRole("checkbox", { name: "Open RPE for Alex Example" }).check();
   await room.getByRole("button", { name: "Open RPE for completed session" }).click();

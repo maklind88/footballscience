@@ -564,7 +564,7 @@ return `
     </div>
   `;
 }
-function renderSessionPlannerPlayerBoard(block) {
+function renderSessionPlannerPlayerBoard(block, { awardAction = "" } = {}) {
 const { boardPlayers, rule, temporaryBoardCount, belowLimitCount, hiddenZeroCount, unconfirmedCount } = getPlayerBoardSummary(block);
 const labelMap = getInitialLabelMap(boardPlayers);
 const previewDensityClass =
@@ -576,9 +576,12 @@ getReadableSpacing(boardPlayers.length, "preview")
 );
 return `
     <section class="session-tool-panel session-player-board-panel">
-      <div class="session-tool-panel-head">
-        <span>Players</span>
-        <strong>Player Board</strong>
+      <div class="session-player-board-panel-heading">
+        <div class="session-tool-panel-head">
+          <span>Players</span>
+          <strong>Player Board</strong>
+        </div>
+        ${awardAction}
       </div>
       <div class="session-player-board-meta">
         <span>${escapeHtml(rule.label)}</span>
@@ -666,7 +669,7 @@ return `
       </form>
   `;
 }
-function renderSessionPlannerPlayerBoardOverlay(block) {
+function renderSessionPlannerPlayerBoardOverlay(block, { awardAction = "" } = {}) {
 if (!getState().playerBoardOpen || !block) {
 return "";
 }
@@ -688,7 +691,10 @@ return `
           </div>
           <div class="session-player-board-modal-actions">
             ${renderSessionPlannerPlayerBoardTools()}
-            <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
+            <div class="session-player-board-header-buttons">
+              ${awardAction}
+              <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
+            </div>
           </div>
 	        </header>
 	        <div class="session-player-board-modal-layout">

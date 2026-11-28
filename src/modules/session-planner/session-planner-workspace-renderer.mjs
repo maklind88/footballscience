@@ -175,7 +175,7 @@ export function createSessionPlannerWorkspaceRenderer({
   `;
   };
 
-  const renderToolsPanel = (block, historyContext = {}) => {
+  const renderToolsPanel = (block, historyContext = {}, awardAction = "") => {
     if (!block) {
       return `
       <aside class="session-card session-tools-card">
@@ -218,7 +218,7 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
         </div>
       </section>
-      ${renderSessionPlannerPlayerBoard(block)}
+      ${renderSessionPlannerPlayerBoard(block, { awardAction })}
       ${historyContext.canEdit ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
     </aside>
   `;
@@ -314,7 +314,6 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
           <div class="session-card-actions">
             <button type="button" class="session-print-open-button" data-session-open-print>Print</button>
-            ${renderLeaderboardAwardAction(leaderboardAwardAction)}
             ${
               isAdmin
                 ? `
@@ -409,14 +408,14 @@ ${renderSessionPlannerPostSessionNotesCard(block)}
             : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
-      ${renderToolsPanel(block, historyContext)}
+      ${renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}
     ${renderSessionPlannerLibraryOverlay()}
     ${renderSessionPlannerLibrarySaveConflictOverlay()}
     ${renderSessionPlannerVisualPreviewOverlay(block)}
     ${renderSessionPlannerTacticalboardOverlay(block)}
-    ${renderSessionPlannerPlayerBoardOverlay(block)}
+    ${renderSessionPlannerPlayerBoardOverlay(block, { awardAction: renderLeaderboardAwardAction(leaderboardAwardAction) })}
     ${renderSessionPlannerPrintOverlay(session)}
   `;
   };

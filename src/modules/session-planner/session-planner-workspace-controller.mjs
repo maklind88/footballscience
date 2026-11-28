@@ -2761,7 +2761,7 @@ canEdit: canAwardLeaderboardPoints,
 getNow,
 selectedDate: local.sessionPlannerState.selectedDate,
 session,
-sessionTitle,
+sessionTitle: block?.title || block?.label || "Exercise",
 });
 if (
 isCurrentPlatformUserAdmin() &&

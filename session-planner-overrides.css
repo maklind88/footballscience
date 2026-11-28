@@ -372,3 +372,23 @@ body.is-dark-mode #sessionPlannerWorkspace .session-post-notes-field textarea {
     scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Exercise-specific points entry in the Player Board heading. */
+.session-player-board-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.session-player-board-header-buttons {
+  grid-area: close;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.session-player-board-panel-heading .session-leaderboard-award-button {
+  max-width: 55%;
+  margin-left: auto;
+}

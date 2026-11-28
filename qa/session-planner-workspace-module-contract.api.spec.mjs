@@ -17,7 +17,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
     renderSessionPlannerMedicalAvailability: () => '<section class="session-medical-availability"></section>',
     renderSessionPlannerPeriodizationOverlay: () => '<section data-periodization-overlay></section>',
     renderSessionPlannerPeriodizationSummary: () => '<section data-periodization-summary></section>',
-    renderSessionPlannerPlayerBoard: () => '<section data-player-board></section>',
+    renderSessionPlannerPlayerBoard: (_block, { awardAction } = {}) => `<section data-player-board>${awardAction || ""}</section>`,
     renderSessionPlannerPlayerBoardOverlay: () => '<section data-player-board-overlay></section>',
     renderSessionPlannerPostSessionNotesCard: () => '<article data-post-notes></article>',
     renderSessionPlannerPrintOverlay: () => '<section data-print-overlay></section>',
@@ -81,9 +81,10 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   expect(html).toContain('data-session-leaderboard-award-enabled="true"');
   expect(html).toContain('data-session-leaderboard-award-date="2026-05-31"');
   expect(html).toContain('data-session-leaderboard-award-title="Training"');
-  expect(html.indexOf("data-session-open-print")).toBeLessThan(html.indexOf("data-session-open-leaderboard-award"));
+  expect(html.indexOf("data-player-board")).toBeLessThan(html.indexOf("data-session-open-leaderboard-award"));
 
   const closedMonthHtml = renderer.renderWorkspace({
+    block,
     leaderboardAwardAction: {
       visible: true,
       enabled: false,

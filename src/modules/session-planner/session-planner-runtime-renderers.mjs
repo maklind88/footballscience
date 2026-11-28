@@ -129,6 +129,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
   } = playerBoardHelpers;
 
   const playerBoardFormationHelpers = createSessionPlannerPlayerBoardFormationHelpers({
+    getMyTeam: deps.getSessionPlannerMyTeam,
     autoModeOptions: deps.sessionPlannerPlayerBoardAutoModeOptions,
     clamp: deps.clamp,
     getCareerScore: getSessionPlannerPlayerBoardCareerScore,

@@ -76,6 +76,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     areSessionPlannerBlockFieldValuesEqual = Object.is,
     assignSessionPlannerBlockFieldValue,
     assignSessionPlannerPlayerBoardAutoFormationTeams,
+    getSessionPlannerMyTeamFormation = () => null,
     assignSessionPlannerPlayerBoardFormationSlots,
     buildSessionPlannerSelectionAssistant,
     canEditLeaderboard = () => false,
@@ -2144,6 +2145,15 @@ const selectedIdSet = new Set(selectedIds);
 return boardPlayers.filter((item) => selectedIdSet.has(item.player.id));
 }
 function getSessionPlannerPlayerBoardAutoSelectFormation() {
+if (local.sessionPlannerPlayerBoardAutoMode === "best-xi") {
+const formation = getSessionPlannerMyTeamFormation();
+if (!formation) {
+showSessionPlannerToast("Set your position order in Scouting → My Team before using Best XI.", "error");
+return null;
+}
+local.sessionPlannerPlayerBoardFormationInput = formation.join("-");
+return formation;
+}
 let formationValue = normalizeSessionPlannerPlayerBoardFormationValue(local.sessionPlannerPlayerBoardFormationInput);
 if (!parseSessionPlannerPlayerBoardFormation(formationValue).length) {
 const promptValue = win.prompt("Set formation for Auto Select", formationValue || "3-3-1");
@@ -2265,8 +2275,11 @@ renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 const modeLabel =
 sessionPlannerPlayerBoardAutoModeOptions.find((option) => option.key === local.sessionPlannerPlayerBoardAutoMode)?.label ??
 "Auto Select";
+const missing = assignments.unfilledSlots || [];
+const missingLabel = missing.length ? ` Missing: ${missing.slice(0, 6).map(slot => `Team ${slot.teamIndex + 1} ${slot.label}`).join(", ")}${missing.length > 6 ? "…" : ""}.` : "";
+const reserves = assignments.reserveCount ? ` ${assignments.reserveCount} reserves.` : "";
 showSessionPlannerToast(
-`${modeLabel}: ${assignments.length} player${assignments.length === 1 ? "" : "s"} assigned across ${local.sessionPlannerPlayerBoardTeamCount} team${local.sessionPlannerPlayerBoardTeamCount === 1 ? "" : "s"} in ${formation.join("-")}.`
+`${modeLabel}: ${assignments.filter(item => !item.reserve).length} players placed in ${formation.join("-")}.${reserves}${missingLabel}`
 );
 }
 function applySessionPlannerPlayerBoardFormation(options = {}) {

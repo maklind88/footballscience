@@ -1,3 +1,4 @@
+import { createPositionSelection, createMyTeamSlots, getMyTeamFormation, refinePositionTeams } from "./session-planner-position-selection.mjs";
 import { createSessionPlannerPlayerBoardFormationLayoutHelpers } from "./session-planner-player-board-formation-layout-helpers.mjs";
 
 function defaultClamp(value, min, max) {
@@ -50,6 +51,8 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
   };
   const getRolePriorityValue =
     typeof options.getRolePriorityValue === "function" ? options.getRolePriorityValue : () => null;
+  const getMyTeam = typeof options.getMyTeam === "function" ? options.getMyTeam : () => null;
+  const positionSelection = createPositionSelection({ getMyTeam: options.getMyTeam, getPlayerRoleProfile });
   const layoutHelpers = createSessionPlannerPlayerBoardFormationLayoutHelpers({
     clamp,
     getPlayerRoleProfile,
@@ -288,13 +291,12 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
 
 
   function shouldAutoUseGoalkeeperSlots(items, formation, teamCount) {
-    const normalizedTeamCount = normalizeTeamCount(teamCount);
     const outfieldSlotCount = formation.reduce((total, count) => total + count, 0);
     if (!outfieldSlotCount) {
       return false;
     }
     const goalkeeperCount = items.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
-    return goalkeeperCount >= normalizedTeamCount && items.length >= normalizedTeamCount * (outfieldSlotCount + 1);
+    return goalkeeperCount > 0;
   }
 
   function scoreFormationFit(item, slot, fitOptions = {}) {
@@ -318,7 +320,7 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
     return (
       roleDistance * 220 +
       roleMismatchPenalty +
-      sideDistance * 28 -
+      sideDistance * 28 +
       sideMismatchPenalty -
       Math.max(rolePriority, directRoleFit) * 0.42 -
       importanceScore * 0.18 -
@@ -362,75 +364,64 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
     const normalizedTeamCount = normalizeTeamCount(teamCount);
     const normalizedMode = normalizeAutoMode(mode);
     const includeGoalkeeperSlot = shouldAutoUseGoalkeeperSlots(items, formation, normalizedTeamCount);
-    const teams = Array.from({ length: normalizedTeamCount }, () => []);
-    const assignments = [];
-    const remainingItems = [...items];
-    for (let teamIndex = 0; teamIndex < normalizedTeamCount; teamIndex += 1) {
-      const slots = createAutoTeamSlotPlan(formation, teamIndex, normalizedTeamCount, includeGoalkeeperSlot);
-      for (const slot of slots) {
-        if (!remainingItems.length) {
-          break;
-        }
-        const bestIndex = pickAutoTeamSlotItem(remainingItems, slot, teams[teamIndex], normalizedMode, block);
-        const [item] = remainingItems.splice(bestIndex, 1);
-        if (!item?.player?.id) {
-          continue;
-        }
-        teams[teamIndex].push(item);
-        assignments.push({ playerId: item.player.id, teamIndex, position: { x: slot.x, y: slot.y } });
-      }
+    const snapshot = getMyTeam();
+    const myTeamSlots = normalizedMode === "best-xi" && getMyTeamFormation(snapshot) ? createMyTeamSlots(snapshot) : null;
+    const allSlots = Array.from({ length: normalizedTeamCount }, (_, teamIndex) => {
+      const slots = myTeamSlots
+        ? myTeamSlots.map(slot => mapSlotToAutoTeamCell(slot, getAutoTeamCell(teamIndex, normalizedTeamCount)))
+        : createAutoTeamSlotPlan(formation, teamIndex, normalizedTeamCount, includeGoalkeeperSlot);
+      return slots.map(slot => ({ ...slot, teamIndex }));
+    });
+    const remainingItems = items.filter(item => item?.player?.id && !item.player.playerBoardCustom);
+    const matched = [];
+    // Best XI fills the first team's ordered depth chart before choosing the next team.
+    // Other modes match both teams together so a scarce specialist is not displaced.
+    const batches = ["best-xi", "rotation"].includes(normalizedMode) ? allSlots : [allSlots.flat()];
+    for (const slots of batches) {
+      const batch = positionSelection.assign(remainingItems, slots, {
+        bestXi: normalizedMode === "best-xi", snapshot,
+        score: (item, slot) => scoreAutoTeamSlotCandidate(item, slot, [], normalizedMode, block),
+      });
+      for (const match of batch) remainingItems.splice(remainingItems.indexOf(match.item), 1);
+      matched.push(...batch);
     }
-    if (remainingItems.length) {
-      const sortedRemainingItems = remainingItems.sort((first, second) => {
-        const firstPriority = getItemPriorityScore(first);
-        const secondPriority = getItemPriorityScore(second);
-        return normalizedMode === "rotation" ? firstPriority - secondPriority : secondPriority - firstPriority;
-      });
-      sortedRemainingItems.forEach((item, index) => {
-        const teamIndex = index % normalizedTeamCount;
-        const cell = getAutoTeamCell(teamIndex, normalizedTeamCount);
-        const slot = createExtraTeamSlots(1, cell)[0];
-        if (!slot || !item?.player?.id) {
-          return;
-        }
-        assignments.push({
-          playerId: item.player.id,
-          teamIndex,
-          position: {
-            x: clamp(slot.x + (Math.floor(index / normalizedTeamCount) % 4) * 4, cell.left + 4, cell.left + cell.width - 4),
-            y: clamp(slot.y, cell.top + 8, cell.top + cell.height - 6),
-          },
-        });
-      });
-    }
-    return assignments;
-  }
-
-  function assignFormationSlots(selectedItems, slots, fitOptions = {}) {
-    const remainingItems = [...selectedItems];
-    const assignments = [];
-    slots.forEach((slot) => {
-      if (!remainingItems.length) {
-        return;
-      }
-      let bestIndex = 0;
-      let bestScore = Number.POSITIVE_INFINITY;
-      remainingItems.forEach((item, index) => {
-        const score = scoreFormationFit(item, slot, fitOptions);
-        if (score < bestScore) {
-          bestIndex = index;
-          bestScore = score;
-        }
-      });
-      const [item] = remainingItems.splice(bestIndex, 1);
-      if (item?.player?.id) {
-        assignments.push({ playerId: item.player.id, position: { x: slot.x, y: slot.y } });
-      }
+    refinePositionTeams(matched, {
+      mode: normalizedMode, snapshot, getFit: positionSelection.getFit,
+      priority: item => Number(getItemPriorityScore(item)) || 0,
+      relation: (a, b) => getRelationScore(a, b, block),
+    });
+    const assignments = matched.map(({ item, slot }) => ({
+      playerId: item.player.id, teamIndex: slot.teamIndex, position: { x: slot.x, y: slot.y },
+    }));
+    const usedSlots = new Set(matched.map(match => match.slot));
+    assignments.unfilledSlots = allSlots.flat().filter(slot => !usedSlots.has(slot)).map(slot => ({
+      teamIndex: slot.teamIndex, label: slot.myTeamSlotId?.toUpperCase() || slot.positionKeys?.join("/").toUpperCase() || slot.roleKey,
+    }));
+    assignments.reserveCount = remainingItems.length;
+    const reserveTeams = Array.from({ length: normalizedTeamCount }, () => []);
+    remainingItems.sort((a, b) => getItemPriorityScore(b) - getItemPriorityScore(a)).forEach((item, index) => {
+      if (normalizedMode === "best-xi" && normalizedTeamCount === 1) return;
+      const teamIndex = normalizedMode === "best-xi" ? 1 + index % (normalizedTeamCount - 1) : index % normalizedTeamCount;
+      reserveTeams[teamIndex].push(item);
+    });
+    reserveTeams.forEach((team, teamIndex) => {
+      const slots = createExtraTeamSlots(team.length, getAutoTeamCell(teamIndex, normalizedTeamCount));
+      team.forEach((item, index) => assignments.push({
+        playerId: item.player.id, teamIndex, reserve: true, position: { x: slots[index].x, y: slots[index].y },
+      }));
     });
     return assignments;
   }
 
+  function assignFormationSlots(selectedItems, slots, fitOptions = {}) {
+    return positionSelection.assign(selectedItems, slots, {
+      bestXi: Boolean(fitOptions.prioritize),
+      score: (item, slot) => scoreFormationFit(item, slot, fitOptions),
+    }).map(({ item, slot }) => ({ playerId: item.player.id, position: { x: slot.x, y: slot.y } }));
+  }
+
   return {
+    getMyTeamFormation: () => getMyTeamFormation(getMyTeam()),
     addItemToAutoTeam,
     assignAutoFormationTeams,
     assignAutoTeams,

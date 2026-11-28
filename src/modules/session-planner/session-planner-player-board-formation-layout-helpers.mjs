@@ -1,3 +1,4 @@
+import { formationPositionKeys } from "./session-planner-position-selection.mjs";
 function defaultClamp(value, min, max) {
   return Math.min(max, Math.max(min, Number(value)));
 }
@@ -145,7 +146,7 @@ export function createSessionPlannerPlayerBoardFormationLayoutHelpers(options = 
     const lineTotal = formation.length;
     const slots = [];
     if (hasGoalkeeperSlot) {
-      slots.push({ roleKey: "goalkeeper", roleOrder: getRoleOrder("goalkeeper"), side: "center", x: 50, y: 80 });
+      slots.push({ roleKey: "goalkeeper", positionKeys: ["gk"], roleOrder: getRoleOrder("goalkeeper"), side: "center", x: 50, y: 80 });
     }
     formation.forEach((lineCount, lineIndex) => {
       const roleKey = getFormationLineRole(lineIndex, lineTotal);
@@ -154,6 +155,7 @@ export function createSessionPlannerPlayerBoardFormationLayoutHelpers(options = 
         const side = getFormationSide(slotIndex, lineCount);
         slots.push({
           roleKey,
+          positionKeys: formationPositionKeys(formation, lineIndex, slotIndex),
           roleOrder: getRoleOrder(roleKey),
           side,
           x: clamp(getFormationSlotX(slotIndex, lineCount), 18, 82),

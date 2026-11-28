@@ -91,6 +91,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     areSessionPlannerBlockFieldValuesEqual: stateService.areBlockFieldValuesEqual,
     assignSessionPlannerBlockFieldValue: stateService.assignBlockFieldValue,
     assignSessionPlannerPlayerBoardAutoFormationTeams: renderers.assignAutoFormationTeams,
+    getSessionPlannerMyTeamFormation: renderers.getMyTeamFormation,
     assignSessionPlannerPlayerBoardFormationSlots: renderers.assignFormationSlots,
     buildSessionPlannerSelectionAssistant: renderers.buildSessionPlannerSelectionAssistant,
     canEditLeaderboard: deps.canEditLeaderboard,

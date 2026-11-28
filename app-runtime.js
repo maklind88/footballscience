@@ -1,3 +1,4 @@
+import { readSessionPlannerMyTeamSnapshot } from "./src/modules/session-planner/session-planner-position-selection.mjs";
 import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "./src/modules/chat/chat-widget-renderer.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
@@ -1588,6 +1589,7 @@ periodizationOptionLibrary,
 readPeriodizationState,
 renderSessionPlannerWorkspace,
 runtimeRendererDeps: {
+getSessionPlannerMyTeam: () => readSessionPlannerMyTeamSnapshot(win.localStorage, scoutingStorageKey),
 buildMedicalPlayerFromPlayerProfile,
 canEditSessionPlanner,
 clamp,

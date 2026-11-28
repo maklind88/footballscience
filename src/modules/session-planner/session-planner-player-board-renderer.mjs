@@ -591,7 +591,6 @@ return `
         </small>
       </div>
       ${renderSessionPlannerPlayerBoardWarnings(block, { compact: true })}
-      ${renderSessionPlannerSquadBridgeStrip(boardPlayers)}
       <button type="button" class="session-player-board-launch" data-session-open-player-board aria-label="Open Player Board">
         <span class="session-player-board-preview${previewDensityClass}" aria-hidden="true">
           ${renderSessionPlannerPlayerBoardLines()}

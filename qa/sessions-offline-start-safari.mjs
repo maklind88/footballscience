@@ -201,21 +201,24 @@ try {
   await wait("unsynced edit stored", snapshot, data => data.pending === 1);
   await seedSyntheticHistory(date);
   console.log("Native Safari prepared editor inputs and durable synthetic work. Starting code preparation.");
-  // Use one DOM operation for the isolated control. The ordinary editor can
-  // repaint between a WebDriver element lookup and the pointer dispatch.
-  const started = await js(`
-    const button = document.querySelector("[data-session-prepare-offline]");
-    if (!button || button.disabled) return false;
-    button.click();
-    return document.querySelector("[data-session-offline-status]")?.dataset.sessionOfflineStatus === "working";
-  `);
-  assert.equal(started, true, "Safari did not start the ordinary preparation action");
-  const preparation = await wait("Safari prepared Sessions", () => js(
-    "return document.querySelector('[data-session-offline-status]')?.dataset.sessionOfflineStatus"
-  ), value => value === "ready" || value === "unavailable", 105000);
-  if (preparation !== "ready") {
-    throw new Error(await js("return document.querySelector('[data-session-offline-status]')?.textContent"));
-  }
+  // The Sessions header no longer offers preparation; exercise the existing
+  // capability directly within the isolated native-Safari fixture.
+  await command("/timeouts", { script: 105000 });
+  const preparation = await asyncJs(async sessionDate => {
+    const auth = window.platformAuthStore;
+    const owner = auth?.getSessionsOfflineOwner?.();
+    if (!owner || !window.isSecureContext || !navigator.serviceWorker) {
+      throw new Error("Offline fixture has no authenticated owner or secure service worker context");
+    }
+    try {
+      await auth.prepareSessionsOffline(sessionDate, () => auth.getSessionsOfflineOwner() === owner);
+      return { outcome: "ready" };
+    } catch (error) {
+      return { outcome: "unavailable", error: error?.message || String(error) };
+    }
+  }, [date]);
+  await command("/timeouts", { script: 20000 });
+  assert.equal(preparation.outcome, "ready", preparation.error);
   assert.equal(fixture.state.grantAccepted, 1);
   mark("Ordinary Sessions editor saved a receipt and durable pending edit, and Safari prepared the date");
   const online = await snapshot();
@@ -314,12 +317,10 @@ try {
   if (sessionId) {
     try {
       evidence.browserStatus = await asyncJs(async () => {
-        const status = document.querySelector("[data-session-offline-status]");
-        const button = document.querySelector("[data-session-prepare-offline]");
         const registration = await navigator.serviceWorker?.getRegistration("/");
         return {
-          preparation: status?.dataset.sessionOfflineStatus, text: status?.textContent,
-          disabled: button?.disabled, activeWorker: registration?.active?.state,
+          ownerPresent: Boolean(window.platformAuthStore?.getSessionsOfflineOwner?.()),
+          activeWorker: registration?.active?.state,
           activatingWorker: registration?.installing?.state, controlled: !!navigator.serviceWorker?.controller,
           assetRequests: performance.getEntriesByType("resource").filter(entry =>
             entry.name.includes("sessions-offline")).length,

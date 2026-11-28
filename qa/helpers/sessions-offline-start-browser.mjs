@@ -10,8 +10,6 @@ import { qaGrantRequest, qaLoginKey } from './sessions-offline-start-server.mjs'
 export const workspace = '/?workspace=session-planner';
 export const acceptedText = 'Synthetic accepted Sessions checkpoint A';
 export const pendingText = 'Synthetic unsynced Sessions work B';
-const prepareSelector = { name: 'Prepare offline access', exact: true };
-const statusSelector = '[data-session-offline-status]';
 
 export async function sessionsProofProfile(origin, browserName) {
   const directory = await mkdtemp(join(tmpdir(), 'fs-sessions-offline-start-'));
@@ -142,20 +140,22 @@ export async function addSyntheticHistoricalVersion(page) {
 }
 
 export async function prepareOffline(page, expected = 'ready') {
-  const button = page.getByRole('button', prepareSelector);
-  try { await expect(button).toBeVisible(); }
-  catch (error) {
-    const state = await page.evaluate(() => ({
-      authLoaded: typeof window.platformAuthStore?.getSessionsOfflineOwner === 'function',
-      ownerPresent: Boolean(window.platformAuthStore?.getSessionsOfflineOwner?.()),
-      isSecureContext: window.isSecureContext,
-      workerAvailable: Boolean(navigator.serviceWorker),
-      hasButton: Boolean(document.querySelector('[data-session-prepare-offline]')),
-    }));
-    throw new Error('Sessions preparation control is unavailable: ' + JSON.stringify(state), { cause: error });
-  }
-  await button.click();
-  await expect(page.locator(statusSelector)).toHaveAttribute('data-session-offline-status', expected);
+  // The preparation action is no longer offered in the Sessions header.
+  // Exercise the existing capability directly in this isolated offline fixture.
+  const outcome = await page.evaluate(async (date) => {
+    const auth = window.platformAuthStore;
+    const owner = auth?.getSessionsOfflineOwner?.();
+    if (!owner || !window.isSecureContext || !navigator.serviceWorker) {
+      throw new Error('Offline fixture requires an authenticated owner and a secure service worker context');
+    }
+    try {
+      await auth.prepareSessionsOffline(date, () => auth.getSessionsOfflineOwner() === owner);
+      return 'ready';
+    } catch {
+      return 'unavailable';
+    }
+  }, day);
+  expect(outcome).toBe(expected);
 }
 
 export async function readProtectedWork(page) {

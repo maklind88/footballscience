@@ -281,7 +281,6 @@ export function createSessionPlannerWorkspaceRenderer({
     leaderboardAwardAction = {},
     selectedDate = "",
     selectedDateLabel = "",
-    offlinePreparation = false,
     session = {},
     sessionMatchDayLabel = "",
     sessionTitle = "Session",
@@ -318,10 +317,6 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
           <div class="session-card-actions">
             <button type="button" class="session-print-open-button" data-session-open-print>Print</button>
-            ${offlinePreparation ? `<div>
-              <button type="button" class="session-print-open-button" data-session-prepare-offline>Prepare offline access</button>
-              <span role="status" data-session-offline-status></span>
-            </div>` : ""}
             ${renderLeaderboardAwardAction(leaderboardAwardAction)}
             ${
               isAdmin

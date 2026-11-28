@@ -198,18 +198,18 @@ export const topIconMenuOrder = [
 export const platformSidebarPrimaryOrder = [
   "player-profiles",
   "schedule",
-  "game-model",
   "periodization",
-  "performance-room",
   "medical-team",
   "session-planner",
   "set-pieces-room",
   "idp",
-  "scouting",
   "analysis-room",
 ];
 
 export const platformSidebarMoreOrder = [
+  "game-model",
+  "performance-room",
+  "scouting",
   "gameplan",
   "transfer-room",
   "staff",

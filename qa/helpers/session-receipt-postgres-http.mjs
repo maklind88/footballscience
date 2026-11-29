@@ -21,6 +21,9 @@ export function receiptPostgresHttp(db, { resolveActor, onReceipt = () => {} } =
         const actor = resolveActor ? resolveActor(new Headers(options.headers).get("authorization")) : user;
         return actor ? response(actor) : response({}, 401);
       }
+      if (parsed.pathname === "/rest/v1/performance_player_accounts" && method === "GET") {
+        return response([]);
+      }
       if (parsed.pathname === "/storage/v1/bucket/footballscience-app-state") return response({ id: "footballscience-app-state" });
       const storagePrefix = "/storage/v1/object/footballscience-app-state/";
       if (parsed.pathname.startsWith(storagePrefix)) {

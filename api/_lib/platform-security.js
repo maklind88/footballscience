@@ -117,6 +117,10 @@ function attachApiRequestContext(req, res, options = {}) {
     res.__platformSecurityContext = {
       ...res.__platformSecurityContext,
       ...Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined && value !== null && value !== "")),
+      ...(options.actor && {
+        actorId: normalizeText(options.actor.id || "", 120),
+        actorRole: normalizeText(options.actor.role || "", 40),
+      }),
     };
   }
 

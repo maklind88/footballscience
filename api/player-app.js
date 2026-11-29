@@ -1,0 +1,44 @@
+const { guardApiRequest } = require("./_lib/platform-security.js");
+const { sendJson } = require("./_lib/supabase-admin.js");
+
+const route = "/api/player-app";
+const operations = new Map([
+  ["session", { methods: ["POST"], handler: require("../apps/player/server/session.cjs") }],
+  ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
+  ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
+  ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
+]);
+
+module.exports = async function playerApp(req, res) {
+  res.setHeader("X-Football-Science-Player-Api", "1");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+
+  const params = new URL(req.url, "http://localhost").searchParams;
+  const operation = params.get("operation");
+  const endpoint = operations.get(operation);
+  if (!endpoint) return sendJson(res, 404, { ok: false, reason: "Player operation not found." });
+
+  if (!endpoint.methods.includes(req.method)) {
+    res.setHeader("Allow", endpoint.methods.join(", "));
+    return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+  }
+  if (!guardApiRequest(req, res, { route }).ok) return;
+
+  const allowedParams = operation === "checkins" ? ["operation", "view", "week"] : ["operation"];
+  const keys = [...params.keys()];
+  if (keys.some((key) => !allowedParams.includes(key)) || keys.length !== new Set(keys).size ||
+      (params.has("view") && params.get("view") !== "profile")) {
+    return sendJson(res, 400, { ok: false, reason: "Invalid player request parameters." });
+  }
+
+  if (req.method !== "GET") {
+    const type = String(req.headers?.["content-type"] || "").split(";", 1)[0].trim().toLowerCase();
+    if (type !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send the request as JSON." });
+    }
+  }
+
+  // Keep the original request stream and validated query for the player handler.
+  return endpoint.handler(req, res);
+};

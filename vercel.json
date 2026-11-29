@@ -6,6 +6,9 @@
     "api/client-config.js": {
       "maxDuration": 75
     },
+    "api/player-app.js": {
+      "maxDuration": 40
+    },
     "api/app-state-backup.js": {
       "maxDuration": 300
     }

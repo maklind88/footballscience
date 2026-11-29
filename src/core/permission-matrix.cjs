@@ -391,7 +391,7 @@ const platformPermissionMatrix = Object.freeze([
     admin: ["admin"],
     observe: ["admin"],
   }, {
-    routes: ["/api/client-config", "/api/auth-health"],
+    routes: ["/api/client-config", "/api/auth-health", "/api/player-app"],
   }),
 ]);
 
@@ -478,6 +478,13 @@ const apiRouteSecurity = Object.freeze({
     public: true,
     actions: Object.freeze({ GET: "read", POST: "write" }),
     rateLimits: Object.freeze({ read: 80, write: 12 }),
+    enforcePermission: false,
+  }),
+  "/api/player-app": Object.freeze({
+    moduleId: "auth",
+    public: true,
+    actions: Object.freeze({ GET: "read", POST: "write", PATCH: "write" }),
+    rateLimits: Object.freeze({ read: 90, write: 60 }),
     enforcePermission: false,
   }),
   "/api/auth-health": Object.freeze({

@@ -41,7 +41,8 @@ export async function syntheticPostgres() {
     assert.equal(existsSync(root), false);
   };
   try {
-    assert.match(await pg.run("psql", ["--version"]), /PostgreSQL\) 17\./);
+    // The version probe can exit before an empty stdin write reaches it.
+    assert.match(await pg.run("psql", ["--version"], { input: undefined }), /PostgreSQL\) 17\./);
     mkdirSync(socket, { mode: 0o700 });
     await pg.run("initdb", ["-D", data, "-U", "synthetic", "--auth-local=trust", "--auth-host=reject", "--encoding=UTF8", "--no-locale"]);
     await start();

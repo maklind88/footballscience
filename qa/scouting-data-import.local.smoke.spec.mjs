@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
+import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const fixturePath = process.env.SCOUTING_IMPORT_FIXTURE || "";
 const hasFixture = Boolean(fixturePath) && fs.existsSync(fixturePath);
@@ -72,7 +73,7 @@ test("Scouting parses and previews a production-shaped workbook without freezing
   });
   await expect.poll(() => page.evaluate(() => document.body.dataset.userRole || ""), { timeout: 10_000 }).toBe("admin");
 
-  await page.locator('[data-open-workspace="scouting"]:visible').first().click();
+  await clickScoutingWorkspace(page);
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });
   await page.locator(".scouting-settings-menu > summary").click();
   await page.locator('[data-open-scouting-settings-panel="datasource"]').click();

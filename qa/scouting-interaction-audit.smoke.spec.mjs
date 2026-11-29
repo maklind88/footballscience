@@ -3,6 +3,7 @@ import {
   startScoutingDatabaseLoad,
   waitForScoutingRows,
 } from "./helpers/scouting-database-readiness.mjs";
+import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const workspaceHubKey = "football-workspace-hub-v3";
 const scoutingStorageKey = "football-scouting-v1";
@@ -89,9 +90,7 @@ async function openScouting(page, results) {
     results,
     "open scouting",
     1200,
-    async () => {
-      await page.locator('[data-open-workspace="scouting"]:visible').first().click();
-    },
+    () => clickScoutingWorkspace(page),
     async () => {
       await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });
     }

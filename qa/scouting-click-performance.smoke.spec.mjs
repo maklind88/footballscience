@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const workspaceHubKey = "football-workspace-hub-v3";
 const releaseQaLifecycleEvents = new Set(["qa", "qa:deploy"]);
@@ -287,9 +288,7 @@ test("Scouting critical clicks stay within interaction budgets", async ({ page }
     results,
     "open scouting workspace",
     budgets.openWorkspace,
-    async () => {
-      await page.locator('[data-open-workspace="scouting"]:visible').first().click();
-    },
+    () => clickScoutingWorkspace(page),
     async () => {
       await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();
       await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "scouting");

@@ -2,7 +2,7 @@ const { getCurrentActor, parseJsonBody, sendJson } = require("./_lib/supabase-ad
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { callCheckinRpc, checkinWeekEnd, currentCourageActivity, projectWellness } = require("./_lib/performance-checkins.js");
-const { readPerformanceSources } = require("./_lib/performance-load-sources.js");
+const { readPlayerPortalSources } = require("./_lib/performance-load-sources.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
 
 const route = "/api/performance-rpe";
@@ -10,7 +10,7 @@ const demoActivityId = "performance-qa-session";
 const unavailable = "No active player profile is linked to this account. Contact your team administrator.";
 
 function createRpeResponseHandler({
-  readActor = getCurrentActor, rpc = callCheckinRpc, readSources = readPerformanceSources, now = () => new Date(),
+  readActor = getCurrentActor, rpc = callCheckinRpc, readSources = readPlayerPortalSources, now = () => new Date(),
   standalone = false,
 } = {}) {
   return async function performanceRpe(req, res) {

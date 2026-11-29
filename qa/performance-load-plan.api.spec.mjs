@@ -113,6 +113,13 @@ test("the owner projection uses saved identities and activities within the reque
     { id: "squad-athlete", roleGroup: "Midfielder" },
     { id: "removed" },
     { id: "archived", archivedAt: "2026-09-01" },
+    { id: "deleted", deletedAt: "2026-09-01" },
+    { id: "academy", rosterType: "academy", countsInSquad: true, roleGroup: "Academy unit" },
+    { id: "guest", playerType: "Training guest", temporaryFrom: week, temporaryTo: "2026-11-29" },
+    { id: "trial", rosterType: "trialist" },
+    { id: "loan", rosterType: "loan" },
+    { id: "non-member", countsInSquad: false },
+    { id: "legacy-member", rosterType: "Squad player", countsInSquad: true },
     { id: "ambiguous" }, { id: "ambiguous" },
   ];
   const events = [
@@ -129,7 +136,8 @@ test("the owner projection uses saved identities and activities within the reque
     expect(Object.hasOwn(snapshots, key)).toBe(true);
     return { key, value: JSON.stringify(snapshots[key]) };
   });
-  expect([...sources.subjectKeys]).toEqual(["team", subjectKey, "role:Midfielder"]);
+  expect([...sources.subjectKeys]).toEqual(["team", subjectKey, "player:legacy-member", "role:Midfielder"]);
+  expect(sources.players.map(({ id }) => id)).toEqual(["squad-athlete", "legacy-member"]);
   expect([...sources.activityIds]).toEqual([activityId, "fixture"]);
 });
 

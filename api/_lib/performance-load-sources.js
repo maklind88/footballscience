@@ -69,19 +69,20 @@ function uniqueById(items) {
   return items.filter((item) => typeof item?.id === "string" && item.id.trim() && counts.get(item.id) === 1);
 }
 
-async function readPerformanceRoster(readState = readSnapshot) {
+async function readPerformanceRoster(readState = readSnapshot, { squadOnly = false } = {}) {
   const squadEntry = await readState(squadKey);
   const squad = squadEntry && !squadEntry.removed ? JSON.parse(squadEntry.value) : null;
   if (!Array.isArray(squad?.players)) throw new Error("Central Performance sources are incomplete.");
 
-  const removed = new Set(squad.removedPlayerIds || squad.deletedPlayerIds || squad.removedIds || []);
-  return uniqueById(squad.players).filter(({ id, archivedAt, deletedAt }) =>
-    id.length <= 193 && !removed.has(id) && !archivedAt && !deletedAt
-  );
+  const { selectActivePerformanceProfiles, selectPerformanceSquadPlayers } =
+    await import("../../src/modules/performance/performance-squad-roster.mjs");
+  return (squadOnly ? selectPerformanceSquadPlayers : selectActivePerformanceProfiles)(squad);
 }
 
-async function readPerformanceSources(week, end, readState = readSnapshot) {
-  const [players, scheduleEntry] = await Promise.all([readPerformanceRoster(readState), readState(scheduleKey)]);
+async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true } = {}) {
+  const [players, scheduleEntry] = await Promise.all([
+    readPerformanceRoster(readState, { squadOnly }), readState(scheduleKey),
+  ]);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
   if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
 
@@ -99,4 +100,8 @@ async function readPerformanceSources(week, end, readState = readSnapshot) {
   return { players, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
 }
 
-module.exports = { resolvePerformanceTeam, readPerformanceRoster, readPerformanceSources };
+function readPlayerPortalSources(week, end) {
+  return readPerformanceSources(week, end, readSnapshot, { squadOnly: false });
+}
+
+module.exports = { resolvePerformanceTeam, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources };

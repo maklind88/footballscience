@@ -1,0 +1,23 @@
+export function selectActivePerformanceProfiles(state) {
+  if (!Array.isArray(state?.players)) return [];
+  const removed = new Set(state.removedPlayerIds || state.deletedPlayerIds || state.removedIds || []);
+  const counts = new Map();
+  for (const { id } of state.players.filter(Boolean)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return state.players.filter((player) => {
+    const id = player?.id;
+    return typeof id === "string" && id.trim() && id.length <= 193 && counts.get(id) === 1
+      && !removed.has(id) && !player.archivedAt && !player.deletedAt;
+  });
+}
+
+export function selectPerformanceSquadPlayers(state) {
+  return selectActivePerformanceProfiles(state).filter((player) => {
+    const type = String(player.rosterType || player.roster_type || player.playerType || player.player_type || player.squadType || "")
+      .trim().toLowerCase().replace(/[\s_]+/g, "-");
+    // Squad normalizes the explicit roster type before deriving countsInSquad.
+    // Older profiles without a type use the saved membership flag.
+    if (type) return type === "squad" || type === "squad-player";
+    const membership = String(player.countsInSquad ?? player.counts_in_squad ?? "").trim().toLowerCase();
+    return !["false", "0", "off"].includes(membership);
+  });
+}

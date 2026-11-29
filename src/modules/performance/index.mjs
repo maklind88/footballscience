@@ -64,7 +64,12 @@ export function createPerformanceSurface(context) {
     const team = getTeam();
     const planning = view === "load-plan" ? loadPlan?.getView(overview, sources) : null;
     const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0]) : null;
-    const checkinView = view === "checkins" ? checkins.getView(weekDates(date)[0], date, checkinPlayer) : null;
+    let checkinView = null;
+    if (view === "checkins") {
+      const squadIds = sources.players.map(({ id }) => id);
+      if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
+      checkinView = checkins.getView(weekDates(date)[0], date, checkinPlayer, squadIds);
+    }
     const focus = focusKey || root.ownerDocument.activeElement?.dataset?.prFocus;
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;

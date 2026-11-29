@@ -313,7 +313,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
 
   function getView(overview, sources) {
     const days = createLoadPlanWeek(overview, sources.events);
-    players = sources.playersFor?.(days.map(({ date }) => date)) ?? overview.squad;
+    players = overview.squad;
     activities = days.flatMap((day) => day.activities);
     if (!hasReferenceScope(referenceScope)) referenceScope = "team";
     const requested = players.find(({ id }) => id === requestedPlayerId);

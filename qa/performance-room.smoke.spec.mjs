@@ -29,11 +29,15 @@ async function boot(page, { fromSquad = false, backend } = {}) {
       { id: "qa-player-a", name: "Alex Example", number: "8", position: "Midfielder", rosterType: "squad" },
       { id: "qa-player-b", name: "Blair Example", number: "4", position: "Defender", rosterType: "squad" },
       { id: "qa-player-c", name: "Casey Example", number: "6", position: "Midfielder", rosterType: "squad" },
+      ...(backend?.extraPlayers ?? []),
     ] },
     [medicalKey]: { rosterVersion: "qa-performance", players: [
       { id: "qa-player-a", name: "Alex Example" }, { id: "qa-player-b", name: "Blair Example" },
       { id: "qa-outside", name: "Outside Roster" },
+      ...(backend?.extraPlayers ?? []),
     ], records: [
+      ...(backend?.extraPlayers ?? []).map(({ id }) =>
+        ({ id: `medical-${id}`, playerId: id, date: day, participation: 0, status: "unavailable" })),
       { id: "qa-a", playerId: "qa-player-a", date: day, participation: 100, status: "full" },
       { id: "qa-b", playerId: "qa-player-b", date: day, participation: 50, status: "modified", comment: "Private clinical note" },
       { id: "qa-c", playerId: "qa-outside", date: day, participation: 0, status: "unavailable" },
@@ -738,4 +742,45 @@ test("a signed-in player on mobile sees their own records and submits a 1-10 RPE
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText("82.5 / 100")).toBeHidden();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("academy players stay outside the active squad, team week and Wellness/RPE staff selections", async ({ page }) => {
+  const academyId = "qa-academy";
+  const backend = {
+    canEdit: true, records: [], writes: [],
+    extraPlayers: [{
+      id: academyId, name: "Academy Example", rosterType: "academy", countsInSquad: true,
+      temporaryFrom: "2026-11-23", temporaryTo: "2026-11-30",
+    }],
+    checkins(request, params, entries) {
+      return {
+        canManageAccounts: true,
+        linkedPlayerIds: [academyId],
+        players: entries[squadKey].players,
+        activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
+        wellness: [{ playerId: academyId, date: day, score: 82, sleepQuality: "Normal" }],
+        rpe: [{ playerId: academyId, activityId: "qa-training", date: day, rating: 7 }],
+      };
+    },
+  };
+  const room = await boot(page, { backend });
+  await expect(room.getByRole("button", { name: "Unavailable 0", exact: true })).toBeVisible();
+  await expect(room.getByText("Academy Example", { exact: true })).toHaveCount(0);
+  await expect(room.getByRole("button", { name: /Blair Example.*Modified/ })).toBeVisible();
+
+  const navigation = room.getByRole("navigation", { name: "Performance Room" });
+  await navigation.getByRole("button", { name: "Players", exact: true }).click();
+  await expect(room.getByRole("button", { name: /Casey Example/ })).toBeVisible();
+  await expect(room.getByText("Academy Example", { exact: true })).toHaveCount(0);
+
+  await navigation.getByRole("button", { name: "Open Team week" }).click();
+  await room.getByRole("button", { name: "By player", exact: true }).click();
+  await expect(room.getByRole("row", { name: /Alex Example/ })).toBeVisible();
+  await expect(room.getByRole("row", { name: /Academy Example/ })).toHaveCount(0);
+
+  await navigation.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
+  await expect(room.getByText("0 of 3 players recorded")).toBeVisible();
+  await expect(room.getByText("0 / 0 assigned players answered")).toBeVisible();
+  await expect(room.getByRole("option", { name: "Academy Example" })).toHaveCount(0);
+  await expect(room.getByRole("row", { name: /Academy Example/ })).toHaveCount(0);
 });

@@ -1,9 +1,10 @@
 import { createMedicalRuntimeActivitySelectors } from "../medical/medical-runtime-activity-selectors.mjs";
+import { selectPerformanceSquadPlayers } from "./performance-squad-roster.mjs";
 
 export function createPerformancePlatformAdapter(context) {
   const {
     canRead, getSchedule, getUniqueEvents, getPeriodizationDay, getSessions,
-    getSquad, getMedicalState, medicalRules, getDrillLibrary, isTemporaryPlayer, isTemporaryPlayerActive,
+    getSquad, getMedicalState, medicalRules, getDrillLibrary,
   } = context;
 
   function getAvailability(date, players) {
@@ -33,19 +34,15 @@ export function createPerformancePlatformAdapter(context) {
 
   function read(date, { includeDrills = false } = {}) {
     const hasSchedule = canRead("schedule");
-    const squad = canRead("player-profiles") ? getSquad()?.players ?? [] : [];
-    const activeSquad = squad.filter((player) => player?.id && player.name && !player.archivedAt && !player.deletedAt);
-    const playersFor = (dates) => activeSquad
-      .filter((player) => !isTemporaryPlayer(player) || dates.some((day) => isTemporaryPlayerActive(player, day)))
+    const squad = canRead("player-profiles") ? getSquad() : null;
+    const players = selectPerformanceSquadPlayers(squad).filter(({ name }) => name)
       .map(({ id, name, number, position, roleGroup }) => ({ id, name, number, position, roleGroup }));
-    const players = playersFor([date]);
 
     return {
       events: hasSchedule ? getUniqueEvents(getSchedule()?.events ?? []) : [],
       getPeriodization: canRead("periodization") ? (day) => getPeriodizationDay(day, hasSchedule) : () => ({}),
       sessions: canRead("session-planner") ? getSessions()?.sessions ?? {} : {},
       players,
-      playersFor,
       getAvailability: (day, roster = players) => getAvailability(day, roster),
       drills: includeDrills && canRead("session-planner") ? getDrillLibrary() : [],
     };

@@ -19,8 +19,8 @@ export function createPerformanceCheckins(api, render) {
     if (!keepActivity) selectedActivity = "";
   }
 
-  function getView(week, date, playerId) {
-    const key = JSON.stringify([week, playerId]);
+  function getView(week, date, playerId, squadIds) {
+    const key = JSON.stringify([week, playerId, squadIds]);
     if (current?.key !== key) {
       request?.abort();
       request = new AbortController();
@@ -28,7 +28,15 @@ export function createPerformanceCheckins(api, render) {
       current = state;
       void api.readCheckins(week, playerId, request.signal).then((data) => {
         if (current !== state) return;
-        Object.assign(state, data, { phase: "ready" });
+        const squad = new Set(squadIds);
+        const { players, wellness, rpe, linkedPlayerIds } = data;
+        Object.assign(state, data, {
+          phase: "ready",
+          players: players.filter(({ id }) => squad.has(id)),
+          wellness: wellness.filter(({ playerId }) => squad.has(playerId)),
+          rpe: rpe.filter(({ playerId }) => squad.has(playerId)),
+          linkedPlayerIds: linkedPlayerIds.filter((id) => squad.has(id)),
+        });
         render();
       }, (error) => {
         if (current !== state) return;

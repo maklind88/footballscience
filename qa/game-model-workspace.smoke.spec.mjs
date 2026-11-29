@@ -210,6 +210,12 @@ test("Game Model uses the available width and switches to a compact sub-phase se
   const phaseList = workspace.getByRole("navigation", { name: "Game Model sub-phases" });
   const phaseSelect = workspace.locator("[data-gm-subphase-select]");
   await expect(phaseList).toBeVisible();
+  await expect(phaseList.getByRole("heading", { name: "In Possession", exact: true })).toBeVisible();
+  await expect(phaseList.getByRole("heading", { name: /^(Offensive|Defensive) Transition$/ })).toHaveCount(0);
+  for (const label of ["Offensive Transition", "Defensive Transition"]) {
+    await phaseList.getByRole("button", { name: label, exact: true }).click();
+    await expect(workspace.getByRole("heading", { name: label, exact: true })).toBeVisible();
+  }
   await chooseBuildUp(workspace);
   await showActions(workspace);
 
@@ -240,8 +246,12 @@ test("Game Model uses the available width and switches to a compact sub-phase se
     }
   }
 
-  await phaseSelect.selectOption("creating-phase");
-  await expect(phaseSelect).toHaveValue("creating-phase");
+  await expect(phaseSelect.locator('optgroup[label="In Possession"]')).toHaveCount(1);
+  for (const label of ["Offensive Transition", "Defensive Transition"]) {
+    await expect(phaseSelect.locator(":scope > option").filter({ hasText: label })).toHaveCount(1);
+    await phaseSelect.selectOption({ label });
+    await expect(workspace.locator("[data-gm-heading]")).toHaveText(label);
+  }
   await expect(workspace.getByRole("combobox", { name: "Position", exact: true })).toBeVisible();
   await workspace.getByRole("button", { name: "Add action", exact: true }).click();
   const editor = workspace.getByRole("form", { name: "Add action" });

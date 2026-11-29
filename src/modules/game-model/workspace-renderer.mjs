@@ -20,18 +20,24 @@ function renderSubPhases(selectedId, disabled) {
     if (!phases.has(subPhase.phase)) phases.set(subPhase.phase, []);
     phases.get(subPhase.phase).push(subPhase);
   }
+  const groups = Array.from(phases, ([phase, subPhases]) => {
+    const repeatsSubPhase = subPhases.length === 1 && subPhases[0].label === phase;
+    return { heading: repeatsSubPhase ? "" : phase, subPhases };
+  });
   return `<nav class="gm-subphases" aria-label="Game Model sub-phases">
-    ${Array.from(phases, ([phase, subPhases]) => `<div class="gm-phase">
-      <h2>${esc(phase)}</h2>
+    ${groups.map(({ heading, subPhases }) => `<div class="gm-phase">
+      ${heading ? `<h2>${esc(heading)}</h2>` : ""}
       ${subPhases.map(({ id, label }) => `<button type="button" data-gm-subphase="${esc(id)}"
         ${id === selectedId ? 'aria-current="page"' : ""}${disabled}>${esc(label)}</button>`).join("")}
     </div>`).join("")}
   </nav>
   <label class="gm-mobile-subphases">Sub-Phase
     <select data-gm-subphase-select${disabled}>
-      ${Array.from(phases, ([phase, subPhases]) => `<optgroup label="${esc(phase)}">
-        ${subPhases.map(({ id, label }) => `<option value="${esc(id)}"${selected(id, selectedId)}>${esc(label)}</option>`).join("")}
-      </optgroup>`).join("")}
+      ${groups.map(({ heading, subPhases }) => {
+        const options = subPhases.map(({ id, label }) =>
+          `<option value="${esc(id)}"${selected(id, selectedId)}>${esc(label)}</option>`).join("");
+        return heading ? `<optgroup label="${esc(heading)}">${options}</optgroup>` : options;
+      }).join("")}
     </select>
   </label>`;
 }

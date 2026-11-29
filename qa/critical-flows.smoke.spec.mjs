@@ -4256,28 +4256,45 @@ test("Session Planner save feedback stays hidden until a real change", async ({ 
 
 test("Session Planner restores a typed local draft after reload before it becomes shared data", async ({ page }) => {
   const value = `QA local draft ${Date.now()}`;
+  const revised = `${value} and a later edit`;
+  const draftKey = "football-session-planner-text-drafts-v1";
   await seedQaSessionPlannerTrainingSession(page);
   await bootApp(page);
   await openWorkspace(page, "session-planner");
   const sessionPlannerWorkspace = await waitForSessionPlannerWorkspace(page);
-  let field = sessionPlannerWorkspace.locator('[data-session-field="objective"]:visible').first();
-  if ((await field.count()) === 0) {
-    field = sessionPlannerWorkspace.locator("[data-session-field]:visible").first();
-  }
+  const field = sessionPlannerWorkspace.locator('[data-session-field="objective"]:visible').first();
+  const readDraft = () => page.evaluate(key => {
+    const { entries = [] } = JSON.parse(window.sessionStorage.getItem(key) || "{}");
+    return entries.find(entry => entry.field === "objective") ?? null;
+  }, draftKey);
+  const reloadPlanner = async () => {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForPlatformShell(page);
+    await openWorkspace(page, "session-planner");
+  };
+  const isShared = () => page.evaluate(({ key, text }) => window.localStorage.getItem(key)?.includes(text) ?? false, {
+    key: sessionPlannerKey,
+    text: value,
+  });
 
   await field.fill(value);
-  expect(await page.evaluate(({ key, text }) => window.localStorage.getItem(key)?.includes(text) ?? false, {
-    key: sessionPlannerKey,
-    text: value,
-  })).toBe(false);
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await waitForPlatformShell(page);
-  await openWorkspace(page, "session-planner");
-  await expect(page.locator('[data-session-field="objective"]:visible').first()).toHaveValue(value);
-  expect(await page.evaluate(({ key, text }) => window.localStorage.getItem(key)?.includes(text) ?? false, {
-    key: sessionPlannerKey,
-    text: value,
-  })).toBe(false);
+  expect(await isShared()).toBe(false);
+  await reloadPlanner();
+  await expect(field).toHaveValue(value);
+  await sessionPlannerWorkspace.evaluate(node => node.append(document.createComment("QA workspace update")));
+  expect(await readDraft()).toMatchObject({ date: qaSessionPlannerTrainingDate, blockId: "qa-block-1", value, baseValue: "" });
+  expect(await isShared()).toBe(false);
+
+  await field.fill(revised);
+  await reloadPlanner();
+  await expect(field).toHaveValue(revised);
+  expect(await isShared()).toBe(false);
+  expect(await readDraft()).toMatchObject({ value: revised, baseValue: "" });
+
+  await field.focus();
+  await field.blur();
+  await expectStorageContains(page, sessionPlannerKey, revised);
+  expect(await readDraft()).toBeNull();
 });
 
 test("Session Planner date and block browsing does not persist view-only selection", async ({ page }) => {

@@ -56,15 +56,21 @@ export function bindSessionPlannerWorkspaceInputChangeController(deps = {}) {
     return { date, blockId: block.id, field: name };
   }
 
+  function getTextDraftBaseValue(field) {
+    return field.dataset.sessionDraftBaseValue ?? field.defaultValue ?? field.value;
+  }
+
   function restoreTextDraft(field) {
     const context = getTextDraftContext(field);
     if (!context) return false;
-    const result = drafts.restore(context, field.value);
-    if (result.status === "restore") {
+    // The live value may already contain the restored draft.
+    const baseValue = getTextDraftBaseValue(field);
+    const result = drafts.restore(context, baseValue);
+    if (result.status === "restore" && field.value !== result.value) {
       field.value = result.value;
       resizeTextarea(field);
     }
-    field.dataset.sessionDraftBaseValue = field.value;
+    field.dataset.sessionDraftBaseValue = baseValue;
     field.toggleAttribute?.("data-session-draft-conflict", result.status === "conflict");
     return result.status === "restore";
   }
@@ -76,18 +82,20 @@ export function bindSessionPlannerWorkspaceInputChangeController(deps = {}) {
   function recordTextDraft(field) {
     const context = getTextDraftContext(field);
     if (!context) return false;
-    return drafts.record(context, field.value, field.dataset.sessionDraftBaseValue ?? field.value);
+    return drafts.record(context, field.value, getTextDraftBaseValue(field));
   }
 
   function commitSelectedBlockField(field) {
     if (!field?.dataset?.sessionField) {
       return false;
     }
+    const context = getTextDraftContext(field);
     const saved = updateSelectedBlockField(field.dataset.sessionField, field.value, {
       syncExerciseReview: field.dataset.sessionField === "postSessionNotes",
     });
-    if (saved) {
-      drafts.clear(getTextDraftContext(field));
+    if (saved && context) {
+      drafts.clear(context);
+      field.dataset.sessionDraftBaseValue = String(getSelectedBlock()?.[context.field] ?? field.value);
     }
     return saved;
   }

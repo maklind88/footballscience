@@ -63,7 +63,8 @@ async function mockIdpPlayer(page) {
 
 async function selectGameModel(page) {
   const nav = page.getByRole("navigation", { name: "Platform sections" });
-  const entry = nav.getByRole("button", { name: "Game Model", exact: true });
+  const entry = nav.locator('[data-open-workspace="game-model"]');
+  if (!await entry.isVisible()) await nav.locator(".platform-nav-more-trigger").click();
   await expect(entry).toBeVisible();
   await entry.click();
   await expect(entry).toHaveClass(/is-active/);
@@ -200,4 +201,51 @@ test("staff can add and edit both principle types from the same sub-phase", asyn
     expect(writes.at(-1).item).toMatchObject({ id: created.id, kind, revision: 1, detail: "Show before the ball arrives." });
   }
   expect(writes).toHaveLength(4);
+});
+
+test("Game Model uses the available width and switches to a compact sub-phase selector", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 764 });
+  await mockCatalog(page);
+  const workspace = await openGameModel(page);
+  const phaseList = workspace.getByRole("navigation", { name: "Game Model sub-phases" });
+  const phaseSelect = workspace.locator("[data-gm-subphase-select]");
+  await expect(phaseList).toBeVisible();
+  await chooseBuildUp(workspace);
+  await showActions(workspace);
+
+  for (const width of [1418, 1920, 1024, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 764 });
+    const dimensions = await workspace.evaluate((view) => {
+      const mount = view.querySelector("#gameModelWorkspace");
+      const layout = mount.querySelector(".gm-layout");
+      const main = mount.querySelector(".gm-main");
+      return {
+        available: view.clientWidth,
+        mount: mount.clientWidth,
+        layout: layout.clientWidth,
+        main: main.clientWidth,
+        overflow: Math.max(layout.scrollWidth - layout.clientWidth, main.scrollWidth - main.clientWidth),
+      };
+    });
+    expect(Math.abs(dimensions.mount - dimensions.available), `width ${width}`).toBeLessThanOrEqual(1);
+    expect(dimensions.overflow, `width ${width}`).toBeLessThanOrEqual(1);
+    if (dimensions.mount <= 760) {
+      await expect(phaseList).toBeHidden();
+      await expect(phaseSelect).toHaveValue("build-up");
+      expect(dimensions.main).toBe(dimensions.layout);
+    } else {
+      await expect(phaseList).toBeVisible();
+      await expect(phaseSelect).toBeHidden();
+      expect(dimensions.layout - dimensions.main).toBeGreaterThan(160);
+    }
+  }
+
+  await phaseSelect.selectOption("creating-phase");
+  await expect(phaseSelect).toHaveValue("creating-phase");
+  await expect(workspace.getByRole("combobox", { name: "Position", exact: true })).toBeVisible();
+  await workspace.getByRole("button", { name: "Add action", exact: true }).click();
+  const editor = workspace.getByRole("form", { name: "Add action" });
+  await expect(editor.getByRole("button", { name: "Save action", exact: true })).toBeVisible();
+  expect(await editor.evaluate((form) => form.scrollWidth - form.clientWidth)).toBeLessThanOrEqual(1);
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
 });

@@ -1,9 +1,12 @@
+#gameModelWorkspace {
+  container: game-model / inline-size;
+  inline-size: 100%;
+}
+
 .gm-workspace {
   color: var(--fs-text, #1d1d1f);
   min-width: 0;
-  max-width: 1440px;
-  margin-inline: auto;
-  padding: clamp(16px, 2.4vw, 34px);
+  padding: clamp(14px, 2.3cqi, 32px);
   line-height: 1.45;
 }
 
@@ -24,8 +27,8 @@
 
 .gm-layout {
   display: grid;
-  grid-template-columns: clamp(160px, 20vw, 225px) minmax(0, 1fr);
-  gap: clamp(18px, 3vw, 38px);
+  grid-template-columns: clamp(176px, 18cqi, 236px) minmax(0, 1fr);
+  gap: clamp(18px, 2.2cqi, 32px);
   align-items: start;
 }
 
@@ -277,7 +280,7 @@
 .gm-archived { margin-top: 12px; }
 .gm-archived .gm-items { margin-top: 6px; }
 
-@media (max-width: 720px) {
+@container game-model (max-width: 760px) {
   .gm-header { margin-bottom: 13px; }
   .gm-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .gm-subphases { display: none; }
@@ -294,6 +297,6 @@
   .gm-item-controls { justify-content: start; }
 }
 
-@media (max-width: 350px) {
+@container game-model (max-width: 350px) {
   .gm-position-filter { flex-wrap: wrap; }
 }

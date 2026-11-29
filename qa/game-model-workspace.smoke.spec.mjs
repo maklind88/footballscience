@@ -174,17 +174,24 @@ test("Game Model read-only access still shows actions and exposes no write contr
   expect(writes).toHaveLength(0);
 });
 
-test("staff can add and edit both principle types from the same sub-phase", async ({ page }) => {
+test("staff can manage principles from the tabs and each row", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 764 });
   const { writes } = await mockCatalog(page);
   const workspace = await openGameModel(page);
   await chooseBuildUp(workspace);
+  const tabs = workspace.getByRole("navigation", { name: "Game Model sections" });
+  const addPrinciple = workspace.getByRole("button", { name: "Add principle", exact: true });
+  const wideTabs = await tabs.boundingBox();
+  const wideAdd = await addPrinciple.boundingBox();
+  expect(wideAdd.x).toBeGreaterThan(wideTabs.x + wideTabs.width);
+  expect(wideAdd.y).toBeLessThan(wideTabs.y + wideTabs.height);
 
   for (const [section, kind, title] of [
     ["Team Principles", "team-principle", "Create a free passing lane"],
     ["Mini-Game Principles", "mini-game-principle", "Move as the pass travels"],
   ]) {
     await workspace.getByRole("button", { name: section, exact: true }).click();
-    await workspace.getByRole("button", { name: "Add principle", exact: true }).click();
+    await addPrinciple.click();
     const editor = workspace.getByRole("form", { name: "Add principle" });
     await editor.getByLabel("Principle", { exact: true }).fill(title);
     await editor.getByLabel("Detail", { exact: true }).fill("Make the next pass possible.");
@@ -201,6 +208,43 @@ test("staff can add and edit both principle types from the same sub-phase", asyn
     expect(writes.at(-1).item).toMatchObject({ id: created.id, kind, revision: 1, detail: "Show before the ball arrives." });
   }
   expect(writes).toHaveLength(4);
+
+  const title = "Find the Third";
+  const more = workspace.getByLabel(`More options for ${title}`, { exact: true });
+  const archive = workspace.getByRole("button", { name: `Archive ${title}`, exact: true });
+  await expect(workspace.getByRole("button", { name: `Edit ${title}`, exact: true })).toBeVisible();
+  await expect(archive).toBeHidden();
+  await more.press("Enter");
+  await expect(archive).toBeVisible();
+  await archive.press("Escape");
+  await expect(archive).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await more.press("Space");
+  await archive.press("Enter");
+  const confirmation = page.getByRole("dialog", { name: "Archive this item?" });
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(more).toBeFocused();
+  await expect(archive).toBeHidden();
+  expect(writes).toHaveLength(4);
+
+  await page.setViewportSize({ width: 390, height: 764 });
+  const narrowTabs = await tabs.boundingBox();
+  const narrowAdd = await addPrinciple.boundingBox();
+  expect(narrowAdd.y).toBeGreaterThanOrEqual(narrowTabs.y + narrowTabs.height);
+  await more.click();
+  const narrowArchive = await archive.boundingBox();
+  expect(narrowArchive.x).toBeGreaterThanOrEqual(0);
+  expect(narrowArchive.x + narrowArchive.width).toBeLessThanOrEqual(390);
+  await archive.click();
+  await confirmation.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(workspace.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+  expect(writes.at(-1).item).toMatchObject({ id: "mini-build-up-third-player", archived: true });
+
+  await workspace.getByRole("button", { name: "Show archived (1)", exact: true }).click();
+  await workspace.getByRole("button", { name: `Restore ${title}`, exact: true }).click();
+  await expect(workspace.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  expect(writes.at(-1).item).toMatchObject({ id: "mini-build-up-third-player", archived: false });
 });
 
 test("Game Model uses the available width and switches to a compact sub-phase selector", async ({ page }) => {

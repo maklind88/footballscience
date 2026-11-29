@@ -42,10 +42,13 @@ function renderSubPhases(selectedId, disabled) {
   </label>`;
 }
 
-function renderSectionTabs(kind, disabled) {
-  return `<nav aria-label="Game Model sections" class="gm-sections">
-    ${sections.map(({ id, label }) => `<button type="button" data-gm-section="${id}" aria-pressed="${id === kind}"${disabled}>${label}</button>`).join("")}
-  </nav>`;
+function renderSectionToolbar({ kind, editable, draft }, disabled) {
+  return `<div class="gm-section-toolbar">
+    <nav aria-label="Game Model sections" class="gm-sections">
+      ${sections.map(({ id, label }) => `<button type="button" data-gm-section="${id}" aria-pressed="${id === kind}"${disabled}>${label}</button>`).join("")}
+    </nav>
+    ${kind !== "individual-action" && editable && !draft ? `<button type="button" class="gm-add-principle" data-gm-add${disabled}>Add principle</button>` : ""}
+  </div>`;
 }
 
 function renderPositionFilter(value, disabled) {
@@ -68,6 +71,8 @@ function renderItemContext(item) {
 
 function renderItem(item, editable, disabled) {
   const action = item.archived ? "Restore" : "Archive";
+  const archiveButton = `<button type="button" class="gm-quiet" data-gm-archive aria-label="${action} ${esc(item.title)}"${disabled}>${action}</button>`;
+  const archiveInMenu = !item.archived && item.kind !== "individual-action";
   return `<li class="gm-item" data-gm-item-id="${esc(item.id)}">
     <div class="gm-item-content">
       <h3>${esc(item.title)}</h3>
@@ -75,7 +80,10 @@ function renderItem(item, editable, disabled) {
     </div>
     ${editable ? `<div class="gm-item-controls">
       ${item.archived ? "" : `<button type="button" class="gm-quiet" data-gm-edit aria-label="Edit ${esc(item.title)}"${disabled}>Edit</button>`}
-      <button type="button" class="gm-quiet" data-gm-archive aria-label="${action} ${esc(item.title)}"${disabled}>${action}</button>
+      ${archiveInMenu ? `<details class="gm-item-menu"${disabled ? " inert" : ""}>
+        <summary data-gm-item-menu-trigger aria-label="More options for ${esc(item.title)}"><span aria-hidden="true">⋯</span></summary>
+        <div class="gm-item-menu-panel">${archiveButton}</div>
+      </details>` : archiveButton}
     </div>` : ""}
   </li>`;
 }
@@ -155,7 +163,6 @@ function renderFeedback(model) {
 function renderList(model) {
   const { items, subPhaseId, kind, positionId, editable, showArchived, draft, saving } = model;
   const isAction = kind === "individual-action";
-  const noun = isAction ? "action" : "principle";
   const disabled = draft || saving ? " disabled" : "";
   const section = sections.find((entry) => entry.id === kind);
   const matches = items.filter((item) => item.subPhaseId === subPhaseId && item.kind === kind
@@ -163,12 +170,10 @@ function renderList(model) {
   const currentItems = matches.filter((item) => !item.archived);
   const archived = editable && matches.filter((item) => item.archived);
   return `<section class="gm-panel" aria-label="${section.label}">
-    <div class="gm-panel-header">
-      <div class="gm-panel-tools">
-        ${isAction ? renderPositionFilter(positionId, disabled) : ""}
-        ${editable && !draft ? `<button type="button" class="gm-primary" data-gm-add${disabled}>Add ${noun}</button>` : ""}
-      </div>
-    </div>
+    ${isAction ? `<div class="gm-panel-tools">
+      ${renderPositionFilter(positionId, disabled)}
+      ${editable && !draft ? `<button type="button" class="gm-primary" data-gm-add${disabled}>Add action</button>` : ""}
+    </div>` : ""}
     ${draft ? renderEditor(model) : ""}
     ${currentItems.length
       ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, editable, disabled)).join("")}</ul>`
@@ -197,7 +202,7 @@ export function renderGameModelWorkspace(model) {
             <p>${esc(subPhase?.phase)}</p>
             <h2 data-gm-heading tabindex="-1">${esc(subPhase?.label)}</h2>
           </header>
-          ${renderSectionTabs(kind, disabled)}
+          ${renderSectionToolbar(model, disabled)}
           ${renderFeedback(model)}
           ${renderList(model)}
         </div>

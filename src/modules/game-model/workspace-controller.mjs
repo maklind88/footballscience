@@ -54,6 +54,11 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
     control?.focus({ preventScroll: true });
   }
 
+  function dismissItemMenu(menu) {
+    menu.open = false;
+    menu.querySelector("[data-gm-item-menu-trigger]")?.focus({ preventScroll: true });
+  }
+
   function paint(focusSelector) {
     paintedEditable = canWrite();
     root.innerHTML = renderGameModelWorkspace({ ...model, editable: paintedEditable });
@@ -224,7 +229,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
         else if (succeeded) focusItem(item.id, "[data-gm-edit]");
         else if (model.draft) focus("[data-gm-draft-feedback]");
         else if (model.reloadAfterError) focus("[data-gm-reload]");
-        else focusItem(item.id, "[data-gm-archive]");
+        else focusItem(item.id, "[data-gm-item-menu-trigger], [data-gm-archive]");
       }
     }
   }
@@ -274,6 +279,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
   }
 
   root.addEventListener("click", (event) => {
+    const openMenu = root.querySelector(".gm-item-menu[open]");
+    if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
     const control = event.target.closest?.("button");
     if (!control || !root.contains(control) || model.saving) return;
     if (control.hasAttribute("data-gm-reload")) {
@@ -303,11 +310,21 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
       paint('[data-gm-section][aria-pressed="true"]');
     } else if (control.hasAttribute("data-gm-add")) startDraft();
     else if (item && !item.archived && control.hasAttribute("data-gm-edit")) startDraft(item);
-    else if (item && control.hasAttribute("data-gm-archive")) void setArchive(item);
-    else if (control.hasAttribute("data-gm-toggle-archived")) {
+    else if (item && control.hasAttribute("data-gm-archive")) {
+      if (openMenu?.contains(control)) dismissItemMenu(openMenu);
+      void setArchive(item);
+    } else if (control.hasAttribute("data-gm-toggle-archived")) {
       model.showArchived = !model.showArchived;
       paint("[data-gm-toggle-archived]");
     }
+  });
+
+  root.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const menu = event.target.closest?.(".gm-item-menu[open]");
+    if (!menu) return;
+    event.preventDefault();
+    dismissItemMenu(menu);
   });
 
   root.addEventListener("input", (event) => {

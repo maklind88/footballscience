@@ -113,12 +113,27 @@
   font-size: .86rem;
 }
 
+.gm-section-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 16px;
+  border-bottom: 1px solid var(--fs-border);
+  margin: 13px 0 12px;
+}
+
 .gm-sections {
   display: flex;
   gap: 4px 16px;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--fs-border);
-  margin: 13px 0 15px;
+  min-width: 0;
+}
+
+.gm-workspace .gm-add-principle {
+  margin-inline-start: auto;
+  margin-block-end: 5px;
+  font-size: .85rem;
+  font-weight: 650;
 }
 
 .gm-workspace .gm-sections button {
@@ -196,6 +211,48 @@
   border-color: transparent;
   color: var(--fs-text-muted, #6e6e73);
   font-size: .82rem;
+}
+
+.gm-item-menu { position: relative; }
+.gm-item-menu[inert] { opacity: .65; }
+
+.gm-item-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  list-style: none;
+  color: var(--fs-text-muted, #6e6e73);
+  cursor: pointer;
+}
+
+.gm-item-menu > summary::-webkit-details-marker { display: none; }
+.gm-item-menu > summary:hover, .gm-item-menu[open] > summary {
+  background: var(--fs-button-bg-hover, #f4f7fb);
+  color: var(--fs-text, #1d1d1f);
+}
+
+.gm-item-menu > summary:focus-visible {
+  outline: 2px solid var(--fs-accent, #0a84ff);
+  outline-offset: 2px;
+}
+
+.gm-item-menu-panel {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  padding: 4px;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-panel-bg, #fff);
+  box-shadow: 0 4px 12px rgb(0 0 0 / .12);
+}
+
+.gm-workspace .gm-item-menu-panel button {
+  padding-inline: 12px;
+  color: var(--fs-text, #1d1d1f);
 }
 
 .gm-position-labels {
@@ -291,10 +348,12 @@
     font-size: .86rem;
   }
   .gm-subphase-header { display: none; }
-  .gm-sections { margin-top: 0; gap: 0 11px; }
+  .gm-section-toolbar { margin-top: 0; }
+  .gm-sections { gap: 0 11px; }
   .gm-workspace .gm-sections button { font-size: .8rem; }
   .gm-item { gap: 5px 10px; padding: 11px 13px; flex-direction: column; }
   .gm-item-controls { justify-content: start; }
+  .gm-item-menu-panel { inset-inline: 0 auto; }
 }
 
 @container game-model (max-width: 350px) {

@@ -1656,7 +1656,7 @@ function paint(root, state) {
   const focusedPresentationShareDraft = root.querySelector("[data-video-analysis-presentation-share-draft]:focus")?.dataset.videoAnalysisPresentationShareDraft || "";
   const focusedDrawingField = root.querySelector("[data-video-analysis-drawing-field]:focus")?.dataset.videoAnalysisDrawingField || "";
   const focusedMgPrincipleSearch = Boolean(root.querySelector("[data-video-analysis-mg-principle-search]:focus"));
-  const selectionStart = root.ownerDocument?.activeElement?.selectionStart;
+  const { selectionStart, selectionEnd, selectionDirection } = root.ownerDocument?.activeElement || {};
   const activeTabId = activeAnalysisRoomTab(state);
   const sourceClips = activeTabId === "match-report"
     ? clipsForIntelligenceState({ ...state, allClips: state.clips })
@@ -1754,8 +1754,8 @@ function paint(root, state) {
                                         : null;
   if (nextFocus) {
     nextFocus.focus();
-    if (Number.isFinite(selectionStart) && typeof nextFocus.setSelectionRange === "function") {
-      nextFocus.setSelectionRange(selectionStart, selectionStart);
+    if (Number.isFinite(selectionStart) && Number.isFinite(selectionEnd) && typeof nextFocus.setSelectionRange === "function") {
+      nextFocus.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
     }
   } else restoreClipBrowserFocus();
   if (video) {

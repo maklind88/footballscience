@@ -37,6 +37,11 @@ async function installDeterministicMedia(page) {
   });
 }
 
+async function installPreloadedVideoFixture(page, initializeState) {
+  await installDeterministicMedia(page);
+  await page.addInitScript(initializeState);
+}
+
 async function markVideoMetadataReady(page, duration = 55.5) {
   await page.evaluate((durationSeconds) => {
     const video = document.querySelector("[data-video-analysis-video]");
@@ -640,7 +645,7 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
 });
 
 test("Video Analysis Clip Library groups clips by searchable football metadata", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;
     Object.defineProperty(HTMLMediaElement.prototype, "play", {
       configurable: true,
@@ -775,7 +780,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
 });
 
 test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     const phases = ["In Possession", "Out of Possession", "Offensive Transition", "Defensive Transition", "Set Pieces"];
     const outcomes = ["Positive", "Development", "Neutral"];
     window.__videoAnalysisSmokeClips = Array.from({ length: 500 }, (_, index) => ({
@@ -847,7 +852,7 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }) =
 });
 
 test("Video Analysis Timeline keeps true scale, overlays clips, and undoes merges", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisSmokeClips = [
       {
         id: "overlap-1",
@@ -973,8 +978,7 @@ test("Video Analysis Timeline keeps true scale, overlays clips, and undoes merge
 });
 
 test("Video Analysis deletes a selected timeline tag with the Delete key", async ({ page }) => {
-  await installDeterministicMedia(page);
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisSmokeClips = [
       {
         id: "clip-delete-1",
@@ -1036,8 +1040,7 @@ test("Video Analysis deletes a selected timeline tag with the Delete key", async
 });
 
 test("Video Analysis confirms before deleting an entire timeline row", async ({ page }) => {
-  await installDeterministicMedia(page);
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisSmokeClips = [
       {
         id: "row-delete-1",
@@ -1114,7 +1117,7 @@ test("Video Analysis confirms before deleting an entire timeline row", async ({ 
 });
 
 test("Video Analysis Tab jumps to the next timeline tag in row order", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisSmokeClips = [
       {
         id: "tab-build-up-1",
@@ -1184,7 +1187,7 @@ test("Video Analysis Tab jumps to the next timeline tag in row order", async ({ 
 });
 
 test("Video Analysis Tab skips a timeline tag while deletion is still saving", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisArchiveDelayMs = 750;
     window.__videoAnalysisSmokeClips = [
       {
@@ -1259,7 +1262,7 @@ test("Video Analysis Tab skips a timeline tag while deletion is still saving", a
 });
 
 test("Video Analysis Tag Panel creates a 15 second timeline tag from a code button", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;
     Object.defineProperty(HTMLMediaElement.prototype, "play", {
       configurable: true,
@@ -1824,7 +1827,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
 });
 
 test("Video Analysis Tag Panel uses the red timeline playhead when video metadata is not ready", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
       match: {
@@ -1904,7 +1907,7 @@ test("Video Analysis Tag Panel uses the red timeline playhead when video metadat
 });
 
 test("Video Analysis player buttons create IDP player clips from the playhead", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
       match: {
@@ -1966,7 +1969,7 @@ test("Video Analysis player buttons create IDP player clips from the playhead", 
 });
 
 test("Video Analysis Unit and Development buttons create separate moment tags", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
       match: {
@@ -2038,7 +2041,7 @@ test("Video Analysis Unit and Development buttons create separate moment tags", 
 });
 
 test("Video Analysis Panel Builder creates a custom tag button", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
       match: {
@@ -2144,7 +2147,7 @@ test("Video Analysis Panel Builder creates a custom tag button", async ({ page }
 });
 
 test("Video Analysis Label selected buttons update the selected timeline clip", async ({ page }) => {
-  await page.addInitScript(() => {
+  await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
       match: {
@@ -2180,12 +2183,17 @@ test("Video Analysis Label selected buttons update the selected timeline clip", 
   await page.locator("[data-video-analysis-add-button-group]").click();
   const inspector = page.locator("[data-video-analysis-template-overlay] .video-analysis-panel-builder-inspector");
   await expect(page.locator('[data-video-analysis-template-button-list="Clip Labels"]')).toBeVisible();
-  await inspector.locator('input[data-video-analysis-button-field$=":label"]').fill("Press trigger");
+  const labelField = inspector.locator('input[data-video-analysis-button-field$=":label"]');
+  await expect(labelField).toHaveValue("New tag");
+  await labelField.selectText();
+  await markVideoMetadataReady(page, 7267.25);
+  await page.keyboard.insertText("Press trigger");
+  await expect(labelField).toHaveValue("Press trigger");
   await inspector.locator('select[data-video-analysis-button-field$=":buttonBehavior"]').selectOption("label_current");
   await inspector.locator('select[data-video-analysis-button-field$=":targetField"]').selectOption("tags");
   await page.locator("[data-video-analysis-save-template]").click();
   await page.locator('[data-video-analysis-template-overlay] .video-analysis-template-close[data-video-analysis-panel-mode="use"]').click();
-  await page.locator('[data-video-analysis-code-button]').filter({ hasText: "Press trigger" }).click();
+  await page.getByRole("button", { name: "Press trigger label_current", exact: true }).click();
 
   await expect.poll(() => page.evaluate(() => {
     const request = [...(window.__videoAnalysisRequests || [])].reverse().find((item) => item.action === "save-clip");

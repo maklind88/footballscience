@@ -973,6 +973,7 @@ test("Video Analysis Timeline keeps true scale, overlays clips, and undoes merge
 });
 
 test("Video Analysis deletes a selected timeline tag with the Delete key", async ({ page }) => {
+  await installDeterministicMedia(page);
   await page.addInitScript(() => {
     window.__videoAnalysisSmokeClips = [
       {
@@ -1035,6 +1036,7 @@ test("Video Analysis deletes a selected timeline tag with the Delete key", async
 });
 
 test("Video Analysis confirms before deleting an entire timeline row", async ({ page }) => {
+  await installDeterministicMedia(page);
   await page.addInitScript(() => {
     window.__videoAnalysisSmokeClips = [
       {

@@ -25,18 +25,21 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
   expect(platformSidebarPrimaryOrder).toEqual([
     "player-profiles",
     "schedule",
-    "game-model",
     "periodization",
-    "performance-room",
     "medical-team",
     "session-planner",
     "set-pieces-room",
     "idp",
-    "scouting",
     "analysis-room",
   ]);
-  expect(platformSidebarMoreOrder).not.toContain("set-pieces-room");
-  expect(platformSidebarMoreOrder).not.toContain("analysis-room");
-  expect(platformSidebarMoreOrder).toContain("admin");
+  expect(platformSidebarMoreOrder).toEqual([
+    "game-model",
+    "performance-room",
+    "scouting",
+    "gameplan",
+    "transfer-room",
+    "staff",
+    "admin",
+  ]);
   expect(placeholderWorkspaceContent).toEqual({});
 });

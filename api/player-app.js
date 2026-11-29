@@ -4,6 +4,7 @@ const { sendJson } = require("./_lib/supabase-admin.js");
 const route = "/api/player-app";
 const operations = new Map([
   ["session", { methods: ["POST"], handler: require("../apps/player/server/session.cjs") }],
+  ["account-request", { methods: ["POST"], handler: require("../apps/player/server/account-request.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],

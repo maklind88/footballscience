@@ -30,6 +30,14 @@ export function createProfileWorkspaceRenderer({
         </div>
         <span class="profile-role-pill">${escapeHtml(getRoleLabel(user.role))}</span>
       </header>
+      <section class="profile-todo-card" data-player-account-requests aria-labelledby="playerAccountRequestsTitle" hidden>
+        <header class="dashboard-panel-head">
+          <div><h2 id="playerAccountRequestsTitle">Player account requests</h2></div>
+          <button type="button" class="dashboard-row-action" data-player-requests-refresh>Refresh</button>
+        </header>
+        <p role="status" data-player-requests-status></p>
+        <div class="dashboard-task-list" role="list" data-player-requests-list></div>
+      </section>
       <form id="profileForm" class="platform-form profile-form">
         ${message ? `<p class="staff-message profile-wide platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
         <div class="profile-image-field profile-wide">

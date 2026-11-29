@@ -1,3 +1,5 @@
+import { createPlayerAccountRequestsInbox } from "./player-account-requests-inbox.mjs";
+
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
     getActiveWorkspaceId = () => "",
@@ -22,6 +24,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   } = deps;
   let profileWorkspaceFlashMessage = "";
   let profileWorkspaceFlashTimer = null;
+  const playerRequestsInbox = createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, win });
 
   function getProfileWorkspaceMessage(message = "") {
     const nextMessage = String(message || "");
@@ -41,6 +44,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   }
 
   function renderProfileWorkspace(message = "") {
+    playerRequestsInbox.clear();
     const ui = getUi();
     if (!ui.profileWorkspace) return;
     const user = getCurrentUser();
@@ -60,6 +64,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       hasProfilePhoto: Boolean(getUserProfileImageUrl(user)),
       message: getProfileWorkspaceMessage(message),
     });
+    playerRequestsInbox.mount(ui.profileWorkspace.querySelector?.("[data-player-account-requests]"));
   }
 
   function renderStaffWorkspace(message = "") {

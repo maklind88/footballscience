@@ -3,7 +3,7 @@ const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { normalizeGameModelUuid } = require("./game-model-scope.js");
 
 const table = "game_model_items";
-const columns = "id,kind,sub_phase_id,title,when_text,detail,position_ids,archived,revision";
+const columns = "id,kind,sub_phase_id,title,when_text,detail,position_ids,related_principle_id,technical_skill_ids,archived,revision";
 const pageSize = 200;
 const itemKinds = new Set(["team-principle", "mini-game-principle", "individual-action"]);
 
@@ -51,6 +51,8 @@ function itemFromRow(row) {
     when: row.when_text,
     detail: row.detail,
     positionIds: row.position_ids,
+    relatedPrincipleId: row.related_principle_id ?? null,
+    technicalSkillIds: row.technical_skill_ids ?? [],
     archived: row.archived,
     revision: row.revision,
   };
@@ -80,7 +82,8 @@ function validText(value, limit) {
 }
 
 async function normalizeItem(value) {
-  const { defaultGameModelItems, gameModelSubPhases, gameModelPositions } = await import("../../src/modules/game-model/catalog.mjs");
+  const { defaultGameModelItems, gameModelSubPhases, gameModelPositions, gameModelTechnicalSkills } =
+    await import("../../src/modules/game-model/catalog.mjs");
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { id, kind, subPhaseId, title, when = "", detail = "", positionIds = [], archived, revision } = value;
   const seed = defaultGameModelItems.find((item) => item.id === id);
@@ -94,19 +97,66 @@ async function normalizeItem(value) {
     || positionIds.some((id) => !gameModelPositions.some((position) => position.id === id))) return null;
   if (kind === "individual-action" && (!positionIds.length || !when.trim() || !detail.trim())) return null;
   if (kind !== "individual-action" && positionIds.length) return null;
-  return { id, kind, subPhaseId, title: title.trim(), when: when.trim(), detail: detail.trim(), positionIds, archived, revision };
+
+  const links = normalizeActionLinks(value, seed, gameModelTechnicalSkills);
+  if (!links) return null;
+  return { id, kind, subPhaseId, title: title.trim(), when: when.trim(), detail: detail.trim(), positionIds, archived, revision, ...links };
+}
+
+function normalizeActionLinks(item, seed, skills) {
+  // An omitted PATCH field must not erase a link stored by a newer client.
+  const relatedPrincipleId = Object.hasOwn(item, "relatedPrincipleId") ? item.relatedPrincipleId
+    : item.revision === 0 ? seed?.relatedPrincipleId ?? null : undefined;
+  const technicalSkillIds = Object.hasOwn(item, "technicalSkillIds") ? item.technicalSkillIds
+    : item.revision === 0 ? seed?.technicalSkillIds ?? [] : undefined;
+  if (relatedPrincipleId !== undefined && relatedPrincipleId !== null
+    && (typeof relatedPrincipleId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(relatedPrincipleId) || relatedPrincipleId.length > 180)) return null;
+  if (technicalSkillIds !== undefined && (!Array.isArray(technicalSkillIds) || technicalSkillIds.length > 64
+    || new Set(technicalSkillIds).size !== technicalSkillIds.length
+    || technicalSkillIds.some((id) => !skills.some((skill) => skill.id === id)))) return null;
+  if (item.kind !== "individual-action" && (relatedPrincipleId || technicalSkillIds?.length)) return null;
+  return { relatedPrincipleId, technicalSkillIds };
+}
+
+function matchesPrinciple(principle, id, subPhaseId) {
+  return principle.id === id && principle.subPhaseId === subPhaseId
+    && (principle.kind === "team-principle" || principle.kind === "mini-game-principle");
+}
+
+async function validateRelatedPrinciple(scope, item, options) {
+  const id = item.relatedPrincipleId;
+  if (!id) return { ok: true };
+  const invalid = failure(400, "Choose a principle from this sub-phase.");
+  const { defaultGameModelItems } = await import("../../src/modules/game-model/catalog.mjs");
+  const seed = defaultGameModelItems.find((entry) => entry.id === id);
+  if (seed) return matchesPrinciple(seed, id, item.subPhaseId) ? { ok: true } : invalid;
+  if (normalizeGameModelUuid(id) !== id) return invalid;
+
+  const query = scopedQuery(scope);
+  query.set("select", "id,kind,sub_phase_id");
+  query.set("id", `eq.${id}`);
+  query.set("kind", "in.(team-principle,mini-game-principle)");
+  query.set("sub_phase_id", `eq.${item.subPhaseId}`);
+  const result = await databaseRequest(query, options);
+  if (!result.ok) return result;
+  return result.rows.length === 1
+    && matchesPrinciple(itemFromRow(result.rows[0]), id, item.subPhaseId) ? { ok: true } : invalid;
 }
 
 async function saveGameModelItem(scope, value, options = {}) {
   if (!isScoped(scope, "write")) return failure(403, "You do not have permission to edit Game Model.");
   const item = await normalizeItem(value);
   if (!item) return failure(400, "Check the title, sub-phase and action fields before saving.");
+  const principle = await validateRelatedPrinciple(scope, item, options);
+  if (!principle.ok) return principle;
   const query = scopedQuery(scope);
   const body = {
     title: item.title,
     when_text: item.when,
     detail: item.detail,
     position_ids: item.positionIds,
+    ...(item.relatedPrincipleId === undefined ? {} : { related_principle_id: item.relatedPrincipleId }),
+    ...(item.technicalSkillIds === undefined ? {} : { technical_skill_ids: item.technicalSkillIds }),
     archived: item.archived,
     revision: item.revision + 1,
     updated_by: scope.actor.id,

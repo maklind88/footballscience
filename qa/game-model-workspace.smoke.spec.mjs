@@ -23,8 +23,8 @@ const starterItems = [
   },
 ];
 
-async function mockCatalog(page, { canEdit = true, extraItems = [], focuses } = {}) {
-  const rows = structuredClone([...starterItems, ...extraItems]);
+async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses } = {}) {
+  const rows = structuredClone([...items, ...extraItems]);
   const positionFocuses = focuses && structuredClone(focuses);
   const writes = [];
   await page.route("**/api/game-model**", async (route) => {
@@ -136,11 +136,16 @@ test("main navigation opens Game Model and staff can create, edit and archive an
   await editor.locator('[name="when"]').fill("The pass into midfield is available.");
   await editor.locator('[name="detail"]').fill("Show on the outside shoulder.");
   await editor.locator('[name="positionIds"][value="CMF-6"]').check();
+  await editor.getByLabel("Related principle (optional)").selectOption("mini-build-up-third-player");
+  await editor.getByText("Technical skills (optional)", { exact: true }).click();
+  await editor.getByRole("checkbox", { name: "Directional First Touch" }).check();
+  await editor.getByRole("checkbox", { name: "First-Time Set Pass" }).check();
   await editor.getByRole("button", { name: "Save action", exact: true }).click();
   await expect(workspace.getByText(actionTitle, { exact: true })).toBeVisible();
   expect(writes[0].item).toMatchObject({
     kind: "individual-action", subPhaseId: "build-up", title: actionTitle, positionIds: ["CMF-6"],
     when: "The pass into midfield is available.", detail: "Show on the outside shoulder.",
+    relatedPrincipleId: "mini-build-up-third-player", technicalSkillIds: ["directional-first-touch", "first-time-set-pass"],
   });
 
   const editedTitle = "Create a clearer forward angle";
@@ -150,12 +155,19 @@ test("main navigation opens Game Model and staff can create, edit and archive an
   await expect(workspace.getByText(editedTitle, { exact: true })).toBeVisible();
   expect(writes[1].item).toMatchObject({
     id: writes[0].item.id || newActionId, revision: 1, title: editedTitle,
+    relatedPrincipleId: "mini-build-up-third-player", technicalSkillIds: ["directional-first-touch", "first-time-set-pass"],
   });
 
   const reopened = await openGameModel(page);
   await chooseBuildUp(reopened);
   await showActions(reopened);
-  await expect(reopened.getByText(editedTitle, { exact: true })).toBeVisible();
+  const action = reopened.locator(".gm-item").filter({ has: page.getByRole("heading", { name: editedTitle, exact: true }) });
+  await expect(action.getByText("Related principle", { exact: true })).toBeVisible();
+  await expect(action.getByText("Find the Third", { exact: true })).toBeVisible();
+  const skill = action.locator("details").filter({ hasText: "Directional First Touch" });
+  await skill.getByText("Directional First Touch", { exact: true }).click();
+  await expect(skill.getByText("Coaching points", { exact: true })).toBeVisible();
+  await expect(skill.getByText("What good looks like", { exact: true })).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Platform sections" });
   await nav.locator('[data-open-workspace="idp"]').click();
@@ -252,6 +264,73 @@ test("Staff publish and remove two ordered player app actions for a position", a
   await panel.getByRole("button", { name: "Remove player app focus" }).click();
   await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
   expect(writes[1]).toEqual({ teamId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
+});
+
+test("Technical Skills filters position priorities and preserves the previous Game Model view", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { canEdit: false });
+  const workspace = await openGameModel(page);
+  await chooseBuildUp(workspace);
+  await showActions(workspace);
+  const position = workspace.getByRole("combobox", { name: "Position", exact: true });
+  await position.selectOption("CMF-6");
+  await workspace.getByRole("button", { name: "Technical Skills", exact: true }).click();
+  const library = workspace.getByRole("region", { name: "Technical Skills", exact: true });
+  await expect(library).toBeVisible();
+  await expect(position).toHaveValue("");
+  await position.selectOption("CB");
+  const core = library.getByRole("region", { name: "Core Skills" });
+  const priorities = library.getByRole("region", { name: "Position Priorities" });
+  await expect(core.getByText("Pass Weight & Accuracy", { exact: true })).toBeVisible();
+  await expect(priorities.getByText(/^Curled Pass\b/)).toBeVisible();
+  await expect(priorities.getByText(/^Receiving on the Move\b/)).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 764 });
+  expect(await library.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await workspace.getByRole("button", { name: "Back to Game Model", exact: true }).click();
+  await expect(position).toHaveValue("CMF-6");
+  await expect(workspace.locator("[data-gm-subphase-select]")).toHaveValue("build-up");
+  await expect(workspace.getByText("Find the free third player", { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
+
+test("action editing keeps an archived principle link until staff remove it", async ({ page }) => {
+  const items = structuredClone(starterItems);
+  items[1].archived = true;
+  items[2].relatedPrincipleId = items[1].id;
+  items[2].technicalSkillIds = ["first-time-set-pass"];
+  items.push({ ...items[0], id: "other-phase-principle", subPhaseId: "creating-phase", title: "Create width" });
+  const { writes } = await mockCatalog(page, { items });
+  const workspace = await openGameModel(page);
+  await chooseBuildUp(workspace);
+  await showActions(workspace);
+
+  const title = items[2].title;
+  const action = workspace.locator(".gm-item").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(action.getByText("Find the Third (archived)", { exact: true })).toBeVisible();
+  const editButton = action.getByRole("button", { name: `Edit ${title}`, exact: true });
+  await editButton.click();
+  const editor = workspace.getByRole("form", { name: "Edit action" });
+  const principle = editor.getByLabel("Related principle (optional)");
+  await expect(principle).toHaveValue(items[1].id);
+  await expect(principle.locator("option:disabled:checked")).toHaveText("Find the Third (archived)");
+  await expect(principle.getByRole("option", { name: "Create width" })).toHaveCount(0);
+  await expect(principle.getByRole("option", { name: "Keep control through pressure" })).toHaveCount(1);
+  await editor.getByRole("textbox", { name: "Detail", exact: true }).fill("Open the passing angle first.");
+  const saveChanges = editor.getByRole("button", { name: "Save changes", exact: true });
+  await saveChanges.click();
+  await expect(editor).toBeHidden();
+  expect(writes.at(-1).item).toMatchObject({ relatedPrincipleId: items[1].id, technicalSkillIds: ["first-time-set-pass"] });
+
+  await editButton.click();
+  await principle.selectOption("");
+  await editor.getByText("Technical skills (optional)", { exact: true }).click();
+  const checkbox = editor.getByRole("checkbox", { name: "First-Time Set Pass" });
+  await expect(checkbox).toBeChecked();
+  await checkbox.uncheck();
+  await saveChanges.click();
+  await expect(editor).toBeHidden();
+  expect(writes.at(-1).item).toMatchObject({ relatedPrincipleId: null, technicalSkillIds: [] });
+  await expect(action.getByText("Related principle", { exact: true })).toHaveCount(0);
+  await expect(action.getByText("Technical Skills", { exact: true })).toHaveCount(0);
 });
 
 test("staff can manage principles from the tabs and each row", async ({ page }) => {

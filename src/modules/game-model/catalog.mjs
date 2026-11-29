@@ -2,7 +2,10 @@ import {
   periodizationMiniGamePrinciplesBySubPhase,
   periodizationTeamPrinciplesBySubPhase,
 } from "../periodization/periodization-state.mjs";
+import { additionalGameModelActions } from "./additional-actions.mjs";
 import { actionSubPhases, individualActions } from "./default-actions.mjs";
+
+export { gameModelTechnicalSkills } from "./technical-skills.mjs";
 
 export const gameModelSubPhases = actionSubPhases;
 export const gameModelPositions = Object.freeze([
@@ -57,6 +60,7 @@ export const defaultGameModelItems = Object.freeze([
     kind: "individual-action",
     positionIds: rolesToPositions[action.role],
   })),
+  ...additionalGameModelActions,
 ]);
 
 export function gameModelActionForFocus(items, actionId, positionId) {

@@ -4,6 +4,7 @@ import {
   gameModelActionForFocus,
   gameModelPositions,
   gameModelSubPhases,
+  gameModelTechnicalSkills,
 } from "../src/modules/game-model/catalog.mjs";
 import { periodizationPhaseLibrary } from "../src/modules/periodization/periodization-state.mjs";
 
@@ -27,6 +28,46 @@ test("the team catalogue starts with existing principles and keeps every IDP rol
       expect(currentActions.some(({ positionIds }) => positionIds.includes(position.id)), `${subPhase.label} / ${position.label}`).toBe(true);
     }
   }
+});
+
+test("the technical skills catalogue keeps core and position priorities distinct", () => {
+  expect(gameModelTechnicalSkills).toHaveLength(21);
+  expect(gameModelTechnicalSkills.filter(({ core }) => core)).toHaveLength(5);
+  expect(new Set(gameModelTechnicalSkills.map(({ id }) => id)).size).toBe(gameModelTechnicalSkills.length);
+
+  const validPositions = new Set(gameModelPositions.map(({ id }) => id));
+  for (const { id, core, positionIds, coachingPoints, whatGoodLooksLike } of gameModelTechnicalSkills) {
+    expect(coachingPoints, id).not.toBe("");
+    expect(whatGoodLooksLike, id).not.toBe("");
+    if (core) expect(positionIds, id).toEqual([]);
+    else {
+      expect(positionIds, id).not.toHaveLength(0);
+      expect(positionIds.every((positionId) => validPositions.has(positionId)), id).toBe(true);
+    }
+  }
+});
+
+test("new actions reference principles in the same sub-phase and skills for their positions", () => {
+  const itemsById = new Map(defaultGameModelItems.map((item) => [item.id, item]));
+  const skillsById = new Map(gameModelTechnicalSkills.map((skill) => [skill.id, skill]));
+  const added = defaultGameModelItems.filter((item) => Array.isArray(item.technicalSkillIds));
+  expect(added).toHaveLength(20);
+
+  for (const { id, kind, subPhaseId, positionIds, relatedPrincipleId, technicalSkillIds } of added) {
+    expect(kind, id).toBe("individual-action");
+    expect(itemsById.get(relatedPrincipleId), id).toMatchObject({ kind: "mini-game-principle", subPhaseId });
+    for (const skillId of technicalSkillIds) {
+      const skill = skillsById.get(skillId);
+      expect(skill, id).toBeDefined();
+      expect(skill.core || positionIds.every((positionId) => skill.positionIds.includes(positionId)), id).toBe(true);
+    }
+  }
+
+  expect(itemsById.get("build-up-cb-curled-pass-zone-3")).toMatchObject({
+    relatedPrincipleId: "mini-game-principle-build-up-13",
+    technicalSkillIds: ["curled-pass"],
+  });
+  expect(itemsById.get("creating-phase-9-hold-highest-point").technicalSkillIds).toEqual([]);
 });
 
 test("IDP reads edited team actions and rejects archived or wrong-position links", () => {

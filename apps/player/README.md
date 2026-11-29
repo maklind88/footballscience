@@ -17,10 +17,16 @@ caching. Football Science Auth verifies each player's Squad binding. IDP and
 Performance remain responsible for published development focus, GPS, Wellness
 and RPE.
 
-Shared backend changes use the official staff Safe Lane. Verify the reviewed
-Courage migration `20261127025506` and database backup coverage as part of
-launch preparation. Use isolated practice accounts to verify sign-in, own-data
-access, account revocation, RPE validation, and denial of staff data.
+Shared backend changes use the official staff Safe Lane. For the first
+production release, verify database backup coverage and deploy the staff
+version with the 1–10 RPE scale before applying the reviewed Courage
+migration `20261127025506`. The previous staff page still offers 0.
+
+Run **Player Production Login Proof** on that exact live `main` SHA after
+the migration. It uses two expiring practice accounts to verify sign-in,
+own-data access, RPE validation, and denial of staff data. After this passes,
+verify the Sites app with an authorized player account before routing the
+custom domain to Sites.
 
 ## Local build and checks
 

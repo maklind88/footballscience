@@ -1,0 +1,91 @@
+name: Player Production Login Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed SHA already deployed to Football Science production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: footballscience-production-edge-release
+  cancel-in-progress: false
+
+jobs:
+  prove:
+    if: github.repository == 'maklind88/footballscience' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: platform-production
+    steps:
+      - name: Verify exact current main
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          test "$(gh api repos/maklind88/footballscience/git/ref/heads/main --jq .object.sha)" = "$EXPECTED_SHA"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Verify exact production deployment
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --input-type=module <<'NODE'
+          import { assertProductionDeployment } from "./scripts/lib/production-promotion.mjs";
+          const env = process.env;
+          if (!env.VERCEL_ORG_ID || !env.VERCEL_PROJECT_ID || !env.VERCEL_TOKEN) {
+            throw new Error("Production deployment verification credentials are missing.");
+          }
+          const url = new URL("https://api.vercel.com/v13/deployments/footballscience.xyz");
+          url.searchParams.set("teamId", env.VERCEL_ORG_ID);
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${env.VERCEL_TOKEN}` },
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!response.ok) throw new Error("Could not verify the current production deployment.");
+          assertProductionDeployment(await response.json(), {
+            projectId: env.VERCEL_PROJECT_ID,
+            commitSha: env.GITHUB_SHA,
+          });
+          NODE
+
+      - name: Check the fixture contract and PostgreSQL client
+        run: |
+          node --test qa/verify-sites-player-live.test.mjs
+          /usr/bin/psql --version
+
+      - name: Prove isolated player sign-in and RPE
+        env:
+          PLAYER_QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PLAYER_QA_CONFIRM: SITES_PLAYER_SMOKE_ONLY
+          LIVE_QA_USERNAME: ${{ secrets.LIVE_QA_USERNAME }}
+          LIVE_QA_PASSWORD: ${{ secrets.LIVE_QA_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_POOLER_HOST: ${{ vars.SUPABASE_DB_POOLER_HOST }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          node scripts/verify-sites-player-live.mjs --execute

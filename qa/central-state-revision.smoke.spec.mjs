@@ -110,7 +110,7 @@ async function installCentralRevisionRoutes(context, centralStore, syncBodies, o
       status: 200,
       contentType: "application/json",
       body: JSON.stringify(url.searchParams.has("me")
-        ? { ok: true, user: profileUser }
+        ? { ok: true, user: profileUser, canPreviewWorkspaces: options.canPreviewWorkspaces === true }
         : { ok: true, users: [profileUser], roles: ["admin", "coach", "analyst", "performance", "medical", "guest"] }),
     });
   });
@@ -586,6 +586,7 @@ test("fresh server profile restores admin access when the stored Supabase sessio
   const tab = await bootCentralPage(browser, baseURL, centralStore, [], "stale-admin-role", {
     sessionUser: staleSessionUser,
     profileUser: qaUser,
+    canPreviewWorkspaces: true,
   });
 
   try {

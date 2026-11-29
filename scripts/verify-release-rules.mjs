@@ -176,7 +176,8 @@ forbidText(".github/workflows/platform-identity-staging-drill.yml", "platform-pr
 requireText("scripts/lib/platform-identity-staging-backfill-drill.mjs", "storePlatformIdentitySnapshot", "identity staging drill must persist and verify a private pre-apply snapshot");
 requireText("scripts/lib/platform-identity-staging-backfill-drill.mjs", "executePlatformIdentityRollback", "identity staging drill must prove a version-bound rollback before reapply");
 requireText("qa/platform-identity-staging-drill.api.spec.mjs", "rolls back, verifies, and reapplies", "identity staging drill must retain an end-to-end rollback and reapply contract");
-requireText("qa/production.live.spec.mjs", "production admin account can open Access & Users", "live smoke must prove admin access");
+requireText("qa/production.live.spec.mjs", "The authenticated admin readiness read must still succeed.", "live smoke must prove admin API access");
+requireText("qa/production.live.spec.mjs", "The smoke account cannot open the owner's More workspaces", "live smoke must enforce the preview-owner workspace boundary");
 requireText("qa/production.live.spec.mjs", 'toBe("admin")', "live smoke must fail if the release QA account loses admin");
 requireText("qa/production.live.spec.mjs", "staging peer accounts prove DM unread state and read receipt end-to-end", "isolated staging smoke must prove two-account chat delivery and read receipts");
 requireText("qa/production.live.spec.mjs", "production Chat is reachable for authenticated QA without product writes", "live smoke must retain authenticated Chat read verification");

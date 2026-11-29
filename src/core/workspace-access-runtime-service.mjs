@@ -1,4 +1,8 @@
 import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
+import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
+
+const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
+const playerBriefWorkspace = Object.freeze({ id: "player-brief", kind: "player-brief", title: "Player Brief", status: "" });
 
 export function createWorkspaceAccessRuntimeService(options = {}) {
 const win = options.window ?? globalThis.window ?? {};
@@ -86,10 +90,10 @@ accessConfig = getWorkspaceAccessConfig()
 if (!workspace) {
 return false;
 }
-const normalizedRole = normalizePlatformRole(user?.role, "guest");
-if (workspace.id === "performance-room" && (!user?.id || !defaultWorkspaceAccess[workspace.id]?.includes(normalizedRole))) {
-return false;
+if (ownerPreviewWorkspaces.has(workspace.id)) {
+return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
+const normalizedRole = normalizePlatformRole(user?.role, "guest");
 if (normalizedRole === "admin") {
 return true;
 }
@@ -111,8 +115,11 @@ workspaceId,
 user = getCurrentPlatformUser(),
 accessConfig = getWorkspaceAccessConfig()
 ) {
-if (workspaceId === "performance-room") {
+if (workspaceId === "performance-room" || workspaceId === "player-brief") {
 return false;
+}
+if (ownerPreviewWorkspaces.has(workspaceId)) {
+return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
 const normalizedRole = normalizePlatformRole(user?.role, "guest");
 if (normalizedRole === "admin") {
@@ -195,7 +202,8 @@ function repairWorkspaceState(candidateState = getHubState()) {
       : defaultHubState.workspaces
   );
   const accessConfig = getWorkspaceAccessConfig(repairedState);
-  const activeExists = mergedWorkspaces.some(
+  const activeExists = (repairedState.activeWorkspaceId === playerBriefWorkspace.id && isPlayerBriefLink()) ||
+    mergedWorkspaces.some(
     (workspace) =>
       workspace.id === repairedState.activeWorkspaceId &&
       canUserAccessWorkspace(workspace, getCurrentPlatformUser(), accessConfig)
@@ -278,7 +286,15 @@ win.localStorage.setItem(workspaceHubStorageKey, JSON.stringify(clonePersistable
 logEvent("Workspace hub settings could not be written to local storage.");
 }
 }
+function isPlayerBriefLink() {
+  const params = new URLSearchParams(win.location?.search);
+  if (params.get("workspace") !== playerBriefWorkspace.id && params.get("playerBrief") !== "1") return false;
+  const token = params.get("token") || params.get("briefToken");
+  return Boolean(token?.trim() || (win.platformAuthStore?.isDevMode?.() &&
+    (params.get("gameplan") || params.get("plan")) && params.get("player")));
+}
 function getWorkspaceById(workspaceId) {
+if (workspaceId === playerBriefWorkspace.id) return isPlayerBriefLink() ? playerBriefWorkspace : null;
 const workspaces = getAccessibleWorkspacePool();
 return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
 }
@@ -287,6 +303,9 @@ const workspaces = getAllWorkspacePool(sourceState);
 return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
 }
 function getSafeWorkspaceId(workspaceId, sourceState = getHubState()) {
+if ((workspaceId === playerBriefWorkspace.id || workspaceId === "gameplan") && isPlayerBriefLink()) {
+return playerBriefWorkspace.id;
+}
 const workspace = getWorkspaceByIdUnfiltered(workspaceId, sourceState);
 if (!workspace) {
 return null;
@@ -342,7 +361,7 @@ return "schedule";
 if (workspace.kind === "game-model") {
 return "game-model";
 }
-if (workspace.kind === "gameplan") {
+if (workspace.kind === "gameplan" || workspace.kind === playerBriefWorkspace.kind) {
 return "gameplan";
 }
 if (workspace.kind === "periodization") {

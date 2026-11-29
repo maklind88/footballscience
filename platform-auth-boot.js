@@ -281,6 +281,7 @@
   let authRefreshTokenPromise = null;
   let authSessionReadPromise = null;
   let currentUserProfileRefresh = null;
+  let workspacePreviewOwnerId = "";
   let userCacheRefresh = null;
   let postAuthHydrationTimer = 0;
   let postAuthHydrationRunId = 0;
@@ -497,6 +498,7 @@
     );
   }
   function notifyAuthChange(user) {
+    if (workspacePreviewOwnerId && user?.id !== workspacePreviewOwnerId) workspacePreviewOwnerId = "";
     reconcilePreparedSessionsOwner?.(user ? getSessionsOfflineOwner() : "").catch(() => {});
     window.platformSession = user;
     window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } }));
@@ -2397,14 +2399,15 @@ async function getActiveAccessToken() {
     });
     if (!isCurrent()) return null;
     const meUser = response.payload?.user || response.payload?.payload?.user || null;
-    if (!response.ok || !meUser) {
+    if (!response.ok || meUser?.id !== normalizedSessionUserId) {
+      if (workspacePreviewOwnerId) {
+        workspacePreviewOwnerId = "";
+        notifyAuthChange(authState.currentUser);
+      }
       return null;
     }
-    const nextUser = normalizeAuthUser(meUser);
-    if (sessionUserId && nextUser.id !== sessionUserId) {
-      return null;
-    }
-    setCurrentUserFromSession(nextUser);
+    workspacePreviewOwnerId = response.payload.canPreviewWorkspaces === true ? normalizedSessionUserId : "";
+    setCurrentUserFromSession(meUser);
     return authState.currentUser;
     })();
     try {
@@ -2464,6 +2467,15 @@ async function getActiveAccessToken() {
       return;
     }
     mergeAuthUser(nextUser, { setCurrent: true });
+  }
+  function canPreviewWorkspaces(user) {
+    const currentUser = authState.currentUser;
+    if (!user?.id || user.id !== currentUser?.id || isPausedAccount(currentUser) ||
+        normalizeRoleForAuth(currentUser.role, "") !== "admin") return false;
+    if (authState.devMode) return currentUser.id === "dev-user-mak";
+    const session = authState.session;
+    return Boolean(session?.access_token && session.user?.id === currentUser.id &&
+      workspacePreviewOwnerId === currentUser.id);
   }
   function isPausedAccount(user) {
     return String(user?.status || "").trim().toLowerCase() === "paused";
@@ -3393,6 +3405,7 @@ async function getActiveAccessToken() {
       return authState.users;
     },
     getCurrentUser: () => authState.currentUser,
+    canPreviewWorkspaces,
     setCurrentUser: setCurrentUserById,
     clearCurrentUser: () => {
       authState.currentUser = null;

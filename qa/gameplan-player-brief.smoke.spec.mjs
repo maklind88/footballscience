@@ -360,20 +360,8 @@ test("Gameplan deletion is confirmed, archived, and keeps the next plan stable",
   });
 
   await bootApp(page);
-  await page.evaluate(() => {
-    const store = window.platformAuthStore;
-    const currentUser = store?.getCurrentUser?.();
-    if (!store || !currentUser) return;
-    const coachUser = {
-      ...currentUser,
-      id: "qa-gameplan-coach",
-      email: "qa-gameplan-coach@footballscience.local",
-      role: "coach",
-      title: "Head Coach",
-    };
-    store.writeUsers([coachUser, ...store.getUsers().filter((user) => user.id !== coachUser.id)]);
-    store.setCurrentUser(coachUser.id);
-  });
+  const ownerId = await page.evaluate(() => window.platformAuthStore.getCurrentUser()?.id);
+  expect(ownerId).toBeTruthy();
   await openWorkspace(page, "gameplan");
   await expect(page.locator("[data-gameplan-open-select] option")).toHaveCount(2);
   await expect(page.locator("[data-gameplan-delete]")).toBeVisible();
@@ -391,7 +379,7 @@ test("Gameplan deletion is confirmed, archived, and keeps the next plan stable",
   const firstDeleteState = await page.evaluate(() => JSON.parse(window.localStorage.getItem("football-gameplan-v1") || "{}"));
   expect(firstDeleteState.activeGameplanId).toBe("delete-plan-2");
   expect(firstDeleteState.gameplans.find((plan) => plan.id === "delete-plan-1")?.archivedAt).toBeTruthy();
-  expect(firstDeleteState.gameplans.find((plan) => plan.id === "delete-plan-1")?.archivedBy).toBe("qa-gameplan-coach");
+  expect(firstDeleteState.gameplans.find((plan) => plan.id === "delete-plan-1")?.archivedBy).toBe(ownerId);
 
   await page.locator("[data-gameplan-delete]").click();
   await page.getByRole("button", { name: "Delete gameplan" }).click();

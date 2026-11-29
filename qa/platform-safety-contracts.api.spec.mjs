@@ -343,7 +343,8 @@ test("release safety rails keep cron backups and live smoke hooks visible", () =
   expect(productionDeployWorkflow).not.toContain("LIVE_QA_PEER_USERNAME");
   expect(productionDeployWorkflow).toContain("verify-staging-write-target.mjs --completed-proof");
   expect(liveSpec).toContain("production-safe live smoke");
-  expect(liveSpec).toContain("production admin account can open Access & Users");
+  expect(liveSpec).toContain("The authenticated admin readiness read must still succeed.");
+  expect(liveSpec).toContain("The smoke account cannot open the owner's More workspaces");
   expect(liveSpec).toContain('toBe("admin")');
   expect(performanceBudget).toContain("maxGzipBytes");
   expect(performanceBudget).toContain("targetGzipBytes");

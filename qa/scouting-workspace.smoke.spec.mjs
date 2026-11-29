@@ -374,14 +374,13 @@ test("Scouting database load, search and position filter stay stable", async ({ 
   expect(await dataFoundation.innerText()).not.toMatch(/\b1 rows\s*\//i);
 });
 
-async function expectScoutingDatabaseReachableForRole(page, role) {
-  await setQaCurrentRole(page, role);
+async function expectOwnerCanOpenScoutingDatabase(page) {
   await openWorkspace(page, "scouting");
   const databaseTab = page.locator('.scouting-tab[data-scouting-tab="database"]').first();
   await expect(databaseTab).toBeVisible({ timeout: 15_000 });
   await databaseTab.click();
   await expect(page.locator(".scouting-tab.is-active")).toContainText("Database");
-  await expect(page.locator("[data-scouting-load-fsdb]"), role).toHaveCount(0);
+  await expect(page.locator("[data-scouting-load-fsdb]")).toHaveCount(0);
   const reachabilityHandle = await page.waitForFunction(
     () => {
       const workspace = document.querySelector('[data-workspace-view="scouting"].is-active');
@@ -401,22 +400,30 @@ async function expectScoutingDatabaseReachableForRole(page, role) {
     null,
     { timeout: 15_000 }
   );
-  await expect(await reachabilityHandle.jsonValue(), role).toMatch(/^(load-ready|loading|loaded)$/);
+  await expect(await reachabilityHandle.jsonValue()).toMatch(/^(load-ready|loading|loaded)$/);
 }
 
+test("Scouting preview owner can reach the unified database", async ({ page }) => {
+  await seedScoutingAccessForRoles(page, scoutingAccessRoles, {
+    activeTab: "database",
+    databaseFilters: { source: "fsdb", fsdbGenderSegment: "women" },
+  });
+  const boot = await bootApp(page);
+  expect(boot.pageErrors).toEqual([]);
+  await expectOwnerCanOpenScoutingDatabase(page);
+});
+
 for (const role of scoutingAccessRoles) {
-  test(`Scouting access role ${role} can visually reach the unified scouting database`, async ({ page }) => {
-    test.setTimeout(75_000);
-    await seedScoutingAccessForRoles(page, scoutingAccessRoles, {
-      activeTab: "database",
-      databaseFilters: {
-        source: "fsdb",
-        fsdbGenderSegment: "women",
-      },
-    });
-    const boot = await bootApp(page);
-    expect(boot.pageErrors).toEqual([]);
-    await expectScoutingDatabaseReachableForRole(page, role);
+  test(`Scouting preview blocks ${role} even with stored workspace permissions`, async ({ page }) => {
+    await seedScoutingAccessForRoles(page);
+    await bootApp(page);
+    await setQaCurrentRole(page, role);
+    await expect(page.locator('#workspaceList [data-open-workspace="scouting"]')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("platform:open-workspace", {
+      detail: { workspaceId: "scouting" },
+    })));
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+    await expect(page.locator('[data-workspace-view="scouting"].is-active')).toHaveCount(0);
   });
 }
 

@@ -29,8 +29,18 @@ test("Courage Team week renders real HML and Squad group comparisons", async ({ 
   test.skip(!dataCheck.linked, "The historical fixture week has no current Squad matches.");
   expect(dataCheck.hasHml).toBe(true);
 
+  const canPreview = await page.evaluate(() => {
+    const auth = window.platformAuthStore;
+    return auth.canPreviewWorkspaces?.(auth.getCurrentUser()) === true;
+  });
   await page.goto("/?workspace=performance-room&performancePlan=team-week&performanceDate=2026-04-29", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#hubShell")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('body[data-app-ready="true"]')).toHaveCount(1);
   const room = page.locator("#performanceWorkspace");
+  if (!canPreview) {
+    await expect(room).not.toBeVisible();
+    return;
+  }
   const compare = room.getByRole("button", { name: "Compare", exact: true });
   await expect(compare).toBeVisible({ timeout: 30000 });
   await compare.evaluate((button) => button.click());

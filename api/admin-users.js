@@ -223,7 +223,11 @@ module.exports = async (req, res) => {
           return sendJson(res, 401, { ok: false, reason: "You must be signed in." });
         }
 
-        return sendJson(res, 200, { ok: true, user: actor, payload: { user: actor } });
+        const { canPreviewWorkspaces, ...user } = actor;
+        res.setHeader("Cache-Control", "private, no-store");
+        return sendJson(res, 200, {
+          ok: true, user, payload: { user }, canPreviewWorkspaces: canPreviewWorkspaces === true,
+        });
       }
 
       if (!actor) {

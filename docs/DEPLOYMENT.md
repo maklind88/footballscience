@@ -205,6 +205,8 @@ LIVE_QA_BASE_URL
 
 `LIVE_QA_BASE_URL` defaults to `https://footballscience.xyz`.
 
+The workspaces in the More menu require a single preview owner. Before releasing the owner gate, set `PLATFORM_PREVIEW_OWNER_USER_ID` in the Vercel runtime environment to the active owner's Supabase Auth UUID for that environment. The account also needs its server-owned platform admin role. A missing or invalid UUID leaves the menu unavailable. Use a separate account for shared release QA so the smoke test can verify denied access. The gate applies to workspace navigation. Shared APIs and signed recipient views keep their existing authorization.
+
 Two-account chat smoke is mandatory in production deploy, production monitor, and rollback workflows. It can run in either of two safe modes:
 
 ```bash

@@ -4,15 +4,17 @@ import { createWorkspaceAccessRuntimeService } from "../src/core/workspace-acces
 import { defaultWorkspaceAccess, defaultWorkspaceEditAccess } from "../src/core/app-runtime-constants.mjs";
 import { defaultHubState } from "../src/core/workspace-defaults.mjs";
 
-test("Performance workspace allows the coaching roles in its view policy and never grants edit", () => {
-  const service = createWorkspaceAccessRuntimeService({ defaultHubState, defaultWorkspaceAccess, defaultWorkspaceEditAccess });
+test("Performance workspace requires preview access and never grants workspace edit", () => {
+  const window = { platformAuthStore: { canPreviewWorkspaces: (user) => user?.id === "owner" } };
+  const service = createWorkspaceAccessRuntimeService({ window, defaultHubState, defaultWorkspaceAccess, defaultWorkspaceEditAccess });
   const workspace = defaultHubState.workspaces.find(({ id }) => id === "performance-room");
   const allRoles = { "performance-room": { view: ["guest", "coach", "performance"], edit: ["admin", "coach"] } };
-  expect(service.canUserAccessWorkspace(workspace, { id: "coach", role: "coach" })).toBe(true);
-  expect(service.canUserAccessWorkspace(workspace, { id: "perf", role: "performance" })).toBe(true);
+  expect(service.canUserAccessWorkspace(workspace, { id: "coach", role: "coach" })).toBe(false);
+  expect(service.canUserAccessWorkspace(workspace, { id: "perf", role: "performance" })).toBe(false);
+  expect(service.canUserAccessWorkspace(workspace, { id: "owner", role: "admin" })).toBe(true);
   expect(service.canUserAccessWorkspace(workspace, { id: "guest", role: "guest" }, allRoles)).toBe(false);
   expect(service.canUserAccessWorkspace(workspace, { role: "admin" })).toBe(false);
-  expect(service.canUserEditWorkspace(workspace.id, { id: "admin", role: "admin" }, allRoles)).toBe(false);
+  expect(service.canUserEditWorkspace(workspace.id, { id: "owner", role: "admin" }, allRoles)).toBe(false);
 });
 
 test("Performance never loads a different team's legacy data or renders after the source scope changes", async () => {

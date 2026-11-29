@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createWorkspaceAccessRuntimeService } from "../src/core/workspace-access-runtime-service.mjs";
+import { platformSidebarMoreOrder } from "../src/core/workspace-defaults.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appRuntimeSource = fs.readFileSync(path.join(repoRoot, "app-runtime.js"), "utf8");
@@ -51,7 +52,8 @@ function createService(overrides = {}) {
       workspaceAccess: { ...defaultHubState.workspaceAccess },
     },
   };
-  const win = createMemoryWindow();
+  const win = createMemoryWindow(overrides.url);
+  win.platformAuthStore = { canPreviewWorkspaces: (user) => user?.id === "preview-owner" };
   const service = createWorkspaceAccessRuntimeService({
     window: win,
     defaultHubState,
@@ -116,11 +118,15 @@ test("Workspace access runtime preserves view and edit permission behavior", () 
   expect(service.canUserAccessWorkspace(schedule, { role: "guest" })).toBe(true);
   expect(service.canUserEditWorkspace("schedule", { role: "guest" })).toBe(false);
   expect(service.canUserEditWorkspace("schedule", { role: "coach" })).toBe(true);
-  expect(service.canUserAccessWorkspace(admin, { role: "club-admin" })).toBe(true);
-  expect(service.canUserAccessWorkspace(admin, { role: "admin" })).toBe(true);
-  expect(service.canUserAccessWorkspace(transferRoom, { role: "coach" })).toBe(false);
-  expect(service.canUserAccessWorkspace(transferRoom, { role: "scout" })).toBe(true);
-  expect(service.canUserEditWorkspace("transfer-room", { role: "scout" })).toBe(true);
+  expect(service.canUserAccessWorkspace(admin, { role: "club-admin" })).toBe(false);
+  expect(service.canUserAccessWorkspace(admin, { id: "another-admin", role: "admin" })).toBe(false);
+  expect(service.canUserAccessWorkspace(transferRoom, { role: "scout" })).toBe(false);
+  expect(service.canUserEditWorkspace("transfer-room", { role: "scout" })).toBe(false);
+  const owner = { id: "preview-owner", role: "admin" };
+  for (const id of platformSidebarMoreOrder) {
+    expect(service.canUserAccessWorkspace({ id }, owner)).toBe(true);
+    expect(service.canUserEditWorkspace(id, owner)).toBe(id !== "performance-room");
+  }
   expect(service.getWorkspaceByIdFromPool("leaderboard")).toBeNull();
   expect(service.canUserEditWorkspace("leaderboard", { role: "coach" })).toBe(false);
 });
@@ -171,6 +177,18 @@ test("Workspace access runtime repairs inaccessible state and preserves default 
   });
   expect(repaired.workspaces.find((workspace) => workspace.id === "leaderboard")).toBeUndefined();
   expect(repaired.workspaceAccess.schedule.view).toContain("guest");
+});
+
+test("A player brief link resolves only to the recipient view", () => {
+  const { service, win } = createService({ url: "https://footballscience.xyz/?workspace=gameplan&playerBrief=1&token=signed-link" });
+  expect(service.getSafeWorkspaceId("gameplan")).toBe("player-brief");
+  expect(service.getWorkspaceById("gameplan")).toBeNull();
+  expect(service.getWorkspaceViewId("player-brief")).toBe("gameplan");
+  expect(service.canUserEditWorkspace("player-brief")).toBe(false);
+  expect(service.getVisibleWorkspacePool().find(({ id }) => id === "player-brief")).toBeUndefined();
+  win.location.searchParams.delete("token");
+  expect(service.getSafeWorkspaceId("gameplan")).toBeNull();
+  expect(service.getSafeWorkspaceId("player-brief")).toBeNull();
 });
 
 test("Workspace access runtime preserves hub storage, remembered workspace, safe id, and view mapping", () => {

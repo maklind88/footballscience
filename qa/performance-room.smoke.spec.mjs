@@ -67,7 +67,7 @@ async function attachLoadPlanRoutes(page, entries, backend) {
   await page.route("**/api/client-config", (route) => route.fulfill({ json: {
     ok: true, url: "https://qa.supabase.co", anonKey: "qa-public-key", hasServiceRoleKey: true,
   } }));
-  await page.route("**/api/admin-users**", (route) => route.fulfill({ json: { ok: true, user, users: [user] } }));
+  await page.route("**/api/admin-users**", (route) => route.fulfill({ json: { ok: true, user, users: [user], canPreviewWorkspaces: true } }));
   await page.route("**/api/presence**", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
   await page.route("**/api/app-state**", (route) => {
     if (route.request().method() !== "GET") return route.fulfill({ json: { ok: true } });

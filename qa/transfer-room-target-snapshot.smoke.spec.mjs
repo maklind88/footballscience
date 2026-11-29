@@ -46,11 +46,11 @@ async function bootApp(page) {
 async function setQaCurrentRole(page, role) {
   await page.evaluate((nextRole) => {
     const adminUser = {
-      id: "qa-admin",
+      id: "dev-user-mak",
       email: "admin@footballscience.test",
       firstName: "QA",
       lastName: "Admin",
-      username: "qa-admin",
+      username: "dev-user-mak",
       role: "admin",
       title: "QA",
       department: "Football",
@@ -78,7 +78,7 @@ async function setQaCurrentRole(page, role) {
       status: "active",
     };
     const requestedUser = {
-      id: `qa-${nextRole}`,
+      id: nextRole === "admin" ? "dev-user-mak" : `qa-${nextRole}`,
       email: `${nextRole}@footballscience.test`,
       firstName: "QA",
       lastName: nextRole,
@@ -150,7 +150,7 @@ async function seedTransferRoomTarget(page) {
             },
           ],
           accessByTeam: {
-            "team-ncc-first": { userIds: ["qa-admin"] },
+            "team-ncc-first": { userIds: ["dev-user-mak"] },
           },
           targetPlans: {
             "qa-target-snapshot-1": {
@@ -300,7 +300,7 @@ async function seedShadowBoardTransferTarget(page) {
             },
           ],
           accessByTeam: {
-            "team-ncc-first": { userIds: ["qa-admin"] },
+            "team-ncc-first": { userIds: ["dev-user-mak"] },
           },
           targetPlans: {},
           targetSnapshots: {},

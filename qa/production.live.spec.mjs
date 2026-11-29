@@ -7,7 +7,7 @@ import { createLiveReadinessProbe } from "./helpers/live-readiness-probe.mjs";
 import { createStagingChatProbe, installStagingChatBrowserGuard, trackStagingChatPeer } from "./helpers/staging-chat-probe.mjs";
 import { test } from "./helpers/live-browser-readonly.mjs";
 import { expect, test as stagingChatTest } from "@playwright/test";
-import { openScoutingDatabaseTab, startScoutingDatabaseLoad } from "./helpers/scouting-database-readiness.mjs";
+import { platformSidebarMoreOrder } from "../src/core/workspace-defaults.mjs";
 
 const primaryLiveCredentials = {
   username: String(process.env.LIVE_QA_USERNAME || "").trim(),
@@ -249,30 +249,20 @@ async function openWorkspace(page, workspaceId, viewId = workspaceId) {
   await expect(page.locator(`[data-workspace-view="${viewId}"].is-active`)).toBeVisible();
 }
 
-test("Game Model opens from the main menu and loads the team's catalogue", async ({ page }) => {
+test("The authenticated team's shared Game Model catalogue remains available", async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
   const origin = new URL(page.url()).origin;
-  const catalogueResponse = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.origin === origin && url.pathname === "/api/game-model" && response.request().method() === "GET";
+  const token = await getLiveAccessToken(page);
+  const response = await page.request.get(`${origin}/api/game-model`, {
+    headers: { Authorization: `Bearer ${token}` },
+    maxRedirects: 0,
   });
-  await openWorkspace(page, "game-model");
-  const response = await catalogueResponse;
   expect(response.ok(), `Game Model catalogue returned HTTP ${response.status()}`).toBeTruthy();
   const catalogue = await response.json();
   expect(catalogue).toMatchObject({ ok: true, teamId: expect.any(String), canEdit: expect.any(Boolean) });
-  const workspace = page.locator('#gameModelWorkspace');
-  await expect(workspace.getByRole("heading", { name: "Game Model", exact: true })).toBeVisible();
-  await expect(workspace.getByRole("button", { name: "Team Principles", exact: true })).toBeVisible();
-  await expect(workspace.getByRole("button", { name: "Mini-Game Principles", exact: true })).toBeVisible();
-  const sample = catalogue.items.find((item) => item.kind === "individual-action" && !item.archived && item.positionIds.length);
-  expect(sample, "The release QA team's catalogue must include an active individual action").toBeTruthy();
-  await workspace.locator(`[data-gm-subphase="${sample.subPhaseId}"]`).click();
-  await workspace.getByRole("button", { name: "Individual Actions", exact: true }).click();
-  await workspace.getByRole("combobox", { name: "Position", exact: true }).selectOption(sample.positionIds[0]);
-  await expect(workspace.locator(`[data-gm-item-id="${sample.id}"]`).getByRole("heading")).toHaveText(sample.title);
-  console.log("Game Model release verified: main menu, authenticated team catalogue and position filter.");
+  expect(catalogue.items.some((item) => item.kind === "individual-action" && !item.archived && item.positionIds.length),
+    "The release QA team's catalogue must include an active individual action.").toBe(true);
 });
 
 test("IDP Game Model opens inside Add focus and Edit focus without writing data", async ({ page }) => {
@@ -409,21 +399,37 @@ test.describe('authenticated saved-copy history', () => {
   });
 });
 
-test("production admin account can open Access & Users", async ({ page }) => {
-  test.skip(!expectsAdminCredentials, "This live smoke account is not expected to have admin access.");
-
+test("The smoke account cannot open the owner's More workspaces", async ({ page }) => {
+  test.setTimeout(180_000);
   await signIn(page);
+  const origin = new URL(page.url()).origin;
+  const token = await getLiveAccessToken(page);
+  const response = await page.request.get(`${origin}/api/admin-users?me=1`, {
+    headers: { Authorization: `Bearer ${token}` },
+    maxRedirects: 0,
+  });
+  expect(response.ok()).toBe(true);
+  const { user, canPreviewWorkspaces } = await response.json();
+  if (expectsAdminCredentials) {
+    expect(user.role).toBe("admin");
+    const readiness = await page.request.get(`${origin}/api/platform-readiness`, {
+      headers: { Authorization: `Bearer ${token}` },
+      maxRedirects: 0,
+    });
+    expect(readiness.ok(), "The authenticated admin readiness read must still succeed.").toBe(true);
+  }
+  expect(canPreviewWorkspaces, "The shared smoke account must not be the preview owner.").toBe(false);
 
-  await expect
-    .poll(() => page.evaluate(() => window.platformAuthStore?.getCurrentUser?.()?.role || ""), { timeout: 10_000 })
-    .toBe("admin");
-
-  await openWorkspace(page, "admin");
-  await expect(page.locator("#adminWorkspace")).toContainText("Access & Users");
-  await expect(page.locator("#adminWorkspace")).toContainText("Platform Admin");
+  await expect(page.locator("#workspaceList .platform-nav-more-trigger")).toHaveCount(0);
+  for (const workspaceId of platformSidebarMoreOrder) {
+    await expect(page.locator(`[data-open-workspace="${workspaceId}"]`)).toHaveCount(0);
+  }
+  await page.goto("/?workspace=admin", { waitUntil: "domcontentloaded" });
+  await signIn(page);
+  await expect(page.locator('[data-workspace-view="admin"].is-active')).toHaveCount(0);
 });
 
-test("production test account can open the unified Scouting database", async ({ page }) => {
+test("production test account retains its scoped Scouting database API access", async ({ page }) => {
   await signIn(page);
 
   const endpointBase = new URL("/", page.url()).origin;
@@ -438,38 +444,6 @@ test("production test account can open the unified Scouting database", async ({ 
   expect(statusResponse.ok()).toBeTruthy();
   const statusPayload = await statusResponse.json();
   expect(statusPayload.canRead).toBe(true);
-
-  await openWorkspace(page, "scouting");
-  await openScoutingDatabaseTab(page);
-
-  await expect(page.locator("[data-scouting-load-fsdb]")).toHaveCount(0);
-  await startScoutingDatabaseLoad(page, { startTimeout: 15_000 });
-
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(() => {
-          const workspace = document.querySelector('[data-workspace-view="scouting"].is-active');
-          const text = workspace?.innerText || "";
-          const playerRows = workspace?.querySelectorAll("[data-open-scouting-record]").length || 0;
-          if (/must be signed in|needs sign-in|requires an authenticated session/i.test(text)) {
-            return "auth-error";
-          }
-          if (/Scouting database failed/i.test(text)) {
-            return "terminal-error";
-          }
-          if (
-            playerRows > 0 ||
-            /players match/i.test(text) ||
-            /No players found this page/i.test(text)
-          ) {
-            return "ready";
-          }
-          return "loading";
-        }),
-      { timeout: 45_000 }
-    )
-    .toMatch(/^(ready|terminal-error)$/);
 });
 
 test("production Chat is reachable for authenticated QA without product writes", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
 import { renderPositionFocusPanel } from "./position-focus-panel.mjs";
+import { renderActionSkills, renderTechnicalSkillFields, renderTechnicalSkills } from "./workspace-technical-skills.mjs";
 
 export const sections = [
   { id: "team-principle", label: "Team Principles" },
@@ -61,23 +62,57 @@ function renderPositionFilter(value, disabled) {
   </label>`;
 }
 
-function renderItemContext(item) {
+function isSubPhasePrinciple(item, subPhaseId) {
+  return item.subPhaseId === subPhaseId && (item.kind === "team-principle" || item.kind === "mini-game-principle");
+}
+
+function renderRelatedPrinciple(item, items) {
+  if (!item.relatedPrincipleId) return "";
+  const principle = items.find((entry) => entry.id === item.relatedPrincipleId && isSubPhasePrinciple(entry, item.subPhaseId));
+  const name = principle ? `${esc(principle.title)}${principle.archived ? " (archived)" : ""}` : "Unavailable principle";
+  return `<dl class="gm-cue gm-related-principle">
+    <dt>Related principle</dt>
+    <dd>${principle?.detail ? `<details><summary>${name}</summary><p>${esc(principle.detail)}</p></details>` : name}</dd>
+  </dl>`;
+}
+
+function renderRelatedPrincipleField(draft, items) {
+  const principles = items.filter((item) => isSubPhasePrinciple(item, draft.subPhaseId));
+  const linkedPrinciple = principles.find((item) => item.id === draft.relatedPrincipleId);
+  const retainedOption = draft.relatedPrincipleId && (!linkedPrinciple || linkedPrinciple.archived)
+    ? `<option value="${esc(draft.relatedPrincipleId)}" selected disabled>${linkedPrinciple ? `${esc(linkedPrinciple.title)} (archived)` : "Unavailable principle"}</option>` : "";
+  return `<label class="gm-field">Related principle (optional)
+    <select name="relatedPrincipleId">
+      <option value=""${selected(draft.relatedPrincipleId || "", "")}>No related principle</option>
+      ${retainedOption}
+      ${sections.filter(({ id }) => id !== "individual-action").map(({ id, label }) => {
+        const options = principles.filter((item) => item.kind === id && !item.archived);
+        return options.length ? `<optgroup label="${label}">
+          ${options.map((item) => `<option value="${esc(item.id)}"${selected(draft.relatedPrincipleId, item.id)}>${esc(item.title)}</option>`).join("")}
+        </optgroup>` : "";
+      }).join("")}
+    </select>
+  </label>`;
+}
+
+function renderItemContext(item, items) {
   const individual = item.kind === "individual-action";
   return `${individual && item.positionIds?.length ? `<ul class="gm-position-labels" aria-label="Positions">
     ${item.positionIds.map((id) => `<li>${esc(positionLabel(id))}</li>`).join("")}
   </ul>` : ""}
   ${individual && item.when ? `<dl class="gm-cue"><dt>When</dt><dd>${esc(item.when)}</dd></dl>` : ""}
-  ${item.detail ? `<p class="gm-item-detail">${esc(item.detail)}</p>` : ""}`;
+  ${item.detail ? `<p class="gm-item-detail">${esc(item.detail)}</p>` : ""}
+  ${individual ? `${renderRelatedPrinciple(item, items)}${renderActionSkills(item.technicalSkillIds)}` : ""}`;
 }
 
-function renderItem(item, editable, disabled) {
+function renderItem(item, items, editable, disabled) {
   const action = item.archived ? "Restore" : "Archive";
   const archiveButton = `<button type="button" class="gm-quiet" data-gm-archive aria-label="${action} ${esc(item.title)}"${disabled}>${action}</button>`;
   const archiveInMenu = !item.archived && item.kind !== "individual-action";
   return `<li class="gm-item" data-gm-item-id="${esc(item.id)}">
     <div class="gm-item-content">
       <h3>${esc(item.title)}</h3>
-      ${renderItemContext(item)}
+      ${renderItemContext(item, items)}
     </div>
     ${editable ? `<div class="gm-item-controls">
       ${item.archived ? "" : `<button type="button" class="gm-quiet" data-gm-edit aria-label="Edit ${esc(item.title)}"${disabled}>Edit</button>`}
@@ -101,7 +136,7 @@ function renderPositions(positionIds) {
   </fieldset>`;
 }
 
-function renderDraftError({ conflict, draftError, loading, editable }) {
+function renderDraftError({ conflict, draftError, loading, editable, items }) {
   if (!draftError && !conflict) return "";
   const latest = conflict?.latest;
   return `<div class="gm-draft-error" data-gm-draft-feedback tabindex="-1">
@@ -110,14 +145,14 @@ function renderDraftError({ conflict, draftError, loading, editable }) {
     ${latest ? `<section class="gm-latest">
       <h4>Latest saved version</h4>
       <strong>${esc(latest.title)}</strong>
-      ${renderItemContext(latest)}
+      ${renderItemContext(latest, items)}
       ${editable ? '<button type="button" data-gm-accept-latest>Keep my edits</button>' : ""}
     </section>` : ""}
   </div>`;
 }
 
 function renderEditor(model) {
-  const { draft, saving, conflict, editable } = model;
+  const { draft, saving, conflict, editable, items } = model;
   const isAction = draft.kind === "individual-action";
   const noun = isAction ? "action" : "principle";
   const editVerb = draft.isNew ? "Add" : "Edit";
@@ -135,6 +170,7 @@ function renderEditor(model) {
       <label class="gm-field">Detail
         <textarea name="detail" maxlength="1200" rows="3"${isAction ? " required" : ""}>${esc(draft.detail)}</textarea>
       </label>
+      ${isAction ? `${renderRelatedPrincipleField(draft, items)}${renderTechnicalSkillFields(draft.technicalSkillIds)}` : ""}
     </fieldset>
     ${renderDraftError(model)}
     <div class="gm-editor-actions">
@@ -178,24 +214,28 @@ function renderList(model) {
     ${isAction && !draft ? renderPositionFocusPanel(model) : ""}
     ${draft ? renderEditor(model) : ""}
     ${currentItems.length
-      ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, editable, disabled)).join("")}</ul>`
+      ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, items, editable, disabled)).join("")}</ul>`
       : `<p class="gm-empty">No ${isAction ? "actions" : "principles"} ${positionId && isAction ? "for this position" : "in this sub-phase"}.</p>`}
     ${archived?.length ? `<div class="gm-archived">
       <button type="button" class="gm-quiet" data-gm-toggle-archived aria-expanded="${showArchived}" aria-controls="gm-archived-items"${disabled}>${showArchived ? "Hide archived" : `Show archived (${archived.length})`}</button>
       <ul class="gm-items" id="gm-archived-items"${showArchived ? "" : " hidden"}>
-        ${showArchived ? archived.map((item) => renderItem(item, editable, disabled)).join("") : ""}
+        ${showArchived ? archived.map((item) => renderItem(item, items, editable, disabled)).join("") : ""}
       </ul>
     </div>` : ""}
   </section>`;
 }
 
 export function renderGameModelWorkspace(model) {
-  const { catalog, draft, loading, subPhaseId, kind, saving } = model;
+  const { catalog, draft, loading, subPhaseId, saving, view, skillsPositionId } = model;
   const disabled = draft || saving ? " disabled" : "";
   const subPhase = gameModelSubPhases.find((phase) => phase.id === subPhaseId);
+  const skillsView = view === "technical-skills";
   return `<div class="gm-workspace">
-    <header class="gm-header"><h1>Game Model</h1></header>
-    ${!catalog ? `${renderFeedback(model)}
+    <header class="gm-header"><h1>Game Model</h1>
+      <button type="button" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
+    </header>
+    ${skillsView ? renderTechnicalSkills(skillsPositionId, renderPositionFilter(skillsPositionId, disabled))
+      : !catalog ? `${renderFeedback(model)}
       ${loading ? '<p class="gm-empty" role="status">Loading Game Model…</p>' : ""}` : `
       <div class="gm-layout">
         ${renderSubPhases(subPhaseId, disabled)}

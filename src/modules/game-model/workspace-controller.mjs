@@ -5,6 +5,7 @@ import { renderGameModelWorkspace, sections } from "./workspace-renderer.mjs";
 
 function initialState() {
   return {
+    view: "game-model",
     subPhaseId: gameModelSubPhases[0]?.id || "",
     kind: "team-principle",
     positionId: "",
@@ -12,6 +13,7 @@ function initialState() {
     positionFocusStatus: "",
     positionFocusError: "",
     positionFocusConflict: false,
+    skillsPositionId: "",
     showArchived: false,
     catalog: null,
     items: [],
@@ -240,8 +242,13 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
 
   function saveFormFields(form) {
     const fields = new FormData(form);
+    const actionLinks = model.draft.kind === "individual-action" ? {
+      relatedPrincipleId: form.elements.namedItem("relatedPrincipleId")?.value || null,
+      technicalSkillIds: fields.getAll("technicalSkillIds"),
+    } : {};
     model.draft = {
       ...model.draft,
+      ...actionLinks,
       title: String(fields.get("title") ?? ""),
       when: String(fields.get("when") ?? ""),
       detail: String(fields.get("detail") ?? ""),
@@ -306,7 +313,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     event.preventDefault();
     if (!model.draft || !canWrite() || model.saving || model.loading || model.conflict) return;
     saveFormFields(event.target);
-    const { id, kind, subPhaseId, title, when, detail, positionIds, archived, revision } = model.draft;
+    const { id, kind, subPhaseId, title, when, detail, positionIds, relatedPrincipleId, technicalSkillIds, archived, revision } = model.draft;
     let validationError = "";
     if (!title.trim()) validationError = "Enter a title.";
     else if (kind === "individual-action") {
@@ -319,7 +326,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
       paint("[data-gm-draft-feedback]");
       return;
     }
-    void persist({ id, kind, subPhaseId, title: title.trim(), when: when.trim(), detail: detail.trim(), positionIds, archived, revision }, "save");
+    const actionLinks = kind === "individual-action" ? { relatedPrincipleId, technicalSkillIds } : {};
+    void persist({ id, kind, subPhaseId, title: title.trim(), when: when.trim(), detail: detail.trim(), positionIds, archived, revision, ...actionLinks }, "save");
   }
 
   async function setArchive(item) {
@@ -367,6 +375,11 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
       return;
     }
     if (model.draft || model.loading) return;
+    if (control.dataset.gmView) {
+      model.view = control.dataset.gmView;
+      paint(model.view === "technical-skills" ? "[data-gm-heading]" : "[data-gm-view]");
+      return;
+    }
     const row = control.closest("[data-gm-item-id]");
     const item = row && model.items.find((entry) => entry.id === row.dataset.gmItemId);
     if (control.dataset.gmSubphase) selectSubPhase(control.dataset.gmSubphase);
@@ -394,21 +407,28 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     dismissItemMenu(menu);
   });
 
-  root.addEventListener("input", (event) => {
+  function captureDraftFields(event) {
     const form = event.target.closest?.("[data-gm-editor]");
     if (form && model.draft && !model.saving) saveFormFields(form);
-  });
+  }
+
+  root.addEventListener("input", captureDraftFields);
 
   root.addEventListener("change", (event) => {
+    captureDraftFields(event);
     if (event.target.matches("[data-gm-subphase-select]")) {
       selectSubPhase(event.target.value, true);
     } else if (event.target.matches("[data-gm-focus-slot]")) {
       changePositionFocusSlot(event.target);
     } else if (event.target.matches("[data-gm-position-filter]") && !model.draft && !model.saving && !model.loading) {
       const id = event.target.value;
-      model.positionId = gameModelPositions.some((entry) => entry.id === id) ? id : "";
-      model.showArchived = false;
-      resetPositionFocus();
+      const positionId = gameModelPositions.some((entry) => entry.id === id) ? id : "";
+      if (model.view === "technical-skills") model.skillsPositionId = positionId;
+      else {
+        model.positionId = positionId;
+        model.showArchived = false;
+        resetPositionFocus();
+      }
       paint("[data-gm-position-filter]");
     }
   });

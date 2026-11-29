@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { Readable } from "node:stream";
-import { defaultGameModelItems, gameModelActionForFocus } from "../src/modules/game-model/catalog.mjs";
+import { defaultGameModelItems, gameModelActionForFocus, gameModelTechnicalSkills } from "../src/modules/game-model/catalog.mjs";
 
 const require = createRequire(import.meta.url);
 const { createGameModelHandler } = require("../api/game-model.js");
@@ -199,6 +199,110 @@ test("team overrides retain stable IDs and scoped revisions across save, archive
     expect(call.query.get("organization_id")).toBe(`eq.${organizationId}`);
     expect(call.query.get("team_id")).toBe(`eq.${teamId}`);
   }
+});
+
+function actionLinkStorage(initialRows = []) {
+  const rows = [...initialRows];
+  const requests = [];
+  const options = {
+    config: { url: "https://game-model-link-test.invalid", serviceRoleKey: "test-only" },
+    fetchImpl: async (input, { method, body }) => {
+      const query = new URL(input).searchParams;
+      const values = body ? JSON.parse(body) : null;
+      requests.push({ method, query, values });
+      if (method === "POST") {
+        rows.push(values);
+        return Response.json([values]);
+      }
+      const matches = rows.filter((row) => [...query].every(([key, filter]) =>
+        !filter.startsWith("eq.") || filter === `eq.${row[key]}`));
+      if (method === "PATCH") matches.forEach((row) => Object.assign(row, values));
+      return Response.json(matches);
+    },
+  };
+  return { options, requests };
+}
+
+const linkScope = { ok: true, teamId, organizationId, actor: { id: actorId, role: "coach" } };
+
+function principleFixture(id, values = {}) {
+  return {
+    id,
+    organization_id: organizationId,
+    team_id: teamId,
+    kind: "team-principle",
+    sub_phase_id: "build-up",
+    title: "Custom team principle",
+    archived: true,
+    revision: 3,
+    ...values,
+  };
+}
+
+test("Action links inherit seed values at creation, preserve omitted fields, and round-trip explicit clears", async () => {
+  const seed = defaultGameModelItems.find((item) => item.kind === "individual-action" && item.relatedPrincipleId && item.technicalSkillIds?.length);
+  expect(seed).toBeDefined();
+  const { relatedPrincipleId, technicalSkillIds, ...legacyPayload } = seed;
+  const { options, requests } = actionLinkStorage();
+  const created = await saveGameModelItem(linkScope, legacyPayload, options);
+  expect(created).toMatchObject({ ok: true, item: { relatedPrincipleId, technicalSkillIds, revision: 1 } });
+  expect(requests[0]).toMatchObject({ method: "POST", values: { related_principle_id: relatedPrincipleId, technical_skill_ids: technicalSkillIds } });
+
+  const edited = await saveGameModelItem(linkScope, { ...legacyPayload, title: "Coach wording", positionIds: ["9"], revision: 1 }, options);
+  expect(edited).toMatchObject({ ok: true, item: { relatedPrincipleId, technicalSkillIds, positionIds: ["9"], revision: 2 } });
+  const patch = requests.find((request) => request.method === "PATCH");
+  expect(patch.values).not.toHaveProperty("related_principle_id");
+  expect(patch.values).not.toHaveProperty("technical_skill_ids");
+
+  const unlinked = await saveGameModelItem(linkScope, { ...edited.item, relatedPrincipleId: null, technicalSkillIds: [] }, options);
+  expect(unlinked).toMatchObject({ ok: true, item: { relatedPrincipleId: null, technicalSkillIds: [], revision: 3 } });
+  const loaded = await readGameModelCatalog(linkScope, options);
+  expect(loaded.items.find((item) => item.id === seed.id)).toEqual(unlinked.item);
+});
+
+test("An action links only to a principle in its own sub-phase and team", async () => {
+  const archivedId = "40234f5f-b7d2-4a62-bf1a-a31a57908d11";
+  const otherTeamPrincipleId = "40234f5f-b7d2-4a62-bf1a-a31a57908d12";
+  const otherPhasePrincipleId = "40234f5f-b7d2-4a62-bf1a-a31a57908d13";
+  const notAPrincipleId = "40234f5f-b7d2-4a62-bf1a-a31a57908d14";
+  const { options, requests } = actionLinkStorage([
+    principleFixture(archivedId),
+    principleFixture(otherTeamPrincipleId, { team_id: otherTeamId }),
+    principleFixture(otherPhasePrincipleId, { sub_phase_id: "creating-phase" }),
+    principleFixture(notAPrincipleId, { kind: "individual-action" }),
+  ]);
+  const seed = defaultGameModelItems.find(({ id }) => id === actionId);
+  const foreignSeed = defaultGameModelItems.find((item) => item.kind === "team-principle" && item.subPhaseId !== seed.subPhaseId);
+  for (const id of [otherTeamPrincipleId, otherPhasePrincipleId, notAPrincipleId, foreignSeed.id]) {
+    expect(await saveGameModelItem(linkScope, { ...seed, relatedPrincipleId: id }, options))
+      .toMatchObject({ ok: false, status: 400 });
+  }
+  expect(requests.every((request) => request.method === "GET")).toBe(true);
+  const saved = await saveGameModelItem(linkScope, { ...seed, relatedPrincipleId: archivedId }, options);
+  expect(saved).toMatchObject({ ok: true, item: { relatedPrincipleId: archivedId } });
+  for (const { query } of requests.filter(({ method }) => method === "GET")) {
+    expect(query.get("organization_id")).toBe(`eq.${organizationId}`);
+    expect(query.get("team_id")).toBe(`eq.${teamId}`);
+    expect(query.get("sub_phase_id")).toBe("eq.build-up");
+    expect(query.get("kind")).toBe("in.(team-principle,mini-game-principle)");
+  }
+});
+
+test("Technical skills must be known and distinct and are only assignable to actions", async () => {
+  const { options, requests } = actionLinkStorage();
+  const action = defaultGameModelItems.find(({ id }) => id === actionId);
+  const principle = defaultGameModelItems.find((item) => item.kind === "team-principle");
+  const skillId = gameModelTechnicalSkills[0].id;
+  for (const item of [
+    { ...action, technicalSkillIds: ["unknown-skill"] },
+    { ...action, technicalSkillIds: [skillId, skillId] },
+    { ...action, technicalSkillIds: null },
+    { ...principle, technicalSkillIds: [skillId] },
+    { ...principle, relatedPrincipleId: principle.id },
+  ]) {
+    expect(await saveGameModelItem(linkScope, item, options)).toMatchObject({ ok: false, status: 400 });
+  }
+  expect(requests).toHaveLength(0);
 });
 
 test("IDP saves the current team catalogue revision on the existing focus", async () => {

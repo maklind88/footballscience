@@ -1,14 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import fs from "node:fs";
 import process from "node:process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyDmScheduleReleaseReview } from "./lib/dm-schedule-release-review.mjs";
 import { verifyTrackingReleaseReview } from "./lib/fs-player-tracking-release-review.mjs";
 import { verifyClipDrawReleaseReview } from "./lib/fs-player-clip-draw-release-review.mjs";
+import { canonicalVercelDeployEnvironment, verifyCanonicalVercelProjectLink } from "./lib/vercel-project-link.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const canonicalVercelProjectName = "footballscience";
 const fullReleasePatterns = [
   /^\.github\//,
   /^api\//,
@@ -114,7 +113,7 @@ function run(command, args = [], options = {}) {
   const result = spawnSync(command, args, {
     cwd: rootDir,
     encoding: "utf8",
-    env: process.env,
+    env: options.env ?? process.env,
     stdio: options.capture ? ["ignore", "pipe", "pipe"] : "inherit",
     timeout: options.timeoutMs || undefined,
   });
@@ -260,33 +259,6 @@ function repairStagingLiveIsolation() {
   run("npm", ["run", "release:staging-isolation:repair"]);
 }
 
-function requireCanonicalVercelProjectLink() {
-  const projectFile = path.join(rootDir, ".vercel", "project.json");
-  if (!fs.existsSync(projectFile)) {
-    throw new Error(
-      `Deploy requires .vercel/project.json linked to ${canonicalVercelProjectName}. ` +
-        `Run "vercel link --project ${canonicalVercelProjectName}" or copy the canonical .vercel/project.json before deploying.`,
-    );
-  }
-
-  let project;
-  try {
-    project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
-  } catch (error) {
-    throw new Error(`Deploy could not read .vercel/project.json: ${error.message}`);
-  }
-
-  const projectName = String(project?.projectName || "").trim();
-  if (projectName !== canonicalVercelProjectName) {
-    throw new Error(
-      `Deploy requires Vercel project ${canonicalVercelProjectName}, but this worktree is linked to ${projectName || "unknown"}. ` +
-        `Fix the Vercel link before deploying.`,
-    );
-  }
-
-  console.log(`- vercel project: ${projectName}`);
-}
-
 function pushCurrentBranch() {
   const branch = currentBranch();
   if (branch === "main") {
@@ -415,10 +387,9 @@ function extractDeploymentUrl(output) {
   return matches?.[matches.length - 1] || "";
 }
 
-function deployDirectProduction() {
+function deployDirectProduction(vercelEnv) {
   requireCleanWorkingTree("Fast production deploy");
-  requireCanonicalVercelProjectLink();
-  const deployOutput = run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"], { capture: true });
+  const deployOutput = run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"], { capture: true, env: vercelEnv });
   const deploymentUrl = extractDeploymentUrl(deployOutput);
   if (deploymentUrl) {
     console.log(`\nFast production deployment: ${deploymentUrl}`);
@@ -440,6 +411,12 @@ async function runRelease(options) {
   const paths = releasePaths(options);
   const mode = classifyReleaseMode(paths, options.mode);
   requireManualReleaseReview(options, mode);
+  let vercelEnv;
+  if (options.deploy && mode === "fast") {
+    vercelEnv = canonicalVercelDeployEnvironment(process.env);
+    const projectLink = verifyCanonicalVercelProjectLink({ rootDir, repairFromFallback: true });
+    console.log(`- vercel project: ${projectLink.projectName}${projectLink.repaired ? " (reused canonical binding)" : ""}`);
+  }
 
   console.log(`- mode: ${mode}`);
   console.log(`- changed files: ${paths.length || 0}`);
@@ -474,7 +451,7 @@ async function runRelease(options) {
     verifyStagingLiveIsolation();
     if (mode === "fast") {
       publishFastReleaseToMain();
-      deployDirectProduction();
+      deployDirectProduction(vercelEnv);
     } else {
       deployThroughGithub(options);
     }

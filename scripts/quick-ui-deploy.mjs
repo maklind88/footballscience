@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import process from "node:process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { verifyCanonicalVercelProjectLink } from "./lib/vercel-project-link.mjs";
+import { canonicalVercelDeployEnvironment, verifyCanonicalVercelProjectLink } from "./lib/vercel-project-link.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -14,13 +14,13 @@ function capture(command, args = []) {
   }).trim();
 }
 
-function run(command, args = []) {
+function run(command, args = [], env = process.env) {
   const label = [command, ...args].join(" ");
   console.log(`\n> ${label}`);
   const result = spawnSync(command, args, {
     cwd: rootDir,
     encoding: "utf8",
-    env: process.env,
+    env,
     stdio: "inherit",
   });
   if (result.error) throw result.error;
@@ -93,8 +93,11 @@ async function runQuickUiDeploy() {
   const branchName = capture("git", ["branch", "--show-current"]);
   assertBranchCanFastDeploy(branchName);
   requireCleanWorkingTree("Quick UI deploy");
+  const vercelEnv = canonicalVercelDeployEnvironment(process.env);
+  const projectLink = verifyCanonicalVercelProjectLink({ rootDir, repairFromFallback: true });
 
   console.log("Quick UI deploy");
+  console.log(`- vercel project: ${projectLink.projectName}${projectLink.repaired ? " (reused canonical binding)" : ""}`);
   run("git", ["fetch", "origin"]);
   if (branchName === "main") {
     run("git", ["pull", "--rebase", "origin", "main"]);
@@ -103,15 +106,12 @@ async function runQuickUiDeploy() {
     run("git", ["push", "--force-with-lease", "origin", `HEAD:${branchName}`]);
   }
 
-  const projectLink = verifyCanonicalVercelProjectLink({ rootDir, repairFromFallback: true });
-  console.log(`- vercel project: ${projectLink.projectName}${projectLink.repaired ? " (reused canonical binding)" : ""}`);
-
   run("npm", ["run", "quick:ui", "--", "--from", "origin/main"]);
   const releaseSha = capture("git", ["rev-parse", "HEAD"]);
   publishReleaseShaToMain(releaseSha);
   run("npm", ["run", "release:traffic"]);
   run("npm", ["run", "release:staging-isolation"]);
-  run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"]);
+  run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"], vercelEnv);
   run("npm", ["run", "release:staging-isolation:repair"]);
   run("npm", ["run", "release:postdeploy"]);
   console.log("Quick UI deploy: ok");

@@ -1,4 +1,5 @@
 import process from "node:process";
+import { assertCanonicalVercelEnvironment, canonicalVercelProjectName } from "./lib/vercel-project-link.mjs";
 
 const required = ["VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"];
 const missing = required.filter((name) => !String(process.env[name] || "").trim());
@@ -63,14 +64,15 @@ async function requestVercelJson(url, label) {
 }
 
 async function verify() {
+  assertCanonicalVercelEnvironment(process.env);
   await requestVercelJson("https://api.vercel.com/v2/user", "Vercel token identity check");
 
   const projectUrl = new URL(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}`);
   projectUrl.searchParams.set("teamId", orgId);
   const project = await requestVercelJson(projectUrl, "Vercel project access check");
 
-  if (project?.id && project.id !== projectId) {
-    throw new Error(`Vercel project access check returned ${project.id}, expected ${projectId}.`);
+  if (project?.id !== projectId || project?.accountId !== orgId || project?.name !== canonicalVercelProjectName) {
+    throw new Error(`Vercel did not confirm the exact ${canonicalVercelProjectName} project and its team.`);
   }
 
   console.log("Vercel deployment token: ok");
@@ -79,6 +81,6 @@ async function verify() {
 verify().catch((error) => {
   console.error("Vercel deployment token verification failed:");
   console.error(`- ${error.message}`);
-  console.error("\nCreate a long-lived Vercel account token, store it as the GitHub secret VERCEL_TOKEN, and rerun the workflow.");
+  console.error("\nCheck the Vercel token and the canonical project and team IDs in GitHub Secrets before rerunning the workflow.");
   process.exitCode = 1;
 });

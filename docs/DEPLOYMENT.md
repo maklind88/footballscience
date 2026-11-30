@@ -102,13 +102,13 @@ Emergency overrides exist for hotfixes only:
 RELEASE_ALLOW_DIRTY=1 RELEASE_ALLOW_UNPUSHED=1 RELEASE_ACK_EMERGENCY=1 npm run release:gate
 ```
 
-Only deploy after the gate passes:
+After the gate passes and the release is authorized, use the guarded production workflow:
 
 ```bash
-npx --yes vercel@53.2.0 deploy --prod --yes
+npm run deploy:safe
 ```
 
-Copy the deployment URL returned by Vercel.
+The release commands use the existing Vercel project `footballscience` in Mak-Attack for both production and staging. Local fast releases require a verified project link and pass the exact team and project IDs to Vercel. If a worktree cannot reuse a verified link, stop and repair it before retrying the release. Use the project release commands from the repository root so Vercel cannot set up a project named after the local directory.
 
 After Vercel reports `READY`, run:
 
@@ -155,7 +155,7 @@ STAGING_QA_PASSWORD
 npm run release:vercel-token
 ```
 
-This calls the Vercel API, proves the token is valid, and proves it can access the configured `VERCEL_PROJECT_ID` under `VERCEL_ORG_ID` before any Vercel deploy or rollback command can run.
+This checks that `VERCEL_PROJECT_ID` and `VERCEL_ORG_ID` identify `footballscience` in Mak-Attack. It then verifies the token and exact project identity against the Vercel API before any deploy or rollback command can run.
 
 Required GitHub repository variables:
 
@@ -384,10 +384,10 @@ Om du fortfarande får `Missing SUPABASE_URL or SUPABASE_ANON_KEY` är miljövar
 
 ### 4) Ny deployment efter ändring
 
-Varje ändring i kod måste deployas:
+Kör den skyddade releasen när ändringen är godkänd för produktion.
 
 ```bash
-npx vercel --prod --yes
+npm run deploy:safe
 ```
 
 ### 5) Testa inloggning från annan dator

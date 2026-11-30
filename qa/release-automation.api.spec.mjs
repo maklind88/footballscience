@@ -4,7 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { verifyCanonicalVercelProjectLink } from "../scripts/lib/vercel-project-link.mjs";
+import {
+  canonicalVercelDeployEnvironment,
+  canonicalVercelOrgId,
+  canonicalVercelProjectId,
+  verifyCanonicalVercelProjectLink,
+} from "../scripts/lib/vercel-project-link.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -28,9 +33,8 @@ test("safe ship release automation owns the staging to production flow", () => {
   expect(shipSource).toContain("releasePaths");
   expect(shipSource).toContain("branchDiffPaths");
   expect(shipSource).toContain("syncReleaseBranchWithMain");
-  expect(shipSource).toContain("requireCanonicalVercelProjectLink");
-  expect(shipSource).toContain(".vercel");
-  expect(shipSource).toContain("footballscience");
+  expect(shipSource).toContain("verifyCanonicalVercelProjectLink");
+  expect(shipSource).toContain("env: vercelEnv");
   expect(shipSource).toContain('"npm"');
   expect(shipSource).toContain('"qa"');
   expect(shipSource).toContain('"qa:browser"');
@@ -125,10 +129,10 @@ function makeTempDir(prefix) {
 }
 
 
-function writeProjectLink(root, projectName) {
+function writeProjectLink(root, project) {
   const vercelDir = path.join(root, ".vercel");
   fs.mkdirSync(vercelDir, { recursive: true });
-  fs.writeFileSync(path.join(vercelDir, "project.json"), `${JSON.stringify({ projectName })}\n`);
+  fs.writeFileSync(path.join(vercelDir, "project.json"), `${JSON.stringify(project)}\n`);
 }
 
 function runGit(cwd, args) {
@@ -136,7 +140,7 @@ function runGit(cwd, args) {
 }
 
 
-test("Fast UI deploy Vercel binding verifier accepts only canonical footballscience links", () => {
+test("release binding requires the exact Vercel project and team for local and fallback links", () => {
   const tempDir = makeTempDir("footballscience-vercel-link-");
   try {
     const current = path.join(tempDir, "current");
@@ -146,20 +150,75 @@ test("Fast UI deploy Vercel binding verifier accepts only canonical footballscie
 
     expect(() => verifyCanonicalVercelProjectLink({ rootDir: current, fallbackRootDirs: [], repairFromFallback: false })).toThrow(/project.json linked to footballscience/);
 
-    writeProjectLink(current, "wrong-project");
+    const canonical = { projectName: "footballscience", projectId: canonicalVercelProjectId, orgId: canonicalVercelOrgId };
+    writeProjectLink(current, { ...canonical, projectName: "wrong-project" });
     expect(() => verifyCanonicalVercelProjectLink({ rootDir: current, fallbackRootDirs: [fallback], repairFromFallback: true })).toThrow(/linked to wrong-project/);
 
+    for (const project of [
+      { projectName: "footballscience" },
+      { ...canonical, projectId: "prj_duplicate" },
+      { ...canonical, orgId: "team_unrelated" },
+    ]) {
+      writeProjectLink(current, project);
+      expect(() => verifyCanonicalVercelProjectLink({ rootDir: current })).toThrow(/canonical footballscience project ID/);
+    }
+
     fs.rmSync(path.join(current, ".vercel"), { recursive: true, force: true });
-    writeProjectLink(fallback, "footballscience");
+    writeProjectLink(fallback, { ...canonical, projectId: "prj_duplicate" });
+    expect(() => verifyCanonicalVercelProjectLink({ rootDir: current, fallbackRootDirs: [fallback], repairFromFallback: true })).toThrow(/no verified canonical fallback/);
+    expect(fs.existsSync(path.join(current, ".vercel"))).toBe(false);
+
+    writeProjectLink(fallback, canonical);
     const repaired = verifyCanonicalVercelProjectLink({ rootDir: current, fallbackRootDirs: [fallback], repairFromFallback: true });
     expect(repaired).toMatchObject({ projectName: "footballscience", repaired: true });
-    expect(JSON.parse(fs.readFileSync(path.join(current, ".vercel", "project.json"), "utf8"))).toMatchObject({ projectName: "footballscience" });
+    expect(JSON.parse(fs.readFileSync(path.join(current, ".vercel", "project.json"), "utf8"))).toEqual(canonical);
 
     const existing = verifyCanonicalVercelProjectLink({ rootDir: current, fallbackRootDirs: [], repairFromFallback: false });
     expect(existing).toMatchObject({ projectName: "footballscience", repaired: false });
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test("direct Vercel deploy opts out of project setup and rejects environment overrides", () => {
+  const expected = { VERCEL_ORG_ID: canonicalVercelOrgId, VERCEL_PROJECT_ID: canonicalVercelProjectId };
+  expect(canonicalVercelDeployEnvironment({ PATH: "fixture" })).toEqual({ PATH: "fixture", ...expected });
+  expect(canonicalVercelDeployEnvironment(expected)).toEqual(expected);
+  expect(canonicalVercelDeployEnvironment({ VERCEL_ORG_ID: canonicalVercelOrgId })).toEqual(expected);
+  expect(() => canonicalVercelDeployEnvironment({ ...expected, VERCEL_PROJECT_ID: "prj_duplicate" })).toThrow(/must identify/);
+  expect(() => canonicalVercelDeployEnvironment({ ...expected, VERCEL_ORG_ID: "team_unrelated" })).toThrow(/must identify/);
+  expect(() => canonicalVercelDeployEnvironment({ NOW_PROJECT_ID: "prj_duplicate" })).toThrow(/Remove legacy/);
+});
+
+test("CI verifies the exact Vercel identity before allowing release commands", () => {
+  const env = { VERCEL_TOKEN: "token-fixture", VERCEL_ORG_ID: canonicalVercelOrgId, VERCEL_PROJECT_ID: canonicalVercelProjectId };
+  const project = { id: canonicalVercelProjectId, accountId: canonicalVercelOrgId, name: "footballscience" };
+  const runVerifier = (payload, overrides = {}) => {
+    const setup = `globalThis.fetch = async (url) => {
+      console.log("Mock Vercel request");
+      return Response.json(String(url).endsWith("/v2/user") ? {} : ${JSON.stringify(payload)});
+    };`;
+    return spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(setup)}`, "scripts/verify-vercel-token.mjs"], {
+      cwd: rootDir,
+      env: { ...process.env, ...env, ...overrides },
+      encoding: "utf8",
+    });
+  };
+
+  const correct = runVerifier(project);
+  expect(correct.status).toBe(0);
+  expect(correct.stdout).toContain("Vercel deployment token: ok");
+
+  for (const response of [{}, { ...project, id: "prj_duplicate" }, { ...project, accountId: "team_unrelated" }, { ...project, name: "other-project" }]) {
+    const mismatch = runVerifier(response);
+    expect(mismatch.status).toBe(1);
+    expect(mismatch.stderr).toContain("Vercel did not confirm the exact footballscience project and its team.");
+  }
+
+  const invalidEnv = runVerifier(project, { VERCEL_PROJECT_ID: "prj_duplicate" });
+  expect(invalidEnv.status).toBe(1);
+  expect(invalidEnv.stderr).toContain("must identify the footballscience project in Mak-Attack");
+  expect(invalidEnv.stdout).not.toContain("Mock Vercel request");
 });
 
 test("exact-SHA main publication rejects a competing release from the same base", () => {
@@ -220,6 +279,7 @@ test("release deploy paths avoid local locks and publish the exact SHA to main b
   expect(shipSource).toContain("origin/main did not fast-forward to the release SHA");
   expect(quickDeploy).not.toContain("withReleaseLock");
   expect(quickDeploy).toContain("verifyCanonicalVercelProjectLink");
+  expect(quickDeploy).toContain('"deploy", "--prod", "--yes"], vercelEnv');
   expect(quickDeploy).toContain('branchName.startsWith("codex/")');
   expect(quickDeploy).toContain('"HEAD:main"');
   expect(quickDeploy).toContain("origin/main did not fast-forward to the exact release SHA");

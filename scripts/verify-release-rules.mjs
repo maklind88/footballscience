@@ -116,8 +116,10 @@ requireText("scripts/quick-ui-deploy.mjs", "release:staging-isolation:repair", "
 requireText("scripts/release-ship.mjs", "release:traffic", "deploy commands must check release traffic before calling Vercel");
 requireText("scripts/release-ship.mjs", "release:staging-isolation", "deploy commands must verify staging/live isolation before production deploy");
 requireText("scripts/release-ship.mjs", "release:staging-isolation:repair", "direct production deploys must repair staging/live alias drift");
-requireText("scripts/release-ship.mjs", "requireCanonicalVercelProjectLink", "fast deploys must fail closed when a worktree is linked to the wrong Vercel project");
-requireText("scripts/release-ship.mjs", "footballscience", "fast deploys must target the canonical Vercel project");
+requireText("scripts/release-ship.mjs", "verifyCanonicalVercelProjectLink", "fast deploys must fail closed when a worktree is linked to the wrong Vercel project");
+requireText("scripts/release-ship.mjs", "env: vercelEnv", "fast deploys must pass the canonical team and project IDs to Vercel CLI");
+requireText("scripts/quick-ui-deploy.mjs", '"deploy", "--prod", "--yes"], vercelEnv', "Fast UI deploys must pass the canonical team and project IDs to Vercel CLI");
+requireText("scripts/verify-vercel-token.mjs", "assertCanonicalVercelEnvironment", "CI must reject noncanonical Vercel project or team IDs");
 requireText("scripts/release-auto.mjs", "requireCanonicalVercelProjectLink", "legacy deploys must fail closed when a worktree is linked to the wrong Vercel project");
 requireText("scripts/release-auto.mjs", "release:staging-isolation:repair", "legacy deploys must repair staging/live alias drift after direct production deploys");
 forbidFile("scripts/lib/release-lock.mjs", "official releases use exact-SHA Git guards and GitHub release concurrency instead of a local machine lock");

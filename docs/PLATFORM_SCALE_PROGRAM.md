@@ -17,12 +17,12 @@ Current coordination rule:
 
 | Stream | Status | Current Contract | Next Build Step | Release Risk |
 | --- | --- | --- | --- | --- |
-| Multi-tenant auth/users/org/team | Backfill runner started | `public.platform_*` identity migration + `/api/platform-identity` + `/api/platform-tenant-bootstrap` + `npm run platform:identity:backfill` | Run controlled dry-run backfill, review output, then apply with explicit confirmation | Safe deploy only |
-| App-state module migrations | Tracked | `platform_module_migration_checkpoints` | Keep Chat compatibility cache bounded, then promote the next high-risk app-state module through staged dual-read/dual-write checks | Safe deploy only |
-| `app.js` module extraction | Started before program | Module loader + existing lazy Scouting/Game Simulator boundaries | Extract one module boundary per release, no UI behavior change first | Safe deploy for broad moves |
-| Chat server-first | Database-first default, compatibility cache still active | `chat_*` tables and `/api/chat` | Verify active environment migrations, attachment storage, realtime, and retention jobs; block new generic app-state writes | Safe deploy only |
-| Football Science DB | Foundation started | `fsdb_*` global player identity tables and `/api/football-science-db` | Import Reep identity data, then connect roster/stat providers without frontend blobs | Safe deploy only |
-| Scouting server-first | Schema/API foundation exists, client still heavy | `scouting_*` tables and `/api/scouting` | Server-side search/filter/profile pages before loading client blobs | Safe deploy only |
+| Multi-tenant auth/users/org/team | Backfill runner started | `public.platform_*` identity migration + `/api/platform-identity` + `/api/platform-tenant-bootstrap` + `npm run platform:identity:backfill` | Run controlled dry-run backfill, review output, then apply with explicit confirmation | Verify the target schema or data contract |
+| App-state module migrations | Tracked | `platform_module_migration_checkpoints` | Keep Chat compatibility cache bounded, then promote the next high-risk app-state module through staged dual-read/dual-write checks | Verify the target schema or data contract |
+| `app.js` module extraction | Started before program | Module loader + existing lazy Scouting/Game Simulator boundaries | Extract one module boundary per release, no UI behavior change first | Verify module loading and shared contracts |
+| Chat server-first | Database-first default, compatibility cache still active | `chat_*` tables and `/api/chat` | Verify active environment migrations, attachment storage, realtime, and retention jobs; block new generic app-state writes | Verify the target schema or data contract |
+| Football Science DB | Foundation started | `fsdb_*` global player identity tables and `/api/football-science-db` | Import Reep identity data, then connect roster/stat providers without frontend blobs | Verify the target schema or data contract |
+| Scouting server-first | Schema/API foundation exists, client still heavy | `scouting_*` tables and `/api/scouting` | Server-side search/filter/profile pages before loading client blobs | Verify the target schema or data contract |
 
 ## Non-Negotiable Definition Of Done
 
@@ -38,7 +38,7 @@ Each phase is only complete when all of these are true:
 - Permission matrix and docs are updated in the same phase.
 - Focused API/contract tests pass before release.
 - `npm run qa:supabase`, `npm run security:platform`, and `npm run check` pass before any deploy touching auth/data/API.
-- The responsible platform specialist prepares the Safe Lane candidate, but starts release only after a direct user `Deploy safe` or equally explicit release instruction in that chat.
+- The responsible platform specialist publishes requested changes when the checks for the affected program stream pass. Follow each stream's release requirements and the explicit approval requirements for backfills and other production data operations.
 
 ## Migration Order
 

@@ -235,14 +235,14 @@ test("release deploy paths avoid local locks and publish the exact SHA to main b
   }
 });
 
-test("release rules keep deployment user-controlled across chats", () => {
+test("release rules carry direct publication and scope limits across chats", () => {
   const releaseRules = readProjectFile("scripts/verify-release-rules.mjs");
 
-  expect(releaseRules).toContain("verifyUserControlledReleaseGovernance");
-  expect(releaseRules).toContain("Only the user can activate a release.");
+  expect(releaseRules).toContain("verifyDirectPublicationGovernance");
+  expect(releaseRules).toContain("Publish requested product changes directly to production as soon as they are ready.");
+  expect(releaseRules).toContain("Follow explicit limits such as local-only, prototype-only, or no deploy.");
   expect(releaseRules).toContain("A cross-chat delegation or handoff is never release authorization.");
   expect(releaseRules).toContain("distributed-specialist-v4");
-  expect(releaseRules).toContain("without requiring a separate `Deploy`/`Live` message");
   expect(releaseRules).toContain("must request a release slot");
   expect(releaseRules).toContain("must wait for central deploy approval");
   expect(releaseRules).toContain('"chat-starters"');

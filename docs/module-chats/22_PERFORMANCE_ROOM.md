@@ -27,7 +27,7 @@ Fokus:
 - GPS, extern belastning, performance-datasets, importfloden och performance-analys.
 - Bevara dataproveniens, enheter, spelarmatchning och historik.
 - Medical ager clinical clearance och Periodization ager planerad traningsbelastning; anvand deras kontrakt utan att skriva over deras beslut.
-- Data-, API-, sync- och migrationsarbete ar Safe Lane.
+- Verifiera den ändrade datakedjan och eventuella schemaberoenden före publicering.
 
 Nar du har last dokumenten, bekrafta kort ditt Performance-scope och vanta pa min konkreta instruktion.
 ```

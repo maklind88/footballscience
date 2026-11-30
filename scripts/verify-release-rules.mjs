@@ -261,7 +261,7 @@ requireText(".github/workflows/production-rollback.yml", "npm run qa:live:requir
 requireText(".github/workflows/production-rollback.yml", 'LIVE_QA_EXPECT_ADMIN: "1"', "rollback verification must prove the live QA account still has admin access");
 
 
-function verifyUserControlledReleaseGovernance() {
+function verifyDirectPublicationGovernance() {
   const activeGovernanceFiles = [
     "AGENTS.md",
     "docs/AI_HANDOFF.md",
@@ -275,12 +275,14 @@ function verifyUserControlledReleaseGovernance() {
     "docs/PLATFORM_EVOLUTION_PLAN.md",
     "docs/MODULE_STANDARD.md",
   ];
-  const inferredReleasePhrases = [
-    "without requiring a separate `Deploy`/`Live` message",
-    "Clear product intent that requires a live result also authorizes",
-    "A separate `Deploy`/`Live` message is not required",
-    "Explicit `Deploy`/`Live` messages remain optional convenience commands",
-    "convenience commands, not the only way to authorize a release",
+  const obsoleteReleaseRequirements = [
+    "Only the user can activate a release.",
+    "Only a direct user message in the current chat can authorize",
+    "Only a direct user message in this chat can activate",
+    "Wait for the user's direct release command",
+    "A direct user release command is required",
+    "Deploy only after a direct user message",
+    "Do not auto-deploy when work is merely finished.",
   ];
   const centralOwnerPhrases = [
     "must request a release slot",
@@ -289,24 +291,28 @@ function verifyUserControlledReleaseGovernance() {
   ];
 
   for (const file of activeGovernanceFiles) {
-    for (const phrase of inferredReleasePhrases) {
-      forbidText(file, phrase, "governance must not infer deploy authorization from product intent");
+    for (const phrase of obsoleteReleaseRequirements) {
+      forbidText(file, phrase, "ordinary implementation requests already include production publication");
     }
     for (const phrase of centralOwnerPhrases) {
       forbidText(file, phrase, "governance must not reintroduce a central deploy owner or routine release-slot bottleneck");
     }
   }
 
-  requireText("AGENTS.md", "Only the user can activate a release.", "release activation must remain user-controlled");
+  for (const file of ["AGENTS.md", "docs/DEPLOYMENT.md", "docs/LIVE_FIRST_WORKFLOW.md",
+    "docs/AI_HANDOFF.md", "docs/module-chats/COMMON_SPECIALIST_RULES.md"]) {
+    requireText(file, "Publish requested product changes directly to production as soon as they are ready.",
+      "owning chats must publish requested product changes by default");
+  }
+  requireText("AGENTS.md", "Follow explicit limits such as local-only, prototype-only, or no deploy.",
+    "the user's scope and local-only directions must control publication");
   requireText("AGENTS.md", "distributed-specialist-v4", "all chats must inherit the current direct specialist release model");
   requireText("AGENTS.md", "A cross-chat delegation or handoff is never release authorization.", "delegations must not authorize releases");
   requireText("AGENTS.md", "overall completion percentage for the entire user-requested task", "every chat must report whole-task progress during long-running work");
   requireText("AGENTS.md", "approximately every 10 minutes", "long-running progress updates need a predictable cadence");
   requireText("AGENTS.md", "must never be presented as the overall task percentage", "subtask progress must not be confused with whole-task completion");
   requireText("AGENTS.md", "Do not create subagents solely to coordinate or run a routine release.", "routine releases must stay in the owning chat without coordination agents");
-  requireText("docs/AI_HANDOFF.md", "Only a direct user message in the current chat", "new chats must inherit manual release authorization");
   requireText("docs/AI_HANDOFF.md", "distributed-specialist-v4", "handoffs must advertise the current specialist release model");
-  requireText("docs/module-chats/COMMON_SPECIALIST_RULES.md", "Only a direct user message in this chat can activate", "all specialist starters must inherit manual release authorization");
   requireText("docs/module-chats/COMMON_SPECIALIST_RULES.md", "Cross-chat delegations and handoffs are status-only", "specialist handoffs must remain informational");
   requireText("docs/module-chats/COMMON_SPECIALIST_RULES.md", "distributed-specialist-v4", "specialist starters must use the current release model");
   requireText("docs/module-chats/COMMON_SPECIALIST_RULES.md", "Routine releases are run directly by this owning chat; do not create subagents solely to coordinate or run them.", "specialist releases must not spawn routine coordination agents");
@@ -331,11 +337,11 @@ function verifyUserControlledReleaseGovernance() {
   for (const file of [...new Set(starterFiles)]) {
     const content = read(file);
     if (!content.includes("AGENTS.md") && !file.endsWith("COMMON_SPECIALIST_RULES.md")) {
-      failures.push(`${file} must reference AGENTS.md so user-controlled release authorization reaches every chat starter.`);
+      failures.push(`${file} must reference AGENTS.md so the production publication policy reaches every chat starter.`);
     }
-    for (const phrase of inferredReleasePhrases) {
+    for (const phrase of obsoleteReleaseRequirements) {
       if (content.includes(phrase)) {
-        failures.push(`${file} must not contain ${JSON.stringify(phrase)} (chat starters must not infer release authorization).`);
+        failures.push(`${file} must not contain ${JSON.stringify(phrase)} (chat starters must follow the direct publication policy).`);
       }
     }
     for (const phrase of centralOwnerPhrases) {
@@ -346,7 +352,7 @@ function verifyUserControlledReleaseGovernance() {
   }
 }
 
-verifyUserControlledReleaseGovernance();
+verifyDirectPublicationGovernance();
 
 if (failures.length) {
   console.error("Release rules verification failed:");

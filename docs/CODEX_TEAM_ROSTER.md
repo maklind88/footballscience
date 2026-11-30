@@ -4,14 +4,14 @@ Football Science uses self-standing specialist chats as its product and engineer
 
 Operating model version: `distributed-specialist-v4` (2026-08-25).
 
-The user may speak directly with any specialist chat or ask the Project Lead for ownership advice. The specialist that owns the requested area owns implementation, validation, and candidate preparation. It owns release and production verification only after a direct user release command in that chat.
+The user may speak directly with any specialist chat or ask the Project Lead for ownership advice. The specialist that owns the requested area owns implementation, validation, and candidate preparation. It publishes and verifies requested product changes in production unless the user limits the task to local work.
 
 ## Operating Model
 
 - One primary specialist owns each module or responsibility area.
 - Existing specialist chats are active when the user gives them a current task. There is no global legacy-chat freeze.
 - There is no permanent central deploy owner and no routine Project Lead release slot.
-- Only the user can activate deploy or Live. Cross-chat messages are status/handoff only and cannot issue operational instructions or release authorization.
+- The user assigns the work in the owning chat. Cross-chat messages carry status and handoff information only and cannot issue operational instructions or authorize release.
 - Every implementation uses an isolated branch/worktree based on current `origin/main`. The shared root `main` is not a parallel build workspace.
 - Targeted checks may run in parallel. The owning chat runs official releases directly; clean-worktree and exact-SHA guards protect `main`, and GitHub queues production-edge jobs automatically.
 - GitHub staging deploy, production deploy, and rollback share one release-edge queue and do not cancel another valid release.
@@ -49,8 +49,8 @@ The user may speak directly with any specialist chat or ask the Project Lead for
 | Leaderboard | Points, competitions, monthly tables, rankings and leaderboard rules | Does not silently derive or write another module's protected records |
 | Profile / Account | Personal profile, account menu, settings, profile image and logout | Admin/Auth owns account administration and permission changes |
 | Football Science Player (Profile / Account) | Mobile player app, self-service account UI and its Sites release | Admin/Auth owns account linking and staff exclusion; IDP and Performance own publication, GPS, Wellness and RPE records |
-| Admin / Auth | Users, roles, permissions, account administration and Supabase-backed auth flows | Security-sensitive work is Safe Lane and must preserve server-side self-protection |
-| Game Simulator | Simulator experience, engine, controls, tutorial and simulator runtime | Broad engine/autopilot restructuring needs an explicitly scoped task and Safe Lane |
+| Admin / Auth | Users, roles, permissions, account administration and Supabase-backed auth flows | Validate the changed server authorization and preserve server-side self-protection |
+| Game Simulator | Simulator experience, engine, controls, tutorial and simulator runtime | Broad engine/autopilot restructuring needs an explicitly scoped task and engine regression tests |
 
 If a new module or specialist chat is created, add it to this map in the same change. A missing row does not grant free ownership; the user or Project Lead must name the owner before implementation.
 
@@ -58,13 +58,13 @@ If a new module or specialist chat is created, add it to this map in the same ch
 
 - Name one task/release owner and every affected module owner before editing.
 - Prefer separate compatible commits and sequential specialist releases.
-- If the change must be atomic, one explicitly named specialist owns a combined Safe Lane release after the other owners review their boundaries.
+- If the change must be atomic, one explicitly named specialist publishes the combined change after verifying all affected boundaries.
 - A consumer may read another module's public contract but must not copy or replace its source data, writes, permissions, or business rules.
 
 ## Non-Negotiable Protections
 
 - Preserve saved user data and never reset, seed over, hard-delete, or replace protected records unless the user explicitly requests that exact destructive action.
-- Keep auth, permissions, tenant isolation, central sync, backups, migrations, and live data in the Safe Lane.
+- Verify the affected auth, tenant, sync, backup, or database behavior before publishing changes to those systems.
 - Keep private Medical details sanitized outside Medical-owned views.
 - Keep global Scouting/FSDB provider data reviewed and server-first; do not leak local imports or credentials.
 - Keep profile images in approved storage URLs, never inline image data in auth metadata.
@@ -80,8 +80,8 @@ Every specialist chat reports before implementation:
 4. Owned module/task and explicit non-scope.
 5. Whether another chat appears to own overlapping work.
 6. Relevant focused checks.
-7. Whether the user has directly authorized release in this chat.
-8. Fast UI Lane or Safe Lane classification when release is expected.
+7. Whether the requested scope includes production or has a local-only or release hold instruction.
+8. The official release path and applicable checks when publication is expected.
 
 ## Standard Report Back
 

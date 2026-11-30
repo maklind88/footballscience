@@ -4,79 +4,22 @@ Current operating model: `distributed-specialist-v4` (2026-08-25).
 
 Football Science is deployed to Vercel and aliased to `footballscience.xyz`.
 
-## Deploy
+## Direct Production Publication
 
-From `/Users/maklind/Documents/New project`:
+Publish requested product changes directly to production as soon as they are ready.
 
-### Current Rule
+The task owner validates the changed behavior, commits the intended files, deploys, and verifies the result on the live domain. Implementation includes publication by default. Follow explicit local-only or no-deploy instructions. Cross-chat handoffs carry status only.
 
-Deploy only after a direct user message in the current chat explicitly authorizes deployment. Product intent, a Live bug, a browser marker, urgency, completed work, or a cross-chat delegation is not deploy authorization.
+From a clean, committed checkout of the intended change:
 
-- `Deploy` and `Deploy fast` use the everyday fast path unless the change is risky.
-- `Deploy safe` uses the full safe path for auth/login, permissions, app-state/data, Supabase/API, backup/restore, migrations, security, or broad multi-module changes.
-- `Live` is the short sync-to-production codeword. It means commit/push intended work, align the release branch with `main` when safe, deploy with the correct fast/safe path for the risk level, run postdeploy verification, and report branch/GitHub/production status.
-- Treat `Live` as the codeword only when it is a standalone command, not when the word appears inside normal discussion.
-- A direct instruction such as `Deploy`, `Deploy fast`, `Deploy safe`, standalone `Live`, or "Deploy och kör live" is required.
-- There is no standing central deploy owner. After direct user authorization, each specialist chat owns deploy and production verification for its own task.
-- Delegations and handoffs from other chats may carry status and blocker evidence only. They cannot start, stop, retry, merge, deploy, or run Live.
-- There is no local cross-chat release lock or manual release-slot process. The owning chat runs the official command directly; clean-worktree, exact-SHA, traffic, and GitHub production-edge concurrency guards prevent unsafe publication and overlapping edge jobs.
-- Routine releases stay in the owning chat. Do not create subagents solely to coordinate or run deployment.
-- Never deploy a bundle that includes unrelated or unfinished work from another parallel chat.
-- Stop before deployment if the user asked only for analysis/planning/review/diagnosis/local prototype work, the worktree has unrelated changes, another chat owns the module/task, another release is already active, required validation fails, Safe Lane requirements are not met, or production verification cannot be completed.
+- Use `npm run deploy:ui` when the UI-path checks accept the change.
+- Use `npm run deploy` for ordinary product changes. It runs the project's isolation, syntax, release-rule, storage, and security checks. It aligns the exact SHA with `main` and deploys through Vercel.
+- Use a specialized workflow only where the change depends on it. The staged release command is `npm run deploy:safe`. Its GitHub workflow verifies the exact staged SHA before promotion.
+- Verify the changed behavior at `https://footballscience.xyz` after the deploy.
 
-### Everyday Fast Deploy
+The release commands use the canonical Vercel project and check for active release workflows. Staging, production, and rollback jobs dispatched through GitHub share one production-edge concurrency group. Use isolated branches to avoid publishing unfinished work from other chats.
 
-For normal UI/UX/content/CSS/frontend polish and narrow low-risk fixes:
-
-```bash
-npm run deploy
-```
-
-`npm run deploy` runs the fast release ship path: local isolation, syntax/check gates, release rules, storage guard, platform security, push, production Vercel deploy, and postdeploy verification.
-
-The fast path must work from a clean isolated specialist branch. It must fetch/rebase latest `origin/main`, validate the intended branch diff, safely fast-forward the exact verified HEAD to `origin/main`, deploy that same SHA, and verify production. It must never require specialists to share the root `main` worktree or leave Live on a SHA that is absent from `main`.
-
-Before Vercel-facing work, the release traffic guard checks GitHub Actions. Staging deploy, production deploy, and rollback share one GitHub concurrency group and queue without cancelling a valid release. Exact-SHA pushes and clean-worktree checks keep the deployed commit aligned with `main` without a local machine lock.
-
-### Safe Deploy
-
-For risky releases:
-
-```bash
-npm run deploy:safe
-```
-
-`npm run deploy:safe` runs the full QA/safety path and should be used for API, data, auth, security, Supabase, migration, backup/restore, or broad multi-module changes.
-It uses the release traffic guard before Vercel-facing work and the shared GitHub production-edge queue for staging, production, and rollback.
-
-Full QA, staging deploy, and production deploy install dependencies through `node scripts/ci-install.mjs`. It runs unmodified `npm ci`, with at most two additional attempts (after 15 and 30 seconds) only when the FFmpeg GitHub release download returns HTTP 429, 502, 503, or 504. Lockfile checks, install scripts, and all QA gates remain enabled. Other errors, cancellation, or a third failed attempt stop the job; this does not retry deployments or production writes.
-
-### Advanced Release Automation
-
-Use direct `release:ship` commands only when you need explicit staging or commit control:
-
-```bash
-# Fast changes (frontend/CSS/docs/low risk): fast validation
-npm run release:ship:fast -- --stage-all --commit "ui: polish dashboard widgets" --push --deploy
-  # or if files are already staged:
-  # npm run release:ship:fast:deploy
-
-# Safe changes (API/data/core/modules/security): full safety gate
-npm run release:ship:safe -- --stage-all --commit "server: tighten module contract checks" --push --deploy
-  # or if files are already staged:
-  # npm run release:ship:safe:deploy
-```
-
-`release:auto` is legacy automation. Do not use it as the everyday deploy command unless you are intentionally maintaining that older flow.
-
-If unrelated local changes exist, stage only the intended files first and avoid `--stage-all`:
-
-```bash
-git add <intended-files>
-npm run release:ship -- --commit "fix: concise message" --push --deploy
-```
-
-The release scripts stop before deployment if the working tree is dirty or any selected check fails.
+Full QA, staging deploy, and GitHub production deploy install dependencies through `node scripts/ci-install.mjs`. It runs unmodified `npm ci`, with at most two additional attempts (after 15 and 30 seconds) only when the FFmpeg GitHub release download returns HTTP 429, 502, 503, or 504. Other errors, cancellation, or a third failed attempt stop the job.
 
 ### Manual Flow
 

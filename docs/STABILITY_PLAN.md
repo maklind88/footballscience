@@ -87,39 +87,11 @@ The backup endpoint writes:
 - A timestamped full backup: `backups/app-state/YYYY-MM-DD/<timestamp>-<hash>.json`
 - A latest pointer: `backups/app-state/latest.json`
 
-Production Monitor runs `npm run release:monitor-postdeploy`, `npm run release:backup`, `npm run release:restore-readiness`, and `npm run release:restore-drill` as part of `npm run release:monitor`. The monitor postdeploy check verifies live health without requiring the current `main` checkout to match the live `app.js` hash, because `main` can now be ahead of Live until the user asks for deploy. The backup checks fail if the latest pointer is missing, stale, does not match the backup object's content hash, lacks restore metadata for any protected Data Safety key, or cannot parse every present backup entry without writing data.
+Production Monitor runs `npm run release:monitor-postdeploy`, `npm run release:backup`, `npm run release:restore-readiness`, and `npm run release:restore-drill` as part of `npm run release:monitor`. The monitor postdeploy check verifies live health without requiring the current `main` checkout to match the live `app.js` hash, because Git and production may differ during a release. The backup checks fail if the latest pointer is missing, stale, does not match the backup object's content hash, lacks restore metadata for any protected Data Safety key, or cannot parse every present backup entry without writing data.
 
 ## Release Routine
 
-Use the current deploy agreement:
-
-- `Deploy` and `Deploy fast` use `npm run deploy` unless the change is risky.
-- `Deploy safe` uses `npm run deploy:safe`.
-- Standalone `Live` is the short sync-to-production codeword: commit/push intended work, align branch/main/GitHub when safe, deploy with the correct fast/safe path, and run postdeploy verification.
-- Do not auto-deploy when work is merely finished.
-- Stop before deploy if the release would include unrelated or unfinished work from another chat.
-
-Fast routine:
-
-1. Inspect `git status --short`.
-2. Run focused validation for the touched area.
-3. Commit intended files only.
-4. Run `npm run deploy`.
-5. Verify production through `npm run release:postdeploy` and visible live behavior.
-
-Safe routine for auth, app-state/data, Supabase/API, backup/restore, migrations, security, or broad multi-module changes:
-
-1. Commit the release candidate and push it to the `staging` branch when staging proof is required.
-2. Let the Staging Deploy workflow run QA and authenticated staging smoke against an isolated staging backend.
-3. Move the verified change to `main`.
-4. Run `npm run deploy:safe`.
-5. For changes under `supabase/migrations`, run `npm run qa:supabase:remote` with secure Supabase credentials or confirm the GitHub Actions Supabase migration workflow passed.
-6. Run `npm run release:postdeploy`.
-7. Start the manual Production Smoke GitHub Action when a release touches auth, app-state, Schedule, or chat.
-8. Open a cache-busting live URL and verify the changed behavior.
-9. If live looks old, compare deployed `app.js` hash and check browser site data before assuming deployment failed.
-
-Normal releases should not deploy from a dirty or unpushed working tree. `RELEASE_ALLOW_DIRTY=1` and `RELEASE_ALLOW_UNPUSHED=1` are emergency-only hotfix overrides and must be paired with `RELEASE_ACK_EMERGENCY=1`.
+Validate requested product changes, publish them directly using the official release command, and verify the changed behavior live. Use the specialized production workflow when its staged evidence is needed. Follow the [release policy](../AGENTS.md) for ownership and local-only work.
 
 Security automation now includes:
 
@@ -129,7 +101,7 @@ Security automation now includes:
 - Staging Deploy and Staging Smoke workflows with separate `STAGING_*` secrets and Supabase-ref isolation checks.
 - Manual-only Production Deploy workflow, dispatched by `npm run deploy:safe` or by an intentional GitHub workflow dispatch, so successful `main` QA does not automatically publish live.
 - Vercel release traffic guard through `npm run release:traffic`, so local deploy tooling stops when staging deploy, production deploy, or rollback is already active.
-- Production safety gate that fails closed if staging/live are not isolated or the staging branch does not match the production candidate.
+- The staged production workflow checks staging/live isolation and the exact staged commit.
 - Release rules verification through `npm run release:rules` so future edits cannot silently remove staging, production monitor, rollback, live smoke, or the Vercel production-build blocker.
 - Platform security verification through `npm run security:platform` so future routes, modules, and database tables cannot silently bypass tenant scope, the permission matrix, rate limits, or security observability.
 - Postdeploy verifies the live `/app.js` SHA-256 hash against the release checkout so stale Vercel/browser assets cannot pass as a successful deploy.

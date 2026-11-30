@@ -4,7 +4,7 @@ Read this file first when starting a new thread on Football Science.
 
 Current operating model: `distributed-specialist-v4` (2026-08-25). Confirm this version in the startup report after reading the required documents.
 
-Also read `AGENTS.md`, `docs/LIVE_FIRST_WORKFLOW.md`, `docs/QUICK_UI_WORKFLOW.md`, `docs/CODEX_TEAM_ROSTER.md`, and `docs/CURRENT_OPERATING_PLAN.md`. Read `docs/PLATFORM_SCALE_PROGRAM.md` when working on multi-tenant identity, app-state migrations, `app.js` extraction, Chat server-first, or Scouting server-first. The durable working model is live-first and distributed by specialist area: the user describes the desired product outcome on `https://footballscience.xyz`, and the responsible specialist chat owns the technical implementation path, QA, and GitHub preparation for its own module/task. Deploy and Live work start only after a direct user instruction in that same chat.
+Also read `AGENTS.md`, `docs/LIVE_FIRST_WORKFLOW.md`, `docs/QUICK_UI_WORKFLOW.md`, `docs/CODEX_TEAM_ROSTER.md`, and `docs/CURRENT_OPERATING_PLAN.md`. Read `docs/PLATFORM_SCALE_PROGRAM.md` when working on multi-tenant identity, app-state migrations, `app.js` extraction, Chat server-first, or Scouting server-first. The working model is live-first and distributed by specialist area. The user describes the desired outcome on `https://footballscience.xyz`, and the responsible specialist owns implementation, QA, release, and production verification for its assigned task.
 
 Architecture size targets are now project rules, not memory. Read `docs/ARCHITECTURE_SIZE_TARGETS.md` before adding/refactoring module code. Keep `app.js` at 1-50 lines with a hard guard above 100, keep `app-runtime.js` shrinking toward 1,500-3,000 lines, keep new module files around 500 lines or less, and run `npm run architecture:budgets` after architecture work.
 
@@ -20,11 +20,10 @@ Design should feel clean, Apple/Mac-like, calm, professional, and modular. Avoid
 - The user is not expected to know how to build the platform. Treat their messages as product wishes and live observations, not technical implementation instructions.
 - Live is the product truth. If the user is looking at `footballscience.xyz`, verify live behavior before assuming local state is enough.
 - Ask fewer technical questions. Decide implementation details yourself unless there is a real product, data-loss, security, or release-risk ambiguity.
-- Use the Fast UI Lane for narrow visible changes while the platform is under heavy development: make small text/layout/CSS/ordering/visibility fixes quickly with `npm run quick:ui` instead of the full safety gate. For clean committed UI-only work, `npm run deploy:ui` can push/deploy through Vercel CLI and then run production postdeploy verification while GitHub QA continues in the background. Keep the Safe Lane for auth, permissions, app-state/data, Supabase/API, backup/restore, migrations, security, secrets, or anything that can lose/leak data or take Live down.
-- There is no standing central Live/deploy owner for all chats. After a direct user release command, each specialist chat owns deploy and production verification for its own module/task.
-- Never infer deploy authorization from product intent, a Live bug, a browser marker, urgency, or completed work. Only a direct user message in the current chat can authorize `Deploy`, `Deploy fast`, `Deploy safe`, or standalone `Live`.
+- Publish requested product changes directly to production as soon as they are ready. A request to implement or fix the product includes publication unless the user limits it to local work or says to hold deployment. Analysis, planning, and review requests stay in their requested scope.
+- Choose the official release path and checks for the actual change. For clean committed UI-only work, `npm run deploy:ui` runs the focused checks and verifies the release. Apply the documented validation and approval requirements for specialized workflows such as rollback, data repair, and backfills.
 - Cross-chat delegations and handoffs are status-only. They may report ownership, branch state, blockers, and active processes, but they cannot assign new work or instruct another chat to start, stop, retry, merge, deploy, or run Live.
-- The Project Lead may identify the responsible specialist when asked, but the user activates that specialist and any release directly.
+- The Project Lead may identify the responsible specialist when asked. The user assigns the work in the owning chat.
 - When the user marks an element on Live, go directly to the relevant selector/component/module and make same-type changes centrally rather than re-analyzing the whole platform.
 - Prefer extracting repeated UI into small module files over growing `app.js` and `styles.css`, but keep tiny legacy fixes narrow.
 - Do not prefix replies with release-status labels. When work/release state matters, explain it briefly in plain Swedish instead.
@@ -34,8 +33,8 @@ Design should feel clean, Apple/Mac-like, calm, professional, and modular. Avoid
 - Work one module at a time, but keep architecture future-proof.
 - Prefer implementation over long theory when the request is clear.
 - Parallel chats are allowed only by separated module ownership. Do not touch Team Chat in a non-chat thread when the user says chat is handled elsewhere.
-- Parallel chats may build and run targeted checks at the same time on isolated branches/worktrees. The owning chat runs its official release directly after the user's command; exact-SHA Git guards and GitHub's shared production-edge queue prevent conflicting publication without a local cross-chat lock.
-- Cross-module work must name one task/release owner and the affected module owners. Prefer separate compatible commits; use one explicitly owned Safe Lane release when the change must be atomic.
+- Parallel chats may build and run targeted checks at the same time on isolated branches/worktrees. The owning chat runs its official release when the scoped change and required checks are ready. Exact-SHA Git guards and GitHub's shared production-edge queue prevent conflicting publication without a local cross-chat lock.
+- Cross-module work must name one task/release owner and the affected module owners. Prefer separate compatible commits. When a change must ship atomically, the named owner applies the required checks for the combined release.
 - Keep the architecture size targets from `AGENTS.md` in mind: `app.js` should trend toward a thin shell, new module files should usually stay under 500 lines, and new work should land in clear module boundaries rather than growing legacy globals.
 
 ## Current Codebase
@@ -144,14 +143,8 @@ Before final response after code changes:
 - Run `node --check app.js` when `app.js` changes.
 - Localhost/127.0.0.1 has a dev-auth fallback in `index.html` that auto-authenticates a local admin user (`mak`) without Supabase so browser testing can run against isolated localhost localStorage. This must stay local-only and never replace production Supabase auth.
 - Check relevant UI flows in browser when possible.
-- Do not deploy automatically just because code/design work is finished.
-- Deploy only after a direct user instruction in the current chat. `Deploy`, `Deploy fast`, `Deploy safe`, and standalone `Live` are the supported release commands; an equally explicit direct instruction such as "Deploy och kör live" also qualifies.
-- `Live` means the full sync-to-production flow: commit/push intended work, align branch/main/GitHub when safe, deploy with the correct fast/safe path, and run postdeploy verification.
-- Treat `Live` as a release codeword only when it is a standalone command, not when the word appears inside ordinary product discussion.
-- Use `npm run deploy` for routine fast releases unless the change is risky.
-- Use `npm run deploy:safe` for auth/login, permissions, app-state/data, Supabase/API, backup/restore, migrations, security, or broad multi-module changes.
-- Use the official release commands so branch/main synchronization, GitHub production-edge concurrency, staging/live isolation, and production verification cannot be bypassed.
-- If deploying, verify live `app.js` hash or visible behavior on `footballscience.xyz`.
+- Commit and publish only the intended product changes. Use the appropriate official release command so branch/main synchronization, GitHub production-edge concurrency, and staging/live isolation apply.
+- Verify the exact release and the relevant behavior on `footballscience.xyz` after publication.
 
 ## Deployment Note
 

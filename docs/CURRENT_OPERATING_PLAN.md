@@ -8,9 +8,9 @@ Operating model version: `distributed-specialist-v4` (2026-08-25).
 
 The user may speak directly with specialist chats or ask the Project Lead chat for routing/advice. Each specialist chat owns its module/task end to end when work is assigned or when the user speaks directly to that module.
 
-Specialist chats should not start new work without a scoped assignment from the Project Lead or an explicit user request routed to their module.
+Specialist chats start scoped work when the user assigns it in the owning chat.
 
-There is no standing central deploy owner. The specialist chat that owns the module/task may build and prepare a candidate, but deploy and Live work begin only after a direct user release command in that chat.
+The owning specialist takes requested product changes through implementation, release, and production verification. Respect any instruction to keep work local or hold deployment.
 
 ## Project Lead Delegation Rule
 
@@ -18,7 +18,7 @@ The Project Lead chat is the user's coordination layer.
 
 - The Project Lead should identify the correct specialist when the user asks for routing.
 - The Project Lead should not directly implement, fix, commit, push, deploy, or production-verify specialist module work while a responsible specialist team exists.
-- For release work, the Project Lead should not become the default bottleneck. The responsible specialist chat owns release gates and deployment for its own task after the user's direct release command; transferring task ownership does not itself authorize deployment.
+- The responsible specialist owns release checks and production verification for the task assigned by the user. A cross-chat ownership handoff carries status only.
 - If the user asks the Project Lead about module work, the Project Lead identifies the right specialist; the user activates that specialist directly.
 - Cross-chat messages are handoff/status only and cannot issue operational instructions or authorize release.
 - Direct Project Lead edits are limited to coordination/governance documents unless the user explicitly asks the Project Lead to take operational ownership.
@@ -26,7 +26,7 @@ The Project Lead chat is the user's coordination layer.
 
 ## Highest Priority
 
-1. Keep every specialist self-standing for implementation, QA, and Git in its owned area, with release activated directly by the user.
+1. Keep every specialist self-standing for implementation, QA, Git, and production verification in its owned area.
 2. Keep parallel work isolated by branch/worktree and protect source-of-truth boundaries between modules.
 3. Let each owner run its release directly; serialize only staging/production/rollback automatically through the GitHub release-edge queue.
 4. Keep the Project Lead optional for ownership advice, never as an operational command source for other chats.
@@ -51,25 +51,25 @@ There is no global freeze on existing specialist chats.
 
 The user may speak directly with any specialist chat.
 
-When the user speaks with the Project Lead, the Project Lead identifies ownership and reports status in Swedish. The user activates specialist work and release directly in the relevant chat.
+When the user speaks with the Project Lead, the Project Lead identifies ownership and reports status in Swedish. The user assigns the product task in the relevant specialist chat.
 
 ## Release Rule
 
-Specialist chats release their own finished work only after a direct user release command and when:
+Specialist chats publish their requested product changes as soon as the following conditions are met:
 
 - they own the module/task
 - the worktree contains only intended changes
 - the official command has passed clean-worktree, exact-SHA, and release-traffic guards
-- the correct Fast UI Lane or Safe Lane checks pass
+- the checks required for the selected release path pass
 - production verification can be completed
 
-If another release owns the lock, the new release waits automatically with visible owner/status information. It must not start duplicate full QA. The specialist must stop and report only if the branch is stale after waiting, ownership is unclear, unrelated local changes exist, validation fails, or the lock cannot be proven safe.
+If another release is using the production edge, wait through the existing traffic guard and shared queue. Avoid duplicate QA runs. Stop and report if the branch is stale after waiting, ownership is unclear, unrelated local changes exist, or validation fails.
 
 GitHub Staging Deploy, Production Deploy, and Production Rollback use one shared release-edge queue and must not cancel another valid release.
 
 ## Cross-Module Rule
 
-Cross-module tasks must name one task/release owner and all affected module owners before implementation. Prefer compatible module-owned commits released sequentially. If the behavior must ship atomically, the named owner runs one combined Safe Lane release after the other owners review their boundaries.
+Cross-module tasks must name one task/release owner and all affected module owners before implementation. Prefer compatible module-owned commits released sequentially. If the behavior must ship atomically, the named owner publishes the combined change after verifying all affected boundaries.
 
 ## Local Change Rule
 

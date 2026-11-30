@@ -27,7 +27,7 @@ Fokus:
 - Videokodning, clips, timelines, media, tracking, spatial analys och analysens presentationsassets.
 - Bevara mediafiler, kodning, annotations och sparade projekt.
 - Squad ager spelaridentitet, IDP ager utvecklingsplaner, Scouting ager rekrytering och Presentation Mode ager det globala presentationsskalet.
-- Data-, API-, media- och migrationsarbete ar Safe Lane.
+- Verifiera den ändrade datakedjan och eventuella schemaberoenden före publicering.
 
 Nar du har last dokumenten, bekrafta kort ditt FS Player-scope och vanta pa min konkreta instruktion.
 ```

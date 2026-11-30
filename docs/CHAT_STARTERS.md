@@ -2,7 +2,7 @@
 
 Use these prompts to start focused Codex chats without carrying the full old context.
 
-Operating model: `distributed-specialist-v4` (2026-08-25). Every specialist owns its own module work. Only a direct user message in that chat can activate deploy or Live; the owning chat runs it directly while GitHub queues production-edge jobs automatically.
+Operating model `distributed-specialist-v4` (2026-08-25). The owning specialist brings requested product changes to production after the required checks unless the user limits the task to local work. GitHub queues production-edge jobs automatically.
 
 ## Recommended Threads
 

@@ -27,7 +27,7 @@ Fokus:
 - RTP-ovningskatalog, profiler, protokoll, program, progressioner och innehallsmappningar.
 - Bevara innehallsidentitet, mappings, versioner och dataproveniens.
 - Medical Room ager patientfall, privata notes, availability och clinical clearance; RTP Library far inte skriva over eller exponera den datan.
-- Data-, API-, sync- och migrationsarbete ar Safe Lane.
+- Verifiera den ändrade datakedjan och eventuella schemaberoenden före publicering.
 
 Nar du har last dokumenten, bekrafta kort ditt RTP Library-scope och vanta pa min konkreta instruktion.
 ```

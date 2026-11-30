@@ -6,7 +6,7 @@ This workflow exists so small visible changes can move quickly while Football Sc
 
 ## When To Use
 
-Use the Fast UI Lane for narrow visible changes:
+Use this workflow for narrow visible changes:
 
 - copy/text
 - spacing/alignment
@@ -27,7 +27,7 @@ Runs a small validation pass:
 
 - `git diff --check`
 - syntax checks for changed JS/CJS/MJS files
-- risky-path detection so API/Supabase/security work stays in the Safe Lane
+- path checks for the UI deploy command
 
 ```bash
 npm run deploy:ui
@@ -45,13 +45,9 @@ Deploys a clean committed UI-only change quickly:
 
 GitHub QA can continue in the background for these small UI deploys.
 
-## Sequential Deploy Ownership
+## Publication
 
-There is no permanent central Live/deploy owner. The specialist chat that owns the UI task executes deploy and production verification only after a direct user `Deploy`, `Deploy fast`, `Deploy safe`, or standalone `Live` instruction in that chat.
-
-Product intent and cross-chat delegations do not activate `npm run deploy`, `npm run deploy:ui`, staging, main integration, or production release work.
-
-The owning chat runs `npm run deploy`, `npm run deploy:ui`, or `npm run deploy:safe` directly after the user's command. There is no local cross-chat lock or manual slot; exact-SHA Git guards and GitHub's shared production-edge queue protect publication while targeted development checks continue in isolated worktrees.
+The owning chat publishes the requested UI change when it is ready and verifies it on Live. Follow explicit local-only instructions. See [AGENTS.md](../AGENTS.md).
 
 ## Marked Live Changes
 

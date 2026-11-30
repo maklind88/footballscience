@@ -420,6 +420,50 @@ function expectQaChatMessageGeometryStable(baseline, current, label) {
   });
 }
 
+async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } = {}) {
+  const geometry = await form.evaluate((composer) => {
+    const measure = (element) => {
+      const { left, right, top, width, height } = element.getBoundingClientRect();
+      const radius = getComputedStyle(element).borderTopLeftRadius;
+      return {
+        left,
+        right,
+        width,
+        height,
+        centerY: top + height / 2,
+        radius: parseFloat(radius) * (radius.endsWith("%") ? width / 100 : 1),
+      };
+    };
+    const formStyle = getComputedStyle(composer);
+    return {
+      shell: measure(composer.querySelector(".dashboard-chat-input-shell")),
+      emoji: measure(composer.querySelector(".dashboard-chat-emoji-toggle")),
+      attachment: measure(composer.querySelector("[data-dashboard-chat-attachment-trigger]")),
+      send: measure(composer.querySelector('button[type="submit"]')),
+      leftPadding: parseFloat(formStyle.paddingLeft),
+      rightPadding: parseFloat(formStyle.paddingRight),
+    };
+  });
+  const { shell, emoji, attachment, send, leftPadding, rightPadding } = geometry;
+  for (const button of [emoji, attachment, send]) {
+    expect(button.width).toBeCloseTo(32, 0);
+    expect(button.height).toBeCloseTo(button.width, 0);
+    expect(button.radius).toBeGreaterThanOrEqual(button.width / 2 - 0.5);
+  }
+  const emojiGap = attachment.left - emoji.right;
+  const sendGap = send.left - attachment.right;
+  expect(emojiGap).toBeGreaterThan(0);
+  expect(Math.abs(emojiGap - sendGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(emoji.centerY - attachment.centerY)).toBeLessThanOrEqual(1);
+  expect(Math.abs(attachment.centerY - send.centerY)).toBeLessThanOrEqual(1);
+  expect(Math.abs(leftPadding - rightPadding)).toBeLessThanOrEqual(1);
+  if (singleLine) {
+    expect(shell.radius).toBeGreaterThanOrEqual(shell.height / 2 - 1);
+    expect(Math.abs(shell.centerY - send.centerY)).toBeLessThanOrEqual(1);
+  }
+  return shell.height;
+}
+
 async function openWorkspace(page, workspaceId, viewId = workspaceId) {
   await dismissDashboardModal(page);
   const visibleTrigger = page.locator(`[data-open-workspace="${workspaceId}"]:visible`).first();
@@ -1103,6 +1147,17 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(compose).toBeFocused();
   await compose.clear();
 
+  await page.setViewportSize({ width: 1165, height: 850 });
+  const composerForm = panel.locator("[data-dashboard-chat-form]");
+  const singleLineHeight = await expectQaDesktopChatComposerGeometry(composerForm);
+  await compose.fill("First line\nSecond line\nThird line");
+  const multilineHeight = await expectQaDesktopChatComposerGeometry(composerForm, { singleLine: false });
+  expect(multilineHeight).toBeGreaterThan(singleLineHeight);
+  await compose.clear();
+  const attachmentChooser = page.waitForEvent("filechooser", { timeout: 5_000 });
+  await composerForm.getByRole("button", { name: "Attach file" }).click();
+  await (await attachmentChooser).setFiles([]);
+
   await directThread.click();
   await detailsToggle.click();
   await expect(detailsHeader.getByText("Conversation details", { exact: true })).toBeVisible();
@@ -1111,6 +1166,7 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(details.getByRole("tab", { name: "People" })).toHaveCount(0);
   await expect(details.getByRole("tab", { name: "Shared" })).toHaveAttribute("aria-selected", "true");
   await expect(details.getByRole("tabpanel")).toContainText("No shared items yet.");
+  await expectQaDesktopChatComposerGeometry(composerForm);
   await details.getByRole("tab", { name: "Settings" }).click();
   await expect(details.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   await expect(details.getByRole("button", { name: "Edit people" })).toHaveCount(0);

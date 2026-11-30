@@ -73,8 +73,21 @@ test("Admin workspace renderer owns admin layout, modals, and platform admin pan
   expect(markup).toContain('value="secret123"');
   expect(markup).toContain("data-transfer-access");
   expect(markup).toContain("data-role-access");
-  expect(markup).toContain('<details class="admin-card admin-audit-card">');
+  expect(markup).toContain('<details class="admin-card admin-settings-disclosure admin-audit-card">');
+  expect(markup).toContain('data-admin-section="users" aria-controls="admin-section-users" aria-current="page"');
+  expect(markup).toContain('data-admin-panel="clubs" aria-labelledby="admin-nav-clubs" hidden');
+  expect(markup).toContain('data-admin-panel="permissions" aria-labelledby="admin-nav-permissions" hidden');
   expect(markup).toContain("<summary>Recent Admin Activity</summary>");
   expect(markup).toContain("data-audit-row");
   expect(markup).toContain("Sporting Director");
+});
+
+test("Admin workspace exposes permissions and activity only to platform admins", () => {
+  const markup = renderer.renderWorkspace({ adminSection: "permissions", currentUserIsPlatformAdmin: false });
+  expect(markup).toContain('data-admin-section="users" aria-controls="admin-section-users" aria-current="page"');
+  expect(markup).toContain('data-admin-section="clubs"');
+  expect(markup).not.toContain('data-admin-section="permissions"');
+  expect(markup).not.toContain("data-role-access");
+  expect(markup).not.toContain("data-transfer-access");
+  expect(markup).not.toContain("Recent Admin Activity");
 });

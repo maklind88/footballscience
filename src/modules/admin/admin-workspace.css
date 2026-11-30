@@ -322,3 +322,201 @@ body.is-dark-mode .admin-edit-user-modal {
     font-size: 1rem;
   }
 }
+
+/* Admin sections */
+.admin-shell.admin-settings {
+  max-width: 80rem;
+  margin-inline: auto;
+  gap: 1.25rem;
+}
+
+.admin-settings-title {
+  padding: .65rem 0 0;
+}
+
+.admin-settings-title h1 {
+  margin: 0;
+  letter-spacing: -.04em;
+}
+
+.admin-settings-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 11.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.admin-settings-nav {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: .2rem;
+  padding: .25rem 1rem .25rem 0;
+  border-right: 1px solid var(--fs-border);
+}
+
+.admin-settings-nav button {
+  min-height: 2.625rem;
+  padding: .55rem .8rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fs-text-muted);
+  box-shadow: none;
+  text-align: start;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.admin-settings-nav button:hover {
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+}
+
+.admin-settings-nav button[aria-current="page"] {
+  background: var(--fs-button-selected-bg);
+  color: var(--fs-text-strong);
+}
+
+body.is-dark-mode .admin-settings-nav button:not([aria-current]):not(:hover) {
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .admin-settings-nav button[aria-current="page"] {
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-text-strong) !important;
+  box-shadow: inset 0 0 0 1px var(--fs-button-selected-border) !important;
+}
+
+.admin-settings :is([data-admin-panel], [data-admin-user-empty])[hidden] {
+  display: none;
+}
+
+.admin-settings-nav button:focus-visible,
+.admin-settings-disclosure > summary:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 3px;
+}
+
+.admin-section-panel {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.admin-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .35rem;
+}
+
+.admin-section-heading h2 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1.35rem;
+  letter-spacing: -.025em;
+}
+
+.admin-directory-count {
+  margin-inline-start: .25rem;
+  color: var(--fs-text-muted);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.admin-directory-heading input {
+  width: min(18rem, 100%);
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 9px;
+  background: var(--fs-control-bg);
+  color: var(--fs-text);
+  font-size: .875rem;
+}
+
+.admin-directory-heading input:focus-visible {
+  border-color: var(--fs-accent);
+  outline: 2px solid var(--fs-focus-ring);
+}
+
+.admin-directory-empty {
+  margin: .75rem 0;
+  padding: 1.2rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 12px;
+  background: var(--fs-surface);
+  color: var(--fs-text-muted);
+}
+
+details.admin-settings-disclosure {
+  padding: 0;
+  border: 1px solid var(--fs-border);
+  border-radius: 13px;
+  background: var(--fs-surface-strong);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.admin-settings-disclosure > summary {
+  padding: 1rem;
+  color: var(--fs-text-strong);
+  cursor: pointer;
+  font-size: .9375rem;
+  font-weight: 650;
+}
+
+.admin-settings-disclosure[open] > summary {
+  border-bottom: 1px solid var(--fs-border);
+}
+
+.admin-settings-disclosure > :is(form, .admin-audit-content) {
+  margin: 0;
+  padding: 1rem;
+}
+
+.admin-settings-disclosure .admin-access-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+  border-radius: 10px;
+  background: var(--fs-surface-soft);
+}
+
+.admin-settings-disclosure .admin-access-roles {
+  justify-content: flex-start;
+}
+
+@media (max-width: 720px) {
+  .admin-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .admin-settings-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    padding: 0 0 .6rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--fs-border);
+  }
+
+  .admin-settings-nav button {
+    flex: 1 0 auto;
+    text-align: center;
+  }
+
+  .admin-directory-heading {
+    flex-wrap: wrap;
+  }
+
+  .admin-directory-heading input {
+    width: 100%;
+    font-size: 1rem;
+  }
+}

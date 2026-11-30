@@ -138,6 +138,80 @@ test("Team opens the canonical login editor for the selected staff account", asy
   }
 });
 
+test("Admin separates the searchable Users directory from Clubs & teams without changing saved settings", async ({ page }) => {
+  const id = "qa-admin-directory-owner";
+  const team = {
+    clubId: "club-qa-directory",
+    clubName: "QA Directory Club",
+    teamId: "team-qa-directory-first",
+    teamName: "QA Directory First Team",
+  };
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true, directory: [
+    { ...team, id: "qa-dir-willow", role: "coach", status: "active", firstName: "Willow", lastName: "Coach", email: "coach.staff@footballscience.test", username: "northcoach" },
+    { ...team, id: "qa-dir-river", role: "analyst", status: "active", firstName: "River", lastName: "Analyst", email: "review.staff@footballscience.test", username: "qa.analysis" },
+    { ...team, id: "qa-dir-portal", role: "guest", status: "active", firstName: "Portal", lastName: "Player", playerOnly: true },
+  ] });
+  await page.route("**/api/audit-log?limit=80", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
+  await openAsFixture(page, "/?workspace=admin", id);
+
+  const admin = page.locator("#adminWorkspace");
+  const nav = admin.getByRole("navigation", { name: "Admin sections" });
+  const usersTab = nav.getByRole("button", { name: "Users", exact: true });
+  const clubsTab = nav.getByRole("button", { name: "Clubs & teams", exact: true });
+  const users = admin.locator('[data-admin-panel="users"]');
+  const clubs = admin.locator('[data-admin-panel="clubs"]');
+  const permissions = admin.locator('[data-admin-panel="permissions"]');
+  const search = users.getByRole("searchbox", { name: "Search users" });
+  const willow = users.locator('.admin-user-main[data-admin-select-user="qa-dir-willow"]');
+  const river = users.locator('.admin-user-main[data-admin-select-user="qa-dir-river"]');
+
+  await expect(usersTab).toHaveAttribute("aria-current", "page");
+  await expect(users).toBeVisible();
+  await expect(clubs).toBeHidden();
+  await expect(permissions).toBeHidden();
+  await expect(willow).toBeVisible();
+  await expect(river).toBeVisible();
+  await expect(users).not.toContainText("Portal Player");
+
+  const storedSettings = () => page.evaluate(() => [
+    localStorage.getItem("football-platform-structure-v1"),
+    localStorage.getItem("football-workspace-hub-v3"),
+  ]);
+  const savedBefore = await storedSettings();
+  for (const query of ["Willow Coach", "coach.staff@footballscience.test", "  NORTHCOACH  "]) {
+    await search.fill(query);
+    await expect(willow).toBeVisible();
+    await expect(river).toBeHidden();
+  }
+  await search.fill("qa-nobody-matches");
+  await expect(willow).toBeHidden();
+  await expect(river).toBeHidden();
+  await search.fill("northcoach");
+
+  await clubsTab.click();
+  await expect(clubsTab).toHaveAttribute("aria-current", "page");
+  await expect(users).toBeHidden();
+  await expect(clubs).toBeVisible();
+  await expect(clubs.getByRole("heading", { name: "QA Directory Club", exact: true })).toBeVisible();
+  const teamRow = clubs.locator(".admin-organization-team").filter({ hasText: "QA Directory First Team" });
+  await expect(teamRow.getByRole("button", { name: "Add user", exact: true })).toBeVisible();
+  const setup = clubs.locator("[data-admin-structure-setup]");
+  await expect(setup).toHaveJSProperty("open", false);
+  await setup.getByText("Add club or team", { exact: true }).click();
+  const draft = clubs.locator('#adminClubForm input[name="clubName"]');
+  await draft.fill("Unsaved QA Club Name");
+
+  await usersTab.click();
+  await expect(search).toHaveValue("northcoach");
+  await expect(willow).toBeVisible();
+  await expect(river).toBeHidden();
+  await search.fill("");
+  await expect(river).toBeVisible();
+  await clubsTab.click();
+  await expect(draft).toHaveValue("Unsaved QA Club Name");
+  expect(await storedSettings()).toEqual(savedBefore);
+});
+
 test("Admin hides unused panels and keeps recent activity collapsed until opened", async ({ page }) => {
   const id = "qa-admin-activity-owner";
   await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true });
@@ -155,11 +229,23 @@ test("Admin hides unused panels and keeps recent activity collapsed until opened
   await openAsFixture(page, "/?workspace=admin", id);
 
   const admin = page.locator("#adminWorkspace");
-  await expect(admin.getByRole("heading", { name: "Access & Users" })).toBeVisible();
+  const nav = admin.getByRole("navigation", { name: "Admin sections" });
+  const permissionsTab = nav.getByRole("button", { name: "Permissions", exact: true });
+  const permissions = admin.locator('[data-admin-panel="permissions"]');
+  await expect(nav.getByRole("button", { name: "Users", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(admin.locator("#platformAppearanceForm, .platform-install-admin-panel, .pr-card")).toHaveCount(0);
+  await expect(permissions).toBeHidden();
 
-  const activity = admin.locator("details.admin-audit-card");
+  await permissionsTab.click();
+  await expect(permissionsTab).toHaveAttribute("aria-current", "page");
+  await expect(permissions).toBeVisible();
+  const activity = permissions.locator("details.admin-audit-card");
   const disclosure = activity.locator("summary").filter({ hasText: "Recent Admin Activity" });
+  for (const title of ["Workspace access", "Transfer Room access"]) {
+    const section = permissions.locator("details").filter({ hasText: title });
+    await expect(section.locator(":scope > summary")).toBeVisible();
+    await expect(section).toHaveJSProperty("open", false);
+  }
   const refresh = activity.getByRole("button", { name: "Refresh", exact: true });
   await expect(disclosure).toBeVisible();
   await expect(activity).toHaveJSProperty("open", false);
@@ -171,6 +257,7 @@ test("Admin hides unused panels and keeps recent activity collapsed until opened
   await refresh.click();
   await expect(activity.getByText(auditSummary, { exact: true })).toBeVisible();
   await expect(activity).toHaveJSProperty("open", true);
+  await expect(permissionsTab).toHaveAttribute("aria-current", "page");
 
   await disclosure.click();
   await expect(activity).toHaveJSProperty("open", false);
@@ -193,6 +280,7 @@ for (const [id, role] of [["qa-other-platform-admin", "admin"], ["qa-coach", "co
       window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "admin" } }));
     });
     await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+    await expect(page.getByRole("navigation", { name: "Admin sections" })).toHaveCount(0);
     await nav.locator('[data-open-workspace="schedule"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
     await page.evaluate(() => {

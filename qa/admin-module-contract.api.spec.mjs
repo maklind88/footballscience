@@ -87,12 +87,19 @@ test("Admin user renderer owns account, audit, mini stack, rows, and grouped use
   expect(groupedMarkup).toContain("Football Science Live");
   expect(groupedMarkup).toContain("First Team");
   expect(groupedMarkup).toContain("Unassigned users");
+  expect(groupedMarkup).toContain('data-admin-user-search="Mak Lind mak@example.com Coach Active First Team');
+  expect(groupedMarkup).not.toContain("data-admin-remove-user");
+  expect(groupedMarkup).not.toContain("data-admin-generate-password");
+  expect(groupedMarkup).not.toContain("data-admin-send-credentials");
 });
 
 test("Admin structure renderer owns role options, team options, and club structure markup", () => {
   const structure = {
     clubs: [{ id: "club-1", name: "North Carolina Courage", shortName: "NCC", status: "active" }],
-    teams: [{ id: "team-1", clubId: "club-1", name: "First Team", level: "Senior", season: "2026", status: "active" }],
+    teams: [
+      { id: "team-1", clubId: "club-1", name: "First Team", level: "Senior", season: "2026", status: "active" },
+      { id: "team-2", clubId: "unknown-club", name: "Development Team", status: "active" },
+    ],
   };
   const users = [
     { id: "admin-1", role: "admin", workspaceScope: "platform", status: "active" },
@@ -122,12 +129,22 @@ test("Admin structure renderer owns role options, team options, and club structu
   expect(renderer.renderRoleOptions(users[0], "admin")).toContain('value="admin" selected');
   expect(renderer.renderTeamOptions(users[0], structure, "team-1")).toContain("North Carolina Courage / First Team");
   const markup = renderer.renderStructurePanel(users[0], structure, users);
-  expect(markup).toContain("Club & Team Structure");
-  expect(markup).toContain("Football Science Live");
+  expect(markup).toContain("Clubs &amp; teams");
+  expect(markup).not.toContain("Football Science Live");
   expect(markup).toContain("North Carolina Courage");
   expect(markup).toContain("First Team");
-  expect(markup).toContain("Create club");
-  expect(markup).toContain("Create team");
+  expect(markup).toContain("Other teams");
+  expect(markup).toContain("Development Team");
+  expect(markup.match(/data-admin-open-create-user="team-1"/g)).toHaveLength(1);
+  expect(markup).toContain('id="adminClubForm"');
+  expect(markup).toContain('id="adminTeamForm"');
+  expect(markup).toContain("<summary>Add club or team</summary>");
+  const clubAdmin = renderer.renderStructurePanel({ role: "club-admin" }, structure, users);
+  expect(clubAdmin).toContain('id="adminTeamForm"');
+  expect(clubAdmin).not.toContain('id="adminClubForm"');
+  const teamAdmin = renderer.renderStructurePanel({ role: "team-admin" }, structure, users);
+  expect(teamAdmin).not.toContain('id="adminTeamForm"');
+  expect(teamAdmin).not.toContain('id="adminClubForm"');
 });
 
 test("Admin readiness renderer owns readiness status and appearance markup", () => {
@@ -218,7 +235,7 @@ test("Admin access renderer owns Transfer Room access markup", () => {
   expect(markup).not.toContain("Paused User");
   const roleMarkup = renderer.renderRoleAccessForm(["admin", "coach"]);
   expect(roleMarkup).toContain("adminAccessForm");
-  expect(roleMarkup).toContain("Role Access");
+  expect(roleMarkup).toContain('aria-label="Workspace access"');
   expect(roleMarkup).toContain("data-admin-access-workspace");
   expect(roleMarkup).toContain('name="schedule::coach"');
   expect(roleMarkup).toContain("Save access");

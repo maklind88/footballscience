@@ -1,3 +1,4 @@
+import { filterAdminUsers, showAdminSection } from "./admin-workspace-view.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
@@ -146,6 +147,11 @@ export function bindAdminRuntimeBindings(deps = {}) {
   }
 
   const onClick = async (event) => {
+    const sectionButton = event.target.closest("[data-admin-section]");
+    if (sectionButton) {
+      showAdminSection(workspaceElement, sectionButton.dataset.adminSection);
+      return;
+    }
     const passwordToggle = event.target.closest("[data-toggle-password-visibility]");
     if (passwordToggle) {
       actions.togglePasswordInputVisibility?.(passwordToggle);
@@ -330,6 +336,10 @@ export function bindAdminRuntimeBindings(deps = {}) {
   };
 
   const onDraftInput = (event) => {
+    if (event.target.matches?.("[data-admin-user-search-input]")) {
+      filterAdminUsers(workspaceElement, event.target.value);
+      return;
+    }
     const createUserForm = event.target.closest?.("#adminCreateUserForm");
     if (createUserForm) snapshotCreateUserDraft(createUserForm);
   };

@@ -27,7 +27,6 @@ export function createAdminUserRenderer(options = {}) {
   const getAdminUserInitials = typeof options.getAdminUserInitials === "function" ? options.getAdminUserInitials : () => "U";
   const getAuditState = typeof options.getAuditState === "function" ? options.getAuditState : () => ({ entries: [], loading: false, loadError: "" });
   const getSelectedUserId = typeof options.getSelectedUserId === "function" ? options.getSelectedUserId : () => "";
-  const canManageUser = typeof options.canManageUser === "function" ? options.canManageUser : () => false;
   const hasWorkspaceScope = typeof options.hasWorkspaceScope === "function" ? options.hasWorkspaceScope : () => false;
   const getScopedTeams = typeof options.getScopedTeams === "function" ? options.getScopedTeams : () => [];
   const getClubById = typeof options.getClubById === "function" ? options.getClubById : () => null;
@@ -108,39 +107,60 @@ export function createAdminUserRenderer(options = {}) {
   `;
   }
 
-  function renderUserRow(adminUser, currentUser, structure) {
+  const userCollator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+  function renderUserRow(adminUser, currentUser, structure, groupLabel = "") {
     const isSelected = adminUser.id === getSelectedUserId();
     const isSelf = adminUser.id === currentUser?.id;
-    const statusLabel = adminUser.status === "paused" ? "Paused" : "Active";
-    const canManageAccount = canManageUser(currentUser, adminUser, structure);
-    const canRemoveUser = canManageUser(currentUser, adminUser, structure, { remove: true });
+    const isPaused = adminUser.status === "paused";
+    const status = isPaused ? "Paused" : "Active";
+    const name = formatUserName(adminUser);
+    const role = getRoleLabel(adminUser.role);
+    const userId = escapeHtml(adminUser.id);
+    const signIn = adminUser.email || adminUser.username;
+    const search = [name, adminUser.email, adminUser.username, role, status, getUserScopeLabel(adminUser, structure), groupLabel]
+      .filter(Boolean)
+      .join(" ");
     return `
-          <article class="admin-user-row${isSelected ? " is-selected" : ""}">
-            <button type="button" class="admin-user-main" data-admin-select-user="${escapeHtml(adminUser.id)}">
-              ${renderUserAvatar(adminUser, "staff-user-avatar")}
-              <span class="admin-user-copy">
-                <span class="admin-user-name-line">
-                  <strong>${escapeHtml(formatUserName(adminUser))}</strong>
-                  <em>${escapeHtml(getRoleLabel(adminUser.role))}</em>
-                  <b class="is-${escapeHtml(adminUser.status === "paused" ? "paused" : "active")}">${escapeHtml(statusLabel)}</b>
-                </span>
-                <small>${escapeHtml(adminUser.title || "Staff")} · ${escapeHtml(adminUser.department || "Football")}</small>
-                <small>${escapeHtml(getUserScopeLabel(adminUser, structure))}</small>
-                <small>${escapeHtml(adminUser.email)}</small>
-              </span>
-            </button>
-            <div class="admin-user-row-actions">
-              <button type="button" class="admin-send-button admin-edit-user-button" data-admin-select-user="${escapeHtml(adminUser.id)}">Edit</button>
-              ${
-                canManageAccount
-                  ? `<button type="button" class="admin-send-button" data-admin-send-credentials="${escapeHtml(adminUser.id)}">Send login</button><button type="button" class="admin-send-button" data-admin-generate-password="${escapeHtml(adminUser.id)}">Reset pass</button>`
-                  : ""
-              }
-              ${canRemoveUser ? `<button type="button" class="staff-remove-button" data-admin-remove-user="${escapeHtml(adminUser.id)}">Remove</button>` : ""}
-              ${isSelf ? `<span class="staff-self-pill">You</span>` : ""}
-            </div>
-          </article>
-        `;
+      <article class="admin-user-row${isSelected ? " is-selected" : ""}" data-admin-user-search="${escapeHtml(search)}">
+        <button type="button" class="admin-user-main" data-admin-select-user="${userId}">
+          <span class="admin-directory-avatar" aria-hidden="true">${renderUserAvatar(adminUser, "staff-user-avatar")}</span>
+          <span class="admin-user-copy">
+            <span class="admin-directory-name">
+              <strong>${escapeHtml(name)}</strong>
+              ${isSelf ? '<span class="staff-self-pill">You</span>' : ""}
+            </span>
+            ${signIn ? `<small title="${escapeHtml(signIn)}">${escapeHtml(signIn)}</small>` : ""}
+          </span>
+        </button>
+        <div class="admin-directory-user-meta">
+          <span>${escapeHtml(role)}</span>
+          <span class="admin-directory-status" data-status="${isPaused ? "paused" : "active"}">${status}</span>
+        </div>
+        <button type="button" class="admin-send-button admin-edit-user-button" data-admin-select-user="${userId}">Edit</button>
+      </article>
+    `;
+  }
+
+  function renderUserGroup({ label, subtitle = "", users, teamId, currentUser, structure }) {
+    if (!users.length) return "";
+    const orderedUsers = [...users].sort((first, second) =>
+      userCollator.compare(formatUserName(first), formatUserName(second)) || userCollator.compare(first.email || "", second.email || "")
+    );
+    return `
+      <section class="admin-user-team-group" data-admin-user-group>
+        <header>
+          <div>
+            <h3>${escapeHtml(label)}</h3>
+            ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ""}
+          </div>
+          ${teamId ? `<button type="button" class="admin-send-button admin-add-user-button" data-admin-open-create-user="${escapeHtml(teamId)}">Add user</button>` : ""}
+        </header>
+        <div class="admin-user-team-list">
+          ${orderedUsers.map((user) => renderUserRow(user, currentUser, structure, [label, subtitle].filter(Boolean).join(" "))).join("")}
+        </div>
+      </section>
+    `;
   }
 
   function renderGroupedUsers(users, currentUser, structure) {
@@ -156,18 +176,19 @@ export function createAdminUserRenderer(options = {}) {
       .filter((group) => group.users.length);
     const groupedIds = new Set(teamGroups.flatMap((group) => group.users.map((user) => user.id)));
     const unassignedUsers = users.filter((user) => !groupedIds.has(user.id) && !platformScopedUserIds.has(user.id));
-    const platformMarkup = platformScopedUsers.length
-      ? `<section class="admin-user-team-group is-platform-scope"><header><div><strong>Football Science Live</strong><span>Platform operators and system admins</span></div><b>${platformScopedUsers.length}</b></header><div class="admin-user-team-list">${platformScopedUsers.map((adminUser) => renderUserRow(adminUser, currentUser, structure)).join("")}</div></section>`
-      : "";
-    const groupMarkup = teamGroups
-      .map((group) => `<section class="admin-user-team-group"><header><div><strong>${escapeHtml(group.team.name)}</strong><span>${escapeHtml(group.club?.name || "Club")} · ${escapeHtml(group.team.level || "Team")}</span></div><div class="admin-user-team-actions"><b>${group.users.length}</b><button type="button" class="admin-send-button admin-add-user-button" data-admin-open-create-user="${escapeHtml(group.team.id)}">Add user</button></div></header><div class="admin-user-team-list">${group.users.map((adminUser) => renderUserRow(adminUser, currentUser, structure)).join("")}</div></section>`)
-      .join("");
-    const unassignedMarkup = unassignedUsers.length
-      ? `<section class="admin-user-team-group is-unassigned"><header><div><strong>Unassigned users</strong><span>Needs team scope review</span></div><b>${unassignedUsers.length}</b></header><div class="admin-user-team-list">${unassignedUsers.map((adminUser) => renderUserRow(adminUser, currentUser, structure)).join("")}</div></section>`
-      : "";
-    return platformMarkup || groupMarkup || unassignedMarkup
-      ? `${platformMarkup}${groupMarkup}${unassignedMarkup}`
-      : `<p class="staff-message">No users in this admin scope.</p>`;
+    const platformMarkup = renderUserGroup({ label: "Football Science Live", subtitle: "Platform accounts", users: platformScopedUsers, currentUser, structure });
+    const teamMarkup = teamGroups.map(({ team, club, users: teamUsers }) => renderUserGroup({
+      label: team.name,
+      subtitle: [club?.name !== team.name ? club?.name : "", team.level].filter(Boolean).join(" · "),
+      users: teamUsers,
+      teamId: team.id,
+      currentUser,
+      structure,
+    })).join("");
+    const unassignedMarkup = renderUserGroup({ label: "Unassigned users", users: unassignedUsers, currentUser, structure });
+    return platformMarkup || teamMarkup || unassignedMarkup
+      ? `${platformMarkup}${teamMarkup}${unassignedMarkup}`
+      : '<p class="admin-directory-empty">No users in this admin scope.</p>';
   }
 
   return {

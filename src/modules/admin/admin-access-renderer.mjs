@@ -44,8 +44,7 @@ export function createAdminAccessRenderer({
       : `<p class="pr-empty">No active users.</p>`;
 
     return `
-<form id="adminTransferRoomAccessForm" class="admin-card admin-access-card">
-<h2>Transfer Room</h2>
+<form id="adminTransferRoomAccessForm" class="admin-access-card" aria-label="Transfer Room access">
 <div class="admin-access-roles">${userRows}</div>
 <div class="profile-form-footer admin-access-footer">
 <button type="submit">Save</button>
@@ -97,11 +96,7 @@ export function createAdminAccessRenderer({
         .join("");
 
       return `
-<form id="adminAccessForm" class="admin-card admin-access-card">
-<div class="staff-card-head">
-<h2>Role Access</h2>
-<span>Sections</span>
-</div>
+<form id="adminAccessForm" class="admin-access-card" aria-label="Workspace access">
 <div class="admin-access-list">${accessRows}</div>
 <div class="profile-form-footer admin-access-footer">
 <span>Platform admin always keeps full access.</span>

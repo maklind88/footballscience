@@ -171,44 +171,75 @@ export function createAdminWorkspaceRenderer(options = {}) {
     `;
   }
 
-  function renderWorkspace(context = {}) {
-    const { currentUser, currentUserIsPlatformAdmin = false, message = "", roles = [], structure, users = [] } = context;
-    const userRows = renderAdminGroupedUsers(users, currentUser, structure);
+  function renderAuditPanel({ adminAuditOpen = false, adminAuditLoadedAt = 0 } = {}) {
     return `
-    <section class="admin-shell">
-      <header class="admin-hero-card">
-        <div><p class="placeholder-tag">Admin</p><h1 class="profile-title">Access & Users</h1></div>
-        <span class="profile-role-pill">Admin</span>
+      <details class="admin-card admin-settings-disclosure admin-audit-card"${adminAuditOpen ? " open" : ""}>
+        <summary>Recent Admin Activity</summary>
+        <div class="admin-audit-content">
+          <div class="staff-card-head">
+            <span>${adminAuditLoadedAt ? `Updated ${escapeHtml(formatAdminDateTime(adminAuditLoadedAt))}` : "Central audit log"}</span>
+            <button type="button" class="admin-send-button" data-admin-refresh-audit>Refresh</button>
+          </div>
+          <div class="admin-audit-list">${renderAdminAuditLog()}</div>
+        </div>
+      </details>
+    `;
+  }
+
+  function renderWorkspace(context = {}) {
+    const {
+      adminPermissionsOpen = [], adminSearchQuery = "", adminSection, adminStructureSetupOpen = false,
+      currentUser, currentUserIsPlatformAdmin = false, message = "", roles = [], structure, users = [],
+    } = context;
+    const sections = [["users", "Users"], ["clubs", "Clubs & teams"]];
+    if (currentUserIsPlatformAdmin) sections.push(["permissions", "Permissions"]);
+    const selectedSection = sections.some(([id]) => id === adminSection) ? adminSection : "users";
+    const renderSection = (id, content) => `
+      <section id="admin-section-${id}" class="admin-section-panel" data-admin-panel="${id}" aria-labelledby="admin-nav-${id}"${id === selectedSection ? "" : " hidden"}>
+        ${content}
+      </section>
+    `;
+    return `
+    <section class="admin-shell admin-settings">
+      <header class="admin-settings-title">
+        <h1 class="profile-title">Access & Users</h1>
       </header>
       ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
-      ${renderAdminStructurePanel(currentUser, structure, users)}
-      <section class="admin-layout is-users-only">
-        <article class="admin-card">
-          <div class="staff-card-head"><h2>Users</h2><span>${users.length}</span></div>
-          <div class="admin-user-list">${userRows}</div>
-        </article>
-      </section>
+      <div class="admin-settings-layout">
+        <nav class="admin-settings-nav" aria-label="Admin sections">
+          ${sections.map(([id, label]) => `
+            <button type="button" id="admin-nav-${id}" data-admin-section="${id}" aria-controls="admin-section-${id}"${id === selectedSection ? ' aria-current="page"' : ""}>${escapeHtml(label)}</button>
+          `).join("")}
+        </nav>
+        <div class="admin-settings-content">
+          ${renderSection("users", `
+            <div class="admin-user-directory" data-admin-user-directory>
+              <div class="admin-section-heading admin-directory-heading">
+                <h2>Users <span class="admin-directory-count" data-admin-user-count>${users.length}</span></h2>
+                <input type="search" data-admin-user-search-input aria-label="Search users" placeholder="Search name, email or username" value="${escapeHtml(adminSearchQuery)}" />
+              </div>
+              <div class="admin-user-list">${renderAdminGroupedUsers(users, currentUser, structure)}</div>
+              <p class="admin-directory-empty" data-admin-user-empty role="status" hidden>No users match your search.</p>
+            </div>
+          `)}
+          ${renderSection("clubs", renderAdminStructurePanel(currentUser, structure, users, { setupOpen: adminStructureSetupOpen }))}
+          ${currentUserIsPlatformAdmin ? renderSection("permissions", `
+            <header class="admin-section-heading"><h2>Permissions</h2></header>
+            <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="workspace"${adminPermissionsOpen.includes("workspace") ? " open" : ""}>
+              <summary>Workspace access</summary>
+              ${renderAdminRoleAccessForm(roles)}
+            </details>
+            <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="transfer-room"${adminPermissionsOpen.includes("transfer-room") ? " open" : ""}>
+              <summary>Transfer Room access</summary>
+              ${renderAdminTransferRoomAccessPanel(users, structure)}
+            </details>
+            ${renderAuditPanel(context)}
+          `) : ""}
+        </div>
+      </div>
       ${renderSelectedUserEditor(context)}
       ${renderCreateUserEditor(context)}
       ${renderSuggestionDatalists()}
-      ${currentUserIsPlatformAdmin ? renderAdminTransferRoomAccessPanel(users, structure) : ""}
-      ${
-        currentUserIsPlatformAdmin
-          ? `
-${renderAdminRoleAccessForm(roles)}
-<details class="admin-card admin-audit-card"${context.adminAuditOpen ? " open" : ""}>
-  <summary>Recent Admin Activity</summary>
-  <div class="admin-audit-content">
-    <div class="staff-card-head">
-      <span>${context.adminAuditLoadedAt ? `Updated ${escapeHtml(formatAdminDateTime(context.adminAuditLoadedAt))}` : "Central audit log"}</span>
-      <button type="button" class="admin-send-button" data-admin-refresh-audit>Refresh</button>
-    </div>
-    <div class="admin-audit-list">${renderAdminAuditLog()}</div>
-  </div>
-</details>
-`
-          : ""
-      }
     </section>
   `;
   }
@@ -216,5 +247,6 @@ ${renderAdminRoleAccessForm(roles)}
   return {
     renderNotAdmin,
     renderWorkspace,
+    renderAuditPanel,
   };
 }

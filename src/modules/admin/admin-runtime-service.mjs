@@ -1,3 +1,4 @@
+import { filterAdminUsers } from "./admin-workspace-view.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 export function createAdminRuntimeService(deps = {}) {
@@ -176,8 +177,14 @@ export function createAdminRuntimeService(deps = {}) {
       state.adminAuditLoadError = error?.message || "Audit log could not be loaded.";
     } finally {
       state.adminAuditLoading = false;
-      if (call("getHubState")?.activeWorkspaceId === "admin") {
-        renderAdmin();
+      const panel = ui.adminWorkspace?.querySelector?.(".admin-audit-card");
+      if (panel) {
+        const restoreFocus = panel.querySelector("[data-admin-refresh-audit]:focus");
+        panel.outerHTML = adminWorkspaceRenderer.renderAuditPanel({
+          adminAuditOpen: panel.open,
+          adminAuditLoadedAt: state.adminAuditLoadedAt,
+        });
+        if (restoreFocus) ui.adminWorkspace.querySelector("[data-admin-refresh-audit]")?.focus({ preventScroll: true });
       }
     }
   }
@@ -313,8 +320,16 @@ export function createAdminRuntimeService(deps = {}) {
     const effectiveCreateUserTeamId = createUserDraft.teamId || createUserTeamId;
     const createUserTeam = call("getPlatformTeamById", effectiveCreateUserTeamId, structure);
     const createUserClub = createUserTeam ? call("getPlatformClubById", createUserTeam.clubId, structure) : null;
-    ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderWorkspace({
+    const workspace = ui.adminWorkspace;
+    const search = workspace.querySelector?.("[data-admin-user-search-input]");
+    const adminSearchQuery = search?.value ?? "";
+    const searchHadFocus = search?.matches(":focus");
+    workspace.innerHTML = adminWorkspaceRenderer.renderWorkspace({
       adminAuditLoadedAt: state.adminAuditLoadedAt,
+      adminSection: workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection,
+      adminStructureSetupOpen: Boolean(workspace.querySelector?.("[data-admin-structure-setup][open]")),
+      adminSearchQuery,
+      adminPermissionsOpen: Array.from(workspace.querySelectorAll?.("[data-admin-permission-panel][open]") ?? [], (panel) => panel.dataset.adminPermissionPanel),
       adminAuditOpen: Boolean(ui.adminWorkspace.querySelector?.(".admin-audit-card[open]")),
       adminCreateUserEditorOpen: state.adminCreateUserEditorOpen,
       adminUserEditorOpen: state.adminUserEditorOpen,
@@ -336,6 +351,8 @@ export function createAdminRuntimeService(deps = {}) {
       structure,
       users,
     });
+    if (adminSearchQuery) filterAdminUsers(workspace, adminSearchQuery);
+    if (searchHadFocus) workspace.querySelector("[data-admin-user-search-input]")?.focus({ preventScroll: true });
   }
 
   function getBindingStateAccessors() {

@@ -20,7 +20,6 @@ import {
 
 export function createPlatformWorkspaceRenderers(deps = {}) {
   const {
-    canAdminManageUser,
     canEditPlayerProfiles,
     dashboardTaskListRenderer,
     escapeHtml,
@@ -111,7 +110,6 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     getAdminUserInitials,
     getAuditState: () => deps.getAdminAuditState?.() ?? {},
     getSelectedUserId: () => deps.getSelectedAdminUserId?.() ?? "",
-    canManageUser: canAdminManageUser,
     hasWorkspaceScope,
     getScopedTeams,
     getClubById,
@@ -150,15 +148,11 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     getScopedTeams,
     getClubById,
     getUsersForTeam,
-    getUserClubId,
-    getUserScopeLabel,
     isPlatformAdminUser,
     normalizePlatformRole,
-    hasWorkspaceScope,
     isLegacyTeam,
     isLegacyTeamPlaceholderName,
     renderTeamLogoMark,
-    renderMiniUserStack: (users) => adminUserRenderer.renderMiniUserStack(users),
     defaultTeamId: deps.defaultTeamId,
   });
   const adminWorkspaceRenderer = createAdminWorkspaceRenderer({
@@ -171,7 +165,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     renderAdminGroupedUsers: (users, currentUser, structure) => adminUserRenderer.renderGroupedUsers(users, currentUser, structure),
     renderAdminRoleAccessForm: (roles) => adminAccessRenderer.renderRoleAccessForm(roles),
     renderAdminRoleOptions,
-    renderAdminStructurePanel: (currentUser, structure, visibleUsers) => adminStructureRenderer.renderStructurePanel(currentUser, structure, visibleUsers),
+    renderAdminStructurePanel: (currentUser, structure, visibleUsers, options) => adminStructureRenderer.renderStructurePanel(currentUser, structure, visibleUsers, options),
     renderAdminTeamOptions,
     renderAdminTransferRoomAccessPanel: (users, structure) => adminAccessRenderer.renderTransferRoomAccessPanel(users, structure),
     renderPasswordRevealInput: passwordRevealInputRenderer,

@@ -1,0 +1,208 @@
+.admin-organization {
+  display: grid;
+  align-content: start;
+  gap: .875rem;
+  min-width: 0;
+  color: var(--fs-text);
+}
+
+.admin-organization h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+
+.admin-organization-setup > summary {
+  width: fit-content;
+  padding: .45rem 0;
+  border-radius: .25rem;
+  color: var(--fs-info);
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.admin-organization-forms {
+  display: grid;
+  gap: .75rem;
+  margin-top: .5rem;
+  padding: 1rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .875rem;
+  background: var(--fs-panel-bg-strong);
+}
+
+.admin-organization-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .625rem;
+}
+
+.admin-organization-form + .admin-organization-form {
+  padding-top: .75rem;
+  border-top: 1px solid var(--fs-border);
+}
+
+.admin-organization-form label {
+  display: grid;
+  flex: 1 0 min(100%, 11rem);
+  gap: .35rem;
+  min-width: 0;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.admin-organization-form :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: .5rem;
+  background: var(--fs-input-bg);
+  color: var(--fs-text);
+  padding: .4rem .625rem;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.admin-organization-form select {
+  appearance: auto;
+}
+
+.admin-organization-group {
+  min-width: 0;
+  border: 1px solid var(--fs-border);
+  border-radius: .875rem;
+  background: var(--fs-panel-bg-strong);
+}
+
+.admin-organization-group > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .625rem;
+  padding: .85rem 1rem .55rem;
+}
+
+.admin-organization-group h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.admin-organization-team-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-organization-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .7rem 1rem;
+}
+
+.admin-organization-team + .admin-organization-team {
+  border-top: 1px solid var(--fs-border);
+}
+
+.admin-organization-team-name {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-organization-team-name strong {
+  display: block;
+  font-size: .9rem;
+  line-height: 1.25;
+}
+
+.admin-organization-team-name small,
+.admin-organization-user-count,
+.admin-organization-club-status,
+.admin-organization-empty {
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.admin-organization-team-name small {
+  display: block;
+  margin-top: .15rem;
+}
+
+.admin-organization-team-logo > .squad-team-logo-mark {
+  width: 2.125rem;
+  height: 2.125rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .5rem;
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+  box-shadow: none;
+}
+
+.admin-organization-team-logo strong {
+  font-size: .625rem;
+}
+
+.admin-organization .admin-organization-add-user,
+.admin-organization .admin-organization-form > button {
+  min-height: 2.25rem;
+  padding: .375rem .625rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .5rem;
+  background: var(--fs-control-muted);
+  color: var(--fs-info);
+  box-shadow: none;
+  font-size: .8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.admin-organization .admin-organization-form > button {
+  min-height: 2.5rem;
+}
+
+.admin-organization :is(.admin-organization-add-user, .admin-organization-form > button):hover {
+  background: var(--fs-info-soft);
+}
+
+.admin-organization :is(button, summary, input, select):focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 2px;
+}
+
+.admin-organization-empty {
+  margin: 0;
+}
+
+.admin-organization-group > .admin-organization-empty {
+  padding: .4rem 1rem .85rem;
+}
+
+@media (max-width: 560px) {
+  .admin-organization-team {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: .2rem;
+  }
+
+  .admin-organization-user-count {
+    padding-left: 2.75rem;
+  }
+
+  .admin-organization-add-user {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

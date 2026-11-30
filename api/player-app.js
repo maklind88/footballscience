@@ -6,6 +6,7 @@ const { createInvitationRegistrationHandler, createInvitationActivationHandler }
 const route = "/api/player-app";
 const operations = new Map([
   ["session", { methods: ["POST"], handler: require("../apps/player/server/session.cjs") }],
+  ["session-relay", { methods: ["POST"], handler: require("../apps/player/server/session-relay.cjs") }],
   ["account-request", { methods: ["POST"], handler: require("../apps/player/server/account-request.cjs") }],
   ["account-registration", { methods: ["POST"], handler: require("../apps/player/server/registration.cjs") }],
   ["account-invite", { methods: ["POST"], handler: createInvitationRegistrationHandler() }],

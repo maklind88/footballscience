@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 import playerAccess from "./server/player-access.cjs";
 import session from "./server/session.cjs";
+import sessionRelay from "./server/session-relay.cjs";
 import account from "./server/account.cjs";
 import photo from "./server/photo.cjs";
 import checkins from "../../api/performance-rpe.js";
@@ -15,14 +16,43 @@ const stagingUrl = "https://pokrksgempkuraueglpu.supabase.co";
 const config = () => ({ url: productionUrl, anonKey: "anon-test", serviceRoleKey: "service-test" });
 const authHeaders = { authorization: "Bearer qa", "Content-Type": "application/json" };
 
-async function request(handler, method, pathname, body) {
+async function request(handler, method, pathname, body, extraHeaders) {
   const req = Object.assign(Readable.from(body == null ? [] : [Buffer.from(JSON.stringify(body))]),
-    { method, url: pathname, headers: authHeaders });
+    { method, url: pathname, headers: { ...authHeaders, ...extraHeaders } });
   const headers = new Map();
   const res = { setHeader: (key, value) => headers.set(key.toLowerCase(), value), end(value) { this.body = JSON.parse(value); } };
   await handler(req, res);
   return { status: res.statusCode, body: res.body, headers };
 }
+
+test("player session relay requires the server secret and sends only an allowlisted Auth action", async () => {
+  const calls = [];
+  const secret = "a".repeat(64);
+  const endpoint = "/api/player-app?operation=session-relay";
+  const headers = { "x-football-science-session-relay": secret };
+  const handler = sessionRelay.createSessionRelayHandler({ config, secret: () => secret,
+    fetchAuth: async (url, options) => {
+      calls.push({ url, options });
+      return Response.json({ access_token: "fixture.access.token", refresh_token: "fixture-refresh", expires_in: 3600,
+        user: { id, email: "private@example.invalid", app_metadata: { role: "guest", status: "active", unrelated: true } } });
+    },
+  });
+  const body = { action: "refresh_token", refresh_token: "fixture-refresh" };
+  const missing = await request(handler, "POST", endpoint, body);
+  assert.equal(missing.status, 403);
+  assert.equal(missing.headers.has("x-football-science-session-relay"), false);
+  assert.equal((await request(handler, "POST", endpoint, { ...body, destination: "https://example.invalid" }, headers)).status, 400);
+  assert.equal(calls.length, 0);
+  const response = await request(handler, "POST", endpoint, body, headers);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-football-science-session-relay"), "1");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(response.body, { access_token: "fixture.access.token", refresh_token: "fixture-refresh", expires_in: 3600,
+    user: { id, app_metadata: { role: "guest", status: "active" } } });
+  assert.equal(calls[0].url, `${productionUrl}/auth/v1/token?grant_type=refresh_token`);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { refresh_token: "fixture-refresh" });
+  assert.equal(calls[0].options.headers["X-Football-Science-Session-Relay"], undefined);
+});
 
 test("the built player project only ships the standalone UI and four player functions", async () => {
   const root = new URL("./.vercel/output/", import.meta.url);

@@ -34,6 +34,10 @@ export function createIdpApiService(context = {}) {
   }
 
   return {
+    loadPlayerSharingItem: (playerId, kind, id) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId, kind, id })}`),
+    savePlayerSharingItem: (playerId, body) =>
+      request(`/api/idp?action=player-sharing&playerId=${encodeURIComponent(playerId)}`, { method: "POST", body }),
     loadPlayerPublication: (playerId) =>
       request(`/api/idp?action=player-publication&playerId=${encodeURIComponent(playerId)}`),
     savePlayerPublication: (playerId, body) =>

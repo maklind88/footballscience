@@ -1,0 +1,103 @@
+const { isUuid } = require("./leaderboard-contract.js");
+const { callCheckinRpc } = require("./performance-checkins.js");
+const { resolvePerformanceTeam } = require("./performance-load-sources.js");
+const { resolvePlatformActorScope } = require("./platform-identity.js");
+
+const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
+const kinds = new Set(["focus", "goal", "observation"]);
+const publicationFields = new Set(["operation", "kind", "id", "sourceVersion", "revision", "nextStep", "standalone"]);
+const unavailable = "Player sharing is temporarily unavailable.";
+const accessRequired = "Coaching access is required to share with players.";
+const boundedText = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const result = (status, payload) => ({ status, payload });
+const fail = (status, reason) => result(status, { ok: false, reason });
+const revisionNumber = (value, minimum) => Number.isInteger(value) && value >= minimum && value < 2147483647;
+
+function sharingFields(query, body) {
+  if (body === null) {
+    const kind = query.get("kind");
+    const id = query.get("id");
+    if ((kind !== null || id !== null) && (!kinds.has(kind) || !isUuid(id))) return null;
+    return { operation: "read", kind, id };
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)
+    || Object.keys(body).some((key) => !publicationFields.has(key))) return null;
+  const { operation, kind, id, sourceVersion, revision, nextStep, standalone } = body;
+  if (!["publish", "withdraw"].includes(operation) || !kinds.has(kind) || !isUuid(id)
+    || !revisionNumber(revision, 0)
+    || (operation === "publish" && !revisionNumber(sourceVersion, 1))
+    || (sourceVersion !== undefined && !revisionNumber(sourceVersion, 1))
+    || (nextStep !== undefined && (kind !== "focus" || typeof nextStep !== "string" || nextStep.trim().length > 800))
+    || (standalone !== undefined && (kind !== "observation" || typeof standalone !== "boolean"))) return null;
+  return { operation, kind, id, sourceVersion, revision, nextStep, standalone };
+}
+
+async function handleIdpPlayerSharing({ actor, query, body }, {
+  readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam, rpc = callCheckinRpc,
+} = {}) {
+  if (actor?.status !== "active" || !publisherRoles.has(actor.role)) return fail(403, accessRequired);
+  const playerId = query.get("playerId")?.trim();
+  const fields = sharingFields(query, body);
+  if (!playerId || playerId.length > 160 || !fields) return fail(400, "Choose a valid player and saved IDP record.");
+
+  try {
+    const platform = await readScope(actor);
+    if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, "Active team access is required.");
+    const scope = await resolveTeam(platform, "read");
+    if (!scope) return fail(403, "Player sharing is unavailable for this team.");
+    const payload = await rpc("manage_idp_player_sharing", {
+      p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
+      p_player_id: playerId, p_operation: fields.operation, p_kind: fields.kind, p_source_id: fields.id,
+      p_source_version: fields.sourceVersion ?? null, p_revision: fields.revision ?? null,
+      p_next_step: fields.nextStep?.trim() ?? null, p_standalone: fields.standalone ?? false,
+    });
+    if (payload?.state === "unlinked") return fail(404, "Ask a team administrator to link this player's account.");
+    if (payload?.state === "not-found") return fail(404, "This IDP record is unavailable for player sharing.");
+    if (payload?.state === "source-conflict") return fail(409, "The IDP record changed. Preview it again before sharing.");
+    if (payload?.state === "conflict") return fail(409, "Sharing changed. Reload the player preview and try again.");
+    if (payload?.state === "focus-not-shared") return fail(409, "Share the linked main focus first.");
+    if (payload?.state !== "ready") return fail(503, unavailable);
+    if (fields.id && payload.item) return result(200, { ok: true, sharing: { item: payload.item } });
+    if (!fields.id && Array.isArray(payload.items)) return result(200, { ok: true, sharing: { items: payload.items } });
+    return fail(503, unavailable);
+  } catch (error) {
+    if (error?.code === "42501") return fail(403, accessRequired);
+    if (error?.code === "22023") return fail(400, "Choose a valid player and saved IDP record.");
+    return fail(503, unavailable);
+  }
+}
+
+function projectSharingCard(value) {
+  const title = boundedText(value?.title, 180);
+  const publishedAt = boundedText(value?.publishedAt, 40);
+  return isUuid(value?.id) && title && publishedAt ? {
+    id: value.id, title, description: boundedText(value.description, 1200), publishedAt,
+  } : null;
+}
+
+function projectSharingRecords(value, focusId, kind) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 48).flatMap(item => {
+    const card = projectSharingCard(item);
+    if (!card || (item.focusId !== null && (!focusId || item.focusId !== focusId))) return [];
+    const timestamp = kind === "goal"
+      ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null }
+      : { observedAt: boundedText(item.observedAt, 40) };
+    return [{ ...card, ...timestamp, focusId: item.focusId }];
+  });
+}
+
+function projectIdpPlayerSharing(value) {
+  const card = projectSharingCard(value?.focus);
+  const focus = card ? { ...card, nextStep: boundedText(value.focus.nextStep, 800) } : null;
+  const coachName = boundedText(value?.coach?.name, 180);
+  return {
+    useLegacyFocus: value?.useLegacyFocus === true && !focus,
+    coach: coachName && !coachName.includes("@") ? { name: coachName } : null,
+    focus,
+    goals: projectSharingRecords(value?.goals, focus?.id, "goal"),
+    observations: projectSharingRecords(value?.observations, focus?.id, "observation"),
+  };
+}
+
+module.exports = { handleIdpPlayerSharing, projectIdpPlayerSharing };

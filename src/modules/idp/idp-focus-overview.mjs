@@ -1,4 +1,5 @@
 import { renderLinkedGameModelAction } from "./game-model/action-renderer.mjs";
+import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { activeFocusStatuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
 
 function escape(value = "") {
@@ -15,7 +16,7 @@ function renderLinkedGroup(label, items, getTitle) {
   </div>`;
 }
 
-function renderCard(focus, detail, selectedId, expandedId, canEdit, summary) {
+function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary) {
   const id = escape(focus.id);
   const expanded = focus.id === expandedId;
   const level = focusLevel(focus);
@@ -27,9 +28,12 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, summary) {
   return `<article class="idp-focus-card ${level === "main" ? "is-main" : ""} ${expanded ? "is-expanded" : ""}">
     <div class="idp-focus-card-head">
       <span class="idp-focus-priority">${escape(focusLevels[level] || "Focus")}</span>
-      ${canEdit ? `<button type="button" class="idp-focus-edit" data-idp-edit-focus="${id}" aria-label="Edit focus: ${escape(focus.title)}" title="Edit focus">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path><path d="M13.5 6 18 10.5"></path></svg>
-      </button>` : ""}
+      <div class="idp-focus-card-actions">
+        ${canShare && level === "main" && !historical ? renderIdpPlayerSharingButton("focus", focus) : ""}
+        ${canEdit ? `<button type="button" class="idp-focus-edit" data-idp-edit-focus="${id}" aria-label="Edit focus: ${escape(focus.title)}" title="Edit focus">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path><path d="M13.5 6 18 10.5"></path></svg>
+        </button>` : ""}
+      </div>
     </div>
     <button type="button" class="idp-focus-card-select" data-idp-select-focus="${id}" aria-pressed="${focus.id === selectedId}" aria-expanded="${expanded}" aria-controls="idp-focus-detail-${id}">
       <h3>${escape(focus.title || "Untitled focus")}</h3>
@@ -45,12 +49,12 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, summary) {
   </article>`;
 }
 
-export function renderFocusOverview(detail, { selectedId = "", expandedId = "", canEdit = false, inactive = false, summary = (focus) => focus.description || "", strengths = [] } = {}) {
+export function renderFocusOverview(detail, { selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [] } = {}) {
   const focuses = orderedFocuses(detail);
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
   const active = focuses.filter((focus) => !isPrevious(focus));
   const history = focuses.filter(isPrevious);
-  const card = (focus) => renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, summary);
+  const card = (focus) => renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary);
   return `<section class="idp-focus-overview idp-current-focus-card" aria-label="Development focuses">
     <header class="idp-focus-overview-head"><h2>Development focuses <span>${active.length}</span></h2>
       ${canEdit && !inactive && availableFocusLevels(detail).length ? '<button type="button" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}

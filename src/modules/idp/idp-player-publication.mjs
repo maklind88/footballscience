@@ -5,14 +5,15 @@ export function renderPlayerPublication(playerId, focusTitle, options, escape) {
   return `
     <article class="idp-river-panel">
       <div class="idp-section-head">
-        <div><strong>My Development</strong></div>
-        <button type="button" data-idp-publication-load>Load player view</button>
+        <div><strong>Legacy player view</strong></div>
+        <button type="button" data-idp-publication-load>Load legacy view</button>
       </div>
+      <p>Once a focus is shared from its card, the player app uses card sharing.</p>
       <form class="idp-action-form" data-idp-player-publication="${escape(playerId)}" hidden>
         <label>Shared focus<input name="focus" value="${escape(focusTitle || "")}" required maxlength="180"></label>
         <label>Next step<textarea name="nextStep" required maxlength="800"></textarea></label>
         <label>Coach feedback<textarea name="feedback" maxlength="1200"></textarea></label>
-        <button type="submit" value="publish">Publish to player</button>
+        <button type="submit" value="publish">Publish legacy focus</button>
         <button type="submit" value="withdraw" formnovalidate hidden>Withdraw</button>
       </form>
       <p role="status" data-idp-publication-status></p>
@@ -41,8 +42,8 @@ export async function loadPlayerPublication(button, api) {
   try {
     const { publication } = await api.loadPlayerPublication(form.dataset.idpPlayerPublication);
     updateForm(form, publication);
-    status.textContent = publication?.published ? "Visible to the player." : "No focus is visible to the player.";
-    button.textContent = "Reload player view";
+    status.textContent = publication?.published ? "Legacy focus is published." : "No legacy focus is published.";
+    button.textContent = "Reload legacy view";
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -64,7 +65,7 @@ export async function savePlayerPublication(form, operation, api) {
       ...fields, operation, revision: Number(form.dataset.revision),
     });
     updateForm(form, publication);
-    status.textContent = publication?.published ? "Visible to the player." : "Focus withdrawn.";
+    status.textContent = publication?.published ? "Legacy focus is published." : "Legacy focus withdrawn.";
   } catch (error) {
     status.textContent = error.message;
   } finally {

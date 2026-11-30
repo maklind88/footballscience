@@ -113,7 +113,7 @@ test("draft focus stays visible rather than being treated as history", async ({ 
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);
 });
 
-test("a Courage coach can publish and withdraw a player-facing focus", async ({ page }) => {
+test("a Courage coach can publish and withdraw a legacy player focus", async ({ page }) => {
   await mount(page, { courageCoach: true });
   let publication = null;
   await page.route("**/api/idp?action=player-publication&playerId=p1", (route) => {
@@ -125,13 +125,14 @@ test("a Courage coach can publish and withdraw a player-facing focus", async ({ 
     }
     return route.fulfill({ json: { ok: true, publication } });
   });
-  await page.getByRole("button", { name: "Load player view" }).click();
+  await expect(page.getByText("Once a focus is shared from its card, the player app uses card sharing.")).toBeVisible();
+  await page.getByRole("button", { name: "Load legacy view" }).click();
   await expect(page.getByLabel("Shared focus")).toHaveValue(focuses[0].title);
   await page.getByLabel("Next step", { exact: true }).fill("Scan both shoulders.");
-  await page.getByRole("button", { name: "Publish to player" }).click();
-  await expect(page.getByText("Visible to the player.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Publish legacy focus" }).click();
+  await expect(page.getByText("Legacy focus is published.", { exact: true })).toBeVisible();
   expect(publication).toEqual({ focus: focuses[0].title, nextStep: "Scan both shoulders.", feedback: "", published: true, revision: 1 });
   await page.getByRole("button", { name: "Withdraw", exact: true }).click();
-  await expect(page.getByText("Focus withdrawn.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Legacy focus withdrawn.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toBeHidden();
 });

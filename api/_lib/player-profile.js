@@ -1,4 +1,5 @@
 const { projectActuals } = require("./performance-gps-actuals.js");
+const { projectIdpPlayerSharing } = require("./idp-player-sharing.js");
 
 const text = (value, limit) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 
@@ -33,7 +34,11 @@ function projectPlayerModules(data, playerId, activities) {
       activityId, date, title: text(title, 160) || "Activity", ...values,
     }] : [];
   }).sort((a, b) => b.date.localeCompare(a.date));
-  return { development, gps };
+  if (!Object.hasOwn(data, "developmentSharing")) return { development, gps };
+  const developmentSharing = projectIdpPlayerSharing(data.developmentSharing);
+  // A cached client must not fall back to an old text-only plan after Staff
+  // have started controlling the player's focus through structured sharing.
+  return { development: developmentSharing.useLegacyFocus ? development : null, gps, developmentSharing };
 }
 
 module.exports = { projectPlayerProfile, projectPlayerModules };

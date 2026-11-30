@@ -17,6 +17,7 @@ import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { renderPlayerPublication } from "./idp-player-publication.mjs";
+import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 
 const defaultUiState = Object.freeze({
   selectedPlayerId: "",
@@ -907,6 +908,7 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         <small>${escapeHtml(latest.note ? `Latest: ${latest.note}` : latest.checkinOn ? `Last check-in ${formatShortDate(latest.checkinOn)}` : goal.dueOn ? `Due ${formatShortDate(goal.dueOn)}` : "No check-in yet")}</small>
         ${canEdit ? `
           <div class="idp-goal-actions">
+            ${canSharePlayerDevelopment(options) ? renderIdpPlayerSharingButton("goal", goal) : ""}
             <button type="button" data-idp-goal-checkin="${escapeHtml(goal.id)}">Check-in</button>
             <button type="button" data-idp-edit-goal="${escapeHtml(goal.id)}">Edit</button>
             <button type="button" data-idp-archive-goal="${escapeHtml(goal.id)}">Archive</button>
@@ -1677,7 +1679,7 @@ function timelineMilestoneLabel(milestone = {}, lookups = {}) {
   return coachLabel(milestone.title || milestone.milestoneType || "Timeline update");
 }
 
-function renderProfileObservationItem(item = {}, canEdit = false, focuses = []) {
+function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], canShare = false) {
   const linkedFocus = focuses.find((focus) => focus.id === item.focusId);
   return `
     <div class="idp-stream-item">
@@ -1686,13 +1688,14 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = []) 
         <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
         ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
         <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
+        ${canShare ? renderIdpPlayerSharingButton("observation", item) : ""}
       </div>
       ${renderObservationButtons(item, canEdit)}
     </div>
   `;
 }
 
-function renderProfileSignalStream(detail = {}, canEdit = false) {
+function renderProfileSignalStream(detail = {}, canEdit = false, canShare = false) {
   const evidence = newestFirst(detail.evidence || []);
   const visibleEvidence = evidence.slice(0, profileWorkflowPreviewLimit);
   const hiddenEvidence = evidence.slice(profileWorkflowPreviewLimit);
@@ -1707,8 +1710,8 @@ function renderProfileSignalStream(detail = {}, canEdit = false) {
       <div class="idp-signal-stream">
         ${evidence.length
           ? `
-            ${visibleEvidence.map((item) => renderProfileObservationItem(item, canEdit, detail.focuses || [])).join("")}
-            ${renderWorkflowMore(hiddenEvidence, (item) => renderProfileObservationItem(item, canEdit, detail.focuses || []))}
+            ${visibleEvidence.map((item) => renderProfileObservationItem(item, canEdit, detail.focuses || [], canShare)).join("")}
+            ${renderWorkflowMore(hiddenEvidence, (item) => renderProfileObservationItem(item, canEdit, detail.focuses || [], canShare))}
           `
           : `<div class="idp-empty-signal">No observations yet.</div>`}
       </div>
@@ -1789,6 +1792,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
   const pulse = progressPulse(detail, focus, idpInactive);
   const strengths = Array.isArray(profile.strengths) ? profile.strengths.slice(0, 3) : [];
   const profileView = normalizeProfileView(state.ui?.profileView || "");
+  const canShare = canEdit && !idpInactive && canSharePlayerDevelopment(options);
   return `
     <section class="idp-player-profile idp-profile-experience">
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
@@ -1806,11 +1810,11 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
           ? renderProfileHistoryPage(detail, options)
           : `
       <section class="idp-development-board is-focus-only">
-        ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: state.ui?.expandedFocusId, canEdit, inactive: idpInactive, summary: buildFocusAreaSummary, strengths })}
+        ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: state.ui?.expandedFocusId, canEdit, canShare, inactive: idpInactive, summary: buildFocusAreaSummary, strengths })}
       </section>
       ${canEdit && !idpInactive ? renderPlayerPublication(profile.playerId, focus?.title, options, escapeHtml) : ""}
       <section class="idp-workflow-board">
-        ${renderProfileSignalStream(detail, canEdit && !idpInactive)}
+        ${renderProfileSignalStream(detail, canEdit && !idpInactive, canShare)}
         ${renderLatestGoalPanel(detail, canEdit && !idpInactive, options)}
       </section>
       `}

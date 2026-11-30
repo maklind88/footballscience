@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+import sharing from "../api/_lib/idp-player-sharing.js";
+import profile from "../api/_lib/player-profile.js";
+
+const id = "4765b949-4f59-4303-9d91-1515353b0101";
+const goal = "4765b949-4f59-4303-9d91-1515353b0102";
+const observation = "4765b949-4f59-4303-9d91-1515353b0103";
+const actor = { id: "4765b949-4f59-4303-9d91-1515353b0104", role: "coach", status: "active" };
+const team = { organizationId: "4765b949-4f59-4303-9d91-1515353b0105", teamId: "4765b949-4f59-4303-9d91-1515353b0106" };
+
+test("IDP card sharing forwards only the reviewed source and verified coach scope", async () => {
+  const calls = [];
+  const dependencies = {
+    readScope: async () => ({ ok: true }),
+    resolveTeam: async () => team,
+    rpc: async (name, parameters) => {
+      calls.push({ name, parameters });
+      return { state: "ready", item: { id, revision: 3 } };
+    },
+  };
+  const input = {
+    actor,
+    query: new URLSearchParams({ playerId: "  courage-player  ", organizationId: "foreign", teamId: "foreign" }),
+    body: { operation: "publish", id, kind: "focus", sourceVersion: 4, revision: 2, nextStep: "  Scan the far shoulder  " },
+  };
+  const call = overrides => sharing.handleIdpPlayerSharing({ ...input, ...overrides }, dependencies);
+  expect((await call({})).payload.sharing.item.revision).toBe(3);
+  expect(calls).toEqual([{ name: "manage_idp_player_sharing", parameters: {
+    p_actor_id: actor.id, p_organization_id: team.organizationId, p_team_id: team.teamId,
+    p_player_id: "courage-player", p_operation: "publish", p_kind: "focus", p_source_id: id,
+    p_source_version: 4, p_revision: 2, p_next_step: "Scan the far shoulder", p_standalone: false,
+  } }]);
+  expect((await call({ body: { ...input.body, description: "Unreviewed staff text" } })).status).toBe(400);
+  expect((await call({ body: { ...input.body, sourceVersion: undefined } })).status).toBe(400);
+  expect((await call({ body: { ...input.body, standalone: true } })).status).toBe(400);
+  expect((await call({ actor: { ...actor, role: "guest" } })).status).toBe(403);
+  expect((await call({ actor: { ...actor, status: "paused" } })).status).toBe(403);
+  expect(calls).toHaveLength(1);
+  const read = { actor, body: null, query: new URLSearchParams({ playerId: "courage-player", kind: "observation", id: observation }) };
+  expect((await sharing.handleIdpPlayerSharing(read, { ...dependencies,
+    rpc: async () => ({ state: "not-found" }),
+  })).status).toBe(404);
+  expect((await sharing.handleIdpPlayerSharing(input, { ...dependencies,
+    rpc: async () => ({ state: "source-conflict" }),
+  })).status).toBe(409);
+  expect((await sharing.handleIdpPlayerSharing(input, { ...dependencies,
+    rpc: async () => { throw new Error("Unavailable"); },
+  })).status).toBe(503);
+});
+
+test("only allowlisted fields and visible focus relationships reach the player", () => {
+  const playerId = "courage-player";
+  const publishedAt = "2026-11-30T22:30:00+00:00";
+  const storedLegacy = { focus: "Old focus", nextStep: "Old step", feedback: "Old feedback", publishedAt };
+  const legacy = { playerId, gps: [], development: storedLegacy };
+  expect(profile.projectPlayerModules(legacy, playerId, new Map())).toEqual({ development: storedLegacy, gps: [] });
+  const data = { ...legacy, developmentSharing: {
+    useLegacyFocus: false,
+    coach: { name: "Coach Riley", email: "firstname@example.test" },
+    focus: { id, title: "Scan before receiving", description: "See the defender", nextStep: "Scan twice", publishedAt, private: "Staff" },
+    goals: [{ id: goal, focusId: id, title: "Scan early", description: "Check the far shoulder", dueOn: "2026-12-07", publishedAt, private: "Staff" }],
+    observations: [
+      { id: observation, focusId: null, title: "Coach Note", description: "Supported a teammate", observedAt: publishedAt, publishedAt },
+      { id: observation, focusId: goal, title: "Private parent", publishedAt },
+    ],
+  } };
+  const result = profile.projectPlayerModules(data, playerId, new Map());
+  expect(result.development).toBeNull();
+  expect(result.developmentSharing.coach).toEqual({ name: "Coach Riley" });
+  expect(result.developmentSharing.focus).not.toHaveProperty("private");
+  expect(result.developmentSharing.goals.map(({ id }) => id)).toEqual([goal]);
+  expect(result.developmentSharing.observations.map(({ title }) => title)).toEqual(["Coach Note"]);
+  const withdrawn = profile.projectPlayerModules({
+    ...data, developmentSharing: { ...data.developmentSharing, focus: null },
+  }, playerId, new Map());
+  expect(withdrawn.development).toBeNull();
+  expect(withdrawn.developmentSharing.goals).toEqual([]);
+  expect(withdrawn.developmentSharing.observations).toHaveLength(1);
+  const badData = profile.projectPlayerModules({ ...data, developmentSharing: null }, playerId, new Map());
+  expect(badData.development).toBeNull();
+  expect(badData.developmentSharing.focus).toBeNull();
+  expect(profile.projectPlayerModules(data, "different-player", new Map())).toBeNull();
+});

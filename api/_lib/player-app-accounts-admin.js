@@ -48,7 +48,7 @@ async function managePlayerAppAccounts(req, res, { actor, target, rpc, readRoste
     const accounts = rows.map(({ playerId, userId, email, linkedAt, canSetPassword }) => ({
       playerId, userId, linkedAt, name: names.get(playerId) || "Squad player",
       email: typeof email === "string" ? email : "", canSetPassword: canSetPassword === true,
-    }));
+    })).sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email));
     return sendJson(res, 200, { ok: true, accounts });
   }
   if (req.method !== "PATCH") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

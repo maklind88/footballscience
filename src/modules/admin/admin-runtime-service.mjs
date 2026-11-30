@@ -1,3 +1,5 @@
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+
 export function createAdminRuntimeService(deps = {}) {
   const {
     adminWorkspaceRenderer,
@@ -244,6 +246,21 @@ export function createAdminRuntimeService(deps = {}) {
     return team.id || fallbackTeamId;
   }
 
+  function getStaffDirectory(allUsers, currentUser, structure) {
+    return call("getScopedPlatformUsers", allUsers, currentUser, structure).filter(isStaffPlatformAccount);
+  }
+
+  function selectUserForEditor(userId) {
+    if (!call("isCurrentPlatformUserAdmin") || !userId) return false;
+    const users = getStaffDirectory(call("getPlatformUsers"), getCurrentUser(), getStructure());
+    if (!users.some((user) => user.id === userId)) return false;
+    state.selectedAdminUserId = userId;
+    state.adminUserEditorOpen = true;
+    state.adminCreateUserEditorOpen = false;
+    state.adminCreateUserDraft = null;
+    return true;
+  }
+
   function renderAdminWorkspace(message = "") {
     if (!ui.adminWorkspace) {
       return;
@@ -255,7 +272,7 @@ export function createAdminRuntimeService(deps = {}) {
     const allUsers = call("getPlatformUsers");
     const currentUser = getCurrentUser();
     const structure = call("syncPlatformStructureWithUsers", allUsers);
-    const users = call("getScopedPlatformUsers", allUsers, currentUser, structure);
+    const users = getStaffDirectory(allUsers, currentUser, structure);
     const currentUserIsPlatformAdmin = call("isPlatformAdminUser", currentUser);
     const roles = call("getPlatformRoles");
     if (currentUserIsPlatformAdmin && !state.adminAuditLoadedAt && !state.adminAuditLoading) {
@@ -269,6 +286,7 @@ export function createAdminRuntimeService(deps = {}) {
       users.find((adminUser) => adminUser.id === currentUser?.id) ??
       users[0] ??
       null;
+    if (selectedUser?.id !== state.selectedAdminUserId) state.adminUserEditorOpen = false;
     state.selectedAdminUserId = selectedUser?.id ?? null;
     const selectedUserIsSelf = Boolean(selectedUser?.id && selectedUser.id === currentUser?.id);
     const canManageSelectedUser = Boolean(selectedUser && call("canAdminManageUser", currentUser, selectedUser, structure));
@@ -369,6 +387,7 @@ export function createAdminRuntimeService(deps = {}) {
     openCredentialsMailto,
     publishPlatformAppearanceConfig,
     renderAdminWorkspace,
+    selectUserForEditor,
     setAdminCreateUserDraft: (draft) => { state.adminCreateUserDraft = draft && typeof draft === "object" ? { ...draft } : null; },
     setAdminCreateUserEditorOpen: (isOpen) => { state.adminCreateUserEditorOpen = isOpen; },
     setAdminCreateUserTeamId: (teamId) => { state.adminCreateUserTeamId = teamId; },

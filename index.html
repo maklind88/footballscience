@@ -293,8 +293,12 @@
             <div id="profileWorkspace" class="profile-workspace platform-module-shell"></div>
           </section>
           <section class="workspace-view platform-staff-view" data-workspace-view="staff">
+            <div id="teamAccountViews" class="team-account-views" role="group" aria-label="Team account views" hidden>
+              <button type="button" data-team-account-view="staff" aria-controls="staffWorkspace" aria-pressed="true">Staff platform</button>
+              <button type="button" data-team-account-view="player" aria-controls="teamPlayerAppWorkspace" aria-pressed="false">Player App</button>
+            </div>
             <div id="staffWorkspace" class="staff-workspace platform-module-shell"></div>
-            <div id="teamPlayerAppWorkspace" class="platform-module-shell"></div>
+            <div id="teamPlayerAppWorkspace" class="platform-module-shell" hidden></div>
           </section>
           <section class="workspace-view platform-admin-view" data-workspace-view="admin">
             <div id="adminWorkspace" class="admin-workspace platform-module-shell"></div>

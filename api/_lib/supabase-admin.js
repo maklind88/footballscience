@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { finishApiRequest } = require("./platform-security.js");
+const { isUuid } = require("./leaderboard-contract.js");
 
 const DEFAULT_ROLES = ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical", "guest"];
 const ROLE_LOOKUP = new Set(DEFAULT_ROLES);
@@ -561,22 +562,63 @@ async function migrateLegacyProfileImageForRawUser(rawUser) {
   return result.ok ? result.data?.user || result.data || rawUser : rawUser;
 }
 
-async function scopeGuestActor(actor) {
-  if (actor.playerOnly || actor.role !== "guest") return actor;
+async function readPlayerAccountLinks(params) {
   const { url, serviceRoleKey } = readConfig();
-  if (!url || !serviceRoleKey) return { ...actor, playerOnly: true };
-  const params = new URLSearchParams({ select: "user_id", user_id: `eq.${actor.id}`, limit: "1" });
+  if (!url || !serviceRoleKey) return null;
   try {
-    // Keep revoked players out of staff surfaces too. Only a known empty result grants legacy Guest access.
     const response = await fetch(`${url}/rest/v1/performance_player_accounts?${params}`, {
       headers: buildSupabaseKeyHeaders(serviceRoleKey),
       signal: supabaseTimeoutSignal(2500),
     });
-    const links = response.ok ? await parseResponseJson(response) : null;
-    return { ...actor, playerOnly: !Array.isArray(links) || links.length > 0 };
+    return response.ok ? await parseResponseJson(response) : null;
   } catch {
-    return { ...actor, playerOnly: true };
+    return null;
   }
+}
+
+async function scopeGuestActor(actor) {
+  if (actor.playerOnly || actor.role !== "guest") return actor;
+  const params = new URLSearchParams({ select: "user_id", user_id: `eq.${actor.id}`, limit: "1" });
+  const links = await readPlayerAccountLinks(params);
+  return { ...actor, playerOnly: !Array.isArray(links) || links.length > 0 };
+}
+
+async function classifyStaffDirectoryUsers(users) {
+  const needsLookup = (user) => user.role === "guest" && user.playerOnly !== true;
+  const guestIds = [...new Set(users.filter(needsLookup).map(({ id }) => id).filter(isUuid))];
+  const linked = new Set();
+  const verified = new Set();
+  const batchSize = 40;
+  const linkLimit = 200;
+  for (let i = 0; i < guestIds.length; i += batchSize) {
+    const ids = guestIds.slice(i, i + batchSize);
+    const params = new URLSearchParams({
+      select: "user_id", user_id: `in.(${ids.join(",")})`, limit: String(linkLimit),
+    });
+    // Historical links keep revoked player accounts out of the staff directory.
+    const links = await readPlayerAccountLinks(params);
+    if (!Array.isArray(links) || !links.every((link) => ids.includes(link?.user_id))) continue;
+    for (const link of links) linked.add(link.user_id);
+    if (links.length < linkLimit) for (const id of ids) verified.add(id);
+  }
+  return users.map((user) => {
+    if (!needsLookup(user)) return user;
+    if (linked.has(user.id)) return { ...user, playerOnly: true };
+    if (verified.has(user.id)) return { ...user, playerOnly: false };
+    return { ...user, staffIdentityUnknown: true };
+  });
+}
+
+async function getStaffDirectoryRestriction(target) {
+  if (!target) return null;
+  const [classified] = await classifyStaffDirectoryUsers([target]);
+  if (classified.playerOnly === true) {
+    return { status: 403, reason: "Manage Player App access and login in Team → Player App." };
+  }
+  if (classified.staffIdentityUnknown === true) {
+    return { status: 503, reason: "Could not verify the account type. Refresh and try again." };
+  }
+  return null;
 }
 
 async function getCurrentActor(authHeader) {
@@ -941,6 +983,8 @@ module.exports = {
   parseBearer,
   getCurrentActor,
   listAllAuthUsers,
+  classifyStaffDirectoryUsers,
+  getStaffDirectoryRestriction,
   findAuthUserByIdentifier,
   getAuthUserById,
   normalizeProfilePayload,

@@ -1,6 +1,7 @@
 const {
   getCurrentActor,
   getAuthUserById,
+  getStaffDirectoryRestriction,
   sendPasswordReset,
   sendCorsHeaders,
   sendJson,
@@ -123,6 +124,8 @@ module.exports = async (req, res) => {
   if (!canSendPasswordReset(actor, target)) {
     return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
   }
+  const restriction = await getStaffDirectoryRestriction(target);
+  if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
 
   const redirectTo = sanitizeRedirectTo(body?.redirectTo || `${new URL(req.url, "http://localhost").origin}/`);
   const result = await sendPasswordReset(target.email, redirectTo);

@@ -1,4 +1,5 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 async function waitForAuthReady(win = globalThis) {
   if (win.platformAuthReadyPromise instanceof Promise) {
@@ -245,11 +246,26 @@ export function bindProfileStaffRuntimeBindings(deps = {}) {
         actions.renderStaffWorkspace?.();
         return;
       }
+      const manageLogin = event.target.closest("[data-staff-manage-login]");
+      if (manageLogin) {
+        const userId = manageLogin.dataset.staffManageLogin;
+        const staffUser = getUsers(actions).find((user) => user.id === userId);
+        const structure = actions.getPlatformStructureState?.();
+        if (!actions.isCurrentPlatformUserAdmin?.() || userId !== getStateValue(state, "SelectedStaffUserId") ||
+            !isStaffPlatformAccount(staffUser) || !actions.canAdminManageUser?.(getCurrentUser(actions), staffUser, structure)) {
+          actions.renderStaffWorkspace?.("This login is outside your admin scope.");
+          return;
+        }
+        if (!actions.openStaffLoginEditor?.(userId)) {
+          actions.renderStaffWorkspace?.("The account editor is unavailable for this login.");
+        }
+        return;
+      }
       const removeButton = event.target.closest("[data-staff-remove-user]");
       if (!removeButton || !actions.isCurrentPlatformUserAdmin?.()) return;
       const userId = removeButton.dataset.staffRemoveUser;
       const staffUser = actions.getPlatformUsers?.().find((user) => user.id === userId);
-      if (!staffUser) return;
+      if (!isStaffPlatformAccount(staffUser)) return;
       const structure = actions.syncPlatformStructureWithUsers?.(actions.getPlatformUsers?.());
       if (!actions.canAdminManageUser?.(actions.getCurrentPlatformUser?.(), staffUser, structure, { remove: true })) {
         actions.renderStaffWorkspace?.("This user is outside your admin scope.");

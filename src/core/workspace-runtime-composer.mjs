@@ -125,6 +125,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
 
   const profileStaffWorkspaceController = createProfileStaffWorkspaceController({
     getActiveWorkspaceId: () => deps.getHubState()?.activeWorkspaceId,
+    canAdminManageUser: (...args) => deps.getSafeWorkspaceId?.("admin") === "admin" && deps.canAdminManageUser?.(...args),
     getAssignableRolesForUser: deps.getAssignableRolesForUser,
     getCurrentUser: deps.getCurrentPlatformUser,
     getScopedUsers: deps.getScopedPlatformUsers,

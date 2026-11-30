@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const adminUsersHandler = require("../api/admin-users.js");
 const profileImageHandler = require("../api/profile-image.js");
+const sendResetHandler = require("../api/send-reset.js");
 const { normalizePlatformUser, normalizeProfilePayload } = require("../api/_lib/supabase-admin.js");
 
 const supabaseEnvKeys = [
@@ -288,6 +289,77 @@ test("admin cannot accidentally remove their own admin role or pause their own a
     expect(response.payload.user.status).toBe("active");
     expect(updatePayloads[0].app_metadata.role).toBe("admin");
     expect(updatePayloads[0].app_metadata.status).toBe("active");
+  } finally {
+    globalThis.fetch = fetchSnapshot;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test("the staff directory classifies native and legacy player identities and rechecks the type before staff login actions", async () => {
+  const envSnapshot = snapshotEnv(supabaseEnvKeys);
+  const fetchSnapshot = globalThis.fetch;
+  Object.assign(process.env, {
+    SUPABASE_URL: "https://staff-directory.example.test",
+    SUPABASE_ANON_KEY: "directory-anon-key",
+    SUPABASE_SECRET_KEY: "directory-service-key",
+  });
+  const admin = createAuthUser();
+  const id = (index) => `9d40d99a-eb03-48ca-802a-c69823fd995${index}`;
+  const native = { ...createAuthUser(), id: id(1), app_metadata: { role: "player-portal" } };
+  const legacy = { ...createAuthUser(), id: id(2), app_metadata: { role: "guest" } };
+  const staffGuest = { ...createAuthUser({ title: "Player" }), id: id(3), app_metadata: { role: "guest" } };
+  const users = [admin, native, legacy, staffGuest];
+  const linkedIds = new Set([legacy.id]);
+  let available = true;
+  let physicalChanges = 0;
+  const linkRequests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === "/auth/v1/user") return Response.json(admin);
+    if (pathname === "/auth/v1/admin/users") return Response.json({ users });
+    if (pathname.startsWith("/auth/v1/admin/users/") && options.method === "GET") {
+      return Response.json(users.find(({ id }) => pathname.endsWith(`/${id}`)));
+    }
+    if (pathname === "/rest/v1/performance_player_accounts") {
+      const filter = searchParams.get("user_id");
+      linkRequests.push(filter);
+      expect(searchParams.get("revoked_at")).toBeNull();
+      expect(searchParams.get("select")).toBe("user_id");
+      return available ? Response.json([...linkedIds].filter(id => filter.includes(id)).map(user_id => ({ user_id })))
+        : Response.json({}, { status: 503 });
+    }
+    physicalChanges++;
+    throw new Error("A directory test did not expect an outbound account write.");
+  };
+  try {
+    const headers = { authorization: "Bearer staff-directory-contract" };
+    const directory = () => callHandler(adminUsersHandler, { url: "/api/admin-users", headers });
+    const mutation = (method, targetId, body = {}) => callHandler(adminUsersHandler, {
+      method, url: `/api/admin-users?id=${targetId}`, headers, body: JSON.stringify(body),
+    });
+    const response = await directory();
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.payload.users).toEqual([
+      expect.objectContaining({ id: admin.id, role: "admin" }),
+      expect.objectContaining({ id: native.id, playerOnly: true }),
+      expect.objectContaining({ id: legacy.id, playerOnly: true }),
+      expect.objectContaining({ id: staffGuest.id, playerOnly: false }),
+    ]);
+    expect(linkRequests).toEqual([`in.(${legacy.id},${staffGuest.id})`]);
+    expect((await mutation("DELETE", native.id)).status).toBe(403);
+    expect((await mutation("PUT", legacy.id, { password: "A-test-only-password" })).status).toBe(403);
+
+    linkedIds.add(staffGuest.id);
+    expect((await mutation("DELETE", staffGuest.id)).status).toBe(403);
+    expect((await callHandler(sendResetHandler, {
+      method: "POST", url: "/api/send-reset", headers, body: JSON.stringify({ userId: legacy.id }),
+    })).status).toBe(403);
+    available = false;
+    expect((await directory()).payload.users.find(({ id }) => id === staffGuest.id)).toMatchObject({
+      staffIdentityUnknown: true,
+    });
+    expect((await mutation("PATCH", staffGuest.id, { email: "other@example.test" })).status).toBe(503);
+    expect(physicalChanges).toBe(0);
   } finally {
     globalThis.fetch = fetchSnapshot;
     restoreEnv(envSnapshot);

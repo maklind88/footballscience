@@ -1,4 +1,5 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 function getStateValue(state = {}, key, fallback = undefined) {
   const getter = state[`get${key}`];
@@ -192,11 +193,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
     }
     const selectButton = event.target.closest("[data-admin-select-user]");
     if (selectButton) {
-      setStateValue(state, "SelectedAdminUserId", selectButton.dataset.adminSelectUser);
-      setStateValue(state, "AdminUserEditorOpen", true);
-      setStateValue(state, "AdminCreateUserEditorOpen", false);
-      clearCreateUserDraft();
-      renderAdmin();
+      if (actions.selectAdminUserForEditor?.(selectButton.dataset.adminSelectUser)) renderAdmin();
       return;
     }
     const refreshAuditButton = event.target.closest("[data-admin-refresh-audit]");
@@ -249,7 +246,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
       sendSelectedButton?.dataset.adminSendSelected ||
       removeButton?.dataset.adminRemoveUser;
     const adminUser = getUsers(actions).find((user) => user.id === userId);
-    if (!adminUser || !canRunAdminUserAction(adminUser, removeButton ? { remove: true } : {})) return;
+    if (!isStaffPlatformAccount(adminUser) || !canRunAdminUserAction(adminUser, removeButton ? { remove: true } : {})) return;
     if (generatePasswordButton || generateSelectedPasswordButton) {
       await generateTemporaryPassword(adminUser);
       return;
@@ -344,7 +341,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
       return;
     }
     const selectedUser = getUsers(actions).find((user) => user.id === getStateValue(state, "SelectedAdminUserId"));
-    if (!selectedUser) return;
+    if (!isStaffPlatformAccount(selectedUser)) return;
     const currentAdminUser = getCurrentUser(actions);
     const structure = getStructure(actions);
     if (!actions.canAdminManageUser?.(currentAdminUser, selectedUser, structure)) {

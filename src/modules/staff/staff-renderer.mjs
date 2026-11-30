@@ -112,7 +112,7 @@ export function createStaffWorkspaceRenderer({
     `;
   };
 
-  const renderSelectedProfile = ({ selectedUser, structure }) =>
+  const renderSelectedProfile = ({ selectedUser, structure, canManageSelectedUser }) =>
     selectedUser
       ? `
 <div class="profile-preview-head">
@@ -122,6 +122,7 @@ ${renderUserAvatar(selectedUser, "profile-avatar")}
 <span>${escapeHtml(selectedUser.email)}</span>
 </div>
 </div>
+${canManageSelectedUser ? `<button type="button" class="admin-send-button" data-staff-manage-login="${escapeHtml(selectedUser.id)}">Manage login</button>` : ""}
 <dl class="profile-detail-list">
 <div><dt>Role</dt><dd>${escapeHtml(getRoleLabel(selectedUser.role))}</dd></div>
 <div><dt>Title</dt><dd>${escapeHtml(selectedUser.title)}</dd></div>
@@ -140,6 +141,7 @@ ${renderUserAvatar(selectedUser, "profile-avatar")}
     selectedUser = null,
     selectedUserId = "",
     isAdmin = false,
+    canManageSelectedUser = false,
     createUserEditorOpen = false,
     roleOptions = "",
     teamOptions = "",
@@ -186,7 +188,7 @@ ${renderUserAvatar(selectedUser, "profile-avatar")}
           <div class="staff-user-list">${userRows}</div>
         </div>
         <div class="staff-profile-card">
-          ${renderSelectedProfile({ selectedUser, structure })}
+          ${renderSelectedProfile({ selectedUser, structure, canManageSelectedUser })}
         </div>
       </section>
       ${staffCreateUserEditor}

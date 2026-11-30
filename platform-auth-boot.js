@@ -333,6 +333,9 @@
           .trim()
           .toLowerCase() || "user",
       role: DEFAULT_ROLES.includes(role) ? role : "coach",
+      playerOnly: appMeta.role === "player-portal" || user.playerOnly === true,
+      staffIdentityUnknown: role === "guest" && appMeta.role !== "player-portal" &&
+        user.playerOnly !== true && (user.staffIdentityUnknown === true || user.playerOnly !== false),
       title: String(meta.title || user.title || "Coach").trim(),
       department: String(meta.department || user.department || "Football").trim(),
       clubId: String(meta.clubId || meta.club_id || user.clubId || user.club_id || DEFAULT_CLUB_ID).trim(),

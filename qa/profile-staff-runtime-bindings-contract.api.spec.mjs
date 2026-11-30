@@ -53,6 +53,7 @@ function createHarness() {
     staffCreateUserEditorOpen: false,
     hubReady: true,
     passwordValidationMessage: "",
+    canManageStaff: true,
   };
   const currentUser = { id: "user-1", username: "mak", email: "mak@example.com" };
   const users = [
@@ -84,7 +85,7 @@ function createHarness() {
       setStaffCreateUserEditorOpen: (value) => { mutable.staffCreateUserEditorOpen = value; },
     },
     actions: {
-      canAdminManageUser: () => true,
+      canAdminManageUser: () => mutable.canManageStaff,
       createDashboardTask: (task) => calls.push(["task", task]),
       createProfileImageDataUrl: async () => "data:image/png;base64,abc",
       formatUserName: (user) => user.username,
@@ -101,6 +102,10 @@ function createHarness() {
         return true;
       },
       normalizeAdminUserSubmissionValues: (values) => values,
+      openStaffLoginEditor: (userId) => {
+        calls.push(["staff-login-editor", userId]);
+        return true;
+      },
       readDashboardTasks: () => [{ id: "task-1", status: "open" }],
       refreshDashboardSurfaces: () => calls.push("refresh-dashboard"),
       removeDashboardTask: (taskId) => calls.push(`remove-task:${taskId}`),
@@ -208,6 +213,26 @@ test("Staff runtime bindings preserve create, select, and remove user behavior",
   })));
   expect(mutable.selectedStaffUserId).toBe(null);
   expect(calls).toContainEqual(["staff-render", "Removed."]);
+});
+
+test("Manage login rechecks the selected staff account and its current scope before opening Admin", async () => {
+  const { calls, mutable, ui, users } = createHarness();
+  const manageLogin = createEvent(createTarget({
+    closest: { "[data-staff-manage-login]": { dataset: { staffManageLogin: "staff-1" } } },
+  }));
+  await ui.staffWorkspace.listeners.click(manageLogin);
+  expect(calls).toEqual([["staff-login-editor", "staff-1"]]);
+  calls.length = 0;
+
+  for (const patch of [{ playerOnly: true }, { staffIdentityUnknown: true }, {}]) {
+    users[1] = { id: "staff-1", ...patch };
+    mutable.canManageStaff = Boolean(Object.keys(patch).length);
+    await ui.staffWorkspace.listeners.click(manageLogin);
+  }
+  mutable.canManageStaff = true;
+  mutable.selectedStaffUserId = "user-1";
+  await ui.staffWorkspace.listeners.click(manageLogin);
+  expect(calls).toEqual(Array(4).fill(["staff-render", "This login is outside your admin scope."]));
 });
 
 test("Staff runtime bindings keep add user modal stable while drafting", async () => {

@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 async function mockSession(page, user, token) {
-  await page.addInitScript(() => { window.__footballScienceQaForceCentralState = true; });
+  await page.addInitScript(() => {
+    window.__footballScienceQaForceCentralState = true;
+    localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ dismissedAt: "2026-11-30T12:00:00Z" }));
+  });
   await page.route("**/npm/@supabase/supabase-js@2/**", (route) => route.fulfill({ contentType: "text/javascript", body: `
     const session = ${JSON.stringify({ access_token: token, user })};
     window.supabase = { createClient: () => ({ auth: {
@@ -22,11 +25,15 @@ const admin = {
 };
 const token = "qa-requests-token";
 
-async function mockAdmin(page, canPreviewWorkspaces) {
+async function mockAdmin(page, canPreviewWorkspaces, users = [admin]) {
   await mockSession(page, { ...admin, user_metadata: { ...admin.user_metadata, title: "" } }, token);
-  await page.route("**/api/admin-users**", (route) => route.fulfill({ json: {
-    ok: true, user: admin, users: [admin], canPreviewWorkspaces,
-  } }));
+  await page.route("**/api/admin-users**", (route) => {
+    const profileRequest = new URL(route.request().url()).searchParams.get("me") === "1";
+    const user = { ...admin, user_metadata: { ...admin.user_metadata, title: "Account profile loaded" } };
+    return route.fulfill({ json: profileRequest
+      ? { ok: true, user, canPreviewWorkspaces }
+      : { ok: true, users } });
+  });
   await page.route("**/api/presence**", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
   await page.route("**/api/app-state**", (route) => {
     const keys = new URL(route.request().url()).searchParams.get("keys") || "";
@@ -48,11 +55,15 @@ async function openTeamFromMore(page) {
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "staff");
 }
 
+function teamAccountViews(page) {
+  return page.getByRole("group", { name: "Team account views" });
+}
+
+function openPlayerApp(page) {
+  return teamAccountViews(page).getByRole("button", { name: "Player App", exact: true }).click();
+}
+
 test("My Team opens both Player App workflows from More, away from My Profile", async ({ page }) => {
-  await page.addLocatorHandler(
-    page.locator('#platformInstallPromptHost [data-install-app-action="dismiss"]'),
-    (dismiss) => dismiss.click(),
-  );
   await mockAdmin(page, true);
   const playerRequests = [];
   page.on("request", request => {
@@ -101,6 +112,9 @@ test("My Team opens both Player App workflows from More, away from My Profile", 
   await expect(page.locator("#profileWorkspace").locator("[data-player-invitations], [data-player-account-requests]")).toHaveCount(0);
   expect(playerRequests).toEqual([]);
   await openTeamFromMore(page);
+  await expect(teamAccountViews(page).getByRole("button", { name: "Staff platform" })).toHaveAttribute("aria-pressed", "true");
+  expect(playerRequests).toEqual([]);
+  await openPlayerApp(page);
   const management = page.getByRole("region", { name: "Player App", exact: true });
   const invitationPanel = management.getByRole("region", { name: "Player invitations" });
   await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: "QA Player" });
@@ -151,6 +165,7 @@ test("My Team can change a linked player's password and revoke access with confi
 
   await openAdminWorkspace(page, "/?workspace=home");
   await openTeamFromMore(page);
+  await openPlayerApp(page);
   const linked = page.getByRole("region", { name: "Linked player accounts" });
   await linked.getByRole("combobox", { name: "Player account" }).selectOption({ label: "QA Player · qa-player@example.test" });
   const input = linked.getByLabel("New password");
@@ -176,7 +191,7 @@ test("My Team can change a linked player's password and revoke access with confi
   expect(actions).toEqual([{ ...key, action: "set-password", password }, { ...key, action: "revoke" }]);
 });
 
-test("leaving My Team clears player account details and ignores an earlier request", async ({ page }) => {
+for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${destination} clears player details and ignores an earlier request`, async ({ page }) => {
   await mockAdmin(page, true);
   let started;
   const refreshStarted = new Promise((resolve) => { started = resolve; });
@@ -204,21 +219,63 @@ test("leaving My Team clears player account details and ignores an earlier reque
 
   await openAdminWorkspace(page, "/?workspace=home");
   await openTeamFromMore(page);
+  await openPlayerApp(page);
   const inbox = page.getByRole("region", { name: "Player account requests" });
   await expect(inbox.getByText(request.email)).toBeVisible();
   await inbox.getByRole("button", { name: "Refresh" }).click();
   await refreshStarted;
-  const navigation = page.getByRole("navigation", { name: "Platform sections" });
-  await navigation.locator('[data-open-workspace="schedule"]').click();
-  try {
+  if (destination === "Schedule") {
+    const navigation = page.getByRole("navigation", { name: "Platform sections" });
+    await navigation.locator('[data-open-workspace="schedule"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  } else {
+    await teamAccountViews(page).getByRole("button", { name: "Staff platform" }).click();
+    await expect(page.locator("#staffWorkspace")).toBeVisible();
+  }
+  try {
     await expect(page.getByText(request.email, { exact: true })).toHaveCount(0);
   } finally {
     finish();
   }
-  await openTeamFromMore(page);
+  if (destination === "Schedule") await openTeamFromMore(page);
+  else await openPlayerApp(page);
   await expect(inbox.getByText("No pending player account requests.")).toBeVisible();
   await expect(page.getByText("qa-stale@example.test", { exact: true })).toHaveCount(0);
+});
+
+test("Team sorts staff by name and separates player and unverified accounts", async ({ page }) => {
+  const user = (id, firstName, lastName, role, flags = {}) => ({
+    id, firstName, lastName, role, status: "active", email: `${id}@example.test`,
+    teamId: "team-north-carolina-courage", ...flags,
+  });
+  await mockAdmin(page, true, [
+    user("coach-z", "Zoe", "Coach", "coach"),
+    user("player", "QA", "Portal Player", "guest", { playerOnly: true }),
+    user("unknown", "QA", "Unclassified", "guest", { staffIdentityUnknown: true }),
+    admin,
+    user("staff-guest", "Ana", "Guest", "guest", { playerOnly: false }),
+  ]);
+  const playerReads = [];
+  await page.route("**/api/player-account-requests**", (route) => {
+    const view = new URL(route.request().url()).searchParams.get("view");
+    playerReads.push(view);
+    return route.fulfill({ json: { ok: true, requests: [], invitations: [], players: [], accounts: [] } });
+  });
+  await openAdminWorkspace(page, "/?workspace=staff");
+  const staff = page.locator("#staffWorkspace");
+  await expect(staff.locator(".staff-user-list [data-staff-select-user] strong")).toHaveText(["Ana Guest", "QA Admin", "Zoe Coach"]);
+  await expect(staff.getByRole("status")).toContainText("Some accounts are temporarily hidden");
+  expect(playerReads).toEqual([]);
+  await staff.locator('[data-staff-select-user="staff-guest"]').click({ timeout: 8000 });
+  const selected = staff.locator(".staff-profile-card");
+  await expect(selected.getByRole("heading", { name: "Ana Guest" })).toBeVisible();
+  await openPlayerApp(page);
+  await expect(staff).toBeHidden();
+  await expect(page.getByRole("region", { name: "Linked player accounts" })).toContainText("No linked player accounts.");
+  expect(playerReads).toContain("accounts");
+  await teamAccountViews(page).getByRole("button", { name: "Staff platform" }).click();
+  await expect(selected.getByRole("heading", { name: "Ana Guest" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Player App", exact: true })).toBeHidden();
 });
 
 test("an admin without the preview grant cannot open Player App management by direct link", async ({ page }) => {

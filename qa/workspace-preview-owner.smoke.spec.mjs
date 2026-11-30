@@ -4,7 +4,7 @@ import { platformSidebarMoreOrder } from "../src/core/workspace-defaults.mjs";
 const rememberedWorkspaceKey = "football-workspace-last-active-local-v1";
 const profileTitle = "Workspace preview QA profile";
 
-async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememberedWorkspace }) {
+async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememberedWorkspace, directory = [] }) {
   const user = {
     id,
     email: `${id}@footballscience.test`,
@@ -14,6 +14,7 @@ async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememb
   const profile = { ...user, user_metadata: { ...user.user_metadata, title: profileTitle } };
   await page.addInitScript(({ key, rememberedWorkspace }) => {
     window.__footballScienceQaForceCentralState = true;
+    localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ dismissedAt: "2026-11-30T12:00:00Z" }));
     if (rememberedWorkspace) {
       sessionStorage.setItem(key, rememberedWorkspace);
       localStorage.setItem(key, rememberedWorkspace);
@@ -37,7 +38,7 @@ async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememb
     const isProfile = new URL(route.request().url()).searchParams.get("me") === "1";
     return route.fulfill({ json: isProfile
       ? { ok: true, user: profile, canPreviewWorkspaces }
-      : { ok: true, users: [profile] } });
+      : { ok: true, users: [profile, ...directory] } });
   });
   await page.route("**/api/app-state**", (route) => {
     const keys = new URL(route.request().url()).searchParams.get("keys") || "";
@@ -71,6 +72,27 @@ test("the granted platform administrator can navigate to preview workspaces from
   await more.locator('[data-open-workspace="game-model"]').click();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "game-model");
   await expect(page.locator('[data-workspace-view="game-model"]')).toHaveClass(/is-active/);
+});
+
+test("Team opens the canonical login editor for the selected staff account", async ({ page }) => {
+  const id = "qa-staff-login-owner";
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true, directory: [
+    { id: "qa-staff-coach", role: "coach", status: "active", firstName: "Staff", lastName: "Coach", email: "coach@footballscience.test", username: "staff.coach" },
+    { id: "qa-staff-player", role: "guest", status: "active", firstName: "Portal", lastName: "Player", playerOnly: true },
+    { id: "qa-staff-unverified", role: "guest", status: "active", firstName: "Unverified", lastName: "Guest", staffIdentityUnknown: true },
+  ] });
+  await openAsFixture(page, "/?workspace=staff", id);
+  const staff = page.locator("#staffWorkspace");
+  await staff.getByRole("button", { name: /Staff Coach/ }).click();
+  await staff.getByRole("button", { name: "Manage login", exact: true }).click();
+
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "admin");
+  const editor = page.getByRole("dialog", { name: "Edit Staff Coach" });
+  await expect(editor.getByRole("textbox", { name: "Email", exact: true })).toHaveValue("coach@footballscience.test");
+  await expect(editor.getByRole("textbox", { name: "Username", exact: true })).toHaveValue("staff.coach");
+  await expect(editor.locator('input[name="password"]')).toBeEditable();
+  await expect(page.locator("#adminWorkspace")).not.toContainText("Portal Player");
+  await expect(page.locator("#adminWorkspace")).not.toContainText("Unverified Guest");
 });
 
 for (const [id, role] of [["qa-other-platform-admin", "admin"], ["qa-coach", "coach"]]) {

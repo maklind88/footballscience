@@ -124,16 +124,27 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       if (active?.controller === controller && !isCurrent()) clear();
     }) : null;
     active = { key, management, section, controller, observer, list, status };
+    management.hidden = false;
+    section.hidden = false;
+    refresh.hidden = false;
     if (document.body) observer?.observe(document.body, { attributes: true, attributeFilter: ["data-active-workspace"] });
     win.addEventListener?.("platform:user-change", ({ detail }) => {
       if (active?.controller === controller && (reviewerKey(detail?.user) !== key || !isCurrent())) clear();
     }, { signal: controller.signal });
 
+    function showUnavailable() {
+      clear();
+      management.hidden = false;
+      section.hidden = false;
+      refresh.hidden = true;
+      status.textContent = "Player App account management is unavailable for this team.";
+    }
+
     async function request(method, decision, endpoint = reviewEndpoint) {
       const token = await win.platformAuthStore?.getAccessToken?.();
       if (!isCurrent()) return null;
       if (!token) {
-        clear();
+        showUnavailable();
         return null;
       }
       const response = await win.fetch(endpoint, {
@@ -149,7 +160,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       });
       if (!isCurrent()) return null;
       if (response.status === 401 || response.status === 403) {
-        clear();
+        showUnavailable();
         return null;
       }
       const data = await response.json();
@@ -215,5 +226,5 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     void load();
   }
 
-  return { clear, mount };
+  return { clear, getReviewerKey: () => reviewerKey(readUser()), mount };
 }

@@ -150,6 +150,32 @@ test("Admin runtime service preserves render context and selected user state", (
   });
 });
 
+test("The staff editor excludes player identities and closes if the selected account is reclassified", () => {
+  const { contextLog, service, users } = createHarness();
+  const guest = { id: "guest-1", role: "guest", playerOnly: false };
+  const player = { id: "player-1", role: "guest", playerOnly: true };
+  const unverified = { id: "unknown-1", role: "guest", staffIdentityUnknown: true };
+  users.push(guest, player, unverified);
+
+  expect(service.selectUserForEditor(player.id)).toBe(false);
+  expect(service.selectUserForEditor(unverified.id)).toBe(false);
+  expect(service.selectUserForEditor(guest.id)).toBe(true);
+  service.renderAdminWorkspace();
+  expect(contextLog.at(-1)).toMatchObject({
+    users: [users[0], users[1], guest],
+    selectedUser: guest,
+    adminUserEditorOpen: true,
+  });
+
+  guest.playerOnly = true;
+  service.renderAdminWorkspace();
+  expect(contextLog.at(-1)).toMatchObject({
+    users: [users[0], users[1]],
+    selectedUser: users[0],
+    adminUserEditorOpen: false,
+  });
+});
+
 test("Admin runtime service preserves club and team creation behavior", () => {
   const { calls, mutable, service } = createHarness();
 

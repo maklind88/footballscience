@@ -1,5 +1,9 @@
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { formatPlatformUserName } from "../platform/display-helpers.mjs";
 import { createPlayerAccountRequestsInbox } from "../staff/player-account-requests-inbox.mjs";
 import { renderPlayerAppManagement } from "../staff/player-app-management-renderer.mjs";
+
+const staffNameOrder = new Intl.Collator(undefined, { sensitivity: "base" });
 
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
@@ -26,6 +30,46 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   let profileWorkspaceFlashMessage = "";
   let profileWorkspaceFlashTimer = null;
   const playerRequestsInbox = createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, win });
+  let accountView = "staff";
+  let reviewerScope = "";
+  let accountViewControls = null;
+
+  function syncTeamAccountView(ui) {
+    const { staffWorkspace, teamAccountViews, teamPlayerAppWorkspace } = ui;
+    if (!teamAccountViews || !teamPlayerAppWorkspace) return;
+    const scope = playerRequestsInbox.getReviewerKey();
+    if (scope !== reviewerScope) {
+      reviewerScope = scope;
+      accountView = "staff";
+    }
+    const canSwitch = Boolean(scope) && getActiveWorkspaceId() === "staff";
+    const showPlayerApp = canSwitch && accountView === "player";
+    teamAccountViews.hidden = !canSwitch;
+    staffWorkspace.hidden = showPlayerApp;
+    teamPlayerAppWorkspace.hidden = !showPlayerApp;
+    for (const button of teamAccountViews.querySelectorAll("[data-team-account-view]")) {
+      const pressed = (button.dataset.teamAccountView === "player") === showPlayerApp;
+      button.setAttribute("aria-pressed", String(pressed));
+    }
+
+    if (showPlayerApp) {
+      if (!teamPlayerAppWorkspace.firstElementChild) {
+        teamPlayerAppWorkspace.innerHTML = renderPlayerAppManagement();
+      }
+      playerRequestsInbox.mount(teamPlayerAppWorkspace.firstElementChild);
+    } else {
+      playerRequestsInbox.clear();
+    }
+
+    if (accountViewControls === teamAccountViews) return;
+    accountViewControls = teamAccountViews;
+    teamAccountViews.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-team-account-view]");
+      if (!button || !playerRequestsInbox.getReviewerKey()) return;
+      accountView = button.dataset.teamAccountView === "player" ? "player" : "staff";
+      syncTeamAccountView(ui);
+    });
+  }
 
   function getProfileWorkspaceMessage(message = "") {
     const nextMessage = String(message || "");
@@ -73,10 +117,12 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const users = getUsers();
     const structure = syncStructure(users);
     const scopedUsers = getScopedUsers(users, user, structure);
+    const staffUsers = scopedUsers.filter(isStaffPlatformAccount).sort((a, b) =>
+      staffNameOrder.compare(formatPlatformUserName(a), formatPlatformUserName(b)));
     const selectedUser =
-      scopedUsers.find((staffUser) => staffUser.id === getSelectedStaffUserId()) ??
-      scopedUsers.find((staffUser) => staffUser.id === user?.id) ??
-      scopedUsers[0] ??
+      staffUsers.find((staffUser) => staffUser.id === getSelectedStaffUserId()) ??
+      staffUsers.find((staffUser) => staffUser.id === user?.id) ??
+      staffUsers[0] ??
       null;
     setSelectedStaffUserId(selectedUser?.id ?? null);
     const assignableRoles = getAssignableRolesForUser(user);
@@ -89,22 +135,21 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const teamOptions = renderAdminTeamOptions(user, structure, createUserDraft.teamId || getTeamId(user, structure));
     ui.staffWorkspace.innerHTML = staffWorkspaceRenderer.renderWorkspace({
       currentUser: user,
-      users: scopedUsers,
+      users: staffUsers,
       structure,
       selectedUser,
       selectedUserId: selectedUser?.id ?? null,
       isAdmin: isAdmin(),
+      canManageSelectedUser: Boolean(selectedUser && deps.canAdminManageUser?.(user, selectedUser, structure)),
       createUserEditorOpen: Boolean(deps.getStaffCreateUserEditorOpen?.()),
       createUserDraft,
       roleOptions,
       teamOptions,
-      message,
+      message: message || (scopedUsers.some(({ staffIdentityUnknown }) => staffIdentityUnknown === true)
+        ? "Some accounts are temporarily hidden while their account type is being verified."
+        : ""),
     });
-    const playerAppWorkspace = ui.teamPlayerAppWorkspace;
-    if (playerAppWorkspace && !playerAppWorkspace.firstElementChild) {
-      playerAppWorkspace.innerHTML = renderPlayerAppManagement();
-    }
-    playerRequestsInbox.mount(playerAppWorkspace?.firstElementChild);
+    syncTeamAccountView(ui);
   }
 
   return {

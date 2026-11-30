@@ -3,6 +3,8 @@ const {
   readConfig,
   getCurrentActor,
   listAllAuthUsers,
+  classifyStaffDirectoryUsers,
+  getStaffDirectoryRestriction,
   getAuthUserById,
   createAuthUser,
   updateAuthUser,
@@ -237,16 +239,10 @@ module.exports = async (req, res) => {
       if (actor.playerOnly) {
         return sendJson(res, 403, { ok: false, reason: "Staff access required." });
       }
-      const users = await listAllAuthUsers();
-      if (actor.role !== "admin") {
-        return sendJson(res, 200, {
-          ok: true,
-          users: users.filter((user) => canViewUser(actor, user)),
-          roles: DEFAULT_ROLES,
-        });
-      }
-
-      return sendJson(res, 200, { ok: true, users, roles: DEFAULT_ROLES });
+      const users = (await listAllAuthUsers()).filter((user) => canViewUser(actor, user));
+      const directory = canManageUsers(actor) ? await classifyStaffDirectoryUsers(users) : users;
+      res.setHeader("Cache-Control", "private, no-store");
+      return sendJson(res, 200, { ok: true, users: directory, roles: DEFAULT_ROLES });
     }
 
     if (method !== "POST" && method !== "PUT" && method !== "PATCH" && method !== "DELETE") {
@@ -282,7 +278,7 @@ module.exports = async (req, res) => {
         },
       });
 
-      return sendJson(res, 201, { ok: true, user: result.user, generatedPassword: result.generatedPassword || null });
+      return sendJson(res, 201, { ok: true, user: { ...result.user, playerOnly: false }, generatedPassword: result.generatedPassword || null });
     }
 
     const body = await parseJsonBody(req);
@@ -300,6 +296,8 @@ module.exports = async (req, res) => {
       if (!canRemoveTarget(actor, target)) {
         return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
       }
+      const restriction = await getStaffDirectoryRestriction(target);
+      if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
       const result = await removeAuthUser(targetId);
       if (!result.ok) {
         return sendJson(res, 400, { ok: false, reason: result.reason || "User could not be removed." });
@@ -323,6 +321,10 @@ module.exports = async (req, res) => {
     }
     if (!canUpdateTarget(actor, target)) {
       return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
+    }
+    if (targetId !== actor.id) {
+      const restriction = await getStaffDirectoryRestriction(target);
+      if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
     }
 
     const nextPayload = actor.playerOnly && targetId === actor.id
@@ -368,9 +370,10 @@ module.exports = async (req, res) => {
       });
     }
 
+    const [updatedUser] = await classifyStaffDirectoryUsers([result.user]);
     return sendJson(res, 200, {
       ok: true,
-      user: result.user,
+      user: updatedUser,
       generatedPassword: result.generatedPassword || null,
     });
   } catch (error) {

@@ -995,8 +995,15 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   };
   const directThreadId = `dm:${qaChatCurrentUserId}:${colleague.id}`;
   const time = Date.now();
+  const colleagues = [colleague, ...Array.from({ length: 19 }, (_, index) => ({
+    id: `qa-colleague-${index + 3}`,
+    firstName: "QA",
+    lastName: `Member ${index + 3}`,
+    role: "coach",
+    status: "active",
+  }))];
   const messages = [
-    { id: "qa-control-first", threadId: "team", text: "Recovery plan is ready", readBy: [qaChatCurrentUserId] },
+    { id: "qa-control-first", threadId: "team", text: "Recovery plan is ready https://example.com/recovery", readBy: [qaChatCurrentUserId] },
     { id: "qa-control-second", threadId: "team", text: "Recovery group meets at noon", readBy: [qaChatCurrentUserId] },
     { id: "qa-control-direct", threadId: directThreadId, text: "A new private note", readBy: [], mentionedUserIds: [qaChatCurrentUserId] },
   ].map((message, index) => ({
@@ -1010,28 +1017,40 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     team: { settings: { pinned: true } },
     [directThreadId]: { participants: [{ userId: qaChatCurrentUserId }, { userId: colleague.id, ...colleague }] },
   };
+  const savedTask = {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    threadId: "team",
+    messageId: "qa-control-first",
+    title: "Review the recovery plan",
+    status: "open",
+  };
 
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
     if (route.request().method() === "POST") {
-      const { action, threadId, settings } = route.request().postDataJSON();
+      const { action, threadId, settings, actionItemId, status } = route.request().postDataJSON();
       if (action === "setThreadSettings" && threadId === "team") {
         Object.assign(threadOptions.team.settings, settings);
       }
       if (action === "markThreadRead" && threadId === directThreadId) {
         messages.find((message) => message.threadId === directThreadId).readBy = [qaChatCurrentUserId];
       }
+      if (action === "updateActionItem" && actionItemId === savedTask.id) {
+        savedTask.status = status;
+      }
     }
-    await fulfillQaChatPayload(route, messages, { threadIds: ["team", directThreadId], threadOptions });
+    const payload = createQaChatPayload(messages, { threadIds: ["team", directThreadId], threadOptions });
+    payload.threads[0].actionItems = [savedTask];
+    await route.fulfill({ json: payload });
   });
 
   await bootApp(page);
-  await page.evaluate((user) => {
+  await page.evaluate((users) => {
     const current = window.platformAuthStore.getCurrentUser();
     const viewer = { ...current, firstName: "QA", lastName: "Viewer", profileImageUrl: "", avatarUrl: "" };
-    window.platformAuthStore.writeUsers([viewer, { ...user, team: current.team }]);
+    window.platformAuthStore.writeUsers([viewer, ...users.map((user) => ({ ...user, team: current.team }))]);
     window.platformAuthStore.setCurrentUser(current.id);
-  }, colleague);
+  }, colleagues);
 
   const launcher = page.locator(".dashboard-chat-launcher");
   await launcher.click();
@@ -1064,17 +1083,21 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await filter("all").click();
   await expect(directThread).toBeVisible();
 
-  const detailsToggle = panel.locator("[data-dashboard-chat-details-toggle]");
+  await page.setViewportSize({ width: 1165, height: 764 });
+  const detailsToggle = panel.getByRole("button", { name: "Chat info", exact: true });
   const details = panel.locator(".dashboard-chat-details-panel");
+  await expect(detailsToggle).toHaveText("Chat info");
   await detailsToggle.click();
   const detailsHeader = details.locator(":scope > header");
-  await expect(detailsHeader.getByText("Conversation details", { exact: true })).toBeVisible();
+  await expect(detailsHeader.getByText("Chat info", { exact: true })).toBeVisible();
   await expect(detailsHeader).not.toContainText(/North Carolina Courage Chat|online|messages/);
+  await expect(details.getByRole("tab")).toHaveCount(2);
   await expect(details.getByRole("tab", { name: "People" })).toHaveAttribute("aria-selected", "true");
+  await expect(details.getByText("21 members", { exact: true })).toBeVisible();
   const people = details.getByRole("tabpanel").locator(".dashboard-chat-details-people");
   const photoRow = people.getByRole("listitem").filter({ hasText: "QA Colleague" });
   const initialsRow = people.getByRole("listitem").filter({ hasText: "QA Viewer" });
-  await expect(people.getByRole("listitem")).toHaveCount(2);
+  await expect(people.getByRole("listitem")).toHaveCount(21);
   await expect(people).not.toContainText(/not read|\bread\b|owner|coach/);
   await expect(photoRow.locator(".dashboard-chat-details-avatar img")).toBeVisible();
   await expect(initialsRow.locator(".dashboard-chat-details-avatar img")).toHaveCount(0);
@@ -1085,6 +1108,18 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   expect(photo.height).toBeCloseTo(photo.width, 1);
   expect(initials.width).toBeCloseTo(photo.width, 1);
   expect(initials.height).toBeCloseTo(photo.height, 1);
+  const detailsContent = details.locator(".dashboard-chat-details-content");
+  const topOfHeader = (await detailsHeader.boundingBox()).y;
+  const scrollArea = await detailsContent.evaluate((element) => ({ actual: element.scrollHeight, visible: element.clientHeight }));
+  expect(scrollArea.actual).toBeGreaterThan(scrollArea.visible);
+  const lastMember = people.getByRole("listitem").last();
+  await lastMember.scrollIntoViewIfNeeded();
+  await expect.poll(() => detailsContent.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const memberBounds = await lastMember.boundingBox();
+  const contentBounds = await detailsContent.boundingBox();
+  expect(memberBounds.y).toBeGreaterThanOrEqual(contentBounds.y);
+  expect(memberBounds.y + memberBounds.height).toBeLessThanOrEqual(contentBounds.y + contentBounds.height);
+  expect((await detailsHeader.boundingBox()).y).toBeCloseTo(topOfHeader, 0);
   for (const width of [950, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     const bounds = await details.boundingBox();
@@ -1107,7 +1142,16 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     }));
     expect(clock.available + 1).toBeGreaterThanOrEqual(clock.required);
   }
-  await details.getByRole("tab", { name: "Shared" }).click();
+  const peopleTab = details.getByRole("tab", { name: "People" });
+  const sharedTab = details.getByRole("tab", { name: "Shared" });
+  await peopleTab.press("ArrowRight");
+  await expect(sharedTab).toBeFocused();
+  await expect(sharedTab).toHaveAttribute("aria-selected", "true");
+  await sharedTab.press("Home");
+  await expect(peopleTab).toBeFocused();
+  await expect(peopleTab).toHaveAttribute("aria-selected", "true");
+  await peopleTab.press("End");
+  await expect(sharedTab).toBeFocused();
   const messageSearch = details.locator("[data-dashboard-chat-message-search]");
   await messageSearch.fill("Recovery");
   await expect(details.locator(".dashboard-chat-search-nav strong")).toHaveText("1 / 2");
@@ -1116,14 +1160,16 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await details.getByRole("button", { name: "Previous search result" }).click();
   await expect(details.locator(".dashboard-chat-search-nav strong")).toHaveText("1 / 2");
   await messageSearch.clear();
-  await details.getByRole("tab", { name: "Settings" }).click();
-  const mute = details.locator('[data-dashboard-chat-thread-setting="toggle-mute"]');
-  await mute.click();
-  await expect(mute).toContainText("Muted");
-  await mute.click();
-  await expect(mute).toContainText("Pause this chat");
-  await details.getByRole("button", { name: "Close conversation details" }).click();
+  await expect(details.locator('a[href="https://example.com/recovery"]')).toBeVisible();
+  await expect(details.getByText("Tasks", { exact: true })).toBeVisible();
+  await expect(details.getByText(savedTask.title, { exact: true })).toBeVisible();
+  await expect(details).not.toContainText(/Conversation assistant|Action plan|Player note/);
+  await details.getByRole("button", { name: "Done", exact: true }).click();
+  await details.getByRole("button", { name: "Reopen", exact: true }).click();
+  await expect(details.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  await sharedTab.press("Escape");
   await expect(details).toHaveCount(0);
+  await expect(detailsToggle).toBeFocused();
 
   const chatMenu = panel.locator('summary[aria-label="Open chat menu"]');
   await chatMenu.click();
@@ -1131,8 +1177,16 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(details.getByRole("tab", { name: "Shared" })).toHaveAttribute("aria-selected", "true");
   await chatMenu.click();
   await panel.locator("[data-dashboard-chat-open-settings]").click();
-  await expect(details.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
-  await details.getByRole("button", { name: "Close conversation details" }).click();
+  await expect(detailsHeader.getByText("Conversation settings", { exact: true })).toBeVisible();
+  await expect(details.getByRole("tab")).toHaveCount(0);
+  const mute = details.locator('[data-dashboard-chat-thread-setting="toggle-mute"]');
+  await mute.click();
+  await expect(mute).toContainText("Muted");
+  await mute.click();
+  await expect(mute).toContainText("Pause this chat");
+  await mute.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(chatMenu).toBeFocused();
 
   const message = panel.locator('[data-dashboard-chat-message-id="qa-control-second"]');
   await message.hover();
@@ -1163,15 +1217,15 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
 
   await directThread.click();
   await detailsToggle.click();
-  await expect(detailsHeader.getByText("Conversation details", { exact: true })).toBeVisible();
+  await expect(detailsHeader.getByText("Chat info", { exact: true })).toBeVisible();
   await expect(detailsHeader).not.toContainText("QA Colleague");
-  await expect(details.getByRole("tab")).toHaveCount(2);
-  await expect(details.getByRole("tab", { name: "People" })).toHaveCount(0);
-  await expect(details.getByRole("tab", { name: "Shared" })).toHaveAttribute("aria-selected", "true");
-  await expect(details.getByRole("tabpanel")).toContainText("No shared items yet.");
+  await expect(details.getByRole("tab")).toHaveCount(0);
+  await expect(details.getByRole("searchbox", { name: "Search messages" })).toBeVisible();
+  await expect(details.getByText("No shared items yet.")).toBeVisible();
   await expectQaDesktopChatComposerGeometry(composerForm);
-  await details.getByRole("tab", { name: "Settings" }).click();
-  await expect(details.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+  await chatMenu.click();
+  await panel.locator("[data-dashboard-chat-open-settings]").click();
+  await expect(detailsHeader.getByText("Conversation settings", { exact: true })).toBeVisible();
   await expect(details.getByRole("button", { name: "Edit people" })).toHaveCount(0);
   await details.getByRole("button", { name: "Close conversation details" }).click();
 
@@ -2618,14 +2672,17 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await expect(details).toBeVisible();
   const people = details.getByRole("tabpanel");
   await expect(people.getByRole("listitem").filter({ hasText: "Ceri Bowley" })).toBeVisible();
-  await expect(people.getByRole("button", { name: /Edit people|^Remove/ })).toHaveCount(0);
-  await details.getByRole("tab", { name: "Settings" }).click();
-  await details.getByRole("button", { name: /^Edit people/ }).click();
+  await expect(people.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await people.getByRole("button", { name: "Edit people", exact: true }).click();
   const memberForm = page.locator("[data-dashboard-chat-participants-form]");
   await expect(memberForm).toBeVisible();
   await expect(memberForm).toContainText("Ceri Bowley");
   await memberForm.getByRole("button", { name: "Cancel" }).click();
   await expect(memberForm).toHaveCount(0);
+  const chatMenu = page.locator('summary[aria-label="Open chat menu"]');
+  await chatMenu.click();
+  await page.locator("[data-dashboard-chat-open-settings]").click();
+  await expect(details.locator(":scope > header")).toContainText("Conversation settings");
   await page.locator('[data-dashboard-chat-thread-setting="rename"]').click();
   const settingsDialog = page.locator(".dashboard-chat-settings-dialog");
   await expect(settingsDialog).toBeVisible();
@@ -2642,9 +2699,9 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await expect(settingsDialog).toHaveCount(0);
   await expect(page.locator('[data-dashboard-chat-thread-setting="avatar"] small')).toContainText(avatarInitials);
 
-  const moreActions = details.locator("[data-dashboard-chat-details-actions]");
-  await moreActions.getByText("More actions", { exact: true }).click();
-  await moreActions.locator("[data-dashboard-chat-archive-thread]").click();
+  await expect(details.getByRole("button", { name: "Delete group", exact: true })).toHaveCount(0);
+  await chatMenu.click();
+  await page.locator("[data-dashboard-chat-more-archive-thread]").click();
   await expect(page.locator(".dashboard-chat-confirm-card")).toBeVisible();
   await page.locator("[data-dashboard-chat-confirm-apply]").click();
   await expect(page.locator(".dashboard-chat-confirm-card")).toHaveCount(0);

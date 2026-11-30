@@ -3633,6 +3633,16 @@ function closeChatMenus(x = null) {
       }
     });
 }
+function focusDashboardChatDetailsControl(selector) {
+  ui.dashboardChatWidgetRoot?.querySelector(selector)?.focus({ preventScroll: true });
+}
+function closeDashboardChatDetails() {
+  const trigger = dashboardChatDetailsTab === "settings" ? ".dashboard-chat-more-menu > summary" : "[data-dashboard-chat-details-toggle]";
+  dashboardChatDetailsOpen = false;
+  dashboardChatDetailsTab = "people";
+  renderDashboardChatWidget();
+  focusDashboardChatDetailsControl(trigger);
+}
 let dashboardChatPushActionInFlight = false;
 let dashboardChatPushActionObserver = null;
 function findDashboardChatActionTarget(event, selector) {
@@ -4071,17 +4081,23 @@ return;
 }
 const detailsToggleButton = event.target.closest("[data-dashboard-chat-details-toggle]");
 if (detailsToggleButton) {
-dashboardChatDetailsOpen = !dashboardChatDetailsOpen;
+if (dashboardChatDetailsOpen && dashboardChatDetailsTab !== "settings") {
+closeDashboardChatDetails();
+return;
+}
+dashboardChatDetailsOpen = true;
 dashboardChatDetailsTab = "people";
 renderDashboardChatWidget();
+focusDashboardChatDetailsControl("[data-dashboard-chat-details-toggle]");
 return;
 }
 const detailsTabButton = event.target.closest("[data-dashboard-chat-details-tab]");
 if (detailsTabButton) {
 const requestedTab = String(detailsTabButton.dataset.dashboardChatDetailsTab || "").trim();
-dashboardChatDetailsTab = ["people", "shared", "settings"].includes(requestedTab) ? requestedTab : "people";
+dashboardChatDetailsTab = requestedTab === "shared" ? "shared" : "people";
 dashboardChatDetailsOpen = true;
 renderDashboardChatWidget();
+focusDashboardChatDetailsControl(".dashboard-chat-details-tab[aria-selected='true']");
 return;
 }
 const openSharedButton = event.target.closest("[data-dashboard-chat-open-shared]");
@@ -4090,6 +4106,7 @@ openSharedButton.closest("details")?.removeAttribute("open");
 dashboardChatDetailsTab = "shared";
 dashboardChatDetailsOpen = true;
 renderDashboardChatWidget();
+focusDashboardChatDetailsControl("[data-dashboard-chat-details-close]");
 return;
 }
 const openSettingsButton = event.target.closest("[data-dashboard-chat-open-settings]");
@@ -4098,13 +4115,12 @@ openSettingsButton.closest("details")?.removeAttribute("open");
 dashboardChatDetailsTab = "settings";
 dashboardChatDetailsOpen = true;
 renderDashboardChatWidget();
+focusDashboardChatDetailsControl("[data-dashboard-chat-details-close]");
 return;
 }
 const detailsCloseButton = event.target.closest("[data-dashboard-chat-details-close]");
 if (detailsCloseButton) {
-dashboardChatDetailsOpen = false;
-dashboardChatDetailsTab = "people";
-renderDashboardChatWidget();
+closeDashboardChatDetails();
 return;
 }
 const settingsSaveButton = event.target.closest("[data-dashboard-chat-settings-save]");
@@ -4189,19 +4205,6 @@ ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-settings-input]"
 return;
 }
 dashboardChatApiUiActions.handleThreadSettingAction(threadSettingButton, currentState.selectedThreadId);
-return;
-}
-const archiveThreadButton = event.target.closest("[data-dashboard-chat-archive-thread]");
-if (archiveThreadButton) {
-const threadId = normalizeDashboardChatThreadId(archiveThreadButton.dataset.dashboardChatArchiveThread, dashboardChatTeamThreadId);
-setDashboardChatConfirmAction({
-type: "archiveThread",
-threadId,
-title: "Delete group?",
-message: "History stays protected.",
-confirmLabel: "Delete",
-});
-renderDashboardChatWidget();
 return;
 }
 const threadUserStateButton = event.target.closest("[data-dashboard-chat-thread-user-state]");
@@ -4813,6 +4816,15 @@ syncDashboardChatGroupCreateForm(targetInput.closest("[data-dashboard-chat-group
 });
 ui.dashboardChatWidgetRoot?.addEventListener("keydown", (event) => {
 if (handleDashboardChatMessageMenuKey(event)) return;
+const chatDetailsTab = event.target.closest?.("[data-dashboard-chat-details-tab]");
+if (chatDetailsTab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+event.preventDefault();
+const tabs = Array.from(chatDetailsTab.parentElement.querySelectorAll("[data-dashboard-chat-details-tab]"));
+const direction = event.key === "ArrowLeft" ? -1 : 1;
+const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (tabs.indexOf(chatDetailsTab) + direction + tabs.length) % tabs.length;
+tabs[nextIndex]?.click();
+return;
+}
 const chatInput = event.target.closest?.("[data-dashboard-chat-input]");
 const mentionPicker = chatInput?.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-mention-picker]:not([hidden])");
 if (mentionPicker) {
@@ -4845,6 +4857,10 @@ return;
 }
 if (dashboardChatGroupCreatorOpen) {
 closeDashboardChatGroupCreator();
+return;
+}
+if (dashboardChatDetailsOpen && event.target.closest?.(".dashboard-chat-details-panel, [data-dashboard-chat-details-toggle]")) {
+closeDashboardChatDetails();
 return;
 }
 closeDashboardChatWidgetPanel();

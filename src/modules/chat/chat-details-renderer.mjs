@@ -1,8 +1,11 @@
-const DETAILS_TABS = Object.freeze(["people", "shared", "settings"]);
-const DIRECT_DETAILS_TABS = Object.freeze(["shared", "settings"]);
+const DETAILS_TABS = Object.freeze(["people", "shared"]);
 
 function isDirectThread(thread, threadId) {
   return thread?.type === "dm" || String(threadId || "").startsWith("dm:");
+}
+
+function canEditPeople(thread, threadId) {
+  return Boolean(thread?.permissions?.canManageParticipants && !thread.isTeamThread && !isDirectThread(thread, threadId));
 }
 
 export function createDashboardChatDetailsRenderer(dependencies = {}) {
@@ -12,12 +15,10 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     renderPresenceAvatar = () => "",
     renderPinnedMessages = () => "",
     renderAttachmentLibrary = () => "",
-    renderThreadIntelligencePanel = () => "",
-    renderThreadActionPlanPanel = () => "",
+    renderSavedTasks = () => "",
     getThreadDetailParticipants = () => [],
     getThreadFiles = () => [],
     getThreadLinks = () => [],
-    canClearThread = () => false,
   } = dependencies;
 
   function renderTabs(tabs, activeTab) {
@@ -27,8 +28,11 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
           <button
             type="button"
             class="dashboard-chat-details-tab${activeTab === tab ? " is-active" : ""}"
+            id="dashboard-chat-details-${tab}"
             role="tab"
             aria-selected="${activeTab === tab}"
+            aria-controls="dashboardChatDetailsContent"
+            tabindex="${activeTab === tab ? 0 : -1}"
             data-dashboard-chat-details-tab="${tab}"
           >${tab[0].toUpperCase()}${tab.slice(1)}</button>
         `).join("")}
@@ -36,12 +40,17 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     `;
   }
 
-  function renderPeople({ activeThread, users }) {
-    const participants = getThreadDetailParticipants(activeThread, users).slice(0, 40);
+  function renderPeople({ activeThread, activeThreadId, users }) {
+    const participants = getThreadDetailParticipants(activeThread, users);
+    const count = participants.length;
 
     return `
-      <div class="dashboard-chat-details-view is-people" role="tabpanel">
-        ${participants.length ? `
+      <div class="dashboard-chat-details-view is-people">
+        <div class="dashboard-chat-details-members-header">
+          <span>${count} ${count === 1 ? "member" : "members"}</span>
+          ${canEditPeople(activeThread, activeThreadId) ? `<button type="button" data-dashboard-chat-participant-action="add" data-dashboard-chat-participant-thread="${escapeHtml(activeThreadId)}">Edit people</button>` : ""}
+        </div>
+        ${count ? `
           <ul class="dashboard-chat-details-people">
             ${participants.map((participant) => `
               <li>
@@ -80,25 +89,15 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
   }
 
   function renderShared(context) {
-    const { activeThread, activeThreadId, activeThreadLabel, currentUser, users, messages, pinnedMessages } = context;
+    const { activeThread, activeThreadId, currentUser, users, messages, pinnedMessages } = context;
     const files = getThreadFiles(messages, activeThreadId);
     const links = getThreadLinks(messages, activeThreadId);
     const actionItems = activeThread?.apiThread?.actionItems || activeThread?.actionItems || [];
-    const hasSharedItems = Boolean(pinnedMessages.length || files.length || links.length);
-    const assistantMarkup = hasSharedItems || actionItems.length ? `
-      ${renderThreadIntelligencePanel({ activeThreadId, activeThreadLabel, messages, pinnedMessages, users, currentUser })}
-      ${renderThreadActionPlanPanel({
-        activeThreadId,
-        messages,
-        pinnedMessages,
-        users,
-        currentUser,
-        actionItems,
-      })}
-    `.trim() : "";
+    const tasksMarkup = renderSavedTasks({ activeThreadId, users, actionItems });
+    const hasSharedItems = Boolean(pinnedMessages.length || files.length || links.length || tasksMarkup);
 
     return `
-      <div class="dashboard-chat-details-view is-shared" role="tabpanel">
+      <div class="dashboard-chat-details-view is-shared">
         ${renderSearch(context)}
         ${pinnedMessages.length ? `
           <div class="dashboard-chat-details-section">
@@ -107,31 +106,19 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
           </div>
         ` : ""}
         ${renderAttachmentLibrary(files, links)}
+        ${tasksMarkup}
         ${hasSharedItems ? "" : '<p class="dashboard-chat-details-empty">No shared items yet.</p>'}
-        ${assistantMarkup ? `
-          <details class="dashboard-chat-assistant-section">
-            <summary>Conversation assistant</summary>
-            <div>${assistantMarkup}</div>
-          </details>
-        ` : ""}
       </div>
     `;
   }
 
-  function renderSettings({ activeThread, activeThreadId, currentUser, notificationState, notificationDiagnosticsMarkup = "" }) {
-    const participants = getThreadDetailParticipants(activeThread, []).slice(0, 40);
+  function renderSettings({ activeThread, activeThreadId, notificationState, notificationDiagnosticsMarkup = "" }) {
     const threadSettings = activeThread?.settings || {};
-    const canManageParticipants = Boolean(activeThread?.permissions?.canManageParticipants && !activeThread?.isTeamThread && !isDirectThread(activeThread, activeThreadId));
-    const canManageGroup = activeThread?.type === "group" && canManageParticipants;
-    const canArchiveForMe = Boolean(activeThread?.permissions?.canArchiveForMe && !activeThread?.isTeamThread);
-    const canDeleteForMe = Boolean(activeThread?.permissions?.canDeleteForMe && !activeThread?.isTeamThread);
-    const canLeaveThread = Boolean(activeThread?.permissions?.canLeave && activeThread?.type === "group");
-    const canBlockThread = Boolean(activeThread?.permissions?.canBlock && activeThread?.type === "dm");
-    const canClearActiveThread = Boolean(canClearThread(currentUser, activeThread));
+    const canManageGroup = activeThread?.type === "group" && canEditPeople(activeThread, activeThreadId);
     const notificationsEnabled = Boolean(notificationState?.enabled);
 
     return `
-      <div class="dashboard-chat-details-view is-settings" role="tabpanel">
+      <div class="dashboard-chat-details-view is-settings">
         <div class="dashboard-chat-details-section">
           <div class="dashboard-chat-settings-grid">
             <button type="button" data-dashboard-chat-thread-setting="toggle-mute" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}" aria-pressed="${Boolean(threadSettings.muted)}" class="${threadSettings.muted ? "is-active" : ""}">
@@ -156,37 +143,19 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
                 <small>${escapeHtml(threadSettings.avatarUrl ? "Photo set" : threadSettings.avatarLabel || "Photo or initials")}</small>
               </button>
             ` : ""}
-            ${canManageParticipants ? `
-              <button type="button" data-dashboard-chat-participant-action="add" data-dashboard-chat-participant-thread="${escapeHtml(activeThreadId)}">
-                <span>Edit people</span>
-                <small>${escapeHtml(`${participants.length || 0} participant${participants.length === 1 ? "" : "s"}`)}</small>
-              </button>
-            ` : ""}
           </div>
         </div>
-        ${(canArchiveForMe || canDeleteForMe || canLeaveThread || canBlockThread || canClearActiveThread || canManageGroup || notificationDiagnosticsMarkup) ? `
-          <details class="dashboard-chat-details-actions" data-dashboard-chat-details-actions>
-            <summary>More actions</summary>
-            <div class="dashboard-chat-settings-grid">
-              ${canArchiveForMe ? `<button type="button" data-dashboard-chat-thread-user-state="archive" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Archive</span><small>Hide from your inbox</small></button>` : ""}
-              ${canDeleteForMe ? `<button type="button" class="is-danger" data-dashboard-chat-thread-user-state="delete" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Delete for me</span><small>Remove your copy</small></button>` : ""}
-              ${canLeaveThread ? `<button type="button" class="is-danger" data-dashboard-chat-leave-thread="${escapeHtml(activeThreadId)}"><span>Leave group</span><small>Remove yourself</small></button>` : ""}
-              ${canBlockThread ? `<button type="button" class="is-danger" data-dashboard-chat-thread-user-state="block" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Block chat</span><small>Remove this direct chat</small></button>` : ""}
-              ${canClearActiveThread ? `<button type="button" class="is-danger" data-dashboard-clear-thread data-dashboard-chat-clear-thread="${escapeHtml(activeThreadId)}"><span>Clear chat</span><small>Delete for everyone</small></button>` : ""}
-              ${canManageGroup ? `<button type="button" class="is-danger" data-dashboard-chat-archive-thread="${escapeHtml(activeThreadId)}"><span>Delete group</span><small>Remove group for everyone</small></button>` : ""}
-            </div>
-            ${notificationDiagnosticsMarkup}
-          </details>
-        ` : ""}
+        ${notificationDiagnosticsMarkup}
       </div>
     `;
   }
 
   function renderThreadDetailsPanel(context = {}) {
     const isDirect = isDirectThread(context.activeThread, context.activeThreadId);
-    const tabs = isDirect ? DIRECT_DETAILS_TABS : DETAILS_TABS;
-    const requestedTab = String(context.detailsTab || "").trim().toLowerCase();
-    const activeTab = tabs.includes(requestedTab) ? requestedTab : tabs[0];
+    const isSettings = context.detailsTab === "settings";
+    const showTabs = !isSettings && !isDirect;
+    const activeTab = isSettings ? "settings" : (isDirect || context.detailsTab === "shared" ? "shared" : "people");
+    const title = isSettings ? "Conversation settings" : "Chat info";
     const content = activeTab === "shared"
       ? renderShared(context)
       : activeTab === "settings"
@@ -194,13 +163,13 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
         : renderPeople(context);
 
     return `
-      <section class="dashboard-chat-details-panel${isDirect ? " is-direct" : ""}" aria-label="Conversation details">
+      <section class="dashboard-chat-details-panel${showTabs ? " has-tabs" : ""}" id="dashboardChatDetailsPanel" aria-label="${title}">
         <header>
-          <strong>Conversation details</strong>
+          <strong>${title}</strong>
           <button type="button" data-dashboard-chat-details-close aria-label="Close conversation details">&times;</button>
         </header>
-        ${renderTabs(tabs, activeTab)}
-        <div class="dashboard-chat-details-content">${content}</div>
+        ${showTabs ? renderTabs(DETAILS_TABS, activeTab) : ""}
+        <div class="dashboard-chat-details-content" id="dashboardChatDetailsContent" data-dashboard-chat-details-view="${activeTab}" ${showTabs ? `role="tabpanel" aria-labelledby="dashboard-chat-details-${activeTab}" tabindex="0"` : ""}>${content}</div>
       </section>
     `;
   }

@@ -1,6 +1,5 @@
-import { createDashboardChatActionPlanRenderer } from "./chat-action-plan-renderer.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
-import { createDashboardChatIntelligenceRenderer } from "./chat-intelligence-renderer.mjs";
+import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "");
@@ -385,25 +384,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     canPinMessage = () => false,
     canClearThread = (currentUser) => canDeleteMessage(null, currentUser),
   } = dependencies;
-  const chatIntelligenceRenderer = createDashboardChatIntelligenceRenderer({
-    teamThreadId,
-    escapeHtml,
-    formatUserName,
-    formatTime,
-    renderPresenceAvatar,
-  });
-  const chatActionPlanRenderer = createDashboardChatActionPlanRenderer({
-    teamThreadId,
-    escapeHtml,
-    formatUserName,
-    formatTime,
-  });
-  const {
-    renderCoachWorkflowPanel,
-    renderConversationIntelligenceRail,
-    renderThreadIntelligencePanel,
-  } = chatIntelligenceRenderer;
-  const { renderThreadActionPlanPanel } = chatActionPlanRenderer;
+  const renderSavedTasks = createDashboardChatSavedTasksRenderer({ escapeHtml, formatUserName, formatTime });
 
   function renderMessagePriority(message, normalizedPriority = "") {
     const priority = normalizedPriority || normalizePriority(message?.priority);
@@ -1313,12 +1294,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     renderPresenceAvatar,
     renderPinnedMessages,
     renderAttachmentLibrary,
-    renderThreadIntelligencePanel,
-    renderThreadActionPlanPanel,
+    renderSavedTasks,
     getThreadDetailParticipants,
     getThreadFiles,
     getThreadLinks,
-    canClearThread,
   });
 
   function resolveReplyDraft(replyDraft, activeThreadId, messages) {
@@ -1399,9 +1378,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const pinnedMessages = getPinnedMessagesForThread(messages, activeThreadId);
     const latestThread = threads.find((thread) => thread.unreadCount) || getLatestThread(threads);
     const activeThreadLabel = activeThread?.label || teamChatTitle;
-    const activeThreadStatus = activeThread ? getThreadStatus(activeThread, users) : "";
+    const activeThreadStatus = isDirectConversation(activeThread) ? getThreadStatus(activeThread, users) : "";
     const activeThreadSubLabel = activeThread
-      ? `${activeThreadStatus} \u00b7 ${activeThread.messageCount} message${activeThread.messageCount === 1 ? "" : "s"}`
+      ? activeThreadStatus
       : "No messages";
     const headerParticipants = [activeThread?.participant].filter(Boolean);
     const launcherThread = activeThread || latestThread;
@@ -1676,7 +1655,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const headerCanBlockThread = Boolean(activeThread?.permissions?.canBlock && activeThread?.type === "dm");
     const notificationDiagnosticsMarkup = detailsOpen && detailsTab === "settings"
       ? `
-          <details class="dashboard-chat-notification-diagnostics">
+          <details class="dashboard-chat-notification-diagnostics" data-dashboard-chat-notification-diagnostics>
             <summary>Notification health</summary>
             <div class="dashboard-chat-settings-grid">
               <button type="button" data-dashboard-chat-widget-refresh-push-status>
@@ -1705,7 +1684,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 ${renderThreadAvatarStack(activeThread, headerParticipants)}
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-desktop-label">
                   <span>${escapeHtml(activeThreadLabel)}</span>
-                  <small>${escapeHtml(activeThreadStatus)}</small>
+                  ${activeThreadStatus ? `<small>${escapeHtml(activeThreadStatus)}</small>` : ""}
                 </span>
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-mobile-label is-inbox">
                   <span>Chats</span>
@@ -1713,13 +1692,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 </span>
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-mobile-label is-conversation">
                   <span>${escapeHtml(activeThreadLabel)}</span>
-                  <small>${escapeHtml(activeThreadSubLabel)}</small>
+                  ${activeThreadSubLabel ? `<small>${escapeHtml(activeThreadSubLabel)}</small>` : ""}
                 </span>
               </div>
               <div class="dashboard-chat-widget-actions">
-                <button type="button" class="dashboard-chat-details-button${detailsOpen ? " is-active" : ""}" data-dashboard-chat-details-toggle aria-expanded="${detailsOpen}" aria-label="Open conversation details">
-                  <span class="dashboard-chat-action-icon" aria-hidden="true">i</span>
-                </button>
+                <button type="button" class="dashboard-chat-details-button${detailsOpen && detailsTab !== "settings" ? " is-active" : ""}" data-dashboard-chat-details-toggle aria-expanded="${detailsOpen && detailsTab !== "settings"}" aria-controls="dashboardChatDetailsPanel">Chat info</button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
@@ -1840,7 +1817,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ${renderConfirmDialog(confirmAction)}
       ${isOpen ? groupCreateOverlayMarkup : ""}
       ${isOpen ? renderThreadSettingsDialog(threadSettingsDialog, threads, users, currentUser) : ""}
-      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, activeThreadLabel, currentUser, users, messages, pinnedMessages, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount: hasThreadMessages.length, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
+      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, currentUser, users, messages, pinnedMessages, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount: hasThreadMessages.length, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
       <div class="dashboard-chat-widget-body">
         <section class="dashboard-chat-thread-list" aria-label="Chat threads">
           <div class="dashboard-chat-inbox-head">

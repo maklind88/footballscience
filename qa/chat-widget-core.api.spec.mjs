@@ -147,16 +147,16 @@ test("chat widget highlights searched messages and keeps search inside the detai
   expect(result.html).toContain("has-evidence");
   expect(result.html).toContain("dashboard-chat-search-hit");
   expect(result.html).toContain("dashboard-chat-attachment-library");
-  expect(result.html).toContain("Evidence ready");
-  expect(result.html).toContain("data-dashboard-chat-intelligence-panel");
-  expect(result.html).toContain("dashboard-chat-assistant-section");
-  expect(result.html).toContain('data-dashboard-chat-evidence-kind="doc"');
+  expect(result.html).toContain("<strong>Files</strong>");
+  expect(result.html).toContain("<strong>Links</strong>");
   expect(result.html).toContain('data-dashboard-chat-promote-target="task"');
   expect(result.html).toContain("readiness-report.pdf");
   expect(result.html).toContain("footballscience.xyz");
   expect(result.html).toContain('placeholder="Message"');
   expect(result.html).toContain('aria-label="Message Team Chat"');
-  expect(result.html).toContain('data-dashboard-chat-details-tab="settings"');
+  expect(result.html).toContain('data-dashboard-chat-details-tab="people"');
+  expect(result.html).toContain('data-dashboard-chat-details-tab="shared"');
+  expect(result.html).not.toContain('data-dashboard-chat-details-tab="settings"');
   expect(result.html).not.toContain("dashboard-chat-realtime-pill");
 });
 
@@ -210,7 +210,7 @@ test("chat widget renders direct message bodies in the active conversation pane"
   expect(result.html).not.toContain("No messages yet");
 });
 
-test("chat details render persisted action items ahead of action signals", () => {
+test("chat details show explicitly saved tasks with their status and metadata", () => {
   const currentUser = { id: "u1", name: "Mak", status: "active" };
   const users = [currentUser, { id: "u2", name: "Analyst", status: "active" }];
   const messages = [
@@ -250,6 +250,13 @@ test("chat details render persisted action items ahead of action signals", () =>
             dueLabel: "tomorrow",
             createdAt: "2026-07-13T10:01:00.000Z",
           },
+          {
+            id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            threadId: "team",
+            messageId: "m-action",
+            title: "Share the match clip",
+            status: "done",
+          },
         ],
       },
     },
@@ -266,11 +273,12 @@ test("chat details render persisted action items ahead of action signals", () =>
     detailsTab: "shared",
   });
 
-  expect(result.html).toContain("1 saved action");
+  expect(result.html).toContain("<strong>Tasks</strong>");
   expect(result.html).toContain("Review opponent buildup");
-  expect(result.html).toContain("Urgent - Analyst - Saved");
-  expect(result.html).toContain('data-dashboard-chat-action-item-status="done"');
-  expect(result.html).toContain('data-dashboard-chat-action-item-id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"');
+  expect(result.html).toContain("Analyst · tomorrow");
+  expect(result.html).toContain('data-dashboard-chat-action-item-status="done" data-dashboard-chat-action-item-id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa">Done');
+  expect(result.html).toContain("Share the match clip");
+  expect(result.html).toContain('data-dashboard-chat-action-item-status="open" data-dashboard-chat-action-item-id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb">Reopen');
   expect(result.html).not.toContain('data-dashboard-chat-action-title="Action: review opponent buildup');
 });
 
@@ -762,7 +770,7 @@ test("chat widget shows server summary latest message when active history is sti
   expect(result.html).not.toContain("data-dashboard-delete-message-for-me");
 });
 
-test("chat widget renders coach workflow and evidence intelligence layers", () => {
+test("chat details show pinned messages and files without inferred actions", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [
     currentUser,
@@ -826,28 +834,17 @@ test("chat widget renders coach workflow and evidence intelligence layers", () =
     detailsTab: "shared",
   });
 
-  expect(result.html).toContain("dashboard-chat-assistant-section");
-  expect(result.html).toContain("data-dashboard-chat-action-plan");
-  expect(result.html).toContain("Action plan");
-  expect(result.html).toContain('data-dashboard-chat-action-plan-summary="owner"');
-  expect(result.html).toContain('data-dashboard-chat-action-plan-summary="due"');
-  expect(result.html).toContain('data-dashboard-chat-action-plan-summary="decision"');
-  expect(result.html).toContain('data-dashboard-chat-action-plan-summary="evidence"');
-  expect(result.html).toContain('data-dashboard-chat-action-message="clip-1"');
-  expect(result.html).toContain("Player Nine");
+  expect(result.html).toContain("<strong>Pinned</strong>");
+  expect(result.html).toContain('data-pinned-count="1"');
+  expect(result.html).toContain("<strong>Files</strong>");
+  expect(result.html).toContain("high-press.mp4");
   expect(result.html).toContain("Friday");
   expect(result.html).toContain("Needs action");
-  expect(result.html).toContain("Decision made");
-  expect(result.html).toContain("Review later");
+  expect(result.html).not.toContain("<strong>Tasks</strong>");
+  expect(result.html).not.toContain("dashboard-chat-assistant-section");
+  expect(result.html).not.toContain("data-dashboard-chat-action-plan");
   expect(result.html).not.toContain("dashboard-chat-message-signals");
-  expect(result.html).toContain("data-dashboard-chat-intelligence-panel");
-  expect(result.html).toContain("Video card");
-  expect(result.html).toContain("Player card");
-  expect(result.html).toContain("Training-session card");
-  expect(result.html).toContain("Match-event card");
-  expect(result.html).toContain("Decision card");
-  expect(result.html).toContain('data-dashboard-chat-evidence-kind="video"');
-  expect(result.html).toContain('data-dashboard-chat-promote-target="player-note"');
+  expect(result.html).not.toContain("data-dashboard-chat-intelligence-panel");
 });
 
 test("chat widget exposes mobile inbox and conversation modes", () => {

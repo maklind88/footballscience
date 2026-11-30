@@ -1060,7 +1060,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const previousMessageSearchSelectionStart = wasMessageSearchFocused ? previousMessageSearchInput.selectionStart : null;
     const previousMessageSearchSelectionEnd = wasMessageSearchFocused ? previousMessageSearchInput.selectionEnd : null;
     const previousInboxSearch = readInputDraft(root.querySelector("[data-dashboard-chat-filter]"));
-    const wasDetailsActionsOpen = root.querySelector("[data-dashboard-chat-details-actions]")?.open;
+    const previousDetails = root.querySelector("[data-dashboard-chat-details-view]");
+    const previousDetailsView = previousDetails?.dataset.dashboardChatDetailsView;
+    const previousDetailsScrollTop = previousDetails?.scrollTop ?? 0;
+    const wereDiagnosticsOpen = root.querySelector("[data-dashboard-chat-notification-diagnostics]")?.open;
     const previousDialogDrafts = readDashboardChatDialogDrafts(root);
 
     if (!patchDashboardChatStableShell(root, renderedWidget.html)) {
@@ -1077,8 +1080,12 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       focusDashboardChatElement(root.querySelector("[data-dashboard-chat-create-menu-trigger]"));
     }
     restoreDashboardChatDialogDrafts(root, previousDialogDrafts);
-    if (wasDetailsActionsOpen && previousActiveChatThreadId === renderedWidget.activeThreadId) {
-      root.querySelector("[data-dashboard-chat-details-actions]")?.setAttribute("open", "");
+    if (previousActiveChatThreadId === renderedWidget.activeThreadId) {
+      const nextDetails = root.querySelector("[data-dashboard-chat-details-view]");
+      if (wereDiagnosticsOpen) root.querySelector("[data-dashboard-chat-notification-diagnostics]")?.setAttribute("open", "");
+      if (nextDetails && nextDetails.dataset.dashboardChatDetailsView === previousDetailsView) {
+        nextDetails.scrollTop = previousDetailsScrollTop;
+      }
     }
     if (shouldClearSubmittedComposerDraft) {
       dashboardChatSubmittedComposerDrafts.delete(previousComposerThreadId);

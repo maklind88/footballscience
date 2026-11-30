@@ -12,7 +12,10 @@ function weekStrip({ days, review, escape }) {
     ${days.map((day) => {
       const selected = day.date === review.day.date;
       const hasMatch = day.activities.some(({ type }) => type === "match");
-      const label = hasMatch ? "Match" : day.activities.length ? "Training" : day.events.length ? day.events[0].title : "No activity";
+      const [firstActivity] = day.activities;
+      const label = day.activities.length > 1 ? `${day.activities.length} activities`
+        : firstActivity ? (hasMatch ? `Match · ${title(firstActivity)}` : title(firstActivity))
+          : day.events[0]?.title || "No activity";
       return `<button type="button" data-pr-action="plan-review-day" data-pr-value="${day.date}"
         data-pr-focus="review-day:${day.date}" aria-pressed="${selected}"${hasMatch ? ' class="pr-review-match-day"' : ""}>
         <span>${dateLabel(day.date, { weekday: "short" })} <strong>${dateLabel(day.date, { day: "numeric" })}</strong></span>
@@ -87,7 +90,40 @@ export function matchExposure(gps, playerId, match) {
   return Number.isFinite(duration) ? `${timeFormat.format(duration)} min` : "—";
 }
 
-function comparisonTable(context, metric, comparison) {
+function renderDayPlan(day, activity, escape) {
+  const blocks = day.plan?.blocks;
+  if (activity.type === "match" || !blocks?.length) return "";
+  return `<details class="pr-review-day-plan">
+    <summary>Day plan <span>· Session Planner · ${blocks.length} blocks</span></summary>
+    <ul>${blocks.map(({ title, minutes }) => `<li><span>${escape(title)}</span>
+      <span>${minutes == null ? "—" : `${timeFormat.format(minutes)} min`}</span></li>`).join("")}</ul>
+  </details>`;
+}
+
+function sessionRpe(view, activityId, players) {
+  if (!view || view.phase !== "ready") return null;
+  const playerIds = new Set(players.map(({ id }) => id));
+  return new Map(view.rpe.filter((row) => row.activityId === activityId && playerIds.has(row.playerId))
+    .map(({ playerId, rating }) => [playerId, rating]));
+}
+
+function renderSessionRpe(view, ratings) {
+  if (!view) return "";
+  const answered = ratings ? [...ratings.values()].filter(Number.isInteger) : [];
+  const average = answered.length ? answered.reduce((sum, rating) => sum + rating, 0) / answered.length : null;
+  const status = view.phase === "loading" ? "Loading responses…"
+    : view.phase === "error" ? "Responses are temporarily unavailable."
+      : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded` : "RPE has not been opened for this activity.";
+  return `<div class="pr-review-rpe" aria-label="Session RPE">
+    <strong>Session RPE</strong>
+    ${average === null ? "" : `<b>${timeFormat.format(average)} / 10 average</b>`}
+    <span role="status">${status}</span>
+    ${view.phase === "loading" ? "" : `<button type="button" class="pr-plan-reference-link" data-pr-action="checkins-refresh"
+      data-pr-focus="review-rpe-refresh">Refresh RPE</button>`}
+  </div>`;
+}
+
+function comparisonTable(context, metric, comparison, ratings) {
   const { review: { match, activity }, escape, matchGps, recommendation, draft, canEdit, readTeamInput } = context;
   const showRecommendation = activity.type !== "match" && recommendation?.size > 0;
   const rows = comparison.rows.map(({ player, plan, actual, comparable, status }) => {
@@ -95,21 +131,26 @@ function comparisonTable(context, metric, comparison) {
     const target = canEdit ? previewTeamTargets(draft, player.id, activity.id, readTeamInput)[metric.key] : plan;
     const changed = !Object.is(target ?? null, plan ?? null);
     const recommendationLabel = showRecommendation ? availabilityLabels[participationStatus(recommendation.get(player.id))] : "";
+    const rpe = ratings?.get(player.id);
+    const rpeCell = Number.isInteger(rpe) ? `${rpe} / 10` : ratings?.has(player.id) ? "Pending" : "—";
     return `<tr><th scope="row"><button class="pr-plan-reference-link" type="button" data-pr-action="plan-player"
       data-pr-value="${escape(player.id)}">${escape(player.name)}</button>${role ? `<small>${escape(role)}</small>` : ""}</th>
-      ${match ? `<td>${matchExposure(matchGps, player.id, match)}</td>` : ""}
-      ${showRecommendation ? `<td>${recommendationLabel}</td>` : ""}
       <td>${formatGpsValue(plan, metric)}${changed ? `<small>Draft ${formatGpsValue(target, metric)}</small>` : ""}</td>
       <td>${formatGpsValue(actual, metric)}</td>
+      ${context.reviewCheckins ? `<td>${rpeCell}</td>` : ""}
       <td>${comparable && Number.isFinite(plan) ? deltaText(actual, plan, metric) : "—"}</td>
       <td class="pr-review-row-note">${status || "Comparable"}</td>
+      ${match ? `<td>${matchExposure(matchGps, player.id, match)}</td>` : ""}
+      ${showRecommendation ? `<td>${recommendationLabel}</td>` : ""}
     </tr>`;
   }).join("");
   return `<div class="pr-review-table-wrap" tabindex="0" role="region" aria-label="Scrollable session comparison">
     <table class="pr-review-table" aria-label="Session player comparison">
-      <thead><tr><th scope="col">Player</th>${match ? '<th scope="col">Match GPS time</th>' : ""}
+      <thead><tr><th scope="col">Player</th><th scope="col">Plan</th><th scope="col">GPS</th>
+        ${context.reviewCheckins ? '<th scope="col">RPE</th>' : ""}
+        <th scope="col">Δ</th><th scope="col">Comparison</th>
+        ${match ? '<th scope="col">Match GPS time</th>' : ""}
         ${showRecommendation ? '<th scope="col">Medical recommendation</th>' : ""}
-        <th scope="col">Plan</th><th scope="col">GPS</th><th scope="col">Δ</th><th scope="col">Comparison</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -117,11 +158,12 @@ function comparisonTable(context, metric, comparison) {
 }
 
 export function renderSessionReview(context, renderEditor) {
-  const { review: { activity, day, match }, reviewMetric, reviewEditing, teamPlayers: players } = context;
+  const { review: { activity, day, match }, reviewMetric, reviewEditing, teamPlayers: players, reviewCheckins } = context;
   const strip = weekStrip(context);
   if (!activity) return `${strip}<p class="pr-review-empty">${dateLabel(day.date)} · No training or match scheduled.</p>`;
   const metric = loadMetrics.find(({ key }) => key === reviewMetric);
   const comparison = createSessionComparison(players, activity.id, metric, context.draft.getTargets, context.gps);
+  const ratings = sessionRpe(reviewCheckins, activity.id, players);
   return `<section class="pr-session-review" aria-label="Session review">
     ${strip}
     ${sessionHeading(context)}
@@ -130,10 +172,12 @@ export function renderSessionReview(context, renderEditor) {
         data-pr-value="${key}" data-pr-focus="review-metric:${key}" aria-pressed="${key === metric.key}">${short}</button>`).join("")}
     </div>
     ${analysis({ ...context, players }, metric, comparison)}
+    ${renderDayPlan(day, activity, context.escape)}
+    ${renderSessionRpe(reviewCheckins, ratings)}
     ${match ? '<p class="pr-review-minute-note">Match GPS time is the recorded device session. Official playing minutes are unavailable.</p>' : ""}
     ${reviewEditing
       ? renderEditor({ ...context, showGps: true, reviewMode: true })
-      : players.length ? comparisonTable(context, metric, comparison) : '<p class="pr-review-empty">No Squad players for this week.</p>'}
+      : players.length ? comparisonTable(context, metric, comparison, ratings) : '<p class="pr-review-empty">No Squad players for this week.</p>'}
   </section>`;
 }
 

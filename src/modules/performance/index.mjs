@@ -38,7 +38,7 @@ export function createPerformanceSurface(context) {
     if (scope !== activeScope) {
       scope = activeScope;
       const profileId = context.initialLoadPlanPlayer?.();
-      view = loadPlan && (context.openLoadPlan || profileId) ? "load-plan" : "overview";
+      view = loadPlan ? "load-plan" : "overview";
       if (gpsHistory && context.openGpsHistory) view = "gps-history";
       if (canOpenCheckins() && context.openCheckins) view = "checkins";
       checkinPlayer = view === "checkins" ? profileId || "" : "";
@@ -56,7 +56,7 @@ export function createPerformanceSurface(context) {
     }
     if (view === "checkins" && !canOpenCheckins()) {
       checkins?.reset();
-      view = "overview";
+      view = loadPlan ? "load-plan" : "overview";
     }
     const sources = adapter.read(date, { includeDrills: view === "drills" });
     const overview = createPerformanceOverview({ date, ...sources });
@@ -64,11 +64,18 @@ export function createPerformanceSurface(context) {
     const team = getTeam();
     const planning = view === "load-plan" ? loadPlan?.getView(overview, sources) : null;
     const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0]) : null;
+    const reviewingSession = planning?.phase === "ready" && planning.mode === "team" &&
+      planning.teamView === "review" && planning.review.activity;
     let checkinView = null;
-    if (view === "checkins") {
+    let reviewCheckins = null;
+    if (view === "checkins" || (reviewingSession && canOpenCheckins())) {
       const squadIds = sources.players.map(({ id }) => id);
-      if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
-      checkinView = checkins.getView(weekDates(date)[0], date, checkinPlayer, squadIds);
+      if (view === "checkins") {
+        if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
+        checkinView = checkins.getView(weekDates(date)[0], date, checkinPlayer, squadIds);
+      } else {
+        reviewCheckins = checkins.getView(planning.week, planning.review.day.date, "", squadIds);
+      }
     }
     const focus = focusKey || root.ownerDocument.activeElement?.dataset?.prFocus;
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
@@ -77,7 +84,7 @@ export function createPerformanceSurface(context) {
       overview, sources, summary, date, today: getToday(), view, metric, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
-      planning, history, checkinView, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
+      planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     if (matrixScroll) root.querySelector(".pr-week-grid-wrap")?.scrollTo(matrixScroll);
     if (focus) {
@@ -120,7 +127,7 @@ export function createPerformanceSurface(context) {
         render();
         return;
       case "checkins-refresh":
-        if (view !== "checkins") return;
+        if (!canOpenCheckins() || !["checkins", "load-plan"].includes(view)) return;
         checkins.reset({ keepActivity: true });
         break;
       case "gps-history-retry":
@@ -208,7 +215,7 @@ export function createPerformanceSurface(context) {
         return;
     }
     focusKey = control.dataset.prFocus;
-    if (view !== "checkins") checkins?.reset();
+    if (view !== "checkins" && view !== "load-plan") checkins?.reset();
     if (["availability", "player", "plan-mode"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";
     }

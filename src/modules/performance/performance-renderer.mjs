@@ -5,8 +5,8 @@ import { renderGpsHistory } from "./performance-gps-history.mjs";
 import { renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
 
 export const performanceViews = Object.freeze({
-  overview: "Overview",
   "load-plan": "Team week",
+  overview: "Overview",
   microcycle: "Microcycle",
   season: "Season Monitoring",
   players: "Players",
@@ -251,7 +251,7 @@ export function renderPerformanceRoom(ctx) {
       <div class="pr-overview-squad">${availabilitySummary(ctx)}${individualFollowUp(ctx)}</div>`,
     microcycle: () => `${ctx.loadPlanningEnabled ? action(escape, "view", "load-plan", "Open load planning ›", ' class="pr-link"') : ""}
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
-    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled }),
+    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins }),
     session: () => sessionDetails(ctx),
     season: () => seasonMonitoring(ctx),
     players: () => players(ctx),
@@ -270,8 +270,8 @@ export function renderPerformanceRoom(ctx) {
     `${key === activeNav ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
   return `<div class="pr-room" data-pr-screen="${view}">
     <header class="pr-header">
-      <div class="pr-heading"><div class="pr-team">${teamLogo ? `<img src="${escape(teamLogo)}" alt="" width="26" height="26">` : ""}<span>${escape(teamName)}</span><span class="pr-team-year">${date.slice(0, 4)}</span></div>
-        <h1>Head of Performance</h1></div>
+      <div class="pr-heading"><h1>Performance Room</h1>
+        <div class="pr-team">${teamLogo ? `<img src="${escape(teamLogo)}" alt="" width="22" height="22">` : ""}<span>${escape(teamName)}</span></div></div>
       ${match && !ctx.isSample ? action(escape, "source", "schedule", `<span>Next match</span><strong>${escape(match.title || "Match")}</strong>
         <small>${dateLabel(match.date)}${match.time ? ` · ${escape(match.time)}` : ""}</small>`,
         ` class="pr-next-match" data-pr-date="${match.date}"`) : ""}

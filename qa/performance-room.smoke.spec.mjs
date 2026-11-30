@@ -50,7 +50,7 @@ async function boot(page, { fromSquad = false, backend } = {}) {
   await page.goto(`/?workspace=${fromSquad ? "player-profiles" : "performance-room"}`, { waitUntil: "domcontentloaded" });
   if (fromSquad) return page.locator("#playerProfilesWorkspace");
   const room = page.locator("#performanceWorkspace");
-  await expect(room.getByRole("heading", { name: "Head of Performance" })).toBeVisible();
+  await expect(room.getByRole("heading", { name: "Performance Room" })).toBeVisible();
   return room;
 }
 
@@ -121,6 +121,8 @@ test("Performance Room joins a two-match week and links back to the source works
   page.on("pageerror", (error) => errors.push(error.message));
   const room = await boot(page);
   const navigation = room.getByRole("navigation", { name: "Performance Room" });
+  await expect(navigation.getByRole("button", { name: "Open Team week" })).toHaveAttribute("aria-current", "page");
+  await navigation.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(room.getByRole("button", { name: /Next match Second match/ })).toBeVisible();
   await expect(room.getByRole("button", { name: /Mon.*First match/ })).toBeVisible();
   await expect(room.getByRole("button", { name: /Sat.*Second match/ })).toBeVisible();
@@ -473,6 +475,20 @@ test("Session review leads from match to training and saves only intentional pla
     kind: "plan", subjectKey: `player:qa-player-${playerId}`, activityId: "qa-training", revision: 1, targets,
   });
   const backend = {
+    checkins(request, params, entries) {
+      return {
+        canManageAccounts: true,
+        linkedPlayerIds: ["qa-player-a", "qa-player-b"],
+        players: entries[squadKey].players,
+        activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
+        wellness: [],
+        rpe: [
+          { playerId: "qa-player-a", activityId: "qa-training", date: day, rating: 7 },
+          { playerId: "qa-player-b", activityId: "qa-training", date: day, rating: null },
+          { playerId: "qa-player-a", activityId: "qa-first", date: "2026-11-23", rating: 9 },
+        ],
+      };
+    },
     records: [saved("a", { distance: 6000, hsr: 400 }), saved("c", { distance: 9000, sprint: 0 })],
     extraEvents: [{ id: "qa-after", date: "2026-11-30", title: "Monday recovery", type: "recovery", time: "09:00" }],
     writes: [],
@@ -486,8 +502,7 @@ test("Session review leads from match to training and saves only intentional pla
     ] },
   };
   const room = await boot(page, { backend });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await expect(room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" })).toHaveAttribute("aria-current", "page");
   const review = room.getByRole("region", { name: "Session review", exact: true });
   const compare = review.getByRole("table", { name: "Session player comparison" });
   const summary = review.locator(".pr-review-summary");
@@ -496,6 +511,13 @@ test("Session review leads from match to training and saves only intentional pla
   await expect(summary).toContainText("5.7 km");
   await expect(summary).toContainText("−0.3 km");
   await expect(summary).toContainText("7.5 km");
+  await review.getByText(/Day plan · Session Planner/).click();
+  await expect(review.getByText("Build-up games", { exact: true })).toBeVisible();
+  await expect(review.getByText("1 of 2 assigned players responded")).toBeVisible();
+  const columns = await compare.getByRole("columnheader").allTextContents();
+  expect(columns.slice(0, 4)).toEqual(["Player", "Plan", "GPS", "RPE"]);
+  await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("7 / 10");
+  await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("Pending");
   await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("0 km");
   await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("No target");
   await expect(compare.getByRole("row", { name: /Casey Example/ })).toContainText("No linked GPS");
@@ -504,6 +526,8 @@ test("Session review leads from match to training and saves only intentional pla
 
   await review.getByRole("button", { name: "First match", exact: true }).click();
   await expect(review.getByRole("heading", { name: "First match" })).toBeVisible();
+  await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("9 / 10");
+  await expect(review.getByText("1 of 1 assigned players responded")).toBeVisible();
   await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("94.2 min");
   await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("32 min");
   await expect(review.getByText(/Official playing minutes are unavailable/)).toBeVisible();
@@ -659,9 +683,11 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
     },
   };
   const room = await boot(page, { backend });
-  expect(requests).toEqual([]);
+  await expect(room.getByText("RPE has not been opened for this activity.")).toBeVisible();
+  expect(requests).toEqual([null]);
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
+  expect(requests).toEqual([null]);
   await expect(room.getByRole("link", { name: /Player Profile/ })).toHaveAttribute("href", "https://player.footballscience.xyz/");
   await expect(room.getByRole("cell", { name: "Account not linked" })).toHaveCount(2);
   await room.getByRole("checkbox", { name: "Open RPE for Alex Example" }).check();
@@ -764,6 +790,7 @@ test("academy players stay outside the active squad, team week and Wellness/RPE 
     },
   };
   const room = await boot(page, { backend });
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Overview" }).click();
   await expect(room.getByRole("button", { name: "Unavailable 0", exact: true })).toBeVisible();
   await expect(room.getByText("Academy Example", { exact: true })).toHaveCount(0);
   await expect(room.getByRole("button", { name: /Blair Example.*Modified/ })).toBeVisible();

@@ -11,15 +11,18 @@ const unavailable = { ok: false, reason: "Could not send your setup link. Try ag
 const liveSupabaseUrl = "https://bustidorxevacosqhkcz.supabase.co";
 const liveSetupUrl = "https://player.footballscience.xyz/?setup=1";
 
-async function createPendingUser(config, fields, id, fetchAuth) {
+async function createPendingUser(config, fields, id, fetchAuth, { invitation = false, password } = {}) {
   const response = await fetchAuth(`${config.url}/auth/v1/admin/users`, {
     method: "POST",
     headers: buildSupabaseKeyHeaders(config.serviceRoleKey, { contentType: "application/json" }),
     body: JSON.stringify({
       email: fields.p_email,
-      password: `Aa1!${randomBytes(32).toString("base64url")}`,
+      password: password ?? `Aa1!${randomBytes(32).toString("base64url")}`,
       email_confirm: false,
-      app_metadata: { role: "player-portal", status: "active", player_request_id: id },
+      app_metadata: {
+        role: "player-portal", status: "active", player_request_id: id,
+        ...(invitation && { player_invitation: true }),
+      },
       user_metadata: {
         username: `player-${id}`,
         firstName: fields.p_first_name, lastName: fields.p_last_name, title: "Player",
@@ -34,7 +37,8 @@ async function createPendingUser(config, fields, id, fetchAuth) {
   }
   const user = data?.user || data;
   if (!isUuid(user?.id) || user.email?.toLowerCase() !== fields.p_email ||
-      user.app_metadata?.role !== "player-portal" || user.app_metadata?.player_request_id !== id) {
+      user.app_metadata?.role !== "player-portal" || user.app_metadata?.player_request_id !== id ||
+      (invitation && user.app_metadata?.player_invitation !== true)) {
     throw new Error("Unexpected player identity.");
   }
   return true;
@@ -80,3 +84,5 @@ function createPlayerRegistrationHandler({ config, rpc = callPlayerRequestRpc, f
 
 module.exports = createPlayerRegistrationHandler();
 module.exports.createPlayerRegistrationHandler = createPlayerRegistrationHandler;
+module.exports.createPendingUser = createPendingUser;
+module.exports.sendSetupEmail = sendSetupEmail;

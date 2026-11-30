@@ -234,6 +234,7 @@ function normalizePlatformUser(user) {
     ...(isPlayerPortal && {
       playerOnly: true,
       playerRegistration: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(appMetadata.player_request_id || ""),
+      ...(appMetadata.player_invitation === true && { playerInvitation: true }),
     }),
     title: normalizeProfileValue(metadata?.title || "Coach", MAX_METADATA_FIELD_LENGTH),
     department: normalizeProfileValue(metadata?.department || "Football", MAX_METADATA_FIELD_LENGTH),

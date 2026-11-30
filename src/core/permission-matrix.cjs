@@ -408,7 +408,7 @@ const apiRouteSecurity = Object.freeze({
   }),
   "/api/player-account-requests": Object.freeze({
     moduleId: "admin-users",
-    actions: Object.freeze({ GET: "admin", PATCH: "admin" }),
+    actions: Object.freeze({ GET: "admin", POST: "admin", PATCH: "admin" }),
     rateLimits: Object.freeze({ admin: 30 }),
     enforcePermission: true,
   }),

@@ -1,3 +1,5 @@
+import { mountPlayerInvitations } from "./player-invitations.mjs";
+
 const reviewerRoles = new Set(["admin", "club-admin"]);
 const reviewEndpoint = "/api/player-account-requests";
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -123,22 +125,22 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       if (active?.controller === controller && reviewerKey(detail?.user) !== key) clear();
     }, { signal: controller.signal });
 
-    async function request(method, decision) {
+    async function request(method, decision, endpoint = reviewEndpoint) {
       const token = await win.platformAuthStore?.getAccessToken?.();
       if (!isCurrent()) return null;
       if (!token) {
         clear();
         return null;
       }
-      const response = await win.fetch(reviewEndpoint, {
+      const response = await win.fetch(endpoint, {
         method,
         cache: "no-store",
         redirect: "error",
         headers: {
           Authorization: `Bearer ${token}`,
-          ...(method === "PATCH" ? { "Content-Type": "application/json" } : {}),
+          ...(decision ? { "Content-Type": "application/json" } : {}),
         },
-        body: method === "PATCH" ? JSON.stringify(decision) : undefined,
+        body: decision ? JSON.stringify(decision) : undefined,
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
       });
       if (!isCurrent()) return null;
@@ -201,6 +203,9 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     }
 
     refresh.addEventListener("click", () => void load(), { signal: controller.signal });
+    mountPlayerInvitations(section.parentElement.querySelector("[data-player-invitations]"), {
+      request, win, signal: controller.signal,
+    });
     void load();
   }
 

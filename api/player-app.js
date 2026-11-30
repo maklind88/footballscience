@@ -1,11 +1,15 @@
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { sendJson } = require("./_lib/supabase-admin.js");
+const { createInvitationRegistrationHandler, createInvitationActivationHandler } =
+  require("../apps/player/server/invitation.cjs");
 
 const route = "/api/player-app";
 const operations = new Map([
   ["session", { methods: ["POST"], handler: require("../apps/player/server/session.cjs") }],
   ["account-request", { methods: ["POST"], handler: require("../apps/player/server/account-request.cjs") }],
   ["account-registration", { methods: ["POST"], handler: require("../apps/player/server/registration.cjs") }],
+  ["account-invite", { methods: ["POST"], handler: createInvitationRegistrationHandler() }],
+  ["account-invite-activation", { methods: ["POST"], handler: createInvitationActivationHandler() }],
   ["account-setup", { methods: ["PATCH"], handler: require("../apps/player/server/account-setup.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],

@@ -4,6 +4,7 @@ import playerApp from "../api/player-app.js";
 import adminRequests from "../api/player-account-requests.js";
 import registration from "../apps/player/server/registration.cjs";
 import setup from "../apps/player/server/account-setup.cjs";
+import invitations from "../apps/player/server/invitation.cjs";
 import auth from "../api/_lib/supabase-admin.js";
 
 const actorId = "5121c05d-5fea-4e77-9882-c0d7bdf69cba";
@@ -16,6 +17,78 @@ const applicant = { firstName: "  Alex ", lastName: " Athlete ", email: "  Alex@
 const admin = { id: actorId, role: "club-admin", status: "active" };
 const requestPath = "/api/player-app?operation=account-request";
 const adminPath = "/api/player-account-requests";
+
+test("club admins can create a code only for a current Squad profile and only its digest reaches storage", async () => {
+  const path = `${adminPath}?view=invitations`;
+  let stored;
+  const handler = adminRequests.createPlayerAccountRequestsHandler({
+    config, readActor: async () => admin,
+    readRoster: async () => [{ id: "player-fixture", name: "Test Player" }],
+    rpc: async (_target, name, fields) => {
+      expect(name).toBe("manage_player_invitations");
+      if (!fields.p_player_id) return [];
+      stored = fields;
+      return { status: "created", id: requestId, expiresAt: "2026-12-07T00:00:00Z" };
+    },
+  });
+  expect((await request(handler, "POST", path, { body: { playerId: "outside-squad" } })).status).toBe(404);
+  expect(stored).toBeUndefined();
+  const { status, body } = await request(handler, "POST", path, { body: { playerId: "player-fixture" } });
+  expect(status).toBe(201);
+  expect(body.code).toMatch(/^[0-9A-F]{5}(?:-[0-9A-F]{5}){3}$/);
+  expect(stored).toMatchObject({ p_actor_id: actorId, p_player_id: "player-fixture" });
+  expect(stored.p_code_hash).toMatch(/^[0-9a-f]{64}$/);
+  expect(JSON.stringify(stored)).not.toContain(body.code);
+});
+
+test("code registration uses an invitation-owned identity and its fixed verification redirect", async () => {
+  const path = "/api/player-app?operation=account-invite";
+  const body = { email: "Player@Example.Invalid", code: "ABCDE-12345-ABCDE-12345", password: "Fixture-password!" };
+  const delivery = [];
+  const handler = invitations.createInvitationRegistrationHandler({
+    config: liveRegistrationConfig,
+    rpc: async (_target, name, fields) => {
+      expect(name).toBe("reserve_player_invitation");
+      expect(fields.p_email).toBe("player@example.invalid");
+      expect(fields.p_code_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(Object.keys(fields)).toHaveLength(2);
+      return { id: requestId, firstName: "Test", lastName: "Player", action: "create" };
+    },
+    fetchAuth: async (url, options) => {
+      const payload = JSON.parse(options.body);
+      delivery.push({ url, payload });
+      if (url.endsWith("/admin/users")) return Response.json({ id: actorId, ...payload });
+      return Response.json({});
+    },
+  });
+  expect((await request(handler, "POST", path, { body: { ...body, playerId: "other" } })).status).toBe(400);
+  expect(delivery).toHaveLength(0);
+  expect((await request(handler, "POST", path, { body })).status).toBe(202);
+  expect(delivery).toHaveLength(2);
+  expect(delivery[0].payload).toMatchObject({ email_confirm: false, password: body.password,
+    app_metadata: { role: "player-portal", player_request_id: requestId, player_invitation: true } });
+  expect(new URL(delivery[1].url).searchParams.get("redirect_to")).toBe("https://player.footballscience.xyz/?setup=1");
+  expect(delivery[1].payload).toEqual({ email: "player@example.invalid" });
+});
+
+test("activation uses the authenticated player identity and current server roster only", async () => {
+  const path = "/api/player-app?operation=account-invite-activation";
+  let actor = admin;
+  const calls = [];
+  const handler = invitations.createInvitationActivationHandler({
+    config, readActor: async () => actor,
+    readRoster: async () => [{ id: "player-fixture" }],
+    rpc: async (_target, name, fields) => { calls.push([name, fields]); return "linked"; },
+  });
+  expect((await request(handler, "POST", path, { body: {} })).status).toBe(403);
+  expect(calls).toHaveLength(0);
+  actor = { ...admin, role: "guest", playerOnly: true, playerRegistration: true };
+  expect((await request(handler, "POST", path, { body: {} })).body).toEqual({ ok: true, linked: false });
+  actor.playerInvitation = true;
+  const response = await request(handler, "POST", path, { body: {} });
+  expect(response.body).toEqual({ ok: true, linked: true });
+  expect(calls).toEqual([["activate_player_invitation", { p_user_id: actorId, p_roster_ids: ["player-fixture"] }]]);
+});
 
 async function request(handler, method, url, { body, type = "application/json", token } = {}) {
   const stream = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);

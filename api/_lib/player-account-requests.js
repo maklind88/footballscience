@@ -1,4 +1,9 @@
+const { createHash } = require("node:crypto");
 const { buildSupabaseKeyHeaders } = require("./supabase-admin.js");
+
+function hashInviteCode(code) {
+  return createHash("sha256").update(code).digest("hex");
+}
 
 async function callPlayerRequestRpc(config, name, fields, fetchImpl = fetch) {
   const response = await fetchImpl(`${config.url}/rest/v1/rpc/${name}`, {
@@ -11,4 +16,4 @@ async function callPlayerRequestRpc(config, name, fields, fetchImpl = fetch) {
   return response.json();
 }
 
-module.exports = { callPlayerRequestRpc };
+module.exports = { callPlayerRequestRpc, hashInviteCode };

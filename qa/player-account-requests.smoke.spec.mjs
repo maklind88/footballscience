@@ -30,6 +30,23 @@ test("My Profile lets a club admin choose an existing player after email verific
   const id = "514da87c-e443-4543-b87d-ce04e616c961";
   let registration = "verify-email";
   let decision;
+  let invitationData = [];
+  await page.route("**/api/player-account-requests?view=invitations", (route) => {
+    const request = route.request();
+    expect(request.headers().authorization).toBe(`Bearer ${token}`);
+    if (request.method() === "POST") {
+      expect(request.postDataJSON()).toEqual({ playerId: "profile-b" });
+      const expiresAt = "2026-12-07T00:00:00Z";
+      invitationData = [{ id, playerId: "profile-b", expiresAt }];
+      return route.fulfill({ status: 201, json: { ok: true, id, expiresAt, code: "ABCDE-12345-ABCDE-12345" } });
+    }
+    if (request.method() === "PATCH") {
+      expect(request.postDataJSON()).toEqual({ revokeId: id });
+      invitationData = [];
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ json: { ok: true, invitations: invitationData, players: [{ id: "profile-b", name: "QA Player" }] } });
+  });
   await page.route("**/api/player-account-requests", (route) => {
     const request = route.request();
     expect(request.headers().authorization).toBe(`Bearer ${token}`);
@@ -47,6 +64,14 @@ test("My Profile lets a club admin choose an existing player after email verific
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?workspace=my-profile", { waitUntil: "domcontentloaded" });
+  const invitationPanel = page.getByRole("region", { name: "Player invitations" });
+  await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: "QA Player" });
+  await invitationPanel.getByRole("button", { name: "Create invitation code" }).click();
+  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveValue("ABCDE-12345-ABCDE-12345");
+  await invitationPanel.getByRole("button", { name: "Revoke code for QA Player" }).click();
+  await expect(invitationPanel.getByRole("status")).toHaveText("Invitation revoked.");
+  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveCount(0);
+
   const inbox = page.getByRole("region", { name: "Player account requests" });
   await expect(inbox.getByText("Waiting for email verification")).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Link and approve" })).toHaveCount(0);

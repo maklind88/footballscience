@@ -35,6 +35,11 @@
   padding: 0.25rem 0.35rem !important;
   border-radius: 7px !important;
   text-align: left !important;
+  cursor: default;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-widget-title:hover {
+  background: transparent !important;
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-avatar-stack {

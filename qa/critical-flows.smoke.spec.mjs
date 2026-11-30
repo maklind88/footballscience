@@ -1096,6 +1096,17 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   const searchPosition = header.locator(".dashboard-chat-search-nav strong");
   const activeMatch = panel.locator('[data-dashboard-chat-search-active="true"]');
   const details = panel.locator(".dashboard-chat-details-panel");
+  const title = header.locator(".dashboard-chat-widget-title");
+  const titleText = title.locator(".dashboard-chat-header-desktop-label > span");
+  await expect(title).toHaveCSS("cursor", "default");
+  await expect(title.locator(".dashboard-chat-stack-avatar")).toHaveCSS("cursor", "default");
+  await expect(titleText).toHaveCSS("cursor", "default");
+  await titleText.hover();
+  await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(title).toHaveCSS("box-shadow", "none");
+  await titleText.click();
+  await expect(panel.locator("[data-dashboard-chat-list]")).toHaveAttribute("data-dashboard-chat-active-thread", "team");
+  await expect(header.locator(".dashboard-chat-more-menu")).not.toHaveAttribute("open", "");
   await expect(messageSearch).toBeVisible();
   await expect(header.getByRole("button", { name: "Chat info", exact: true })).toHaveCount(0);
   await expect(details).toHaveCount(0);
@@ -1263,6 +1274,7 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
 
   await messageSearch.fill("Recovery");
   await directThread.click();
+  await expect(title.locator(".dashboard-chat-header-desktop-label > small")).toHaveCSS("cursor", "default");
   await expect(messageSearch).toHaveValue("");
   await expect(activeMatch).toHaveCount(0);
   await chatMenu.click();

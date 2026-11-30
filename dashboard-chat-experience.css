@@ -48,6 +48,17 @@
   font-size: 0.7rem !important;
 }
 
+.dashboard-chat-avatar-stack .dashboard-chat-stack-avatar.is-club-logo {
+  box-sizing: border-box;
+  padding: .125rem;
+  border-color: var(--desktop-chat-line, #e2e8ec) !important;
+  background: #fff !important;
+}
+
+.dashboard-chat-stack-avatar.is-club-logo > img {
+  object-fit: contain;
+}
+
 .dashboard-chat-widget-title-copy {
   min-width: 0 !important;
   display: grid !important;

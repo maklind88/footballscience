@@ -77,6 +77,30 @@ function getInboxHeadMarkup(html = "") {
   return String(html).match(/<div class="dashboard-chat-inbox-head">[\s\S]*?(?=<div class="dashboard-chat-thread-scroll")/)?.[0] || "";
 }
 
+test("chat header uses the club badge for the team chat", () => {
+  const currentUser = { id: "u1", name: "Mak" };
+  const peer = { id: "u2", name: "Colleague" };
+  const threads = [
+    { threadId: "team", label: "North Carolina Courage Chat", isTeamThread: true },
+    { threadId: "group-staff", label: "Staff", type: "group", settings: { avatarUrl: "/group.png" } },
+    { threadId: "dm:u1:u2", label: peer.name, type: "dm", participant: peer },
+  ];
+  const renderer = createRenderer();
+  const header = (selectedThreadId, teamChatLogoUrl = "/club.svg") => renderer.render({
+    state: { isOpen: true, selectedThreadId },
+    currentUser,
+    users: [currentUser, peer],
+    threads,
+    teamChatLogoUrl,
+  }).html.match(/<header class="dashboard-chat-widget-header">[\s\S]*?<\/header>/)?.[0];
+
+  expect(header("team")).toContain('is-club-logo"><img src="/club.svg"');
+  expect(header("team", "")).toContain('is-team">NC</span>');
+  expect(header("group-staff")).toContain('has-photo"><img src="/group.png"');
+  expect(header("dm:u1:u2")).toContain('data-avatar="u2"');
+  expect(header("group-staff") + header("dm:u1:u2")).not.toContain("/club.svg");
+});
+
 test("chat widget highlights searched messages and keeps search inside the details panel", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Medical Lead", status: "active" }];

@@ -786,7 +786,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return (initials || "C").slice(0, 2).toUpperCase();
   }
 
-  function renderThreadAvatarStack(thread = null, users = []) {
+  function renderThreadAvatarStack(thread = null, users = [], clubLogoUrl = "") {
     if (thread?.type === "dm" && users[0]) {
       return `
         <span class="dashboard-chat-avatar-stack" aria-hidden="true">
@@ -795,13 +795,14 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       `;
     }
     const threadSettings = thread?.settings || {};
-    const avatarUrl = threadSettings.avatarUrl || thread?.avatarUrl || "";
+    const avatarUrl = clubLogoUrl || threadSettings.avatarUrl || thread?.avatarUrl || "";
+    const clubLogoClass = clubLogoUrl ? " is-club-logo" : "";
     const avatarLabel = getThreadAvatarLabel(thread);
     return `
       <span class="dashboard-chat-avatar-stack" aria-hidden="true">
         ${
           avatarUrl
-            ? `<span class="dashboard-chat-stack-avatar is-team has-photo"><img src="${escapeHtml(avatarUrl)}" alt=""></span>`
+            ? `<span class="dashboard-chat-stack-avatar is-team has-photo${clubLogoClass}"><img src="${escapeHtml(avatarUrl)}" alt=""></span>`
             : `<span class="dashboard-chat-stack-avatar is-team">${escapeHtml(avatarLabel)}</span>`
         }
       </span>
@@ -1335,6 +1336,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       advancedThreadTemplates = [],
       attachmentDraft = null,
       teamChatTitle = "Team Chat",
+      teamChatLogoUrl = "",
       groupCreatorOpen = false,
       chatCreatorMode = "group",
       threadFilter = "all",
@@ -1383,6 +1385,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ? activeThreadStatus
       : "No messages";
     const headerParticipants = [activeThread?.participant].filter(Boolean);
+    const headerClubLogoUrl = activeThread?.isTeamThread || activeThreadId === teamThreadId ? teamChatLogoUrl : "";
     const launcherThread = activeThread || latestThread;
     const launcherLabel = launcherThread?.label || teamChatTitle;
     const launcherUnreadDisplay = unreadCount > 99 ? "99+" : String(unreadCount);
@@ -1681,7 +1684,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ? `
             <header class="dashboard-chat-widget-header">
               <div class="dashboard-chat-widget-title">
-                ${renderThreadAvatarStack(activeThread, headerParticipants)}
+                ${renderThreadAvatarStack(activeThread, headerParticipants, headerClubLogoUrl)}
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-desktop-label">
                   <span>${escapeHtml(activeThreadLabel)}</span>
                   ${activeThreadStatus ? `<small>${escapeHtml(activeThreadStatus)}</small>` : ""}

@@ -3213,6 +3213,12 @@ const {
   getCurrentPlatformUser,
   getPlatformUsers: () => getPlatformUsers(),
   getDashboardChatTeamChatTitle,
+  getDashboardChatTeamLogoUrl: (user) => {
+    const team = getPlatformTeamDisplayTeam(user);
+    const scopeTeamName = normalizePlatformStructureComparable(dashboardChatApiScope?.teamName);
+    const matchesScope = !scopeTeamName || normalizePlatformStructureComparable(team?.name) === scopeTeamName;
+    return getPlatformTeamLogoUrl(matchesScope && team ? team : { name: getDashboardChatTeamName() });
+  },
   getDashboardChatReplyDraft: () => dashboardChatReplyDraft,
   setDashboardChatReplyDraft: (draft) => setDashboardChatReplyDraft(draft?.messageId, draft?.threadId),
   getDashboardChatPriorityDraft: () => dashboardChatPriorityDraft,

@@ -260,7 +260,6 @@ export function createSessionPlannerWorkspaceRenderer({
   function renderWorkspaceHeader(dateControls = "") {
     return `<header class="session-planner-hero">
       <div>
-        <p class="placeholder-tag">Sessions</p>
         <h1>Session Planner</h1>
       </div>
       ${dateControls}

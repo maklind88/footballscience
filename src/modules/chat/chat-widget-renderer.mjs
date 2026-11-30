@@ -511,8 +511,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
   function hasThreadConversationActivity(thread = {}) {
     return Boolean(
       Number(thread.messageCount || 0) > 0 ||
-        thread.lastMessage ||
-        thread.lastActivityAt ||
+        getThreadLastMessage(thread) ||
         thread.apiThread?.lastMessageAt ||
         thread.apiThread?.last_message_at
     );
@@ -521,6 +520,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
   function isOperationalRoomThread(thread = {}) {
     const label = String(thread.label || thread.title || "").toLowerCase();
     const type = String(thread.type || "").toLowerCase();
+    if (type === "dm" || String(thread.threadId || "").startsWith("dm:")) {
+      return false;
+    }
     return Boolean(
       thread.isTeamThread ||
         ["group", "medical", "matchday", "training", "announcement"].includes(type) ||
@@ -528,22 +530,16 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     );
   }
 
-  function shouldShowThreadInSimpleInbox(thread = {}, activeThreadId = teamThreadId) {
+  function shouldShowThreadInInbox(thread = {}) {
     if (!thread?.threadId) {
       return false;
     }
     return Boolean(
-      thread.threadId === activeThreadId ||
-        Number(thread.unreadCount || 0) > 0 ||
+      Number(thread.unreadCount || 0) > 0 ||
         Number(thread.mentionCount || 0) > 0 ||
-        thread.settings?.pinned ||
         hasThreadConversationActivity(thread) ||
         isOperationalRoomThread(thread)
     );
-  }
-
-  function getSimpleInboxThreads(threads = [], activeThreadId = teamThreadId) {
-    return threads.filter((thread) => shouldShowThreadInSimpleInbox(thread, activeThreadId));
   }
 
   function getThreadStatus(thread, users = []) {
@@ -1479,21 +1475,18 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       : "";
     const normalizedApiStatus = getStableDashboardChatApiDisplayStatus(normalizeDashboardChatApiStatus(apiStatus));
     const apiStatusBannerMarkup = renderDashboardChatApiStatusBanner(normalizedApiStatus, activeThreadId, escapeHtml);
-    const groupCreateUsers = users
-      .filter((user) => user?.id && user.id !== currentUser?.id)
-      .slice(0, 18);
+    const directCreateUsers = users.filter((user) => user?.id && user.id !== currentUser?.id);
+    const groupCreateUsers = directCreateUsers.slice(0, 18);
     const normalizedChatCreatorMode = chatCreatorMode === "dm" ? "dm" : "group";
     const normalizedThreadFilter = getNormalizedThreadFilter(threadFilter);
-    const simpleInboxThreads = getSimpleInboxThreads(threads, activeThreadId);
-    const filteredThreads = normalizedThreadFilter === "all"
-      ? simpleInboxThreads
-      : threads.filter((thread) => doesThreadMatchFilter(thread, normalizedThreadFilter));
-    const threadFilterMarkup = renderThreadFilters(normalizedThreadFilter, simpleInboxThreads);
+    const inboxThreads = threads.filter(shouldShowThreadInInbox);
+    const filteredThreads = inboxThreads.filter((thread) => doesThreadMatchFilter(thread, normalizedThreadFilter));
+    const threadFilterMarkup = renderThreadFilters(normalizedThreadFilter, inboxThreads);
     const conversationTrustMarkup = renderConversationTrustStrip({ status: normalizedApiStatus, activeThread, messages: hasThreadMessages, currentUser, users });
     const chatStatusOverlayMarkup = apiStatusBannerMarkup || conversationTrustMarkup
       ? `<div class="dashboard-chat-status-overlay" data-dashboard-chat-status-overlay>${apiStatusBannerMarkup}${conversationTrustMarkup}</div>`
       : "";
-    const directCreateMarkup = groupCreateUsers.length
+    const renderDirectCreateForm = () => directCreateUsers.length
       ? `
           <form class="dashboard-chat-direct-create-form" aria-label="Start a private chat" data-dashboard-chat-direct-create-form>
             <p class="dashboard-chat-group-create-error" data-dashboard-chat-group-create-error hidden></p>
@@ -1502,10 +1495,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <input type="search" placeholder="Search name, role or email" autocomplete="off" data-dashboard-chat-direct-user-filter>
             </label>
             <div class="dashboard-chat-group-create-status" data-dashboard-chat-direct-filter-status aria-live="polite" aria-atomic="true">
-              ${escapeHtml(`${groupCreateUsers.length} teammates available · start new or open existing`)}
+              ${escapeHtml(`${directCreateUsers.length} teammates available · start new or open existing`)}
             </div>
             <div class="dashboard-chat-group-create-users is-direct" role="list" aria-label="Start a private chat">
-              ${groupCreateUsers
+              ${directCreateUsers
                 .map((user) => {
                   const userName = formatUserName(user);
                   const userInitial = String(userName || "?").trim().slice(0, 1).toUpperCase() || "?";
@@ -1541,7 +1534,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 })
                 .join("")}
             </div>
-            <p class="dashboard-chat-direct-create-hint">Tap a teammate to start or open the private chat.</p>
             <button type="submit" class="dashboard-chat-direct-create-submit" data-dashboard-chat-direct-create-submit hidden aria-hidden="true" tabindex="-1" aria-label="Start selected private chat" title="Start chat">Start chat</button>
           </form>
         `
@@ -1551,7 +1543,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             <small>Add users before starting private chats.</small>
           </div>
         `;
-    const groupCreateMarkup = groupCreateUsers.length
+    const renderGroupCreateForm = () => groupCreateUsers.length
       ? `
           <form class="dashboard-chat-group-create-form" data-dashboard-chat-group-create-form>
             <p class="dashboard-chat-group-create-error" data-dashboard-chat-group-create-error hidden></p>
@@ -1629,31 +1621,22 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             <section id="dashboardChatGroupCreateDialog" class="dashboard-chat-group-create-card" role="dialog" aria-modal="true" aria-keyshortcuts="Escape" aria-labelledby="dashboardChatGroupCreateTitle" aria-describedby="dashboardChatGroupCreateDescription">
               <header>
                 <span>
-                  <strong id="dashboardChatGroupCreateTitle">${normalizedChatCreatorMode === "dm" ? "New chat" : "New group"}</strong>
-                  <small id="dashboardChatGroupCreateDescription">${normalizedChatCreatorMode === "dm" ? "Choose one person and start a private conversation." : "Name the group, add people, then create the chat."}</small>
+                  <strong id="dashboardChatGroupCreateTitle">${normalizedChatCreatorMode === "dm" ? "New message" : "New group"}</strong>
+                  <small id="dashboardChatGroupCreateDescription">${normalizedChatCreatorMode === "dm" ? "Choose a teammate." : "Name the group, add people, then create the chat."}</small>
                 </span>
+                ${normalizedChatCreatorMode === "dm" && groupCreateUsers.length ? '<button type="button" class="dashboard-chat-create-group-link" data-dashboard-chat-open-group-creator>New group</button>' : ""}
                 <button type="button" class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" title="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" data-dashboard-chat-group-create-close>×</button>
               </header>
-              ${normalizedChatCreatorMode === "dm" ? directCreateMarkup : groupCreateMarkup}
+              ${normalizedChatCreatorMode === "dm" ? renderDirectCreateForm() : renderGroupCreateForm()}
             </section>
           </div>
         `
       : "";
-    const threadPresetMarkup = groupCreateUsers.length
+    const newMessageButtonMarkup = directCreateUsers.length
       ? `
-          <details class="dashboard-chat-thread-presets" data-dashboard-chat-thread-presets>
-            <summary data-dashboard-chat-create-menu-trigger aria-label="Open create chat menu" title="Open create chat menu" aria-haspopup="menu" aria-controls="dashboardChatCreateMenu"><span aria-hidden="true">+</span></summary>
-            <div id="dashboardChatCreateMenu" class="dashboard-chat-thread-preset-menu" role="menu" aria-label="Create chat">
-              <button type="button" class="dashboard-chat-create-menu-action is-primary" role="menuitem" data-dashboard-chat-open-direct-creator aria-haspopup="dialog" aria-controls="dashboardChatGroupCreateDialog">
-                <strong>Private message</strong>
-                <small>Send directly to one teammate</small>
-              </button>
-              <button type="button" class="dashboard-chat-create-menu-action" role="menuitem" data-dashboard-chat-open-group-creator aria-haspopup="dialog" aria-controls="dashboardChatGroupCreateDialog">
-                <strong>New group</strong>
-                <small>Name, avatar and selected teammates</small>
-              </button>
-            </div>
-          </details>
+          <button type="button" class="dashboard-chat-new-message" data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
+            <span aria-hidden="true">+</span> New message
+          </button>
         `
       : "";
     const attachmentDraftMarkup = attachmentDraft
@@ -1921,12 +1904,12 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             <div>
               <strong>Inbox</strong>
             </div>
-            ${threadPresetMarkup}
+            ${newMessageButtonMarkup}
             <input
               type="search"
               data-dashboard-chat-filter
               autocomplete="off"
-              placeholder="Search"
+              placeholder="Find a conversation"
               aria-label="Search chat threads"
             />
             ${threadFilterMarkup}

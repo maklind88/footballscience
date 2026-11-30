@@ -1,87 +1,76 @@
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/__qa-chat-create-menu", (route) => route.fulfill({
+  await page.route("**/__qa-chat-recipient-picker", (route) => route.fulfill({
     contentType: "text/html",
     body: '<!doctype html><div id="chat-root"></div><input aria-label="Other field">',
   }));
-  await page.goto("/__qa-chat-create-menu");
+  await page.goto("/__qa-chat-recipient-picker");
   await page.evaluate(async () => {
+    const { createDashboardChatWidgetRenderer } = await import("/src/modules/chat/chat-widget-renderer.mjs");
     const { createDashboardChatWidgetRuntime } = await import("/src/modules/chat/dashboard-chat-widget-runtime.mjs");
+    const root = document.querySelector("#chat-root");
+    const currentUser = { id: "qa-coach", firstName: "Head", lastName: "Coach", status: "active" };
+    const teamThread = { threadId: "team", label: "Team Chat", type: "team", isTeamThread: true, messageCount: 0 };
     const state = { isOpen: true, selectedThreadId: "team" };
-    const controls = { creatorOpen: false, writes: 0 };
-    let revision = 0;
+    const controls = { creatorOpen: true, writes: 0 };
     const runtime = createDashboardChatWidgetRuntime({
-      ui: { dashboardChatWidgetRoot: document.querySelector("#chat-root") },
+      ui: { dashboardChatWidgetRoot: root },
       documentRef: document,
-      getCurrentPlatformUser: () => ({ id: "qa-coach" }),
-      getDashboardChatThreadList: () => [{ threadId: "team" }],
+      getCurrentPlatformUser: () => currentUser,
+      getPlatformUsers: () => [
+        currentUser,
+        { id: "qa-ceri", firstName: "Ceri", lastName: "Bowley", status: "active" },
+        { id: "qa-austin", firstName: "Austin", lastName: "Da Luz", status: "active" },
+      ],
+      getDashboardChatThreadList: () => [teamThread],
       getDashboardHydratedThreadIds: () => new Set(["team"]),
       getDashboardChatThreadSummaryLastRequestedAt: () => Date.now(),
       readDashboardChatWidgetState: () => state,
       writeDashboardChatWidgetState: () => { controls.writes += 1; },
       getDashboardChatGroupCreatorOpen: () => controls.creatorOpen,
-      dashboardChatWidgetRenderer: {
-        render: () => ({
-          activeThreadId: "team",
-          replyDraft: null,
-          html: `<section class="dashboard-chat-widget ${state.isOpen ? "is-open" : ""}" data-revision="${++revision}">
-            ${state.isOpen ? `<details data-dashboard-chat-thread-presets>
-              <summary data-dashboard-chat-create-menu-trigger>Create chat</summary>
-              <button data-dashboard-chat-open-direct-creator>Private message</button>
-              <button data-dashboard-chat-open-group-creator>New group</button>
-            </details>` : ""}
-          </section>`,
-        }),
-      },
+      getDashboardChatCreatorMode: () => "dm",
+      dashboardChatWidgetRenderer: createDashboardChatWidgetRenderer(),
     });
-    window.chatMenuQa = { state, controls, render: runtime.renderDashboardChatWidget };
+    window.chatPickerQa = {
+      controls,
+      refresh(label) {
+        teamThread.label = label;
+        runtime.renderDashboardChatWidget();
+      },
+    };
     runtime.renderDashboardChatWidget();
   });
 });
 
-test("Chat create menu keeps its open state and keyboard focus through background renders", async ({ page }) => {
-  const menu = page.locator("[data-dashboard-chat-thread-presets]");
-  await menu.locator("summary").focus();
-  await menu.locator("summary").press("Enter");
-  await menu.locator("summary").press("Tab");
-  const direct = page.getByRole("button", { name: "Private message" });
-  await expect(direct).toBeFocused();
+test("Chat New message keeps recipient search and keyboard focus through background renders", async ({ page }) => {
+  const picker = page.getByRole("dialog", { name: "New message" });
+  const search = picker.locator("[data-dashboard-chat-direct-user-filter]");
+  await search.fill("Ceri");
+
   for (let update = 0; update < 3; update += 1) {
-    await page.evaluate(() => window.chatMenuQa.render());
-    await expect(menu).toHaveAttribute("open", "");
-    await expect(direct).toBeFocused();
+    await page.evaluate((label) => window.chatPickerQa.refresh(label), `Team Chat ${update}`);
+    await expect(picker).toBeVisible();
+    await expect(search).toHaveValue("Ceri");
+    await expect(search).toBeFocused();
+    await expect(picker.getByRole("radio", { name: /Ceri Bowley/ })).toBeVisible();
+    await expect(picker.getByRole("radio", { name: /Austin Da Luz/ })).toBeHidden();
   }
-  await expect.poll(() => page.evaluate(() => window.chatMenuQa.controls.writes)).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.chatPickerQa.controls.writes)).toBe(0);
 });
 
-test("Chat create menu respects manual closure and does not steal outside focus", async ({ page }) => {
-  const menu = page.locator("[data-dashboard-chat-thread-presets]");
-  await menu.locator("summary").click();
-  await page.getByLabel("Other field").focus();
-  await page.evaluate(() => window.chatMenuQa.render());
-  await expect(menu).toHaveAttribute("open", "");
-  await expect(page.getByLabel("Other field")).toBeFocused();
-  await menu.locator("summary").click();
-  await page.evaluate(() => window.chatMenuQa.render());
-  await expect(menu).not.toHaveAttribute("open");
-});
+test("Chat New message stays closed after dismissal and leaves outside focus intact", async ({ page }) => {
+  const picker = page.getByRole("dialog", { name: "New message" });
+  const otherField = page.getByLabel("Other field");
+  await otherField.focus();
+  await page.evaluate(() => window.chatPickerQa.refresh("Team Chat updated"));
+  await expect(otherField).toBeFocused();
 
-test("Chat create menu stays closed after opening a dialog or closing the widget", async ({ page }) => {
-  const menu = page.locator("[data-dashboard-chat-thread-presets]");
-  await menu.locator("summary").click();
   await page.evaluate(() => {
-    window.chatMenuQa.controls.creatorOpen = true;
-    window.chatMenuQa.render();
+    window.chatPickerQa.controls.creatorOpen = false;
+    window.chatPickerQa.refresh("Team Chat latest");
   });
-  await expect(menu).not.toHaveAttribute("open");
-  await page.evaluate(() => { window.chatMenuQa.controls.creatorOpen = false; });
-  await menu.locator("summary").click();
-  await page.evaluate(() => {
-    window.chatMenuQa.state.isOpen = false;
-    window.chatMenuQa.render();
-    window.chatMenuQa.state.isOpen = true;
-    window.chatMenuQa.render();
-  });
-  await expect(menu).not.toHaveAttribute("open");
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New message", exact: true })).toBeVisible();
+  await expect(otherField).toBeFocused();
 });

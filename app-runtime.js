@@ -1404,10 +1404,9 @@ const setDashboardChatMessageSearchQuery = (next = "") => {
   dashboardChatMessageSearchQuery = String(next || "");
 };
 const setDashboardChatGroupCreatorOpen = (next = false, { render = true, forceRender = false } = {}) => {
-  const shouldOpen = Boolean(next) && !dashboardChatGroupCreatorOpen;
   const shouldClose = !Boolean(next) && dashboardChatGroupCreatorOpen;
   dashboardChatGroupCreatorOpen = Boolean(next);
-  if (shouldOpen && forceRender) {
+  if (dashboardChatGroupCreatorOpen && forceRender) {
     dashboardChatGroupCreatorRenderOnOpen = true;
   }
 
@@ -1420,7 +1419,7 @@ const setDashboardChatGroupCreatorOpen = (next = false, { render = true, forceRe
     return;
   }
 
-  if (shouldOpen && forceRender) {
+  if (dashboardChatGroupCreatorOpen && forceRender) {
     renderDashboardChatWidget();
   }
 };
@@ -4406,7 +4405,6 @@ return;
 const openDirectCreatorButton = event.target.closest("[data-dashboard-chat-open-direct-creator]");
 if (openDirectCreatorButton) {
 event.preventDefault();
-openDirectCreatorButton.closest("details")?.removeAttribute("open");
 dashboardChatCreatorMode = "dm";
 setDashboardChatGroupCreatorOpen(true, { forceRender: true });
 win.setTimeout(() => {
@@ -4417,7 +4415,6 @@ return;
 const openGroupCreatorButton = event.target.closest("[data-dashboard-chat-open-group-creator]");
 if (openGroupCreatorButton) {
 event.preventDefault();
-openGroupCreatorButton.closest("details")?.removeAttribute("open");
 dashboardChatCreatorMode = "group";
 setDashboardChatGroupCreatorOpen(true, { forceRender: true });
 win.setTimeout(() => {

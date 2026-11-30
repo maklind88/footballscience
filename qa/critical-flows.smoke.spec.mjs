@@ -1432,7 +1432,7 @@ test("Chat launcher thread hover keeps conversation geometry stable", async ({ p
   }
 });
 
-test("Chat group creator creates a focused group from the plus menu", async ({ page }) => {
+test("Chat group creator creates a focused group from New message", async ({ page }) => {
   const groupTitle = `QA Group ${Date.now()}`;
   const chatActions = [];
   const createdThreads = [];
@@ -1526,12 +1526,15 @@ test("Chat group creator creates a focused group from the plus menu", async ({ p
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-thread-presets] > summary").click();
-  await expect(page.locator("[data-dashboard-chat-open-group-creator]")).toBeVisible();
-  await page.locator("[data-dashboard-chat-open-group-creator]").click();
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  const newGroup = page.getByRole("button", { name: "New group", exact: true });
+  await expect(newGroup).toBeVisible();
+  await expect(newGroup).not.toHaveCSS("font-size", "0px");
+  await newGroup.click();
 
-  const overlay = page.locator(".dashboard-chat-group-create-overlay");
+  const overlay = page.getByRole("dialog", { name: "New group" });
   await expect(overlay).toBeVisible();
+  await expect(overlay.locator("[data-dashboard-chat-group-name-input]")).toBeFocused();
   const closeButtonMetrics = await overlay.locator("[data-dashboard-chat-group-create-close]").evaluate((button) => {
     const rect = button.getBoundingClientRect();
     const styles = window.getComputedStyle(button);
@@ -1676,9 +1679,7 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-thread-presets] > summary").click();
-  await expect(page.locator("[data-dashboard-chat-open-direct-creator]")).toBeVisible();
-  await page.locator("[data-dashboard-chat-open-direct-creator]").click();
+  await page.getByRole("button", { name: "New message", exact: true }).click();
 
   const overlay = page.locator(".dashboard-chat-group-create-overlay");
   await expect(overlay).toBeVisible();
@@ -1689,7 +1690,7 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
 
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
-  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Austin Da Luz" })).toHaveCount(1);
+  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Austin Da Luz" })).toHaveCount(0);
   expect(chatActions.some((payload) => (
     payload.action === "createThread"
     && payload.type === "dm"
@@ -1766,8 +1767,7 @@ test("Chat direct creator opens an existing private chat instead of recreating i
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-thread-presets] > summary").click();
-  await page.locator("[data-dashboard-chat-open-direct-creator]").click();
+  await page.getByRole("button", { name: "New message", exact: true }).click();
 
   const overlay = page.locator(".dashboard-chat-group-create-overlay");
   await expect(overlay).toBeVisible();
@@ -1781,6 +1781,7 @@ test("Chat direct creator opens an existing private chat instead of recreating i
 
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Ceri Bowley|Direct message/i);
+  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Ceri Bowley" })).toHaveCount(0);
   expect(chatActions.some((payload) => payload.action === "createThread")).toBe(false);
 });
 
@@ -1920,20 +1921,39 @@ test("Chat compose send delivers inside a direct message thread", async ({ page 
   });
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-thread-presets] > summary").click();
-  await page.locator("[data-dashboard-chat-open-direct-creator]").click();
+  const chatPanel = page.locator(".dashboard-chat-widget.is-open");
+  await expect(chatPanel).toBeVisible();
+  const directThread = page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Ceri Bowley" });
+  await expect(directThread).toHaveCount(0);
+
+  for (const width of [950, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const layout = await chatPanel.evaluate((panel) => {
+      const panelRect = panel.getBoundingClientRect();
+      const inbox = panel.querySelector(".dashboard-chat-thread-list").getBoundingClientRect();
+      const conversation = panel.querySelector(".dashboard-chat-conversation").getBoundingClientRect();
+      return { left: panelRect.left, right: panelRect.right, inboxWidth: inbox.width, conversationWidth: conversation.width };
+    });
+    expect(layout.left).toBeGreaterThanOrEqual(0);
+    expect(layout.right).toBeLessThanOrEqual(width);
+    expect(layout.inboxWidth).toBeGreaterThan(0);
+    expect(layout.conversationWidth).toBeGreaterThan(layout.inboxWidth * 2.5);
+  }
+
+  await page.getByRole("button", { name: "New message", exact: true }).click();
   const overlay = page.locator(".dashboard-chat-group-create-overlay");
   await expect(overlay).toBeVisible();
   await overlay.locator("[data-dashboard-chat-direct-user-search]").filter({ hasText: "Ceri Bowley" }).first().click();
 
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Ceri Bowley|Direct message/i);
+  await expect(directThread).toHaveCount(0);
   await page.locator("[data-dashboard-chat-input]").fill(messageText);
   await page.locator("[data-dashboard-chat-form] button[type='submit']").click();
 
   await expect(page.locator("[data-dashboard-chat-list]")).toContainText(messageText);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("");
+  await expect(directThread).toBeVisible();
   expect(chatActions.some((payload) => (
     payload.action === "sendMessage" &&
     payload.type !== "team" &&
@@ -1950,8 +1970,8 @@ test("Chat compose send delivers inside a direct message thread", async ({ page 
     await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   }
 
-  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Ceri Bowley" })).toHaveCount(1);
-  await page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Ceri Bowley" }).first().click();
+  await expect(directThread).toHaveCount(1);
+  await directThread.click();
   await expect(page.locator("[data-dashboard-chat-list]")).toContainText(messageText);
 });
 
@@ -2191,7 +2211,7 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-thread-presets] > summary").click();
+  await page.getByRole("button", { name: "New message", exact: true }).click();
   await page.locator("[data-dashboard-chat-open-group-creator]").click();
 
   const overlay = page.locator(".dashboard-chat-group-create-overlay");

@@ -74,7 +74,7 @@ function createRenderer(messages = []) {
 }
 
 function getInboxHeadMarkup(html = "") {
-  return String(html).match(/<div class="dashboard-chat-inbox-head">[\s\S]*?<\/div>\s*<details/)?.[0] || "";
+  return String(html).match(/<div class="dashboard-chat-inbox-head">[\s\S]*?(?=<div class="dashboard-chat-thread-scroll")/)?.[0] || "";
 }
 
 test("chat widget highlights searched messages and keeps search inside the details panel", () => {
@@ -955,36 +955,60 @@ test("chat inbox defaults to relevant conversations instead of empty staff DMs",
     currentUser,
     { id: "u2", name: "Coach A", status: "active" },
     { id: "u3", name: "Coach B", status: "active" },
+    { id: "u4", name: "Coach C", status: "active" },
   ];
+  const emptyDirectThreadId = "dm:u1:u4";
+  const createdAt = "2026-07-16T10:00:00.000Z";
   const messages = [];
   const threads = [
     { threadId: "team", label: "Team Chat", isTeamThread: true, messageCount: 0, unreadCount: 0, mentionCount: 0, lastMessage: null, settings: {} },
     { threadId: "dm:u2", label: "Coach A", type: "dm", participant: users[1], messageCount: 0, unreadCount: 0, mentionCount: 0, lastMessage: null, settings: {} },
     { threadId: "medical", label: "Medical Room", type: "medical", messageCount: 0, unreadCount: 0, mentionCount: 0, lastMessage: null, settings: {} },
     { threadId: "dm:u3", label: "Coach B", type: "dm", participant: users[2], messageCount: 0, unreadCount: 1, mentionCount: 0, lastMessage: null, settings: {} },
+    { threadId: "group:staff", label: "Staff planning", type: "group", messageCount: 0, unreadCount: 0, lastMessage: null, settings: {} },
+    {
+      threadId: emptyDirectThreadId,
+      label: "Coach C",
+      type: "dm",
+      participant: users[3],
+      messageCount: 0,
+      unreadCount: 0,
+      lastMessage: null,
+      lastActivityAt: createdAt,
+      apiThread: { createdAt, lastMessageAt: null },
+      settings: { pinned: true },
+    },
   ];
 
-  const result = createRenderer(messages).render({
+  const renderOptions = {
     currentUser,
     users,
-    state: { isOpen: true, selectedThreadId: "team" },
+    state: { isOpen: true, selectedThreadId: emptyDirectThreadId },
     messages,
     threads,
-    activeThreadId: "team",
-    threadFilter: "all",
-  });
+  };
+  const renderer = createRenderer(messages);
+  const result = renderer.render(renderOptions);
 
   const inboxHead = getInboxHeadMarkup(result.html);
 
-  expect(result.html).toContain("<strong>Inbox</strong>");
+  expect(inboxHead).toContain("Inbox");
   expect(inboxHead).not.toContain("3 conversations");
-  expect(inboxHead).not.toContain("active");
+  expect(inboxHead).not.toMatch(/>\s*\d+\s+active\b/);
   expect(inboxHead).not.toContain("No mentions");
   expect(inboxHead).not.toContain("Sync pending");
+  expect(inboxHead).toMatch(/data-dashboard-chat-thread-filter="all"[^>]*>\s*<span>All<\/span>\s*<small>4<\/small>/);
   expect(result.html).toContain('data-dashboard-chat-thread="team"');
   expect(result.html).toContain('data-dashboard-chat-thread="medical"');
   expect(result.html).toContain('data-dashboard-chat-thread="dm:u3"');
+  expect(result.html).toContain('data-dashboard-chat-thread="group:staff"');
   expect(result.html).not.toContain('data-dashboard-chat-thread="dm:u2"');
+  expect(result.html).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
+  expect(result.activeThreadId).toBe(emptyDirectThreadId);
+  expect(result.html).toContain('aria-label="Message Coach C"');
+
+  const pinned = renderer.render({ ...renderOptions, threadFilter: "pinned" });
+  expect(pinned.html).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
 });
 
 test("chat composer stays focused on emoji, attachment, and send while preserving bubble footers", () => {
@@ -1520,13 +1544,6 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   expect(result.html).toContain('class="dashboard-chat-group-user-action"');
   expect(result.html).toContain('data-dashboard-chat-group-create-submit disabled aria-disabled="true" aria-label="Create selected group" title="Add a group name with at least 2 characters and choose at least one teammate"');
   expect(result.html).toContain('class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="Close new group dialog" title="Close new group dialog"');
-  expect(result.html).toContain("data-dashboard-chat-create-menu-trigger");
-  expect(result.html).toContain('aria-label="Open create chat menu"');
-  expect(result.html).toContain('title="Open create chat menu"');
-  expect(result.html).toContain('aria-haspopup="menu"');
-  expect(result.html).toContain('aria-controls="dashboardChatCreateMenu"');
-  expect(result.html).toContain('id="dashboardChatCreateMenu" class="dashboard-chat-thread-preset-menu" role="menu" aria-label="Create chat"');
-  expect(result.html).toContain('role="menuitem" data-dashboard-chat-open-group-creator aria-haspopup="dialog" aria-controls="dashboardChatGroupCreateDialog"');
   expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-create-flow");
   expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-user-action");
   expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-create-close::before");
@@ -1538,11 +1555,12 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   expect(dashboardChatCreateCss).toContain("position: sticky");
 });
 
-test("chat creator exposes private-message mode before group creation", () => {
+test("chat creator opens existing DMs and includes recipients beyond the first 18", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [
     currentUser,
     { id: "u2", name: "Ceri Bowley", role: "scout", email: "ceri@example.com", status: "active" },
+    ...Array.from({ length: 18 }, (_, index) => ({ id: `staff-${index}`, name: `Staff ${index}`, status: "active" })),
     { id: "u3", name: "Austin Da Luz", role: "coach", email: "austin@example.com", status: "active" },
   ];
   const threads = [
@@ -1581,8 +1599,7 @@ test("chat creator exposes private-message mode before group creation", () => {
     unreadCount: 0,
   });
 
-  expect(result.html).toContain('id="dashboardChatGroupCreateTitle">New chat</strong>');
-  expect(result.html).toContain("Choose one person and start a private conversation.");
+  expect(result.html).toContain('id="dashboardChatGroupCreateTitle">New message</strong>');
   expect(result.html).toContain("data-dashboard-chat-direct-create-form");
   expect(result.html).toContain("data-dashboard-chat-direct-user-filter");
   expect(result.html).toContain("teammates available · start new or open existing");
@@ -1590,17 +1607,17 @@ test("chat creator exposes private-message mode before group creation", () => {
   expect(result.html).toContain('name="participantId"');
   expect(result.html).toContain('aria-label="Open private chat with Ceri Bowley (scout)"');
   expect(result.html).toContain('data-dashboard-chat-direct-existing-thread="dm:u1:u2"');
+  expect(result.html).not.toContain('data-dashboard-chat-thread="dm:u1:u2"');
   expect(result.html).toContain('aria-label="Start private chat with Austin Da Luz (coach)"');
   expect(result.html).toContain('class="dashboard-chat-direct-user-action"');
   expect(result.html).toContain('class="dashboard-chat-group-user dashboard-chat-direct-user is-existing-thread"');
   expect(result.html).toContain('class="dashboard-chat-group-user dashboard-chat-direct-user is-new-thread"');
   expect(result.html).toContain('<span class="dashboard-chat-direct-user-action" aria-hidden="true">Open</span>');
   expect(result.html).toContain('<span class="dashboard-chat-direct-user-action" aria-hidden="true">Start</span>');
-  expect(result.html).toContain("Tap a teammate to start or open the private chat.");
   expect(result.html).toContain('data-dashboard-chat-direct-create-submit hidden aria-hidden="true" tabindex="-1"');
-  expect(result.html).toContain("data-dashboard-chat-open-direct-creator");
-  expect(result.html).toContain("Private message");
-  expect(result.html).toContain("New group");
+  const inboxHead = getInboxHeadMarkup(result.html);
+  expect(inboxHead).toMatch(/<button[^>]*data-dashboard-chat-open-direct-creator[^>]*>[\s\S]*?New message[\s\S]*?<\/button>/);
+  expect(result.html).toMatch(/<button[^>]*data-dashboard-chat-open-group-creator[^>]*>[\s\S]*?New group[\s\S]*?<\/button>/);
   expect(indexSource).toContain("dashboard-chat-create.css");
   expect(dashboardChatCreateCss).toContain(".dashboard-chat-direct-user-action");
   expect(dashboardChatCreateCss).toContain('appearance: none');
@@ -1640,9 +1657,8 @@ test("chat panel escape close reuses shared cleanup path", () => {
   expect(panelCloseIndex).toBeGreaterThan(groupCreatorCloseIndex);
 });
 
-test("group creator opening closes the menu and focuses the group name", () => {
+test("group creator opening switches from the recipient picker and focuses the group name", () => {
   expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-open-group-creator]")');
-  expect(appRuntimeSource).toContain('openGroupCreatorButton.closest("details")?.removeAttribute("open");');
   expect(appRuntimeSource).toContain("setDashboardChatGroupCreatorOpen(true, { forceRender: true });");
   expect(appRuntimeSource).toContain("dashboardChatGroupCreatorOpen = Boolean(next);");
   expect(appRuntimeSource).toContain("renderDashboardChatWidget();");

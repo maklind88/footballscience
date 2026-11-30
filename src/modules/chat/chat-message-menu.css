@@ -1,0 +1,141 @@
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel {
+  position: absolute !important;
+  inset: var(--chat-message-menu-top, calc(100% + .375rem)) auto auto var(--chat-message-menu-left, 0px) !important;
+  display: grid !important;
+  gap: 0 !important;
+  box-sizing: border-box;
+  width: min(14rem, var(--chat-message-menu-width, 80vw)) !important;
+  max-height: var(--chat-message-menu-height, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .375rem !important;
+  border: 1px solid var(--desktop-chat-line, #d8dde2) !important;
+  border-radius: 12px !important;
+  background: var(--desktop-chat-paper, #fff) !important;
+  color: var(--desktop-chat-ink, #17232a) !important;
+  box-shadow: var(--desktop-chat-overlay-shadow, 0 9px 28px rgb(24 36 42 / 16%)) !important;
+  backdrop-filter: none !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel::before {
+  content: none !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu:not([open]) > .dashboard-chat-message-menu-panel,
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-delete:not([open]) > button {
+  display: none !important;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-reaction-group {
+  padding: .125rem .125rem .375rem !important;
+  margin-bottom: .25rem;
+  border: 0 !important;
+  border-bottom: 1px solid var(--desktop-chat-line, #e1e5e8) !important;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-reaction-group .dashboard-chat-reactions {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: .25rem !important;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-reaction-group .dashboard-chat-reactions > button {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: .125rem;
+  min-width: 0;
+  min-height: 2rem !important;
+  padding: 0 .125rem !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: var(--desktop-chat-control, #f0f2f4) !important;
+  color: inherit !important;
+  font-size: 1rem !important;
+  line-height: 1;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-reactions > button > small {
+  font-size: .65rem;
+  font-weight: 600;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-reaction-group .dashboard-chat-reactions > button:is(:hover, .is-active) {
+  border-color: var(--desktop-chat-line, #d8dde2) !important;
+  background: var(--desktop-chat-accent-soft, #e5f2ed) !important;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-section + .dashboard-chat-menu-section,
+.dashboard-chat-message-menu-panel .dashboard-chat-message-menu-delete {
+  margin-top: .25rem;
+  padding-top: .25rem;
+  border-top: 1px solid var(--desktop-chat-line, #e1e5e8);
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action {
+  display: grid !important;
+  grid-template-columns: 1rem minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  justify-items: start !important;
+  gap: .5rem !important;
+  box-sizing: border-box;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 1.875rem !important;
+  padding: .25rem .5rem !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  font-size: .8125rem !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  text-align: start !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action > span {
+  margin: 0 !important;
+  font: inherit !important;
+}
+
+.dashboard-chat-message-menu-panel .dashboard-chat-menu-action > span:first-child {
+  width: 1rem !important;
+  color: var(--desktop-chat-muted, #566572) !important;
+  text-align: center;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action:is(:hover, :focus-visible) {
+  background: var(--desktop-chat-control, #f0f2f4) !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel :is(.dashboard-chat-menu-action, .dashboard-chat-reactions > button):focus-visible {
+  outline: 2px solid var(--desktop-chat-accent, #11634f) !important;
+  outline-offset: -2px !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action.is-primary {
+  color: var(--desktop-chat-accent, #11634f) !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action.is-danger,
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action.is-danger > span:first-child {
+  color: var(--desktop-chat-overlay-danger, #ab313a) !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel .dashboard-chat-menu-action.is-danger:is(:hover, :focus-visible) {
+  background: var(--desktop-chat-overlay-danger-soft, #faeaec) !important;
+}
+
+.dashboard-chat-message-menu-delete > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-delete[open] .dashboard-chat-menu-disclosure {
+  transform: rotate(90deg) !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-message-menu-delete[open] > button.dashboard-chat-menu-action {
+  display: block !important;
+  padding-inline-start: 2rem !important;
+}

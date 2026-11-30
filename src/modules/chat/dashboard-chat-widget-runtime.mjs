@@ -687,8 +687,9 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   function getComparableDashboardChatMessageHtml(element = null) {
     const clone = element?.cloneNode?.(true);
     clone
-      ?.querySelectorAll?.(".dashboard-chat-message-menu[open], .dashboard-chat-message-reaction-menu[open]")
+      ?.querySelectorAll?.(".dashboard-chat-message-menu[open], .dashboard-chat-message-reaction-menu[open], .dashboard-chat-message-menu-delete[open]")
       .forEach((menu) => menu.removeAttribute("open"));
+    clone?.querySelectorAll?.(".dashboard-chat-message-menu-panel[style]").forEach((panel) => panel.removeAttribute("style"));
     return clone?.outerHTML || "";
   }
 

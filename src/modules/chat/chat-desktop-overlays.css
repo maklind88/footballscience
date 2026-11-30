@@ -19,7 +19,6 @@
   }
 
   .dashboard-chat-widget.is-open :is(
-    .dashboard-chat-message-menu-panel,
     .dashboard-chat-message-reaction-panel,
     .dashboard-chat-more-menu-panel,
     .dashboard-chat-mention-picker,
@@ -44,27 +43,8 @@
     z-index: 480 !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel {
-    width: 13rem !important;
-    max-height: min(23rem, 44dvh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* Recent messages sit near the composer once the history has filled. */
-  .dashboard-chat-widget.is-open .dashboard-chat-list > .dashboard-chat-message:nth-of-type(n+5):nth-last-of-type(-n+3) .dashboard-chat-message-menu-panel {
-    top: auto !important;
-    bottom: calc(100% + 0.35rem) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-message-menu-panel::before {
-    content: none !important;
-  }
-
   .dashboard-chat-widget.is-open :is(
     .dashboard-chat-more-action,
-    .dashboard-chat-menu-action,
-    .dashboard-chat-promote-group > button,
     .dashboard-chat-thread-filter-more > [role="menu"] > button,
     .dashboard-chat-mention-picker > button
   ) {
@@ -76,44 +56,29 @@
     box-shadow: none !important;
   }
 
-  .dashboard-chat-widget.is-open :is(.dashboard-chat-more-action > small, .dashboard-chat-promote-group > strong, .dashboard-chat-menu-action > span:first-child) {
+  .dashboard-chat-widget.is-open .dashboard-chat-more-action > small {
     color: var(--desktop-chat-muted) !important;
     font-weight: 500 !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-menu-action > span:last-child {
-    margin-inline-start: 0 !important;
-  }
-
   .dashboard-chat-widget.is-open :is(
     .dashboard-chat-more-action,
-    .dashboard-chat-menu-action,
-    .dashboard-chat-promote-group > button,
     .dashboard-chat-thread-filter-more > [role="menu"] > button,
     .dashboard-chat-mention-picker > button
   ):is(:hover, :focus-visible) {
     background: var(--desktop-chat-control) !important;
   }
 
-  .dashboard-chat-widget.is-open :is(.dashboard-chat-menu-action.is-primary, .dashboard-chat-mention-picker > button.is-active) {
+  .dashboard-chat-widget.is-open .dashboard-chat-mention-picker > button.is-active {
     color: var(--desktop-chat-accent) !important;
   }
 
-  .dashboard-chat-widget.is-open :is(.dashboard-chat-more-action, .dashboard-chat-menu-action).is-danger {
+  .dashboard-chat-widget.is-open .dashboard-chat-more-action.is-danger {
     color: var(--desktop-chat-overlay-danger) !important;
   }
 
-  .dashboard-chat-widget.is-open :is(.dashboard-chat-more-action, .dashboard-chat-menu-action).is-danger:is(:hover, :focus-visible) {
+  .dashboard-chat-widget.is-open .dashboard-chat-more-action.is-danger:is(:hover, :focus-visible) {
     background: var(--desktop-chat-overlay-danger-soft) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-promote-group {
-    border-color: var(--desktop-chat-line) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-promote-group > strong {
-    letter-spacing: 0 !important;
-    text-transform: none !important;
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-thread-filter-more > summary {
@@ -143,7 +108,7 @@
     color: var(--desktop-chat-ink) !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-message :is(.dashboard-chat-menu-reaction-group, .dashboard-chat-message-reaction-panel) .dashboard-chat-reactions > button,
+  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button,
   .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji {
     border-color: transparent !important;
     border-radius: 7px !important;
@@ -152,7 +117,7 @@
     box-shadow: none !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-message :is(.dashboard-chat-menu-reaction-group, .dashboard-chat-message-reaction-panel) .dashboard-chat-reactions > button:is(.is-active, :hover, :focus-visible),
+  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button:is(.is-active, :hover, :focus-visible),
   .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji:is(:hover, :focus-visible) {
     border-color: var(--desktop-chat-line) !important;
     background: var(--desktop-chat-accent-soft) !important;

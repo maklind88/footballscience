@@ -1622,7 +1622,7 @@ test("Chat message grouping hover keeps message geometry stable", async ({ page 
   }
 
   const reactionTargetId = hoverTargets[0]?.messageId || "";
-  await page.locator(`[data-dashboard-chat-message-id="${reactionTargetId}"] .dashboard-chat-message-menu summary`).click();
+  await page.locator(`[data-dashboard-chat-message-id="${reactionTargetId}"] .dashboard-chat-message-menu > summary`).click();
   const reactionButton = page
     .locator(
       `[data-dashboard-chat-message-id="${reactionTargetId}"] .dashboard-chat-menu-reaction-group [data-dashboard-message-reaction="${reactionTargetId}"][data-dashboard-reaction-key]`
@@ -1640,6 +1640,69 @@ test("Chat message grouping hover keeps message geometry stable", async ({ page 
       { timeout: 2_000 }
     )
     .toBe(true);
+
+  const latest = page.locator(`[data-dashboard-chat-message-id="${serverMessages.at(-1).id}"]`);
+  const latestMenu = latest.locator(".dashboard-chat-message-menu-panel");
+  const menuTrigger = latest.locator(".dashboard-chat-message-menu > summary");
+  const detailsToggle = page.locator("[data-dashboard-chat-details-toggle]");
+  const details = page.locator(".dashboard-chat-details-panel");
+  for (const width of [1165, 950]) {
+    await page.setViewportSize({ width, height: 764 });
+    if (width === 1165) {
+      await detailsToggle.click();
+      await expect(details).toBeVisible();
+    }
+    await latest.scrollIntoViewIfNeeded();
+    await latest.hover();
+    await menuTrigger.click();
+    await expect(latestMenu).toBeVisible();
+    const reactionRow = latestMenu.locator(".dashboard-chat-menu-reaction-group");
+    await expect(reactionRow.locator("[data-dashboard-reaction-key]")).toHaveCount(4);
+    for (const name of ["Seen", "Agree", "Done", "Question"]) {
+      await expect(reactionRow.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    const menuBounds = await latestMenu.boundingBox();
+    const historyBounds = await page.locator("[data-dashboard-chat-list]").boundingBox();
+    const replyBounds = await latestMenu.getByRole("menuitem", { name: "Reply" }).boundingBox();
+    const reactions = await reactionRow.locator("[data-dashboard-reaction-key]").evaluateAll((buttons) => buttons.map((button) => {
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
+      const y = bounds.top + bounds.height / 2;
+      return { centerY: y, bottom: bounds.bottom, reachable: button.contains(document.elementFromPoint(x, y)) };
+    }));
+    expect(menuBounds.x).toBeGreaterThanOrEqual(historyBounds.x);
+    expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(historyBounds.x + historyBounds.width);
+    expect(menuBounds.y).toBeGreaterThanOrEqual(historyBounds.y);
+    expect(menuBounds.y + menuBounds.height).toBeLessThanOrEqual(historyBounds.y + historyBounds.height);
+    expect(reactions.every(({ reachable }) => reachable)).toBe(true);
+    const centers = reactions.map(({ centerY }) => centerY);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+    expect(Math.max(...reactions.map(({ bottom }) => bottom))).toBeLessThanOrEqual(replyBounds.y);
+    await expect(latestMenu.getByRole("menuitem", { name: "Create task" })).toBeVisible();
+    await expect(latestMenu.getByText(/^(Promote|Review|Player note)$/)).toHaveCount(0);
+    const reply = latestMenu.getByRole("menuitem", { name: "Reply" });
+    await reply.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(latestMenu.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(reply).toBeFocused();
+    if (width === 1165) {
+      await page.keyboard.press("Tab");
+      await expect(latestMenu.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(latestMenu).toBeHidden();
+    await expect(menuTrigger).toBeFocused();
+    if (width === 1165) {
+      await details.getByRole("button", { name: "Close conversation details" }).click();
+    }
+  }
+  await menuTrigger.press("Enter");
+  await expect(latestMenu).toBeVisible();
+  await latestMenu.getByRole("menuitem", { name: "Create task" }).click();
+  await expect.poll(() => chatActionPayloads.some((payload) => (
+    payload.action === "createActionItem" && payload.messageId === serverMessages.at(-1).id
+  ))).toBe(true);
 });
 
 test("Chat launcher thread hover keeps conversation geometry stable", async ({ page }) => {
@@ -3086,9 +3149,11 @@ test("Chat delete message does not resurrect after reload", async ({ page }) => 
   await expect(page.locator(`[data-dashboard-chat-message-id="${messageId}"]`)).toBeVisible();
 
   const message = page.locator(`[data-dashboard-chat-message-id="${messageId}"]`);
-  await message.locator(".dashboard-chat-message-menu summary").click();
+  await message.locator(".dashboard-chat-message-menu > summary").click();
   const removeMessageButton = page.locator(`[data-dashboard-remove-message="${messageId}"]`);
-  await expect(removeMessageButton).toHaveCount(1);
+  await expect(removeMessageButton).toBeHidden();
+  await message.locator(".dashboard-chat-message-menu-panel").getByText("Delete…", { exact: true }).click();
+  await expect(removeMessageButton).toBeVisible();
   await removeMessageButton.click();
   await expect(page.locator(".dashboard-chat-confirm-card")).toBeVisible();
   await page.locator("[data-dashboard-chat-confirm-apply]").click();

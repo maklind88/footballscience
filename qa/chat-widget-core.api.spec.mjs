@@ -1167,6 +1167,9 @@ test("chat message menu exposes WhatsApp baseline actions", () => {
 
   expect(result.html).toContain('data-dashboard-edit-message="m1"');
   expect(result.html).toContain('data-dashboard-forward-message="m1"');
+  expect(result.html).toContain('data-dashboard-reply-message="m1"');
+  expect(result.html).toContain('data-dashboard-copy-message="m1"');
+  expect(result.html).toContain('data-dashboard-toggle-pin-message="m1"');
   expect(result.html).toContain('data-dashboard-delete-message-for-me="m1"');
   expect(result.html).toContain('data-dashboard-delete-message-for-everyone="m1"');
   expect(result.html).toContain("dashboard-chat-edited-label");
@@ -1868,9 +1871,13 @@ test("chat message actions stay behind a compact hover menu", () => {
   expect(result.html).not.toContain('class="dashboard-chat-message-reaction-panel"');
   expect(result.html).toContain("Open message actions");
   expect(result.html).not.toContain("&#128578;");
-  expect(result.html).toContain("dashboard-chat-menu-reaction-group");
+  expect(result.html).toMatch(/class="dashboard-chat-message-menu-panel"[^>]*>\s*<div class="dashboard-chat-menu-reaction-group"/);
   expect(result.html).toContain("Reply");
   expect(result.html).toContain("Copy");
+  expect(result.html).toContain("Create task");
+  expect(result.html).not.toContain("dashboard-chat-promote-group");
+  expect(result.html).not.toContain('data-dashboard-chat-promote-target="review"');
+  expect(result.html).not.toContain('data-dashboard-chat-promote-target="player-note"');
   expect(result.html).toContain("Delete");
 });
 

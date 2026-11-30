@@ -317,21 +317,6 @@ export function createDashboardChatIntelligenceRenderer(dependencies = {}) {
     `;
   }
 
-  function renderMessagePromoteActions(message = {}) {
-    const messageId = String(message?.id || "").trim();
-    if (!messageId) {
-      return "";
-    }
-    return `
-      <div class="dashboard-chat-promote-group" role="group" aria-label="Promote message">
-        <strong>Promote</strong>
-        <button type="button" data-dashboard-copy-message="${escapeHtml(messageId)}" data-dashboard-chat-promote-target="task">Task</button>
-        <button type="button" data-dashboard-copy-message="${escapeHtml(messageId)}" data-dashboard-chat-promote-target="review">Review</button>
-        <button type="button" data-dashboard-copy-message="${escapeHtml(messageId)}" data-dashboard-chat-promote-target="player-note">Player note</button>
-      </div>
-    `;
-  }
-
   function renderWorkflowCard(card, buckets = {}, users = []) {
     const messages = buckets[card.key] || [];
     const latest = getLatestMessage(messages);
@@ -469,6 +454,5 @@ export function createDashboardChatIntelligenceRenderer(dependencies = {}) {
     renderConversationIntelligenceRail,
     renderThreadIntelligencePanel,
     renderMessageWorkflowBadges,
-    renderMessagePromoteActions,
   });
 }

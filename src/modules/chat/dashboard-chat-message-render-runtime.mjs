@@ -94,7 +94,8 @@ canUnpin
         .map((option) => {
           const userIds = reactions[option.key] || [];
           const isActive = currentUser?.id ? userIds.includes(currentUser.id) : false;
-          const countLabel = userIds.length ? ` ${userIds.length}` : "";
+          const label = userIds.length ? `${option.label}, ${userIds.length}` : option.label;
+          const count = userIds.length > 99 ? "99+" : userIds.length;
           return `
 <button
 type="button"
@@ -102,7 +103,9 @@ class="${isActive ? "is-active" : ""}"
 data-dashboard-message-reaction="${escapeHtml(message.id)}"
 data-dashboard-reaction-key="${escapeHtml(option.key)}"
 aria-pressed="${isActive}"
->${escapeHtml(option.label)}${escapeHtml(countLabel)}</button>
+aria-label="${escapeHtml(label)}"
+title="${escapeHtml(label)}"
+><span aria-hidden="true">${escapeHtml(option.symbol || option.label)}</span>${count ? `<small aria-hidden="true">${escapeHtml(count)}</small>` : ""}</button>
 `;
         })
         .join("")}

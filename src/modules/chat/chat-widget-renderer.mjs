@@ -402,7 +402,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     renderCoachWorkflowPanel,
     renderConversationIntelligenceRail,
     renderThreadIntelligencePanel,
-    renderMessagePromoteActions,
   } = chatIntelligenceRenderer;
   const { renderThreadActionPlanPanel } = chatActionPlanRenderer;
 
@@ -872,16 +871,17 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const canDeleteChat = !isPreviewOnly && canDeleteMessage(message, currentUser);
     const canDeleteForMe = !isPreviewOnly && messageStatus !== "pending" && messageStatus !== "failed" && messageStatus !== "deleted";
     const canEditChat = !isPreviewOnly && isOwn && canDeleteForMe;
-    const canForwardChat = !isPreviewOnly && canDeleteForMe && Boolean(String(message.text || "").trim());
+    const hasMessageText = Boolean(String(message.text || "").trim());
+    const canForwardChat = canDeleteForMe && hasMessageText;
+    const canCreateTask = canDeleteForMe && hasMessageText;
     const canPinChat = !isPreviewOnly && canPinMessage(currentUser);
     const canRetryMessage = isOwn && messageStatus === "failed";
     const pinLabel = message.pinnedAt ? "Unpin" : "Pin";
     const replyMessage = message.replyToId ? getMessageById(message.replyToId) : null;
     const replyMarkup = replyMessage ? renderReplyReference(replyMessage, users, { compact: true }) : "";
     const priorityMarkup = "";
-    const reactionMarkup = isPreviewOnly ? "" : renderMessageReactions(message, currentUser);
+    const reactionMarkup = canDeleteForMe ? renderMessageReactions(message, currentUser) : "";
     const workflowBadgeMarkup = "";
-    const promoteActionMarkup = isPreviewOnly ? "" : renderMessagePromoteActions(message);
     const hasAttachments = Array.isArray(message.attachments) && message.attachments.length > 0;
     const cardStateClasses = [
       normalizedPriority && normalizedPriority !== "normal" ? ` is-priority-${escapeHtml(normalizedPriority)}` : "",
@@ -922,48 +922,31 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       <div class="dashboard-chat-bubble">
         <div class="dashboard-chat-message-content">
         ${isPreviewOnly ? "" : `<details class="dashboard-chat-message-menu">
-          <summary aria-label="Open message actions">
-            <span aria-hidden="true">&#8964;</span>
+          <summary aria-label="Open message actions" aria-haspopup="menu">
+            <span aria-hidden="true">&#8230;</span>
           </summary>
-          <div class="dashboard-chat-message-menu-panel" role="menu">
-            <button type="button" class="dashboard-chat-menu-action" data-dashboard-reply-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8617;</span><span>Reply</span></button>
-            ${
-              canEditChat
-                ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-edit-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#9998;</span><span>Edit</span></button>`
-                : ""
-            }
-            ${
-              canRetryMessage
-                ? `<button type="button" class="dashboard-chat-menu-action is-primary" data-dashboard-retry-message="${escapeHtml(message.id)}" data-dashboard-chat-message-retry="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8635;</span><span>Retry send</span></button>`
-                : ""
-            }
-            <button type="button" class="dashboard-chat-menu-action" data-dashboard-copy-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#10697;</span><span>Copy</span></button>
-            ${
-              canForwardChat
-                ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-forward-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#10148;</span><span>Forward</span></button>`
-                : ""
-            }
-            ${promoteActionMarkup}
-            ${
-              reactionMarkup
-                ? `<div class="dashboard-chat-menu-reaction-group" role="group" aria-label="React to message"><strong>React</strong>${reactionMarkup}</div>`
-                : ""
-            }
-            ${
-              canPinChat
-                ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-toggle-pin-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#9733;</span><span>${escapeHtml(pinLabel)}</span></button>`
-                : ""
-            }
-            ${
-              canDeleteForMe
-                ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-delete-message-for-me="${escapeHtml(message.id)}" aria-label="Delete message for me" role="menuitem"><span aria-hidden="true">&#128465;</span><span>Delete for me</span></button>`
-                : ""
-            }
-            ${
-              canDeleteChat
-                ? `<button type="button" class="dashboard-chat-menu-action is-danger" data-dashboard-delete-message-for-everyone="${escapeHtml(message.id)}" data-dashboard-remove-message="${escapeHtml(message.id)}" aria-label="Delete message from ${escapeHtml(userName)} for everyone" role="menuitem"><span aria-hidden="true">&#128465;</span><span>Delete for everyone</span></button>`
-                : ""
-            }
+          <div class="dashboard-chat-message-menu-panel" role="menu" aria-label="Message actions">
+            ${reactionMarkup ? `<div class="dashboard-chat-menu-reaction-group" role="group" aria-label="Quick reactions">${reactionMarkup}</div>` : ""}
+            <div class="dashboard-chat-menu-section" role="group" aria-label="Message shortcuts">
+              ${canRetryMessage ? `<button type="button" class="dashboard-chat-menu-action is-primary" data-dashboard-retry-message="${escapeHtml(message.id)}" data-dashboard-chat-message-retry="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8635;</span><span>Retry send</span></button>` : ""}
+              <button type="button" class="dashboard-chat-menu-action" data-dashboard-reply-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8617;</span><span>Reply</span></button>
+              ${canEditChat ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-edit-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#9998;</span><span>Edit</span></button>` : ""}
+              ${hasMessageText ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-copy-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#10697;</span><span>Copy</span></button>` : ""}
+              ${canForwardChat ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-forward-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8599;</span><span>Forward</span></button>` : ""}
+            </div>
+            ${canPinChat || canCreateTask ? `
+              <div class="dashboard-chat-menu-section" role="group" aria-label="Organize message">
+                ${canPinChat ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-toggle-pin-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#9734;</span><span>${escapeHtml(pinLabel)}</span></button>` : ""}
+                ${canCreateTask ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-copy-message="${escapeHtml(message.id)}" data-dashboard-chat-promote-target="task" role="menuitem"><span aria-hidden="true">&#9744;</span><span>Create task</span></button>` : ""}
+              </div>
+            ` : ""}
+            ${canDeleteForMe || canDeleteChat ? `
+              <details class="dashboard-chat-message-menu-delete">
+                <summary class="dashboard-chat-menu-action is-danger"><span aria-hidden="true">&#128465;&#65038;</span><span>Delete…</span><span class="dashboard-chat-menu-disclosure" aria-hidden="true">&#8250;</span></summary>
+                ${canDeleteForMe ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-delete-message-for-me="${escapeHtml(message.id)}" aria-label="Delete message for me" role="menuitem">Delete for me</button>` : ""}
+                ${canDeleteChat ? `<button type="button" class="dashboard-chat-menu-action is-danger" data-dashboard-delete-message-for-everyone="${escapeHtml(message.id)}" data-dashboard-remove-message="${escapeHtml(message.id)}" aria-label="Delete message from ${escapeHtml(userName)} for everyone" role="menuitem">Delete for everyone</button>` : ""}
+              </details>
+            ` : ""}
           </div>
         </details>`}
         ${priorityMarkup}

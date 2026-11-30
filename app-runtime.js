@@ -11,6 +11,7 @@ import { createDashboardChatDomainRuntime } from "./src/modules/chat/dashboard-c
 import { createDashboardChatMessageRuntime } from "./src/modules/chat/dashboard-chat-message-runtime.mjs?v=chat-history-tombstone-20260629";
 import { createDashboardChatMessageActionsRuntime } from "./src/modules/chat/dashboard-chat-message-actions-runtime.mjs";
 import { createDashboardChatMessageRenderRuntime } from "./src/modules/chat/dashboard-chat-message-render-runtime.mjs";
+import { handleDashboardChatMessageMenuKey, positionDashboardChatMessageMenu } from "./src/modules/chat/chat-message-menu.mjs";
 import { createDashboardChatWidgetRuntime, filterDashboardChatInbox } from "./src/modules/chat/dashboard-chat-widget-runtime.mjs?v=chat-desktop-20261130";
 import { createDashboardChatLauncherRuntime } from "./src/modules/chat/dashboard-chat-launcher-runtime.mjs";
 import { createDashboardChatComposerRuntime } from "./src/modules/chat/dashboard-chat-composer-runtime.mjs";
@@ -393,10 +394,10 @@ const dashboardChatWidgetConversationMessageLimit = 500;
 const dashboardChatApiPageLimit = 40;
 const dashboardChatPinnedLimit = 3;
 const dashboardChatReactionOptions = [
-{ key: "seen", label: "Seen" },
-{ key: "agree", label: "Agree" },
-{ key: "done", label: "Done" },
-{ key: "question", label: "Question" },
+{ key: "seen", label: "Seen", symbol: "👀" },
+{ key: "agree", label: "Agree", symbol: "👍" },
+{ key: "done", label: "Done", symbol: "✅" },
+{ key: "question", label: "Question", symbol: "❓" },
 ];
 const dashboardChatThreadRuntimeBindings = {
   getDashboardChatThreadMessages: () => [],
@@ -3879,6 +3880,9 @@ ui.dashboardChatWidgetRoot?.addEventListener("toggle", (event) => {
   if (!menu) {
     return;
   }
+  const isMessageMenu = menu.matches(".dashboard-chat-message-menu");
+  if (isMessageMenu) positionDashboardChatMessageMenu(menu);
+  if (event.target !== menu) return;
   if (menu.open) {
     closeChatMenus(menu);
     return;
@@ -3887,6 +3891,14 @@ ui.dashboardChatWidgetRoot?.addEventListener("toggle", (event) => {
     win.setTimeout(() => renderDashboardChatWidget(), 0);
   }
 }, true);
+function repositionOpenDashboardChatMessageMenu(event) {
+  const menu = ui.dashboardChatWidgetRoot?.querySelector(".dashboard-chat-message-menu[open]");
+  if (menu && (event.type === "resize" || event.target === menu.closest("[data-dashboard-chat-list]"))) {
+    positionDashboardChatMessageMenu(menu);
+  }
+}
+ui.dashboardChatWidgetRoot?.addEventListener("scroll", repositionOpenDashboardChatMessageMenu, true);
+win.addEventListener("resize", repositionOpenDashboardChatMessageMenu);
 function insertDashboardChatComposerEmoji(nextEmoji = "") {
   const emoji = String(nextEmoji || "").trim();
   if (!emoji) {
@@ -4800,6 +4812,7 @@ targetInput.value = normalizedValue;
 syncDashboardChatGroupCreateForm(targetInput.closest("[data-dashboard-chat-group-create-form]"));
 });
 ui.dashboardChatWidgetRoot?.addEventListener("keydown", (event) => {
+if (handleDashboardChatMessageMenuKey(event)) return;
 const chatInput = event.target.closest?.("[data-dashboard-chat-input]");
 const mentionPicker = chatInput?.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-mention-picker]:not([hidden])");
 if (mentionPicker) {

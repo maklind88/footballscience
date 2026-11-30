@@ -12,6 +12,7 @@ function reviewerKey(user) {
 const registrationLabels = Object.freeze({
   "awaiting-account": "Waiting for the player to set up an account",
   "verify-email": "Waiting for email verification",
+  ready: "Ready to review",
   unavailable: "This email cannot be used for player access",
 });
 
@@ -65,6 +66,7 @@ function renderRequest(document, request, players, review) {
   const status = registrationLabels[request.registration];
   if (status) {
     const note = document.createElement("span");
+    note.className = "player-request-state";
     note.textContent = status;
     details.append(note);
   }
@@ -120,6 +122,18 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     const refresh = section.querySelector("[data-player-requests-refresh]");
     const controller = new AbortController();
     const navigation = mountPlayerAppNavigation(management, controller.signal);
+    const requestCount = navigation.querySelector("[data-player-pending-count]");
+    const requestTab = requestCount.closest("button");
+
+    function showRequestCount(count, hasMore = false) {
+      const label = hasMore ? `${count}+` : String(count);
+      requestCount.hidden = count === 0;
+      requestCount.textContent = count ? label : "";
+      if (count) requestTab.setAttribute("aria-description", `${label} pending requests`);
+      else requestTab.removeAttribute("aria-description");
+    }
+
+    showRequestCount(0);
     const unavailable = management.querySelector("[data-player-access-unavailable]");
     unavailable.hidden = true;
     const isCurrent = () => active?.controller === controller && management.isConnected &&
@@ -202,6 +216,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
         if (!Array.isArray(data.requests)) throw new Error("Invalid player account request response.");
         const players = Array.isArray(data.players) ? data.players : [];
         list.replaceChildren(...data.requests.map((row) => renderRequest(document, row, players, load)));
+        showRequestCount(data.requests.length, data.hasMore === true);
         status.textContent = [
           handled ? done : "",
           data.requests.length ? "" : "No pending player account requests.",

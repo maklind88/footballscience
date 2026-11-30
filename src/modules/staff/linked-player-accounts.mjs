@@ -2,6 +2,7 @@ import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { playerAccountDirectoryMarkup, playerInitials, renderPlayerAccountRow } from "./player-account-directory-view.mjs";
 
 const endpoint = "/api/player-account-requests?view=accounts";
+const linkedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const searchText = (value) => String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase().trim();
 
 export function mountLinkedPlayerAccounts(section, { request, win, signal, isCurrent }) {
@@ -15,7 +16,11 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
   const list = find("[data-player-account-list]");
   const noMatches = find("[data-player-search-empty]");
   const details = find("[data-player-account-detail]");
-  const placeholder = find("[data-player-account-placeholder]");
+  const detailName = find("[data-player-account-name]");
+  const linkedSince = find("[data-player-account-linked-since]");
+  const linkedTime = linkedSince.querySelector("time");
+  const back = find("[data-player-account-back]");
+  const tableScroll = find("[data-player-account-scroll]");
   const form = find("#playerAccountPasswordForm");
   const password = form.elements.password;
   const accountActions = find(".player-access-actions");
@@ -26,6 +31,7 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
   let selectedId = "";
   let verified = false;
   let busy = false;
+  let listScrollTop = 0;
 
   const current = () => !signal.aborted && isCurrent();
   const selected = () => accounts.get(selectedId);
@@ -41,6 +47,7 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
   function updateButtons() {
     refresh.disabled = busy;
     search.disabled = busy;
+    back.disabled = busy;
     for (const row of list.querySelectorAll("button")) row.disabled = busy;
     for (const input of form.querySelectorAll("button, input")) input.disabled = busy || !verified;
     changePassword.disabled = busy || !verified;
@@ -48,44 +55,60 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
   }
 
   function selectAccount(id) {
-    if (selectedId !== id) {
-      selectedId = id;
+    const account = accounts.get(id);
+    const nextId = account ? id : "";
+    if (selectedId !== nextId) {
+      selectedId = nextId;
       showPassword(false);
       actionStatus.textContent = "";
     }
-    const account = selected();
-    for (const row of list.querySelectorAll("[data-player-account-row]")) {
-      row.setAttribute("aria-pressed", String(row.dataset.playerAccountRow === selectedId));
+    for (const row of list.querySelectorAll("[data-player-register-row]")) {
+      const rowSelected = row.dataset.playerRegisterRow === selectedId;
+      row.querySelector("[data-player-account-row]").setAttribute("aria-expanded", String(rowSelected));
+      const state = row.querySelector("[data-player-register-state]");
+      state.textContent = verified ? "Linked" : "Refresh required";
+      state.dataset.verified = String(verified);
     }
+    controls.toggleAttribute("data-player-account-inspected", Boolean(account));
     details.hidden = !account;
-    placeholder.hidden = Boolean(account);
     if (!account) return;
     find("[data-player-account-initials]").textContent = playerInitials(account.name);
-    find("[data-player-account-name]").textContent = account.name;
+    detailName.textContent = account.name;
     find("[data-player-account-email]").textContent = account.email || "Unavailable";
     find("[data-player-account-state]").textContent = verified ? "Linked" : "Refresh required";
+    const linkedDate = new Date(account.linkedAt || "");
+    linkedSince.hidden = !Number.isFinite(linkedDate.getTime());
+    if (!linkedSince.hidden) {
+      linkedTime.dateTime = linkedDate.toISOString();
+      linkedTime.textContent = linkedDateFormat.format(linkedDate);
+    }
     changePassword.hidden = account.canSetPassword !== true;
     find("[data-player-password-unavailable]").hidden = account.canSetPassword === true;
     if (!verified || account.canSetPassword !== true) showPassword(false);
   }
 
-  function filterAccounts({ selectFirst = false } = {}) {
+  function filterAccounts() {
     const terms = searchText(search.value).split(/\s+/).filter(Boolean);
-    const rows = Array.from(list.querySelectorAll("[data-player-account-row]"));
-    for (const row of rows) row.hidden = !terms.every((term) => searchText(row.textContent).includes(term));
-    const first = rows.find((row) => !row.hidden);
-    noMatches.hidden = Boolean(first);
-    if (rows.some((row) => !row.hidden && row.dataset.playerAccountRow === selectedId)) {
-      selectAccount(selectedId);
-    } else {
-      selectAccount(selectFirst ? first?.dataset.playerAccountRow || "" : "");
+    let hasMatches = false;
+    let visibleSelection = "";
+    for (const row of list.querySelectorAll("[data-player-register-row]")) {
+      const id = row.dataset.playerRegisterRow;
+      const account = accounts.get(id);
+      const searchableText = searchText([account?.name, account?.email].filter(Boolean).join(" "));
+      row.hidden = !terms.every((term) => searchableText.includes(term));
+      if (!row.hidden) {
+        hasMatches = true;
+        if (id === selectedId) visibleSelection = id;
+      }
     }
+    noMatches.hidden = hasMatches;
+    selectAccount(visibleSelection);
   }
 
-  function renderAccounts({ selectFirst = false } = {}) {
+  function renderAccounts() {
     list.replaceChildren(...Array.from(accounts.values(), (account) => renderPlayerAccountRow(section.ownerDocument, account)));
     controls.hidden = accounts.size === 0;
-    filterAccounts({ selectFirst });
+    filterAccounts();
   }
 
   async function run(operation, onFailure) {
@@ -113,10 +136,9 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
       const data = await request("GET", undefined, endpoint);
       if (!data || !current()) return;
       if (!Array.isArray(data.accounts)) throw new Error("Invalid linked account list.");
-      const firstLoad = accounts.size === 0 && !search.value;
       accounts = new Map(data.accounts.map((account) => [account.userId, account]));
       verified = true;
-      renderAccounts({ selectFirst: firstLoad });
+      renderAccounts();
       listStatus.textContent = accounts.size ? "" : "No linked player accounts.";
     }, () => {
       selectAccount(selectedId);
@@ -172,8 +194,21 @@ export function mountLinkedPlayerAccounts(section, { request, win, signal, isCur
   refresh.addEventListener("click", () => void load(), { signal });
   search.addEventListener("input", () => filterAccounts(), { signal });
   list.addEventListener("click", (event) => {
-    const row = event.target.closest("[data-player-account-row]");
-    if (row && !busy && current()) selectAccount(row.dataset.playerAccountRow);
+    const manage = event.target.closest("[data-player-account-row]");
+    if (!manage || busy || !current()) return;
+    listScrollTop = tableScroll.scrollTop;
+    selectAccount(manage.dataset.playerAccountRow);
+    detailName.focus({ preventScroll: true });
+    detailName.scrollIntoView({ block: "nearest" });
+  }, { signal });
+  back.addEventListener("click", () => {
+    const previous = Array.from(list.querySelectorAll("[data-player-account-row]"))
+      .find((button) => button.dataset.playerAccountRow === selectedId);
+    selectAccount("");
+    tableScroll.scrollTop = listScrollTop;
+    const focusTarget = previous || search;
+    focusTarget.focus({ preventScroll: true });
+    focusTarget.scrollIntoView({ block: "nearest" });
   }, { signal });
   changePassword.addEventListener("click", () => showPassword(form.hidden), { signal });
   find("[data-player-cancel-password]").addEventListener("click", () => {

@@ -80,6 +80,7 @@ test("Player App opens from More and keeps invitation work across sections on mo
   await page.route("**/api/player-account-requests?view=accounts", (route) => route.fulfill({ json: { ok: true, accounts: [] } }));
 
   const id = "514da87c-e443-4543-b87d-ce04e616c961";
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   let registration = "verify-email";
   let decision;
   let invitationData = [];
@@ -88,7 +89,6 @@ test("Player App opens from More and keeps invitation work across sections on mo
     expect(request.headers().authorization).toBe(`Bearer ${token}`);
     if (request.method() === "POST") {
       expect(request.postDataJSON()).toEqual({ playerId: "profile-b" });
-      const expiresAt = "2026-12-07T00:00:00Z";
       invitationData = [{ id, playerId: "profile-b", expiresAt }];
       return route.fulfill({ status: 201, json: { ok: true, id, expiresAt, code: "ABCDE-12345-ABCDE-12345" } });
     }
@@ -130,6 +130,9 @@ test("Player App opens from More and keeps invitation work across sections on mo
   const sections = playerAppSections(page);
   await expect(sections.getByRole("button", { name: "Accounts", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(accounts).toBeVisible();
+  const pendingCount = sections.locator("[data-player-pending-count]");
+  await expect(pendingCount).toBeVisible();
+  await expect(pendingCount).toHaveText("1");
   await expect(invitationPanel).toBeHidden();
   await expect(inbox).toBeHidden();
   expect(await sections.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
@@ -156,6 +159,9 @@ test("Player App opens from More and keeps invitation work across sections on mo
   await openPlayerAppSection(page, "Invitations");
   await expect(code).toHaveValue("ABCDE-12345-ABCDE-12345");
   expect(playerWrites()).toEqual(["POST"]);
+  const invitation = invitationPanel.getByRole("listitem").filter({ hasText: "QA Player" });
+  await expect(invitation.getByText("Active", { exact: true })).toBeVisible();
+  await expect(invitation.locator("time")).toHaveAttribute("datetime", expiresAt);
 
   await invitationPanel.getByRole("button", { name: "Revoke code for QA Player" }).click();
   await expect(invitationPanel.getByRole("status")).toHaveText("Invitation revoked.");
@@ -167,6 +173,7 @@ test("Player App opens from More and keeps invitation work across sections on mo
 
   registration = "ready";
   await inbox.getByRole("button", { name: "Refresh" }).click();
+  await expect(inbox.getByText("Ready to review", { exact: true })).toBeVisible();
   const select = inbox.getByRole("combobox", { name: "Squad player" });
   await expect(select).toHaveValue("");
   await expect(select.locator("option")).toHaveText(["Choose a player", "Alex Example · #12", "QA Player"]);
@@ -175,15 +182,19 @@ test("Player App opens from More and keeps invitation work across sections on mo
   await expect(inbox.getByRole("status")).toContainText("Player linked and approved.");
   expect(decision).toEqual({ id, playerId: "profile-b" });
   await expect(inbox.getByText("qa-player@example.test")).toHaveCount(0);
+  await expect(pendingCount).toBeHidden();
 });
 
 test("Admin opens the existing Player App controls in Team without reloading", async ({ page }) => {
+  const initialTime = new Date("2026-11-30T20:00:00Z");
+  const untilExpiryMs = 2 * 60 * 1000;
+  await page.clock.install({ time: initialTime });
   await mockAdmin(page, true);
   await page.route("**/api/audit-log?limit=80", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
   const player = { id: "qa-admin-invite-player", name: "QA Invitation Player" };
   const invitationId = "514da87c-e443-4543-b87d-ce04e616c961";
   const requestId = "4d64e4f4-9cf9-4d7b-8ae3-12212b500eee";
-  const expiresAt = "2026-12-07T00:00:00Z";
+  const expiresAt = new Date(initialTime.getTime() + untilExpiryMs).toISOString();
   const calls = [];
   let invitations = [];
   await page.route("**/api/player-account-requests**", (route) => {
@@ -225,18 +236,30 @@ test("Admin opens the existing Player App controls in Team without reloading", a
   await expect(teamAccountViews(page).getByRole("button", { name: "Player App", exact: true })).toHaveAttribute("aria-pressed", "true");
   const management = page.getByRole("region", { name: "Player App", exact: true });
   await expect(management.getByRole("region", { name: "Player accounts", exact: true })
-    .getByRole("button", { name: /QA Linked Player.*linked@example.test/ })).toBeVisible();
+    .getByRole("button", { name: /QA Linked Player/ })).toBeVisible();
   await openPlayerAppSection(page, "Requests");
   await expect(management.getByRole("region", { name: "Player account requests" }).getByText("pending@example.test")).toBeVisible();
   await openPlayerAppSection(page, "Invitations");
   const invitationPanel = management.getByRole("region", { name: "Player invitations" });
-  await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: player.name });
+  const invitePlayer = invitationPanel.getByRole("combobox", { name: "Squad player" });
+  const eligiblePlayer = invitePlayer.locator("option").filter({ hasText: player.name });
+  await invitePlayer.selectOption({ label: player.name });
   await invitationPanel.getByRole("button", { name: "Create invitation code" }).click();
-  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveValue("ABCDE-12345-ABCDE-12345");
+  const code = invitationPanel.getByRole("textbox", { name: "Invitation code" });
+  const invitation = invitationPanel.getByRole("listitem").filter({ hasText: player.name });
+  await expect(code).toHaveValue("ABCDE-12345-ABCDE-12345");
+  await expect(invitation.getByText("Active", { exact: true })).toBeVisible();
+  await expect(eligiblePlayer).toHaveCount(0);
+
+  await page.clock.fastForward(untilExpiryMs + 1000);
+  await expect(invitation.getByText("Expired", { exact: true })).toBeVisible();
+  await expect(code).toBeHidden();
+  await expect(invitation.getByRole("button", { name: /Revoke code/ })).toBeHidden();
+  await expect(eligiblePlayer).toHaveCount(1);
   expect(calls.filter(({ method }) => method !== "GET")).toEqual([{ method: "POST", view: "invitations" }]);
 });
 
-test("Player accounts show sign-in details and handle password and access changes for the selected player", async ({ page }) => {
+test("Player accounts open a profile inspector from the register and return to the same search on mobile", async ({ page }) => {
   await mockAdmin(page, true);
   const key = {
     playerId: "profile-b",
@@ -269,20 +292,51 @@ test("Player accounts show sign-in details and handle password and access change
     return route.fulfill({ json: { ok: true } });
   });
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   await openAdminWorkspace(page, "/?workspace=home");
   await openTeamFromMore(page);
   await openPlayerApp(page);
   const linked = page.getByRole("region", { name: "Player accounts", exact: true });
-  const firstPlayer = linked.getByRole("button", { name: /QA Player.*qa-player@example.test/ });
-  const secondPlayer = linked.getByRole("button", { name: /Jamie Example.*jamie@example.test/ });
+  const firstPlayer = linked.getByRole("button", { name: /QA Player/ });
+  const secondPlayer = linked.getByRole("button", { name: /Jamie Example/ });
+  const detail = linked.locator("[data-player-account-detail]");
+  const back = linked.getByRole("button", { name: "Back to accounts", exact: true });
+  const filter = linked.getByRole("searchbox", { name: "Search player accounts" });
+  const register = linked.getByRole("table", { name: "Linked player accounts" });
+  await expect(register.getByRole("columnheader", { name: "Sign-in email", exact: true })).toBeVisible();
   await expect(firstPlayer).toBeVisible();
   await expect(secondPlayer).toBeVisible();
-  const filter = linked.getByRole("searchbox", { name: "Search player accounts" });
+  await expect(register.getByRole("cell", { name: label.email, exact: true })).toBeVisible();
+  await expect(register.getByRole("cell", { name: second.email, exact: true })).toBeVisible();
+  await expect(detail).toBeHidden();
   await filter.fill("jamie");
   await expect(firstPlayer).toBeHidden();
   await secondPlayer.click();
-  await expect(linked.locator("[data-player-account-email]")).toHaveText(second.email);
+  await expect(detail).toBeVisible();
+  await expect(detail.locator("[data-player-account-email]")).toHaveText(second.email);
+  await expect(detail.getByText("Linked since", { exact: true })).toBeVisible();
+  await expect(detail.locator("time")).toHaveAttribute("datetime", new Date(second.linkedAt).toISOString());
+  await expect(secondPlayer).toHaveAttribute("aria-expanded", "true");
   await expect(linked.getByRole("button", { name: "Change password" })).toBeHidden();
+  await back.click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(filter).toHaveValue("jamie");
+  await secondPlayer.click();
+  await expect(detail).toBeVisible();
+  await expect(detail.locator("[data-player-account-email]")).toHaveText(second.email);
+  await expect(detail.getByRole("heading", { name: second.name, exact: true })).toBeFocused();
+  await expect(register).toBeHidden();
+  await expect(secondPlayer).toBeHidden();
+  await expect(filter).toBeHidden();
+  await back.click();
+  await expect(detail).toBeHidden();
+  await expect(filter).toHaveValue("jamie");
+  await expect(firstPlayer).toBeHidden();
+  await expect(secondPlayer).toBeFocused();
+  expect(actions).toEqual([]);
+
+  await page.setViewportSize({ width: 1165, height: 764 });
   await filter.fill("");
   await firstPlayer.click();
   await expect(linked.locator("[data-player-account-email]")).toHaveText(label.email);
@@ -324,6 +378,7 @@ test("Player accounts show sign-in details and handle password and access change
   await expect(linked.locator("[data-linked-accounts-status]")).toHaveText("Player App access revoked.");
   await expect(firstPlayer).toHaveCount(0);
   await expect(secondPlayer).toBeVisible();
+  await expect(detail).toBeHidden();
   expect(actions).toEqual([
     { ...key, action: "set-password", password: "a-weak-password" },
     { ...key, action: "set-password", password },

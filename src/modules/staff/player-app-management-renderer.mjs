@@ -5,7 +5,7 @@ export function renderPlayerAppManagement() {
       <div class="player-access-nav workspace-settings-nav" role="group" aria-label="Player App sections">
         <button type="button" data-player-access-view="accounts" aria-controls="playerAccessAccounts" aria-pressed="true">Accounts</button>
         <button type="button" data-player-access-view="invitations" aria-controls="playerAccessInvitations" aria-pressed="false">Invitations</button>
-        <button type="button" data-player-access-view="requests" aria-controls="playerAccessRequests" aria-pressed="false">Requests</button>
+        <button type="button" data-player-access-view="requests" aria-controls="playerAccessRequests" aria-pressed="false">Requests <span class="player-access-task-count" data-player-pending-count aria-hidden="true" hidden></span></button>
       </div>
       <p class="player-access-status" data-player-access-unavailable role="status" hidden>Player App account management is unavailable for this team.</p>
       <div id="playerAccessAccounts" class="player-access-pane" data-player-access-pane="accounts">
@@ -13,7 +13,10 @@ export function renderPlayerAppManagement() {
       </div>
       <div id="playerAccessInvitations" class="player-access-pane" data-player-access-pane="invitations" hidden>
         <section class="player-access-surface" data-player-invitations aria-labelledby="playerInvitationsTitle" hidden>
-          <header class="player-access-header"><h3 id="playerInvitationsTitle">Player invitations</h3></header>
+          <header class="player-access-header">
+            <h3 id="playerInvitationsTitle">Player invitations</h3>
+            <button type="button" class="player-access-quiet" data-player-invitation-refresh>Refresh</button>
+          </header>
           <form class="platform-form player-request-approval" data-player-invitation-form>
             <label>Squad player <select name="player" required></select></label>
             <button type="submit" class="player-access-primary">Create invitation code</button>

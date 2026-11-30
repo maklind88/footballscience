@@ -6,12 +6,14 @@ export function mountPlayerInvitations(section, { request, win, signal, isCurren
   const document = section.ownerDocument;
   const form = section.querySelector("[data-player-invitation-form]");
   const select = form.elements.player;
+  const refresh = section.querySelector("[data-player-invitation-refresh]");
   const list = section.querySelector("[data-player-invitation-list]");
   const status = section.querySelector("[data-player-invitation-status]");
   const result = section.querySelector("[data-player-invitation-result]");
   const code = result.querySelector("input");
   let currentInvitationId = "";
   let busy = false;
+  let expiryTimer;
 
   function clearCode() {
     code.value = "";
@@ -21,32 +23,59 @@ export function mountPlayerInvitations(section, { request, win, signal, isCurren
 
   function render(data) {
     if (!Array.isArray(data.players) || !Array.isArray(data.invitations)) throw new Error("Invalid invitations.");
+    win.clearTimeout(expiryTimer);
+    const now = Date.now();
     const players = new Map(data.players.map((player) => [player.id, player]));
-    const openInvites = new Set(data.invitations.map(({ playerId }) => playerId));
-    select.replaceChildren(new document.defaultView.Option("Choose a player", "", true, true));
-    select.options[0].disabled = true;
-    for (const { id, name, number } of players.values()) {
-      if (!openInvites.has(id)) select.append(new document.defaultView.Option(number ? `${name} · #${number}` : name, id));
-    }
-    list.replaceChildren(...data.invitations.map((invitation) => {
+    const activeInvites = new Set();
+    let nextExpiry = Infinity;
+    const rows = data.invitations.map((invitation) => {
+      const expiresAt = new Date(invitation.expiresAt || "");
+      const timestamp = expiresAt.getTime();
+      const expired = Number.isFinite(timestamp) && timestamp <= now;
+      if (!expired) activeInvites.add(invitation.playerId);
+      if (timestamp > now) nextExpiry = Math.min(nextExpiry, timestamp);
+      if (expired && currentInvitationId === invitation.id) clearCode();
+
       const row = document.createElement("div");
       row.className = "profile-image-field";
       row.setAttribute("role", "listitem");
       const details = document.createElement("div");
       const name = document.createElement("strong");
       name.textContent = players.get(invitation.playerId)?.name || "Squad player";
-      const expires = document.createElement("span");
-      expires.textContent = `Expires ${dateFormat.format(new Date(invitation.expiresAt))}`;
-      details.append(name, expires);
+      const state = document.createElement("span");
+      state.className = "player-invitation-state";
+      state.dataset.state = expired ? "expired" : "active";
+      state.textContent = expired ? "Expired" : "Active";
+      details.append(name, state);
+      if (Number.isFinite(timestamp)) {
+        const expires = document.createElement("time");
+        expires.dateTime = expiresAt.toISOString();
+        expires.textContent = `${expired ? "Expired" : "Expires"} ${dateFormat.format(expiresAt)}`;
+        details.append(expires);
+      }
       const revoke = document.createElement("button");
       revoke.type = "button";
       revoke.className = "dashboard-row-action";
       revoke.textContent = "Revoke code";
+      revoke.hidden = expired;
       revoke.setAttribute("aria-label", `Revoke code for ${name.textContent}`);
       revoke.addEventListener("click", () => void load("PATCH", { revokeId: invitation.id }));
       row.append(details, revoke);
       return row;
-    }));
+    });
+    const selection = select.value;
+    select.replaceChildren(new document.defaultView.Option("Choose a player", "", true, true));
+    select.options[0].disabled = true;
+    for (const { id, name, number } of players.values()) {
+      if (!activeInvites.has(id)) select.append(new document.defaultView.Option(number ? `${name} · #${number}` : name, id));
+    }
+    if (Array.from(select.options).some((option) => option.value === selection && selection)) select.value = selection;
+    list.replaceChildren(...rows);
+    if (Number.isFinite(nextExpiry) && !signal.aborted) {
+      expiryTimer = win.setTimeout(() => {
+        if (isCurrent()) render(data);
+      }, Math.min(nextExpiry - now + 10, 2147483647));
+    }
   }
 
   function setBusy(next) {
@@ -87,6 +116,7 @@ export function mountPlayerInvitations(section, { request, win, signal, isCurren
     }
   }
 
+  refresh.addEventListener("click", () => void load(), { signal });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (select.value) void load("POST", { playerId: select.value });
@@ -105,6 +135,7 @@ export function mountPlayerInvitations(section, { request, win, signal, isCurren
     }
   }, { signal });
   signal.addEventListener("abort", () => {
+    win.clearTimeout(expiryTimer);
     clearCode();
     list.replaceChildren();
     select.replaceChildren();

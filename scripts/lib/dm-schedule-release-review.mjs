@@ -42,7 +42,7 @@ export function assertReleaseReview({ sha, run, approvals, environment, policies
 
 export function verifyDmScheduleReleaseReview({ branch, sha, mode, skipGithubWait, runId, readApi }) {
   if (branch !== reviewBranch && !runId) return;
-  invariant(mode === "safe" && !skipGithubWait, "Reviewed DM/Schedule releases must keep the complete Safe Lane workflow.");
+  invariant(mode === "safe" && !skipGithubWait, "Reviewed DM/Schedule releases require the staged release workflow and completed GitHub checks.");
   invariant(/^[1-9][0-9]*$/.test(String(runId || "")), "Set RELEASE_REVIEW_RUN_ID to the manually approved release review run.");
   const prefix = `repos/${reviewRepository}`;
   assertReleaseReview({ sha,

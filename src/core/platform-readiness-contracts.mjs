@@ -156,14 +156,14 @@ export const platformReadinessWorkflowRequirements = Object.freeze([
   Object.freeze({
     id: "fast-deploy",
     area: "accounts-secrets",
-    label: "Fast deploy",
+    label: "Direct production publication",
     packageScript: "deploy",
     command: "npm run deploy",
   }),
   Object.freeze({
     id: "safe-deploy",
     area: "staging-mirror",
-    label: "Safe deploy",
+    label: "Staged production publication",
     packageScript: "deploy:safe",
     command: "npm run deploy:safe",
   }),
@@ -348,8 +348,8 @@ export const platformOperatingPriorities = Object.freeze([
     priority: 5,
     label: "Staging mirror hardening",
     risk: "Risky work cannot be proven safely if staging shares Live assumptions or missing secrets.",
-    target: "Staging has its own host, Supabase project, QA login, and authenticated smoke before risky Live releases.",
-    nextStep: "Make staging env requirements mandatory for safe-lane release ownership.",
+    target: "Staging has its own host, Supabase project, and QA login for releases that need an isolated deployment or write tests.",
+    nextStep: "Verify the staging environment and authenticated smoke checks when the release uses staging.",
     evidence: Object.freeze(["scripts/verify-staging-env.mjs", ".github/workflows/staging-deploy.yml"]),
   }),
   Object.freeze({

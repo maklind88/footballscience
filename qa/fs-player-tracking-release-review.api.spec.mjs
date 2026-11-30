@@ -57,11 +57,11 @@ for (const [name, mutate] of [
   });
 }
 
-test("tracking candidate cannot skip review or Safe Lane; other releases are unchanged", () => {
+test("tracking candidate cannot skip review or the staged release workflow; other releases are unchanged", () => {
   const readApi = () => { throw new Error("Must not call GitHub"); };
   expect(() => verifyTrackingReleaseReview({ branch: reviewBranch, sha, mode: "safe", readApi })).toThrow(/TRACKING_RELEASE_REVIEW_RUN_ID/);
   for (const options of [{ mode: "fast" }, { mode: "safe", skipGithubWait: true }]) {
-    expect(() => verifyTrackingReleaseReview({ branch: reviewBranch, sha, runId: "1", readApi, ...options })).toThrow(/Safe Lane/);
+    expect(() => verifyTrackingReleaseReview({ branch: reviewBranch, sha, runId: "1", readApi, ...options })).toThrow(/staged release workflow/);
   }
   expect(() => verifyTrackingReleaseReview({ branch: "codex/unrelated", sha, mode: "fast", readApi })).not.toThrow();
 });

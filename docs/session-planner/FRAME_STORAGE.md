@@ -64,8 +64,7 @@ update finishes. Escape is sent from the focused menu item, with assertions for
 menu closure, trigger focus and retained Code Mode. No Video Analysis product
 code is changed. This test passed 20 consecutive runs. The combined Sessions
 storage/frame/recovery/playback/marker and Video Analysis header/clip-popup/module
-contract regression passed all 123 tests. Production verification remains part
-of the official Safe Lane release, not a claim from these local results.
+contract regression passed all 123 tests. Those results cover local verification.
 
 The next full QA run passed 2,994 tests but stopped before publication on two
 unrelated tests. With explicit user approval, the package contract now recognizes
@@ -87,4 +86,4 @@ unmodified case passed ten isolated repetitions). Its setup now waits for a stab
 actionable target before measuring the same off-centre mouse hit; no click-area
 assertions were relaxed. All 30 playback/rectangle tests then passed three full
 repetitions, 90/90, including desktop and mobile. No product code outside Sessions
-was changed. Full Safe Lane and production verification still determine release.
+was changed. The broad suite and production verification remained open at this checkpoint.

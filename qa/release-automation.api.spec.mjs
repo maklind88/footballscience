@@ -16,15 +16,16 @@ function readJson(relativePath) {
   return JSON.parse(readProjectFile(relativePath));
 }
 
-test("safe ship release automation owns the staging to production flow", () => {
+test("release automation owns the direct and staged production flows", () => {
   const packageJson = readJson("package.json");
   const shipSource = readProjectFile("scripts/release-ship.mjs");
 
   expect(packageJson.scripts["check"]).toContain("scripts/release-ship.mjs");
   expect(packageJson.scripts["release:ship"]).toBe("node scripts/release-ship.mjs");
   expect(packageJson.scripts["qa:contracts"]).toContain("qa/release-automation.api.spec.mjs");
-  expect(shipSource).toContain("Safe Ship release automation");
-  expect(shipSource).toContain("classifyReleaseMode");
+  expect(shipSource).toContain("Release automation");
+  expect(shipSource).toContain("deployDirectProduction");
+  expect(shipSource).toContain("deployThroughGithub");
   expect(shipSource).toContain("releasePaths");
   expect(shipSource).toContain("branchDiffPaths");
   expect(shipSource).toContain("syncReleaseBranchWithMain");
@@ -45,6 +46,43 @@ test("safe ship release automation owns the staging to production flow", () => {
   expect(shipSource).toContain('"release:staging-isolation"');
   expect(shipSource).toContain('"release:staging-isolation:repair"');
   expect(shipSource).toContain('"release:postdeploy"');
+});
+
+test("release defaults to direct checks even when a change touches API code", () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "footballscience-release-modes-"));
+  try {
+    expect(spawnSync("git", ["init", "--quiet"], { cwd: tempDir }).status).toBe(0);
+    const fixtureScriptsDir = path.join(tempDir, "scripts");
+    fs.mkdirSync(fixtureScriptsDir);
+    fs.cpSync(path.join(rootDir, "scripts", "lib"), path.join(fixtureScriptsDir, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(fixtureScriptsDir, "release-ship.mjs"), readProjectFile("scripts/release-ship.mjs"));
+    fs.mkdirSync(path.join(tempDir, "api"));
+    fs.writeFileSync(path.join(tempDir, "api", "example.js"), "export {};\n");
+
+    const directChecks = ["verify:local-isolation", "check", "release:rules", "storage:guard", "security:platform"];
+    const fixtureScripts = Object.fromEntries(
+      [...directChecks, "qa"].map((name) => [name, `node -e "console.log('fixture:${name}')"`])
+    );
+    fs.writeFileSync(path.join(tempDir, "package.json"), JSON.stringify({ scripts: fixtureScripts }));
+
+    for (const [args, mode, expectedChecks] of [
+      [[], "fast", directChecks],
+      [["--mode", "auto"], "fast", directChecks],
+      [["--mode", "safe"], "safe", ["qa"]],
+    ]) {
+      const result = spawnSync(process.execPath, ["scripts/release-ship.mjs", "--stage-all", ...args], {
+        cwd: tempDir,
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("api/example.js");
+      expect(result.stdout).toContain(`- mode: ${mode}`);
+      expect(result.stdout.split("\n").filter((line) => line.startsWith("fixture:")))
+        .toEqual(expectedChecks.map((name) => `fixture:${name}`));
+    }
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test("full QA keeps complete coverage while balancing API and browser tests", () => {

@@ -1,6 +1,6 @@
 # Scouting Data Imports
 
-This contract separates player data updates from application code releases. The implementation is staged locally until its Supabase migration, environment checks, Safe Lane, and production verification are explicitly authorized.
+This contract separates player data updates from application code releases. The import API depends on the reviewed Supabase migration. Publication of player datasets requires the Platform Admin action described below.
 
 ## Source Of Truth
 
@@ -48,11 +48,11 @@ The generated fallback is removed only after row counts, sample players, filters
 
 ## Release Requirements
 
-This change affects live data, Supabase, API behavior, and source of truth, so it always uses Safe Lane. Before release:
+Before activating versioned imports, prove schema compatibility, authorization, workbook validation and rollback in the isolated environment.
 
 - apply and verify the migration in an isolated Supabase environment;
 - run syntax, Scouting contracts, Supabase, permission, security, architecture, and browser suites;
 - import a production-shaped workbook into staging and inspect the preview and validation summary;
 - prove publish and rollback with no loss of workflow data;
 - verify desktop and mobile performance with the full dataset;
-- deploy only from a clean isolated branch when the user authorizes Live.
+- publish application code from a clean isolated branch after the migration dependency is verified, then verify the deployed capability with authorized reads.

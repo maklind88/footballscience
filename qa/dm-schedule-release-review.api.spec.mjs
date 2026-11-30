@@ -58,8 +58,8 @@ for (const [name, mutate] of [
 test("task branch fails closed without review while unrelated branches retain their existing flow", () => {
   const readApi = () => { throw new Error("Must not call GitHub"); };
   expect(() => verifyDmScheduleReleaseReview({ branch: reviewBranch, sha, mode: "safe", readApi })).toThrow(/RELEASE_REVIEW_RUN_ID/);
-  expect(() => verifyDmScheduleReleaseReview({ branch: reviewBranch, sha, mode: "fast", runId: "1", readApi })).toThrow(/Safe Lane/);
-  expect(() => verifyDmScheduleReleaseReview({ branch: reviewBranch, sha, mode: "safe", skipGithubWait: true, runId: "1", readApi })).toThrow(/Safe Lane/);
+  expect(() => verifyDmScheduleReleaseReview({ branch: reviewBranch, sha, mode: "fast", runId: "1", readApi })).toThrow(/staged release workflow/);
+  expect(() => verifyDmScheduleReleaseReview({ branch: reviewBranch, sha, mode: "safe", skipGithubWait: true, runId: "1", readApi })).toThrow(/staged release workflow/);
   expect(() => verifyDmScheduleReleaseReview({ branch: "codex/unrelated", sha, mode: "fast", readApi })).not.toThrow();
 });
 

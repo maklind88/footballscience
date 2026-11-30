@@ -27,7 +27,7 @@ Production-safe read-only inspection on 22 July 2026 found:
 - 64 deletion tombstones and no invalid selected-block references.
 - Source hash matched the persisted database hash.
 
-The same inspection found that the production Platform Identity tables currently contain no organization, club, team, or membership rows. This is an intentional fail-closed migration blocker: domain records must not be backfilled until a canonical organization and team have been created and verified through the Platform Identity Safe Lane.
+The same inspection found that the production Platform Identity tables currently contain no organization, club, team, or membership rows. This is an intentional fail-closed migration blocker: domain records must not be backfilled until the Platform Identity workflow creates and verifies a canonical organization and team.
 
 The incident fixed in `f66be1de` made central hydration survive a full browser cache. Domain records remove the underlying megadocument dependency instead of relying on that fallback forever.
 
@@ -151,6 +151,6 @@ npm run security:platform
 npm run qa
 ```
 
-Production activation requires the Safe Lane, staging comparison, authenticated multi-user smoke, and explicit production verification.
+Before production activation, compare the migrated staging records against the source and run authenticated multi-user smoke. Verify the activated behavior in production.
 
 The identity prerequisite now includes a separate integrity-checked snapshot and rollback contract. Session Planner backfill remains blocked until the identity operation has passed that complete staging drill; adding identity tables or a successful dry-run alone is not sufficient.

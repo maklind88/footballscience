@@ -71,4 +71,4 @@ A subsequent local candidate fixes original-clip edits separately; see [Clip Sav
 - Chromium: 94 passed across playlist selection, clip popup, clip review, MG principles, actual-video preview, playback, tag feedback and timeline row ordering. Screenshots and video-pixel checks cover desktop and mobile; no CSS/layout or tagging implementation changes.
 - API contracts: 28 passed across playlist selection, clip popup, clip review and tag feedback.
 - Native PostgreSQL: playlist persistence tests passed against committed migrations with synthetic data, including source-record isolation, ordered overrides, conflict rollback and team scoping. The separate original-clip diagnostic reproduced the known defect described above.
-- No production writes, migration, staging deploy, main integration or production deploy. A later release must use Safe Lane because the save interaction changes, despite reusing the existing persistence contract.
+- This verification was local. For a later release, verify save and reload for the changed save interaction and follow [the current release policy](../AGENTS.md#direct-production-publication).

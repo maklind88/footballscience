@@ -21,7 +21,7 @@ This repair applies only to editing existing original clips. New live-tag creati
 
 `api/_lib/idp-clip-bank-metadata.js` is the only inspected non-FS-Player reader of the affected relation tables. Its `selectMiniGameLabelsByClipIds` query now filters `archived_at=is.null`, preventing removed MG principles from reappearing in IDP's clip bank after a later read. The shared query covers both the player clip itself and related moment clips.
 
-The user explicitly approved this narrowly scoped compatibility change on 2026-11-11. FS Player owns the combined task; IDP is the affected consumer. The production-code change in IDP is one additional query filter. IDP writes, business rules, permissions and tenant filters remain unchanged. The ownership/compatibility blocker is resolved locally; Safe Lane release validation remains required.
+The user explicitly approved this narrowly scoped compatibility change on 2026-11-11. FS Player owns the combined task; IDP is the affected consumer. The production-code change in IDP is one additional query filter. IDP writes, business rules, permissions and tenant filters remain unchanged. That resolves the ownership and compatibility blocker locally. The staged persistence and schema checks below remained open at this checkpoint.
 
 ## Verification
 
@@ -54,12 +54,12 @@ Local results on `codex/fs-player-clip-save-20261111`: initially based on playli
 
 ## Release Order And Recovery
 
-Release requires a new direct user command and the Safe Lane, because this changes API persistence and schema. Before release:
+The application release depends on the additive schema migration and verified clip persistence against that schema.
 
 1. Keep the approved, locally verified IDP read filter in the same release as the new clip persistence path.
 2. Revalidate the isolated candidate against current `origin/main` and the deployed schema. Keep unrelated root-worktree changes out.
 3. Apply the additive migration before deploying the API/read filters. Verify service-role execution and denied browser execution through the project's database release process.
-4. Run required Safe Lane staging checks for original save/reload, conflict/failure retention, live tagging, IDP reads and independent playlists. Then use the official production release path and postdeploy verification.
+4. Verify original save/reload, retention after conflict or failure, live tagging, IDP reads and independent playlists against the migrated staging schema. Then publish through the official application release path and verify the deployed behavior.
 
 Migration-only rollout does not archive existing rows and remains compatible with the previous application. Once the new RPC has archived relations, rolling back to old readers that lack archive filters would expose superseded data. Use a forward-compatible fix or retain the new reader filters during rollback. Do not remove archive protections or hard-delete relation history.
 

@@ -48,7 +48,7 @@ Only player marker types may carry these optional additive fields:
 
 The frame-capacity API/browser suites additionally cover custom numbers/positions, unchanged-value input, all-frame consistency, oversized roster assignments and 24-frame persistence. Current candidate validation and rollback restrictions are recorded in `docs/SESSION_PLANNER_FRAME_PLAYBACK.md`.
 
-Release classification: Safe Lane because optional persisted exercise data is added. No production release without a direct user command.
+Before publication under [the current release policy](../AGENTS.md#direct-production-publication), verify that optional roster markers survive save/reload and that existing exercises still open.
 
 ### Local Validation, 2026-09-08
 

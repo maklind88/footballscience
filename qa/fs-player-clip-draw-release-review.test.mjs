@@ -45,13 +45,13 @@ test("only an exact, successful owner-approved original run may release", () => 
   }
 });
 
-test("the candidate cannot skip review or Safe Lane and does not affect unrelated releases", () => {
+test("the candidate cannot skip review or the staged release workflow and does not affect unrelated releases", () => {
   const readApi = () => { throw new Error("GitHub unavailable"); };
   const params = { branch: branchName, sha, mode: "safe", readApi };
   assert.throws(() => verifyClipDrawReleaseReview(params), /CLIP_DRAW_RELEASE_REVIEW_RUN_ID/);
   assert.throws(() => verifyClipDrawReleaseReview({ ...params, runId: "123", readApi }), /GitHub unavailable/);
   for (const change of [{ mode: "fast" }, { skipGithubWait: true }, { branch: "main" }]) {
-    assert.throws(() => verifyClipDrawReleaseReview({ ...params, ...change, runId: "123" }), /complete Safe Lane/);
+    assert.throws(() => verifyClipDrawReleaseReview({ ...params, ...change, runId: "123" }), /staged release workflow/);
   }
   assert.doesNotThrow(() => verifyClipDrawReleaseReview({ ...params, branch: "codex/unrelated", mode: "fast" }));
   const item = proof();

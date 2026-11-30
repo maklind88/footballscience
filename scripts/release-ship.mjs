@@ -9,18 +9,6 @@ import { verifyClipDrawReleaseReview } from "./lib/fs-player-clip-draw-release-r
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const canonicalVercelProjectName = "footballscience";
-const fullReleasePatterns = [
-  /^\.github\//,
-  /^api\//,
-  /^app\.js$/,
-  /^package-lock\.json$/,
-  /^package\.json$/,
-  /^scripts\/(create-incident|performance|release|run-staging|verify)/,
-  /^src\/core\//,
-  /^src\/modules\//,
-  /^supabase\//,
-  /^vercel\.json$/,
-];
 const fastValidation = [
   "verify:local-isolation",
   "check",
@@ -31,7 +19,7 @@ const fastValidation = [
 const safeValidationCoverage = ["qa:contracts", "qa:browser"];
 const safeValidation = ["qa"];
 const releaseModeAliases = Object.freeze({
-  auto: "auto",
+  auto: "fast",
   quick: "fast",
   full: "safe",
   fast: "fast",
@@ -39,7 +27,7 @@ const releaseModeAliases = Object.freeze({
 });
 
 function printHelp() {
-  console.log(`Safe Ship release automation
+  console.log(`Release automation
 
 Usage:
   npm run deploy
@@ -54,10 +42,10 @@ Options:
   --commit, -m TEXT        Commit staged changes with TEXT after validation passes.
   --push                   Push the current branch after validation/commit.
   --deploy                 fast mode fast-forwards origin/main to this SHA, deploys production, then verifies live; safe mode uses staging -> production.
-  --mode auto|fast|safe    auto chooses safe for API/data/security/module changes.
-  (quick/full are aliases: quick=fast, full=safe)
-  fast mode runs the minimum live safety gate, pushes main, deploys Vercel production, and verifies live.
-  safe mode runs the full QA gate.
+  --mode fast|safe         fast is the default. Select safe explicitly for a staged release.
+  (auto and quick are aliases for fast. full is an alias for safe.)
+  fast mode runs the direct release checks, pushes main, deploys Vercel production, and verifies live.
+  safe mode runs full QA and uses the staged release workflow when deploying.
   --skip-github-wait       Push release refs without waiting for GitHub workflows.
   --help                   Show this help.
 `);
@@ -68,7 +56,7 @@ function parseArgs(argv) {
     commitMessage: "",
     deploy: false,
     help: false,
-    mode: "auto",
+    mode: "fast",
     push: false,
     skipGithubWait: false,
     stageAll: false,
@@ -98,7 +86,7 @@ function parseArgs(argv) {
     }
   }
 
-  if (!["auto", "quick", "full", "fast", "safe"].includes(options.mode)) {
+  if (!Object.hasOwn(releaseModeAliases, options.mode)) {
     throw new Error("--mode must be auto, quick, full, fast, or safe.");
   }
   if ((options.commitMessage === "" && argv.includes("--commit")) || (options.commitMessage === "" && argv.includes("-m"))) {
@@ -208,20 +196,6 @@ function requireManualReleaseReview(options, mode) {
     skipGithubWait: options.skipGithubWait, runId: process.env.CLIP_DRAW_RELEASE_REVIEW_RUN_ID,
     readApi: endpoint => JSON.parse(capture("gh", ["api", endpoint])),
   });
-}
-
-function normalizeMode(mode) {
-  const normalized = releaseModeAliases[String(mode).toLowerCase()];
-  if (!normalized) {
-    throw new Error(`Unknown release mode: ${mode}`);
-  }
-  return normalized;
-}
-
-function classifyReleaseMode(paths, requestedMode) {
-  const normalizedMode = normalizeMode(requestedMode);
-  if (normalizedMode !== "auto") return normalizedMode;
-  return paths.some((file) => fullReleasePatterns.some((pattern) => pattern.test(file))) ? "safe" : "fast";
 }
 
 function releasePaths(options) {
@@ -428,7 +402,7 @@ function deployDirectProduction() {
 }
 
 async function runRelease(options) {
-  console.log("Safe Ship release automation");
+  console.log("Release automation");
   console.log(`- root: ${rootDir}`);
 
   if (options.stageAll) run("git", ["add", "-A"]);
@@ -438,7 +412,7 @@ async function runRelease(options) {
   }
 
   const paths = releasePaths(options);
-  const mode = classifyReleaseMode(paths, options.mode);
+  const mode = releaseModeAliases[options.mode];
   requireManualReleaseReview(options, mode);
 
   console.log(`- mode: ${mode}`);
@@ -480,7 +454,7 @@ async function runRelease(options) {
     }
   }
 
-  console.log("\nSafe Ship summary");
+  console.log("\nRelease summary");
   console.log(`- validation: ${mode}`);
   console.log(`- commit: ${options.commitMessage ? git(["rev-parse", "--short", "HEAD"]) : "not requested"}`);
   console.log(`- push: ${options.push ? "done" : "not requested"}`);
@@ -503,6 +477,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\nSafe Ship stopped: ${error.message}`);
+  console.error(`\nRelease stopped: ${error.message}`);
   process.exitCode = 1;
 });

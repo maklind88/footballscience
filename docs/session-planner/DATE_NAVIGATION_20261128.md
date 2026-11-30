@@ -26,5 +26,4 @@ scrolling, distant date selection and rapid arrows during smooth scrolling. Cale
 contracts cover leap day, year rollover and the March date range. `npm run quick:ui`,
 `npm run check`, and `git diff --check` passed.
 
-This candidate has not been deployed. Release requires a new direct user Deploy/Live
-instruction for this task.
+This candidate was local at the time of verification. For later releases, follow [the current release policy](../../AGENTS.md#direct-production-publication).

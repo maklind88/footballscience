@@ -1,6 +1,6 @@
 # Medical Room Design Coverage
 
-Follow [AGENTS.md](../../AGENTS.md), including user-controlled release authorization and module ownership.
+This note documents the September design candidate. Current release guidance and module ownership are in [AGENTS.md](../../AGENTS.md).
 
 Status: verified local candidate, not released. Owner: Medical Room.
 Branch: `codex/medical-complete-design-20260908`.
@@ -38,4 +38,3 @@ Tests live in `qa/medical-clinical-design.smoke.spec.mjs`, `qa/critical-flows.sm
 - The existing custom-guide authoring surface remains a template, not a working persisted guide editor. The UI states this explicitly; no backend capability was invented.
 - Field-board drawing retains its existing pointer-driven behavior; complete keyboard drawing is separate product work.
 - Existing stylesheet debt remains. New library, tool and dialog styling is split into Medical-local files rather than extending global styles or changing another module.
-- Release requires a new direct user Deploy/Live instruction in this chat.

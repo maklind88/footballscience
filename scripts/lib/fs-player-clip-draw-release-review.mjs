@@ -39,7 +39,7 @@ export function assertClipDrawReleaseReview({ sha, run, approvals, environment, 
 export function verifyClipDrawReleaseReview({ branch, sha, mode, skipGithubWait, runId, readApi }) {
   if (branch !== branchName && !runId) return;
   requireCondition(branch === branchName && mode === "safe" && !skipGithubWait,
-    "The Draw/Present release must stay on its candidate branch and retain the complete Safe Lane workflow.");
+    "The Draw/Present release must stay on its candidate branch and use the staged release workflow with completed GitHub checks.");
   requireCondition(/^[1-9][0-9]*$/.test(String(runId || "")), "Set CLIP_DRAW_RELEASE_REVIEW_RUN_ID to the manually approved review run.");
   const prefix = `repos/${repository}`;
   const runPath = `${prefix}/actions/runs/${runId}`;

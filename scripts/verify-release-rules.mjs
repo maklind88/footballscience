@@ -274,6 +274,13 @@ function verifyDirectPublicationGovernance() {
     "docs/PLATFORM_SCALE_PROGRAM.md",
     "docs/PLATFORM_EVOLUTION_PLAN.md",
     "docs/MODULE_STANDARD.md",
+    "docs/ARCHITECTURE_SIZE_TARGETS.md",
+    "docs/IDP_PLAYER_DEVELOPMENT_SYSTEM.md",
+    "docs/SCOUTING_DATA_IMPORTS.md",
+    "docs/SCOUTING_STATSBOMB_READONLY_ANALYSIS.md",
+    "docs/SESSION_PLANNER_DOMAIN_RECORDS_V1.md",
+    "docs/SQUAD_SCALE_ARCHITECTURE.md",
+    "apps/player/README.md",
   ];
   const obsoleteReleaseRequirements = [
     "Only the user can activate a release.",
@@ -283,6 +290,7 @@ function verifyDirectPublicationGovernance() {
     "A direct user release command is required",
     "Deploy only after a direct user message",
     "Do not auto-deploy when work is merely finished.",
+    "Release requires a new direct user Deploy/Live instruction",
   ];
   const centralOwnerPhrases = [
     "must request a release slot",
@@ -290,7 +298,12 @@ function verifyDirectPublicationGovernance() {
     "must wait for central deploy approval",
   ];
 
+  const legacyLane = /\bsafe[- ]lane\b/i;
+
   for (const file of activeGovernanceFiles) {
+    if (legacyLane.test(read(file))) {
+      failures.push(`${file} must describe concrete release requirements under the direct publication policy.`);
+    }
     for (const phrase of obsoleteReleaseRequirements) {
       forbidText(file, phrase, "ordinary implementation requests already include production publication");
     }
@@ -336,6 +349,9 @@ function verifyDirectPublicationGovernance() {
 
   for (const file of [...new Set(starterFiles)]) {
     const content = read(file);
+    if (legacyLane.test(content)) {
+      failures.push(`${file} must follow the direct publication policy.`);
+    }
     if (!content.includes("AGENTS.md") && !file.endsWith("COMMON_SPECIALIST_RULES.md")) {
       failures.push(`${file} must reference AGENTS.md so the production publication policy reaches every chat starter.`);
     }

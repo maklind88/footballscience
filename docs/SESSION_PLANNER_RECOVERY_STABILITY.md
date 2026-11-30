@@ -96,7 +96,7 @@ environment in this isolated worktree. Authenticated release checks run in GitHu
 - An unchanged standalone Video Analysis spatial-workbench test also timed out in
   staging. Its code is outside this candidate. Three local UTC repetitions of both
   affected Sessions specs and the unchanged Video spec passed: 33 tests total.
-  A new full Safe Lane run must still pass, including staging and production gates.
+  At this checkpoint, staging and production were pending under the release process in use at the time.
 
 ### IDP validation prerequisite
 
@@ -122,9 +122,7 @@ production verification remain required for the exact committed candidate.
 
 ## Release and recovery cautions
 
-Before release, fetch/rebase the isolated candidate on the current main, repeat
-the relevant regression checks, and run the official Safe Lane after direct user
-authorization. Verify production saving/reload and selected-day stability.
+Use [the current release policy](../AGENTS.md#direct-production-publication). Recheck the regression on the current main baseline, then verify production saving, reloading, and selected-day stability.
 
 Legacy backups and revision-mismatched pending snapshots need an explicit scoped
 comparison before any recovery. This change does not add a new conflict-review UI

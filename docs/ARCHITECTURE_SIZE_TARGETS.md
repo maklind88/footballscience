@@ -27,7 +27,7 @@ Line counts are guardrails, not a reason to break working behavior. If a file is
 - Existing large files are migration debt, not a pattern to copy.
 - If a new file approaches 500 lines, split by responsibility before adding more behavior.
 - If a function approaches 100 lines, look for hidden responsibilities before adding more branches.
-- Keep protected areas safe: auth, permissions, tenant isolation, central sync, Supabase/API writes, medical writes, chat ownership, simulator/autopilot, and deploy rails need their own safe-lane plans.
+- Plan and verify changes at the affected boundary for auth, permissions, tenant isolation, central sync, Supabase/API writes, medical writes, chat ownership, simulator/autopilot, and deployment. Use the release checks that exercise that behavior.
 
 ## Automated Guard
 

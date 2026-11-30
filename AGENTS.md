@@ -73,11 +73,14 @@ Each specialist owns the complete delivery of its assigned change, including pro
 
 Publish requested product changes directly to production as soon as they are ready.
 
+This section governs current releases. Dated candidate notes, incident reports, and test records describe the process at the time.
+
 - An implementation request in the owning chat includes publication of that change. A separate deploy command is optional.
 - Follow explicit limits such as local-only, prototype-only, or no deploy. Analysis, reviews, and status requests do not start a release.
 - Validate the changed behavior with the smallest relevant checks. Use `npm run deploy:ui` for changes supported by its UI path and `npm run deploy` for ordinary product releases.
 - Use staging or a specialized release workflow when the change depends on it, such as a required database deployment or an existing protected review workflow.
 - The owning chat chooses the supported path and continues through production verification. An unrelated candidate stays out of the release.
+- Scheduled production monitoring follows up releases. Validate the behavior changed by each release before publication and check it on Live afterward.
 - Production rollback and emergency overrides retain their explicit instructions. Store credentials and secrets outside the repository.
 
 ## Marked Live UI Workflow

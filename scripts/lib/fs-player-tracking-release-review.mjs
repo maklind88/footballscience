@@ -41,7 +41,7 @@ export function assertTrackingReleaseReview({ sha, run, approvals, environment, 
 
 export function verifyTrackingReleaseReview({ branch, sha, mode, skipGithubWait, runId, readApi }) {
   if (branch !== reviewBranch && !runId) return;
-  invariant(mode === "safe" && !skipGithubWait, "The tracking release must retain the complete Safe Lane workflow.");
+  invariant(mode === "safe" && !skipGithubWait, "The tracking release requires the staged release workflow and completed GitHub checks.");
   invariant(/^[1-9][0-9]*$/.test(String(runId || "")), "Set TRACKING_RELEASE_REVIEW_RUN_ID to the manually approved review run.");
   const prefix = `repos/${reviewRepository}`;
   assertTrackingReleaseReview({ sha,

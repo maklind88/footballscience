@@ -171,9 +171,9 @@ console.log(`- changed files: ${files.length}`);
 files.forEach((filePath) => console.log(`  - ${filePath}`));
 
 if (riskyFiles.length > 0 && !options.allowRisky) {
-  console.error("\nQuick UI check stopped: risky files require Safe Lane validation.");
+  console.error("\nQuick UI check stopped: these files are outside the UI-only release path.");
   riskyFiles.forEach((filePath) => console.error(`- ${filePath}`));
-  console.error("\nUse the Safe Lane, or rerun with --allow-risky only for workflow/tooling changes.");
+  console.error("\nVerify the changed behavior and use npm run deploy, or the documented staged workflow when it applies.");
   process.exit(1);
 }
 

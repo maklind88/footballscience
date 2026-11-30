@@ -35,7 +35,7 @@ function printHelp() {
 Usage:
   npm run deploy:ui
 
-Deploys a clean, committed Fast UI Lane change quickly:
+Publishes a clean, committed UI-only change directly:
   1. requires main or an isolated codex/* branch
   2. fetches origin/main and rebases when needed
   3. runs npm run quick:ui -- --from origin/main

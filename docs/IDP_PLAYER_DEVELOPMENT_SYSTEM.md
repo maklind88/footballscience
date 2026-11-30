@@ -29,8 +29,8 @@ runs through services, repositories, and guarded APIs.
   compatibility data, not the future IDP source of truth.
 - IDP should not be implemented inside `app.js`, `app-runtime.js`, Squad,
   Medical, Scouting, or Video Analysis.
-- Because IDP touches staff accountability, player development records, and
-  cross-module evidence, implementation belongs in the Safe Lane.
+- Verify affected role and player access, record persistence, and cross-module
+  evidence before publishing changes to those IDP behaviors.
 
 ## 1. Product Requirements Document
 
@@ -401,7 +401,7 @@ upsert rules need unique constraints and audit-friendly no-op behavior.
 | 3. MVP UI | Build dashboard, player card, current focus, next action, clip bank, evidence, review, timeline, and ownership panels with targeted browser smoke. |
 | 4. Video automation | Wire Video Analysis player-tag events to IDP clip bank through a service/API boundary with idempotency and no-clutter tests. |
 | 5. Reviews and timeline | Add lightweight review completion, milestone creation, overdue review actions, and missing-evidence actions. |
-| 6. Production release | Run Safe Lane validation, deploy only from clean passing state, and verify MVP flow on live data. |
+| 6. Production release | Run the checks for the affected MVP flows, publish from a clean validated commit, and verify the role-scoped flow in production. |
 
 ## MVP Definition Of Done
 

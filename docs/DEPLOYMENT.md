@@ -14,7 +14,7 @@ From a clean, committed checkout of the intended change:
 
 - Use `npm run deploy:ui` when the UI-path checks accept the change.
 - Use `npm run deploy` for ordinary product changes. It runs the project's isolation, syntax, release-rule, storage, and security checks. It aligns the exact SHA with `main` and deploys through Vercel.
-- Use a specialized workflow only where the change depends on it. The staged release command is `npm run deploy:safe`. Its GitHub workflow verifies the exact staged SHA before promotion.
+- Use a specialized workflow only where the change depends on it. The staged release command is `npm run deploy:safe`. Its GitHub workflow verifies the exact staged SHA before promotion. The lower-level `npm run release:ship` defaults to direct publication when called with `--deploy`.
 - Verify the changed behavior at `https://footballscience.xyz` after the deploy.
 
 The release commands use the canonical Vercel project and check for active release workflows. Staging, production, and rollback jobs dispatched through GitHub share one production-edge concurrency group. Use isolated branches to avoid publishing unfinished work from other chats.
@@ -61,9 +61,13 @@ npm run release:postdeploy
 
 This verifies the live domain, `app.js`, `/api/client-config`, and that `/api/app-state-backup` plus `/api/app-state-backup-status` are not anonymously accessible.
 
+## Production Monitoring
+
+[Production Monitor](https://github.com/maklind88/footballscience/actions/workflows/production-smoke.yml) is scheduled every six hours. It checks Live availability, authentication, backup/restore readiness, and selected authenticated flows. Failed monitor runs feed [Production Incident Alert](https://github.com/maklind88/footballscience/actions/workflows/production-incident-alert.yml), which opens or updates an issue. Use the monitor to detect regressions after publication and targeted verification to prove the changed behavior.
+
 ## CI Gate
 
-GitHub Actions runs the complete `npm run qa` coverage on pushes to `main`, pull requests, staging deploys, and safe production deploys through the reusable `.github/workflows/full-qa.yml` workflow. Static/security gates and API contracts run in dedicated jobs while the complete browser suite is split test-by-test across four isolated shards. Every job is required; this changes wall-clock time, not test coverage.
+GitHub Actions runs the complete `npm run qa` coverage on pushes to `main`, pull requests, staging deploys, and staged production deploys through the reusable `.github/workflows/full-qa.yml` workflow. Static/security gates and API contracts run in dedicated jobs while the complete browser suite is split test-by-test across four isolated shards. Every job is required; this changes wall-clock time, not test coverage.
 
 The reusable workflow also runs:
 
@@ -74,11 +78,11 @@ The reusable workflow also runs:
 
 CodeQL runs through `.github/workflows/codeql.yml`, and Dependabot is configured in `.github/dependabot.yml` for npm and GitHub Actions updates.
 
-Safe production deploys can also run through `.github/workflows/production-deploy.yml`. The workflow is manual-only so a push to `main` can run QA without automatically deploying live. `npm run deploy:safe` dispatches this workflow after its safe release steps, and the workflow requires the staging and production safety configuration, verifies staging smoke, deploys through Vercel CLI, runs `npm run release:postdeploy`, and then runs authenticated live QA.
+Staged production deploys run through `.github/workflows/production-deploy.yml`. The workflow is manual-only so a push to `main` can run QA without automatically deploying live. `npm run deploy:safe` dispatches this workflow after staging verification, and the workflow requires the staging and production safety configuration, verifies staging smoke, deploys through Vercel CLI, runs `npm run release:postdeploy`, and then runs authenticated live QA.
 
-Safe production deploys must fail closed when required secrets or staging isolation are missing. Do not bypass the project deploy commands or CI workflow with ad hoc production deploys.
+Staged production deploys must fail closed when required secrets or staging isolation are missing. Do not bypass the project deploy commands or CI workflow with ad hoc production deploys.
 
-Automatic Vercel Git production builds are blocked by `vercel.json` through `scripts/vercel-ignore-build.mjs`. Preview/staging builds continue, but production should go through `npm run deploy`, `npm run deploy:safe`, the safe GitHub workflow, or an explicitly acknowledged emergency path.
+Automatic Vercel Git production builds are blocked by `vercel.json` through `scripts/vercel-ignore-build.mjs`. Preview/staging builds continue, but production should go through `npm run deploy`, `npm run deploy:safe`, the staged GitHub workflow, or an explicitly acknowledged emergency path.
 
 Required GitHub repository secrets for CI deploy:
 

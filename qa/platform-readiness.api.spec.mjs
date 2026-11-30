@@ -49,6 +49,14 @@ test("platform readiness contract covers every requested operating area", () => 
   });
 
   expect(assertPlatformReadinessContract({ env: completeEnv, scripts: readinessScripts })).toBe(true);
+  expect(report.workflows.find(({ id }) => id === "fast-deploy")).toMatchObject({
+    label: "Direct production publication",
+    command: "npm run deploy",
+  });
+  expect(report.workflows.find(({ id }) => id === "safe-deploy")).toMatchObject({
+    label: "Staged production publication",
+    command: "npm run deploy:safe",
+  });
   for (const area of platformReadinessAreas) {
     expect(report.sections.map((section) => section.id)).toContain(area.id);
   }

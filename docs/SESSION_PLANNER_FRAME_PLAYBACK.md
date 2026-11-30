@@ -60,7 +60,7 @@ Focused coverage lives in:
 
 Checks include no-op/browsing writes, legacy compatibility, identity retention, independent frames, stale source rejection, permission checks, frame limits/deletion, reload, undo/redo, read-only playback, loop/pause, all pitch modes, small-screen fit, and reduced motion.
 
-Candidate implementation only; not a production verification record. Release requires the user's explicit Deploy/Live instruction. Use Safe Lane because the edit-to-save boundary changed, even though the persisted schema and backend remain unchanged. Before production, verify authenticated saving/reloading and conflict handling through the existing release gates. Existing open editor tabs must load the new client before working with longer sequences: older normalizers cap reads at 12 frames. Any rollback must retain non-truncating frame normalization; reverting that reader after coaches save longer sequences risks losing their later frames. The stored fields themselves retain the prior format.
+This records local candidate verification. Before publication under [the current release policy](../AGENTS.md#direct-production-publication), verify authenticated saving, reloading, and conflict handling at the changed edit-to-save boundary. Existing open editor tabs must load the new client before working with longer sequences: older normalizers cap reads at 12 frames. Any rollback must retain non-truncating frame normalization; reverting that reader after coaches save longer sequences risks losing their later frames. The stored fields themselves retain the prior format.
 
 ### Frame Capacity Candidate, 2026-09-08
 

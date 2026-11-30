@@ -17,8 +17,8 @@ caching. Football Science Auth verifies each player's Squad binding. IDP and
 Performance remain responsible for published development focus, GPS, Wellness
 and RPE.
 
-Shared backend changes use the official staff Safe Lane. For the first
-production release, verify database backup coverage and deploy the staff
+Publish shared backend changes through the staff application's release path.
+For the first production release, verify database backup coverage and deploy the staff
 version with the 1–10 RPE scale before applying the reviewed Courage
 migration `20261127025506`. The previous staff page still offers 0.
 

@@ -1,6 +1,6 @@
 # FS Player Playlist Library
 
-Owner: FS Player / Video Analysis. This is a local candidate until the user explicitly authorizes a release in the owning chat.
+Owner: FS Player / Video Analysis. This records local candidate verification.
 
 ## Product Contract
 
@@ -42,4 +42,4 @@ Implementation baseline verification on 2026-11-12:
 
 ## Release
 
-Safe Lane is required because read endpoints and saved-list opening changed. No deployment or live data write is authorized by the implementation request alone. Rollback can restore the old UI without data conversion because persisted formats are unchanged.
+Follow [the current release policy](../AGENTS.md#direct-production-publication). Verify that saved lists open from the changed read endpoints and remain scoped to authorized users before publication. Rollback can restore the old UI without data conversion because persisted formats are unchanged.

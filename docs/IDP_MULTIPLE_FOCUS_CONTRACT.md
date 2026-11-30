@@ -1,6 +1,6 @@
 # IDP Multiple Focus and Independent Exercises
 
-Status: implemented in an isolated candidate. IDP database migration verified in staging and production; application Safe Lane and authenticated staging proof are pending. IDP owns this change.
+Release checkpoint from 2026-09-24. The database migration passed staging and production verification. Application publication and authenticated staging persistence had yet to be verified at this checkpoint. IDP owns this change.
 
 ## Ownership and Compatibility
 
@@ -20,7 +20,7 @@ Status: implemented in an isolated candidate. IDP database migration verified in
 
 Migration `20260924023859_idp_optional_exercise_focus.sql` only drops the NOT NULL requirement on the intervention's existing focus foreign key. Foreign key, row versions, audit, RLS and soft-delete rules remain unchanged. No data rewrite or deletion.
 
-Apply the migration before deploying the nullable-focus API/UI. Safe Lane is required after direct user deployment authorization. Older open clients without focus row versions must reload before editing a focus. Do not reinstate NOT NULL during rollback while unlinked exercises exist.
+Apply and verify the migration before deploying the nullable-focus API/UI. Prove authenticated persistence with the versioned API against the migrated staging database. Older open clients without focus row versions must reload before editing a focus. Do not reinstate NOT NULL during rollback while unlinked exercises exist.
 
 Local API tests use an isolated mocked PostgREST boundary; browser tests use mocked IDP endpoints and real UI handlers. Migration static safety checks are not a database execution proof. An actual staging migration and authenticated persistence round trip remain required before release.
 
@@ -36,7 +36,7 @@ Local API tests use an isolated mocked PostgREST boundary; browser tests use moc
 - Production migration applied successfully. Before/after: six exercises with unchanged content MD5 `05501525ff5f2f950e2a94e5b4751a43`, 40 focuses, five goals, RLS enabled, three foreign keys and two user triggers. Pre-existing production history MD5 remained `5949fba758d5dbc7c096b97a8c21d50d`. Only `focus_id` nullability changed. CLI warned that optional Docker catalog caching was unavailable; independent database inspection and the final dry run succeeded.
 - Application/main/staging branches remain unchanged at this checkpoint. No broad `include-all`, permissions change or user-data rewrite was used.
 - `qa/idp-persistence.live.spec.mjs` adds the authenticated save/read/link/unlink/stale-version proof to staging smoke. It checks the exact staging origin and Supabase project, uses a random QA-only player ID, and soft-deletes its exercises/goals/focuses. It does not run writes in production. It has not yet run against staging. Its QA-only profile and audit records remain identifiable by the logged fixture ID for scoped staging cleanup.
-- Continue through the official Safe Lane. Authenticated staging persistence and production postdeploy remain mandatory before reporting the application live.
+- At this checkpoint, the remaining verification was authenticated staging persistence followed by production postdeploy verification of the application release.
 
 ### Verified Staging Timestamp Aliases
 

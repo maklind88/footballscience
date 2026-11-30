@@ -11,20 +11,17 @@ function printHelp() {
   console.log(`Legacy stable release automation
 
 This script is kept for backwards compatibility. Prefer:
-  npm run deploy       # everyday fast deploy
-  npm run deploy:safe  # risky/auth/data/security deploy
+  npm run deploy       # direct production publication
+  npm run deploy:safe  # staged publication when the change requires it
 
 Usage:
-  npm run release:auto -- --stage-all --commit "fix: message" --push --deploy
+  npm run release:auto -- --stage-all --commit "fix: message" --push
   npm run release:auto -- --commit "fix: message" --push
-  npm run release:auto -- --deploy
 
 Options:
   --stage-all          Stage all current changes with git add -A.
   --commit, -m TEXT   Commit staged changes with TEXT.
   --push              Push the current branch after selected checks pass.
-  --deploy            Push if needed, run release gate, deploy to Vercel production, then verify.
-                      The release gate requires main, staging/live isolation, and a matching staging tree.
   --help              Show this help.
 `);
 }

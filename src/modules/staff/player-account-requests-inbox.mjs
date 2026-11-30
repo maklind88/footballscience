@@ -1,3 +1,4 @@
+import { mountPlayerAppNavigation } from "./player-app-management-renderer.mjs";
 import { mountLinkedPlayerAccounts } from "./linked-player-accounts.mjs";
 import { mountPlayerInvitations } from "./player-invitations.mjs";
 const reviewEndpoint = "/api/player-account-requests";
@@ -118,6 +119,9 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     const status = section.querySelector("[data-player-requests-status]");
     const refresh = section.querySelector("[data-player-requests-refresh]");
     const controller = new AbortController();
+    const navigation = mountPlayerAppNavigation(management, controller.signal);
+    const unavailable = management.querySelector("[data-player-access-unavailable]");
+    unavailable.hidden = true;
     const isCurrent = () => active?.controller === controller && management.isConnected &&
       getActiveWorkspaceId() === "staff" && reviewerKey(readUser()) === key;
     const observer = typeof win.MutationObserver === "function" ? new win.MutationObserver(() => {
@@ -135,9 +139,8 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     function showUnavailable() {
       clear();
       management.hidden = false;
-      section.hidden = false;
-      refresh.hidden = true;
-      status.textContent = "Player App account management is unavailable for this team.";
+      navigation.hidden = true;
+      unavailable.hidden = false;
     }
 
     async function request(method, decision, endpoint = reviewEndpoint) {

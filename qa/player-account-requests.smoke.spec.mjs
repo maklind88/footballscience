@@ -63,7 +63,15 @@ function openPlayerApp(page) {
   return teamAccountViews(page).getByRole("button", { name: "Player App", exact: true }).click();
 }
 
-test("My Team opens both Player App workflows from More, away from My Profile", async ({ page }) => {
+function playerAppSections(page) {
+  return page.getByRole("group", { name: "Player App sections" });
+}
+
+function openPlayerAppSection(page, name) {
+  return playerAppSections(page).getByRole("button", { name, exact: true }).click();
+}
+
+test("Player App opens from More and keeps invitation work across sections on mobile", async ({ page }) => {
   await mockAdmin(page, true);
   const playerRequests = [];
   page.on("request", request => {
@@ -112,19 +120,48 @@ test("My Team opens both Player App workflows from More, away from My Profile", 
   await expect(page.locator("#profileWorkspace").locator("[data-player-invitations], [data-player-account-requests]")).toHaveCount(0);
   expect(playerRequests).toEqual([]);
   await openTeamFromMore(page);
-  await expect(teamAccountViews(page).getByRole("button", { name: "Staff platform" })).toHaveAttribute("aria-pressed", "true");
+  await expect(teamAccountViews(page).getByRole("button", { name: "Staff accounts" })).toHaveAttribute("aria-pressed", "true");
   expect(playerRequests).toEqual([]);
   await openPlayerApp(page);
   const management = page.getByRole("region", { name: "Player App", exact: true });
+  const accounts = management.getByRole("region", { name: "Player accounts", exact: true });
   const invitationPanel = management.getByRole("region", { name: "Player invitations" });
-  await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: "QA Player" });
+  const inbox = management.getByRole("region", { name: "Player account requests" });
+  const sections = playerAppSections(page);
+  await expect(sections.getByRole("button", { name: "Accounts", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(accounts).toBeVisible();
+  await expect(invitationPanel).toBeHidden();
+  await expect(inbox).toBeHidden();
+  expect(await sections.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+
+  await management.getByRole("button", { name: "Invite player", exact: true }).click();
+  await expect(sections.getByRole("button", { name: "Invitations", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(accounts).toBeHidden();
+  await expect(inbox).toBeHidden();
+  const invitePlayer = invitationPanel.getByRole("combobox", { name: "Squad player" });
+  await invitePlayer.selectOption({ label: "QA Player" });
+  await openPlayerAppSection(page, "Requests");
+  await expect(invitationPanel).toBeHidden();
+  await expect(inbox.getByText("Waiting for email verification")).toBeVisible();
+  await openPlayerAppSection(page, "Invitations");
+  await expect(invitePlayer).toHaveValue("profile-b");
+  const playerWrites = () => playerRequests.filter((request) => request.method() !== "GET").map((request) => request.method());
+  expect(playerWrites()).toEqual([]);
+
   await invitationPanel.getByRole("button", { name: "Create invitation code" }).click();
-  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveValue("ABCDE-12345-ABCDE-12345");
+  const code = invitationPanel.getByRole("textbox", { name: "Invitation code" });
+  await expect(code).toHaveValue("ABCDE-12345-ABCDE-12345");
+  await openPlayerAppSection(page, "Accounts");
+  await expect(code).toBeHidden();
+  await openPlayerAppSection(page, "Invitations");
+  await expect(code).toHaveValue("ABCDE-12345-ABCDE-12345");
+  expect(playerWrites()).toEqual(["POST"]);
+
   await invitationPanel.getByRole("button", { name: "Revoke code for QA Player" }).click();
   await expect(invitationPanel.getByRole("status")).toHaveText("Invitation revoked.");
-  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveCount(0);
+  await expect(code).toHaveCount(0);
 
-  const inbox = management.getByRole("region", { name: "Player account requests" });
+  await openPlayerAppSection(page, "Requests");
   await expect(inbox.getByText("Waiting for email verification")).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Link and approve" })).toHaveCount(0);
 
@@ -189,7 +226,9 @@ test("Admin opens the existing Player App controls in Team without reloading", a
   const management = page.getByRole("region", { name: "Player App", exact: true });
   await expect(management.getByRole("region", { name: "Player accounts", exact: true })
     .getByRole("button", { name: /QA Linked Player.*linked@example.test/ })).toBeVisible();
+  await openPlayerAppSection(page, "Requests");
   await expect(management.getByRole("region", { name: "Player account requests" }).getByText("pending@example.test")).toBeVisible();
+  await openPlayerAppSection(page, "Invitations");
   const invitationPanel = management.getByRole("region", { name: "Player invitations" });
   await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: player.name });
   await invitationPanel.getByRole("button", { name: "Create invitation code" }).click();
@@ -292,7 +331,7 @@ test("Player accounts show sign-in details and handle password and access change
   ]);
 });
 
-for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${destination} clears player details and ignores an earlier request`, async ({ page }) => {
+for (const destination of ["Schedule", "Staff accounts"]) test(`switching to ${destination} clears player details and ignores an earlier request`, async ({ page }) => {
   await mockAdmin(page, true);
   let started;
   const refreshStarted = new Promise((resolve) => { started = resolve; });
@@ -321,6 +360,7 @@ for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${d
   await openAdminWorkspace(page, "/?workspace=home");
   await openTeamFromMore(page);
   await openPlayerApp(page);
+  await openPlayerAppSection(page, "Requests");
   const inbox = page.getByRole("region", { name: "Player account requests" });
   await expect(inbox.getByText(request.email)).toBeVisible();
   await inbox.getByRole("button", { name: "Refresh" }).click();
@@ -330,7 +370,7 @@ for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${d
     await navigation.locator('[data-open-workspace="schedule"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
   } else {
-    await teamAccountViews(page).getByRole("button", { name: "Staff platform" }).click();
+    await teamAccountViews(page).getByRole("button", { name: "Staff accounts" }).click();
     await expect(page.locator("#staffWorkspace")).toBeVisible();
   }
   try {
@@ -340,6 +380,7 @@ for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${d
   }
   if (destination === "Schedule") await openTeamFromMore(page);
   else await openPlayerApp(page);
+  await openPlayerAppSection(page, "Requests");
   await expect(inbox.getByText("No pending player account requests.")).toBeVisible();
   await expect(page.getByText("qa-stale@example.test", { exact: true })).toHaveCount(0);
 });
@@ -385,10 +426,44 @@ test("Team sorts staff by name and separates player and unverified accounts", as
   await expect(staff).toBeHidden();
   await expect(page.getByRole("region", { name: "Player accounts", exact: true })).toContainText("No linked player accounts.");
   expect(playerReads).toContain("accounts");
-  await teamAccountViews(page).getByRole("button", { name: "Staff platform" }).click();
+  await teamAccountViews(page).getByRole("button", { name: "Staff accounts" }).click();
   await expect(selected.getByRole("heading", { name: "Ana Guest" })).toBeVisible();
   await expect(search).toHaveValue("gue ana");
   await expect(page.getByRole("region", { name: "Player App", exact: true })).toBeHidden();
+});
+
+test("Player App hides all task sections when access is denied during a refresh", async ({ page }) => {
+  await mockAdmin(page, true);
+  let accessDenied = false;
+  await page.route("**/api/player-account-requests**", (route) => {
+    const request = route.request();
+    expect(request.method()).toBe("GET");
+    const view = new URL(request.url()).searchParams.get("view");
+    if (view === "accounts") return route.fulfill({ json: { ok: true, accounts: [] } });
+    if (view === "invitations") return route.fulfill({ json: { ok: true, invitations: [], players: [] } });
+    if (accessDenied) return route.fulfill({ status: 403, json: { ok: false } });
+    return route.fulfill({ json: { ok: true, requests: [{
+      id: "514da87c-e443-4543-b87d-ce04e616c961",
+      firstName: "QA",
+      lastName: "Player",
+      email: "pending@example.test",
+      registration: "verify-email",
+    }] } });
+  });
+
+  await openAdminWorkspace(page, "/?workspace=staff");
+  await openPlayerApp(page);
+  await openPlayerAppSection(page, "Requests");
+  const management = page.getByRole("region", { name: "Player App", exact: true });
+  const inbox = management.getByRole("region", { name: "Player account requests" });
+  await expect(inbox.getByText("pending@example.test")).toBeVisible();
+  accessDenied = true;
+  await inbox.getByRole("button", { name: "Refresh" }).click();
+
+  await expect(management.getByText("Player App account management is unavailable for this team.", { exact: true })).toBeVisible();
+  await expect(playerAppSections(page)).toBeHidden();
+  await expect(management.locator("[data-player-access-pane] .player-access-surface:visible")).toHaveCount(0);
+  await expect(management.getByText("pending@example.test")).toHaveCount(0);
 });
 
 test("an admin without the preview grant cannot open Player App management by direct link", async ({ page }) => {

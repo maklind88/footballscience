@@ -204,12 +204,12 @@ export function createAdminWorkspaceRenderer(options = {}) {
     `;
     return `
     <section class="admin-shell admin-settings">
-      <header class="admin-settings-title">
+      <header class="admin-settings-title workspace-settings-title">
         <h1 class="profile-title">Access & Users</h1>
       </header>
       ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
       <div class="admin-settings-layout">
-        <nav class="admin-settings-nav" aria-label="Admin sections">
+        <nav class="admin-settings-nav workspace-settings-nav" aria-label="Admin sections">
           ${sections.map(([id, label]) => `
             <button type="button" id="admin-nav-${id}" data-admin-section="${id}" aria-controls="admin-section-${id}"${id === selectedSection ? ' aria-current="page"' : ""}>${escapeHtml(label)}</button>
             ${id === "users" ? playerAppShortcut : ""}

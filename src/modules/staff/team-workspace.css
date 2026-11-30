@@ -1,25 +1,13 @@
 .platform-staff-view {
-  --team-surface: #fff;
-  --team-muted-surface: #f5f8f6;
-  --team-ink: #172922;
-  --team-muted: #51655c;
-  --team-border: #dce7e0;
-  --team-accent: #215743;
-  --team-on-accent: #fff;
-  --team-selected: #e9f4ed;
-  --team-danger: #a33336;
-}
-
-body.is-dark-mode .platform-staff-view {
-  --team-surface: #15241f;
-  --team-muted-surface: #1b3027;
-  --team-ink: #edf6f0;
-  --team-muted: #b1c6ba;
-  --team-border: #344b40;
-  --team-accent: #8fcead;
-  --team-on-accent: #12251c;
-  --team-selected: #233e31;
-  --team-danger: #f4aaa9;
+  --team-surface: var(--fs-surface-strong);
+  --team-muted-surface: var(--fs-control-muted);
+  --team-ink: var(--fs-text);
+  --team-muted: var(--fs-text-muted);
+  --team-border: var(--fs-border);
+  --team-accent: var(--fs-info);
+  --team-on-accent: var(--fs-button-primary-text);
+  --team-selected: var(--fs-button-selected-bg);
+  --team-danger: var(--fs-danger);
 }
 
 .platform-staff-view > .platform-module-shell {
@@ -40,41 +28,9 @@ body.is-dark-mode .platform-staff-view {
   color: var(--team-ink);
 }
 
-.team-workspace-heading h1 {
-  margin: 0;
-  font-size: clamp(1.85rem, 3vw, 2.45rem);
-  line-height: 1.05;
-  letter-spacing: -.055em;
-}
-
 .team-account-views {
   display: inline-flex;
-  gap: .2rem;
-  padding: .22rem;
-  border: 1px solid var(--team-border);
-  border-radius: .8rem;
-  background: var(--team-muted-surface);
-}
-
-.team-account-views button {
-  padding: .55rem .9rem;
-  min-block-size: 2.6rem;
-  border: 1px solid transparent;
-  border-radius: .6rem;
-  background: transparent;
-  color: var(--team-muted);
-  font: inherit;
-  font-size: .86rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
-}
-
-.team-account-views button[aria-pressed="true"] {
-  border-color: var(--team-border);
-  background: var(--team-surface);
-  color: var(--team-accent);
+  gap: .25rem;
 }
 
 .platform-staff-view :is(button, input):focus-visible {

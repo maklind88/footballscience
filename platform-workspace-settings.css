@@ -1,0 +1,47 @@
+/* Shared heading and section buttons for platform settings workspaces. */
+.workspace-settings-title h1 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: clamp(1.85rem, 3vw, 2.45rem);
+  line-height: 1.06;
+  letter-spacing: -.04em;
+}
+
+.workspace-settings-nav button {
+  min-height: 2.625rem;
+  padding: .55rem .8rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fs-text-muted);
+  box-shadow: none;
+  text-align: start;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.workspace-settings-nav button:hover {
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+}
+
+.workspace-settings-nav button:is([aria-current="page"], [aria-pressed="true"]) {
+  background: var(--fs-button-selected-bg);
+  color: var(--fs-text-strong);
+}
+
+.workspace-settings-nav button:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 3px;
+}
+
+body.is-dark-mode .workspace-settings-nav button:not(:is([aria-current], [aria-pressed="true"])):not(:hover) {
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .workspace-settings-nav button:is([aria-current="page"], [aria-pressed="true"]) {
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-text-strong) !important;
+  box-shadow: inset 0 0 0 1px var(--fs-button-selected-border) !important;
+}

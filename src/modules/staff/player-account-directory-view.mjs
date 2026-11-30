@@ -1,7 +1,10 @@
 export const playerAccountDirectoryMarkup = `
   <header class="player-access-header">
     <h3 id="linkedPlayerAccountsTitle">Player accounts</h3>
-    <button type="button" class="player-access-quiet" data-linked-accounts-refresh>Refresh</button>
+    <div class="player-access-header-actions">
+      <button type="button" class="player-access-quiet" data-linked-accounts-refresh>Refresh</button>
+      <button type="button" class="player-access-primary" data-player-access-open="invitations">Invite player</button>
+    </div>
   </header>
   <p class="player-access-status" role="status" data-linked-accounts-status>Loading player accounts…</p>
   <div class="player-access-layout" data-linked-accounts-controls hidden>

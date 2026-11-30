@@ -764,19 +764,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       unread: "No unread conversations",
       mentions: "No mentions right now",
       pinned: "No pinned conversations",
-      all: "No relevant conversations yet",
-    };
-    const detail = {
-      unread: "Everything is caught up.",
-      mentions: "No one needs your attention.",
-      pinned: "Pin key rooms from conversation details.",
-      all: "Team rooms, active chats and unread conversations will appear here.",
+      all: "No conversations yet",
     };
     const filter = getNormalizedThreadFilter(activeFilter);
     return `
       <div class="dashboard-chat-thread-empty" role="status">
-        <strong>${escapeHtml(labels[filter] || labels.all)}</strong>
-        <small>${escapeHtml(detail[filter] || detail.all)}</small>
+        ${filter === "unread" ? '<span class="dashboard-chat-thread-empty-mark" aria-hidden="true">&#10003;</span>' : ""}
+        <strong>${escapeHtml(labels[filter])}</strong>
       </div>
     `;
   }

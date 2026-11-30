@@ -1018,6 +1018,9 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
       if (action === "setThreadSettings" && threadId === "team") {
         Object.assign(threadOptions.team.settings, settings);
       }
+      if (action === "markThreadRead" && threadId === directThreadId) {
+        messages.find((message) => message.threadId === directThreadId).readBy = [qaChatCurrentUserId];
+      }
     }
     await fulfillQaChatPayload(route, messages, { threadIds: ["team", directThreadId], threadOptions });
   });
@@ -1171,6 +1174,31 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(details.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   await expect(details.getByRole("button", { name: "Edit people" })).toHaveCount(0);
   await details.getByRole("button", { name: "Close conversation details" }).click();
+
+  await expect(filter("unread")).toHaveText("Unread");
+  await filter("unread").click();
+  const emptyInbox = inbox.locator(".dashboard-chat-thread-empty");
+  const emptyTitle = emptyInbox.getByText("No unread conversations", { exact: true });
+  await expect(emptyTitle).toBeVisible();
+  await expect(emptyInbox).toHaveCSS("box-shadow", "none");
+  await expect(emptyInbox).toHaveCSS("border-top-width", "0px");
+  await expect(emptyInbox).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const emptyLayout = await emptyTitle.evaluate((title) => {
+    const state = title.closest(".dashboard-chat-thread-empty");
+    const listBounds = state.closest("[data-dashboard-chat-thread-list]").getBoundingClientRect();
+    const titleText = document.createRange();
+    titleText.selectNodeContents(title);
+    const titleBounds = titleText.getBoundingClientRect();
+    const contentBounds = [...state.children].map((child) => child.getBoundingClientRect()).filter(({ height }) => height > 0);
+    const top = Math.min(...contentBounds.map(({ top }) => top));
+    const bottom = Math.max(...contentBounds.map(({ bottom }) => bottom));
+    return {
+      horizontalOffset: (titleBounds.left + titleBounds.right - listBounds.left - listBounds.right) / 2,
+      verticalOffset: (top + bottom - listBounds.top - listBounds.bottom) / 2,
+    };
+  });
+  expect(Math.abs(emptyLayout.horizontalOffset)).toBeLessThanOrEqual(2);
+  expect(Math.abs(emptyLayout.verticalOffset)).toBeLessThanOrEqual(2);
 
   const newMessage = panel.getByRole("button", { name: "New message", exact: true });
   await newMessage.click();

@@ -1,129 +1,193 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
+import { playerAccountDirectoryMarkup, playerInitials, renderPlayerAccountRow } from "./player-account-directory-view.mjs";
 
 const endpoint = "/api/player-account-requests?view=accounts";
+const searchText = (value) => String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase().trim();
 
 export function mountLinkedPlayerAccounts(section, { request, win, signal, isCurrent }) {
   if (!section || signal.aborted) return;
-  section.innerHTML = `
-    <header class="dashboard-panel-head">
-      <div><h3 id="linkedPlayerAccountsTitle">Linked player accounts</h3></div>
-      <button type="button" class="dashboard-row-action" data-linked-accounts-refresh>Refresh</button>
-    </header>
-    <p role="status" data-linked-accounts-status>Loading player accounts…</p>
-    <div data-linked-accounts-controls hidden>
-      <div class="platform-form player-request-approval">
-        <label>Player account <select name="account"></select></label>
-        <button type="button" class="dashboard-row-action" data-revoke-player-access>Revoke access</button>
-      </div>
-      <form class="platform-form player-request-approval" hidden>
-        <label>New password <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
-        <button type="submit" class="dashboard-row-action">Save password</button>
-      </form>
-    </div>
-  `;
-  const status = section.querySelector("[data-linked-accounts-status]");
-  const controls = section.querySelector("[data-linked-accounts-controls]");
-  const select = section.querySelector("select");
-  const form = section.querySelector("form");
+  section.innerHTML = playerAccountDirectoryMarkup;
+  const find = (selector) => section.querySelector(selector);
+  const listStatus = find("[data-linked-accounts-status]");
+  const actionStatus = find("[data-player-account-action-status]");
+  const controls = find("[data-linked-accounts-controls]");
+  const search = find("[data-player-account-search]");
+  const list = find("[data-player-account-list]");
+  const noMatches = find("[data-player-search-empty]");
+  const details = find("[data-player-account-detail]");
+  const placeholder = find("[data-player-account-placeholder]");
+  const form = find("#playerAccountPasswordForm");
   const password = form.elements.password;
-  const revoke = section.querySelector("[data-revoke-player-access]");
-  const refresh = section.querySelector("[data-linked-accounts-refresh]");
-  let accounts = [];
+  const accountActions = find(".player-access-actions");
+  const changePassword = find("[data-player-change-password]");
+  const revoke = find("[data-revoke-player-access]");
+  const refresh = find("[data-linked-accounts-refresh]");
+  let accounts = new Map();
+  let selectedId = "";
+  let verified = false;
   let busy = false;
 
   const current = () => !signal.aborted && isCurrent();
-  const selected = () => accounts.find(({ userId }) => userId === select.value);
-  const label = ({ name, email }) => email ? `${name} · ${email}` : name;
-  const updateControls = () => {
-    form.reset();
-    form.hidden = selected()?.canSetPassword !== true;
-    revoke.hidden = !selected();
-  };
+  const selected = () => accounts.get(selectedId);
 
-  function renderAccounts() {
-    const previous = select.value;
-    const option = (text, value) => {
-      const entry = section.ownerDocument.createElement("option");
-      entry.textContent = text;
-      entry.value = value;
-      return entry;
-    };
-    const placeholder = option("Choose a player account", "");
-    placeholder.disabled = true;
-    select.replaceChildren(placeholder, ...accounts.map((account) => option(label(account), account.userId)));
-    select.value = accounts.some(({ userId }) => userId === previous) ? previous : "";
-    controls.hidden = accounts.length === 0;
-    updateControls();
+  function showPassword(open) {
+    form.hidden = !open;
+    accountActions.hidden = open;
+    changePassword.setAttribute("aria-expanded", String(open));
+    if (open) password.focus();
+    else form.reset();
   }
 
-  const setBusy = (value) => {
-    busy = value;
-    for (const input of section.querySelectorAll("button, input, select")) input.disabled = value;
-  };
+  function updateButtons() {
+    refresh.disabled = busy;
+    search.disabled = busy;
+    for (const row of list.querySelectorAll("button")) row.disabled = busy;
+    for (const input of form.querySelectorAll("button, input")) input.disabled = busy || !verified;
+    changePassword.disabled = busy || !verified;
+    revoke.disabled = busy || !verified;
+  }
 
-  async function run(operation) {
+  function selectAccount(id) {
+    if (selectedId !== id) {
+      selectedId = id;
+      showPassword(false);
+      actionStatus.textContent = "";
+    }
+    const account = selected();
+    for (const row of list.querySelectorAll("[data-player-account-row]")) {
+      row.setAttribute("aria-pressed", String(row.dataset.playerAccountRow === selectedId));
+    }
+    details.hidden = !account;
+    placeholder.hidden = Boolean(account);
+    if (!account) return;
+    find("[data-player-account-initials]").textContent = playerInitials(account.name);
+    find("[data-player-account-name]").textContent = account.name;
+    find("[data-player-account-email]").textContent = account.email || "Unavailable";
+    find("[data-player-account-state]").textContent = verified ? "Linked" : "Refresh required";
+    changePassword.hidden = account.canSetPassword !== true;
+    find("[data-player-password-unavailable]").hidden = account.canSetPassword === true;
+    if (!verified || account.canSetPassword !== true) showPassword(false);
+  }
+
+  function filterAccounts({ selectFirst = false } = {}) {
+    const terms = searchText(search.value).split(/\s+/).filter(Boolean);
+    const rows = Array.from(list.querySelectorAll("[data-player-account-row]"));
+    for (const row of rows) row.hidden = !terms.every((term) => searchText(row.textContent).includes(term));
+    const first = rows.find((row) => !row.hidden);
+    noMatches.hidden = Boolean(first);
+    if (rows.some((row) => !row.hidden && row.dataset.playerAccountRow === selectedId)) {
+      selectAccount(selectedId);
+    } else {
+      selectAccount(selectFirst ? first?.dataset.playerAccountRow || "" : "");
+    }
+  }
+
+  function renderAccounts({ selectFirst = false } = {}) {
+    list.replaceChildren(...Array.from(accounts.values(), (account) => renderPlayerAccountRow(section.ownerDocument, account)));
+    controls.hidden = accounts.size === 0;
+    filterAccounts({ selectFirst });
+  }
+
+  async function run(operation, onFailure) {
     if (busy || !current()) return;
-    setBusy(true);
+    busy = true;
+    updateButtons();
     try {
       await operation();
     } catch (error) {
-      if (current()) status.textContent = error.reason || "Player account management is temporarily unavailable. Try again.";
+      if (current()) onFailure(error);
     } finally {
-      if (current()) setBusy(false);
+      if (current()) {
+        busy = false;
+        updateButtons();
+      }
     }
   }
 
   function load() {
     return run(async () => {
-      status.textContent = "Loading player accounts…";
+      verified = false;
+      showPassword(false);
+      listStatus.textContent = "Loading player accounts…";
+      actionStatus.textContent = "";
       const data = await request("GET", undefined, endpoint);
       if (!data || !current()) return;
       if (!Array.isArray(data.accounts)) throw new Error("Invalid linked account list.");
-      accounts = data.accounts;
-      renderAccounts();
-      status.textContent = accounts.length ? "" : "No linked player accounts.";
+      const firstLoad = accounts.size === 0 && !search.value;
+      accounts = new Map(data.accounts.map((account) => [account.userId, account]));
+      verified = true;
+      renderAccounts({ selectFirst: firstLoad });
+      listStatus.textContent = accounts.size ? "" : "No linked player accounts.";
+    }, () => {
+      selectAccount(selectedId);
+      listStatus.textContent = accounts.size
+        ? "The last loaded list is shown. Refresh successfully to manage access."
+        : "Player accounts could not be loaded. Try Refresh.";
     });
   }
 
   function changeAccount(action) {
     return run(async () => {
       const account = selected();
-      if (!account) return;
+      if (!account || !verified) return;
       const { playerId, userId, linkedAt } = account;
       const body = { action, playerId, userId, linkedAt };
+      actionStatus.textContent = "";
       if (action === "revoke") {
         const confirmed = await confirmPlatformAction({
           title: "Revoke Player App access?",
-          message: `${label(account)} will lose access to the Player App. The player's profile and history will be kept.`,
+          message: `${account.name} will lose access to the Player App. The player's profile and history will be kept.`,
           confirmLabel: "Revoke access", tone: "danger", win,
         });
         if (!confirmed || !current()) return;
       } else {
+        if (account.canSetPassword !== true || form.hidden) return;
         body.password = password.value;
-        form.reset();
+        showPassword(false);
       }
       const data = await request("PATCH", body, endpoint);
       if (!data || !current()) return;
       if (action === "revoke") {
-        accounts = accounts.filter((item) => item !== account);
+        accounts.delete(userId);
         renderAccounts();
+        listStatus.textContent = accounts.size ? "Player App access revoked." : "Player App access revoked. No linked player accounts.";
+      } else {
+        actionStatus.textContent = "Player password updated.";
       }
-      status.textContent = action === "revoke" ? "Player App access revoked." : "Player password updated.";
+    }, (error) => {
+      const message = action === "revoke" ? "Could not confirm the access change." : "Could not confirm the password change.";
+      if (action === "set-password" && [400, 422].includes(error.status)) showPassword(true);
+      if (!error.status || error.status === 409 || error.status >= 500) {
+        verified = false;
+        selectAccount(selectedId);
+      }
+      actionStatus.textContent = error.reason === "Player services are temporarily unavailable. Try again."
+        ? `${message} Refresh before trying again.`
+        : error.reason || `${message} Refresh before trying again.`;
     });
   }
 
   section.setAttribute("aria-labelledby", "linkedPlayerAccountsTitle");
   section.hidden = false;
-  refresh.addEventListener("click", load, { signal });
-  select.addEventListener("change", updateControls, { signal });
+  refresh.addEventListener("click", () => void load(), { signal });
+  search.addEventListener("input", () => filterAccounts(), { signal });
+  list.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-player-account-row]");
+    if (row && !busy && current()) selectAccount(row.dataset.playerAccountRow);
+  }, { signal });
+  changePassword.addEventListener("click", () => showPassword(form.hidden), { signal });
+  find("[data-player-cancel-password]").addEventListener("click", () => {
+    showPassword(false);
+    changePassword.focus();
+  }, { signal });
   revoke.addEventListener("click", () => void changeAccount("revoke"), { signal });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (selected()?.canSetPassword === true) void changeAccount("set-password");
+    void changeAccount("set-password");
   }, { signal });
   signal.addEventListener("abort", () => {
     form.reset();
-    accounts = [];
+    accounts.clear();
     section.replaceChildren();
     section.hidden = true;
   }, { once: true });

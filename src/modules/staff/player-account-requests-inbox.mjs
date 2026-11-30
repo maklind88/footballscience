@@ -167,6 +167,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       if (!isCurrent()) return null;
       if (!response.ok || data?.ok !== true) {
         const error = new Error("Player account requests are unavailable.");
+        error.status = response.status;
         if (typeof data?.reason === "string") error.reason = data.reason;
         throw error;
       }

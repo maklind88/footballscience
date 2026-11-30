@@ -5,6 +5,11 @@ const { buildSupabaseKeyHeaders, parseJsonBody, sendJson } = require("./supabase
 const accountRpc = "manage_player_app_accounts";
 const stale = { ok: false, reason: "This account link changed or is unavailable. Refresh before trying again." };
 const forbidden = { ok: false, reason: "Club admin access is required." };
+const weakPassword = {
+  ok: false,
+  code: "weak_password",
+  reason: "That password did not meet the security requirements. Choose a longer, unique password with upper- and lowercase letters, numbers and symbols.",
+};
 const playerAuthRoles = new Set(["player-portal", "guest"]);
 
 function validLink({ playerId, userId, linkedAt }) {
@@ -18,19 +23,26 @@ async function setPlayerPassword(target, userId, password, fetchAuth) {
   const url = `${target.url}/auth/v1/admin/users/${userId}`;
   const headers = buildSupabaseKeyHeaders(target.serviceRoleKey, { contentType: "application/json" });
   const read = await fetchAuth(url, { method: "GET", headers, signal: AbortSignal.timeout(8000) });
-  if (read.status === 404) return false;
+  if (read.status === 404) return "stale";
   if (!read.ok) throw new Error("Could not verify the player login.");
   const payload = await read.json();
   const user = payload?.user || payload;
   if (user?.id !== userId || !user.email_confirmed_at ||
       !playerAuthRoles.has(user.app_metadata?.role) ||
-      (user.app_metadata.status || "active") !== "active") return false;
+      (user.app_metadata.status || "active") !== "active") return "stale";
 
   const write = await fetchAuth(url, {
     method: "PUT", headers, body: JSON.stringify({ password }), signal: AbortSignal.timeout(8000),
   });
-  if (!write.ok) throw new Error("Could not update the player login.");
-  return true;
+  if (write.ok) return "updated";
+  if (write.status >= 400 && write.status < 500) {
+    const error = await write.json().catch(() => null);
+    if (write.headers.get("x-sb-error-code") === "weak_password" ||
+        error?.error_code === "weak_password" || error?.code === "weak_password") {
+      return "weak-password";
+    }
+  }
+  throw new Error("Could not update the player login.");
 }
 
 async function managePlayerAppAccounts(req, res, { actor, target, rpc, readRoster, rosterOptions,
@@ -74,8 +86,10 @@ async function managePlayerAppAccounts(req, res, { actor, target, rpc, readRoste
   if (revoke ? result?.status !== "revoked" : result?.status !== "ready" || result.userId !== userId) {
     throw new Error("Invalid player account operation response.");
   }
-  if (setPassword && !await setPlayerPassword(target, result.userId, password, fetchAuth)) {
-    return sendJson(res, 409, stale);
+  if (setPassword) {
+    const update = await setPlayerPassword(target, result.userId, password, fetchAuth);
+    if (update === "stale") return sendJson(res, 409, stale);
+    if (update === "weak-password") return sendJson(res, 422, weakPassword);
   }
   await audit(actor, {
     action: revoke ? "player_app.access_revoked" : "player_app.password_changed",

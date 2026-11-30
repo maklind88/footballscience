@@ -140,7 +140,7 @@ test("My Team opens both Player App workflows from More, away from My Profile", 
   await expect(inbox.getByText("qa-player@example.test")).toHaveCount(0);
 });
 
-test("My Team can change a linked player's password and revoke access with confirmation", async ({ page }) => {
+test("Player accounts show sign-in details and handle password and access changes for the selected player", async ({ page }) => {
   await mockAdmin(page, true);
   const key = {
     playerId: "profile-b",
@@ -148,33 +148,72 @@ test("My Team can change a linked player's password and revoke access with confi
     linkedAt: "2026-11-30T00:00:00.123456+00:00",
   };
   const label = { name: "QA Player", email: "qa-player@example.test" };
-  let accounts = [{ ...key, ...label, canSetPassword: true }];
+  const second = {
+    ...key, playerId: "profile-c", userId: "a28f8741-b986-4e1d-bebe-083198d6334c",
+    name: "Jamie Example", email: "jamie@example.test", canSetPassword: false,
+  };
+  let accounts = [{ ...key, ...label, canSetPassword: true }, second];
+  let refreshUnavailable = false;
   const actions = [];
   await page.route("**/api/player-account-requests?view=invitations", (route) => route.fulfill({ json: { ok: true, players: [], invitations: [] } }));
   await page.route("**/api/player-account-requests", (route) => route.fulfill({ json: { ok: true, requests: [] } }));
   await page.route("**/api/player-account-requests?view=accounts", (route) => {
     const request = route.request();
     expect(request.headers().authorization).toBe(`Bearer ${token}`);
-    if (request.method() === "GET") return route.fulfill({ json: { ok: true, accounts } });
+    if (request.method() === "GET") return refreshUnavailable
+      ? route.fulfill({ status: 503, json: { ok: false, reason: "Player services are temporarily unavailable. Try again." } })
+      : route.fulfill({ json: { ok: true, accounts } });
     expect(request.method()).toBe("PATCH");
     const action = request.postDataJSON();
     actions.push(action);
-    if (action.action === "revoke") accounts = [];
+    if (action.password === "a-weak-password") return route.fulfill({
+      status: 422, json: { ok: false, code: "weak_password", reason: "That password did not meet the security requirements." },
+    });
+    if (action.action === "revoke") accounts = accounts.filter(({ userId }) => userId !== action.userId);
     return route.fulfill({ json: { ok: true } });
   });
 
   await openAdminWorkspace(page, "/?workspace=home");
   await openTeamFromMore(page);
   await openPlayerApp(page);
-  const linked = page.getByRole("region", { name: "Linked player accounts" });
-  await linked.getByRole("combobox", { name: "Player account" }).selectOption({ label: "QA Player · qa-player@example.test" });
+  const linked = page.getByRole("region", { name: "Player accounts", exact: true });
+  const firstPlayer = linked.getByRole("button", { name: /QA Player.*qa-player@example.test/ });
+  const secondPlayer = linked.getByRole("button", { name: /Jamie Example.*jamie@example.test/ });
+  await expect(firstPlayer).toBeVisible();
+  await expect(secondPlayer).toBeVisible();
+  const filter = linked.getByRole("searchbox", { name: "Search player accounts" });
+  await filter.fill("jamie");
+  await expect(firstPlayer).toBeHidden();
+  await secondPlayer.click();
+  await expect(linked.locator("[data-player-account-email]")).toHaveText(second.email);
+  await expect(linked.getByRole("button", { name: "Change password" })).toBeHidden();
+  await filter.fill("");
+  await firstPlayer.click();
+  await expect(linked.locator("[data-player-account-email]")).toHaveText(label.email);
   const input = linked.getByLabel("New password");
+  await expect(input).toBeHidden();
+  await linked.getByRole("button", { name: "Change password" }).click();
+  await expect(linked.getByRole("button", { name: "Revoke access" })).toBeHidden();
+  await input.fill("a-weak-password");
+  await linked.getByRole("button", { name: "Save password" }).click();
+  const actionStatus = linked.locator("[data-player-account-action-status]");
+  await expect(actionStatus).toContainText("did not meet the security requirements");
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue("");
   const password = "Synthetic-Player-Password!";
   await input.fill(password);
   await linked.getByRole("button", { name: "Save password" }).click();
-  await expect(linked.getByRole("status")).toHaveText("Player password updated.");
+  await expect(actionStatus).toHaveText("Player password updated.");
   await expect(input).toHaveValue("");
-  expect(actions).toEqual([{ ...key, action: "set-password", password }]);
+  expect(actions).toEqual([{ ...key, action: "set-password", password: "a-weak-password" }, { ...key, action: "set-password", password }]);
+
+  refreshUnavailable = true;
+  await linked.getByRole("button", { name: "Refresh" }).click();
+  await expect(linked.locator("[data-linked-accounts-status]")).toContainText("The last loaded list is shown");
+  await expect(linked.getByRole("button", { name: "Change password" })).toBeDisabled();
+  await expect(linked.getByRole("button", { name: "Revoke access" })).toBeDisabled();
+  refreshUnavailable = false;
+  await linked.getByRole("button", { name: "Refresh" }).click();
 
   const revoke = linked.getByRole("button", { name: "Revoke access" });
   await revoke.click();
@@ -182,13 +221,18 @@ test("My Team can change a linked player's password and revoke access with confi
   await expect(confirm).toContainText("The player's profile and history will be kept.");
   await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(revoke).toBeEnabled();
-  expect(actions).toHaveLength(1);
+  expect(actions).toHaveLength(2);
 
   await revoke.click();
   await confirm.getByRole("button", { name: "Revoke access", exact: true }).click();
-  await expect(linked.getByRole("status")).toHaveText("Player App access revoked.");
-  await expect(linked.getByRole("combobox", { name: "Player account" })).toBeHidden();
-  expect(actions).toEqual([{ ...key, action: "set-password", password }, { ...key, action: "revoke" }]);
+  await expect(linked.locator("[data-linked-accounts-status]")).toHaveText("Player App access revoked.");
+  await expect(firstPlayer).toHaveCount(0);
+  await expect(secondPlayer).toBeVisible();
+  expect(actions).toEqual([
+    { ...key, action: "set-password", password: "a-weak-password" },
+    { ...key, action: "set-password", password },
+    { ...key, action: "revoke" },
+  ]);
 });
 
 for (const destination of ["Schedule", "Staff platform"]) test(`switching to ${destination} clears player details and ignores an earlier request`, async ({ page }) => {
@@ -282,7 +326,7 @@ test("Team sorts staff by name and separates player and unverified accounts", as
   await expect(search).toHaveValue("gue ana");
   await openPlayerApp(page);
   await expect(staff).toBeHidden();
-  await expect(page.getByRole("region", { name: "Linked player accounts" })).toContainText("No linked player accounts.");
+  await expect(page.getByRole("region", { name: "Player accounts", exact: true })).toContainText("No linked player accounts.");
   expect(playerReads).toContain("accounts");
   await teamAccountViews(page).getByRole("button", { name: "Staff platform" }).click();
   await expect(selected.getByRole("heading", { name: "Ana Guest" })).toBeVisible();

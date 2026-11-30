@@ -124,6 +124,44 @@ test("Team password change and access revocation apply to the exact binding used
   expect(JSON.stringify(auditEvents)).not.toContain(replacement);
 });
 
+test("Team reports rejected passwords without exposing the submitted password or upstream diagnostics", async () => {
+  const password = "Weak-fixture-password-123";
+  const internalDiagnostic = `Internal diagnostic for ${password}`;
+  let rejection = {};
+  let auditCalls = 0;
+  const handler = adminRequests.createPlayerAccountRequestsHandler({
+    config, readActor: async () => admin,
+    rpc: async () => ({ status: "ready", userId: linkedAccount.userId }),
+    fetchAuth: async (_url, { method }) => method === "GET"
+      ? Response.json({ id: linkedAccount.userId, email_confirmed_at: "2026-11-29T12:00:00Z",
+        app_metadata: { role: "player-portal" } })
+      : Response.json({ msg: internalDiagnostic, ...rejection.body }, { status: 422, headers: rejection.headers }),
+    audit: async () => { auditCalls += 1; },
+  });
+
+  for (const response of [
+    { body: { error_code: "weak_password" } },
+    { headers: { "x-sb-error-code": "weak_password" } },
+  ]) {
+    rejection = response;
+    const result = await request(handler, "PATCH", linkedAccountsPath, {
+      body: { ...linkedAccount, action: "set-password", password },
+    });
+    expect(result.status).toBe(422);
+    expect(result.body).toMatchObject({ ok: false, code: "weak_password", reason: expect.stringContaining("security requirements") });
+    expect(JSON.stringify(result.body)).not.toContain(password);
+    expect(JSON.stringify(result.body)).not.toContain(internalDiagnostic);
+  }
+
+  rejection = { body: { error_code: "unexpected_failure" } };
+  const unknown = await request(handler, "PATCH", linkedAccountsPath, {
+    body: { ...linkedAccount, action: "set-password", password },
+  });
+  expect(unknown.status).toBe(503);
+  expect(JSON.stringify(unknown.body)).not.toContain(internalDiagnostic);
+  expect(auditCalls).toBe(0);
+});
+
 test("club admins can create a code only for a current Squad profile and only its digest reaches storage", async () => {
   const path = `${adminPath}?view=invitations`;
   let stored;

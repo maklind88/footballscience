@@ -88,7 +88,7 @@ body.is-dark-mode .platform-staff-view {
   gap: 1rem;
 }
 
-.platform-staff-view :is(.team-directory-list, .team-profile-panel, .player-app-management .profile-todo-card) {
+.platform-staff-view :is(.team-directory-list, .team-profile-panel) {
   min-inline-size: 0;
   padding: clamp(.95rem, 1.8vw, 1.4rem);
   border: 1px solid var(--team-border);
@@ -287,31 +287,6 @@ body.is-dark-mode .platform-staff-view {
   font-size: .91rem;
 }
 
-.platform-staff-view .player-app-management {
-  position: relative;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 1rem;
-}
-
-.player-app-management > [data-player-linked-accounts],
-.player-app-management > [role="status"] {
-  grid-column: 1 / -1;
-}
-
-.platform-staff-view .player-app-management .profile-todo-card {
-  gap: .75rem;
-  align-content: start;
-}
-
-.player-app-management .profile-todo-card > :is(p, .dashboard-panel-head) {
-  margin: 0;
-}
-
-.player-app-management .profile-todo-card > :is(p, .dashboard-task-list):empty {
-  display: none;
-}
-
 .team-workspace-sr-only {
   position: absolute;
   inline-size: 1px;
@@ -322,7 +297,7 @@ body.is-dark-mode .platform-staff-view {
 }
 
 @media (max-width: 860px) {
-  .platform-staff-view :is(.team-directory-layout, .player-app-management) {
+  .platform-staff-view .team-directory-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 

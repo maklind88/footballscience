@@ -25,13 +25,295 @@
   }
 }
 
-.player-app-management .dashboard-panel-head h3 {
-  margin: 0;
-}
-
 @media (max-width: 820px) {
   .player-app-management {
     padding-block-end: calc(5.4rem + env(safe-area-inset-bottom));
+  }
+}
+
+.platform-staff-view .player-app-management {
+  position: relative;
+  gap: .85rem;
+  color: var(--team-ink);
+}
+
+.player-access-surface,
+.player-access-onboarding {
+  padding: clamp(.95rem, 2vw, 1.3rem);
+  border: 1px solid var(--team-border);
+  border-radius: 1rem;
+  background: var(--team-surface);
+}
+
+.player-access-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-block-size: 2.4rem;
+  margin-block-end: .75rem;
+}
+
+.player-access-header h3,
+.player-access-identity h4 {
+  margin: 0;
+  font-size: 1.06rem;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.player-access-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, .9fr) minmax(0, 1.1fr);
+  align-items: start;
+}
+
+.player-access-directory {
+  min-inline-size: 0;
+  padding-inline-end: 1rem;
+}
+
+.player-access-detail {
+  min-inline-size: 0;
+  padding: .25rem 0 .25rem 1.2rem;
+  border-inline-start: 1px solid var(--team-border);
+}
+
+.player-app-management input:is([type="search"], [type="password"]) {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 2.6rem;
+  min-inline-size: 0;
+  padding: .5rem .7rem;
+  border: 1px solid var(--team-border);
+  border-radius: .6rem;
+  background: var(--team-muted-surface);
+  color: var(--team-ink);
+  font: inherit;
+}
+
+.player-app-management input::placeholder {
+  color: var(--team-muted);
+}
+
+.player-access-rows {
+  display: grid;
+  gap: .15rem;
+  max-block-size: clamp(12rem, 48dvh, 28rem);
+  overflow: auto;
+  padding: .5rem .15rem .15rem;
+}
+
+.player-app-management button.player-access-row {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-inline-size: 0;
+  min-block-size: 3.4rem;
+  padding: .45rem .6rem;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  background: transparent;
+  color: var(--team-ink);
+  text-align: start;
+  box-shadow: none;
+}
+
+.player-app-management button.player-access-row:hover {
+  background: var(--team-muted-surface);
+}
+
+.player-app-management button.player-access-row[aria-pressed="true"] {
+  border-color: var(--team-border);
+  background: var(--team-selected);
+}
+
+.player-access-entry {
+  display: grid;
+  min-inline-size: 0;
+  gap: .1rem;
+}
+
+.player-access-entry :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-access-entry small {
+  color: var(--team-muted);
+  font-size: .78rem;
+  font-weight: 500;
+}
+
+.player-access-initials {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  inline-size: 2.05rem;
+  block-size: 2.05rem;
+  border-radius: 50%;
+  background: var(--team-muted-surface);
+  color: var(--team-accent);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.player-access-identity {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+
+.player-access-identity .player-access-initials {
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  font-size: .9rem;
+}
+
+.player-access-fields {
+  display: grid;
+  gap: 0;
+  margin: .65rem 0;
+}
+
+.player-access-fields div {
+  display: grid;
+  grid-template-columns: minmax(7rem, .42fr) minmax(0, 1fr);
+  gap: .6rem;
+  padding: .52rem 0;
+  border-block-end: 1px solid var(--team-border);
+  font-size: .86rem;
+}
+
+.player-access-fields dt {
+  color: var(--team-muted);
+}
+
+.player-access-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.player-access-actions,
+.player-access-password > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+}
+
+.player-app-management button:is(.player-access-primary, .player-access-quiet) {
+  min-block-size: 2.4rem;
+  padding: .45rem .66rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  box-shadow: none;
+  font: inherit;
+  font-size: .83rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.player-app-management button.player-access-primary {
+  background: var(--team-accent);
+  color: var(--team-on-accent);
+}
+
+.player-app-management button.player-access-quiet {
+  background: transparent;
+  color: var(--team-accent);
+}
+
+.player-app-management button.player-access-danger {
+  color: var(--team-danger);
+}
+
+.player-app-management button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.player-access-password {
+  display: grid;
+  gap: .55rem;
+  margin-block-start: .8rem;
+  padding-block-start: .7rem;
+  border-block-start: 1px solid var(--team-border);
+}
+
+.player-access-password label {
+  display: grid;
+  gap: .35rem;
+  color: var(--team-muted);
+  font-size: .83rem;
+  font-weight: 600;
+}
+
+.player-access-status {
+  margin: .45rem 0;
+  color: var(--team-muted);
+  font-size: .85rem;
+  line-height: 1.4;
+}
+
+.player-access-status:empty,
+.player-access-onboarding .dashboard-task-list:empty,
+.player-access-onboarding:not(:has(> section:not([hidden]))) {
+  display: none;
+}
+
+.player-access-onboarding {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem 1rem;
+}
+
+.player-access-onboarding > section + section {
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--team-border);
+}
+
+.player-access-onboarding > section:only-of-type,
+.player-access-onboarding:not(:has(> section[hidden])) > section {
+  min-inline-size: 0;
+}
+
+.player-access-onboarding:has(> section[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.player-access-onboarding:has(> section[hidden]) > section {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+@media (max-width: 820px) {
+  .player-access-layout,
+  .player-access-onboarding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-access-directory {
+    padding-inline-end: 0;
+  }
+
+  .player-access-rows {
+    max-block-size: 13rem;
+  }
+
+  .player-access-entry small {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .player-access-detail,
+  .player-access-onboarding > section + section {
+    margin-block-start: .65rem;
+    padding: .8rem 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--team-border);
   }
 }
 

@@ -95,6 +95,45 @@ test("Team opens the canonical login editor for the selected staff account", asy
   await expect(page.locator("#adminWorkspace")).not.toContainText("Unverified Guest");
 });
 
+test("Admin hides unused panels and keeps recent activity collapsed until opened", async ({ page }) => {
+  const id = "qa-admin-activity-owner";
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true });
+  let auditSummary = "QA initial audit entry";
+  await page.route("**/api/audit-log?limit=80", (route) => {
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().headers().authorization).toBe(`Bearer qa-preview-token-${id}`);
+    return route.fulfill({ json: { ok: true, entries: [{
+      id: "qa-admin-activity",
+      action: "qa.admin.activity",
+      summary: auditSummary,
+      createdAt: "2026-11-30T12:00:00Z",
+    }] } });
+  });
+  await openAsFixture(page, "/?workspace=admin", id);
+
+  const admin = page.locator("#adminWorkspace");
+  await expect(admin.getByRole("heading", { name: "Access & Users" })).toBeVisible();
+  await expect(admin.locator("#platformAppearanceForm, .platform-install-admin-panel, .pr-card")).toHaveCount(0);
+
+  const activity = admin.locator("details.admin-audit-card");
+  const disclosure = activity.locator("summary").filter({ hasText: "Recent Admin Activity" });
+  const refresh = activity.getByRole("button", { name: "Refresh", exact: true });
+  await expect(disclosure).toBeVisible();
+  await expect(activity).toHaveJSProperty("open", false);
+  await expect(refresh).toBeHidden();
+
+  await disclosure.press("Enter");
+  await expect(activity.getByText(auditSummary, { exact: true })).toBeVisible();
+  auditSummary = "QA refreshed audit entry";
+  await refresh.click();
+  await expect(activity.getByText(auditSummary, { exact: true })).toBeVisible();
+  await expect(activity).toHaveJSProperty("open", true);
+
+  await disclosure.click();
+  await expect(activity).toHaveJSProperty("open", false);
+  await expect(activity.getByText(auditSummary, { exact: true })).toBeHidden();
+});
+
 for (const [id, role] of [["qa-other-platform-admin", "admin"], ["qa-coach", "coach"]]) {
   test(`${role} without the account grant cannot open preview workspaces through other navigation`, async ({ page }) => {
     await installAuthFixture(page, { id, role, canPreviewWorkspaces: false, rememberedWorkspace: "staff" });

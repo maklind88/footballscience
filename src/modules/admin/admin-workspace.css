@@ -1,0 +1,21 @@
+details.admin-audit-card {
+  display: block;
+}
+
+.admin-audit-card > summary {
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.admin-audit-card > summary:focus-visible {
+  outline: 2px solid var(--fs-accent, #0a84ff);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.admin-audit-content {
+  display: grid;
+  gap: .9rem;
+  margin-top: .75rem;
+}

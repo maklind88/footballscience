@@ -15,8 +15,6 @@ const renderer = createAdminWorkspaceRenderer({
   renderAdminTeamOptions: () => '<option value="team-1" selected>Team 1</option>',
   renderAdminTransferRoomAccessPanel: () => '<section data-transfer-access></section>',
   renderPasswordRevealInput: (name, _placeholder, _autocomplete, value = "") => `<input name="${name}" value="${value}" />`,
-  renderPlatformAppearanceGovernancePanel: () => '<section data-appearance></section>',
-  renderPlatformReadinessDashboard: () => '<section data-readiness></section>',
   titleSuggestions: ["Sporting Director"],
   departmentSuggestions: ["Performance"],
 });
@@ -68,8 +66,6 @@ test("Admin workspace renderer owns admin layout, modals, and platform admin pan
   expect(markup).toContain("Access & Users");
   expect(markup).toContain("Saved");
   expect(markup).toContain("data-structure");
-  expect(markup).toContain("data-readiness");
-  expect(markup).toContain("data-appearance");
   expect(markup).toContain("adminUserForm");
   expect(markup).toContain("adminCreateUserForm");
   expect(markup).toContain('value="Jess"');
@@ -77,6 +73,8 @@ test("Admin workspace renderer owns admin layout, modals, and platform admin pan
   expect(markup).toContain('value="secret123"');
   expect(markup).toContain("data-transfer-access");
   expect(markup).toContain("data-role-access");
-  expect(markup).toContain("Recent Admin Activity");
+  expect(markup).toContain('<details class="admin-card admin-audit-card">');
+  expect(markup).toContain("<summary>Recent Admin Activity</summary>");
+  expect(markup).toContain("data-audit-row");
   expect(markup).toContain("Sporting Director");
 });

@@ -121,8 +121,8 @@ test("install app surfaces are centralized and never point to local or preview h
   expect(index).toContain('id="platformInstallGuideHost"');
   expect(index).toContain("platform-install-app.css");
   expect(appRuntime).toContain("createInstallAppController({");
-  expect(adminRenderer).toContain("renderPlatformInstallAppPanel");
-  expect(workspaceRenderers).toContain("renderPlatformInstallAppAdminPanel");
+  expect(adminRenderer).not.toContain("renderPlatformInstallAppPanel");
+  expect(workspaceRenderers).not.toContain("renderPlatformInstallAppAdminPanel");
   expect(css).toContain(".platform-install-card.is-prompt");
 
   const readyHtml = renderInstallAppSurfaceContent("profile", {

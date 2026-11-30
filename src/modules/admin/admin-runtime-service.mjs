@@ -278,9 +278,6 @@ export function createAdminRuntimeService(deps = {}) {
     if (currentUserIsPlatformAdmin && !state.adminAuditLoadedAt && !state.adminAuditLoading) {
       loadAdminAuditLog().catch(() => {});
     }
-    if (currentUserIsPlatformAdmin && !state.platformReadinessLoadedAt && !state.platformReadinessLoading && !state.platformReadinessLoadError) {
-      loadPlatformReadinessReport().catch(() => {});
-    }
     const selectedUser =
       users.find((adminUser) => adminUser.id === state.selectedAdminUserId) ??
       users.find((adminUser) => adminUser.id === currentUser?.id) ??
@@ -318,6 +315,7 @@ export function createAdminRuntimeService(deps = {}) {
     const createUserClub = createUserTeam ? call("getPlatformClubById", createUserTeam.clubId, structure) : null;
     ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderWorkspace({
       adminAuditLoadedAt: state.adminAuditLoadedAt,
+      adminAuditOpen: Boolean(ui.adminWorkspace.querySelector?.(".admin-audit-card[open]")),
       adminCreateUserEditorOpen: state.adminCreateUserEditorOpen,
       adminUserEditorOpen: state.adminUserEditorOpen,
       canManageSelectedUser,

@@ -20,11 +20,6 @@ export function createAdminWorkspaceRenderer(options = {}) {
   const renderAdminTeamOptions = typeof options.renderAdminTeamOptions === "function" ? options.renderAdminTeamOptions : () => "";
   const renderAdminTransferRoomAccessPanel = typeof options.renderAdminTransferRoomAccessPanel === "function" ? options.renderAdminTransferRoomAccessPanel : () => "";
   const renderPasswordRevealInput = typeof options.renderPasswordRevealInput === "function" ? options.renderPasswordRevealInput : () => "";
-  const renderPlatformAppearanceGovernancePanel =
-    typeof options.renderPlatformAppearanceGovernancePanel === "function" ? options.renderPlatformAppearanceGovernancePanel : () => "";
-  const renderPlatformInstallAppPanel =
-    typeof options.renderPlatformInstallAppPanel === "function" ? options.renderPlatformInstallAppPanel : () => "";
-  const renderPlatformReadinessDashboard = typeof options.renderPlatformReadinessDashboard === "function" ? options.renderPlatformReadinessDashboard : () => "";
   const titleSuggestions = Array.isArray(options.titleSuggestions) ? options.titleSuggestions : [];
   const departmentSuggestions = Array.isArray(options.departmentSuggestions) ? options.departmentSuggestions : [];
 
@@ -152,9 +147,6 @@ ${canRemoveSelectedUser ? `<button type="button" class="staff-remove-button" dat
       </header>
       ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
       ${renderAdminStructurePanel(currentUser, structure, users)}
-      ${currentUserIsPlatformAdmin ? renderPlatformReadinessDashboard() : ""}
-      ${currentUserIsPlatformAdmin ? renderPlatformInstallAppPanel() : ""}
-      ${currentUserIsPlatformAdmin ? renderPlatformAppearanceGovernancePanel() : ""}
       <section class="admin-layout is-users-only">
         <article class="admin-card">
           <div class="staff-card-head"><h2>Users</h2><span>${users.length}</span></div>
@@ -169,13 +161,16 @@ ${canRemoveSelectedUser ? `<button type="button" class="staff-remove-button" dat
         currentUserIsPlatformAdmin
           ? `
 ${renderAdminRoleAccessForm(roles)}
-<article class="admin-card admin-audit-card">
-<div class="staff-card-head">
-<div><h2>Recent Admin Activity</h2><span>${context.adminAuditLoadedAt ? `Updated ${escapeHtml(formatAdminDateTime(context.adminAuditLoadedAt))}` : "Central audit log"}</span></div>
-<button type="button" class="admin-send-button" data-admin-refresh-audit>Refresh</button>
-</div>
-<div class="admin-audit-list">${renderAdminAuditLog()}</div>
-</article>
+<details class="admin-card admin-audit-card"${context.adminAuditOpen ? " open" : ""}>
+  <summary>Recent Admin Activity</summary>
+  <div class="admin-audit-content">
+    <div class="staff-card-head">
+      <span>${context.adminAuditLoadedAt ? `Updated ${escapeHtml(formatAdminDateTime(context.adminAuditLoadedAt))}` : "Central audit log"}</span>
+      <button type="button" class="admin-send-button" data-admin-refresh-audit>Refresh</button>
+    </div>
+    <div class="admin-audit-list">${renderAdminAuditLog()}</div>
+  </div>
+</details>
 `
           : ""
       }

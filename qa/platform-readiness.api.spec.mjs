@@ -281,7 +281,7 @@ test("scouting performance contract stays explicit and conservative", () => {
   expect(platformScoutingPerformanceContract.datasetRules.requiresWorkerSource).toBe(true);
 });
 
-test("admin workspace exposes the platform health cockpit", () => {
+test("the platform readiness report and standalone renderer expose live health signals", () => {
   const apiSource = readProjectFile("api/platform-readiness.js");
   const report = createPlatformReadinessReport({
     env: completeEnv,

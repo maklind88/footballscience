@@ -1,7 +1,7 @@
 export function renderPlayerAppManagement() {
   return `
     <section class="staff-shell player-app-management" data-player-app-management aria-labelledby="teamPlayerAppTitle" hidden>
-      <h2 id="teamPlayerAppTitle">Player App</h2>
+      <h2 id="teamPlayerAppTitle" class="team-workspace-sr-only">Player App</h2>
       <section class="profile-todo-card" data-player-linked-accounts hidden></section>
       <section class="profile-todo-card" data-player-invitations aria-labelledby="playerInvitationsTitle" hidden>
         <header class="dashboard-panel-head"><h3 id="playerInvitationsTitle">Player invitations</h3></header>

@@ -24,6 +24,7 @@ test("Staff workspace renderer owns people list, selected profile, and create-us
     selectedUser: users[1],
     selectedUserId: "coach-1",
     isAdmin: true,
+    canRemoveSelectedUser: true,
     createUserEditorOpen: true,
     createUserDraft: {
       firstName: "Jess",
@@ -41,10 +42,11 @@ test("Staff workspace renderer owns people list, selected profile, and create-us
   });
 
   expect(markup).toContain("staff-shell");
-  expect(markup).toContain("People");
+  expect(markup).toContain("Staff accounts");
   expect(markup).toContain("Mak Lind");
   expect(markup).toContain("data-staff-select-user");
   expect(markup).toContain("data-staff-remove-user");
+  expect(markup).toContain("data-staff-search");
   expect(markup).toContain("staffUserForm");
   expect(markup).toContain("data-staff-create-user-overlay");
   expect(markup).toContain('value="Jess"');

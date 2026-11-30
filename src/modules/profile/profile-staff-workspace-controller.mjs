@@ -2,6 +2,7 @@ import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { formatPlatformUserName } from "../platform/display-helpers.mjs";
 import { createPlayerAccountRequestsInbox } from "../staff/player-account-requests-inbox.mjs";
 import { renderPlayerAppManagement } from "../staff/player-app-management-renderer.mjs";
+import { mountStaffDirectorySearch } from "../staff/staff-directory-search.mjs";
 
 const staffNameOrder = new Intl.Collator(undefined, { sensitivity: "base" });
 
@@ -33,6 +34,8 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   let accountView = "staff";
   let reviewerScope = "";
   let accountViewControls = null;
+  let directoryScope = "";
+  let directoryQuery = "";
 
   function syncTeamAccountView(ui) {
     const { staffWorkspace, teamAccountViews, teamPlayerAppWorkspace } = ui;
@@ -116,6 +119,16 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const user = getCurrentUser();
     const users = getUsers();
     const structure = syncStructure(users);
+    const scope = JSON.stringify([user?.id, user?.role, user?.status, user?.clubId, user?.teamId]);
+    const sameScope = directoryScope === scope;
+    const listScroll = sameScope ? ui.staffWorkspace.querySelector?.(".staff-user-list")?.scrollTop : 0;
+    const oldFocus = win.document?.activeElement;
+    const focusedSearch = sameScope && oldFocus?.matches?.("[data-staff-search]");
+    const focusedRow = sameScope ? oldFocus?.dataset?.staffSelectUser : null;
+    if (!sameScope) {
+      directoryScope = scope;
+      directoryQuery = "";
+    }
     const scopedUsers = getScopedUsers(users, user, structure);
     const staffUsers = scopedUsers.filter(isStaffPlatformAccount).sort((a, b) =>
       staffNameOrder.compare(formatPlatformUserName(a), formatPlatformUserName(b)));
@@ -141,6 +154,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       selectedUserId: selectedUser?.id ?? null,
       isAdmin: isAdmin(),
       canManageSelectedUser: Boolean(selectedUser && deps.canAdminManageUser?.(user, selectedUser, structure)),
+      canRemoveSelectedUser: Boolean(selectedUser && deps.canAdminManageUser?.(user, selectedUser, structure, { remove: true })),
       createUserEditorOpen: Boolean(deps.getStaffCreateUserEditorOpen?.()),
       createUserDraft,
       roleOptions,
@@ -149,6 +163,14 @@ export function createProfileStaffWorkspaceController(deps = {}) {
         ? "Some accounts are temporarily hidden while their account type is being verified."
         : ""),
     });
+    mountStaffDirectorySearch(ui.staffWorkspace, directoryQuery, (query) => { directoryQuery = query; });
+    const list = ui.staffWorkspace.querySelector?.(".staff-user-list");
+    if (list && listScroll) list.scrollTop = listScroll;
+    if (focusedSearch) ui.staffWorkspace.querySelector("[data-staff-search]")?.focus({ preventScroll: true });
+    if (focusedRow && list) {
+      Array.from(list.querySelectorAll("[data-staff-select-user]"))
+        .find((button) => button.dataset.staffSelectUser === focusedRow)?.focus({ preventScroll: true });
+    }
     syncTeamAccountView(ui);
   }
 

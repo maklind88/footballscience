@@ -15,36 +15,6 @@
   padding: 0;
 }
 
-.team-account-views {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  margin-block-end: .85rem;
-}
-
-.team-account-views button {
-  min-height: 2.65rem;
-  padding: .55rem .9rem;
-  border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
-  border-radius: .65rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.team-account-views button[aria-pressed="true"] {
-  border-color: #214539;
-  background: #214539;
-  color: #fff;
-}
-
-.team-account-views button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
 @media (max-width: 640px) {
   .player-request-actions {
     justify-items: stretch;
@@ -53,10 +23,6 @@
   .player-request-approval.platform-form {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.player-app-management > h2 {
-  margin: 0;
 }
 
 .player-app-management .dashboard-panel-head h3 {

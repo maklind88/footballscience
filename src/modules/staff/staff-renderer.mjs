@@ -16,28 +16,23 @@ export function createStaffWorkspaceRenderer({
   renderPasswordRevealInput,
   renderUserAvatar,
 } = {}) {
-  const renderUserRow = ({ staffUser, currentUser, structure, selectedUserId, isAdmin }) => {
+  const renderUserRow = ({ staffUser, selectedUserId }) => {
     const isSelected = staffUser.id === selectedUserId;
-    const isSelf = staffUser.id === currentUser?.id;
+    const role = getRoleLabel(staffUser.role);
+    const title = String(staffUser.title ?? "").trim();
+    const showTitle = title && title !== "-" && title.toLowerCase() !== role.toLowerCase();
     return `
-        <article class="staff-user-row${isSelected ? " is-selected" : ""}">
-          <button type="button" data-staff-select-user="${escapeHtml(staffUser.id)}">
-            ${renderUserAvatar(staffUser, "staff-user-avatar")}
-            <span>
-              <strong>${escapeHtml(formatUserName(staffUser))}</strong>
-              <small>${escapeHtml(staffUser.title)} · ${escapeHtml(getRoleLabel(staffUser.role))}</small>
-              <small>${escapeHtml(getUserScopeLabel(staffUser, structure))}</small>
-            </span>
-          </button>
-          ${
-            isAdmin
-              ? isSelf
-                ? `<span class="staff-self-pill">You</span>`
-                : `<button type="button" class="staff-remove-button" data-staff-remove-user="${escapeHtml(staffUser.id)}">Remove</button>`
-              : ""
-          }
-        </article>
-      `;
+      <article class="staff-user-row${isSelected ? " is-selected" : ""}">
+        <button type="button" class="team-directory-row-button" data-staff-select-user="${escapeHtml(staffUser.id)}" aria-pressed="${isSelected}">
+          ${renderUserAvatar(staffUser, "staff-user-avatar")}
+          <span class="team-directory-row-copy">
+            <strong>${escapeHtml(formatUserName(staffUser))}</strong>
+            ${showTitle ? `<small>${escapeHtml(title)}</small>` : ""}
+          </span>
+          <span class="team-directory-row-role">${escapeHtml(role)}</span>
+        </button>
+      </article>
+    `;
   };
 
   const renderCreateUserEditor = ({
@@ -112,27 +107,41 @@ export function createStaffWorkspaceRenderer({
     `;
   };
 
-  const renderSelectedProfile = ({ selectedUser, structure, canManageSelectedUser }) =>
-    selectedUser
-      ? `
-<div class="profile-preview-head">
-${renderUserAvatar(selectedUser, "profile-avatar")}
-<div>
-<h2>${escapeHtml(formatUserName(selectedUser))}</h2>
-<span>${escapeHtml(selectedUser.email)}</span>
-</div>
-</div>
-${canManageSelectedUser ? `<button type="button" class="admin-send-button" data-staff-manage-login="${escapeHtml(selectedUser.id)}">Manage login</button>` : ""}
-<dl class="profile-detail-list">
-<div><dt>Role</dt><dd>${escapeHtml(getRoleLabel(selectedUser.role))}</dd></div>
-<div><dt>Title</dt><dd>${escapeHtml(selectedUser.title)}</dd></div>
-<div><dt>Department</dt><dd>${escapeHtml(selectedUser.department)}</dd></div>
-<div><dt>Club</dt><dd>${escapeHtml(getUserClubName(selectedUser, structure))}</dd></div>
-<div><dt>Team</dt><dd>${escapeHtml(getUserTeamName(selectedUser, structure))}</dd></div>
-<div><dt>Status</dt><dd>${escapeHtml(selectedUser.status)}</dd></div>
-</dl>
-`
-      : "";
+  const renderSelectedProfile = ({ selectedUser, structure, canManageSelectedUser, canRemoveSelectedUser }) => {
+    if (!selectedUser) return "";
+    const club = getUserClubName(selectedUser, structure);
+    const team = getUserTeamName(selectedUser, structure);
+    const status = String(selectedUser.status ?? "").trim();
+    const fields = [
+      ["Role", getRoleLabel(selectedUser.role)],
+      ["Status", status.charAt(0).toUpperCase() + status.slice(1)],
+      ["Title", selectedUser.title],
+      ["Department", selectedUser.department],
+      ...(club === team ? [["Club / Team", club]] : [["Club", club], ["Team", team]]),
+    ].filter(([, value]) => value && value !== "-");
+    const accountId = escapeHtml(selectedUser.id);
+    return `
+      <div data-staff-details>
+        <header class="team-profile-head">
+          <div class="team-profile-identity">
+            ${renderUserAvatar(selectedUser, "profile-avatar")}
+            <div>
+              <h2>${escapeHtml(formatUserName(selectedUser))}</h2>
+              <span>${escapeHtml(selectedUser.email)}</span>
+            </div>
+          </div>
+          ${canManageSelectedUser ? `<button type="button" class="admin-send-button team-profile-primary" data-staff-manage-login="${accountId}">Manage login</button>` : ""}
+        </header>
+        <dl class="team-profile-fields">
+          ${fields.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+        </dl>
+        ${canRemoveSelectedUser ? `
+          <footer class="team-profile-footer">
+            <button type="button" class="staff-remove-button team-profile-remove" data-staff-remove-user="${accountId}">Remove account</button>
+          </footer>` : ""}
+      </div>
+    `;
+  };
 
   const renderWorkspace = ({
     currentUser,
@@ -142,23 +151,14 @@ ${canManageSelectedUser ? `<button type="button" class="admin-send-button" data-
     selectedUserId = "",
     isAdmin = false,
     canManageSelectedUser = false,
+    canRemoveSelectedUser = false,
     createUserEditorOpen = false,
     roleOptions = "",
     teamOptions = "",
     createUserDraft = {},
     message = "",
   } = {}) => {
-    const userRows = users
-      .map((staffUser) =>
-        renderUserRow({
-          staffUser,
-          currentUser,
-          structure,
-          selectedUserId,
-          isAdmin,
-        })
-      )
-      .join("");
+    const userRows = users.map((staffUser) => renderUserRow({ staffUser, selectedUserId })).join("");
     const staffCreateUserEditor = renderCreateUserEditor({
       createUserDraft,
       currentUser,
@@ -169,32 +169,33 @@ ${canManageSelectedUser ? `<button type="button" class="admin-send-button" data-
     });
 
     return `
-    <section class="staff-shell">
-      <header class="staff-hero-card">
-        <div>
-          <p class="placeholder-tag">Staff</p>
-          <h1 class="profile-title">People</h1>
-        </div>
-        <span class="profile-role-pill">${isAdmin ? "Admin" : "View"}</span>
-      </header>
-      ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
-      <section class="staff-layout">
-        <div class="staff-list-card">
-          <div class="staff-card-head">
-            <h2>Users</h2>
-            <span>${users.length}</span>
-            ${isAdmin ? `<button type="button" class="admin-send-button staff-open-create-user" data-staff-open-create-user>Add user</button>` : ""}
+      <section class="staff-shell team-directory">
+        ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
+        <div class="staff-layout team-directory-layout">
+          <div class="staff-list-card team-directory-list">
+            <header class="team-directory-list-head">
+              <h2>Staff accounts</h2>
+              ${isAdmin ? `<button type="button" class="admin-send-button staff-open-create-user team-directory-add" data-staff-open-create-user>Add user</button>` : ""}
+            </header>
+            ${users.length ? `
+              <div class="team-directory-search">
+                <input type="search" aria-label="Search staff accounts" aria-controls="staffAccountList" placeholder="Search by name, title or role" autocomplete="off" spellcheck="false" data-staff-search>
+              </div>
+              <p class="team-directory-results" aria-live="polite">Showing <span data-staff-match-count>${users.length}</span></p>
+              <div class="staff-user-list team-directory-rows" id="staffAccountList">${userRows}</div>
+              <p class="staff-directory-placeholder" data-staff-search-empty hidden>No staff accounts match your search.</p>
+            ` : `<p class="staff-directory-placeholder">No staff accounts to display.</p>`}
           </div>
-          <div class="staff-user-list">${userRows}</div>
+          ${users.length ? `
+            <div class="staff-profile-card team-profile-panel">
+              ${renderSelectedProfile({ selectedUser, structure, canManageSelectedUser, canRemoveSelectedUser })}
+              <p class="staff-directory-placeholder" data-staff-unselected ${selectedUser ? "hidden" : ""}>Choose a staff account to view its details.</p>
+            </div>
+          ` : ""}
         </div>
-        <div class="staff-profile-card">
-          ${renderSelectedProfile({ selectedUser, structure, canManageSelectedUser })}
-        </div>
+        ${staffCreateUserEditor}
       </section>
-      ${staffCreateUserEditor}
-      ${isAdmin ? "" : `<div class="staff-create-card"><h2>Admin only</h2></div>`}
-    </section>
-  `;
+    `;
   };
 
   return {

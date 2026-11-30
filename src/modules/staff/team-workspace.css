@@ -1,0 +1,355 @@
+.platform-staff-view {
+  --team-surface: #fff;
+  --team-muted-surface: #f5f8f6;
+  --team-ink: #172922;
+  --team-muted: #51655c;
+  --team-border: #dce7e0;
+  --team-accent: #215743;
+  --team-on-accent: #fff;
+  --team-selected: #e9f4ed;
+  --team-danger: #a33336;
+}
+
+body.is-dark-mode .platform-staff-view {
+  --team-surface: #15241f;
+  --team-muted-surface: #1b3027;
+  --team-ink: #edf6f0;
+  --team-muted: #b1c6ba;
+  --team-border: #344b40;
+  --team-accent: #8fcead;
+  --team-on-accent: #12251c;
+  --team-selected: #233e31;
+  --team-danger: #f4aaa9;
+}
+
+.platform-staff-view > .platform-module-shell {
+  inline-size: min(100%, 75rem);
+  max-inline-size: 75rem;
+  margin-inline: auto;
+}
+
+.team-workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem 1.4rem;
+  min-block-size: 4.35rem;
+  padding: .85rem 0 .95rem;
+  margin-block-end: .8rem;
+  border-block-end: 1px solid var(--team-border);
+  color: var(--team-ink);
+}
+
+.team-workspace-heading h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 3vw, 2.45rem);
+  line-height: 1.05;
+  letter-spacing: -.055em;
+}
+
+.team-account-views {
+  display: inline-flex;
+  gap: .2rem;
+  padding: .22rem;
+  border: 1px solid var(--team-border);
+  border-radius: .8rem;
+  background: var(--team-muted-surface);
+}
+
+.team-account-views button {
+  padding: .55rem .9rem;
+  min-block-size: 2.6rem;
+  border: 1px solid transparent;
+  border-radius: .6rem;
+  background: transparent;
+  color: var(--team-muted);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.team-account-views button[aria-pressed="true"] {
+  border-color: var(--team-border);
+  background: var(--team-surface);
+  color: var(--team-accent);
+}
+
+.platform-staff-view :is(button, input):focus-visible {
+  outline: 2px solid var(--team-accent);
+  outline-offset: 2px;
+}
+
+.platform-staff-view .team-directory-layout {
+  grid-template-columns: minmax(19rem, 1.1fr) minmax(18rem, .9fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.platform-staff-view :is(.team-directory-list, .team-profile-panel, .player-app-management .profile-todo-card) {
+  min-inline-size: 0;
+  padding: clamp(.95rem, 1.8vw, 1.4rem);
+  border: 1px solid var(--team-border);
+  border-radius: 1.05rem;
+  background: var(--team-surface);
+  color: var(--team-ink);
+  box-shadow: 0 4px 18px #132e2010;
+  backdrop-filter: none;
+}
+
+.team-directory-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-block-end: .9rem;
+}
+
+.team-directory-list-head h2,
+.team-profile-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  letter-spacing: -.028em;
+}
+
+.platform-staff-view :is(.team-directory-list-head button, .team-profile-primary) {
+  min-block-size: 2.55rem;
+  padding: .55rem .85rem;
+  white-space: nowrap;
+  border-radius: .6rem;
+  font-size: .83rem;
+}
+
+.platform-staff-view button.team-directory-add {
+  border: 1px solid var(--team-border);
+  background: var(--team-muted-surface);
+  color: var(--team-accent);
+}
+
+.platform-staff-view button.team-profile-primary {
+  background: var(--team-accent);
+  color: var(--team-on-accent);
+}
+
+.team-directory-search {
+  display: block;
+}
+
+.platform-staff-view input[data-staff-search] {
+  display: block;
+  width: 100%;
+  min-inline-size: 0;
+  padding: .65rem .8rem;
+  min-block-size: 2.7rem;
+  border: 1px solid var(--team-border);
+  border-radius: .65rem;
+  background: var(--team-muted-surface);
+  color: var(--team-ink);
+  font: inherit;
+}
+
+.platform-staff-view input[data-staff-search]::placeholder {
+  color: var(--team-muted);
+}
+
+.team-directory-results {
+  margin: .65rem .15rem .35rem;
+  color: var(--team-muted);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.platform-staff-view .team-directory-rows {
+  display: block;
+  max-block-size: clamp(16rem, 59dvh, 34rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-inline: .14rem .25rem;
+}
+
+.platform-staff-view .team-directory .staff-user-row {
+  display: block;
+  padding: 0;
+  margin-block: .26rem;
+  border-radius: .65rem;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.platform-staff-view .team-directory .staff-user-row.is-selected {
+  background: var(--team-selected);
+  border-color: var(--team-border);
+}
+
+.platform-staff-view .staff-user-row > .team-directory-row-button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  padding: .46rem .56rem;
+  min-block-size: 3.15rem;
+  color: var(--team-ink);
+  border-radius: inherit;
+}
+
+.team-directory-row-button:hover {
+  background: var(--team-muted-surface);
+}
+
+.platform-staff-view .team-directory-row-button > .team-directory-row-copy {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.team-directory-row-copy strong {
+  font-size: .91rem;
+}
+
+.platform-staff-view .team-directory-row-copy small,
+.team-directory-row-role {
+  color: var(--team-muted);
+  font-size: .76rem;
+}
+
+.team-directory-row-role {
+  max-inline-size: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.team-profile-head,
+.team-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+
+.team-profile-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-block-end: .9rem;
+}
+
+.team-profile-identity span:not(.profile-avatar) {
+  color: var(--team-muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.team-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem 1rem;
+  margin: 0;
+  padding: .9rem 0;
+  border-block-start: 1px solid var(--team-border);
+}
+
+.team-profile-fields dt {
+  margin: 0 0 .14rem;
+  color: var(--team-muted);
+  font-size: .76rem;
+  font-weight: 650;
+}
+
+.team-profile-fields dd {
+  margin: 0;
+  font-size: .91rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.team-profile-footer {
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--team-border);
+}
+
+.platform-staff-view .team-profile-remove {
+  padding: .35rem .5rem;
+  min-block-size: 2.45rem;
+  background: transparent;
+  color: var(--team-danger);
+  box-shadow: none;
+  font-size: .82rem;
+}
+
+.staff-directory-placeholder {
+  margin: 0;
+  padding: .85rem .25rem;
+  color: var(--team-muted);
+  font-size: .91rem;
+}
+
+.platform-staff-view .player-app-management {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.player-app-management > [data-player-linked-accounts],
+.player-app-management > [role="status"] {
+  grid-column: 1 / -1;
+}
+
+.platform-staff-view .player-app-management .profile-todo-card {
+  gap: .75rem;
+  align-content: start;
+}
+
+.player-app-management .profile-todo-card > :is(p, .dashboard-panel-head) {
+  margin: 0;
+}
+
+.player-app-management .profile-todo-card > :is(p, .dashboard-task-list):empty {
+  display: none;
+}
+
+.team-workspace-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .platform-staff-view :is(.team-directory-layout, .player-app-management) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-staff-view .team-directory-rows {
+    max-block-size: 15rem;
+  }
+
+  .platform-staff-view .team-directory {
+    padding-block-end: calc(5.4rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 440px) {
+  .team-workspace-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .team-account-views {
+    inline-size: 100%;
+  }
+
+  .team-account-views button {
+    flex: 1;
+  }
+
+  .team-directory-row-role {
+    max-inline-size: 6.5rem;
+  }
+}

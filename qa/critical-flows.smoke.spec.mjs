@@ -1480,12 +1480,62 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
   expect(statusGeometry.timeContrast, `${statusGeometry.timeColor} on ${statusGeometry.bubbleColor}`).toBeGreaterThanOrEqual(4.5);
   expect(statusGeometry.checkContrast, `${statusGeometry.checkColor} on ${statusGeometry.bubbleColor}`).toBeGreaterThanOrEqual(3);
 
-  await page.locator(".dashboard-chat-emoji-menu summary").click();
-  const thumbsUp = page.locator('[data-dashboard-chat-emoji="👍"]');
-  await expect(thumbsUp).toBeVisible();
-  await thumbsUp.click();
-  await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("👍");
-  await expect(page.locator(".dashboard-chat-emoji-menu")).not.toHaveAttribute("open", "");
+  const conversation = page.locator(".dashboard-chat-conversation");
+  const emojiMenu = conversation.locator(".dashboard-chat-emoji-menu");
+  const picker = emojiMenu.getByRole("menu", { name: "Insert emoji" });
+  const face = picker.locator(".dashboard-chat-emoji-section.is-faces").getByRole("button", { name: "Insert 😀" });
+  const stopwatch = picker.locator(".dashboard-chat-emoji-section.is-football").getByRole("button", { name: "Insert ⏱️" });
+  const composer = conversation.locator("[data-dashboard-chat-input]");
+  const pickerWidths = [];
+  for (const width of [1165, 950]) {
+    await page.setViewportSize({ width, height: 764 });
+    await emojiMenu.locator("summary").click();
+    await expect(picker).toBeVisible();
+    await picker.evaluate((menu) => { menu.scrollTop = 0; });
+    await page.mouse.move(0, 0);
+    const atRest = await face.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return {
+        fontSize: parseFloat(style.fontSize),
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage,
+        boxShadow: style.boxShadow,
+        hasVisibleBorder: parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== "rgba(0, 0, 0, 0)",
+      };
+    });
+    expect(atRest.fontSize).toBeGreaterThanOrEqual(22);
+    expect(atRest.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(atRest.backgroundImage).toBe("none");
+    expect(atRest.boxShadow).toBe("none");
+    expect(atRest.hasVisibleBorder).toBe(false);
+
+    const bounds = await picker.boundingBox();
+    const pane = await conversation.boundingBox();
+    pickerWidths.push(bounds.width);
+    expect(bounds.x).toBeGreaterThanOrEqual(pane.x - 1);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
+    expect(bounds.y).toBeGreaterThanOrEqual(pane.y - 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+    expect(bounds.height).toBeLessThanOrEqual(304);
+    const scroll = await picker.evaluate((menu) => ({
+      overflowsVertically: menu.scrollHeight > menu.clientHeight,
+      overflowsHorizontally: menu.scrollWidth > menu.clientWidth + 1,
+    }));
+    expect(scroll.overflowsVertically).toBe(true);
+    expect(scroll.overflowsHorizontally).toBe(false);
+
+    await expect(stopwatch).not.toBeInViewport({ ratio: 0.99 });
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.wheel(0, 800);
+    await expect.poll(() => picker.evaluate((menu) => menu.scrollTop)).toBeGreaterThan(0);
+    await expect(stopwatch).toBeInViewport({ ratio: 0.99 });
+    await stopwatch.click();
+    await expect(composer).toHaveValue("⏱️");
+    await expect(composer).toBeFocused();
+    await expect(emojiMenu).not.toHaveAttribute("open", "");
+    await composer.clear();
+  }
+  expect(pickerWidths[1]).toBeLessThan(pickerWidths[0]);
 });
 
 test("Chat compose send preserves drafts, mentions and mobile composer bounds", async ({ page }) => {

@@ -1426,7 +1426,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       { key: "recent", label: "Recent", emojis: Array.from(new Set(recentEmojis)).slice(0, 14) },
       { key: "faces", label: "Smileys", emojis: ["😀", "😂", "🤣", "😊", "😍", "😘", "😎", "😢", "😭", "😮", "😡", "🤔", "🥳", "🤩"] },
       { key: "gestures", label: "Gestures", emojis: ["👍", "👏", "🙌", "🙏", "🤝", "💪", "👌", "👀", "👋", "🤞", "✌️", "🙋"] },
-      { key: "football", label: "Football", emojis: ["⚽", "🏆", "🎯", "💯", "⭐", "🔥", "🎉", "✅", "🚀", "🥇", "📋", "💚"] },
+      { key: "hearts", label: "Hearts", emojis: ["❤️", "🧡", "💛", "💚", "💙", "💜", "🤍", "🫶"] },
+      { key: "football", label: "Football", emojis: ["⚽", "🏆", "🎯", "💯", "⭐", "🔥", "🎉", "✅", "🚀", "🥇", "📋", "⏱️"] },
     ].filter((section) => section.emojis.length);
     const emojiPickerMarkup = `
       <details class="dashboard-chat-compose-more dashboard-chat-more-menu dashboard-chat-emoji-menu">

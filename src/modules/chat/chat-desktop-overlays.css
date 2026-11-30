@@ -108,8 +108,7 @@
     color: var(--desktop-chat-ink) !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button,
-  .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji {
+  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button {
     border-color: transparent !important;
     border-radius: 7px !important;
     background: var(--desktop-chat-control) !important;
@@ -117,17 +116,64 @@
     box-shadow: none !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button:is(.is-active, :hover, :focus-visible),
-  .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji:is(:hover, :focus-visible) {
+  .dashboard-chat-widget.is-open .dashboard-chat-message .dashboard-chat-message-reaction-panel .dashboard-chat-reactions > button:is(.is-active, :hover, :focus-visible) {
     border-color: var(--desktop-chat-line) !important;
     background: var(--desktop-chat-accent-soft) !important;
     color: var(--desktop-chat-accent) !important;
   }
 
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-menu > .dashboard-chat-emoji-picker {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .65rem !important;
+    right: 0 !important;
+    left: auto !important;
+    width: min(22rem, 36vw) !important;
+    max-height: min(18rem, 55dvh) !important;
+    padding: .75rem !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    transform: none !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-section {
+    grid-template-columns: repeat(auto-fill, minmax(2.35rem, 1fr)) !important;
+    gap: .125rem !important;
+  }
+
   .dashboard-chat-widget.is-open .dashboard-chat-emoji-section > strong {
+    margin: 0 0 .125rem !important;
+    padding-inline-start: .25rem;
     color: var(--desktop-chat-muted) !important;
-    font-size: 0.72rem !important;
+    font-size: .75rem !important;
     font-weight: 600 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 2.5rem !important;
+    min-height: 2.5rem !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--desktop-chat-ink) !important;
+    font-size: clamp(1.4rem, 2.1vw, 1.65rem) !important;
+    font-weight: 400 !important;
+    line-height: 1 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji:hover {
+    scale: 1.1;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-picker .dashboard-chat-emoji:focus-visible {
+    outline: 2px solid var(--desktop-chat-accent) !important;
+    outline-offset: -2px !important;
   }
 
   .dashboard-chat-widget.is-open :is(.dashboard-chat-group-create-overlay, .dashboard-chat-settings-overlay, .dashboard-chat-confirm-backdrop),

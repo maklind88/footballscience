@@ -40,7 +40,8 @@ Deploys a clean committed UI-only change quickly:
 - runs `npm run quick:ui`
 - safely fast-forwards the exact verified SHA to `origin/main`
 - checks active release traffic
-- deploys that same SHA through Vercel CLI
+- verifies and promotes the Vercel deployment for that SHA
+- confirms the production domain serves the exact deployment
 - runs production postdeploy verification
 
 GitHub QA can continue in the background for these small UI deploys.

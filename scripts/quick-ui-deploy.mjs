@@ -3,6 +3,7 @@ import process from "node:process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyCanonicalVercelProjectLink } from "./lib/vercel-project-link.mjs";
+import { publishDirectProduction } from "./lib/direct-production-release.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,7 +43,7 @@ Publishes a clean, committed UI-only change directly:
   4. pushes the codex/* branch when applicable
   5. fast-forwards origin/main to the exact release SHA
   6. checks release traffic
-  7. deploys production through Vercel CLI
+  7. verifies a Vercel build, promotes it, and confirms the live domain serves that deployment
   8. repairs staging alias drift and runs production postdeploy verification
 `);
 }
@@ -111,7 +112,8 @@ async function runQuickUiDeploy() {
   publishReleaseShaToMain(releaseSha);
   run("npm", ["run", "release:traffic"]);
   run("npm", ["run", "release:staging-isolation"]);
-  run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"]);
+  const deploymentUrl = await publishDirectProduction({ rootDir, releaseSha });
+  console.log(`Direct production deployment: ${deploymentUrl}`);
   run("npm", ["run", "release:staging-isolation:repair"]);
   run("npm", ["run", "release:postdeploy"]);
   console.log("Quick UI deploy: ok");

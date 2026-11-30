@@ -7,11 +7,12 @@ import {
   verifyProductionPromotion,
 } from "../scripts/lib/production-promotion.mjs";
 import { runProductionPromotionVerification } from "../scripts/verify-production-promotion.mjs";
+import { publishDirectProduction } from "../scripts/lib/direct-production-release.mjs";
 
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const deploymentOrigin = "https://footballscience-release-owner.vercel.app";
 const liveOrigin = "https://footballscience.xyz";
-const deploymentId = "dpl_exact_release";
+const deploymentId = "dpl_exactRelease";
 const projectId = "prj_footballscience";
 const commitSha = "a".repeat(40);
 const projectRef = "bustidorxevacosqhkcz";
@@ -140,5 +141,161 @@ for (const defect of ["none", "database", "asset"]) {
     });
     if (defect === "none") await expect(verification).resolves.toMatchObject({ deploymentId });
     else await expect(verification).rejects.toThrow(defect === "database" ? /production Supabase/ : /release artifact/);
+  });
+}
+
+function directReleaseFixture(testInfo, {
+  candidateMetadata = {},
+  candidateBuildId = deploymentId,
+  candidateProjectRef = projectRef,
+  remoteMain = commitSha,
+  aliasMoves = true,
+  publicBuildMoves = true,
+} = {}) {
+  const fixtureRoot = testInfo.outputPath("direct-release-project");
+  const projectLink = path.join(fixtureRoot, ".vercel");
+  fs.mkdirSync(projectLink, { recursive: true });
+  fs.writeFileSync(path.join(projectLink, "project.json"), JSON.stringify({
+    orgId: "team_owner",
+    projectId,
+    projectName: "footballscience",
+  }));
+
+  const oldDeploymentId = "dpl_previous_release";
+  const oldSha = "b".repeat(40);
+  const events = [];
+  let promoted = false;
+
+  const execute = async (command, args) => {
+    if (command === "npm" && args.includes("release:traffic")) {
+      events.push("release traffic");
+      return "";
+    }
+    if (command === "git") {
+      if (args[0] === "status" || args[0] === "fetch") return "";
+      const mainSha = events.includes("build without changing domain") ? remoteMain : commitSha;
+      if (args[0] === "rev-parse") {
+        if (args.includes("HEAD")) return commitSha;
+        events.push("remote main");
+        return mainSha;
+      }
+      if (args[0] === "ls-remote") {
+        events.push("remote main");
+        return `${mainSha}\trefs/heads/main\n`;
+      }
+    }
+    if (command === "npx") {
+      if (args.includes("deploy")) {
+        events.push("build without changing domain");
+        expect(args).toContain("--skip-domain");
+        expect(args).toContain(`githubCommitSha=${commitSha}`);
+        return JSON.stringify({
+          status: "ok",
+          deployment: { ...deployment(), url: deploymentOrigin },
+        });
+      }
+      if (args.includes("api")) {
+        const endpoint = args.find((arg) => arg.startsWith("/v13/deployments/"));
+        const inspected = endpoint && new URL(endpoint, "https://api.vercel.com").pathname.split("/").pop();
+        if (inspected === deploymentId || inspected === new URL(deploymentOrigin).hostname) {
+          events.push("inspect candidate");
+          return JSON.stringify(deployment(candidateMetadata));
+        }
+        expect(inspected).toBe("footballscience.xyz");
+        events.push("inspect live domain");
+        return JSON.stringify(promoted && aliasMoves
+          ? deployment() : deployment({ id: oldDeploymentId, meta: { githubCommitSha: oldSha } }));
+      }
+      if (args.includes("promote")) {
+        events.push("promote exact deployment");
+        expect(args).toContain(deploymentId);
+        promoted = true;
+        return "";
+      }
+    }
+    throw new Error(`Unexpected synthetic release command: ${command} ${args.join(" ")}`);
+  };
+
+  const clientConfig = (buildId, ref) => response({
+    ok: true,
+    buildId,
+    url: `https://${ref}.supabase.co`,
+    hasServiceRoleKey: true,
+  });
+  const fetchImpl = async (input) => {
+    const url = new URL(input);
+    expect(url.origin).toBe(liveOrigin);
+    expect(url.pathname).toBe("/api/client-config");
+    events.push("read public build");
+    return clientConfig(promoted && aliasMoves && publicBuildMoves ? deploymentId : oldSha, projectRef);
+  };
+  const releaseFetch = async (input) => {
+    const url = new URL(input);
+    expect(url.origin).toBe(deploymentOrigin);
+    expect(url.pathname).toBe("/api/client-config");
+    events.push("read protected candidate build");
+    return clientConfig(candidateBuildId, candidateProjectRef);
+  };
+
+  return {
+    events,
+    publish: () => publishDirectProduction({
+      rootDir: fixtureRoot,
+      releaseSha: commitSha,
+      execute,
+      fetchImpl,
+      releaseFetch,
+      liveAttempts: 1,
+      liveDelayMs: 0,
+    }),
+  };
+}
+
+test("direct production verifies the artifact before promoting it and verifies the exact live build afterward", async ({}, testInfo) => {
+  const { events, publish } = directReleaseFixture(testInfo);
+  await publish();
+
+  const built = events.indexOf("build without changing domain");
+  const inspected = events.indexOf("inspect candidate");
+  const verified = events.indexOf("read protected candidate build");
+  const guarded = events.lastIndexOf("release traffic");
+  const mainChecked = events.lastIndexOf("remote main");
+  const promoted = events.indexOf("promote exact deployment");
+  const aliasChecked = events.lastIndexOf("inspect live domain");
+  const liveChecked = events.lastIndexOf("read public build");
+  expect(built).toBeGreaterThanOrEqual(0);
+  expect(inspected).toBeGreaterThan(built);
+  expect(verified).toBeGreaterThan(inspected);
+  expect(guarded).toBeGreaterThan(verified);
+  expect(mainChecked).toBeGreaterThan(verified);
+  expect(promoted).toBeGreaterThan(Math.max(guarded, mainChecked));
+  expect(aliasChecked).toBeGreaterThan(promoted);
+  expect(liveChecked).toBeGreaterThan(promoted);
+});
+
+for (const [description, changes, reason] of [
+  ["wrong project", { candidateMetadata: { projectId: "prj_wrong" } }, /wrong Vercel project/],
+  ["wrong commit metadata", { candidateMetadata: { meta: { githubCommitSha: "b".repeat(40) } } }, /release SHA/],
+  ["old runtime build", { candidateBuildId: "dpl_previous_release" }, /expected runtime/],
+  ["wrong database", { candidateProjectRef: "pokrksgempkuraueglpu" }, /production database/],
+  ["main moved", { remoteMain: "b".repeat(40) }, /changed before production promotion/],
+]) {
+  test(`direct promotion refuses ${description} before touching the domain`, async ({}, testInfo) => {
+    const { events, publish } = directReleaseFixture(testInfo, changes);
+    await expect(publish()).rejects.toThrow(reason);
+    expect(events).toContain("build without changing domain");
+    expect(events).not.toContain("promote exact deployment");
+  });
+}
+
+for (const [description, changes] of [
+  ["the custom domain stayed on the previous deployment", { aliasMoves: false }],
+  ["the live API still reports the previous build", { publicBuildMoves: false }],
+]) {
+  test(`direct promotion reports failure if ${description}`, async ({}, testInfo) => {
+    const { events, publish } = directReleaseFixture(testInfo, changes);
+    await expect(publish()).rejects.toThrow(/Production domain did not serve the exact promoted deployment/);
+    expect(events).toContain("promote exact deployment");
+    expect(events).toContain("inspect live domain");
   });
 }

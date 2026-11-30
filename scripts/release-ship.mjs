@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { verifyDmScheduleReleaseReview } from "./lib/dm-schedule-release-review.mjs";
 import { verifyTrackingReleaseReview } from "./lib/fs-player-tracking-release-review.mjs";
 import { verifyClipDrawReleaseReview } from "./lib/fs-player-clip-draw-release-review.mjs";
+import { publishDirectProduction } from "./lib/direct-production-release.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const canonicalVercelProjectName = "footballscience";
@@ -384,19 +385,11 @@ function deployThroughGithub(options) {
   run("npm", ["run", "release:postdeploy"]);
 }
 
-function extractDeploymentUrl(output) {
-  const matches = String(output || "").match(/https:\/\/[^\s]+\.vercel\.app/g);
-  return matches?.[matches.length - 1] || "";
-}
-
-function deployDirectProduction() {
-  requireCleanWorkingTree("Fast production deploy");
+async function deployDirectProduction() {
+  requireCleanWorkingTree("Direct production deploy");
   requireCanonicalVercelProjectLink();
-  const deployOutput = run("npx", ["--yes", "vercel@53.2.0", "deploy", "--prod", "--yes"], { capture: true });
-  const deploymentUrl = extractDeploymentUrl(deployOutput);
-  if (deploymentUrl) {
-    console.log(`\nFast production deployment: ${deploymentUrl}`);
-  }
+  const deploymentUrl = await publishDirectProduction({ rootDir, releaseSha: git(["rev-parse", "HEAD"]) });
+  console.log(`\nDirect production deployment: ${deploymentUrl}`);
   repairStagingLiveIsolation();
   run("npm", ["run", "release:postdeploy"]);
 }
@@ -448,7 +441,7 @@ async function runRelease(options) {
     verifyStagingLiveIsolation();
     if (mode === "fast") {
       publishFastReleaseToMain();
-      deployDirectProduction();
+      await deployDirectProduction();
     } else {
       deployThroughGithub(options);
     }

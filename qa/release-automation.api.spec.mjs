@@ -253,10 +253,12 @@ test("release deploy paths avoid local locks and publish the exact SHA to main b
   expect(fs.existsSync(path.join(rootDir, "scripts/lib/release-lock.mjs"))).toBe(false);
   expect(shipSource).not.toContain("withReleaseLock");
   expect(shipSource).toContain("publishFastReleaseToMain");
+  expect(shipSource).toContain("await publishDirectProduction");
   expect(shipSource).toContain('"merge-base"');
   expect(shipSource).toContain('"HEAD:main"');
   expect(shipSource).toContain("origin/main did not fast-forward to the release SHA");
   expect(quickDeploy).not.toContain("withReleaseLock");
+  expect(quickDeploy).toContain("await publishDirectProduction");
   expect(quickDeploy).toContain("verifyCanonicalVercelProjectLink");
   expect(quickDeploy).toContain('branchName.startsWith("codex/")');
   expect(quickDeploy).toContain('"HEAD:main"');

@@ -13,7 +13,7 @@ The task owner validates the changed behavior, commits the intended files, deplo
 From a clean, committed checkout of the intended change:
 
 - Use `npm run deploy:ui` when the UI-path checks accept the change.
-- Use `npm run deploy` for ordinary product changes. It runs the project's isolation, syntax, release-rule, storage, and security checks. It aligns the exact SHA with `main` and deploys through Vercel.
+- Use `npm run deploy` for ordinary product changes. It runs the project's isolation, syntax, release-rule, storage, and security checks. It aligns the exact SHA with `main`, verifies the Vercel build before promotion, and confirms the production domain serves that deployment.
 - Use a specialized workflow only where the change depends on it. The staged release command is `npm run deploy:safe`. Its GitHub workflow verifies the exact staged SHA before promotion. The lower-level `npm run release:ship` defaults to direct publication when called with `--deploy`.
 - Verify the changed behavior at `https://footballscience.xyz` after the deploy.
 

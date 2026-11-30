@@ -14,9 +14,10 @@ export function createPlatformNavigationRenderer(options = {}) {
 
   function renderPlatformNavItem(workspace, activeWorkspaceId, extraClass = "") {
     const label = getTopIconLabel(workspace);
-    const activeClass = workspace.id === activeWorkspaceId ? " is-active" : "";
+    const isActive = workspace.id === activeWorkspaceId;
+    const activeClass = isActive ? " is-active" : "";
     return `
-          <button type="button" class="platform-nav-item${extraClass}${activeClass}" data-open-workspace="${escapeHtml(workspace.id)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+          <button type="button" class="platform-nav-item${extraClass}${activeClass}" data-open-workspace="${escapeHtml(workspace.id)}" aria-label="${escapeHtml(label)}"${isActive ? ' aria-current="page"' : ""}>
             <span class="platform-nav-icon" aria-hidden="true">${getTopIconSvg(workspace.id)}</span>
             <span class="platform-nav-text">
               <strong>${escapeHtml(label)}</strong>

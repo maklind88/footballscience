@@ -65,7 +65,9 @@ export function createPlatformNavigationController(options = {}) {
 
   function showTopIconTooltip(trigger) {
     const label = getTopIconTriggerLabel(trigger);
-    if (!trigger || !label) {
+    const caption = trigger?.querySelector(".platform-nav-text strong");
+    const captionIsReadable = caption?.clientWidth > 1 && caption.scrollWidth <= caption.clientWidth;
+    if (!trigger || !label || captionIsReadable) {
       hideTopIconTooltip();
       return;
     }

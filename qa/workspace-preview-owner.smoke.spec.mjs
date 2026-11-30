@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { platformSidebarMoreOrder } from "../src/core/workspace-defaults.mjs";
+import { platformSidebarMoreOrder, platformSidebarPrimaryOrder } from "../src/core/workspace-defaults.mjs";
 
 const rememberedWorkspaceKey = "football-workspace-last-active-local-v1";
 const profileTitle = "Workspace preview QA profile";
@@ -56,22 +56,87 @@ async function openAsFixture(page, path, id) {
   await page.evaluate(() => document.querySelector("#dashboardModalRoot button[data-dashboard-modal-close]")?.click());
 }
 
-test("the granted platform administrator can navigate to preview workspaces from More", async ({ page }) => {
+test("platform navigation keeps desktop labels and mobile workspace menus usable", async ({ page }) => {
   const id = "qa-preview-owner";
+  await page.setViewportSize({ width: 1165, height: 764 });
   await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true });
   await openAsFixture(page, "/?workspace=home", id);
 
-  const nav = page.getByRole("navigation", { name: "Platform sections" });
-  await expect(nav.locator('[data-open-workspace="session-planner"]')).toBeVisible();
-  await nav.locator('.platform-nav-more-trigger[aria-label="More sections"]').click();
+  const sidebar = page.locator("#hubSidebar");
+  const nav = sidebar.getByRole("navigation", { name: "Platform sections" });
+  const moreTrigger = nav.locator('.platform-nav-more-trigger[aria-label="More sections"]');
   const more = nav.getByRole("menu", { name: "More platform sections" });
+  const schedule = nav.getByRole("button", { name: "Schedule", exact: true });
+  const hasReadableLabel = (button) => button.locator(".platform-nav-text").evaluate((text) => {
+    const { width, height } = text.getBoundingClientRect();
+    return width > 10 && height > 10 && getComputedStyle(text).clip === "auto";
+  });
+
+  for (const workspaceId of platformSidebarPrimaryOrder) {
+    const item = nav.locator(`[data-open-workspace="${workspaceId}"]`);
+    await expect.poll(() => hasReadableLabel(item)).toBe(true);
+  }
+  await expect.poll(() => hasReadableLabel(moreTrigger)).toBe(true);
+  await expect.poll(() => sidebar.evaluate((node) => {
+    const rail = node.getBoundingClientRect();
+    return [...node.querySelectorAll(".platform-nav > .platform-nav-item, .platform-nav-more-trigger, .platform-sidebar-profile")]
+      .every((item) => item.getBoundingClientRect().right <= rail.right);
+  })).toBe(true);
+  const tooltip = page.locator(".top-icon-menu-floating-label.is-visible");
+  await schedule.hover();
+  await expect(tooltip).toHaveCount(0);
+  await schedule.click();
+  await expect(schedule).toHaveClass(/is-active/);
+  await expect(schedule).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+
+  await moreTrigger.click();
   await expect(more).toBeVisible();
   for (const workspaceId of platformSidebarMoreOrder) {
-    await expect(more.locator(`[data-open-workspace="${workspaceId}"]`)).toBeVisible();
+    const item = more.locator(`[data-open-workspace="${workspaceId}"]`);
+    await expect(item).toBeVisible();
+    await expect.poll(() => hasReadableLabel(item)).toBe(true);
   }
   await more.locator('[data-open-workspace="game-model"]').click();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "game-model");
   await expect(page.locator('[data-workspace-view="game-model"]')).toHaveClass(/is-active/);
+  await expect(moreTrigger).toHaveClass(/is-active/);
+  await expect(more).toBeHidden();
+  await expect(nav.locator('.platform-nav-more-item[data-open-workspace="game-model"]')).toHaveAttribute("aria-current", "page");
+
+  await page.setViewportSize({ width: 940, height: 764 });
+  await expect(schedule).toBeVisible();
+  await expect.poll(() => hasReadableLabel(schedule)).toBe(false);
+  await nav.getByRole("button", { name: "Sessions", exact: true }).hover();
+  await expect(tooltip).toHaveText("Sessions");
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect.poll(() => sidebar.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return Math.abs(bounds.bottom - window.innerHeight) <= 1
+      && bounds.left >= -1 && bounds.right <= window.innerWidth + 1;
+  })).toBe(true);
+  await expect.poll(() => hasReadableLabel(schedule)).toBe(false);
+  await moreTrigger.click();
+  await expect(more).toBeVisible();
+  await expect(more).toBeInViewport({ ratio: 0.95 });
+  const admin = more.getByRole("button", { name: "Admin", exact: true });
+  await expect.poll(() => admin.evaluate((node) => {
+    const { right, top, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(right - 16, top + height / 2));
+  })).toBe(true);
+  const team = more.getByRole("button", { name: "Team", exact: true });
+  await expect.poll(() => hasReadableLabel(team)).toBe(true);
+  await team.click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "staff");
+
+  const profileButton = sidebar.getByRole("button", { name: /open profile menu/i });
+  await profileButton.click();
+  await expect(profileButton).toHaveAttribute("aria-expanded", "true");
+  const profileMenu = sidebar.locator("#profileMenu");
+  await expect(profileMenu).toBeInViewport({ ratio: 0.95 });
+  await profileMenu.getByRole("menuitem", { name: "Profile", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "my-profile");
 });
 
 test("Team opens the canonical login editor for the selected staff account", async ({ page }) => {

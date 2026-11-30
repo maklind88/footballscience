@@ -1566,7 +1566,19 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", `Message ${groupTitle}`);
-  await expect(page.locator("[data-dashboard-chat-thread]").first()).toContainText(groupTitle);
+  const inbox = page.locator("[data-dashboard-chat-thread-list]");
+  await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toHaveCount(0);
+  await expect(inbox.locator('[data-dashboard-chat-thread="matchday"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "New message" });
+  await expect(picker.locator("[data-dashboard-chat-direct-user-filter]")).toBeFocused();
+  const rooms = picker.locator("[data-dashboard-chat-new-message-rooms]");
+  await rooms.getByText("Rooms and groups", { exact: true }).click();
+  await expect(rooms.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toBeVisible();
+  await rooms.locator('[data-dashboard-chat-thread="matchday"]').click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Message .*Matchday/i);
   expect(chatActions.some((payload) => payload.action === "createThread" && payload.type === "group" && payload.title === groupTitle)).toBe(true);
 });
 
@@ -2220,10 +2232,18 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await overlay.locator("[data-dashboard-chat-group-user-search]").filter({ hasText: "Ceri Bowley" }).click();
   await overlay.locator("[data-dashboard-chat-group-create-submit]").click();
   await expect(overlay).toHaveCount(0);
-  await expect(page.locator("[data-dashboard-chat-thread]").first()).toContainText(groupTitle);
 
-  const createdGroupThread = page.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle }).first();
-  await createdGroupThread.click();
+  const inbox = page.locator("[data-dashboard-chat-thread-list]");
+  await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toHaveCount(0);
+  await inbox.locator('[data-dashboard-chat-thread="team"]').click();
+  const newMessage = page.getByRole("button", { name: "New message", exact: true });
+  const picker = page.getByRole("dialog", { name: "New message" });
+  const rooms = picker.locator("[data-dashboard-chat-new-message-rooms]");
+  const roomsToggle = rooms.getByText("Rooms and groups", { exact: true });
+  await newMessage.click();
+  await roomsToggle.click();
+  await rooms.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle }).click();
+  await expect(picker).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", `Message ${groupTitle}`);
   const detailsToggle = page.locator("[data-dashboard-chat-details-toggle]");
@@ -2238,7 +2258,7 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await settingsDialog.locator("button[type='submit']").click();
   await expect(settingsDialog).toHaveCount(0);
   await expect(page.locator("header .dashboard-chat-widget-title")).toContainText(renamedTitle);
-  await expect(page.locator("[data-dashboard-chat-thread]").first()).toContainText(renamedTitle);
+  await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: renamedTitle })).toHaveCount(0);
 
   await page.locator('[data-dashboard-chat-thread-setting="avatar"]').click();
   await expect(settingsDialog).toBeVisible();
@@ -2250,7 +2270,10 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await page.locator("[data-dashboard-chat-archive-thread]").click();
   await expect(page.locator(".dashboard-chat-confirm-card")).toBeVisible();
   await page.locator("[data-dashboard-chat-confirm-apply]").click();
-  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: renamedTitle })).toHaveCount(0);
+  await expect(page.locator(".dashboard-chat-confirm-card")).toHaveCount(0);
+  await newMessage.click();
+  await roomsToggle.click();
+  await expect(rooms.locator("[data-dashboard-chat-thread]").filter({ hasText: renamedTitle })).toHaveCount(0);
   expect(chatActions.some((payload) => payload.action === "setThreadSettings" && payload.settings?.customTitle === renamedTitle)).toBe(true);
   expect(chatActions.some((payload) => payload.action === "setThreadSettings" && payload.settings?.avatarLabel === avatarInitials)).toBe(true);
   expect(chatActions.some((payload) => payload.action === "archiveThread")).toBe(true);

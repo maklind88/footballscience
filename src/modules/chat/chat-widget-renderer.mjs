@@ -517,17 +517,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     );
   }
 
-  function isOperationalRoomThread(thread = {}) {
-    const label = String(thread.label || thread.title || "").toLowerCase();
-    const type = String(thread.type || "").toLowerCase();
-    if (type === "dm" || String(thread.threadId || "").startsWith("dm:")) {
-      return false;
-    }
-    return Boolean(
-      thread.isTeamThread ||
-        ["group", "medical", "matchday", "training", "announcement"].includes(type) ||
-        (!thread.participant && /\b(room|announcements?|matchday|training|medical|staff|team)\b/.test(label))
-    );
+  function isDirectConversation(thread) {
+    const threadId = String(thread?.threadId || thread?.legacyThreadId || thread?.metadata?.legacyThreadId || "").trim().toLowerCase();
+    const type = String(thread?.type || thread?.threadType || "").trim().toLowerCase();
+    return type === "dm" || threadId.startsWith("dm:");
   }
 
   function shouldShowThreadInInbox(thread = {}) {
@@ -535,10 +528,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       return false;
     }
     return Boolean(
-      Number(thread.unreadCount || 0) > 0 ||
+      thread.isTeamThread ||
+        thread.threadId === teamThreadId ||
+        Number(thread.unreadCount || 0) > 0 ||
         Number(thread.mentionCount || 0) > 0 ||
-        hasThreadConversationActivity(thread) ||
-        isOperationalRoomThread(thread)
+        hasThreadConversationActivity(thread)
     );
   }
 
@@ -1197,9 +1191,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     }
 
     return threads.find((thread) => {
-      const threadId = String(thread?.threadId || thread?.legacyThreadId || thread?.metadata?.legacyThreadId || "").trim().toLowerCase();
-      const type = String(thread?.type || thread?.threadType || "").trim().toLowerCase();
-      const isDirectLike = type === "dm" || threadId.startsWith("dm:") || Boolean(thread?.participant && !thread?.isTeamThread);
       const hasPersistedConversation = Boolean(
         thread?.apiThread ||
           thread?.createdAt ||
@@ -1208,7 +1199,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           thread?.lastMessage ||
           Number(thread?.messageCount || 0) > 0
       );
-      if (!isDirectLike || thread?.isTeamThread || !hasPersistedConversation) {
+      if (!isDirectConversation(thread) || thread?.isTeamThread || !hasPersistedConversation) {
         return false;
       }
 
@@ -1480,16 +1471,27 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const normalizedChatCreatorMode = chatCreatorMode === "dm" ? "dm" : "group";
     const normalizedThreadFilter = getNormalizedThreadFilter(threadFilter);
     const inboxThreads = threads.filter(shouldShowThreadInInbox);
+    const emptyRooms = threads.filter((thread) => thread?.threadId && !isDirectConversation(thread) && !shouldShowThreadInInbox(thread));
     const filteredThreads = inboxThreads.filter((thread) => doesThreadMatchFilter(thread, normalizedThreadFilter));
     const threadFilterMarkup = renderThreadFilters(normalizedThreadFilter, inboxThreads);
     const conversationTrustMarkup = renderConversationTrustStrip({ status: normalizedApiStatus, activeThread, messages: hasThreadMessages, currentUser, users });
     const chatStatusOverlayMarkup = apiStatusBannerMarkup || conversationTrustMarkup
       ? `<div class="dashboard-chat-status-overlay" data-dashboard-chat-status-overlay>${apiStatusBannerMarkup}${conversationTrustMarkup}</div>`
       : "";
-    const renderDirectCreateForm = () => directCreateUsers.length
-      ? `
+    const renderDirectCreateForm = () => `
           <form class="dashboard-chat-direct-create-form" aria-label="Start a private chat" data-dashboard-chat-direct-create-form>
             <p class="dashboard-chat-group-create-error" data-dashboard-chat-group-create-error hidden></p>
+            ${emptyRooms.length ? `
+              <details class="dashboard-chat-new-message-rooms" data-dashboard-chat-new-message-rooms>
+                <summary>Rooms and groups</summary>
+                <div class="dashboard-chat-new-message-room-list">
+                  ${emptyRooms.map((thread) => `
+                    <button type="button" data-dashboard-chat-thread="${escapeHtml(thread.threadId)}">${escapeHtml(thread.label || thread.title || "Room")}</button>
+                  `).join("")}
+                </div>
+              </details>
+            ` : ""}
+            ${directCreateUsers.length ? `
             <label class="dashboard-chat-group-search">
               <span>Search people</span>
               <input type="search" placeholder="Search name, role or email" autocomplete="off" data-dashboard-chat-direct-user-filter>
@@ -1535,13 +1537,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 .join("")}
             </div>
             <button type="submit" class="dashboard-chat-direct-create-submit" data-dashboard-chat-direct-create-submit hidden aria-hidden="true" tabindex="-1" aria-label="Start selected private chat" title="Start chat">Start chat</button>
+            ` : '<div class="dashboard-chat-group-create-empty"><strong>No teammates yet</strong></div>'}
           </form>
-        `
-      : `
-          <div class="dashboard-chat-group-create-empty">
-            <strong>No teammates yet</strong>
-            <small>Add users before starting private chats.</small>
-          </div>
         `;
     const renderGroupCreateForm = () => groupCreateUsers.length
       ? `
@@ -1622,7 +1619,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <header>
                 <span>
                   <strong id="dashboardChatGroupCreateTitle">${normalizedChatCreatorMode === "dm" ? "New message" : "New group"}</strong>
-                  <small id="dashboardChatGroupCreateDescription">${normalizedChatCreatorMode === "dm" ? "Choose a teammate." : "Name the group, add people, then create the chat."}</small>
+                  <small id="dashboardChatGroupCreateDescription">${normalizedChatCreatorMode === "dm" ? (emptyRooms.length ? "Choose a teammate or room." : "Choose a teammate.") : "Name the group, add people, then create the chat."}</small>
                 </span>
                 ${normalizedChatCreatorMode === "dm" && groupCreateUsers.length ? '<button type="button" class="dashboard-chat-create-group-link" data-dashboard-chat-open-group-creator>New group</button>' : ""}
                 <button type="button" class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" title="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" data-dashboard-chat-group-create-close>×</button>
@@ -1632,7 +1629,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           </div>
         `
       : "";
-    const newMessageButtonMarkup = directCreateUsers.length
+    const newMessageButtonMarkup = directCreateUsers.length || emptyRooms.length
       ? `
           <button type="button" class="dashboard-chat-new-message" data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
             <span aria-hidden="true">+</span> New message
@@ -1943,7 +1940,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}
           <div class="dashboard-chat-list" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite">
             ${hasOlderMessages && !normalizedMessageSearch ? `<button type="button" class="dashboard-chat-load-more" data-dashboard-chat-load-earlier="${escapeHtml(activeThreadId)}">Load earlier</button>` : ""}
-            ${conversationMessages.length ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId }) : `<div class="dashboard-chat-empty-state"><strong>No messages yet</strong><span>${escapeHtml(activeThread?.isTeamThread ? "Start the team thread." : `Start a direct message with ${activeThreadLabel}.`)}</span></div>`}
+            ${conversationMessages.length ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId }) : '<div class="dashboard-chat-empty-state"><strong>No messages yet</strong></div>'}
           </div>
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}

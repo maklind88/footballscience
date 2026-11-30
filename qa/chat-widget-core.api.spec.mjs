@@ -949,7 +949,7 @@ test("chat inbox exposes coach-fast conversation filters", () => {
   expect(empty.html).toContain("No pinned conversations");
 });
 
-test("chat inbox defaults to relevant conversations instead of empty staff DMs", () => {
+test("chat inbox keeps empty conversations in New message and shows active conversations", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [
     currentUser,
@@ -965,7 +965,8 @@ test("chat inbox defaults to relevant conversations instead of empty staff DMs",
     { threadId: "dm:u2", label: "Coach A", type: "dm", participant: users[1], messageCount: 0, unreadCount: 0, mentionCount: 0, lastMessage: null, settings: {} },
     { threadId: "medical", label: "Medical Room", type: "medical", messageCount: 0, unreadCount: 0, mentionCount: 0, lastMessage: null, settings: {} },
     { threadId: "dm:u3", label: "Coach B", type: "dm", participant: users[2], messageCount: 0, unreadCount: 1, mentionCount: 0, lastMessage: null, settings: {} },
-    { threadId: "group:staff", label: "Staff planning", type: "group", messageCount: 0, unreadCount: 0, lastMessage: null, settings: {} },
+    { threadId: "group:staff", label: "Staff planning", type: "group", messageCount: 0, unreadCount: 0, lastMessage: null, lastActivityAt: createdAt, settings: { pinned: true } },
+    { threadId: "group:coaches", label: "Coaches", type: "group", messageCount: 2, unreadCount: 0, lastMessage: null, settings: {} },
     {
       threadId: emptyDirectThreadId,
       label: "Coach C",
@@ -997,11 +998,12 @@ test("chat inbox defaults to relevant conversations instead of empty staff DMs",
   expect(inboxHead).not.toMatch(/>\s*\d+\s+active\b/);
   expect(inboxHead).not.toContain("No mentions");
   expect(inboxHead).not.toContain("Sync pending");
-  expect(inboxHead).toMatch(/data-dashboard-chat-thread-filter="all"[^>]*>\s*<span>All<\/span>\s*<small>4<\/small>/);
+  expect(inboxHead).toMatch(/data-dashboard-chat-thread-filter="all"[^>]*>\s*<span>All<\/span>\s*<small>3<\/small>/);
   expect(result.html).toContain('data-dashboard-chat-thread="team"');
-  expect(result.html).toContain('data-dashboard-chat-thread="medical"');
   expect(result.html).toContain('data-dashboard-chat-thread="dm:u3"');
-  expect(result.html).toContain('data-dashboard-chat-thread="group:staff"');
+  expect(result.html).toContain('data-dashboard-chat-thread="group:coaches"');
+  expect(result.html).not.toContain('data-dashboard-chat-thread="medical"');
+  expect(result.html).not.toContain('data-dashboard-chat-thread="group:staff"');
   expect(result.html).not.toContain('data-dashboard-chat-thread="dm:u2"');
   expect(result.html).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
   expect(result.activeThreadId).toBe(emptyDirectThreadId);
@@ -1009,6 +1011,15 @@ test("chat inbox defaults to relevant conversations instead of empty staff DMs",
 
   const pinned = renderer.render({ ...renderOptions, threadFilter: "pinned" });
   expect(pinned.html).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
+  expect(pinned.html).not.toContain('data-dashboard-chat-thread="group:staff"');
+
+  const picker = renderer.render({ ...renderOptions, groupCreatorOpen: true, chatCreatorMode: "dm" });
+  const rooms = picker.html.match(/<details[^>]*data-dashboard-chat-new-message-rooms[\s\S]*?<\/details>/)?.[0];
+  expect(rooms).toContain("Rooms and groups");
+  expect(rooms).toContain('data-dashboard-chat-thread="medical"');
+  expect(rooms).toContain('data-dashboard-chat-thread="group:staff"');
+  expect(rooms).not.toContain('data-dashboard-chat-thread="group:coaches"');
+  expect(rooms).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
 });
 
 test("chat composer stays focused on emoji, attachment, and send while preserving bubble footers", () => {
@@ -1622,7 +1633,7 @@ test("chat creator opens existing DMs and includes recipients beyond the first 1
   expect(dashboardChatCreateCss).toContain(".dashboard-chat-direct-user-action");
   expect(dashboardChatCreateCss).toContain('appearance: none');
   expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-open-direct-creator]")');
-  expect(appRuntimeSource).toContain('querySelector("[data-dashboard-chat-direct-user-filter]")?.focus();');
+  expect(appRuntimeSource).toContain('querySelector("[data-dashboard-chat-direct-user-filter]")');
   expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-direct-user-search]")');
   expect(appRuntimeSource).toContain("syncDashboardChatDirectCreateForm");
   expect(appRuntimeSource).toContain("filterDashboardChatDirectCreateUsers");

@@ -105,6 +105,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   function readDashboardChatDialogDrafts(root = null) {
     const groupForm = root?.querySelector("[data-dashboard-chat-group-create-form]");
     const directForm = root?.querySelector("[data-dashboard-chat-direct-create-form]");
+    const directRooms = directForm?.querySelector("[data-dashboard-chat-new-message-rooms]");
+    const activeElement = documentRef?.activeElement;
     const settingsForm = root?.querySelector("[data-dashboard-chat-settings-form]");
     return {
       group: groupForm
@@ -121,6 +123,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         ? {
             filter: readInputDraft(directForm.querySelector("[data-dashboard-chat-direct-user-filter]")),
             participantId: String(directForm.querySelector("input[name='participantId']:checked")?.value || "").trim(),
+            roomsOpen: Boolean(directRooms?.open),
+            focusedRoomId: directRooms?.contains(activeElement) ? activeElement.dataset.dashboardChatThread || "" : null,
           }
         : null,
       settings: settingsForm
@@ -233,6 +237,15 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       });
       applyDashboardChatUserFilter(directForm, "[data-dashboard-chat-direct-user-search]", drafts.direct.filter?.value || "");
       refreshDashboardChatDirectCreateForm(directForm);
+      const directRooms = directForm.querySelector("[data-dashboard-chat-new-message-rooms]");
+      if (directRooms) {
+        directRooms.open = drafts.direct.roomsOpen;
+        if (drafts.direct.focusedRoomId !== null) {
+          const room = Array.from(directRooms.querySelectorAll("[data-dashboard-chat-thread]"))
+            .find((button) => button.dataset.dashboardChatThread === drafts.direct.focusedRoomId);
+          focusDashboardChatElement(room || directRooms.querySelector("summary"));
+        }
+      }
     }
 
     const settingsForm = root?.querySelector("[data-dashboard-chat-settings-form]");

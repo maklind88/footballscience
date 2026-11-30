@@ -115,7 +115,7 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
     const apiThreadType = String(apiThread?.type || apiThread?.threadType || apiThread?.thread_type || "").trim().toLowerCase();
     const isDirectThread = !isTeamThread && !isManagedThread && (apiThreadType === "dm" || normalizedThreadId.startsWith("dm:"));
     const apiThreadTitle = String(apiThread?.title || "").trim();
-    const shouldUseComputedLabel = isTeamThread || isDirectThread || isGenericDashboardChatThreadTitle(apiThreadTitle);
+    const shouldUseComputedLabel = isTeamThread || isDirectThread || !apiThreadTitle || isGenericDashboardChatThreadTitle(apiThreadTitle);
 
     const apiParticipants = Array.isArray(apiThread?.participants) ? apiThread.participants : [];
     const resolvedApiParticipants = apiParticipants
@@ -187,7 +187,9 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
 
     return {
       threadId: normalizedThreadId,
-      label: shouldUseComputedLabel || resolvedThreadType === "dm" ? computedThreadLabel : apiThreadTitle,
+      label: shouldUseComputedLabel || resolvedThreadType === "dm"
+        ? managedTemplate?.title || computedThreadLabel
+        : apiThreadTitle,
       isTeamThread,
       type: resolvedThreadType,
       participant: threadParticipants.find((participant) => !isSameDashboardUser(participant, currentUser)) || threadParticipants[0] || null,

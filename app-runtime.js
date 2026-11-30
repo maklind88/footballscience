@@ -4408,7 +4408,9 @@ event.preventDefault();
 dashboardChatCreatorMode = "dm";
 setDashboardChatGroupCreatorOpen(true, { forceRender: true });
 win.setTimeout(() => {
-ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-direct-user-filter]")?.focus();
+const root = ui.dashboardChatWidgetRoot;
+const firstField = root?.querySelector("[data-dashboard-chat-direct-user-filter]");
+(firstField || root?.querySelector("[data-dashboard-chat-new-message-rooms] > summary"))?.focus();
 }, 0);
 return;
 }
@@ -4768,7 +4770,7 @@ return;
 }
 const query = filterInput.value.trim().toLowerCase();
 ui.dashboardChatWidgetRoot
-?.querySelectorAll("[data-dashboard-chat-thread]")
+?.querySelectorAll("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]")
 .forEach((threadButton) => {
 const searchableText = threadButton.dataset.dashboardChatSearch || threadButton.textContent || "";
 threadButton.hidden = Boolean(query) && !searchableText.toLowerCase().includes(query);

@@ -76,6 +76,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       replyToId: replyDraft?.threadId === normalizedThreadId ? replyDraft.messageId : "",
       priority: getDashboardChatPriorityDraft(),
       author: currentUser,
+      attachments: options.attachments || [],
       status: options.status || "sent",
     });
     writeDashboardMessages([...readDashboardMessages(), message], {
@@ -114,12 +115,24 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     const replyDraft = getDashboardChatReplyDraft();
     const replyToId = replyDraft?.threadId === normalizedThreadId ? replyDraft.messageId : "";
     const priority = getDashboardChatPriorityDraft();
-    const attachmentDraft = getDashboardComposerAttachmentDraft();
+    const attachmentDraft = getDashboardComposerAttachmentDraft(normalizedThreadId);
+    if (attachmentDraft && attachmentDraft.status !== "uploaded") return null;
     const attachmentIds = attachmentDraft?.id ? [attachmentDraft.id] : [];
+    const pendingAttachments = attachmentIds.length
+      ? [{
+          id: attachmentDraft.id,
+          metadata: {
+            fileName: attachmentDraft.metadata?.fileName || "Attachment",
+            mimeType: attachmentDraft.metadata?.mimeType || "",
+            byteSize: attachmentDraft.metadata?.byteSize || 0,
+          },
+        }]
+      : [];
 
     const pendingMessage = createDashboardMessage(cleanText, normalizedThreadId, {
       id: messageId,
       status: "pending",
+      attachments: pendingAttachments,
       skipCentralSync: true,
     });
     renderDashboardChatWidget();
@@ -139,13 +152,18 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       attachmentIds,
     });
 
-    setDashboardChatComposerAttachmentDraft(null);
+    if (
+      attachmentDraft && attachmentDraft.id === getDashboardComposerAttachmentDraft(normalizedThreadId)?.id &&
+      getCurrentPlatformUser()?.id === currentUser.id
+    ) {
+      setDashboardChatComposerAttachmentDraft(null, normalizedThreadId);
+    }
     if (result.ok) {
       applyDashboardChatApiPayload(result.result || {}, { threadId: normalizedThreadId });
       const message = result.result?.message ? normalizeDashboardApiMessage(result.result.message, result.result.thread) : null;
       return message || updateDashboardMessageLocalStatus(messageId, "sent") || pendingMessage;
     }
-    if (canFallbackDashboardChatApiResult(result)) {
+    if (!attachmentIds.length && canFallbackDashboardChatApiResult(result)) {
       return updateDashboardMessageLocalStatus(messageId, "sent") || pendingMessage;
     }
     logDashboardChatApiFailure("sendMessage", result);

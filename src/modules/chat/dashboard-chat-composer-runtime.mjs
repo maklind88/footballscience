@@ -9,7 +9,6 @@ export function createDashboardChatComposerRuntime({
   dashboardChatThreadSettings = null,
   formatUserName,
   getCurrentPlatformUser,
-  getDashboardChatActiveToastThreadId,
   getDashboardChatComposerAttachmentDraft,
   getDashboardChatParticipantIdsForApi,
   getDashboardChatThreadLabel,
@@ -35,10 +34,14 @@ export function createDashboardChatComposerRuntime({
   applyDashboardChatApiPayload,
   uploadDashboardChatAttachmentFileWithClient,
 }) {
-  function setDashboardChatAttachmentDraft(next) {
-    setDashboardChatComposerAttachmentDraft(next);
-    renderDashboardChatWidget();
-    focusDashboardChatWidgetComposer();
+  function setDashboardChatAttachmentDraft(next, threadId = readDashboardChatWidgetState().selectedThreadId) {
+    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
+    setDashboardChatComposerAttachmentDraft(next, normalizedThreadId);
+    const current = readDashboardChatWidgetState();
+    if (current.isOpen && normalizeDashboardChatThreadId(current.selectedThreadId, dashboardChatTeamThreadId) === normalizedThreadId) {
+      renderDashboardChatWidget();
+      focusDashboardChatWidgetComposer();
+    }
   }
 
   async function uploadDashboardChatAttachmentFile(file, attachment = {}) {
@@ -62,106 +65,55 @@ export function createDashboardChatComposerRuntime({
       mimeType: file.type || "application/octet-stream",
     };
 
-    setDashboardChatAttachmentDraft({ id: createDashboardId("attachment"), status: "uploading", metadata: fileMetadata });
+    const userId = getCurrentPlatformUser()?.id;
+    if (!userId) return null;
+    const draft = { id: createDashboardId("attachment"), status: "uploading", metadata: fileMetadata };
+    setDashboardChatAttachmentDraft(draft, normalizedThreadId);
 
-    const result = await sendDashboardChatApiAction({
-      action: "createAttachmentIntent",
-      threadId: normalizedThreadId,
-      threadType: getDashboardChatThreadTypeForApi(normalizedThreadId),
-      threadTitle: getDashboardChatThreadLabel(normalizedThreadId, getCurrentPlatformUser()),
-      participantIds: getDashboardChatParticipantIdsForApi(normalizedThreadId),
-      fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
-      byteSize: file.size || 0,
-    });
-
-    if (!result.ok) {
-      logDashboardChatApiFailure("createAttachmentIntent", result);
-      showDashboardChatWidgetToast(result.reason || "Attach failed.", normalizedThreadId);
-      setDashboardChatAttachmentDraft({
-        ...(getDashboardChatComposerAttachmentDraft() || {}),
-        status: "failed",
-        error: result.reason || "Attach failed.",
-      });
-      return null;
-    }
-
-    const uploadIntent = result.result?.upload || null;
-    const attachment = result.result?.attachment
-      ? {
-          ...result.result.attachment,
-          upload: uploadIntent,
-          token: uploadIntent?.token || "",
-        }
-      : null;
-
-    const upload = await uploadDashboardChatAttachmentFile(file, attachment);
-
-    if (!upload.ok) {
-      logDashboardChatApiFailure("uploadAttachment", upload);
-      showDashboardChatWidgetToast(upload.reason || "Upload failed.", normalizedThreadId);
-      setDashboardChatAttachmentDraft({
-        ...(attachment || getDashboardChatComposerAttachmentDraft() || {}),
-        status: "failed",
-        error: upload.reason || "Upload failed.",
-        metadata: {
-          ...(getDashboardChatComposerAttachmentDraft()?.metadata || {}),
-          ...(attachment?.metadata || {}),
-        },
-      });
-      return null;
-    }
-
-    setDashboardChatAttachmentDraft(
-      attachment
-        ? {
-            ...attachment,
-            status: "uploaded",
-            metadata: {
-              ...(attachment.metadata || {}),
-              uploadReady: true,
-            },
-          }
-        : null
-    );
-
-    return getDashboardChatComposerAttachmentDraft();
-  }
-
-  async function handleDashboardChatAttachmentInputChange(attachmentInput) {
-    if (!attachmentInput || attachmentInput.dataset.busy === "true") {
-      return;
-    }
-
-    const file = attachmentInput.files?.[0] || null;
-    if (!file) {
-      return;
-    }
-
-    attachmentInput.dataset.busy = "true";
-
+    const isCurrentDraft = () => getCurrentPlatformUser()?.id === userId &&
+      getDashboardChatComposerAttachmentDraft(normalizedThreadId)?.id === draft.id;
+    let operation = "createAttachmentIntent";
     try {
-      const currentState = readDashboardChatWidgetState();
-      const threadId = normalizeDashboardChatThreadId(currentState.selectedThreadId, dashboardChatTeamThreadId);
-      await createDashboardChatAttachmentIntent(file, threadId);
-    } catch (error) {
-      setDashboardChatAttachmentDraft({
-        id: createDashboardId("attachment"),
-        status: "failed",
-        error: error?.message || "Upload failed.",
-        metadata: {
-          fileName: file.name || "Attachment",
-          byteSize: file.size || 0,
-          mimeType: file.type || "application/octet-stream",
-        },
+      const result = await sendDashboardChatApiAction({
+        action: "createAttachmentIntent",
+        threadId: normalizedThreadId,
+        threadType: getDashboardChatThreadTypeForApi(normalizedThreadId),
+        threadTitle: getDashboardChatThreadLabel(normalizedThreadId, getCurrentPlatformUser()),
+        participantIds: getDashboardChatParticipantIdsForApi(normalizedThreadId),
+        fileName: file.name,
+        mimeType: fileMetadata.mimeType,
+        byteSize: fileMetadata.byteSize,
       });
-      showDashboardChatWidgetToast(
-        getDashboardChatComposerAttachmentDraft()?.error,
-        getDashboardChatActiveToastThreadId()
-      );
-    } finally {
-      attachmentInput.value = "";
-      delete attachmentInput.dataset.busy;
+      if (!isCurrentDraft()) return null;
+      if (!result.ok || !result.result?.attachment?.id) {
+        throw new Error(result.reason || "Attach failed.");
+      }
+
+      const uploadIntent = result.result.upload || null;
+      const attachment = {
+        ...result.result.attachment,
+        upload: uploadIntent,
+        token: uploadIntent?.token || "",
+      };
+      operation = "uploadAttachment";
+      const upload = await uploadDashboardChatAttachmentFile(file, attachment);
+      if (!isCurrentDraft()) return null;
+      if (!upload.ok) throw new Error(upload.reason || "Upload failed.");
+
+      const uploadedDraft = {
+        ...attachment,
+        status: "uploaded",
+        metadata: { ...fileMetadata, ...attachment.metadata, uploadReady: true },
+      };
+      setDashboardChatAttachmentDraft(uploadedDraft, normalizedThreadId);
+      return uploadedDraft;
+    } catch (error) {
+      if (!isCurrentDraft()) return null;
+      const reason = error?.message || "Upload failed.";
+      logDashboardChatApiFailure(operation, { reason });
+      showDashboardChatWidgetToast(reason, normalizedThreadId);
+      setDashboardChatAttachmentDraft({ ...draft, status: "failed", error: reason }, normalizedThreadId);
+      return null;
     }
   }
 
@@ -520,7 +472,6 @@ export function createDashboardChatComposerRuntime({
     setDashboardChatAttachmentDraft,
     uploadDashboardChatAttachmentFile,
     createDashboardChatAttachmentIntent,
-    handleDashboardChatAttachmentInputChange,
     createDashboardAdvancedChatThread,
     setDashboardChatGroupCreateError,
     openDashboardChatDirectThread,

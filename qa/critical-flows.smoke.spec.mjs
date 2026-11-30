@@ -435,25 +435,31 @@ async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } =
       };
     };
     const formStyle = getComputedStyle(composer);
+    const input = composer.querySelector("[data-dashboard-chat-input]");
+    const inputBounds = input.getBoundingClientRect();
+    const inputStyle = getComputedStyle(input);
     return {
       shell: measure(composer.querySelector(".dashboard-chat-input-shell")),
       emoji: measure(composer.querySelector(".dashboard-chat-emoji-toggle")),
-      attachment: measure(composer.querySelector("[data-dashboard-chat-attachment-trigger]")),
+      attachment: measure(composer.querySelector(".dashboard-chat-attachment-menu > summary")),
       send: measure(composer.querySelector('button[type="submit"]')),
+      textLeft: inputBounds.left + parseFloat(inputStyle.paddingLeft),
+      textRight: inputBounds.right - parseFloat(inputStyle.paddingRight),
       leftPadding: parseFloat(formStyle.paddingLeft),
       rightPadding: parseFloat(formStyle.paddingRight),
     };
   });
-  const { shell, emoji, attachment, send, leftPadding, rightPadding } = geometry;
+  const { shell, emoji, attachment, send, textLeft, textRight, leftPadding, rightPadding } = geometry;
   for (const button of [emoji, attachment, send]) {
     expect(button.width).toBeCloseTo(32, 0);
     expect(button.height).toBeCloseTo(button.width, 0);
     expect(button.radius).toBeGreaterThanOrEqual(button.width / 2 - 0.5);
   }
-  const emojiGap = attachment.left - emoji.right;
-  const sendGap = send.left - attachment.right;
-  expect(emojiGap).toBeGreaterThan(0);
-  expect(Math.abs(emojiGap - sendGap)).toBeLessThanOrEqual(1);
+  expect(attachment.left).toBeGreaterThanOrEqual(shell.left);
+  expect(attachment.right).toBeLessThan(textLeft);
+  expect(textRight).toBeLessThanOrEqual(emoji.left + 1);
+  expect(emoji.right).toBeLessThan(send.left);
+  expect(send.right).toBeLessThanOrEqual(shell.right);
   expect(Math.abs(emoji.centerY - attachment.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(attachment.centerY - send.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(leftPadding - rightPadding)).toBeLessThanOrEqual(1);
@@ -1237,9 +1243,23 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   const multilineHeight = await expectQaDesktopChatComposerGeometry(composerForm, { singleLine: false });
   expect(multilineHeight).toBeGreaterThan(singleLineHeight);
   await compose.clear();
-  const attachmentChooser = page.waitForEvent("filechooser", { timeout: 5_000 });
-  await composerForm.getByRole("button", { name: "Attach file" }).click();
-  await (await attachmentChooser).setFiles([]);
+  const attachmentMenu = composerForm.locator(".dashboard-chat-attachment-menu");
+  const addAttachment = attachmentMenu.locator("summary");
+  await expect(addAttachment).toHaveAccessibleName("Add attachment");
+  for (const [kind, label, expectedAccept] of [
+    ["image", "Upload image", "image/*"],
+    ["document", "Attach document", ""],
+  ]) {
+    await addAttachment.click();
+    const action = attachmentMenu.locator(`[data-dashboard-chat-attachment-trigger="${kind}"]`);
+    await expect(action).toHaveAccessibleName(label);
+    const chooserOpened = page.waitForEvent("filechooser", { timeout: 5_000 });
+    await action.click();
+    const chooser = await chooserOpened;
+    expect(await chooser.element().evaluate((input) => input.accept)).toBe(expectedAccept);
+    await chooser.setFiles([]);
+    await expect(attachmentMenu).not.toHaveAttribute("open", "");
+  }
 
   await messageSearch.fill("Recovery");
   await directThread.click();
@@ -3667,6 +3687,175 @@ test("Chat compose send clears input and keeps sent message after reload", async
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("");
   await expect(page.locator("[data-dashboard-chat-list]")).toContainText(messageText);
+});
+
+test("Chat attachment composer captures and sends a camera photo", async ({ page }) => {
+  const attachmentId = "qa-camera-attachment";
+  const sentMessageId = "qa-camera-photo-message";
+  const draftText = "Draft kept while taking a photo";
+  const chatActions = [];
+  const serverMessages = [];
+  const uploads = [];
+  let attachment;
+  let sendAuthorization;
+  let releaseUpload;
+  const heldUpload = new Promise((resolve) => { releaseUpload = resolve; });
+  await page.setViewportSize({ width: 1165, height: 764 });
+  await installQaChatApiAuth(page);
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") {
+      await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
+      return;
+    }
+    if (request.headers()["content-type"]?.startsWith("multipart/form-data")) {
+      uploads.push(request.postDataBuffer());
+      await heldUpload;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
+    const payload = request.postDataJSON();
+    chatActions.push(payload);
+    if (payload.action === "createAttachmentIntent") {
+      const { fileName, mimeType, byteSize } = payload;
+      attachment = { id: attachmentId, metadata: { fileName, mimeType, byteSize } };
+      await route.fulfill({ json: { ok: true, attachment } });
+      return;
+    }
+    if (payload.action === "sendMessage") {
+      sendAuthorization = request.headers().authorization;
+      const message = {
+        id: sentMessageId,
+        clientMessageId: payload.clientMessageId,
+        threadId: payload.threadId,
+        userId: qaChatCurrentUserId,
+        text: payload.text,
+        createdAt: new Date().toISOString(),
+        status: "sent",
+        readBy: [qaChatCurrentUserId],
+        attachments: payload.attachmentIds?.includes(attachmentId) ? [attachment] : [],
+      };
+      serverMessages.push(message);
+      const response = createQaChatPayload(serverMessages, { threadIds: ["team"] });
+      await route.fulfill({ json: { ...response, thread: response.threads[0], message } });
+      return;
+    }
+    await route.fulfill({ json: { ok: true } });
+  });
+
+  await bootApp(page);
+  await page.evaluate(() => {
+    const camera = { allowed: false, requests: [], tracks: [] };
+    window.qaChatCamera = camera;
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async (constraints) => {
+        camera.requests.push(constraints);
+        if (!camera.allowed) throw new DOMException("Test camera permission denied", "NotAllowedError");
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 180;
+        const context = canvas.getContext("2d");
+        const stream = canvas.captureStream(12);
+        const [track] = stream.getVideoTracks();
+        camera.tracks.push(track);
+        const draw = (frame) => {
+          if (track.readyState === "ended") return;
+          context.fillStyle = frame % 2 === 0 ? "#176b58" : "#0f172a";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          requestAnimationFrame(() => draw(frame + 1));
+        };
+        draw(0);
+        return stream;
+      },
+    });
+  });
+
+  await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
+  const chat = page.locator(".dashboard-chat-widget.is-open");
+  const addAttachment = chat.locator(".dashboard-chat-attachment-menu > summary");
+  const takePhoto = chat.locator("[data-dashboard-chat-take-photo]");
+  const camera = page.getByRole("dialog", { name: "Take photo" });
+  const preview = camera.locator("[data-dashboard-chat-camera-preview]");
+  const composer = chat.locator("[data-dashboard-chat-input]");
+  const openCamera = async () => {
+    await addAttachment.click();
+    await takePhoto.click();
+    await expect(camera).toBeVisible();
+  };
+
+  await composer.fill(draftText);
+  await openCamera();
+  const chooseImage = camera.getByRole("button", { name: "Choose image", exact: true });
+  await expect(camera.getByText(/camera.*(permission|denied|blocked)|allow.*camera/i)).toBeVisible();
+  await expect(chooseImage).toBeVisible();
+  const chooserOpened = page.waitForEvent("filechooser", { timeout: 5_000 });
+  await chooseImage.click();
+  const chooser = await chooserOpened;
+  expect(await chooser.element().evaluate((input) => input.accept)).toBe("image/*");
+  await chooser.setFiles([]);
+  await expect(camera).toBeHidden();
+  expect(uploads).toHaveLength(0);
+
+  await page.evaluate(() => { window.qaChatCamera.allowed = true; });
+  await openCamera();
+  await expect(preview).toHaveJSProperty("videoWidth", 320);
+  await camera.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(camera).toBeHidden();
+  await expect(addAttachment).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.qaChatCamera.tracks.map((track) => track.readyState))).toEqual(["ended"]);
+  expect(uploads).toHaveLength(0);
+
+  await openCamera();
+  await expect(preview).toHaveJSProperty("videoWidth", 320);
+  const send = chat.getByRole("button", { name: "Send message", exact: true });
+  try {
+    await camera.getByRole("button", { name: "Attach photo", exact: true }).click();
+    await expect(camera).toBeHidden();
+    await expect.poll(() => uploads.length).toBe(1);
+    await expect(chat.getByText("Uploading file", { exact: true })).toBeVisible();
+    await expect(send).toBeDisabled();
+    await composer.press("Enter");
+  } finally {
+    releaseUpload();
+  }
+  await expect(chat.getByText("File ready", { exact: true })).toBeVisible();
+  await expect(send).toBeEnabled();
+  await expect(composer).toHaveValue(draftText);
+  await expect.poll(() => page.evaluate(() => window.qaChatCamera.tracks.map((track) => track.readyState))).toEqual(["ended", "ended"]);
+  const requests = await page.evaluate(() => window.qaChatCamera.requests);
+  expect(requests).toHaveLength(3);
+  for (const constraints of requests) {
+    expect(constraints).toMatchObject({ audio: false, video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+  }
+  const intents = chatActions.filter(({ action }) => action === "createAttachmentIntent");
+  expect(intents).toHaveLength(1);
+  expect(intents[0]).toMatchObject({
+    threadId: "team",
+    fileName: expect.stringMatching(/\.jpe?g$/i),
+    mimeType: "image/jpeg",
+  });
+  expect(intents[0].byteSize).toBeGreaterThan(0);
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0].includes(Buffer.from("uploadAttachmentObject"))).toBe(true);
+  expect(uploads[0].includes(Buffer.from(attachmentId))).toBe(true);
+  expect(uploads[0].includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+  expect(chatActions.some(({ action }) => action === "sendMessage")).toBe(false);
+
+  await send.click();
+  const sentMessage = chat.locator(`[data-dashboard-chat-message-id="${sentMessageId}"]`);
+  await expect(sentMessage).toContainText(draftText);
+  await expect(sentMessage).toContainText(intents[0].fileName);
+  await expect(chat.locator(".dashboard-chat-attachment-draft")).toHaveCount(0);
+  await expect(composer).toHaveValue("");
+  expect(sendAuthorization).toBe("Bearer qa-chat-token");
+  const sends = chatActions.filter(({ action }) => action === "sendMessage");
+  expect(sends).toHaveLength(1);
+  expect(sends[0]).toMatchObject({
+    threadId: "team",
+    text: draftText,
+    attachmentIds: [attachmentId],
+  });
 });
 
 test("Chat attachment preview opens above chat with toolbar controls", async ({ page }) => {

@@ -266,11 +266,11 @@
   .dashboard-chat-widget.is-open .dashboard-chat-input-shell {
     display: grid !important;
     grid-area: 1 / 1 / 2 / 3;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: end;
     column-gap: .4rem;
     padding-block: var(--desktop-chat-composer-edge);
-    padding-inline: .85rem calc(var(--desktop-chat-composer-edge) + var(--desktop-chat-composer-control) + var(--desktop-chat-composer-gap));
+    padding-inline: var(--desktop-chat-composer-edge) calc(var(--desktop-chat-composer-edge) + var(--desktop-chat-composer-control) + var(--desktop-chat-composer-gap));
     border: 1px solid var(--desktop-chat-line) !important;
     border-radius: 1.6rem !important;
     background: var(--desktop-chat-panel) !important;
@@ -282,11 +282,11 @@
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-compose-status {
-    grid-area: 1 / 1 / 2 / 3;
+    grid-area: 1 / 2 / 2 / 4;
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-input-shell textarea {
-    grid-area: 2 / 1;
+    grid-area: 2 / 2;
     min-height: var(--desktop-chat-composer-line) !important;
     margin: 0 !important;
     padding: calc((var(--desktop-chat-composer-line) - 1.25rem) / 2) 0 !important;
@@ -299,8 +299,13 @@
     line-height: 1.25rem !important;
   }
 
+  .dashboard-chat-widget.is-open .dashboard-chat-attachment-menu {
+    grid-area: 2 / 1;
+    margin-block-end: var(--desktop-chat-composer-control-offset);
+  }
+
   .dashboard-chat-widget.is-open .dashboard-chat-input-shell .dashboard-chat-compose-tools {
-    grid-area: 2 / 2 !important;
+    grid-area: 2 / 3 !important;
     position: relative !important;
     inset: auto !important;
     gap: var(--desktop-chat-composer-gap) !important;
@@ -308,7 +313,7 @@
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"],
-  .dashboard-chat-widget.is-open .dashboard-chat-compose-tools :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle) {
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-attachment-menu > .dashboard-chat-attachment-button, .dashboard-chat-compose-tools .dashboard-chat-emoji-toggle) {
     display: grid !important;
     place-items: center !important;
     width: var(--desktop-chat-composer-control) !important;
@@ -321,13 +326,14 @@
     box-shadow: none !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-compose-tools :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle) {
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-attachment-menu > .dashboard-chat-attachment-button, .dashboard-chat-compose-tools .dashboard-chat-emoji-toggle) {
     background: transparent !important;
     color: var(--desktop-chat-muted) !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-compose-tools :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle):hover,
-  .dashboard-chat-widget.is-open .dashboard-chat-emoji-menu[open] > .dashboard-chat-emoji-toggle {
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-attachment-menu > .dashboard-chat-attachment-button, .dashboard-chat-compose-tools .dashboard-chat-emoji-toggle):hover,
+  .dashboard-chat-widget.is-open .dashboard-chat-emoji-menu[open] > .dashboard-chat-emoji-toggle,
+  .dashboard-chat-widget.is-open .dashboard-chat-attachment-menu[open] > .dashboard-chat-attachment-button {
     background: var(--desktop-chat-control) !important;
     color: var(--desktop-chat-ink) !important;
   }
@@ -343,13 +349,14 @@
     color: var(--desktop-chat-on-accent) !important;
   }
 
+  .dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"]:disabled,
   .dashboard-chat-widget.is-open .dashboard-chat-form:has(textarea:placeholder-shown):not(:has(.dashboard-chat-compose-status)) > button[type="submit"] {
     background: var(--desktop-chat-control) !important;
     color: var(--desktop-chat-muted) !important;
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"] .dashboard-chat-send-icon,
-  .dashboard-chat-widget.is-open .dashboard-chat-compose-tools :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle) > span {
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-attachment-menu > .dashboard-chat-attachment-button, .dashboard-chat-compose-tools .dashboard-chat-emoji-toggle) > span {
     border: 0 !important;
     background: transparent !important;
     font-size: 1rem !important;
@@ -362,9 +369,8 @@
     font-size: 1.08rem !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-compose-tools .dashboard-chat-attachment-button > span {
-    font-size: .8rem !important;
-    filter: grayscale(1);
+  .dashboard-chat-widget.is-open .dashboard-chat-attachment-menu > .dashboard-chat-attachment-button > span {
+    font-size: 1.25rem !important;
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-send-label {

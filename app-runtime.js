@@ -3,6 +3,7 @@ import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRender
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
 import { createDashboardChatAttachmentPreview } from "./src/modules/chat/chat-attachment-preview.mjs";
+import { createDashboardChatCamera } from "./src/modules/chat/chat-camera.mjs";
 import { createDashboardChatApiUiActions } from "./src/modules/chat/chat-api-ui-actions.mjs";
 import { createDashboardChatApiDomainRuntime } from "./src/modules/chat/dashboard-chat-api-domain-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
 import { createDashboardChatApiRuntime } from "./src/modules/chat/dashboard-chat-api-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
@@ -1181,6 +1182,7 @@ let dashboardChatWidgetRuntimeFunctions = {
   scrollDashboardChatActiveThreadToLatest: () => false,
 };
 let dashboardChatWidgetRuntime = null;
+let dashboardChatCamera = null;
 let dashboardChatLauncherRuntime = null;
 let dashboardChatGroupCreatorRenderOnOpen = false;
 
@@ -1192,6 +1194,7 @@ const renderDashboardChatWidget = (...args) => {
     }
     dashboardChatGroupCreatorRenderOnOpen = false;
   }
+  dashboardChatCamera?.sync();
   dashboardChatWidgetRuntimeFunctions.renderDashboardChatWidget(...args);
   dashboardChatLauncherRuntime?.applyPosition();
   dashboardChatLauncherRuntime?.syncAvailability();
@@ -1255,7 +1258,7 @@ let dashboardChatPushDiagnosticsLastCheckedAt = 0;
 const dashboardChatPushDiagnosticsAutoCooldownMs = 60 * 1000;
 let dashboardChatThreadSummarySyncTimer = 0;
 let dashboardChatThreadSummaryLastRequestedAt = 0;
-let dashboardChatComposerAttachmentDraft = null;
+const dashboardChatComposerAttachmentDrafts = new Map();
 let dashboardChatGroupCreatorOpen = false;
 let dashboardChatCreatorMode = "group";
 let dashboardChatGroupCreatorPendingRender = false;
@@ -1401,10 +1404,24 @@ async function refreshDashboardChatPushDiagnostics({ render = false, showToast =
   return dashboardChatPushDiagnosticsInFlight;
 }
 
-const getDashboardChatComposerAttachmentDraft = () => dashboardChatComposerAttachmentDraft;
-const setDashboardChatComposerAttachmentDraft = (next) => {
-  dashboardChatComposerAttachmentDraft = next;
-};
+function getDashboardChatAttachmentContext(threadId = readDashboardChatWidgetState().selectedThreadId) {
+  return {
+    threadId: normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId),
+    userId: getCurrentPlatformUser()?.id || "",
+  };
+}
+const getDashboardChatComposerAttachmentDraft = (threadId) =>
+  dashboardChatComposerAttachmentDrafts.get(JSON.stringify(getDashboardChatAttachmentContext(threadId))) || null;
+function setDashboardChatComposerAttachmentDraft(next, threadId) {
+  const key = JSON.stringify(getDashboardChatAttachmentContext(threadId));
+  if (next) dashboardChatComposerAttachmentDrafts.set(key, next);
+  else dashboardChatComposerAttachmentDrafts.delete(key);
+}
+function isCurrentDashboardChatAttachmentContext(context) {
+  const state = readDashboardChatWidgetState();
+  const current = getDashboardChatAttachmentContext(state.selectedThreadId);
+  return Boolean(state.isOpen && context.userId && current.userId === context.userId && current.threadId === context.threadId);
+}
 const setDashboardChatMessageSearchQuery = (next = "") => {
   win.clearTimeout(dashboardChatMessageSearchTimer);
   dashboardChatMessageSearchTimer = 0;
@@ -2549,8 +2566,8 @@ dashboardChatApiRuntime = createDashboardChatApiRuntime({
   getDashboardMentionUsers: () => [],
   getDashboardMessageCreatedAtMs,
   getDashboardMentionUserIdsForText: () => [],
-  getDashboardAttachmentDraft: () => dashboardChatComposerAttachmentDraft,
-  getDashboardChatComposerAttachmentDraft: () => dashboardChatComposerAttachmentDraft,
+  getDashboardAttachmentDraft: getDashboardChatComposerAttachmentDraft,
+  getDashboardChatComposerAttachmentDraft,
   getDashboardChatThreadSummary: () => dashboardChatApiThreads,
   getDashboardChatMessageSearchActiveIndex: () => dashboardChatMessageSearchActiveIndex,
   getDashboardChatAttachmentRenderer: () => dashboardChatAttachmentRenderer,
@@ -2776,7 +2793,6 @@ const dashboardChatComposerRuntime = createDashboardChatComposerRuntime({
   dashboardChatThreadSettings,
   formatUserName,
   getCurrentPlatformUser,
-  getDashboardChatActiveToastThreadId,
   getDashboardChatComposerAttachmentDraft,
   getDashboardChatParticipantIdsForApi,
   getDashboardChatThreadLabel,
@@ -2803,15 +2819,36 @@ focusDashboardChatWidgetComposer,
 });
 
 const {
-  setDashboardChatAttachmentDraft,
-  uploadDashboardChatAttachmentFile,
 createDashboardChatAttachmentIntent,
 createDashboardAdvancedChatThread,
-handleDashboardChatAttachmentInputChange,
 setDashboardChatGroupCreateError,
 openDashboardChatDirectThread,
 createDashboardCustomGroupThreadFromForm,
 } = dashboardChatComposerRuntime;
+dashboardChatCamera = createDashboardChatCamera({
+  isCurrent: isCurrentDashboardChatAttachmentContext,
+  attach: (file, context) => void createDashboardChatAttachmentIntent(file, context.threadId),
+  chooseImage: () => openDashboardChatAttachmentChooser("image"),
+  restoreFocus: () => focusDashboardChatDetailsControl(".dashboard-chat-attachment-menu > summary"),
+});
+
+function openDashboardChatAttachmentChooser(kind) {
+  const input = ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-attachment-input]");
+  const context = getDashboardChatAttachmentContext();
+  if (!input || !isCurrentDashboardChatAttachmentContext(context)) return;
+  input.accept = kind === "image" ? "image/*" : "";
+  input.value = "";
+  // The input can be replaced while the native file picker is open.
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (file && isCurrentDashboardChatAttachmentContext(context)) {
+      void createDashboardChatAttachmentIntent(file, context.threadId);
+    }
+    input.value = "";
+  };
+  input.click();
+}
+
 const {
   commitDashboardChatApiAction: commitDashboardChatApiActionFromRuntime,
   createDashboardMessage: createDashboardMessageFromRuntime,
@@ -3133,7 +3170,7 @@ const {
     return Array.isArray(emojis) ? emojis.filter((emoji) => typeof emoji === "string" && emoji.trim()).slice(0, 14) : [];
   },
   getDashboardChatMobileConversationOpen: () => dashboardChatMobileConversationOpen,
-  getDashboardChatComposerAttachmentDraft: () => dashboardChatComposerAttachmentDraft,
+  getDashboardChatComposerAttachmentDraft,
   getDashboardChatGroupCreatorOpen: () => dashboardChatGroupCreatorOpen,
   getDashboardChatCreatorMode: () => dashboardChatCreatorMode,
   getDashboardChatThreadFilter: () => dashboardChatThreadFilter,
@@ -3700,6 +3737,7 @@ return true;
 function activateDashboardChatThread(threadId) {
   const currentThreadId = normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
   const isThreadSwitch = threadId !== currentThreadId;
+  if (isThreadSwitch) dashboardChatCamera?.close({ focus: false });
   clearDashboardChatTyping();
   setDashboardChatReplyDraft("", "");
   setDashboardChatPriorityDraft("normal");
@@ -3742,6 +3780,7 @@ if (!currentState.isOpen) {
 return false;
 }
 closeChatMenus();
+dashboardChatCamera?.close({ focus: false });
 clearDashboardChatTyping();
 setDashboardChatMessageSearchQuery("");
 setDashboardChatReplyDraft("", "");
@@ -4388,7 +4427,7 @@ return;
 }
 const clearAttachmentButton = event.target.closest("[data-dashboard-chat-attachment-clear]");
 if (clearAttachmentButton) {
-dashboardChatComposerAttachmentDraft = null;
+setDashboardChatComposerAttachmentDraft(null);
 renderDashboardChatWidget();
 focusDashboardChatWidgetComposer();
 return;
@@ -4429,8 +4468,12 @@ return;
 const attachmentTrigger = event.target.closest("[data-dashboard-chat-attachment-trigger]");
 if (attachmentTrigger) {
 event.preventDefault();
-const attachmentInput = attachmentTrigger.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-attachment-input]");
-if (attachmentInput) { attachmentInput.onchange = () => { void handleDashboardChatAttachmentInputChange(attachmentInput); }; attachmentInput.click(); }
+openDashboardChatAttachmentChooser(attachmentTrigger.dataset.dashboardChatAttachmentTrigger);
+return;
+}
+if (event.target.closest("[data-dashboard-chat-take-photo]")) {
+event.preventDefault();
+void dashboardChatCamera.open(getDashboardChatAttachmentContext());
 return;
 }
 const emojiButton = event.target.closest("[data-dashboard-chat-emoji]");
@@ -4732,6 +4775,12 @@ return;
 if (event.key === "Escape") {
 event.preventDefault();
 event.stopPropagation();
+const attachmentMenu = event.target.closest?.(".dashboard-chat-attachment-menu[open]");
+if (attachmentMenu) {
+attachmentMenu.open = false;
+attachmentMenu.querySelector("summary")?.focus({ preventScroll: true });
+return;
+}
 if (dashboardChatThreadSettingsDialog) {
 closeDashboardChatThreadSettingsDialog();
 return;
@@ -4822,8 +4871,12 @@ return;
 event.preventDefault();
 const input = chatForm.querySelector("[data-dashboard-chat-input]");
 const rawMessageText = (input?.value || "").trim();
-const fallbackAttachmentText = dashboardChatComposerAttachmentDraft?.metadata?.fileName
-? `Attachment: ${dashboardChatComposerAttachmentDraft.metadata.fileName}`
+const attachmentDraft = getDashboardChatComposerAttachmentDraft();
+if (attachmentDraft && attachmentDraft.status !== "uploaded") {
+return;
+}
+const fallbackAttachmentText = attachmentDraft?.metadata?.fileName
+? `Attachment: ${attachmentDraft.metadata.fileName}`
 : "";
 const messageText = (rawMessageText || fallbackAttachmentText).slice(0, dashboardChatMaxMessageLength);
 if (!messageText) {
@@ -4974,17 +5027,11 @@ updateMedicalGovernancePolicy, updateMedicalInjuryPlan, updateMedicalPlanClearan
 updatePlatformUserFromPayload, uploadPlayerProfilePhoto, uploadSquadTeamLogo, upsertMedicalPlayers, withUiTimeout, writeWorkspaceHubState,
 },
 });
-ui.dashboardChatWidgetRoot?.addEventListener("change", async (event) => {
+ui.dashboardChatWidgetRoot?.addEventListener("change", (event) => {
 const groupParticipantInput = event.target.closest("[data-dashboard-chat-group-create-form] input[name='participantIds']");
 if (groupParticipantInput) {
 syncDashboardChatGroupCreateForm(groupParticipantInput.closest("[data-dashboard-chat-group-create-form]"));
-return;
 }
-const attachmentInput = event.target.closest("[data-dashboard-chat-attachment-input]");
-if (!attachmentInput) {
-return;
-}
-await handleDashboardChatAttachmentInputChange(attachmentInput);
 });
 bindPlatformGlobalRuntimeEvents({
 documentRef: document,

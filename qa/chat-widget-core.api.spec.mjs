@@ -1091,6 +1091,15 @@ test("chat composer stays focused on emoji, attachment, and send while preservin
   const bubbleFooterMarkup = result.html.match(/<div class="dashboard-chat-bubble-footer">[\s\S]*?<\/div>/)?.[0] || "";
   expect(bubbleFooterMarkup).not.toContain("data-dashboard-chat-message-delivery-status");
   expect(result.html).toContain('<div class="dashboard-chat-message-status">');
+  expect(result.html).toContain("dashboard-chat-attachment-menu");
+  expect(result.html).toContain('aria-label="Add attachment"');
+  expect(result.html).toContain('data-dashboard-chat-attachment-trigger="document"');
+  expect(result.html).toContain("Attach document");
+  expect(result.html).toContain('data-dashboard-chat-attachment-trigger="image"');
+  expect(result.html).toContain("Upload image");
+  expect(result.html).toContain("data-dashboard-chat-take-photo");
+  expect(result.html).toContain("Take photo");
+  expect(result.html).toContain("data-dashboard-chat-attachment-input");
   expect(result.html).toContain('aria-label="Open emoji picker"');
   expect(dashboardChatMessageCss).toContain(".dashboard-chat-emoji-menu summary");
   expect(dashboardChatMessageCss).toContain("width: 2.55rem !important;");

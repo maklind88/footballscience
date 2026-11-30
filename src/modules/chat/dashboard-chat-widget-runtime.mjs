@@ -593,7 +593,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   function getComparableDashboardChatRegionHtml(element = null) {
     const clone = element?.cloneNode?.(true);
     clone?.querySelectorAll?.("textarea").forEach((textarea) => textarea.removeAttribute("style"));
-    clone?.querySelector?.(".dashboard-chat-emoji-menu[open]")?.removeAttribute("open");
+    clone?.querySelectorAll?.(":is(.dashboard-chat-emoji-menu, .dashboard-chat-attachment-menu)[open]")
+      .forEach((menu) => menu.removeAttribute("open"));
     return clone?.outerHTML || "";
   }
 

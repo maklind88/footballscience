@@ -1723,6 +1723,17 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                     </div>`
                   : ""
               }
+              <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
+                <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
+                  <span aria-hidden="true">+</span>
+                </summary>
+                <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
+                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">Attach document</button>
+                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">Upload image</button>
+                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>Take photo</button>
+                </div>
+              </details>
+              <input type="file" data-dashboard-chat-attachment-input hidden />
               <textarea
                 name="message"
                 data-dashboard-chat-input
@@ -1733,15 +1744,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 aria-label="${escapeHtml(`Message ${activeThreadLabel}`)}"
               ></textarea>
               ${mentionPickerMarkup}
-              <div class="dashboard-chat-compose-tools" role="group" aria-label="Message tools and attachments">
+              <div class="dashboard-chat-compose-tools" role="group" aria-label="Message tools">
                 ${emojiPickerMarkup}
-                <button type="button" class="dashboard-chat-attachment-button" data-dashboard-chat-attachment-trigger title="Attach file" aria-label="Attach file">
-                  <span aria-hidden="true">&#128206;&#65038;</span>
-                </button>
-                <input type="file" data-dashboard-chat-attachment-input hidden />
               </div>
             </div>
-            <button type="submit" aria-label="Send message">
+            <button type="submit" aria-label="Send message"${attachmentDraft && attachmentDraft.status !== "uploaded" ? " disabled" : ""}>
               <span class="dashboard-chat-send-icon" aria-hidden="true">&#8593;</span>
               <span class="dashboard-chat-send-label">Send</span>
             </button>

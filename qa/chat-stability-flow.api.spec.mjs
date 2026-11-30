@@ -28,6 +28,7 @@ const rendererSource = readFileSync(path.join(__dirname, "../src/modules/chat/ch
 const detailsRendererSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-details-renderer.mjs"), "utf8");
 const chatCssSource = readFileSync(path.join(__dirname, "../dashboard-chat.css"), "utf8");
 const chatExperienceCssSource = readFileSync(path.join(__dirname, "../dashboard-chat-experience.css"), "utf8");
+const chatHeaderSearchCssSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-header-search.css"), "utf8");
 const attachmentPreviewSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-attachment-preview.mjs"), "utf8");
 const chatApiSource = readFileSync(path.join(__dirname, "../api/chat.js"), "utf8");
 const databaseSource = readFileSync(path.join(__dirname, "../api/_lib/chat-database.js"), "utf8");
@@ -1152,10 +1153,11 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(rendererSource).toContain("data-dashboard-chat-message-retry");
   expect(rendererSource).toContain("data-dashboard-chat-mobile-back");
   expect(detailsRendererSource).toContain("data-dashboard-chat-participant-action");
-  expect(detailsRendererSource).toContain("renderAttachmentLibrary(messages, activeThreadId)");
-  expect(detailsRendererSource).toContain("dashboard-chat-assistant-section");
+  expect(detailsRendererSource).toContain("renderAttachmentLibrary(files, links)");
+  expect(detailsRendererSource).not.toContain("dashboard-chat-assistant-section");
   expect(rendererSource).toContain("dashboard-chat-search-hit");
-  expect(detailsRendererSource).toContain("dashboard-chat-search-nav");
+  expect(rendererSource).toContain("dashboard-chat-search-nav");
+  expect(detailsRendererSource).not.toContain("dashboard-chat-search-nav");
   expect(rendererSource).toContain("dashboard-chat-more-menu");
   expect(rendererSource).not.toContain("dashboard-chat-support-diagnostics");
   expect(rendererSource).toContain("is-active-search-match");
@@ -1168,7 +1170,7 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(chatCssSource).toContain("dashboard-chat-attachment-library");
   expect(chatCssSource).toContain("dashboard-chat-details-section-head");
   expect(chatCssSource).toContain("dashboard-chat-moderation-filters");
-  expect(chatCssSource).toContain("dashboard-chat-search-nav");
+  expect(chatHeaderSearchCssSource).toContain("dashboard-chat-search-nav");
   expect(chatCssSource).toContain("dashboard-chat-unread-separator");
   expect(chatCssSource).toContain("dashboard-chat-unread-jump");
   expect(chatCssSource).toContain("dashboard-chat-more-menu");
@@ -1176,7 +1178,7 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(chatCssSource).toContain("dashboard-chat-attachment-preview-empty");
   expect(chatCssSource).toContain("dashboard-chat-widget.is-mobile-conversation");
   expect(chatCssSource).toContain("Chat owner stabilization pass");
-  expect(chatExperienceCssSource).toContain("dashboard-chat-details-tabs");
+  expect(chatExperienceCssSource).toContain("chat-header-search.css");
   expect(chatExperienceCssSource).toContain("dashboard-chat-mention-picker");
   expect(chatExperienceCssSource).toContain("100dvh");
 

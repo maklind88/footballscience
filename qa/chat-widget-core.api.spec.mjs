@@ -101,7 +101,7 @@ test("chat header uses the club badge for the team chat", () => {
   expect(header("group-staff") + header("dm:u1:u2")).not.toContain("/club.svg");
 });
 
-test("chat widget highlights searched messages and keeps search inside the details panel", () => {
+test("chat widget highlights searched messages and renders search only in the conversation header", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Medical Lead", status: "active" }];
   const messages = [
@@ -162,9 +162,14 @@ test("chat widget highlights searched messages and keeps search inside the detai
   });
 
   expect(result.html).toContain("dashboard-chat-details-panel");
-  expect(result.html).toContain("data-dashboard-chat-message-search");
-  expect(result.html).toContain("1 of 1 matches in 2 messages");
-  expect(result.html).toContain('data-dashboard-chat-search-step="previous"');
+  const header = result.html.match(/<header class="dashboard-chat-widget-header">[\s\S]*?<\/header>/)?.[0] || "";
+  expect(header).toContain("data-dashboard-chat-message-search");
+  expect(header).toContain('aria-label="Search messages"');
+  expect(result.html.match(/data-dashboard-chat-message-search(?:\s|=)/g)).toHaveLength(1);
+  expect(result.html).not.toContain("data-dashboard-chat-details-toggle");
+  expect(result.html).not.toContain("Chat info");
+  expect(header).toMatch(/<strong[^>]*>1 \/ 1<\/strong>/);
+  expect(header).toContain('data-dashboard-chat-search-step="previous"');
   expect(result.html).toContain('data-dashboard-chat-search-active="true"');
   expect(result.html).toContain("dashboard-chat-message is-search-match");
   expect(result.html).toContain("data-dashboard-chat-message-card");
@@ -178,9 +183,9 @@ test("chat widget highlights searched messages and keeps search inside the detai
   expect(result.html).toContain("footballscience.xyz");
   expect(result.html).toContain('placeholder="Message"');
   expect(result.html).toContain('aria-label="Message Team Chat"');
-  expect(result.html).toContain('data-dashboard-chat-details-tab="people"');
-  expect(result.html).toContain('data-dashboard-chat-details-tab="shared"');
-  expect(result.html).not.toContain('data-dashboard-chat-details-tab="settings"');
+  expect(header).toContain("data-dashboard-chat-open-people");
+  expect(header).toContain("data-dashboard-chat-open-shared");
+  expect(result.html).not.toContain("data-dashboard-chat-details-tab");
   expect(result.html).not.toContain("dashboard-chat-realtime-pill");
 });
 
@@ -334,7 +339,7 @@ test("chat widget keeps push diagnostics out of the user menu", () => {
     },
   });
 
-  expect(result.html).toContain("Search and shared");
+  expect(result.html).toContain("Shared items");
   expect(result.html).toContain("Conversation settings");
   expect(result.html).not.toContain("Notification health");
   expect(result.html).not.toContain("Ready - 1 device");

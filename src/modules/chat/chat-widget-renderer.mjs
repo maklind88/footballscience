@@ -1314,6 +1314,21 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       : { replyDraft: null, activeReplyMessage: null };
   }
 
+  function renderHeaderSearch(query, count, activeIndex) {
+    const position = count ? activeIndex + 1 : 0;
+    return `
+      <div class="dashboard-chat-conversation-search" role="search" aria-label="Current conversation">
+        <input type="search" data-dashboard-chat-message-search value="${escapeHtml(query)}" maxlength="120"
+          placeholder="Search messages" aria-label="Search messages" aria-controls="dashboardChatMessageList" autocomplete="off">
+        ${query.trim() ? `
+          <div class="dashboard-chat-search-nav" role="group" aria-label="Search result navigation">
+            <strong role="status" aria-label="${position} of ${count} matches">${position} / ${count}</strong>
+            <button type="button" data-dashboard-chat-search-step="previous" ${count > 1 ? "" : "disabled"} aria-label="Previous search result" title="Previous search result"><span aria-hidden="true">&#8249;</span></button>
+            <button type="button" data-dashboard-chat-search-step="next" ${count > 1 ? "" : "disabled"} aria-label="Next search result" title="Next search result"><span aria-hidden="true">&#8250;</span></button>
+          </div>` : ""}
+      </div>`;
+  }
+
   function render(options = {}) {
     const {
       currentUser,
@@ -1350,7 +1365,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const isOpen = Boolean(state.isOpen);
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId);
     const hasThreadMessages = messages.filter((message) => message.threadId === activeThreadId);
-    const normalizedMessageSearch = String(messageSearchQuery || "").trim().toLowerCase();
+    const headerSearchQuery = String(messageSearchQuery || "");
+    const normalizedMessageSearch = headerSearchQuery.trim().toLowerCase();
     const searchedMessages = normalizedMessageSearch
       ? hasThreadMessages.filter((message) =>
           `${message.text || ""} ${formatUserName(users.find((user) => user.id === message.userId) || message.author || {})}`
@@ -1371,7 +1387,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ? Math.max(0, Math.min(searchActiveMatchIndex - Math.floor(activeMessageLimit / 2), searchedMessages.length - activeMessageLimit))
       : Math.max(0, searchedMessages.length - activeMessageLimit);
     const visibleMessages = searchedMessages.slice(visibleSearchWindowStart, visibleSearchWindowStart + activeMessageLimit);
-    const previewFallbackMessages = visibleMessages.length
+    const previewFallbackMessages = visibleMessages.length || normalizedMessageSearch
       ? []
       : getThreadPreviewFallbackMessages(activeThread, activeThreadId, users, currentUser);
     const conversationMessages = visibleMessages.length ? visibleMessages : previewFallbackMessages;
@@ -1566,19 +1582,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                   ${activeThreadSubLabel ? `<small>${escapeHtml(activeThreadSubLabel)}</small>` : ""}
                 </span>
               </div>
+              ${renderHeaderSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex)}
               <div class="dashboard-chat-widget-actions">
-                <button type="button" class="dashboard-chat-details-button${detailsOpen && detailsTab !== "settings" ? " is-active" : ""}" data-dashboard-chat-details-toggle aria-expanded="${detailsOpen && detailsTab !== "settings"}" aria-controls="dashboardChatDetailsPanel">Chat info</button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
-                    <button
-                      type="button"
-                      class="dashboard-chat-more-action"
-                      data-dashboard-chat-open-shared
-                    >
-                      Search and shared
-                      <small>Messages, pins and files</small>
-                    </button>
+                    ${!isDirectConversation(activeThread) ? '<button type="button" class="dashboard-chat-more-action" data-dashboard-chat-open-people>People</button>' : ""}
+                    <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-open-shared>Shared items</button>
                     <button
                       type="button"
                       class="dashboard-chat-more-action"
@@ -1688,7 +1698,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ${renderConfirmDialog(confirmAction)}
       ${isOpen ? groupCreateOverlayMarkup : ""}
       ${isOpen ? renderThreadSettingsDialog(threadSettingsDialog, threads, users, currentUser) : ""}
-      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, currentUser, users, messages, pinnedMessages, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount: hasThreadMessages.length, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
+      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, currentUser, users, messages, pinnedMessages, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
       <div class="dashboard-chat-widget-body">
         <section class="dashboard-chat-thread-list" aria-label="Chat threads">
           <div class="dashboard-chat-inbox-head">
@@ -1732,9 +1742,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${chatStatusOverlayMarkup}
           ${renderPinnedMessages(pinnedMessages, users, currentUser)}
           ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}
-          <div class="dashboard-chat-list" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite">
+          <div class="dashboard-chat-list" id="dashboardChatMessageList" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite">
             ${hasOlderMessages && !normalizedMessageSearch ? `<button type="button" class="dashboard-chat-load-more" data-dashboard-chat-load-earlier="${escapeHtml(activeThreadId)}">Load earlier</button>` : ""}
-            ${conversationMessages.length ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId }) : '<div class="dashboard-chat-empty-state"><strong>No messages yet</strong></div>'}
+            ${conversationMessages.length ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId }) : `<div class="dashboard-chat-empty-state"><strong>${normalizedMessageSearch ? "No matching messages" : "No messages yet"}</strong></div>`}
           </div>
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}

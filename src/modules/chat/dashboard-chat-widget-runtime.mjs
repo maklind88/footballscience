@@ -999,6 +999,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     );
     const previousMessageSearchSelectionStart = wasMessageSearchFocused ? previousMessageSearchInput.selectionStart : null;
     const previousMessageSearchSelectionEnd = wasMessageSearchFocused ? previousMessageSearchInput.selectionEnd : null;
+    const previousMessageSearchStep = activeElement?.dataset?.dashboardChatSearchStep;
     const previousInboxSearch = readInputDraft(root.querySelector("[data-dashboard-chat-filter]"));
     const previousDetails = root.querySelector("[data-dashboard-chat-details-view]");
     const previousDetailsView = previousDetails?.dataset.dashboardChatDetailsView;
@@ -1040,7 +1041,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       restoreInputDraft(root.querySelector("[data-dashboard-chat-filter]"), previousInboxSearch);
       if (previousInboxSearch.value) filterDashboardChatInbox(root, previousInboxSearch.value);
     }
-    if (wasMessageSearchFocused) {
+    if (previousActiveChatThreadId === renderedWidget.activeThreadId && wasMessageSearchFocused) {
       const nextMessageSearchInput = root.querySelector("[data-dashboard-chat-message-search]");
       if (nextMessageSearchInput) {
         focusDashboardChatElement(nextMessageSearchInput);
@@ -1048,6 +1049,9 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
           nextMessageSearchInput.setSelectionRange(previousMessageSearchSelectionStart, previousMessageSearchSelectionEnd);
         }
       }
+    } else if (previousActiveChatThreadId === renderedWidget.activeThreadId && previousMessageSearchStep) {
+      const step = root.querySelector(`[data-dashboard-chat-search-step="${previousMessageSearchStep}"]:not(:disabled)`);
+      focusDashboardChatElement(step || root.querySelector("[data-dashboard-chat-message-search]"));
     }
 
     const nextChatList = root.querySelector("[data-dashboard-chat-list]");

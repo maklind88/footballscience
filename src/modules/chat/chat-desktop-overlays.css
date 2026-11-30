@@ -212,8 +212,7 @@
   .dashboard-chat-widget.is-open :is(
     .dashboard-chat-group-create-form input:is([type="text"], [type="search"]),
     .dashboard-chat-direct-create-form input[type="search"],
-    .dashboard-chat-settings-field input,
-    .dashboard-chat-details-search input
+    .dashboard-chat-settings-field input
   ) {
     border: 1px solid var(--desktop-chat-line) !important;
     border-radius: 7px !important;

@@ -5,6 +5,7 @@
 @import url("./src/modules/chat/chat-message-menu.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-group-create.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-direct-create.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-header-search.css") layer(chat-desktop);
 
 /* Compact chat layout and base interaction styles. */
 .dashboard-chat-message-content,
@@ -453,30 +454,6 @@
   padding: 0.8rem !important;
 }
 
-.dashboard-chat-details-tabs {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 0.3rem !important;
-  padding: 0.55rem 0.65rem !important;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.1) !important;
-}
-
-.dashboard-chat-details-tab {
-  min-height: 2.25rem !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
-  border-radius: 7px !important;
-  background: #f8fafc !important;
-  color: #475569 !important;
-  font-size: 0.72rem !important;
-  font-weight: 850 !important;
-}
-
-.dashboard-chat-details-tab.is-active {
-  border-color: #1f6f54 !important;
-  background: #eaf5ef !important;
-  color: #155c45 !important;
-}
-
 .dashboard-chat-details-content {
   display: block !important;
   min-height: 0 !important;
@@ -497,8 +474,6 @@
 
 .dashboard-chat-details-section + .dashboard-chat-details-section,
 .dashboard-chat-details-section + .dashboard-chat-assistant-section,
-.dashboard-chat-details-search + .dashboard-chat-search-nav,
-.dashboard-chat-search-nav + .dashboard-chat-details-grid,
 .dashboard-chat-details-grid + .dashboard-chat-details-section {
   margin-top: 0.55rem !important;
 }
@@ -865,7 +840,6 @@
   .dashboard-chat-compose-tools .dashboard-chat-emoji-menu summary,
   .dashboard-chat-form > button,
   .dashboard-chat-details-panel > header > button,
-  .dashboard-chat-details-tab,
   .dashboard-chat-settings-grid > button {
     min-width: 2.75rem !important;
     min-height: 2.75rem !important;

@@ -59,10 +59,6 @@
   font-weight: 560;
 }
 
-.dashboard-chat-details-panel .dashboard-chat-details-tabs {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-}
-
 .dashboard-chat-details-people .dashboard-presence-dot {
   display: none !important;
 }
@@ -181,14 +177,6 @@
 }
 
 @media (min-width: 821px) {
-  .dashboard-chat-widget.is-open .dashboard-chat-widget-actions > .dashboard-chat-details-button {
-    width: auto !important;
-    padding: 0 .65rem !important;
-    font-size: .82rem !important;
-    font-weight: 570 !important;
-    white-space: nowrap;
-  }
-
   .dashboard-chat-widget.is-open .dashboard-chat-details-panel {
     display: grid !important;
     grid-template-rows: auto minmax(0, 1fr);
@@ -203,10 +191,6 @@
     background: var(--desktop-chat-paper) !important;
     color: var(--desktop-chat-ink) !important;
     box-shadow: var(--desktop-chat-overlay-shadow) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-details-panel.has-tabs {
-    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
   .dashboard-chat-widget.is-open .dashboard-chat-details-panel > header {
@@ -239,32 +223,6 @@
 
   .dashboard-chat-widget.is-open .dashboard-chat-details-panel > header > button:hover {
     background: var(--desktop-chat-control) !important;
-    color: var(--desktop-chat-ink) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-details-tabs {
-    gap: .2rem !important;
-    margin: 0 .75rem;
-    padding: .15rem !important;
-    border: 1px solid var(--desktop-chat-line) !important;
-    border-radius: 8px;
-    background: var(--desktop-chat-control);
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-details-tab {
-    min-height: 1.9rem !important;
-    border-color: transparent !important;
-    border-radius: 6px !important;
-    background: transparent !important;
-    color: var(--desktop-chat-muted) !important;
-    font-size: .76rem !important;
-    font-weight: 570 !important;
-    box-shadow: none !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-details-tab[aria-selected="true"] {
-    border-color: var(--desktop-chat-line) !important;
-    background: var(--desktop-chat-paper) !important;
     color: var(--desktop-chat-ink) !important;
   }
 

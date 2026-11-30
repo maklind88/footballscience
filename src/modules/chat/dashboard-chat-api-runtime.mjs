@@ -763,11 +763,15 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       delete query.threadId;
     }
 
-    setChatApiSyncingStatus("messages");
+    const isSearch = Boolean(options.search);
+    if (!isSearch) setChatApiSyncingStatus("messages");
     const result = await fetchDashboardChatApi(query);
-    setChatApiResultStatus(result, "messages");
+    if (options.isCurrentSearch && !options.isCurrentSearch()) {
+      return { ...result, superseded: true };
+    }
+    if (!isSearch) setChatApiResultStatus(result, "messages");
     if (!result.ok) {
-      unmarkThreadHydrated(threadId);
+      if (!isSearch) unmarkThreadHydrated(threadId);
       if (!canFallbackDashboardChatApiResult(result)) {
         logDashboardChatApiFailure("load", result);
       }
@@ -817,10 +821,12 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       nextCursorFallback: payloadHasIncompleteInitialHistory && payload.nextCursor === undefined ? recoveryCursor : undefined,
     });
 
-    if (payloadHasCompleteInitialHistory || !payloadThreadHasServerActivity || options.cursor || options.search) {
-      markThreadHydrated(threadId);
-    } else {
-      unmarkThreadHydrated(threadId);
+    if (!isSearch) {
+      if (payloadHasCompleteInitialHistory || !payloadThreadHasServerActivity || options.cursor) {
+        markThreadHydrated(threadId);
+      } else {
+        unmarkThreadHydrated(threadId);
+      }
     }
     renderDashboardChatWidget();
     if (recoveryCursor && options.autoLoadOlder !== false) {

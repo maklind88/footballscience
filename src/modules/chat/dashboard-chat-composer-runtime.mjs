@@ -1,3 +1,5 @@
+import { maxChatGroupInvitees } from "./chat-group-create.mjs";
+
 export function createDashboardChatComposerRuntime({
   createDashboardId,
   dashboardChatAdvancedThreadTemplates,
@@ -14,7 +16,6 @@ export function createDashboardChatComposerRuntime({
   getDashboardChatApiAccessToken,
   getDashboardSupabaseClient,
   logDashboardChatApiFailure,
-  normalizeDashboardChatGroupAvatarInput = (value = "") => String(value ?? "").trim().replace(/\s+/g, " "),
   normalizeDashboardChatThreadId,
   normalizeDashboardChatGroupNameInput = (value = "") => String(value ?? "").trim().replace(/\s+/g, " "),
   refreshDashboardChatFromApi = null,
@@ -421,18 +422,6 @@ export function createDashboardChatComposerRuntime({
     if (titleInput && titleInput.value !== title) {
       titleInput.value = title;
     }
-    const avatarValue = normalizeDashboardChatGroupAvatarInput(formData.get("avatar")).slice(0, 800);
-    const avatarInput = form.querySelector("[data-dashboard-chat-group-avatar-input]");
-    if (avatarInput && avatarInput.value !== avatarValue) {
-      avatarInput.value = avatarValue;
-    }
-    const avatarLabelValue = avatarValue.replace(/\s+/g, "").slice(0, 2).toUpperCase();
-    const avatarPatch = avatarValue
-      ? /^https?:\/\//i.test(avatarValue)
-        ? { avatarUrl: avatarValue, avatarLabel: "" }
-        : { avatarLabel: avatarLabelValue, avatarUrl: "" }
-      : {};
-
     setDashboardChatGroupCreateError(form, "");
 
     const selectedParticipantInputs = Array.from(form.querySelectorAll("input[name='participantIds']:checked"));
@@ -449,43 +438,33 @@ export function createDashboardChatComposerRuntime({
 
     if (!currentUser?.id) {
       setDashboardChatGroupCreateError(form, "Sign in before creating a group.");
-      showDashboardChatWidgetToast("Sign in before creating a group.", getDashboardChatActiveToastThreadId());
       return null;
     }
 
     if (title.length < dashboardChatGroupNameMinLength) {
       const message = `Add a group name with at least ${dashboardChatGroupNameMinLength} characters.`;
       setDashboardChatGroupCreateError(form, message);
-      showDashboardChatWidgetToast(message, getDashboardChatActiveToastThreadId());
       return null;
     }
 
     if (!selectedParticipants.length) {
       setDashboardChatGroupCreateError(form, "Choose at least one teammate.");
-      showDashboardChatWidgetToast("Choose at least one teammate.", getDashboardChatActiveToastThreadId());
+      return null;
+    }
+
+    if (selectedParticipants.length > maxChatGroupInvitees) {
+      setDashboardChatGroupCreateError(form, `Choose up to ${maxChatGroupInvitees} teammates.`);
       return null;
     }
 
     const legacyThreadId = createDashboardId("group");
     const participantIds = Array.from(new Set([currentUser.id, ...selectedParticipantIds].filter(Boolean)));
     const submitButton = form.querySelector("button[type='submit']");
-    const previousSubmitState = submitButton
-      ? {
-          disabled: submitButton.disabled,
-          ariaDisabled: submitButton.getAttribute("aria-disabled"),
-          textContent: submitButton.textContent,
-          title: submitButton.title,
-        }
-      : null;
-
     form.dataset.busy = "true";
     form.setAttribute("aria-busy", "true");
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.setAttribute("aria-disabled", "true");
-      submitButton.title = "Creating group...";
-      submitButton.textContent = "Creating...";
-    }
+    syncDashboardChatGroupCreateForm(form);
+    if (submitButton) submitButton.textContent = "Creating…";
+    form.closest("[role='dialog']")?.focus({ preventScroll: true });
 
     try {
       const result = await sendDashboardChatApiAction({
@@ -494,7 +473,6 @@ export function createDashboardChatComposerRuntime({
         type: "group",
         title,
         visibility: "members",
-        ...avatarPatch,
         participantIds,
         participants: [{
           id: currentUser.id,
@@ -508,7 +486,6 @@ export function createDashboardChatComposerRuntime({
       if (!result.ok) {
         logDashboardChatApiFailure("createGroupThread", result);
         setDashboardChatGroupCreateError(form, result.reason || "Could not create group.");
-        showDashboardChatWidgetToast(result.reason || "Could not create group.", getDashboardChatActiveToastThreadId());
         return null;
       }
 
@@ -541,7 +518,6 @@ export function createDashboardChatComposerRuntime({
         metadata: {
           ...(rawCreatedThread.metadata || {}),
           legacyThreadId: createdThreadId,
-          ...avatarPatch,
         },
       };
       const payloadThreads = Array.isArray(apiPayload.threads)
@@ -556,8 +532,8 @@ export function createDashboardChatComposerRuntime({
       if (dashboardChatThreadSettings?.write) {
         dashboardChatThreadSettings.write(createdThreadId, {
           customTitle: title,
-          avatarLabel: avatarPatch.avatarLabel || createdThread.metadata?.avatarLabel || "",
-          avatarUrl: avatarPatch.avatarUrl || createdThread.metadata?.avatarUrl || "",
+          avatarLabel: createdThread.metadata?.avatarLabel || "",
+          avatarUrl: createdThread.metadata?.avatarUrl || "",
           createdAt: createdThreadCreatedAt,
         });
       }
@@ -592,22 +568,12 @@ export function createDashboardChatComposerRuntime({
         retryable: true,
       });
       setDashboardChatGroupCreateError(form, error?.message || "Could not create group.");
-      showDashboardChatWidgetToast(error?.message || "Could not create group.", getDashboardChatActiveToastThreadId());
       return null;
     } finally {
       delete form.dataset.busy;
       form.removeAttribute("aria-busy");
-      if (submitButton) {
-        submitButton.disabled = Boolean(previousSubmitState?.disabled);
-        if (previousSubmitState?.ariaDisabled === null) {
-          submitButton.removeAttribute("aria-disabled");
-        } else if (previousSubmitState?.ariaDisabled) {
-          submitButton.setAttribute("aria-disabled", previousSubmitState.ariaDisabled);
-        }
-        submitButton.title = previousSubmitState?.title || "";
-        submitButton.textContent = previousSubmitState?.textContent || "Create group";
-      }
       syncDashboardChatGroupCreateForm(form);
+      if (form.isConnected) submitButton?.focus({ preventScroll: true });
     }
   }
 

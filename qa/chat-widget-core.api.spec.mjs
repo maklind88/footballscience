@@ -7,6 +7,7 @@ import {
   isDashboardChatImmersiveSurfaceActive,
 } from "../src/modules/chat/dashboard-chat-launcher-runtime.mjs";
 import { createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "../src/modules/chat/chat-widget-renderer.mjs";
+import { normalizeDashboardChatGroupNameInput } from "../src/modules/chat/chat-group-create.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dashboardChatCss = readFileSync(resolve(__dirname, "../dashboard-chat.css"), "utf8");
@@ -1530,6 +1531,8 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   const users = [
     currentUser,
     { id: "u2", name: "Ceri Bowley", role: "scout", status: "active" },
+    ...Array.from({ length: 19 }, (_, index) => ({ id: `staff-${index}`, name: `Staff ${index}`, status: "active" })),
+    { id: "u3", name: "Zoe Zimmer", role: "coach", status: "active" },
   ];
   const threads = [
     {
@@ -1558,34 +1561,24 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   expect(result.html).toContain('aria-modal="true"');
   expect(result.html).toContain('aria-keyshortcuts="Escape"');
   expect(result.html).toContain('aria-labelledby="dashboardChatGroupCreateTitle"');
-  expect(result.html).toContain('aria-describedby="dashboardChatGroupCreateDescription"');
   expect(result.html).toContain('id="dashboardChatGroupCreateTitle">New group</strong>');
-  expect(result.html).toContain('id="dashboardChatGroupCreateDescription">Name the group, add people, then create the chat.</small>');
-  expect(result.html).toContain('class="dashboard-chat-group-create-flow" aria-hidden="true"');
-  expect(result.html).toContain('<span>Name</span>');
-  expect(result.html).toContain('<span>Members</span>');
-  expect(result.html).toContain('<span>Create</span>');
-  expect(result.html).toContain('minlength="2" maxlength="80" placeholder="Group name" required autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Group name" data-dashboard-chat-group-name-input');
-  expect(result.html).toContain('id="dashboardChatGroupAvatarHelp">Optional · image URL or two initials</small>');
-  expect(result.html).toContain('maxlength="800" placeholder="MP" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Group image URL or initials" aria-describedby="dashboardChatGroupAvatarHelp" data-dashboard-chat-group-avatar-input');
-  expect(result.html).toContain('data-dashboard-chat-group-filter-status aria-live="polite" aria-atomic="true"');
-  expect(result.html).toContain('data-dashboard-chat-group-selected-list hidden aria-live="polite" aria-atomic="true"');
-  expect(result.html).toContain('class="dashboard-chat-group-create-users" role="group" aria-label="Choose group members"');
-  expect(result.html).toContain('aria-label="Add Ceri Bowley (scout) to group"');
-  expect(result.html).toContain('aria-describedby="dashboardChatGroupUserMeta-u2"');
-  expect(result.html).toContain('<small id="dashboardChatGroupUserMeta-u2">scout</small>');
-  expect(result.html).toContain('class="dashboard-chat-group-user-action"');
-  expect(result.html).toContain('data-dashboard-chat-group-create-submit disabled aria-disabled="true" aria-label="Create selected group" title="Add a group name with at least 2 characters and choose at least one teammate"');
-  expect(result.html).toContain('class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="Close new group dialog" title="Close new group dialog"');
-  expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-create-flow");
-  expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-user-action");
-  expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-create-close::before");
-  expect(dashboardChatCreateCss).toContain(".dashboard-chat-group-create-close::after");
-  expect(dashboardChatCreateCss).toContain("width: 2.12rem !important;");
-  expect(dashboardChatCreateCss).toContain("font-size: 0 !important;");
-  expect(dashboardChatCreateCss).toContain("box-shadow: 0 14px 28px rgba(15, 23, 42, 0.2) !important;");
-  expect(dashboardChatCreateCss).toContain('content: "Added"');
-  expect(dashboardChatCreateCss).toContain("position: sticky");
+  expect(result.html).toContain('minlength="2" maxlength="80"');
+  expect(result.html).toContain("data-dashboard-chat-group-name-input");
+  expect(result.html).toContain('placeholder="Search teammates"');
+  expect(result.html).toContain("data-dashboard-chat-group-user-filter");
+  expect(result.html).toContain('data-dashboard-chat-group-filter-status role="status">0 selected');
+  expect(result.html).toContain("data-dashboard-chat-group-selected-list");
+  expect(result.html).toContain("data-dashboard-chat-group-member-list");
+  expect(result.html.match(/data-dashboard-chat-group-user-search=/g)).toHaveLength(21);
+  expect(result.html).toContain('aria-label="Ceri Bowley"');
+  expect(result.html).toContain('aria-label="Zoe Zimmer"');
+  expect(result.html).toContain('data-dashboard-chat-group-create-submit disabled aria-disabled="true"');
+  expect(result.html).toContain(">Create group</button>");
+  expect(result.html).toContain(">Cancel</button>");
+  expect(result.html).toContain('aria-label="Close new group dialog"');
+  expect(result.html).not.toContain("dashboard-chat-group-create-flow");
+  expect(result.html).not.toContain("data-dashboard-chat-group-title-preset");
+  expect(result.html).not.toContain("data-dashboard-chat-group-avatar-input");
 });
 
 test("chat creator opens existing DMs and includes recipients beyond the first 18", () => {
@@ -1698,53 +1691,19 @@ test("group creator opening switches from the recipient picker and focuses the g
   expect(appRuntimeSource).toContain('querySelector("[data-dashboard-chat-group-name-input]")?.focus();');
 });
 
-test("group creator readiness respects the group name minimum length", () => {
+test("group creator normalizes the name consistently before validating it", () => {
+  expect(normalizeDashboardChatGroupNameInput("  Match   prep  ")).toBe("Match prep");
+  expect(normalizeDashboardChatGroupNameInput("   A  ")).toBe("A");
   expect(appRuntimeSource).toContain("const dashboardChatGroupNameMinLength = 2;");
   expect(appRuntimeSource).toContain("groupNameMinLength: dashboardChatGroupNameMinLength,");
-  expect(appRuntimeSource).toContain("dashboardChatGroupNameMinLength,");
-  expect(appRuntimeSource).toContain("function normalizeDashboardChatGroupNameInput");
-  expect(appRuntimeSource).toContain("function normalizeDashboardChatGroupAvatarInput");
-  expect(appRuntimeSource).toContain('addEventListener("focusout"');
-  expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-group-name-input]")');
-  expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-group-avatar-input]")');
-  expect(appRuntimeSource).toContain("const targetInput = groupNameInput || groupAvatarInput;");
-  expect(appRuntimeSource).toContain("normalizeDashboardChatGroupNameInput(targetInput.value)");
-  expect(appRuntimeSource).toContain("normalizeDashboardChatGroupAvatarInput(targetInput.value);");
-  expect(appRuntimeSource).toContain("targetInput.value = normalizedValue;");
-  expect(appRuntimeSource).toContain("function getDashboardChatGroupNameRequirementLabel()");
-  expect(appRuntimeSource).toContain("function getDashboardChatGroupCreateDisabledTitle");
-  expect(appRuntimeSource).toContain("const titleValue = normalizeDashboardChatGroupNameInput(titleInput?.value);");
-  expect(appRuntimeSource).toContain("const hasTitle = titleValue.length >= dashboardChatGroupNameMinLength;");
-  expect(appRuntimeSource).toContain("const missingGroupName = !hasTitle;");
-  expect(appRuntimeSource).toContain("const missingParticipants = !selectedCount;");
-  expect(appRuntimeSource).toContain("const disabledTitle = getDashboardChatGroupCreateDisabledTitle({ missingGroupName, missingParticipants });");
-  expect(appRuntimeSource).toContain("return `${getDashboardChatGroupNameRequirementLabel()} and choose at least one teammate`;");
-  expect(appRuntimeSource).toContain("Add a group name with at least ${dashboardChatGroupNameMinLength} characters");
-  expect(appRuntimeSource).toContain("Choose at least one teammate");
-  expect(composerRuntimeSource).toContain("dashboardChatGroupNameMinLength = 2");
-  expect(composerRuntimeSource).toContain('normalizeDashboardChatGroupAvatarInput = (value = "") => String(value ?? "").trim().replace(/\\s+/g, " ")');
-  expect(appRuntimeSource).toContain("normalizeDashboardChatGroupAvatarInput,");
-  expect(composerRuntimeSource).toContain('normalizeDashboardChatGroupNameInput = (value = "") => String(value ?? "").trim().replace(/\\s+/g, " ")');
+  expect(appRuntimeSource).toContain("groupNameInput.value = normalizeDashboardChatGroupNameInput(groupNameInput.value);");
   expect(appRuntimeSource).toContain("normalizeDashboardChatGroupNameInput,");
-  expect(composerRuntimeSource).toContain("syncDashboardChatGroupCreateForm = () => {}");
   expect(appRuntimeSource).toContain("syncDashboardChatGroupCreateForm,");
   expect(composerRuntimeSource).toContain('const title = normalizeDashboardChatGroupNameInput(formData.get("title")).slice(0, 80);');
-  expect(composerRuntimeSource).toContain('const avatarValue = normalizeDashboardChatGroupAvatarInput(formData.get("avatar")).slice(0, 800);');
-  expect(composerRuntimeSource).toContain("const previousSubmitState = submitButton");
-  expect(composerRuntimeSource).toContain('form.setAttribute("aria-busy", "true");');
-  expect(composerRuntimeSource).toContain('submitButton.setAttribute("aria-disabled", "true");');
-  expect(composerRuntimeSource).toContain('submitButton.title = "Creating group...";');
-  expect(composerRuntimeSource).toContain('form.removeAttribute("aria-busy");');
-  expect(composerRuntimeSource).toContain("submitButton.disabled = Boolean(previousSubmitState?.disabled);");
-  expect(composerRuntimeSource).toContain("submitButton.textContent = previousSubmitState?.textContent || \"Create group\";");
-  expect(composerRuntimeSource).toContain("syncDashboardChatGroupCreateForm(form);");
-  expect(composerRuntimeSource).toContain('const avatarInput = form.querySelector("[data-dashboard-chat-group-avatar-input]");');
-  expect(composerRuntimeSource).toContain("avatarInput.value = avatarValue;");
-  expect(composerRuntimeSource).toContain('const avatarLabelValue = avatarValue.replace(/\\s+/g, "").slice(0, 2).toUpperCase();');
-  expect(composerRuntimeSource).toContain('const titleInput = form.querySelector("[data-dashboard-chat-group-name-input]");');
-  expect(composerRuntimeSource).toContain("titleInput.value = title;");
   expect(composerRuntimeSource).toContain("if (title.length < dashboardChatGroupNameMinLength)");
-  expect(composerRuntimeSource).toContain("Add a group name with at least ${dashboardChatGroupNameMinLength} characters.");
+  expect(composerRuntimeSource).toContain('form.setAttribute("aria-busy", "true");');
+  expect(composerRuntimeSource).toContain('form.removeAttribute("aria-busy");');
+  expect(composerRuntimeSource).toContain("syncDashboardChatGroupCreateForm(form);");
 });
 
 test("chat inbox thread cards contain long names, timestamps, previews, and badges", () => {

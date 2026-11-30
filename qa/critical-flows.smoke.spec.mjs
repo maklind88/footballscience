@@ -1856,6 +1856,7 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   const chatActions = [];
   const createdThreads = [];
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
     const request = route.request();
@@ -1923,6 +1924,14 @@ test("Chat group creator creates a focused group from New message", async ({ pag
         status: "active",
       },
       {
+        id: "qa-chat-zoe",
+        firstName: "Zoe",
+        lastName: "Zimmer",
+        role: "coach",
+        status: "active",
+        team: currentUser.team || "North Carolina Courage",
+      },
+      {
         id: "qa-chat-ceri",
         firstName: "Ceri",
         lastName: "Bowley",
@@ -1938,6 +1947,14 @@ test("Chat group creator creates a focused group from New message", async ({ pag
         status: "active",
         team: currentUser.team || "North Carolina Courage",
       },
+      ...Array.from({ length: 18 }, (_, index) => ({
+        id: `qa-chat-staff-${index + 1}`,
+        firstName: "Jamie",
+        lastName: `Staff ${String(index + 1).padStart(2, "0")}`,
+        role: "coach",
+        status: "active",
+        team: currentUser.team || "North Carolina Courage",
+      })),
     ];
     window.platformAuthStore.writeUsers?.(teammates);
     window.platformAuthStore.setCurrentUser?.(currentUser.id || "dev-user-mak");
@@ -1953,34 +1970,86 @@ test("Chat group creator creates a focused group from New message", async ({ pag
 
   const overlay = page.getByRole("dialog", { name: "New group" });
   await expect(overlay).toBeVisible();
-  await expect(overlay.locator("[data-dashboard-chat-group-name-input]")).toBeFocused();
-  const closeButtonMetrics = await overlay.locator("[data-dashboard-chat-group-create-close]").evaluate((button) => {
-    const rect = button.getBoundingClientRect();
-    const styles = window.getComputedStyle(button);
-    const before = window.getComputedStyle(button, "::before");
-    const after = window.getComputedStyle(button, "::after");
-    return {
-      width: rect.width,
-      height: rect.height,
-      fontSize: styles.fontSize,
-      beforeWidth: before.width,
-      beforeTransform: before.transform,
-      afterTransform: after.transform,
-    };
-  });
-  expect(closeButtonMetrics.width).toBeGreaterThanOrEqual(32);
-  expect(closeButtonMetrics.width).toBeLessThanOrEqual(36);
-  expect(closeButtonMetrics.height).toBeGreaterThanOrEqual(32);
-  expect(closeButtonMetrics.height).toBeLessThanOrEqual(36);
-  expect(closeButtonMetrics.fontSize).toBe("0px");
-  expect(closeButtonMetrics.beforeWidth).not.toBe("auto");
-  expect(closeButtonMetrics.beforeTransform).not.toBe("none");
-  expect(closeButtonMetrics.afterTransform).not.toBe("none");
-  await overlay.locator("[data-dashboard-chat-group-name-input]").fill(groupTitle);
-  await overlay.locator("[data-dashboard-chat-group-user-search]").filter({ hasText: "Ceri Bowley" }).click();
-  await expect(overlay.locator("[data-dashboard-chat-group-selected-list]")).toContainText("Ceri Bowley");
-  await expect(overlay.locator("[data-dashboard-chat-group-create-submit]")).toBeEnabled();
-  await overlay.locator("[data-dashboard-chat-group-create-submit]").click();
+  const groupName = overlay.getByRole("textbox", { name: "Group name" });
+  const search = overlay.getByRole("searchbox", { name: "Add people" });
+  const rows = overlay.locator("[data-dashboard-chat-group-user-search]");
+  const ceri = rows.filter({ hasText: "Ceri Bowley" });
+  const zoe = rows.filter({ hasText: "Zoe Zimmer" });
+  const selectedMembers = overlay.locator("[data-dashboard-chat-group-selected-list]");
+  const createGroup = overlay.getByRole("button", { name: "Create group", exact: true });
+  const cancel = overlay.getByRole("button", { name: "Cancel", exact: true });
+  const newMessage = page.getByRole("button", { name: "New message", exact: true });
+  const ceriCheckbox = ceri.getByRole("checkbox", { name: "Ceri Bowley", exact: true });
+
+  await expect(groupName).toBeFocused();
+  await expect(createGroup).toBeDisabled();
+  await expect(rows).toHaveCount(21);
+  await expect(rows.last()).toContainText("Zoe Zimmer");
+  await groupName.fill("A");
+  await groupName.press("Enter");
+  await expect(search).toBeFocused();
+  await search.press("Enter");
+  await expect(overlay.getByRole("checkbox", { name: "Austin Da Luz" })).toBeFocused();
+  await ceriCheckbox.press("Space");
+  await expect(ceriCheckbox).toBeChecked();
+  await expect(createGroup).toBeDisabled();
+  await groupName.fill(groupTitle);
+  await expect(createGroup).toBeEnabled();
+  await createGroup.press("Tab");
+  await expect(overlay.getByRole("button", { name: "Close new group dialog" })).toBeFocused();
+
+  await search.fill("zimmer");
+  await expect(ceri).toBeHidden();
+  await expect(zoe).toBeVisible();
+  await expect(selectedMembers).toContainText("Ceri Bowley");
+  await zoe.click();
+  await expect(selectedMembers).toContainText("Zoe Zimmer");
+  await search.fill("no matching teammate");
+  await expect(overlay.getByText("No teammates match your search.", { exact: true })).toBeVisible();
+  await expect(overlay.getByText("2 selected", { exact: true })).toBeVisible();
+  await search.clear();
+
+  const roster = overlay.locator("[data-dashboard-chat-group-member-list]");
+  const dialogBounds = await overlay.boundingBox();
+  const selectedBounds = await selectedMembers.boundingBox();
+  const initialCreateBounds = await createGroup.boundingBox();
+  const cancelBounds = await cancel.boundingBox();
+  const chipBounds = await selectedMembers.getByRole("button", { name: "Remove Ceri Bowley" }).boundingBox();
+  expect(cancelBounds.height).toBeCloseTo(initialCreateBounds.height, 0);
+  expect(chipBounds.height).toBeLessThan(cancelBounds.height);
+  await expect.poll(() => roster.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0);
+  await zoe.scrollIntoViewIfNeeded();
+  await expect.poll(() => roster.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+  for (const control of [selectedMembers, createGroup, cancel]) {
+    const bounds = await control.boundingBox();
+    expect(bounds.y).toBeGreaterThanOrEqual(dialogBounds.y);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(dialogBounds.y + dialogBounds.height + 1);
+  }
+  expect((await selectedMembers.boundingBox()).y).toBeCloseTo(selectedBounds.y, 0);
+  expect((await createGroup.boundingBox()).y).toBeCloseTo(initialCreateBounds.y, 0);
+  expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(1165);
+  expect(dialogBounds.y).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds.y + dialogBounds.height).toBeLessThanOrEqual(764);
+
+  await selectedMembers.getByRole("button", { name: "Remove Ceri Bowley" }).click();
+  await expect(ceriCheckbox).not.toBeChecked();
+  await expect(selectedMembers).not.toContainText("Ceri Bowley");
+  await expect(search).toBeFocused();
+  await cancel.click();
+  await expect(overlay).toHaveCount(0);
+  await expect(newMessage).toBeFocused();
+  expect(chatActions.filter((payload) => payload.action === "createThread")).toHaveLength(0);
+
+  await newMessage.click();
+  await newGroup.click();
+  await expect(groupName).toHaveValue("");
+  await groupName.fill(groupTitle);
+  await expect(createGroup).toBeDisabled();
+  await ceri.click();
+  await search.fill("zimmer");
+  await zoe.click();
+  await createGroup.click();
 
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
@@ -1989,7 +2058,7 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toHaveCount(0);
   await expect(inbox.locator('[data-dashboard-chat-thread="matchday"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "New message", exact: true }).click();
+  await newMessage.click();
   const picker = page.getByRole("dialog", { name: "New message" });
   await expect(picker.locator("[data-dashboard-chat-direct-user-filter]")).toBeFocused();
   const rooms = picker.locator("[data-dashboard-chat-new-message-rooms]");
@@ -1998,7 +2067,10 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await rooms.locator('[data-dashboard-chat-thread="matchday"]').click();
   await expect(picker).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Message .*Matchday/i);
-  expect(chatActions.some((payload) => payload.action === "createThread" && payload.type === "group" && payload.title === groupTitle)).toBe(true);
+  const creations = chatActions.filter((payload) => payload.action === "createThread");
+  expect(creations).toHaveLength(1);
+  expect(creations[0]).toMatchObject({ type: "group", title: groupTitle, visibility: "members" });
+  expect([...creations[0].participantIds].sort()).toEqual([qaChatCurrentUserId, "qa-chat-ceri", "qa-chat-zoe"].sort());
 });
 
 test("Chat direct creator opens a private chat by tapping a teammate", async ({ page }) => {

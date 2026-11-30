@@ -1,3 +1,5 @@
+import { syncDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
+
 export function filterDashboardChatInbox(root, value = "") {
   const query = value.trim().toLowerCase();
   root?.querySelectorAll("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]").forEach((button) => {
@@ -121,7 +123,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       group: groupForm
         ? {
             title: readInputDraft(groupForm.querySelector("[data-dashboard-chat-group-name-input]")),
-            avatar: readInputDraft(groupForm.querySelector("[data-dashboard-chat-group-avatar-input]")),
             filter: readInputDraft(groupForm.querySelector("[data-dashboard-chat-group-user-filter]")),
             participantIds: Array.from(groupForm.querySelectorAll("input[name='participantIds']:checked"))
               .map((input) => String(input.value || "").trim())
@@ -158,47 +159,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     });
   }
 
-  function refreshDashboardChatGroupCreateForm(form = null) {
-    if (!form) {
-      return;
-    }
-    const titleInput = form.querySelector("[data-dashboard-chat-group-name-input]");
-    const selectedInputs = Array.from(form.querySelectorAll("input[name='participantIds']:checked"));
-    const selectedCount = selectedInputs.length;
-    const minLength = Number(titleInput?.getAttribute("minlength") || 2) || 2;
-    const hasTitle = String(titleInput?.value || "").trim().replace(/\s+/g, " ").length >= minLength;
-    const isReady = Boolean(hasTitle && selectedCount);
-    const submitButton = form.querySelector("[data-dashboard-chat-group-create-submit]");
-    const visibleCount = Array.from(form.querySelectorAll("[data-dashboard-chat-group-user-search]")).filter((row) => !row.hidden).length;
-    const statusElement = form.querySelector("[data-dashboard-chat-group-filter-status]");
-    const selectedList = form.querySelector("[data-dashboard-chat-group-selected-list]");
-    form.querySelectorAll("[data-dashboard-chat-group-user-search]").forEach((row) => {
-      const checkbox = row.querySelector("input[name='participantIds']");
-      row.classList.toggle("is-selected", Boolean(checkbox?.checked));
-    });
-    if (submitButton) {
-      submitButton.disabled = !isReady || form.dataset.busy === "true";
-      submitButton.setAttribute("aria-disabled", submitButton.disabled ? "true" : "false");
-      submitButton.title = isReady
-        ? "Create group"
-        : `${hasTitle ? "Choose at least one teammate" : `Add a group name with at least ${minLength} characters`}${!hasTitle && !selectedCount ? " and choose at least one teammate" : ""}`;
-      if (form.dataset.busy !== "true") {
-        submitButton.textContent = selectedCount ? `Create group (${selectedCount})` : "Create group";
-      }
-    }
-    if (statusElement) {
-      statusElement.textContent = `${visibleCount} teammate${visibleCount === 1 ? "" : "s"} visible - ${selectedCount} selected`;
-    }
-    if (selectedList) {
-      const selectedNames = selectedInputs
-        .map((input) => String(input.dataset.dashboardChatGroupParticipantName || input.value || "").trim())
-        .filter(Boolean)
-        .slice(0, 6);
-      selectedList.hidden = !selectedNames.length;
-      selectedList.textContent = selectedNames.join(", ");
-    }
-  }
-
   function refreshDashboardChatDirectCreateForm(form = null) {
     if (!form) {
       return;
@@ -228,14 +188,13 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const groupForm = root?.querySelector("[data-dashboard-chat-group-create-form]");
     if (groupForm && drafts.group) {
       restoreInputDraft(groupForm.querySelector("[data-dashboard-chat-group-name-input]"), drafts.group.title);
-      restoreInputDraft(groupForm.querySelector("[data-dashboard-chat-group-avatar-input]"), drafts.group.avatar);
       restoreInputDraft(groupForm.querySelector("[data-dashboard-chat-group-user-filter]"), drafts.group.filter);
       const selectedIds = new Set(drafts.group.participantIds || []);
       groupForm.querySelectorAll("input[name='participantIds']").forEach((input) => {
         input.checked = selectedIds.has(String(input.value || "").trim());
       });
       applyDashboardChatUserFilter(groupForm, "[data-dashboard-chat-group-user-search]", drafts.group.filter?.value || "");
-      refreshDashboardChatGroupCreateForm(groupForm);
+      syncDashboardChatGroupCreateForm(groupForm);
     }
 
     const directForm = root?.querySelector("[data-dashboard-chat-direct-create-form]");

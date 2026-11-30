@@ -1,3 +1,4 @@
+import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 
@@ -1395,7 +1396,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const normalizedApiStatus = getStableDashboardChatApiDisplayStatus(normalizeDashboardChatApiStatus(apiStatus));
     const apiStatusBannerMarkup = renderDashboardChatApiStatusBanner(normalizedApiStatus, activeThreadId, escapeHtml);
     const directCreateUsers = users.filter((user) => user?.id && user.id !== currentUser?.id);
-    const groupCreateUsers = directCreateUsers.slice(0, 18);
     const normalizedChatCreatorMode = chatCreatorMode === "dm" ? "dm" : "group";
     const normalizedThreadFilter = getNormalizedThreadFilter(threadFilter);
     const inboxThreads = threads.filter(shouldShowThreadInInbox);
@@ -1468,91 +1468,19 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             ` : '<div class="dashboard-chat-group-create-empty"><strong>No teammates yet</strong></div>'}
           </form>
         `;
-    const renderGroupCreateForm = () => groupCreateUsers.length
-      ? `
-          <form class="dashboard-chat-group-create-form" data-dashboard-chat-group-create-form>
-            <p class="dashboard-chat-group-create-error" data-dashboard-chat-group-create-error hidden></p>
-            <div class="dashboard-chat-group-create-flow" aria-hidden="true">
-              <span>Name</span>
-              <span>Members</span>
-              <span>Create</span>
-            </div>
-            <label class="dashboard-chat-group-name">
-              <span>Group name</span>
-              <input name="title" type="text" minlength="${escapeHtml(groupNameMinLength)}" maxlength="80" placeholder="Group name" required autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Group name" data-dashboard-chat-group-name-input>
-            </label>
-            <label class="dashboard-chat-group-avatar-field">
-              <span>Group icon</span>
-              <small id="dashboardChatGroupAvatarHelp">Optional · image URL or two initials</small>
-              <input name="avatar" type="text" maxlength="800" placeholder="MP" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Group image URL or initials" aria-describedby="dashboardChatGroupAvatarHelp" data-dashboard-chat-group-avatar-input>
-            </label>
-            <div class="dashboard-chat-group-title-presets" aria-label="Suggested group names">
-              <button type="button" data-dashboard-chat-group-title-preset="Match prep">Match prep</button>
-              <button type="button" data-dashboard-chat-group-title-preset="Training staff">Training staff</button>
-              <button type="button" data-dashboard-chat-group-title-preset="Medical update">Medical update</button>
-            </div>
-            <label class="dashboard-chat-group-search">
-              <span>Add people</span>
-              <input type="search" placeholder="Search name, role or email" autocomplete="off" data-dashboard-chat-group-user-filter>
-            </label>
-            <div class="dashboard-chat-group-create-status" data-dashboard-chat-group-filter-status aria-live="polite" aria-atomic="true">
-              ${escapeHtml(`${groupCreateUsers.length} teammates available · 0 selected`)}
-            </div>
-            <div class="dashboard-chat-group-selected-people" data-dashboard-chat-group-selected-list hidden aria-live="polite" aria-atomic="true"></div>
-            <div class="dashboard-chat-group-create-users" role="group" aria-label="Choose group members">
-              ${groupCreateUsers
-                .map((user) => {
-                  const userName = formatUserName(user);
-                  const userInitial = String(userName || "?").trim().slice(0, 1).toUpperCase() || "?";
-                  const userMeta = user.role || user.teamRole || user.email || "Team member";
-                  const userDomId = String(user.id || userName || userInitial).trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "member";
-                  const userMetaId = `dashboardChatGroupUserMeta-${userDomId}`;
-                  const userSearch = `${userName} ${userMeta} ${user.email || ""} ${user.username || ""}`.toLowerCase();
-                  return `
-                    <label class="dashboard-chat-group-user" data-dashboard-chat-group-user-search="${escapeHtml(userSearch)}">
-                      <input
-                        type="checkbox"
-                        name="participantIds"
-                        value="${escapeHtml(user.id)}"
-                        aria-label="${escapeHtml(`Add ${userName} (${userMeta}) to group`)}"
-                        aria-describedby="${escapeHtml(userMetaId)}"
-                        data-dashboard-chat-group-participant-email="${escapeHtml(user.email || "")}"
-                        data-dashboard-chat-group-participant-username="${escapeHtml(user.username || "")}"
-                        data-dashboard-chat-group-participant-name="${escapeHtml(userName)}"
-                      >
-                      <span class="dashboard-chat-group-user-avatar">${escapeHtml(userInitial)}</span>
-                      <span>
-                        <strong>${escapeHtml(userName)}</strong>
-                        <small id="${escapeHtml(userMetaId)}">${escapeHtml(userMeta)}</small>
-                      </span>
-                      <span class="dashboard-chat-group-user-action" aria-hidden="true">Add</span>
-                    </label>
-                  `;
-                })
-                .join("")}
-            </div>
-            <button type="submit" data-dashboard-chat-group-create-submit disabled aria-disabled="true" aria-label="Create selected group" title="Add a group name with at least 2 characters and choose at least one teammate">Create group</button>
-          </form>
-        `
-      : `
-          <div class="dashboard-chat-group-create-empty">
-            <strong>No teammates yet</strong>
-            <small>Add users before creating a group chat.</small>
-          </div>
-        `;
     const groupCreateOverlayMarkup = groupCreatorOpen
       ? `
           <div class="dashboard-chat-group-create-overlay" data-dashboard-chat-group-create-backdrop>
-            <section id="dashboardChatGroupCreateDialog" class="dashboard-chat-group-create-card" role="dialog" aria-modal="true" aria-keyshortcuts="Escape" aria-labelledby="dashboardChatGroupCreateTitle" aria-describedby="dashboardChatGroupCreateDescription">
+            <section id="dashboardChatGroupCreateDialog" class="dashboard-chat-group-create-card${normalizedChatCreatorMode === "group" ? " is-group-creation" : ""}" role="dialog" aria-modal="true" aria-keyshortcuts="Escape" aria-labelledby="dashboardChatGroupCreateTitle"${normalizedChatCreatorMode === "dm" ? ' aria-describedby="dashboardChatGroupCreateDescription"' : ' tabindex="-1"'}>
               <header>
                 <span>
                   <strong id="dashboardChatGroupCreateTitle">${normalizedChatCreatorMode === "dm" ? "New message" : "New group"}</strong>
-                  <small id="dashboardChatGroupCreateDescription">${normalizedChatCreatorMode === "dm" ? (emptyRooms.length ? "Choose a teammate or room." : "Choose a teammate.") : "Name the group, add people, then create the chat."}</small>
+                  ${normalizedChatCreatorMode === "dm" ? `<small id="dashboardChatGroupCreateDescription">${emptyRooms.length ? "Choose a teammate or room." : "Choose a teammate."}</small>` : ""}
                 </span>
-                ${normalizedChatCreatorMode === "dm" && groupCreateUsers.length ? '<button type="button" class="dashboard-chat-create-group-link" data-dashboard-chat-open-group-creator>New group</button>' : ""}
+                ${normalizedChatCreatorMode === "dm" && directCreateUsers.length ? '<button type="button" class="dashboard-chat-create-group-link" data-dashboard-chat-open-group-creator>New group</button>' : ""}
                 <button type="button" class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" title="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" data-dashboard-chat-group-create-close>×</button>
               </header>
-              ${normalizedChatCreatorMode === "dm" ? renderDirectCreateForm() : renderGroupCreateForm()}
+              ${normalizedChatCreatorMode === "dm" ? renderDirectCreateForm() : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar })}
             </section>
           </div>
         `

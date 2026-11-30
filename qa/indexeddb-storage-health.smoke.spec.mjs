@@ -88,7 +88,7 @@ test("unsupported, denied and timed-out enumeration stays unknown and never open
   expect(JSON.stringify(results)).not.toContain("private details");
 });
 
-test("large snapshots cannot hide the total rows in uninspected operation stores", async ({ page }) => {
+test("oversized binary snapshots cannot hide Sessions review rows or pending operations", async ({ page }) => {
   await page.goto("/medical-merge.js");
   const result = await page.evaluate(async () => {
     const { collectIndexedDbStorageHealth } = await import("/src/core/indexeddb-storage-health.mjs");
@@ -98,7 +98,9 @@ test("large snapshots cannot hide the total rows in uninspected operation stores
     };
     const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
     const tx = db.transaction(["snapshots", "latest", "offline-operations-v1"], "readwrite");
-    for (let id = 0; id < 2; id++) tx.objectStore("snapshots").put({ id, storage: { secret: "private snapshot".repeat(100) } });
+    for (let id = 0; id < 2; id++) {
+      tx.objectStore("snapshots").put({ id, storage: { secret: "private snapshot", media: new Uint8Array(4096).fill(7) } });
+    }
     tx.objectStore("latest").put({ id: "session-save:private-id", status: "review", scope: "private-owner" });
     tx.objectStore("offline-operations-v1").put({ id: "private-operation", status: "pending" });
     await new Promise(resolve => { tx.oncomplete = resolve; });
@@ -108,21 +110,89 @@ test("large snapshots cannot hide the total rows in uninspected operation stores
     const before = JSON.stringify(await dump());
     const modes = [], original = IDBDatabase.prototype.transaction;
     IDBDatabase.prototype.transaction = function(names, mode, ...args) { modes.push(mode); return original.call(this, names, mode, ...args); };
-    const report = await collectIndexedDbStorageHealth({ indexedDB, maxBytes: 128 });
+    const report = await collectIndexedDbStorageHealth({ indexedDB, maxBytes: 3000 });
     IDBDatabase.prototype.transaction = original;
     const unchanged = before === JSON.stringify(await dump()); db.close();
     return { report, modes, unchanged };
   });
   expect(result.unchanged).toBe(true);
   expect(result.modes).toEqual(["readonly"]);
-  expect(result.report.databases[0]).toMatchObject({ status: "partial", stoppedBecause: "bytes", records: 1, totalRecords: 4,
+  expect(result.report.databases[0]).toMatchObject({
+    status: "partial", stoppedBecause: "bytes", records: 3, totalRecords: 4, binaryBytes: 4096,
     stores: [
-      { label: "Safety snapshots and recovery", totalRecords: 2, scannedRecords: 1 },
-      { label: "Safety latest copies and Sessions edits", totalRecords: 1, scannedRecords: 0 },
-      { label: "Shared operations", totalRecords: 1, scannedRecords: 0 },
-    ] });
-  expect(result.report.databases[0].groups.map(row => row.label)).not.toContain("Sessions review edits");
+      { label: "Safety snapshots and recovery", totalRecords: 2, scannedRecords: 1, status: "partial", stoppedBecause: "bytes", binaryBytes: 4096 },
+      { label: "Safety latest copies and Sessions edits", totalRecords: 1, scannedRecords: 1, status: "complete" },
+      { label: "Shared operations", totalRecords: 1, scannedRecords: 1, status: "complete" },
+    ],
+  });
+  expect(result.report.databases[0].groups.map(row => row.label)).toEqual(expect.arrayContaining([
+    "Sessions review edits", "Shared pending operations",
+  ]));
   expect(JSON.stringify(result.report)).not.toContain("private");
+});
+
+test("work is inspected before the latest cache and unread pins cannot verify history", async ({ page }) => {
+  await page.goto("/medical-merge.js");
+  const result = await page.evaluate(async () => {
+    const { collectIndexedDbStorageHealth } = await import("/src/core/indexeddb-storage-health.mjs");
+    const open = indexedDB.open("football-science-data-safety-v1");
+    const stores = ["snapshots", "latest", "offline-operations-v1", "private-unknown-store"];
+    open.onupgradeneeded = () => {
+      for (const name of stores) open.result.createObjectStore(name, { keyPath: "id" });
+    };
+    const db = await new Promise((resolve, reject) => { open.onsuccess = () => resolve(open.result); open.onerror = reject; });
+    const write = db.transaction(stores, "readwrite");
+    const row = { id: "private-snapshot", schema: "v1", app: "Football Science", createdAt: "2026-10-27T00:00:00Z",
+      reason: "autosave", storage: { example: "private-history" }, recoveryCopies: {}, recoveryState: {}, recoverySeparations: [],
+      saveContext: { scope: "private-scope", entries: { example: { principalScope: "private-scope", pendingCentralSync: false,
+        pendingBaseRevision: 1, serverRevision: 2, writes: 1, hash: "valid", updatedAt: "2026-10-27T00:00:00Z", deletedAt: "" } } } };
+    write.objectStore("snapshots").put(row);
+    write.objectStore("latest").put({ id: "latest", sourceSnapshotId: row.id, cache: "private-cache".repeat(1000) });
+    write.objectStore("latest").put({ id: "session-save:private-edit", status: "review", value: "private-work" });
+    write.objectStore("offline-operations-v1").put({ id: "private-operation", status: "pending" });
+    write.objectStore("private-unknown-store").put({ id: "private-future", text: "private-unknown" });
+    await new Promise((resolve, reject) => { write.oncomplete = resolve; write.onerror = reject; });
+    const dump = () => Promise.all(stores.map(name => new Promise((resolve, reject) => {
+      const request = db.transaction(name).objectStore(name).getAll();
+      request.onsuccess = () => resolve(request.result); request.onerror = reject;
+    })));
+    const before = JSON.stringify(await dump());
+    const readKeys = [];
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function(key) {
+      if (this.name === "latest") readKeys.push(key === "latest" ? "cache" : "work");
+      return get.call(this, key);
+    };
+    let limited, complete, limitedReads, completeReads;
+    try {
+      const snapshotPolicy = { schema: "v1", hashString: () => "valid" };
+      limited = await collectIndexedDbStorageHealth({ indexedDB, maxRecords: 3, snapshotPolicy });
+      limitedReads = readKeys.splice(0);
+      complete = await collectIndexedDbStorageHealth({ indexedDB, snapshotPolicy });
+      completeReads = readKeys.slice();
+    } finally { IDBObjectStore.prototype.get = get; }
+    const unchanged = before === JSON.stringify(await dump());
+    db.close();
+    return { limited, complete, limitedReads, completeReads, unchanged };
+  });
+  expect(result.unchanged).toBe(true);
+  expect(result.limitedReads).toEqual(["work"]);
+  expect(result.completeReads).toEqual(["work", "cache"]);
+  expect(result.limited.databases[0]).toMatchObject({
+    status: "partial", stoppedBecause: "records", unknownStores: 1, totalRecords: null, records: 3,
+    stores: [
+      { scannedRecords: 1, status: "complete" },
+      { scannedRecords: 1, totalRecords: 2, status: "partial", stoppedBecause: "records" },
+      { scannedRecords: 1, status: "complete" },
+    ],
+  });
+  expect(result.limited.databases[0].groups.map(row => row.label)).toEqual(expect.arrayContaining([
+    "Sessions review edits", "Shared pending operations",
+  ]));
+  expect(result.limited.databases[0].protection.map(row => row.label)).toEqual(["Unverified or unsupported history retained"]);
+  expect(result.complete.databases[0]).toMatchObject({ status: "partial", stoppedBecause: "unknown-stores", unknownStores: 1, totalRecords: null });
+  expect(result.complete.databases[0].protection.map(row => row.label)).toEqual(["Referenced by latest copies"]);
+  for (const inventory of [result.limited, result.complete]) expect(JSON.stringify(inventory)).not.toContain("private");
 });
 
 test("an incomplete IndexedDB scan is incomplete at the top of the health dialog too", async ({ page }) => {
@@ -141,7 +211,7 @@ test("an incomplete IndexedDB scan is incomplete at the top of the health dialog
   await expect(dialog.getByRole("status")).toHaveText("Storage check incomplete. Some information could not be read.");
   await expect(dialog).toContainText("3000 rows inspected of 3002 stored rows");
   await expect(dialog).toContainText("Inspection stopped at row limit");
-  await expect(dialog).toContainText("Library pending and review edits: 3002 stored rows; 3000 inspected.");
+  await expect(dialog).toContainText("Library pending and review edits: 3002 stored rows; 3000 inspected. Incomplete: row limit.");
   await expect(dialog).not.toContainText("private");
 });
 

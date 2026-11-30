@@ -34,6 +34,69 @@ function classify(store, row, spec) {
   return { baselines: "Library read cache", recovery: "Library recovery originals", access: "Library access metadata" }[store];
 }
 
+function addGroup(map, label, { approximateJsonUtf16Bytes, binaryBytes }) {
+  const group = map.get(label) || { label, records: 0, approximateJsonUtf16Bytes: 0 };
+  group.records++;
+  group.approximateJsonUtf16Bytes += approximateJsonUtf16Bytes;
+  if (binaryBytes) group.binaryBytes = (group.binaryBytes || 0) + binaryBytes;
+  map.set(label, group);
+}
+
+function inspectStore(store, summary, { maxRecords, maxBytes, isActive, record, onDone, onError }) {
+  const workFirst = store.name === "latest";
+  let deferredCache = false;
+  const withinBudget = () => {
+    if (summary.scannedRecords >= maxRecords) summary.stoppedBecause = "records";
+    else if (summary.approximateJsonUtf16Bytes + summary.binaryBytes >= maxBytes) summary.stoppedBecause = "bytes";
+    if (!summary.stoppedBecause) return true;
+    onDone();
+    return false;
+  };
+  const complete = () => {
+    summary.status = "complete";
+    onDone();
+  };
+  const readValue = (key, consume) => {
+    const request = store.get(key);
+    request.onerror = onError;
+    request.onsuccess = () => {
+      if (!isActive()) return;
+      try { consume(request.result); }
+      catch { onError(); }
+    };
+  };
+  const request = workFirst ? store.openKeyCursor() : store.openCursor();
+  request.onerror = onError;
+  request.onsuccess = () => {
+    if (!isActive()) return;
+    try {
+      const cursor = request.result;
+      if (!cursor) {
+        if (!deferredCache) complete();
+        else if (withinBudget()) readValue("latest", value => {
+          record(value, { isLatestCache: true });
+          complete();
+        });
+        return;
+      }
+      // The latest cache shares its store with Sessions writes. Do not load
+      // its payload while there are still work rows to inspect.
+      if (workFirst && cursor.key === "latest") {
+        deferredCache = true;
+        cursor.continue();
+        return;
+      }
+      if (!withinBudget()) return;
+      const recordAndContinue = value => {
+        record(value);
+        cursor.continue();
+      };
+      if (workFirst) readValue(cursor.primaryKey, recordAndContinue);
+      else recordAndContinue(cursor.value);
+    } catch { onError(); }
+  };
+}
+
 // Counts and approximate serialized sizes only. Never use the write-capable
 // connection helper here: an inspection must never commit a schema upgrade.
 // If a database vanishes after enumeration, abort its open. WebKit can retain
@@ -47,6 +110,9 @@ function inspectDatabase(factory, spec, { timeoutMs, maxRecords, maxBytes, snaps
       ended = true; clearTimeout(timer);
       report.status = status; report.stoppedBecause = stoppedBecause; report.groups = [...groups.values()];
       report.protection = [...protection.values()];
+      for (const store of report.stores) {
+        if (store.status !== "complete" && !store.stoppedBecause) store.stoppedBecause = stoppedBecause || "unavailable";
+      }
       if (!report.unknownStores && report.stores.length && report.stores.every(store => Number.isInteger(store.totalRecords)))
         report.totalRecords = report.stores.reduce((total, store) => total + store.totalRecords, 0);
       if (status !== "complete") { try { transaction?.abort(); } catch {} }
@@ -66,52 +132,70 @@ function inspectDatabase(factory, spec, { timeoutMs, maxRecords, maxBytes, snaps
         if (!stores.length) { finish("unavailable"); return; }
         try {
           transaction = database.transaction(stores, "readonly");
-          transaction.oncomplete = () => finish(report.unknownStores ? 'partial' : 'complete', report.unknownStores ? 'unknown-stores' : null);
+          transaction.oncomplete = () => {
+            const incomplete = report.stores.find(store => store.status !== "complete");
+            if (incomplete) finish("partial", incomplete.stoppedBecause);
+            else if (report.unknownStores) finish("partial", "unknown-stores");
+            else finish("complete");
+          };
           transaction.onerror = transaction.onabort = () => finish("partial");
-          // Count every known store before materializing any values. A large
-          // snapshot can exhaust the byte budget; unread edits must stay visible
-          // as unclassified rows, never become an implied zero pending count.
-          report.stores = stores.map(name => ({ label: spec.labels?.[name] || storeLabels[name], totalRecords: null, scannedRecords: 0 }));
-          for (const [index, store] of stores.entries()) {
+
+          // Reserve separate shares so the scan can describe retained work
+          // even when unrelated history or cache uses up its own allowance.
+          const storeMaxRecords = Math.floor(maxRecords / stores.length);
+          const storeMaxBytes = Math.floor(maxBytes / stores.length);
+          const summaries = new Map();
+          for (const store of stores) {
+            const summary = {
+              label: spec.labels?.[store] || storeLabels[store],
+              totalRecords: null, scannedRecords: 0, approximateJsonUtf16Bytes: 0, binaryBytes: 0,
+              status: "partial", stoppedBecause: null,
+            };
+            report.stores.push(summary);
+            summaries.set(store, summary);
             const count = transaction.objectStore(store).count();
-            count.onsuccess = () => { if (!ended) report.stores[index].totalRecords = count.result; };
+            count.onsuccess = () => { if (!ended) summary.totalRecords = count.result; };
             count.onerror = () => finish("partial");
           }
-          if (stores.includes('snapshots') && stores.includes('latest')) {
-            const latest = transaction.objectStore('latest').get('latest');
-            latest.onsuccess = () => {
-              if (ended) return;
-              if (typeof latest.result?.sourceSnapshotId === 'string') pinned.add(latest.result.sourceSnapshotId);
-              for (const ref of Array.isArray(latest.result?.recentSnapshotRefs) ? latest.result.recentSnapshotRefs : [])
-                if (typeof ref?.id === 'string') pinned.add(ref.id);
-            };
-            latest.onerror = () => finish('partial');
-          }
-          for (const [index, store] of stores.entries()) {
-            const cursorRequest = transaction.objectStore(store).openCursor();
-            cursorRequest.onerror = () => finish("partial");
-            cursorRequest.onsuccess = () => {
-              if (ended) return;
-              const cursor = cursorRequest.result;
-              if (!cursor) return;
-              if (report.records >= maxRecords) { finish("partial", "records"); return; }
-              if (report.approximateJsonUtf16Bytes + report.binaryBytes >= maxBytes) { finish("partial", "bytes"); return; }
-              try {
-                const { approximateJsonUtf16Bytes: bytes, binaryBytes } = measureStoredRow(cursor.value);
-                const label = classify(store, cursor.value, spec);
-                const add = (map, label) => {
-                  const group = map.get(label) || { label, records: 0, approximateJsonUtf16Bytes: 0 };
-                  group.records++; group.approximateJsonUtf16Bytes += bytes;
-                  if (binaryBytes) group.binaryBytes = (group.binaryBytes || 0) + binaryBytes;
-                  map.set(label, group);
-                };
-                add(groups, label);
-                if (store === 'snapshots') add(protection, snapshotProtectionReason(cursor.value, {
-                  policy: stores.includes('latest') ? snapshotPolicy : undefined, pinned }));
-                report.records++; report.stores[index].scannedRecords++; report.approximateJsonUtf16Bytes += bytes; report.binaryBytes += binaryBytes;
-                cursor.continue();
-              } catch { finish("partial"); }
-            };
+
+          let pinnedKnown = false;
+          const inspect = (name, onDone = () => {}) => {
+            const summary = summaries.get(name);
+            inspectStore(transaction.objectStore(name), summary, {
+              maxRecords: storeMaxRecords, maxBytes: storeMaxBytes, isActive: () => !ended, onDone,
+              onError: () => finish("partial"),
+              record: (value, { isLatestCache = false } = {}) => {
+                const size = measureStoredRow(value);
+                addGroup(groups, classify(name, value, spec), size);
+                if (isLatestCache) {
+                  if (typeof value?.sourceSnapshotId === "string") pinned.add(value.sourceSnapshotId);
+                  for (const ref of Array.isArray(value?.recentSnapshotRefs) ? value.recentSnapshotRefs : []) {
+                    if (typeof ref?.id === "string") pinned.add(ref.id);
+                  }
+                }
+                if (name === "snapshots") addGroup(protection, snapshotProtectionReason(value, {
+                  policy: pinnedKnown ? snapshotPolicy : undefined, pinned,
+                }), size);
+                report.records++;
+                summary.scannedRecords++;
+                report.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
+                summary.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
+                report.binaryBytes += size.binaryBytes;
+                summary.binaryBytes += size.binaryBytes;
+              },
+            });
+          };
+          const hasLatest = summaries.has("latest"), hasSnapshots = summaries.has("snapshots");
+          for (const store of stores) {
+            // Keep the latest pointer and snapshots in the same read-only
+            // transaction. If the latest row was unread, stay conservative
+            // about whether any inspected snapshot is ordinary history.
+            if (store === "snapshots" && hasLatest) continue;
+            if (store === "latest" && hasSnapshots) inspect(store, () => {
+              pinnedKnown = summaries.get("latest").status === "complete";
+              inspect("snapshots");
+            });
+            else inspect(store);
           }
         } catch { finish("unavailable"); }
       };

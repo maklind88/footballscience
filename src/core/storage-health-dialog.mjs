@@ -60,13 +60,18 @@ export async function openStorageHealth(options) {
     : rotation === 'failed' ? 'The last history rotation on this page failed. Retained copies must be preserved.'
     : rotation === 'complete' ? 'The last history rotation on this page completed. Protected history can still grow.'
     : 'History rotation result is unavailable on this page. This inspection does not run rotation.');
+  const inspectionLimits = { bytes: "size limit", records: "row limit", timeout: "time limit", "unknown-stores": "unsupported storage collections" };
   for (const database of report.indexedDb.databases) {
     add(`${database.label}: ${database.status === "absent" ? "Not present" : database.status === "unavailable" ? "Unavailable" : `${database.records} rows inspected of ${database.totalRecords ?? "an unknown number of"} stored rows, approximately ${size(database.approximateJsonUtf16Bytes)} inspected${database.status === "partial" ? " (incomplete scan)" : ""}`}.`);
     if (database.status === "partial") {
-      const reason = { bytes: "size limit", records: "row limit", timeout: "time limit", 'unknown-stores': 'unsupported storage collections' }[database.stoppedBecause] || "unavailable storage";
-      add(`Inspection stopped at ${reason}. Sizes and categories below describe inspected rows only.`);
+      const reason = inspectionLimits[database.stoppedBecause] || "unavailable storage";
+      add(`Inspection stopped at ${reason} in part of this database. Sizes and categories below describe inspected rows only.`);
       if (database.unknownStores) add(`${database.unknownStores} unsupported collections were not inspected. Their contents and sizes are unknown.`);
-      for (const store of database.stores) add(`${store.label}: ${store.totalRecords ?? "Unknown"} stored rows; ${store.scannedRecords} inspected.`);
+      for (const store of database.stores) {
+        const status = store.status === "complete" ? "All rows in this store inspected."
+          : `Incomplete: ${inspectionLimits[store.stoppedBecause] || "unavailable storage"}.`;
+        add(`${store.label}: ${store.totalRecords ?? "Unknown"} stored rows; ${store.scannedRecords} inspected. ${status}`);
+      }
     }
     for (const group of database.groups) add(`${group.label}: ${group.records} rows, approximately ${size(group.approximateJsonUtf16Bytes)}.`);
     if (database.binaryBytes) add(`Binary payloads in inspected rows: ${size(database.binaryBytes)}. Excludes database/index overhead.`);

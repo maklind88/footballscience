@@ -71,5 +71,10 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     return (otherError ? status.lastError : "") || (!manifest.lastErrorIssueId ? manifest.lastError : "") || "";
   }
 
-  return { report, capture, resolve, error };
+  function hasCurrent() {
+    const owner = scope();
+    return current(readManifest()).some(issue => issue.scope === owner);
+  }
+
+  return { report, capture, resolve, error, hasCurrent };
 }

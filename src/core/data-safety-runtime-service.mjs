@@ -1,5 +1,5 @@
 import { createLocalSaveIssues } from "./local-save-issues.mjs";
-import { storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
+import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
 import { pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
 import { openStorageHealth } from "./storage-health-dialog.mjs";
 import { confirmPlatformAction } from "./platform-confirm-dialog.mjs";
@@ -35,10 +35,12 @@ export function createDataSafetyRuntimeService(deps = {}) {
     queueCentralStateWrite = () => {},
   } = deps;
 
+  const snapshotStatusKey = `${storageKey}:snapshot-status`;
   const protectedStorageKeySet = new Set(protectedStorageKeys);
   const journaledStorageKeySet = new Set(journaledStorageKeys);
   const status = {
     lastError: "",
+    lastSnapshotAt: "",
     lastSnapshotError: "",
     lastSnapshotRotation: null,
   };
@@ -54,6 +56,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
   let nativeClear = null;
   let nativeKey = null;
   let snapshotTimer = null;
+  let snapshotStatus = null;
   let statusTimer = null;
   const { open: openDatabase } = createLocalDatabaseConnection({ getIndexedDB: () => win.indexedDB, databaseName,
     stores: [snapshotStoreName, latestStoreName].map((name) => ({ name, keyPath: "id" })) });
@@ -112,7 +115,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   function isInternalStorageKey(key) {
     const normalizedKey = String(key || "");
-    return normalizedKey === storageKey || normalizedKey.startsWith("football-data-safety-");
+    return normalizedKey === storageKey || normalizedKey === snapshotStatusKey || normalizedKey.startsWith("football-data-safety-");
   }
 
   function isProtectedStorageKey(key) {
@@ -508,12 +511,32 @@ export function createDataSafetyRuntimeService(deps = {}) {
     } catch (error) { status.lastSnapshotRotation = 'failed'; throw error; }
   }
 
+  // History diagnostics do not belong to the manifest that owns pending saves.
+  function readSnapshotStatus() {
+    const scope = getCentralStateBridge()?.getReadScope?.() || "";
+    if (snapshotStatus?.scope === scope) return snapshotStatus;
+    try {
+      const saved = JSON.parse(rawGetItem(snapshotStatusKey) || "null");
+      if (saved && saved.scope !== scope) return {};
+      if (typeof saved?.lastSnapshotAt === "string" && typeof saved?.lastSnapshotError === "string") return saved;
+    } catch { /* Unavailable diagnostics do not change save state. */ }
+    return null;
+  }
+
+  function recordSnapshotStatus(scope, lastSnapshotAt, lastSnapshotError) {
+    snapshotStatus = { scope, lastSnapshotAt, lastSnapshotError };
+    Object.assign(status, { lastSnapshotAt, lastSnapshotError });
+    try { rawSetItem(snapshotStatusKey, JSON.stringify(snapshotStatus)); }
+    catch { /* Keep the status in this tab when storage is full. */ }
+  }
+
   async function saveSnapshot(reason = "autosave") {
+    return persistSnapshot(createBackupEnvelope(reason));
+  }
+
+  async function persistSnapshot(envelope, { restoreCheckpoint = false } = {}) {
     const epoch = historyAccountEpoch;
-    const snapshot = {
-      ...createBackupEnvelope(reason),
-      id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    };
+    const snapshot = { ...envelope, id: `${Date.now()}-${Math.random().toString(16).slice(2)}` };
     const current = () => epoch === historyAccountEpoch &&
       snapshot.saveContext.scope === (getCentralStateBridge()?.getReadScope?.() || "");
     try {
@@ -522,32 +545,26 @@ export function createDataSafetyRuntimeService(deps = {}) {
       const legacySave = async () => {
         if (!current()) throw new Error("History account changed.");
         const database = await openDatabase();
-        const stored = await storeDistinctSnapshot(database, snapshotStoreName, latestStoreName, snapshot);
+        const stored = await storeDistinctSnapshot(database, snapshotStoreName, latestStoreName, snapshot, { restoreCheckpoint });
         if (stored.written) await pruneSnapshots(database);
         return stored;
       };
-      const retained = () => findRetainedCompactSnapshot({ indexedDB: win.indexedDB, snapshot, current,
-        allowedKeys: new Set(Object.keys(snapshot.storage).filter(isProtectedStorageKey)) });
+      const retained = () => restoreCheckpoint ? null
+        : findRetainedCompactSnapshot({ indexedDB: win.indexedDB, snapshot, current,
+          allowedKeys: new Set(Object.keys(snapshot.storage).filter(isProtectedStorageKey)) });
       const stored = await withSnapshotHistoryLock(async () => (await retained()) || legacySave(),
         { locks: navigatorRef?.locks });
       if (!stored || (stored.status && stored.status !== "stored")) throw new Error("Snapshot archive did not confirm storage.");
       if (!current()) return false; // Never stamp a different account's manifest.
       // A cache copy is not acknowledgement of a failed user save. An in-memory
       // draft may be absent from it, including one created while this write awaited.
-      status.lastSnapshotError = "";
-      mutateManifest((manifest) => {
-        manifest.lastSnapshotAt = stored.createdAt;
-        manifest.lastSnapshotError = "";
-      });
+      recordSnapshotStatus(snapshot.saveContext.scope, stored.createdAt, "");
       queueStatusRefresh();
       return true;
     } catch (error) {
       if (!current()) return false;
       const message = error?.message || "Backup snapshot could not be saved.";
-      status.lastSnapshotError = message;
-      mutateManifest((manifest) => {
-        manifest.lastSnapshotError = message;
-      });
+      recordSnapshotStatus(snapshot.saveContext.scope, (readSnapshotStatus() || readManifest()).lastSnapshotAt || "", message);
       queueStatusRefresh();
       return false;
     }
@@ -582,7 +599,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readDenied);
     const centralError = centralStatus.lastError || centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
-    const snapshotWarning = status.lastSnapshotError || manifest.lastSnapshotError;
+    const historyStatus = readSnapshotStatus() ?? manifest;
+    const snapshotWarning = historyStatus.lastSnapshotError;
     const libraryPending = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
     const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
@@ -604,7 +622,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const centralTime = formatDataSafetyTime(centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt);
     const centralSavedTime = formatDataSafetyTime(centralStatus.lastSavedAt);
     const fetchedTime = formatDataSafetyTime(centralStatus.lastFetchedAt);
-    const snapshotTime = formatDataSafetyTime(manifest.lastSnapshotAt);
+    const snapshotTime = formatDataSafetyTime(historyStatus.lastSnapshotAt);
     const savedTime = formatDataSafetyTime(manifest.lastSavedAt);
     if (centralStatus.localDev) {
       ui.dataSafetyStatus.textContent = "Local dev cache";
@@ -704,6 +722,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   async function importBackupFile(file) {
     if (!file) return;
+    const scope = getCentralStateBridge()?.getReadScope?.() || "";
+    const epoch = historyAccountEpoch;
     let backup;
     try {
       backup = JSON.parse(await file.text());
@@ -721,10 +741,34 @@ export function createDataSafetyRuntimeService(deps = {}) {
       win.alert?.("That backup did not contain any restorable Football Science data.");
       return;
     }
-    const canRestore = () => {
-      if (!entries.some(([key]) => getCentralCachedValueInfo(key).source === "central-readonly-baseline" || hasUnauthorizedMedicalRecovery(key))) return true;
-      win.alert?.("Backup not restored. A local recovery copy needs review before replacing this central view.");
+    const rejectRestore = (message) => {
+      win.alert?.(`Backup not restored. ${message}`);
       return false;
+    };
+    const sourceScopes = [backup.saveContext?.scope,
+      ...entries.map(([key]) => backup.saveContext?.entries?.[key]?.principalScope)];
+    if (sourceScopes.some((source) => source != null && source !== "" && source !== scope)) {
+      rejectRestore("This file contains work from another account or team.");
+      return;
+    }
+    const isCurrent = (bridge = getCentralStateBridge()) => epoch === historyAccountEpoch &&
+      (bridge?.getReadScope?.() || "") === scope && (Boolean(scope) || typeof bridge?.getReadScope !== "function");
+    const canRestore = () => {
+      const bridge = getCentralStateBridge();
+      if (!isCurrent(bridge)) {
+        return rejectRestore("Account or team changed or is unavailable. Start again in the intended account and team.");
+      }
+      if (entries.some(([key]) => getCentralCachedValueInfo(key).source === "central-readonly-baseline" || hasUnauthorizedMedicalRecovery(key))) {
+        return rejectRestore("A local recovery copy needs review before replacing this central view.");
+      }
+      if (!canWriteCentralBackedCache() || (typeof bridge?.canAutoSyncKey === "function" &&
+          entries.some(([key]) => bridge.canAutoSyncKey(key) !== true))) {
+        return rejectRestore("Editing permission is not available for every item in this file.");
+      }
+      if (saveIssues.hasCurrent()) {
+        return rejectRestore("Local work needs attention before this page can reload. Keep this page open and protect the work first.");
+      }
+      return true;
     };
     if (!canRestore()) return;
     const createdAt = backup.createdAt ? new Date(backup.createdAt).toLocaleString() : "unknown time";
@@ -737,12 +781,17 @@ export function createDataSafetyRuntimeService(deps = {}) {
       win,
     });
     if (!confirmed || !canRestore()) return;
-    if (!await saveSnapshot("before-restore")) {
-      win.alert?.("Backup not restored. The current local work could not be protected in a saved copy. Keep this page open; do not clear browser data.");
-      return;
-    }
-    if (!canRestore()) return;
     try {
+      const before = createBackupEnvelope("before-restore");
+      if (!await persistSnapshot(before, { restoreCheckpoint: true })) {
+        rejectRestore("The current local work could not be protected in a saved copy. Keep this page open and preserve your data.");
+        return;
+      }
+      if (!canRestore()) return;
+      if (!sameSnapshotContents(before, createBackupEnvelope("before-restore"))) {
+        rejectRestore("Current work changed while the protective copy was being saved. Review it before trying again.");
+        return;
+      }
       entries.forEach(([key, value]) => {
         rawSetItem(key, value);
         recordWrite(key, value);
@@ -751,9 +800,24 @@ export function createDataSafetyRuntimeService(deps = {}) {
         manifest.lastImportedAt = getNow();
         manifest.lastError = "";
       });
-      await saveSnapshot("after-restore");
+      const restored = createBackupEnvelope("after-restore");
+      const canReload = () => {
+        if (!isCurrent() || saveIssues.hasCurrent()) return false;
+        try { return sameSnapshotContents(restored, createBackupEnvelope("after-restore")); }
+        catch { return false; }
+      };
+      const keepPageOpen = () => win.alert?.(
+        "Backup restored. This page was kept open because the current work, account, or local recovery copy could not be verified. Review your work before reloading."
+      );
+      if (!await persistSnapshot(restored) || !canReload()) {
+        keepPageOpen();
+        return;
+      }
       win.alert?.("Backup restored. The page will reload now.");
-      win.setTimeout(() => win.location.reload(), 250);
+      win.setTimeout(() => {
+        if (canReload()) win.location.reload();
+        else keepPageOpen();
+      }, 250);
     } catch (error) {
       const message = error?.message || "The backup could not be restored.";
       status.lastError = message;

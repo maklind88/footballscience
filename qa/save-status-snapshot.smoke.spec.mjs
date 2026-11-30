@@ -47,10 +47,45 @@ test("a successful snapshot clears only its own snapshot warning", async ({ page
     service.install();
     service.status.lastSnapshotError = "Earlier snapshot failure";
     service.mutateManifest(manifest => { manifest.lastSnapshotError = "Earlier snapshot failure"; });
+    const manifestBefore = service.rawGetItem("football-data-safety-v1");
     const saved = await service.saveSnapshot("qa-cache-retry"); service.refreshStatus();
-    return { saved, snapshotError: service.status.lastSnapshotError, persistedSnapshotError: service.readManifest().lastSnapshotError,
+    const diagnostics = JSON.parse(service.rawGetItem("football-data-safety-v1:snapshot-status"));
+    return { saved, snapshotError: service.status.lastSnapshotError, persistedSnapshotError: diagnostics.lastSnapshotError,
+      manifestUnchanged: manifestBefore === service.rawGetItem("football-data-safety-v1"),
       saveError: service.status.lastError, title: element.title };
   });
-  expect(result).toMatchObject({ saved: true, snapshotError: "", persistedSnapshotError: "", saveError: "" });
+  expect(result).toMatchObject({ saved: true, snapshotError: "", persistedSnapshotError: "", manifestUnchanged: true, saveError: "" });
   expect(result.title).not.toContain("Earlier snapshot failure");
+});
+
+test("a failed history capture leaves the pending save manifest and work untouched", async ({ page }) => {
+  await page.goto("/medical-merge.js");
+  const result = await page.evaluate(async () => {
+    const { createDataSafetyRuntimeService } = await import("/src/core/data-safety-runtime-service.mjs");
+    const key = "football-session-planner-v3";
+    const manifestKey = "football-data-safety-v1";
+    const queued = [];
+    const service = createDataSafetyRuntimeService({
+      win: { localStorage, location, crypto, indexedDB: null, setTimeout: () => 1, clearTimeout() {} },
+      documentRef: document, navigatorRef: {}, storageConstructor: Storage, protectedStorageKeys: [key],
+      getCentralStateBridge: () => ({ getReadScope: () => "synthetic-scope" }),
+      queueCentralStateWrite: (...args) => { queued.push(args); return true; },
+    });
+    service.install();
+    localStorage.setItem(key, "synthetic pending work");
+    const manifestBefore = service.rawGetItem(manifestKey);
+    const queuedBefore = queued.length;
+    const saved = await service.saveSnapshot();
+    const diagnostic = JSON.parse(service.rawGetItem(manifestKey + ":snapshot-status") || "null");
+    return {
+      saved, manifestUnchanged: manifestBefore === service.rawGetItem(manifestKey),
+      raw: localStorage.getItem(key), pending: service.readManifest().entries[key].pendingCentralSync,
+      noAdditionalWrites: queued.length === queuedBefore,
+      snapshotWarning: Boolean(diagnostic?.lastSnapshotError),
+    };
+  });
+  expect(result).toEqual({
+    saved: false, manifestUnchanged: true, raw: "synthetic pending work",
+    pending: true, noAdditionalWrites: true, snapshotWarning: true,
+  });
 });

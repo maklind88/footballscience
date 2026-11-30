@@ -29,13 +29,14 @@ function recentReferences(previous) {
 // Read/compare/write share a transaction, including verification of the actual
 // referenced history row. Hints or hashes alone never prove recoverable content.
 // Success means transaction completion, not request success.
-export function storeDistinctSnapshot(database, snapshotStore, latestStore, snapshot) {
+export function storeDistinctSnapshot(database, snapshotStore, latestStore, snapshot, { restoreCheckpoint = false } = {}) {
   return new Promise((resolve, reject) => {
-    let result, failure, previous, references;
+    let result, failure, previous, references, previousBacking;
     const transaction = database.transaction([snapshotStore, latestStore], "readwrite");
     transaction.oncomplete = () => resolve(result);
     transaction.onerror = () => reject(failure || transaction.error || new Error("Snapshot transaction failed."));
     transaction.onabort = () => reject(failure || transaction.error || new Error("Snapshot transaction aborted."));
+    const historyStore = transaction.objectStore(snapshotStore);
     const latest = transaction.objectStore(latestStore);
     const read = latest.get("latest");
     const pointTo = row => {
@@ -43,16 +44,46 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
       const recentSnapshotRefs = typeof scope === "string" && scope
         ? [{ scope, id: row.id }, ...references.filter(ref => ref.scope !== scope)].slice(0, referenceLimit)
         : references;
-      latest.put({ ...row, id: "latest", sourceSnapshotId: row.id, recentSnapshotRefs });
+      const writeLatest = () => latest.put({ ...row, id: "latest", sourceSnapshotId: row.id, recentSnapshotRefs });
+      if (!previous || sameSnapshotContents(previous, row)) {
+        writeLatest();
+        return;
+      }
+
+      // Some legacy writers left the only copy in latest. Never replace it
+      // until its exact backing exists or the old payload is retained in history.
+      const preserveAndPoint = (backing) => {
+        if (!backing || backing.id !== previous.sourceSnapshotId || !sameSnapshotContents(previous, backing)) {
+          historyStore.add({ ...previous, id: `snapshot-orphan:${snapshot.id}`, retainedOrphan: true });
+        }
+        writeLatest();
+      };
+      if (typeof previous.sourceSnapshotId !== "string" || !previous.sourceSnapshotId || previousBacking !== undefined) {
+        preserveAndPoint(previousBacking);
+        return;
+      }
+      const backing = historyStore.get(previous.sourceSnapshotId);
+      backing.onsuccess = () => {
+        try { preserveAndPoint(backing.result); }
+        catch (error) { failure = error; transaction.abort(); }
+      };
     };
     const append = () => {
-      transaction.objectStore(snapshotStore).put(snapshot);
-      pointTo(snapshot);
-      result = { written: true, createdAt: snapshot.createdAt };
+      const existing = historyStore.getKey(snapshot.id);
+      existing.onsuccess = () => {
+        try {
+          if (existing.result !== undefined) throw new Error("Snapshot identity already exists; existing work was retained.");
+          historyStore.put(snapshot);
+          pointTo(snapshot);
+          result = { written: true, createdAt: snapshot.createdAt };
+        } catch (error) { failure = error; transaction.abort(); }
+      };
     };
+    const matches = row => sameSnapshotContents(row, snapshot) &&
+      (!restoreCheckpoint || row.reason === "before-restore");
     const reuse = row => {
       if (typeof row?.id !== "string" || !row.id || typeof row.createdAt !== "string" || !row.createdAt ||
-          !sameSnapshotContents(row, snapshot)) return false;
+          !matches(row)) return false;
       pointTo(row);
       result = { written: false, createdAt: row.createdAt };
       return true;
@@ -62,7 +93,7 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
       // recovery data forever. Bound this exceptional lookup by rows and bytes;
       // an exhausted budget appends normally and never deletes or retags history.
       let records = 0, bytes = 0;
-      const request = transaction.objectStore(snapshotStore).openCursor(null, "prev");
+      const request = historyStore.openCursor(null, "prev");
       request.onsuccess = () => {
         try {
           const cursor = request.result;
@@ -82,7 +113,7 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
         previous = read.result;
         references = recentReferences(previous);
         const consecutive = typeof previous?.sourceSnapshotId === "string" && previous.sourceSnapshotId &&
-          typeof previous.createdAt === "string" && previous.createdAt && sameSnapshotContents(previous, snapshot);
+          typeof previous.createdAt === "string" && previous.createdAt && matches(previous);
         const sourceId = consecutive ? previous.sourceSnapshotId
           : references.find(ref => ref.scope === snapshot.saveContext?.scope)?.id;
         if (!sourceId) {
@@ -91,11 +122,12 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
           else append();
           return;
         }
-        const history = transaction.objectStore(snapshotStore).get(sourceId);
+        const history = historyStore.get(sourceId);
         history.onsuccess = () => {
           try {
             const row = history.result;
-            if (row?.id === sourceId && typeof row.createdAt === "string" && row.createdAt && sameSnapshotContents(row, snapshot)) {
+            if (sourceId === previous?.sourceSnapshotId) previousBacking = row ?? null;
+            if (row?.id === sourceId && typeof row.createdAt === "string" && row.createdAt && matches(row)) {
               // Keep the legacy full latest copy current for all existing readers.
               // An unchanged consecutive copy needs no write at all.
               if (!consecutive) pointTo(row);

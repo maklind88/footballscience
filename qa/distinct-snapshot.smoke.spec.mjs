@@ -50,3 +50,69 @@ test("an aborted snapshot transaction never reports success or removes the previ
   });
   expect(result).toEqual({rejected:true,rows:[{id:"old",storage:{key:"original"}}]});
 });
+
+for (const scenario of ["legacy-pointer", "missing-backing", "mismatched-backing", "storage-denied", "id-collision"]) {
+  test(`preserves the sole previous latest copy when saving a new version (${scenario})`, async ({ page }) => {
+    await page.goto("/medical-merge.js");
+    const result = await page.evaluate(async (scenario) => {
+      const { storeDistinctSnapshot } = await import("/src/core/distinct-snapshot-store.mjs");
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("qa-orphan-" + crypto.randomUUID());
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("snapshots", { keyPath: "id" });
+          request.result.createObjectStore("latest", { keyPath: "id" });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const snapshot = {
+        id: "new", schema: "football-science-backup-v1", app: "Football Science", reason: "autosave",
+        createdAt: "2026-11-30T12:00:00Z", storage: { key: "newer work" },
+        recoveryCopies: {}, recoverySeparations: [], recoveryState: {}, saveContext: { scope: "owner", entries: {} },
+      };
+      const previous = { ...snapshot, id: "latest", storage: { key: "only copy of unsynced work" },
+        recoveryState: { key: { value: "separate retained work" } } };
+      if (scenario !== "legacy-pointer") previous.sourceSnapshotId = "old";
+      const readAll = (name) => new Promise((resolve, reject) => {
+        const request = database.transaction(name).objectStore(name).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const add = IDBObjectStore.prototype.add;
+      try {
+        const setup = database.transaction(["snapshots", "latest"], "readwrite");
+        setup.objectStore("latest").put(previous);
+        if (scenario === "mismatched-backing") setup.objectStore("snapshots").put({ ...snapshot, id: "old" });
+        if (scenario === "id-collision") setup.objectStore("snapshots").put({ ...snapshot, storage: { key: "different existing work" } });
+        await new Promise((resolve, reject) => { setup.oncomplete = resolve; setup.onabort = () => reject(setup.error); });
+        if (scenario === "storage-denied") {
+          IDBObjectStore.prototype.add = function (row) {
+            if (row.retainedOrphan) throw new DOMException("Synthetic full storage", "QuotaExceededError");
+            return add.call(this, row);
+          };
+        }
+        let saved = true;
+        try { await storeDistinctSnapshot(database, "snapshots", "latest", snapshot); }
+        catch { saved = false; }
+        const rows = await readAll("snapshots"), latest = (await readAll("latest"))[0];
+        const orphan = rows.find((row) => row.retainedOrphan);
+        const { id, ...payload } = previous;
+        const matchesOriginal = orphan && Object.entries(payload).every(([key, value]) => JSON.stringify(orphan[key]) === JSON.stringify(value));
+        return { saved, latest: latest.storage.key, matchesOriginal: Boolean(matchesOriginal),
+          pendingRetained: latest.recoveryState.key?.value, historyCount: rows.length,
+          existing: scenario === "id-collision" ? rows.find((row) => row.id === "new")?.storage.key : undefined };
+      } finally {
+        IDBObjectStore.prototype.add = add;
+        database.close();
+      }
+    }, scenario);
+    if (scenario === "storage-denied" || scenario === "id-collision") {
+      expect(result).toEqual({ saved: false, latest: "only copy of unsynced work", matchesOriginal: false,
+        pendingRetained: "separate retained work", historyCount: scenario === "id-collision" ? 1 : 0,
+        existing: scenario === "id-collision" ? "different existing work" : undefined });
+    } else {
+      expect(result).toEqual({ saved: true, latest: "newer work", matchesOriginal: true,
+        pendingRetained: undefined, historyCount: 2 });
+    }
+  });
+}

@@ -99,7 +99,7 @@ test('two default-runtime tabs reuse one compact version without archive injecti
 test('queued and pagehide captures use the default compatibility route', async ({ page }) => {
   await seed(page);
   await page.evaluate(() => { h.safety.queueSnapshot('cross-tab-update'); window.flushed = h.safety.flushQueuedSnapshot('pagehide'); });
-  await expect.poll(() => page.evaluate(() => h.safety.readManifest().lastSnapshotAt)).not.toBeFalsy();
+  await expect.poll(() => page.evaluate(() => h.safety.status.lastSnapshotAt)).not.toBeFalsy();
   expect(await page.evaluate(async () => ({ flushed, legacy: (await h.all('snapshots')).length }))).toEqual({ flushed: true, legacy: 0 });
 });
 

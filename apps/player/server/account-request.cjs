@@ -26,3 +26,4 @@ function createAccountRequestHandler({ config, rpc = callPlayerRequestRpc } = {}
 
 module.exports = createAccountRequestHandler();
 module.exports.createAccountRequestHandler = createAccountRequestHandler;
+module.exports.requestFields = requestFields;

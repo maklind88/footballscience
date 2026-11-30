@@ -191,6 +191,9 @@ async function handleLogin(req, res) {
       if (!payload?.access_token || !payload?.refresh_token || !payload?.user?.id) {
         return sendJson(res, 502, { ok: false, reason: "Could not start a session." });
       }
+      if (payload.user.app_metadata?.role === "player-portal") {
+        return sendJson(res, 403, { ok: false, reason: "Sign in to Player Portal at player.footballscience.xyz." });
+      }
 
       return sendJson(res, 200, {
         ok: true,

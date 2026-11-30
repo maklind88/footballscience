@@ -15,6 +15,7 @@
   const API_CLIENT_CONFIG = "/api/client-config";
   const API_ADMIN_USERS = "/api/admin-users";
   const API_AUTH_LOGIN = "/api/client-config";
+  const PLAYER_PORTAL_SIGN_IN = "Sign in to Player Portal at player.footballscience.xyz.";
   const API_PROFILE_IMAGE = "/api/profile-image";
   const API_USER_LOOKUP = "/api/user-lookup";
   const API_SEND_RESET = "/api/send-reset";
@@ -315,7 +316,7 @@
   function normalizeAuthUser(user = {}) {
     const meta = user.user_metadata || {};
     const appMeta = user.app_metadata || {};
-    const role = normalizeRoleForAuth(
+    const role = appMeta.role === "player-portal" ? "guest" : normalizeRoleForAuth(
       appMeta.role || meta.role || user.role || appMeta.roleHierarchy || meta.roleHierarchy || user.roleHierarchy,
       "coach"
     );
@@ -2480,7 +2481,14 @@ async function getActiveAccessToken() {
   function isPausedAccount(user) {
     return String(user?.status || "").trim().toLowerCase() === "paused";
   }
+  function isPlayerPortalSession(session) {
+    return session?.user?.app_metadata?.role === "player-portal";
+  }
   async function hydrateCurrentUser(session = null, options = {}) {
+    if (isPlayerPortalSession(session)) {
+      await signOut({ remote: false });
+      return null;
+    }
     const nextSession = session?.access_token ? session : null;
     const nextSessionUser = session?.user || null;
     const waitForCentral = options.waitForCentral !== false;
@@ -2552,6 +2560,7 @@ async function getActiveAccessToken() {
             loginResponse.payload = { reason: directResult.error.message || proxyReason || "Invalid username or password." };
           } else if (directResult.data?.session) {
             await hydrateCurrentUser(directResult.data.session, { waitForCentral: false, waitForProfile: true });
+            if (isPlayerPortalSession(directResult.data.session)) return { ok: false, reason: PLAYER_PORTAL_SIGN_IN };
             if (isPausedAccount(authState.currentUser)) { await signOut(); return { ok: false, reason: "This account is paused. Contact an admin." }; }
             return { ok: true };
           }
@@ -2564,6 +2573,7 @@ async function getActiveAccessToken() {
       }
       const session = loginResponse.payload?.session || null;
       if (!session?.access_token || !session?.refresh_token) return { ok: false, reason: "Could not start a session." };
+      if (isPlayerPortalSession(session)) return { ok: false, reason: PLAYER_PORTAL_SIGN_IN };
       authState.session = session;
       withTimeout(
         authState.supabase.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}),
@@ -3156,6 +3166,7 @@ async function getActiveAccessToken() {
     if (data?.session) {
       authState.session = data.session;
       await hydrateCurrentUser(data.session, { waitForCentral: false, waitForProfile: true });
+      if (!authState.currentUser) return;
       const expiresAtMs = Number(data.session.expires_at || 0) * 1000;
       if (expiresAtMs && expiresAtMs - Date.now() < 60 * 1000) {
         refreshAccessToken().catch(() => null);

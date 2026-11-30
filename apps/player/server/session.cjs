@@ -23,7 +23,12 @@ function createSessionHandler({ config, fetchAuth = fetch, bind = readBoundPlaye
     const session = await response.json();
     if (typeof session?.access_token !== "string" || !session.access_token) throw new Error("Invalid Auth response.");
     const { actor } = await bind(`Bearer ${session.access_token}`);
-    if (!actor || actor.id !== session.user?.id) return rejectPlayer(res);
+    if (!actor || actor.id !== session.user?.id) {
+      if (session.user?.app_metadata?.role === "player-portal") {
+        return sendJson(res, 403, { ok: false, reason: "Your club needs to approve your player access before you can sign in." });
+      }
+      return rejectPlayer(res);
+    }
     return sendJson(res, 200, { ok: true, session: { access_token: session.access_token } });
   }, { config });
 }

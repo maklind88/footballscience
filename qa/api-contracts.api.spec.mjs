@@ -597,6 +597,32 @@ test("client-config login retries transient Supabase auth failures once", async 
   }
 });
 
+test("staff login keeps a native Player Portal session out of the coaching platform", async () => {
+  const env = snapshotEnv(supabaseEnvKeys);
+  const originalFetch = global.fetch;
+  clearEnv(supabaseEnvKeys);
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-test-key";
+  global.fetch = async (url) => {
+    expect(url).toBe("https://example.supabase.co/auth/v1/token?grant_type=password");
+    return Response.json({
+      access_token: "player-access-token", refresh_token: "player-refresh-token",
+      user: { id: "qa-player", app_metadata: { role: "player-portal" } },
+    });
+  };
+  try {
+    const response = await callHandler(clientConfigHandler, {
+      method: "POST", url: "/api/client-config",
+      body: JSON.stringify({ email: "qa-player@example.com", password: "sample-password" }),
+    });
+    expect(response.status).toBe(403);
+    expect(response.payload).toEqual({ ok: false, reason: "Sign in to Player Portal at player.footballscience.xyz." });
+  } finally {
+    global.fetch = originalFetch;
+    restoreEnv(env);
+  }
+});
+
 test("client-config login uses bounded retry for Supabase auth timeouts", async () => {
   const env = snapshotEnv(supabaseEnvKeys);
   const originalFetch = global.fetch;

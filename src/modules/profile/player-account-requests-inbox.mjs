@@ -7,7 +7,39 @@ function reviewerKey(user) {
   return JSON.stringify([user.id, user.role, user.status, user.clubId, user.teamId]);
 }
 
-function renderRequest(document, request, markHandled) {
+const registrationLabels = Object.freeze({
+  "awaiting-account": "Waiting for the player to set up an account",
+  "verify-email": "Waiting for email verification",
+  unavailable: "This email cannot be used for player access",
+});
+
+function renderApproval(document, request, players, review) {
+  const form = document.createElement("form");
+  form.className = "platform-form player-request-approval";
+  const label = document.createElement("label");
+  label.textContent = "Squad player";
+  const select = document.createElement("select");
+  select.required = true;
+  const prompt = new document.defaultView.Option("Choose a player", "", true, true);
+  prompt.disabled = true;
+  select.append(prompt);
+  for (const { id, name, number } of players) {
+    select.append(new document.defaultView.Option(number ? `${name} · #${number}` : name, id));
+  }
+  label.append(select);
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.className = "dashboard-row-action";
+  button.textContent = "Link and approve";
+  form.append(label, button);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (select.value) void review({ id: request.id, playerId: select.value });
+  });
+  return form;
+}
+
+function renderRequest(document, request, players, review) {
   const row = document.createElement("div");
   row.className = "profile-image-field";
   row.setAttribute("role", "listitem");
@@ -28,13 +60,27 @@ function renderRequest(document, request, markHandled) {
     details.append(time);
   }
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "dashboard-row-action";
-  button.textContent = "Mark handled";
-  button.setAttribute("aria-label", `Mark request from ${name.textContent || email.textContent} handled`);
-  button.addEventListener("click", () => void markHandled(request.id));
-  row.append(details, button);
+  const status = registrationLabels[request.registration];
+  if (status) {
+    const note = document.createElement("span");
+    note.textContent = status;
+    details.append(note);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "player-request-actions";
+  if (request.registration === "ready" && players.length) {
+    actions.append(renderApproval(document, request, players, review));
+  }
+
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "dashboard-row-action";
+  dismiss.textContent = "Dismiss request";
+  dismiss.setAttribute("aria-label", `Dismiss request from ${name.textContent || email.textContent}`);
+  dismiss.addEventListener("click", () => void review({ id: request.id }));
+  actions.append(dismiss);
+  row.append(details, actions);
   return row;
 }
 
@@ -77,7 +123,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       if (active?.controller === controller && reviewerKey(detail?.user) !== key) clear();
     }, { signal: controller.signal });
 
-    async function request(method, id) {
+    async function request(method, decision) {
       const token = await win.platformAuthStore?.getAccessToken?.();
       if (!isCurrent()) return null;
       if (!token) {
@@ -92,7 +138,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
           Authorization: `Bearer ${token}`,
           ...(method === "PATCH" ? { "Content-Type": "application/json" } : {}),
         },
-        body: method === "PATCH" ? JSON.stringify({ id }) : undefined,
+        body: method === "PATCH" ? JSON.stringify(decision) : undefined,
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
       });
       if (!isCurrent()) return null;
@@ -102,7 +148,11 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
       }
       const data = await response.json();
       if (!isCurrent()) return null;
-      if (!response.ok || data?.ok !== true) throw new Error("Player account requests are unavailable.");
+      if (!response.ok || data?.ok !== true) {
+        const error = new Error("Player account requests are unavailable.");
+        if (typeof data?.reason === "string") error.reason = data.reason;
+        throw error;
+      }
       return data;
     }
 
@@ -110,34 +160,39 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     function setBusy(next) {
       busy = next;
       refresh.disabled = next;
-      for (const button of list.querySelectorAll("button")) button.disabled = next;
+      for (const control of list.querySelectorAll("button, select")) control.disabled = next;
     }
 
-    async function load(id) {
+    async function load(decision) {
       if (busy || !isCurrent()) return;
       setBusy(true);
-      status.textContent = id ? "Marking request handled…" : "Loading requests…";
+      const approval = Boolean(decision?.playerId);
+      const done = approval ? "Player linked and approved." : "Request dismissed.";
+      status.textContent = approval ? "Linking player…" : decision ? "Dismissing request…" : "Loading requests…";
       let handled = false;
       try {
-        if (id) {
-          if (!await request("PATCH", id)) return;
+        if (decision) {
+          if (!await request("PATCH", decision)) return;
           handled = true;
           list.replaceChildren();
         }
         const data = await request("GET");
         if (!data) return;
         if (!Array.isArray(data.requests)) throw new Error("Invalid player account request response.");
-        list.replaceChildren(...data.requests.map((row) => renderRequest(document, row, load)));
+        const players = Array.isArray(data.players) ? data.players : [];
+        list.replaceChildren(...data.requests.map((row) => renderRequest(document, row, players, load)));
         status.textContent = [
-          handled ? "Request marked handled." : "",
+          handled ? done : "",
           data.requests.length ? "" : "No pending player account requests.",
+          data.rosterUnavailable ? "Squad profiles could not be loaded. Refresh to try again." : "",
+          Array.isArray(data.players) && !players.length ? "No active Squad profiles are available to link." : "",
           data.hasMore ? "More requests will appear as you handle these." : "",
         ].filter(Boolean).join(" ");
         section.hidden = false;
-      } catch {
+      } catch (error) {
         if (!isCurrent()) return;
-        status.textContent = handled ? "Request marked handled. Refresh to see the latest requests."
-          : id ? "The request could not be marked handled. Try again."
+        status.textContent = handled ? `${done} Refresh to see the latest requests.`
+          : decision ? error.reason || "The request could not be updated. Try again."
           : "Player account requests could not be loaded. Try again.";
         section.hidden = false;
       } finally {

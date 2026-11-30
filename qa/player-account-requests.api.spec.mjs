@@ -2,10 +2,16 @@ import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import playerApp from "../api/player-app.js";
 import adminRequests from "../api/player-account-requests.js";
+import registration from "../apps/player/server/registration.cjs";
+import setup from "../apps/player/server/account-setup.cjs";
+import auth from "../api/_lib/supabase-admin.js";
 
 const actorId = "5121c05d-5fea-4e77-9882-c0d7bdf69cba";
 const requestId = "a1f611ac-d346-436e-87cc-a237fe56ca75";
 const config = () => ({ url: "https://example.invalid", serviceRoleKey: "synthetic" });
+const liveRegistrationConfig = () => ({
+  ...config(), url: "https://bustidorxevacosqhkcz.supabase.co", anonKey: "synthetic-anon",
+});
 const applicant = { firstName: "  Alex ", lastName: " Athlete ", email: "  Alex@Example.Invalid  " };
 const admin = { id: actorId, role: "club-admin", status: "active" };
 const requestPath = "/api/player-app?operation=account-request";
@@ -126,4 +132,130 @@ test("the review inbox returns only its approved fields and marks one exact requ
   reviewResult = "not_found";
   expect((await request(handler, "PATCH", adminPath, { token, body: { id: requestId } })).status).toBe(404);
   expect(calls).toHaveLength(3);
+});
+
+test("registration creates a restricted unconfirmed identity and uses the fixed email setup callback", async () => {
+  const authCalls = [];
+  const handler = registration.createPlayerRegistrationHandler({
+    config: liveRegistrationConfig,
+    rpc: async (_target, operation) => {
+      expect(operation).toBe("prepare_player_registration");
+      return { action: "create", id: requestId };
+    },
+    fetchAuth: async (url, options) => {
+      const current = { url: new URL(url), body: JSON.parse(options.body), headers: options.headers };
+      authCalls.push(current);
+      return current.url.pathname.endsWith("/admin/users")
+        ? Response.json({ id: actorId, email: current.body.email, app_metadata: current.body.app_metadata })
+        : Response.json({});
+    },
+  });
+  const response = await request(handler, "POST", "/api/player-app?operation=account-registration", { body: applicant });
+  expect(response.status).toBe(202);
+  expect(response.body).toEqual({ ok: true });
+  expect(authCalls).toHaveLength(2);
+  expect(authCalls[0].body).toMatchObject({
+    email: "alex@example.invalid",
+    email_confirm: false,
+    app_metadata: { role: "player-portal", status: "active", player_request_id: requestId },
+    user_metadata: { firstName: "Alex", lastName: "Athlete" },
+  });
+  expect(authCalls[0].body.password).toMatch(/^Aa1![A-Za-z0-9_-]{43}$/);
+  expect(authCalls[1].url.pathname).toBe("/auth/v1/recover");
+  expect(authCalls[1].url.searchParams.get("redirect_to")).toBe("https://player.footballscience.xyz/?setup=1");
+  expect(authCalls[1].body).toEqual({ email: "alex@example.invalid" });
+});
+
+test("preview registration cannot send links to the live portal or create identities", async () => {
+  const unexpected = () => { throw new Error("Preview must stay side-effect free."); };
+  const handler = registration.createPlayerRegistrationHandler({
+    config: () => ({ ...liveRegistrationConfig(), url: "https://pokrksgempkuraueglpu.supabase.co" }),
+    rpc: unexpected,
+    fetchAuth: unexpected,
+  });
+  const response = await request(handler, "POST", "/api/player-app?operation=account-registration", { body: applicant });
+  expect(response.status).toBe(503);
+  expect(response.body.reason).toBe("Could not send your setup link. Try again shortly.");
+});
+
+test("registration never edits or emails a separate existing account", async () => {
+  let reads = 0;
+  const authCalls = [];
+  const handler = registration.createPlayerRegistrationHandler({
+    config: liveRegistrationConfig,
+    rpc: async () => (++reads === 1 ? { action: "create", id: requestId } : { action: "none" }),
+    fetchAuth: async (url) => {
+      authCalls.push(url);
+      return Response.json({ code: "email_exists" }, { status: 422 });
+    },
+  });
+  expect((await request(handler, "POST", requestPath, { body: applicant })).body).toEqual({ ok: true });
+  expect(reads).toBe(2);
+  expect(authCalls.map((url) => new URL(url).pathname)).toEqual(["/auth/v1/admin/users"]);
+});
+
+test("only a server-marked portal account can set a password before approval", async () => {
+  const pending = auth.normalizePlatformUser({
+    id: actorId, app_metadata: { role: "player-portal", player_request_id: requestId },
+    user_metadata: { role: "admin" },
+  });
+  expect(pending).toMatchObject({ id: actorId, role: "guest", playerOnly: true, playerRegistration: true });
+  const legacy = auth.normalizePlatformUser({
+    id: actorId, app_metadata: { role: "guest" }, user_metadata: { role: "player-portal", player_request_id: requestId },
+  });
+  expect(legacy.playerRegistration).toBeUndefined();
+  const path = "/api/player-app?operation=account-setup";
+  const token = "Bearer setup-token";
+  const body = { password: "synthetic-password" };
+  const blocked = setup.createAccountSetupHandler({ config, readActor: async () => legacy,
+    saveUser: () => { throw new Error("Legacy account reached setup"); } });
+  expect((await request(blocked, "PATCH", path, { body, token })).status).toBe(403);
+  const allowed = setup.createAccountSetupHandler({ config, readActor: async () => pending,
+    saveUser: async (_target, credential, values) => {
+      expect(credential).toBe(token);
+      expect(values).toEqual(body);
+      return { ok: true, user: { id: actorId } };
+    } });
+  expect((await request(allowed, "PATCH", path, { body: { ...body, userId: requestId }, token })).status).toBe(400);
+  expect((await request(allowed, "PATCH", path, { body, token })).body).toEqual({ ok: true });
+});
+
+test("approval requires canonical scope and a current Squad selection", async () => {
+  const operations = [];
+  let scoped = false;
+  let rosterCalls = 0;
+  let state = "linked";
+  const handler = adminRequests.createPlayerAccountRequestsHandler({ config, readActor: async () => admin,
+    rpc: async (_config, operation, fields) => {
+      operations.push({ operation, fields });
+      if (operation === "get_player_account_requests") return scoped ? [] : null;
+      return state;
+    },
+    readRoster: async () => {
+      rosterCalls += 1;
+      return [{ id: "current-player", name: "Current Player", number: "9" }];
+    } });
+  const submit = playerId => request(handler, "PATCH", adminPath, { body: { id: requestId, playerId } });
+  expect((await submit("current-player")).status).toBe(403);
+  expect(rosterCalls).toBe(0);
+  scoped = true;
+  expect((await submit("outside-roster")).status).toBe(404);
+  expect((await submit("current-player")).status).toBe(200);
+  expect(operations.at(-1)).toEqual({
+    operation: "approve_player_account_request",
+    fields: { p_actor_id: actorId, p_request_id: requestId, p_player_id: "current-player" },
+  });
+  state = "not_ready";
+  expect((await submit("current-player")).status).toBe(409);
+});
+
+test("the inbox supplies only eligible roster display fields after a ready request is visible", async () => {
+  const handler = adminRequests.createPlayerAccountRequestsHandler({ config, readActor: async () => admin,
+    rpc: async () => [{ id: requestId, registration: "ready" }],
+    readRoster: async () => [
+      { id: "squad-player-1", name: "Current Player", shirtNumber: 9, private: "withheld" },
+      { id: "performance-qa-example", name: "Synthetic record" },
+    ] });
+  const response = await request(handler, "GET", adminPath);
+  expect(response.body.players).toEqual([{ id: "squad-player-1", name: "Current Player", number: "9" }]);
 });

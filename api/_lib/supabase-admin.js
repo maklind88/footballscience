@@ -222,6 +222,7 @@ function normalizeProfilePayload(values = {}) {
 function normalizePlatformUser(user) {
   const metadata = user?.user_metadata ?? {};
   const appMetadata = user?.app_metadata ?? {};
+  const isPlayerPortal = appMetadata.role === "player-portal";
 
   return {
     id: String(user?.id || ""),
@@ -229,7 +230,11 @@ function normalizePlatformUser(user) {
     username: normalizeUsername(metadata?.username || metadata?.user_name || emailHandle(user?.email || ""), "user"),
     firstName: normalizeProfileValue(metadata?.firstName || metadata?.first_name || "New", MAX_NAME_LENGTH),
     lastName: normalizeProfileValue(metadata?.lastName || metadata?.last_name || "User", MAX_NAME_LENGTH),
-    role: normalizeRole(appMetadata?.role || metadata?.role || user?.role || "coach"),
+    role: isPlayerPortal ? "guest" : normalizeRole(appMetadata?.role || metadata?.role || user?.role || "coach"),
+    ...(isPlayerPortal && {
+      playerOnly: true,
+      playerRegistration: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(appMetadata.player_request_id || ""),
+    }),
     title: normalizeProfileValue(metadata?.title || "Coach", MAX_METADATA_FIELD_LENGTH),
     department: normalizeProfileValue(metadata?.department || "Football", MAX_METADATA_FIELD_LENGTH),
     clubId: normalizeProfileValue(metadata?.clubId || metadata?.club_id || DEFAULT_CLUB_ID, MAX_METADATA_FIELD_LENGTH),
@@ -556,7 +561,7 @@ async function migrateLegacyProfileImageForRawUser(rawUser) {
 }
 
 async function scopeGuestActor(actor) {
-  if (actor.role !== "guest") return actor;
+  if (actor.playerOnly || actor.role !== "guest") return actor;
   const { url, serviceRoleKey } = readConfig();
   if (!url || !serviceRoleKey) return { ...actor, playerOnly: true };
   const params = new URLSearchParams({ select: "user_id", user_id: `eq.${actor.id}`, limit: "1" });
@@ -789,18 +794,22 @@ async function updateAuthUser(id, values = {}) {
   };
 
   const metadata = normalizeProfilePayload(nextValues);
+  const isPlayerPortal = appMetadataSource.role === "player-portal";
   const payload = {
     user_metadata: metadata,
     app_metadata: {
       ...appMetadataSource,
-      role: metadata.role,
+      role: isPlayerPortal ? "player-portal" : metadata.role,
       status: metadata.status,
     },
   };
 
-  const email = normalizeProfileValue(values.email);
-  if (email) {
-    payload.email = email.toLowerCase();
+  const email = normalizeProfileValue(values.email).toLowerCase();
+  if (isPlayerPortal && email && email !== currentUser.email) {
+    return { ok: false, status: 400, reason: "This player account is tied to its verified request email." };
+  }
+  if (email && !isPlayerPortal) {
+    payload.email = email;
   }
 
   const password = normalizeProfileValue(values.password);
@@ -827,7 +836,7 @@ async function updateAuthUser(id, values = {}) {
     payload.password = generatedPassword;
   }
 
-  if (payload.password || payload.email) {
+  if (!isPlayerPortal && (payload.password || payload.email)) {
     payload.email_confirm = true;
   }
 

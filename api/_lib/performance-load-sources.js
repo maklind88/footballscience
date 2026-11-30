@@ -69,18 +69,22 @@ function uniqueById(items) {
   return items.filter((item) => typeof item?.id === "string" && item.id.trim() && counts.get(item.id) === 1);
 }
 
-async function readPerformanceSources(week, end, readState = readSnapshot) {
-  const [squadEntry, scheduleEntry] = await Promise.all([readState(squadKey), readState(scheduleKey)]);
+async function readPerformanceRoster(readState = readSnapshot) {
+  const squadEntry = await readState(squadKey);
   const squad = squadEntry && !squadEntry.removed ? JSON.parse(squadEntry.value) : null;
-  const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
-  if (!Array.isArray(squad?.players) || !Array.isArray(schedule?.events)) {
-    throw new Error("Central Performance sources are incomplete.");
-  }
+  if (!Array.isArray(squad?.players)) throw new Error("Central Performance sources are incomplete.");
 
   const removed = new Set(squad.removedPlayerIds || squad.deletedPlayerIds || squad.removedIds || []);
-  const players = uniqueById(squad.players).filter(({ id, archivedAt, deletedAt }) =>
+  return uniqueById(squad.players).filter(({ id, archivedAt, deletedAt }) =>
     id.length <= 193 && !removed.has(id) && !archivedAt && !deletedAt
   );
+}
+
+async function readPerformanceSources(week, end, readState = readSnapshot) {
+  const [players, scheduleEntry] = await Promise.all([readPerformanceRoster(readState), readState(scheduleKey)]);
+  const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
+  if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
+
   const playerKeys = players.map(({ id }) => `player:${id}`);
   const roleKeys = players.map(({ position, roleGroup }) => position || roleGroup)
     .filter((role) => typeof role === "string" && role.trim() && role.length <= 195)
@@ -95,4 +99,4 @@ async function readPerformanceSources(week, end, readState = readSnapshot) {
   return { players, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
 }
 
-module.exports = { resolvePerformanceTeam, readPerformanceSources };
+module.exports = { resolvePerformanceTeam, readPerformanceRoster, readPerformanceSources };

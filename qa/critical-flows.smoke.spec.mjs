@@ -376,7 +376,7 @@ async function readQaChatMessageGeometry(page) {
     const items = allItems
       .map((item) => {
         const rect = item.getBoundingClientRect();
-        const bubble = item.querySelector(".dashboard-chat-bubble p") || item.querySelector(".dashboard-chat-bubble");
+        const bubble = item.querySelector(".dashboard-chat-bubble");
         const bubbleRect = bubble?.getBoundingClientRect();
         return { item, rect, bubbleRect };
       })
@@ -939,6 +939,147 @@ test("Chat launcher sync overlay does not shift the open message list", async ({
   expectQaChatLayoutStable(baseline, failedLayout, "sync failure overlay");
 });
 
+test("Chat launcher desktop filters, details, and composer controls remain reachable", async ({ page }) => {
+  test.setTimeout(90_000);
+  const colleague = { id: "qa-colleague", firstName: "QA", lastName: "Colleague", role: "coach", status: "active" };
+  const directThreadId = `dm:${qaChatCurrentUserId}:${colleague.id}`;
+  const time = Date.now();
+  const messages = [
+    { id: "qa-control-first", threadId: "team", text: "Recovery plan is ready", readBy: [qaChatCurrentUserId] },
+    { id: "qa-control-second", threadId: "team", text: "Recovery group meets at noon", readBy: [qaChatCurrentUserId] },
+    { id: "qa-control-direct", threadId: directThreadId, text: "A new private note", readBy: [], mentionedUserIds: [qaChatCurrentUserId] },
+  ].map((message, index) => ({
+    userId: colleague.id,
+    author: colleague,
+    mentionedUserIds: [],
+    createdAt: new Date(time + index * 60_000).toISOString(),
+    ...message,
+  }));
+  const threadOptions = {
+    team: { settings: { pinned: true } },
+    [directThreadId]: { participants: [{ userId: qaChatCurrentUserId }, { userId: colleague.id, ...colleague }] },
+  };
+
+  await installQaChatApiAuth(page);
+  await page.route("**/api/chat**", async (route) => {
+    if (route.request().method() === "POST") {
+      const { action, threadId, settings } = route.request().postDataJSON();
+      if (action === "setThreadSettings" && threadId === "team") {
+        Object.assign(threadOptions.team.settings, settings);
+      }
+    }
+    await fulfillQaChatPayload(route, messages, { threadIds: ["team", directThreadId], threadOptions });
+  });
+
+  await bootApp(page);
+  await page.evaluate((user) => {
+    const current = window.platformAuthStore.getCurrentUser();
+    window.platformAuthStore.writeUsers([current, { ...user, team: current.team }]);
+    window.platformAuthStore.setCurrentUser(current.id);
+  }, colleague);
+
+  const launcher = page.locator(".dashboard-chat-launcher");
+  await launcher.click();
+  const panel = page.locator(".dashboard-chat-widget.is-open");
+  const inbox = panel.locator("[data-dashboard-chat-thread-list]");
+  const teamThread = inbox.locator('[data-dashboard-chat-thread="team"]');
+  const directThread = inbox.locator(`[data-dashboard-chat-thread="${directThreadId}"]`);
+  await expect(teamThread).toBeVisible();
+  await expect(directThread).toBeVisible();
+
+  const inboxSearch = panel.locator("[data-dashboard-chat-filter]");
+  await inboxSearch.fill("A new private note");
+  await expect(teamThread).toBeHidden();
+  await expect(directThread).toBeVisible();
+  await inboxSearch.clear();
+
+  const filter = (key) => panel.locator(`[data-dashboard-chat-thread-filter="${key}"]`);
+  const filterMenu = panel.locator('.dashboard-chat-thread-filter-more > summary');
+  await filter("unread").click();
+  await expect(teamThread).toHaveCount(0);
+  await expect(directThread).toBeVisible();
+  await filterMenu.click();
+  await filter("mentions").click();
+  await expect(filter("mentions")).toHaveAttribute("aria-pressed", "true");
+  await expect(directThread).toBeVisible();
+  await filterMenu.click();
+  await filter("pinned").click();
+  await expect(teamThread).toBeVisible();
+  await expect(directThread).toHaveCount(0);
+  await filter("all").click();
+  await expect(directThread).toBeVisible();
+
+  const detailsToggle = panel.locator("[data-dashboard-chat-details-toggle]");
+  const details = panel.locator(".dashboard-chat-details-panel");
+  await detailsToggle.click();
+  await expect(details.getByRole("tab", { name: "People" })).toHaveAttribute("aria-selected", "true");
+  await expect(details.getByRole("tabpanel")).toContainText("QA Colleague");
+  for (const width of [950, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const bounds = await details.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(850);
+    const clock = await directThread.locator(".dashboard-chat-thread-time").evaluate((time) => ({
+      available: time.clientWidth,
+      required: time.scrollWidth,
+    }));
+    expect(clock.available + 1).toBeGreaterThanOrEqual(clock.required);
+  }
+  await details.getByRole("tab", { name: "Shared" }).click();
+  const messageSearch = details.locator("[data-dashboard-chat-message-search]");
+  await messageSearch.fill("Recovery");
+  await expect(details.locator(".dashboard-chat-search-nav strong")).toHaveText("1 / 2");
+  await details.getByRole("button", { name: "Next search result" }).click();
+  await expect(details.locator(".dashboard-chat-search-nav strong")).toHaveText("2 / 2");
+  await details.getByRole("button", { name: "Previous search result" }).click();
+  await expect(details.locator(".dashboard-chat-search-nav strong")).toHaveText("1 / 2");
+  await messageSearch.clear();
+  await details.getByRole("tab", { name: "Settings" }).click();
+  const mute = details.locator('[data-dashboard-chat-thread-setting="toggle-mute"]');
+  await mute.click();
+  await expect(mute).toContainText("Muted");
+  await mute.click();
+  await expect(mute).toContainText("Pause this chat");
+  await details.getByRole("button", { name: "Close conversation details" }).click();
+  await expect(details).toHaveCount(0);
+
+  const chatMenu = panel.locator('summary[aria-label="Open chat menu"]');
+  await chatMenu.click();
+  await panel.locator("[data-dashboard-chat-open-shared]").click();
+  await expect(details.getByRole("tab", { name: "Shared" })).toHaveAttribute("aria-selected", "true");
+  await chatMenu.click();
+  await panel.locator("[data-dashboard-chat-open-settings]").click();
+  await expect(details.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+  await details.getByRole("button", { name: "Close conversation details" }).click();
+
+  const message = panel.locator('[data-dashboard-chat-message-id="qa-control-second"]');
+  await message.hover();
+  await message.locator('summary[aria-label="Open message actions"]').click();
+  await message.getByRole("menuitem", { name: "Reply" }).click();
+  const compose = panel.locator("[data-dashboard-chat-input]");
+  await expect(compose).toBeFocused();
+  const cancelReply = panel.getByRole("button", { name: "Cancel reply" });
+  await expect(cancelReply).toBeVisible();
+  await cancelReply.click();
+  await expect(cancelReply).toHaveCount(0);
+  await panel.locator('summary[aria-label="Open emoji picker"]').click();
+  await panel.getByRole("button", { name: "Insert 👍" }).click();
+  await expect(compose).toHaveValue("👍");
+  await expect(compose).toBeFocused();
+  await compose.clear();
+
+  const newMessage = panel.getByRole("button", { name: "New message", exact: true });
+  await newMessage.click();
+  await expect(panel.getByRole("dialog", { name: "New message" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(newMessage).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+});
+
 test("Chat message timestamp stays inside the message bubble", async ({ page }) => {
   const serverMessages = [
     {
@@ -977,28 +1118,33 @@ test("Chat message timestamp stays inside the message bubble", async ({ page }) 
   await expect(timestamp).not.toContainText("Jun");
 
   const geometry = await message.evaluate((node) => {
-    const bubbleSurface = node.querySelector(".dashboard-chat-bubble p");
-    const footer = node.querySelector(".dashboard-chat-bubble-footer");
-    const bubbleRect = bubbleSurface?.getBoundingClientRect();
-    const footerRect = footer?.getBoundingClientRect();
+    const surface = node.querySelector(".dashboard-chat-message-content");
+    const bubble = surface.getBoundingClientRect();
+    const text = surface.querySelector("p").getBoundingClientRect();
+    const meta = surface.querySelector(".dashboard-chat-message-footer").getBoundingClientRect();
+    const time = surface.querySelector(".dashboard-chat-bubble-footer time").getBoundingClientRect();
     return {
-      bubbleTop: bubbleRect?.top ?? 0,
-      bubbleRight: bubbleRect?.right ?? 0,
-      bubbleBottom: bubbleRect?.bottom ?? 0,
-      footerTop: footerRect?.top ?? 0,
-      footerRight: footerRect?.right ?? 0,
-      footerBottom: footerRect?.bottom ?? 0,
-      footerPosition: footer ? window.getComputedStyle(footer).position : "",
+      bubbleWidth: bubble.width,
+      rowWidth: node.getBoundingClientRect().width,
+      textBottom: text.bottom,
+      metaTop: meta.top,
+      timeLeft: time.left,
+      timeRight: time.right,
+      timeBottom: time.bottom,
+      bubbleLeft: bubble.left,
+      bubbleRight: bubble.right,
+      bubbleBottom: bubble.bottom,
     };
   });
 
-  expect(geometry.footerPosition).toBe("absolute");
-  expect(geometry.footerTop).toBeGreaterThanOrEqual(geometry.bubbleTop);
-  expect(geometry.footerRight).toBeLessThanOrEqual(geometry.bubbleRight + 0.5);
-  expect(geometry.footerBottom).toBeLessThanOrEqual(geometry.bubbleBottom + 0.5);
+  expect(geometry.bubbleWidth).toBeLessThan(geometry.rowWidth);
+  expect(geometry.metaTop).toBeGreaterThanOrEqual(geometry.textBottom - 0.5);
+  expect(geometry.timeLeft).toBeGreaterThanOrEqual(geometry.bubbleLeft);
+  expect(geometry.timeRight).toBeLessThanOrEqual(geometry.bubbleRight);
+  expect(geometry.timeBottom).toBeLessThanOrEqual(geometry.bubbleBottom);
 });
 
-test("Chat delivery checks and emoji composer follow the WhatsApp baseline", async ({ page }) => {
+test("Chat delivery checks stay legible inside the bubble and emoji enters the composer", async ({ page }) => {
   const serverMessages = [
     {
       id: "qa-chat-own-read-status",
@@ -1034,23 +1180,49 @@ test("Chat delivery checks and emoji composer follow the WhatsApp baseline", asy
   await expect(status.locator(".dashboard-chat-check")).toHaveCount(2);
 
   const statusGeometry = await message.evaluate((node) => {
-    const footer = node.querySelector(".dashboard-chat-bubble-footer");
-    const statusWrapper = node.querySelector(".dashboard-chat-message-status");
-    const check = node.querySelector(".dashboard-chat-check");
-    const footerRect = footer?.getBoundingClientRect();
-    const statusRect = statusWrapper?.getBoundingClientRect();
+    const bubble = node.querySelector(".dashboard-chat-message-content");
+    const footer = bubble.querySelector(".dashboard-chat-message-footer");
+    const time = footer.querySelector("time");
+    const check = footer.querySelector(".dashboard-chat-check");
+    const timeRect = time.getBoundingClientRect();
+    const checkRect = check.getBoundingClientRect();
+    const bubbleRect = bubble.getBoundingClientRect();
+    const luminance = (color) => {
+      const weights = [0.2126, 0.7152, 0.0722];
+      return color.match(/[\d.]+/g).slice(0, 3).reduce((sum, part, index) => {
+        const channel = Number(part) / 255;
+        const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        return sum + linear * weights[index];
+      }, 0);
+    };
+    const bubbleColor = getComputedStyle(bubble).backgroundColor;
+    const timeColor = getComputedStyle(time).color;
+    const checkColor = getComputedStyle(check).color;
+    const contrastOnBubble = (color) => {
+      const foreground = luminance(color);
+      const background = luminance(bubbleColor);
+      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    };
     return {
-      footerRight: footerRect?.right ?? 0,
-      footerCenter: footerRect ? footerRect.top + footerRect.height / 2 : 0,
-      statusLeft: statusRect?.left ?? 0,
-      statusCenter: statusRect ? statusRect.top + statusRect.height / 2 : 0,
-      checkColor: check ? window.getComputedStyle(check).color : "",
+      timeRight: timeRect.right,
+      timeCenter: timeRect.top + timeRect.height / 2,
+      checkLeft: checkRect.left,
+      checkRight: checkRect.right,
+      checkCenter: checkRect.top + checkRect.height / 2,
+      bubbleRight: bubbleRect.right,
+      timeContrast: contrastOnBubble(timeColor),
+      checkContrast: contrastOnBubble(checkColor),
+      timeColor,
+      checkColor,
+      bubbleColor,
     };
   });
 
-  expect(statusGeometry.statusLeft).toBeGreaterThanOrEqual(statusGeometry.footerRight - 0.5);
-  expect(Math.abs(statusGeometry.statusCenter - statusGeometry.footerCenter)).toBeLessThanOrEqual(3);
-  expect(statusGeometry.checkColor).toBe("rgb(83, 189, 235)");
+  expect(statusGeometry.checkLeft).toBeGreaterThanOrEqual(statusGeometry.timeRight - 0.5);
+  expect(statusGeometry.checkRight).toBeLessThanOrEqual(statusGeometry.bubbleRight);
+  expect(Math.abs(statusGeometry.checkCenter - statusGeometry.timeCenter)).toBeLessThanOrEqual(3);
+  expect(statusGeometry.timeContrast, `${statusGeometry.timeColor} on ${statusGeometry.bubbleColor}`).toBeGreaterThanOrEqual(4.5);
+  expect(statusGeometry.checkContrast, `${statusGeometry.checkColor} on ${statusGeometry.bubbleColor}`).toBeGreaterThanOrEqual(3);
 
   await page.locator(".dashboard-chat-emoji-menu summary").click();
   const thumbsUp = page.locator('[data-dashboard-chat-emoji="👍"]');
@@ -2775,7 +2947,7 @@ test("Chat delete message does not resurrect after reload", async ({ page }) => 
   await message.locator(".dashboard-chat-message-menu summary").click();
   const removeMessageButton = page.locator(`[data-dashboard-remove-message="${messageId}"]`);
   await expect(removeMessageButton).toHaveCount(1);
-  await removeMessageButton.dispatchEvent("click");
+  await removeMessageButton.click();
   await expect(page.locator(".dashboard-chat-confirm-card")).toBeVisible();
   await page.locator("[data-dashboard-chat-confirm-apply]").click();
 
@@ -2905,6 +3077,7 @@ test("Chat compose send clears input and keeps sent message after reload", async
 test("Chat attachment preview opens above chat with toolbar controls", async ({ page }) => {
   const messageId = `qa-chat-attachment-${Date.now()}`;
   const attachmentName = "qa-preview.svg";
+  const nextAttachmentName = "qa-next.svg";
   const signedUrl = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="18" fill="#0f172a"/><text x="160" y="96" text-anchor="middle" font-family="Arial" font-size="24" fill="#ffffff">QA preview</text></svg>')}`;
   const now = new Date().toISOString();
   const serverMessages = [
@@ -2924,17 +3097,15 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
         role: "coach",
         status: "active",
       },
-      attachments: [
-        {
-          id: `${messageId}-file`,
-          bucket: "chat-attachments",
-          path: "qa/preview.svg",
-          fileName: attachmentName,
-          mimeType: "image/svg+xml",
-          byte_size: 2048,
-          status: "ready",
-        },
-      ],
+      attachments: [attachmentName, nextAttachmentName].map((fileName, index) => ({
+        id: `${messageId}-file-${index}`,
+        bucket: "chat-attachments",
+        path: `qa/${fileName}`,
+        fileName,
+        mimeType: "image/svg+xml",
+        byte_size: 2048,
+        status: "ready",
+      })),
     },
   ];
 
@@ -2979,9 +3150,30 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
   await expect(page.locator("[data-chat-attachment-preview-body]")).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-download]")).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-save]")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Close attachment preview" })).toBeFocused();
+  await preview.getByRole("button", { name: "Next attachment" }).click();
+  await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(nextAttachmentName);
+  await preview.getByRole("button", { name: "Previous attachment" }).click();
+  await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(attachmentName);
+  await page.keyboard.press("ArrowRight");
+  await expect(preview.locator("[data-chat-attachment-preview-count]")).toHaveText("2 of 2");
 
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
+  await expect(attachmentButton).toBeFocused();
+
+  await page.locator("[data-dashboard-chat-details-toggle]").click();
+  const details = page.locator(".dashboard-chat-details-panel");
+  await details.getByRole("tab", { name: "Shared" }).click();
+  const sharedAttachment = details.locator("[data-dashboard-chat-attachment-preview]").filter({ hasText: nextAttachmentName });
+  await sharedAttachment.click();
+  await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(nextAttachmentName);
+  await expect(preview.locator("[data-chat-attachment-preview-count]")).toHaveText(/^[12] of 2$/);
+  await preview.getByRole("button", { name: "Next attachment" }).click();
+  await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(attachmentName);
+  await preview.getByRole("button", { name: "Close attachment preview" }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(sharedAttachment).toBeFocused();
 });
 
 test("Schedule edits persist after refresh", async ({ page }) => {

@@ -1,4 +1,12 @@
-/* Calm chat shell and responsive interaction hierarchy. */
+@import url("./src/modules/chat/chat-desktop.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-desktop-inbox.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-desktop-overlays.css") layer(chat-desktop);
+
+/* Compact chat layout and base interaction styles. */
+.dashboard-chat-message-content,
+.dashboard-chat-message-footer {
+  display: contents;
+}
 .dashboard-chat-widget.is-open {
   width: min(58rem, calc(100vw - 7rem)) !important;
   max-width: min(58rem, calc(100vw - 7rem)) !important;

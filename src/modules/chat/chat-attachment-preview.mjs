@@ -115,7 +115,7 @@ export function createDashboardChatAttachmentPreview() {
   let previewRoot = null;
   let previewObjectUrl = "";
   let previewLoadToken = 0;
-  let previousActiveElement = null;
+  let restoreFocus = null;
   let previousBodyOverflow = "";
   let state = { items: [], index: 0 };
 
@@ -129,15 +129,20 @@ export function createDashboardChatAttachmentPreview() {
   };
 
   const close = () => {
+    if (!previewRoot) return;
     previewLoadToken += 1;
     revokeObjectUrl();
-    previewRoot?.remove();
+    previewRoot.remove();
     previewRoot = null;
     document.body.style.overflow = previousBodyOverflow;
     previousBodyOverflow = "";
-    previousActiveElement?.focus?.();
-    previousActiveElement = null;
+    const focusAfterClose = restoreFocus;
+    restoreFocus = null;
     state = { items: [], index: 0 };
+    // The shared overlay observer updates the chat surface on the next frame.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!previewRoot) focusAfterClose?.();
+    }));
   };
 
   const setToolbarState = () => {
@@ -266,7 +271,7 @@ export function createDashboardChatAttachmentPreview() {
     }
   };
 
-  const open = ({ url, name = "Attachment", mimeType = "", items = [], index = 0 } = {}) => {
+  const open = ({ url, name = "Attachment", mimeType = "", items = [], index = 0, returnFocus = null } = {}) => {
     const normalizedItems = (Array.isArray(items) ? items : [])
       .map(normalizeAttachmentItem)
       .filter((item) => item.url);
@@ -276,7 +281,8 @@ export function createDashboardChatAttachmentPreview() {
     const safeIndex = Math.max(0, Math.min(Number(index) || 0, nextItems.length - 1));
     close();
     state = { items: nextItems, index: safeIndex };
-    previousActiveElement = document.activeElement;
+    const previousActiveElement = document.activeElement;
+    restoreFocus = () => (returnFocus?.() || previousActiveElement)?.focus?.();
     previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     previewRoot = document.createElement("div");
@@ -314,7 +320,7 @@ export function createDashboardChatAttachmentPreview() {
     });
     document.body.append(previewRoot);
     setToolbarState();
-    previewRoot.querySelector("[data-chat-attachment-preview-close]")?.focus();
+    previewRoot.querySelector("button[data-chat-attachment-preview-close]")?.focus();
     void loadPreviewBlob(currentItem());
   };
 

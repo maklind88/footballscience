@@ -41,6 +41,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
     const cached = signedUrlCache.get(cacheKey(attachment));
     return cached?.url && Date.now() <= Number(cached.expiresAt || 0) ? cached.url : "";
   };
+  const getAttachmentPreviewTarget = (attachment) => ({ key: cacheKey(attachment), url: getSignedUrl(attachment) });
   const updateAttachmentTargets = (attachment = {}) => {
     if (typeof document === "undefined") return;
     const key = cacheKey(attachment);
@@ -94,8 +95,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       const kind = getAttachmentKind(attachment);
       const size = Number(attachment.byte_size || attachment.byteSize || 0);
       const sizeLabel = size ? `${Math.ceil(size / 1024)} KB` : "Pending";
-      const key = cacheKey(attachment);
-      const signedUrl = getSignedUrl(attachment);
+      const { key, url: signedUrl } = getAttachmentPreviewTarget(attachment);
       if (signedUrl) queueAttachmentTargetUpdate(attachment);
       const statusLabel = signedUrl ? sizeLabel : `${sizeLabel} · preparing`;
       const content = `
@@ -109,5 +109,5 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       return `<button type="button" class="dashboard-chat-attachment-pill dashboard-chat-evidence-card is-${escapeHtml(kind.key)}${signedUrl ? "" : " is-loading"}" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(signedUrl)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${signedUrl ? "" : "disabled"}>${content}</button>`;
     }).join("")}</div>`;
   };
-  return { queueSignedUrls, renderMessageAttachments };
+  return { getAttachmentPreviewTarget, queueSignedUrls, renderMessageAttachments };
 }

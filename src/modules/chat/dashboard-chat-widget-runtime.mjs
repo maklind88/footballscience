@@ -1,3 +1,11 @@
+export function filterDashboardChatInbox(root, value = "") {
+  const query = value.trim().toLowerCase();
+  root?.querySelectorAll("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]").forEach((button) => {
+    const text = button.dataset.dashboardChatSearch || button.textContent || "";
+    button.hidden = Boolean(query) && !text.toLowerCase().includes(query);
+  });
+}
+
 export function createDashboardChatWidgetRuntime(dependencies = {}) {
   const {
     dashboardChatTeamThreadId = "team",
@@ -1050,6 +1058,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     );
     const previousMessageSearchSelectionStart = wasMessageSearchFocused ? previousMessageSearchInput.selectionStart : null;
     const previousMessageSearchSelectionEnd = wasMessageSearchFocused ? previousMessageSearchInput.selectionEnd : null;
+    const previousInboxSearch = readInputDraft(root.querySelector("[data-dashboard-chat-filter]"));
     const previousDialogDrafts = readDashboardChatDialogDrafts(root);
 
     if (!patchDashboardChatStableShell(root, renderedWidget.html)) {
@@ -1074,6 +1083,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     if (nextThreadList) {
       nextThreadList.scrollTop = previousThreadListScrollTop;
       nextThreadList.scrollLeft = previousThreadListScrollLeft;
+    }
+    if (state.isOpen && previousInboxSearch) {
+      restoreInputDraft(root.querySelector("[data-dashboard-chat-filter]"), previousInboxSearch);
+      if (previousInboxSearch.value) filterDashboardChatInbox(root, previousInboxSearch.value);
     }
     if (wasMessageSearchFocused) {
       const nextMessageSearchInput = root.querySelector("[data-dashboard-chat-message-search]");

@@ -1120,9 +1120,7 @@ test("chat message bubble shows only the clock time inside the bubble", () => {
 
   expect(result.html).toContain('<time class="dashboard-chat-bubble-time" datetime="2026-06-04T07:45:00" title="04 Jun 07:45">07:45</time>');
   expect(result.html).toContain('aria-label="Coach A, 04 Jun 07:45"');
-  expect(dashboardChatCss).toContain("Chat message timestamps live inside the bubble");
-  expect(dashboardChatCss).toContain(".dashboard-chat-bubble:has(.dashboard-chat-bubble-footer) p");
-  expect(dashboardChatCss).toContain("position:absolute!important;right:.62rem!important;bottom:.42rem!important;");
+  expect(result.html).toMatch(/class="dashboard-chat-message-content"[\s\S]*?class="dashboard-chat-message-footer"[\s\S]*?<time class="dashboard-chat-bubble-time"/);
 });
 
 test("chat message menu exposes WhatsApp baseline actions", () => {

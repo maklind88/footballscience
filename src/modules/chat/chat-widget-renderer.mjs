@@ -115,6 +115,18 @@ function getMessageBubbleTimeLabel(value, fullLabel = "") {
   }).format(date);
 }
 
+function getThreadTimeLabel(value, fullLabel) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return fullLabel;
+  const today = new Date();
+  if (dateSeparatorKey(date) === dateSeparatorKey(today)) return getMessageBubbleTimeLabel(value, fullLabel);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: date.getFullYear() === today.getFullYear() ? undefined : "2-digit",
+  });
+}
+
 function isUnreadForCurrentUser(message = {}, currentUser = null) {
   const currentUserId = String(currentUser?.id || "").trim();
   if (!currentUserId || !message?.id || String(message.userId || "") === currentUserId) {
@@ -363,6 +375,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     renderMessageText = (message, _users, options = {}) => defaultRenderMessageText(message, options, escapeHtml),
     renderMessageReactions = () => "",
     renderMessageAttachments = () => "",
+    getAttachmentPreviewTarget = () => ({ key: "", url: "" }),
     renderReplyReference = () => "",
     renderPinnedMessages = () => "",
     renderTypingIndicator = () => "",
@@ -913,6 +926,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     <article class="dashboard-chat-message${isOwn ? " is-own" : ""}${isPreviewOnly ? " is-preview" : ""}${isMentioned ? " is-mentioned" : ""}${isSearchMatch ? " is-search-match" : ""}${isActiveSearchMatch ? " is-active-search-match" : ""}${isFirstUnread ? " is-first-unread" : ""}${message.pinnedAt ? " is-pinned" : ""}${isGroupedWithPrevious ? " is-grouped-with-previous" : ""}${isGroupedWithNext ? " is-grouped-with-next" : ""}${messageStatus ? ` is-${escapeHtml(messageStatus)} is-status-${escapeHtml(messageStatus)}` : ""}${cardStateClasses}" data-dashboard-chat-message-id="${escapeHtml(message.id)}" data-dashboard-chat-message-card${isActiveSearchMatch ? ' data-dashboard-chat-search-active="true"' : ""}${isFirstUnread ? ' data-dashboard-chat-first-unread-message="true"' : ""} aria-label="${escapeHtml(`${userName}${fullTimeLabel ? `, ${fullTimeLabel}` : ""}`)}">
       ${metaMarkup}
       <div class="dashboard-chat-bubble">
+        <div class="dashboard-chat-message-content">
         ${isPreviewOnly ? "" : `<details class="dashboard-chat-message-menu">
           <summary aria-label="Open message actions">
             <span aria-hidden="true">&#8964;</span>
@@ -965,9 +979,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         <p>${renderMessageText(message, users, { searchQuery })}</p>
         ${renderMessageLinkPreview(message)}
         ${renderMessageAttachments(message, users)}
-        ${bubbleFooterMarkup}
+        ${bubbleFooterMarkup || messageStatusFooterMarkup ? `<div class="dashboard-chat-message-footer">${bubbleFooterMarkup}${messageStatusFooterMarkup}</div>` : ""}
+        </div>
       </div>
-      ${messageStatusFooterMarkup}
     </article>
   `;
   }
@@ -1023,7 +1037,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         ? `<span class="dashboard-chat-thread-avatar is-team has-photo" aria-hidden="true"><img src="${escapeHtml(avatarUrl)}" alt=""></span>`
         : `<span class="dashboard-chat-thread-avatar is-team" aria-hidden="true">${escapeHtml(avatarLabel)}</span>`;
     const threadTimeSource = thread.lastActivityAt || thread.lastMessage?.createdAt || thread.apiThread?.lastMessageAt || thread.apiThread?.last_message_at || "";
-    const threadTime = threadTimeSource ? escapeHtml(formatTime(threadTimeSource)) : "";
+    const threadFullTime = threadTimeSource ? formatTime(threadTimeSource) : "";
+    const threadTime = escapeHtml(getThreadTimeLabel(threadTimeSource, threadFullTime));
     const searchText = `${threadLabel} ${preview} ${threadStatus} ${threadKindLabel}`.toLowerCase();
 
     return `
@@ -1034,15 +1049,16 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       data-dashboard-chat-search="${escapeHtml(searchText)}"
       title="${escapeHtml(`${threadLabel} - ${preview}`)}"
       aria-label="${escapeHtml(`${threadLabel}. ${preview}. ${unreadCount ? `${unreadLabel} unread.` : "No unread messages."}`)}"
+      aria-current="${isSelected}"
     >
       ${avatarMarkup}
       <span class="dashboard-chat-thread-copy">
         <span class="dashboard-chat-thread-row">
           <strong>${escapeHtml(threadLabel)}</strong>
-          <small class="dashboard-chat-thread-time${threadTime ? "" : " is-empty"}">${threadTime}</small>
         </span>
         <span class="dashboard-chat-thread-preview-line">
           <small class="dashboard-chat-thread-preview">${escapeHtml(preview)}</small>
+          <time class="dashboard-chat-thread-time${threadTime ? "" : " is-empty"}" datetime="${escapeHtml(threadTimeSource)}" title="${escapeHtml(threadFullTime)}">${threadTime}</time>
         </span>
       </span>
       <span class="dashboard-chat-thread-signals">${signalMarkup}</span>
@@ -1297,9 +1313,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const attachment = entry.attachment || {};
     const name = getAttachmentDisplayName(attachment);
     const size = formatFileSize(attachment.metadata?.byteSize || attachment.byte_size || attachment.size);
-    const url = attachment.signedUrl || attachment.url || "";
+    const { key, url: cachedUrl } = getAttachmentPreviewTarget(attachment);
+    const url = cachedUrl || attachment.signedUrl || attachment.url || "";
     return `
-      <button type="button" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-url="${escapeHtml(url)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(getAttachmentMimeType(attachment))}" ${url ? "" : "disabled"}>
+      <button type="button" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(url)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(getAttachmentMimeType(attachment))}" ${url ? "" : "disabled"}>
         <span>${escapeHtml(getAttachmentDraftIcon(attachment))}</span>
         <small>${escapeHtml(name)}${size ? ` · ${escapeHtml(size)}` : ""}</small>
       </button>
@@ -1454,8 +1471,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const pinnedMessages = getPinnedMessagesForThread(messages, activeThreadId);
     const latestThread = threads.find((thread) => thread.unreadCount) || getLatestThread(threads);
     const activeThreadLabel = activeThread?.label || teamChatTitle;
+    const activeThreadStatus = activeThread ? getThreadStatus(activeThread, users) : "";
     const activeThreadSubLabel = activeThread
-      ? `${getThreadStatus(activeThread, users)} \u00b7 ${activeThread.messageCount} message${activeThread.messageCount === 1 ? "" : "s"}`
+      ? `${activeThreadStatus} \u00b7 ${activeThread.messageCount} message${activeThread.messageCount === 1 ? "" : "s"}`
       : "No messages";
     const headerParticipants = [activeThread?.participant].filter(Boolean);
     const launcherThread = activeThread || latestThread;
@@ -1661,7 +1679,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const emojiPickerMarkup = `
       <details class="dashboard-chat-compose-more dashboard-chat-more-menu dashboard-chat-emoji-menu">
         <summary class="dashboard-chat-emoji-toggle" aria-label="Open emoji picker" title="Insert emoji">
-          <span aria-hidden="true">😊</span>
+          <span aria-hidden="true">&#9786;&#65038;</span>
         </summary>
         <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel dashboard-chat-emoji-picker" role="menu" aria-label="Insert emoji">
           ${emojiSections.map((section) => `
@@ -1759,7 +1777,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 ${renderThreadAvatarStack(activeThread, headerParticipants)}
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-desktop-label">
                   <span>${escapeHtml(activeThreadLabel)}</span>
-                  <small>${escapeHtml(activeThreadSubLabel)}</small>
+                  <small>${escapeHtml(activeThreadStatus)}</small>
                 </span>
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-mobile-label is-inbox">
                   <span>Chats</span>
@@ -1969,7 +1987,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <div class="dashboard-chat-compose-tools" role="group" aria-label="Message tools and attachments">
                 ${emojiPickerMarkup}
                 <button type="button" class="dashboard-chat-attachment-button" data-dashboard-chat-attachment-trigger title="Attach file" aria-label="Attach file">
-                  <span aria-hidden="true">&#128206;</span>
+                  <span aria-hidden="true">&#128206;&#65038;</span>
                 </button>
                 <input type="file" data-dashboard-chat-attachment-input hidden />
               </div>

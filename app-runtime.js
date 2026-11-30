@@ -11,7 +11,7 @@ import { createDashboardChatDomainRuntime } from "./src/modules/chat/dashboard-c
 import { createDashboardChatMessageRuntime } from "./src/modules/chat/dashboard-chat-message-runtime.mjs?v=chat-history-tombstone-20260629";
 import { createDashboardChatMessageActionsRuntime } from "./src/modules/chat/dashboard-chat-message-actions-runtime.mjs";
 import { createDashboardChatMessageRenderRuntime } from "./src/modules/chat/dashboard-chat-message-render-runtime.mjs";
-import { createDashboardChatWidgetRuntime } from "./src/modules/chat/dashboard-chat-widget-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
+import { createDashboardChatWidgetRuntime, filterDashboardChatInbox } from "./src/modules/chat/dashboard-chat-widget-runtime.mjs?v=chat-desktop-20261130";
 import { createDashboardChatLauncherRuntime } from "./src/modules/chat/dashboard-chat-launcher-runtime.mjs";
 import { createDashboardChatComposerRuntime } from "./src/modules/chat/dashboard-chat-composer-runtime.mjs";
 import { createDashboardChatThreadRuntime } from "./src/modules/chat/dashboard-chat-thread-runtime.mjs";
@@ -812,6 +812,7 @@ renderPresenceAvatar: renderDashboardPresenceAvatar,
 renderMessageStatus: (message, users, currentUser) => renderDashboardChatMessageStatus(message, currentUser, escapeHtml),
 renderMessageText: renderDashboardMessageText,
 renderMessageAttachments: dashboardChatAttachmentRenderer.renderMessageAttachments,
+getAttachmentPreviewTarget: dashboardChatAttachmentRenderer.getAttachmentPreviewTarget,
 renderMessageReactions: renderDashboardMessageReactions,
 renderReplyReference: renderDashboardReplyReference,
 renderPinnedMessages: renderDashboardPinnedMessages,
@@ -3009,14 +3010,7 @@ function setDashboardChatPriorityDraft(priority) {
 }
 
 function setDashboardChatReplyDraft(messageId, threadId) {
-  return setDashboardChatReplyDraftFromRuntime(
-    messageId
-      ? {
-          messageId: String(messageId || "").trim(),
-          threadId: normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId),
-        }
-      : null
-  );
+  return setDashboardChatReplyDraftFromRuntime(messageId, threadId);
 }
 
 function setDashboardChatConfirmAction(action = null) {
@@ -3219,7 +3213,7 @@ const {
   getPlatformUsers: () => getPlatformUsers(),
   getDashboardChatTeamChatTitle,
   getDashboardChatReplyDraft: () => dashboardChatReplyDraft,
-  setDashboardChatReplyDraft: setDashboardChatReplyDraftFromRuntime,
+  setDashboardChatReplyDraft: (draft) => setDashboardChatReplyDraft(draft?.messageId, draft?.threadId),
   getDashboardChatPriorityDraft: () => dashboardChatPriorityDraft,
   getDashboardChatConfirmAction: () => dashboardChatConfirmAction,
   getDashboardChatMessageSearchQuery: () => dashboardChatMessageSearchQuery,
@@ -4489,18 +4483,30 @@ event.preventDefault();
 const previewButtons = Array.from(
 ui.dashboardChatWidgetRoot?.querySelectorAll("[data-dashboard-chat-attachment-preview]") || []
 ).filter((button) => button.dataset.dashboardChatAttachmentUrl);
-const previewItems = previewButtons.map((button) => ({
+const previewKey = (button) => button.dataset.dashboardChatAttachmentKey || button.dataset.dashboardChatAttachmentUrl;
+const distinctPreviewButtons = [...new Map(previewButtons.map((button) => [previewKey(button), button])).values()];
+const previewItems = distinctPreviewButtons.map((button) => ({
 url: button.dataset.dashboardChatAttachmentUrl,
 name: button.dataset.dashboardChatAttachmentName,
 mimeType: button.dataset.dashboardChatAttachmentMime,
 }));
-const previewIndex = Math.max(0, previewButtons.indexOf(attachmentPreviewButton));
+const selectedPreviewKey = previewKey(attachmentPreviewButton);
+const previewIndex = Math.max(0, distinctPreviewButtons.findIndex((button) => previewKey(button) === selectedPreviewKey));
+const openedFromDetails = Boolean(attachmentPreviewButton.closest(".dashboard-chat-details-panel"));
 dashboardChatAttachmentPreview.open({
 url: attachmentPreviewButton.dataset.dashboardChatAttachmentUrl,
 name: attachmentPreviewButton.dataset.dashboardChatAttachmentName,
 mimeType: attachmentPreviewButton.dataset.dashboardChatAttachmentMime,
 items: previewItems,
 index: previewIndex,
+returnFocus: () => {
+if (attachmentPreviewButton.isConnected) return attachmentPreviewButton;
+const chatRoot = ui.dashboardChatWidgetRoot;
+const matchingButton = Array.from(chatRoot?.querySelectorAll("[data-dashboard-chat-attachment-preview]") || []).find((button) => (
+  !button.disabled && previewKey(button) === selectedPreviewKey && Boolean(button.closest(".dashboard-chat-details-panel")) === openedFromDetails
+));
+return matchingButton || chatRoot?.querySelector("[data-dashboard-chat-input]");
+},
 });
 return;
 }
@@ -4768,13 +4774,7 @@ const filterInput = event.target.closest("[data-dashboard-chat-filter]");
 if (!filterInput) {
 return;
 }
-const query = filterInput.value.trim().toLowerCase();
-ui.dashboardChatWidgetRoot
-?.querySelectorAll("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]")
-.forEach((threadButton) => {
-const searchableText = threadButton.dataset.dashboardChatSearch || threadButton.textContent || "";
-threadButton.hidden = Boolean(query) && !searchableText.toLowerCase().includes(query);
-});
+filterDashboardChatInbox(ui.dashboardChatWidgetRoot, filterInput.value);
 });
 ui.dashboardChatWidgetRoot?.addEventListener("focusout", (event) => {
 const chatInput = event.target.closest("[data-dashboard-chat-input]");

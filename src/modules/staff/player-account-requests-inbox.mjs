@@ -1,11 +1,10 @@
+import { mountLinkedPlayerAccounts } from "./linked-player-accounts.mjs";
 import { mountPlayerInvitations } from "./player-invitations.mjs";
-
-const reviewerRoles = new Set(["admin", "club-admin"]);
 const reviewEndpoint = "/api/player-account-requests";
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function reviewerKey(user) {
-  if (!user?.id || user.playerOnly || !reviewerRoles.has(user.role)) return "";
+  if (!user?.id || user.playerOnly || user.role !== "admin" || user.status !== "active") return "";
   return JSON.stringify([user.id, user.role, user.status, user.clubId, user.teamId]);
 }
 
@@ -91,38 +90,43 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
 
   function readUser() {
     const store = win.platformAuthStore;
-    return typeof store?.getCurrentUser === "function" ? store.getCurrentUser() : getCurrentUser();
+    const user = typeof store?.getCurrentUser === "function" ? store.getCurrentUser() : getCurrentUser();
+    return store?.canPreviewWorkspaces?.(user) === true ? user : null;
   }
 
   function clear() {
     if (!active) return;
-    const { section, controller, observer, list, status } = active;
+    const { management, section, controller, observer, list, status } = active;
     active = null;
     controller.abort();
     observer?.disconnect();
+    management.hidden = true;
     section.hidden = true;
     list.replaceChildren();
     status.textContent = "";
   }
 
-  function mount(section) {
+  function mount(management) {
     const key = reviewerKey(readUser());
-    if (!section || !key || getActiveWorkspaceId() !== "my-profile") return;
+    if (!management || !key || getActiveWorkspaceId() !== "staff") return;
+    if (active?.management === management && active.key === key) return;
+    clear();
 
-    const document = section.ownerDocument;
+    const section = management.querySelector("[data-player-account-requests]");
+    const document = management.ownerDocument;
     const list = section.querySelector("[data-player-requests-list]");
     const status = section.querySelector("[data-player-requests-status]");
     const refresh = section.querySelector("[data-player-requests-refresh]");
     const controller = new AbortController();
-    const isCurrent = () => active?.controller === controller && section.isConnected &&
-      getActiveWorkspaceId() === "my-profile" && reviewerKey(readUser()) === key;
+    const isCurrent = () => active?.controller === controller && management.isConnected &&
+      getActiveWorkspaceId() === "staff" && reviewerKey(readUser()) === key;
     const observer = typeof win.MutationObserver === "function" ? new win.MutationObserver(() => {
       if (active?.controller === controller && !isCurrent()) clear();
     }) : null;
-    active = { section, controller, observer, list, status };
+    active = { key, management, section, controller, observer, list, status };
     if (document.body) observer?.observe(document.body, { attributes: true, attributeFilter: ["data-active-workspace"] });
     win.addEventListener?.("platform:user-change", ({ detail }) => {
-      if (active?.controller === controller && reviewerKey(detail?.user) !== key) clear();
+      if (active?.controller === controller && (reviewerKey(detail?.user) !== key || !isCurrent())) clear();
     }, { signal: controller.signal });
 
     async function request(method, decision, endpoint = reviewEndpoint) {
@@ -190,12 +194,14 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
           Array.isArray(data.players) && !players.length ? "No active Squad profiles are available to link." : "",
           data.hasMore ? "More requests will appear as you handle these." : "",
         ].filter(Boolean).join(" ");
+        management.hidden = false;
         section.hidden = false;
       } catch (error) {
         if (!isCurrent()) return;
         status.textContent = handled ? `${done} Refresh to see the latest requests.`
           : decision ? error.reason || "The request could not be updated. Try again."
           : "Player account requests could not be loaded. Try again.";
+        management.hidden = false;
         section.hidden = false;
       } finally {
         if (isCurrent()) setBusy(false);
@@ -203,9 +209,9 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     }
 
     refresh.addEventListener("click", () => void load(), { signal: controller.signal });
-    mountPlayerInvitations(section.parentElement.querySelector("[data-player-invitations]"), {
-      request, win, signal: controller.signal,
-    });
+    const mountOptions = { request, win, signal: controller.signal, isCurrent };
+    mountPlayerInvitations(management.querySelector("[data-player-invitations]"), mountOptions);
+    mountLinkedPlayerAccounts(management.querySelector("[data-player-linked-accounts]"), mountOptions);
     void load();
   }
 

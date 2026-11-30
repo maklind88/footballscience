@@ -5,6 +5,8 @@ import adminRequests from "../api/player-account-requests.js";
 import registration from "../apps/player/server/registration.cjs";
 import setup from "../apps/player/server/account-setup.cjs";
 import invitations from "../apps/player/server/invitation.cjs";
+import playerSession from "../apps/player/server/session.cjs";
+import playerAccess from "../apps/player/server/player-access.cjs";
 import auth from "../api/_lib/supabase-admin.js";
 
 const actorId = "5121c05d-5fea-4e77-9882-c0d7bdf69cba";
@@ -17,6 +19,110 @@ const applicant = { firstName: "  Alex ", lastName: " Athlete ", email: "  Alex@
 const admin = { id: actorId, role: "club-admin", status: "active" };
 const requestPath = "/api/player-app?operation=account-request";
 const adminPath = "/api/player-account-requests";
+const linkedAccountsPath = `${adminPath}?view=accounts`;
+const linkedAccount = {
+  playerId: "former-squad-player",
+  userId: requestId,
+  linkedAt: "2026-11-30T13:00:00.123456+00:00",
+};
+
+test("Team lists only scoped account summaries even when the player is absent from Squad", async () => {
+  let actor = admin;
+  let inScope = false;
+  let lookups = 0;
+  const handler = adminRequests.createPlayerAccountRequestsHandler({
+    config, readActor: async () => actor,
+    readRoster: async () => { throw new Error("Synthetic roster unavailable"); },
+    rpc: async (_target, name, fields) => {
+      expect(name).toBe("manage_player_app_accounts");
+      expect(fields).toEqual({ p_actor_id: actorId });
+      lookups += 1;
+      return inScope ? [{ ...linkedAccount, email: "qa-player@example.invalid", canSetPassword: true, privateField: "never" }] : null;
+    },
+  });
+  actor = { ...admin, role: "coach" };
+  expect((await request(handler, "GET", linkedAccountsPath)).status).toBe(403);
+  expect(lookups).toBe(0);
+  actor = admin;
+  expect((await request(handler, "GET", linkedAccountsPath)).status).toBe(403);
+  inScope = true;
+  expect((await request(handler, "GET", linkedAccountsPath)).body).toEqual({
+    ok: true,
+    accounts: [{ ...linkedAccount, name: "Squad player", email: "qa-player@example.invalid", canSetPassword: true }],
+  });
+});
+
+test("Team password change and access revocation apply to the exact binding used by Player App", async () => {
+  const email = "qa-player@example.invalid";
+  const player = { id: linkedAccount.userId, role: "guest", playerOnly: true, status: "active" };
+  let password = "Original-fixture-password";
+  let linked = true;
+  let authCalls = 0;
+  const auditEvents = [];
+  const bind = (token) => playerAccess.readBoundPlayer(token, {
+    readActor: async () => player,
+    rpc: async (name, fields) => {
+      expect(name).toBe("read_performance_player_portal");
+      expect(fields.p_user_id).toBe(player.id);
+      return linked ? { playerId: linkedAccount.playerId } : null;
+    },
+  });
+  const session = playerSession.createSessionHandler({
+    config, bind,
+    fetchAuth: async (_url, options) => {
+      const input = JSON.parse(options.body);
+      if (input.email !== email || input.password !== password) return Response.json({}, { status: 400 });
+      return Response.json({ access_token: "synthetic-player-session", user: { id: player.id } });
+    },
+  });
+  const handler = adminRequests.createPlayerAccountRequestsHandler({
+    config, readActor: async () => admin,
+    rpc: async (_target, name, fields) => {
+      expect(name).toBe("manage_player_app_accounts");
+      expect(fields).toMatchObject({ p_actor_id: actorId, p_player_id: linkedAccount.playerId, p_user_id: player.id });
+      if (!linked || fields.p_linked_at !== linkedAccount.linkedAt) return { status: "stale" };
+      if (fields.p_action === "password-target") return { status: "ready", userId: player.id };
+      expect(fields.p_action).toBe("revoke");
+      linked = false;
+      return { status: "revoked" };
+    },
+    fetchAuth: async (url, options) => {
+      expect(url).toBe(`https://example.invalid/auth/v1/admin/users/${player.id}`);
+      authCalls += 1;
+      if (options.method === "GET") return Response.json({
+        id: player.id, email_confirmed_at: "2026-11-29T12:00:00Z", app_metadata: { role: "player-portal" },
+      });
+      expect(options.method).toBe("PUT");
+      expect(Object.keys(JSON.parse(options.body))).toEqual(["password"]);
+      password = JSON.parse(options.body).password;
+      return Response.json({ id: player.id });
+    },
+    audit: async (actor, event) => { auditEvents.push({ actor, event }); },
+  });
+  const original = password;
+  const replacement = "Replacement-fixture-password";
+  const login = (password) => request(session, "POST", "/api/player-app?operation=session", { body: { email, password } });
+  const mutate = (body) => request(handler, "PATCH", linkedAccountsPath, { body });
+  expect((await login(original)).status).toBe(200);
+  expect((await mutate({ ...linkedAccount, action: "set-password", password: "short" })).status).toBe(400);
+  expect((await mutate({ ...linkedAccount, action: "set-password", password: replacement, teamId: actorId })).status).toBe(400);
+  expect((await mutate({ ...linkedAccount, action: "revoke", linkedAt: "2026-11-30T13:00:00.123455+00:00" })).status).toBe(409);
+  expect(authCalls).toBe(0);
+
+  const reset = await mutate({ ...linkedAccount, action: "set-password", password: replacement });
+  expect(reset.status).toBe(200);
+  expect(reset.body).toEqual({ ok: true });
+  expect((await login(original)).status).toBe(401);
+  expect((await login(replacement)).status).toBe(200);
+
+  expect((await mutate({ ...linkedAccount, action: "revoke" })).status).toBe(200);
+  expect((await bind("Bearer synthetic-player-session")).status).toBe(403);
+  expect((await login(replacement)).status).toBe(403);
+  expect((await mutate({ ...linkedAccount, action: "set-password", password: original })).status).toBe(409);
+  expect(authCalls).toBe(2);
+  expect(auditEvents.map(({ event }) => event.action)).toEqual(["player_app.password_changed", "player_app.access_revoked"]);
+  expect(JSON.stringify(auditEvents)).not.toContain(replacement);
+});
 
 test("club admins can create a code only for a current Squad profile and only its digest reaches storage", async () => {
   const path = `${adminPath}?view=invitations`;

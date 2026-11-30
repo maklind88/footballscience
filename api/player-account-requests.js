@@ -3,6 +3,7 @@ const { getCurrentActor, parseJsonBody, sendJson } = require("./_lib/supabase-ad
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { callPlayerRequestRpc } = require("./_lib/player-account-requests.js");
 const { managePlayerInvitations } = require("./_lib/player-invitations-admin.js");
+const { managePlayerAppAccounts } = require("./_lib/player-app-accounts-admin.js");
 const { readPerformanceRoster } = require("./_lib/performance-load-sources.js");
 const { authorizationHeader, playerRoute } = require("../apps/player/server/player-access.cjs");
 
@@ -21,7 +22,7 @@ function rosterOptions(rows) {
 }
 
 function createPlayerAccountRequestsHandler({ config, readActor = getCurrentActor, rpc = callPlayerRequestRpc,
-  readRoster = readPerformanceRoster } = {}) {
+  readRoster = readPerformanceRoster, fetchAuth, audit } = {}) {
   return playerRoute(["GET", "PATCH", "POST"], async (req, res, target) => {
     const actor = await readActor(authorizationHeader(req));
     if (!guardApiRequest(req, res, { route, actor, requireAuth: true }).ok) return;
@@ -32,6 +33,9 @@ function createPlayerAccountRequestsHandler({ config, readActor = getCurrentActo
     const params = new URL(req.url || route, "http://localhost").searchParams;
     if (params.get("view") === "invitations" && params.size === 1) {
       return managePlayerInvitations(req, res, { actor, target, readRoster, rpc, rosterOptions });
+    }
+    if (params.get("view") === "accounts" && params.size === 1) {
+      return managePlayerAppAccounts(req, res, { actor, target, readRoster, rpc, rosterOptions, fetchAuth, audit });
     }
     if (req.method === "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
 

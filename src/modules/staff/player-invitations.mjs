@@ -1,7 +1,7 @@
 const endpoint = "/api/player-account-requests?view=invitations";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function mountPlayerInvitations(section, { request, win, signal }) {
+export function mountPlayerInvitations(section, { request, win, signal, isCurrent }) {
   if (!section) return;
   const document = section.ownerDocument;
   const form = section.querySelector("[data-player-invitation-form]");
@@ -80,7 +80,7 @@ export function mountPlayerInvitations(section, { request, win, signal }) {
       section.hidden = false;
     } catch (error) {
       if (signal.aborted) return;
-      status.textContent = error.reason || "Player invitations could not be loaded. Reopen My Profile to try again.";
+      status.textContent = error.reason || "Player invitations could not be loaded. Reopen My Team to try again.";
       section.hidden = false;
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -92,6 +92,7 @@ export function mountPlayerInvitations(section, { request, win, signal }) {
     if (select.value) void load("POST", { playerId: select.value });
   }, { signal });
   section.querySelector("[data-copy-invitation]").addEventListener("click", async () => {
+    if (!isCurrent()) return;
     try {
       await win.navigator.clipboard.writeText(code.value);
       if (!signal.aborted) status.textContent = "Code copied.";

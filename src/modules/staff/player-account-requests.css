@@ -1,0 +1,54 @@
+[data-player-requests-status]:empty {
+  display: none;
+}
+
+.player-request-actions {
+  display: grid;
+  gap: .4rem;
+  justify-items: end;
+}
+
+.player-request-approval.platform-form {
+  grid-template-columns: minmax(10rem, 1fr) auto;
+  align-items: end;
+  gap: .5rem;
+  padding: 0;
+}
+
+@media (max-width: 640px) {
+  .player-request-actions {
+    justify-items: stretch;
+  }
+
+  .player-request-approval.platform-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.player-app-management {
+  margin-block-start: 1rem;
+}
+
+.player-app-management > h2 {
+  margin: 0;
+}
+
+.player-app-management .dashboard-panel-head h3 {
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .player-app-management {
+    padding-block-end: calc(5.4rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 640px) {
+  [data-player-requests-list] > .profile-image-field {
+    display: grid;
+  }
+
+  .player-app-management .player-request-approval.platform-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -718,19 +718,17 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   }
 
   .platform-nav-more-menu {
+    /* Keep the open menu outside the scrolling mobile navigation rail. */
+    position: fixed;
     left: auto;
-    right: 0;
-    bottom: calc(100% + 0.72rem);
+    right: max(0.7rem, env(safe-area-inset-right));
+    bottom: 5.42rem;
+    max-height: calc(100dvh - 6.12rem);
+    overflow-y: auto;
   }
 
   .platform-nav-more-menu::before {
-    left: auto;
-    right: 1.08rem;
-    bottom: -0.34rem;
-    border-left: 0;
-    border-bottom: 0;
-    border-right: 1px solid #ffffff1f;
-    border-top: 1px solid #ffffff1f;
+    display: none;
   }
 
   .platform-main,

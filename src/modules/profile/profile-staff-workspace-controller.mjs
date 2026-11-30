@@ -1,4 +1,5 @@
-import { createPlayerAccountRequestsInbox } from "./player-account-requests-inbox.mjs";
+import { createPlayerAccountRequestsInbox } from "../staff/player-account-requests-inbox.mjs";
+import { renderPlayerAppManagement } from "../staff/player-app-management-renderer.mjs";
 
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
@@ -44,7 +45,6 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   }
 
   function renderProfileWorkspace(message = "") {
-    playerRequestsInbox.clear();
     const ui = getUi();
     if (!ui.profileWorkspace) return;
     const user = getCurrentUser();
@@ -64,7 +64,6 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       hasProfilePhoto: Boolean(getUserProfileImageUrl(user)),
       message: getProfileWorkspaceMessage(message),
     });
-    playerRequestsInbox.mount(ui.profileWorkspace.querySelector?.("[data-player-account-requests]"));
   }
 
   function renderStaffWorkspace(message = "") {
@@ -101,6 +100,11 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       teamOptions,
       message,
     });
+    const playerAppWorkspace = ui.teamPlayerAppWorkspace;
+    if (playerAppWorkspace && !playerAppWorkspace.firstElementChild) {
+      playerAppWorkspace.innerHTML = renderPlayerAppManagement();
+    }
+    playerRequestsInbox.mount(playerAppWorkspace?.firstElementChild);
   }
 
   return {

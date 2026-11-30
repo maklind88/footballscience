@@ -1,14 +1,13 @@
 const DETAILS_TABS = Object.freeze(["people", "shared", "settings"]);
+const DIRECT_DETAILS_TABS = Object.freeze(["shared", "settings"]);
 
-function normalizeDetailsTab(value) {
-  const tab = String(value || "people").trim().toLowerCase();
-  return DETAILS_TABS.includes(tab) ? tab : "people";
+function isDirectThread(thread, threadId) {
+  return thread?.type === "dm" || String(threadId || "").startsWith("dm:");
 }
 
 export function createDashboardChatDetailsRenderer(dependencies = {}) {
   const {
     escapeHtml = (value) => String(value ?? ""),
-    formatTime = () => "",
     formatUserName = () => "Staff",
     renderPresenceAvatar = () => "",
     renderPinnedMessages = () => "",
@@ -21,10 +20,10 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     canClearThread = () => false,
   } = dependencies;
 
-  function renderTabs(activeTab) {
+  function renderTabs(tabs, activeTab) {
     return `
       <div class="dashboard-chat-details-tabs" role="tablist" aria-label="Conversation details">
-        ${DETAILS_TABS.map((tab) => `
+        ${tabs.map((tab) => `
           <button
             type="button"
             class="dashboard-chat-details-tab${activeTab === tab ? " is-active" : ""}"
@@ -37,61 +36,38 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     `;
   }
 
-  function renderPeople({ activeThread, activeThreadId, currentUser, users }) {
+  function renderPeople({ activeThread, users }) {
     const participants = getThreadDetailParticipants(activeThread, users).slice(0, 40);
-    const canManageParticipants = Boolean(activeThread?.permissions?.canManageParticipants && !activeThread?.isTeamThread);
 
     return `
       <div class="dashboard-chat-details-view is-people" role="tabpanel">
-        <div class="dashboard-chat-details-section-head">
-          <span>
-            <strong>People</strong>
-            <small>${escapeHtml(`${participants.length} participant${participants.length === 1 ? "" : "s"}`)}</small>
-          </span>
-          ${canManageParticipants ? `
-            <button type="button" data-dashboard-chat-participant-action="add" data-dashboard-chat-participant-thread="${escapeHtml(activeThreadId)}">Edit people</button>
-          ` : ""}
-        </div>
-        <div class="dashboard-chat-details-people">
-          ${participants.length ? participants.map((participant) => {
-            const participantId = String(participant.id || participant.userId || "").trim();
-            const participantRole = String(participant.chatParticipantRole || participant.participantRole || participant.participant_role || participant.role || "member").trim();
-            const readLabel = participant.lastReadAt ? `Read ${formatTime(participant.lastReadAt)}` : "Not read yet";
-            const canRemoveParticipant = Boolean(canManageParticipants && participantId && participantId !== currentUser?.id && participantRole !== "owner");
-            return `
-              <span>
+        ${participants.length ? `
+          <ul class="dashboard-chat-details-people">
+            ${participants.map((participant) => `
+              <li>
                 ${renderPresenceAvatar(participant, "dashboard-chat-details-avatar")}
-                <small>
-                  <strong>${escapeHtml(formatUserName(participant))}</strong>
-                  <em>${escapeHtml(`${participantRole || "member"} · ${readLabel}`)}</em>
-                </small>
-                ${canRemoveParticipant ? `
-                  <button type="button" data-dashboard-chat-participant-action="remove" data-dashboard-chat-participant-thread="${escapeHtml(activeThreadId)}" data-dashboard-chat-participant-id="${escapeHtml(participantId)}" aria-label="${escapeHtml(`Remove ${formatUserName(participant)}`)}">&times;</button>
-                ` : ""}
-              </span>
-            `;
-          }).join("") : "<em>No participants loaded yet.</em>"}
-        </div>
+                <span class="dashboard-chat-details-person-name">${escapeHtml(formatUserName(participant))}</span>
+              </li>
+            `).join("")}
+          </ul>
+        ` : '<p class="dashboard-chat-details-empty">No participants to show.</p>'}
       </div>
     `;
   }
 
-  function renderSearch({ activeThreadLabel, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount }) {
+  function renderSearch({ messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount }) {
     const normalizedSearch = String(messageSearchQuery || "").trim();
     const activeMatchPosition = searchMatchCount
       ? Math.min(Math.max(Number(searchActiveMatchIndex) || 0, 0), searchMatchCount - 1) + 1
       : 0;
-    const searchSummary = normalizedSearch
-      ? searchMatchCount
-        ? `${activeMatchPosition} of ${searchMatchCount} matches in ${threadMessageCount} messages`
-        : `No matches in ${threadMessageCount} messages`
-      : "Search messages in this conversation";
+    const searchSummary = searchMatchCount
+      ? `${activeMatchPosition} of ${searchMatchCount} matches in ${threadMessageCount} messages`
+      : `No matches in ${threadMessageCount} messages`;
 
     return `
       <label class="dashboard-chat-details-search">
-        <span>Search conversation</span>
-        <input type="search" data-dashboard-chat-message-search value="${escapeHtml(normalizedSearch)}" placeholder="${escapeHtml(`Search ${activeThreadLabel}`)}" autocomplete="off">
-        <small>${escapeHtml(searchSummary)}</small>
+        <input type="search" data-dashboard-chat-message-search value="${escapeHtml(normalizedSearch)}" placeholder="Search messages" aria-label="Search messages" autocomplete="off">
+        ${normalizedSearch ? `<small>${escapeHtml(searchSummary)}</small>` : ""}
       </label>
       ${normalizedSearch ? `
         <div class="dashboard-chat-search-nav" aria-label="Search result navigation">
@@ -107,7 +83,9 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     const { activeThread, activeThreadId, activeThreadLabel, currentUser, users, messages, pinnedMessages } = context;
     const files = getThreadFiles(messages, activeThreadId);
     const links = getThreadLinks(messages, activeThreadId);
-    const assistantMarkup = `
+    const actionItems = activeThread?.apiThread?.actionItems || activeThread?.actionItems || [];
+    const hasSharedItems = Boolean(pinnedMessages.length || files.length || links.length);
+    const assistantMarkup = hasSharedItems || actionItems.length ? `
       ${renderThreadIntelligencePanel({ activeThreadId, activeThreadLabel, messages, pinnedMessages, users, currentUser })}
       ${renderThreadActionPlanPanel({
         activeThreadId,
@@ -115,28 +93,21 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
         pinnedMessages,
         users,
         currentUser,
-        actionItems: activeThread?.apiThread?.actionItems || activeThread?.actionItems || [],
+        actionItems,
       })}
-    `.trim();
+    `.trim() : "";
 
     return `
       <div class="dashboard-chat-details-view is-shared" role="tabpanel">
         ${renderSearch(context)}
-        <div class="dashboard-chat-details-grid" aria-label="Shared items summary">
-          <article><span>Pins</span><strong>${escapeHtml(String(pinnedMessages.length))}</strong></article>
-          <article><span>Files</span><strong>${escapeHtml(String(files.length))}</strong></article>
-          <article><span>Links</span><strong>${escapeHtml(String(links.length))}</strong></article>
-        </div>
         ${pinnedMessages.length ? `
           <div class="dashboard-chat-details-section">
             <strong>Pinned</strong>
             ${renderPinnedMessages(pinnedMessages, users, currentUser)}
           </div>
         ` : ""}
-        <div class="dashboard-chat-details-section">
-          <strong>Shared</strong>
-          ${renderAttachmentLibrary(messages, activeThreadId)}
-        </div>
+        ${renderAttachmentLibrary(files, links)}
+        ${hasSharedItems ? "" : '<p class="dashboard-chat-details-empty">No shared items yet.</p>'}
         ${assistantMarkup ? `
           <details class="dashboard-chat-assistant-section">
             <summary>Conversation assistant</summary>
@@ -150,8 +121,8 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
   function renderSettings({ activeThread, activeThreadId, currentUser, notificationState, notificationDiagnosticsMarkup = "" }) {
     const participants = getThreadDetailParticipants(activeThread, []).slice(0, 40);
     const threadSettings = activeThread?.settings || {};
-    const canManageParticipants = Boolean(activeThread?.permissions?.canManageParticipants && !activeThread?.isTeamThread);
-    const canManageGroup = Boolean(activeThread?.type === "group" && canManageParticipants);
+    const canManageParticipants = Boolean(activeThread?.permissions?.canManageParticipants && !activeThread?.isTeamThread && !isDirectThread(activeThread, activeThreadId));
+    const canManageGroup = activeThread?.type === "group" && canManageParticipants;
     const canArchiveForMe = Boolean(activeThread?.permissions?.canArchiveForMe && !activeThread?.isTeamThread);
     const canDeleteForMe = Boolean(activeThread?.permissions?.canDeleteForMe && !activeThread?.isTeamThread);
     const canLeaveThread = Boolean(activeThread?.permissions?.canLeave && activeThread?.type === "group");
@@ -162,19 +133,18 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
     return `
       <div class="dashboard-chat-details-view is-settings" role="tabpanel">
         <div class="dashboard-chat-details-section">
-          <strong>Conversation</strong>
           <div class="dashboard-chat-settings-grid">
-            <button type="button" data-dashboard-chat-thread-setting="toggle-mute" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}" class="${threadSettings.muted ? "is-active" : ""}">
+            <button type="button" data-dashboard-chat-thread-setting="toggle-mute" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}" aria-pressed="${Boolean(threadSettings.muted)}" class="${threadSettings.muted ? "is-active" : ""}">
               <span>${threadSettings.muted ? "Muted" : "Mute"}</span>
               <small>${threadSettings.muted ? "Notifications paused" : "Pause this chat"}</small>
             </button>
-            <button type="button" data-dashboard-chat-thread-setting="toggle-pin" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}" class="${threadSettings.pinned ? "is-active" : ""}">
+            <button type="button" data-dashboard-chat-thread-setting="toggle-pin" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}" aria-pressed="${Boolean(threadSettings.pinned)}" class="${threadSettings.pinned ? "is-active" : ""}">
               <span>${threadSettings.pinned ? "Pinned" : "Pin"}</span>
               <small>${threadSettings.pinned ? "Shown first" : "Keep near top"}</small>
             </button>
             <button type="button" data-dashboard-chat-widget-toggle-notifications aria-pressed="${notificationsEnabled}">
-              <span>Notifications</span>
-              <small>${notificationsEnabled ? "Enabled on this device" : "Disabled on this device"}</small>
+              <span>Device notifications</span>
+              <small>${notificationsEnabled ? "On" : "Off"}</small>
             </button>
             ${canManageGroup ? `
               <button type="button" data-dashboard-chat-thread-setting="rename" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}">
@@ -185,37 +155,38 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
                 <span>Group image</span>
                 <small>${escapeHtml(threadSettings.avatarUrl ? "Photo set" : threadSettings.avatarLabel || "Photo or initials")}</small>
               </button>
+            ` : ""}
+            ${canManageParticipants ? `
               <button type="button" data-dashboard-chat-participant-action="add" data-dashboard-chat-participant-thread="${escapeHtml(activeThreadId)}">
                 <span>Edit people</span>
                 <small>${escapeHtml(`${participants.length || 0} participant${participants.length === 1 ? "" : "s"}`)}</small>
               </button>
             ` : ""}
-            ${canArchiveForMe ? `
-              <button type="button" data-dashboard-chat-thread-user-state="archive" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}">
-                <span>Archive</span><small>Hide from your inbox</small>
-              </button>
-            ` : ""}
           </div>
-          ${notificationDiagnosticsMarkup}
         </div>
-        ${(canDeleteForMe || canLeaveThread || canBlockThread || canClearActiveThread || canManageGroup) ? `
-          <div class="dashboard-chat-details-section is-danger-zone">
-            <strong>Conversation actions</strong>
+        ${(canArchiveForMe || canDeleteForMe || canLeaveThread || canBlockThread || canClearActiveThread || canManageGroup || notificationDiagnosticsMarkup) ? `
+          <details class="dashboard-chat-details-actions" data-dashboard-chat-details-actions>
+            <summary>More actions</summary>
             <div class="dashboard-chat-settings-grid">
+              ${canArchiveForMe ? `<button type="button" data-dashboard-chat-thread-user-state="archive" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Archive</span><small>Hide from your inbox</small></button>` : ""}
               ${canDeleteForMe ? `<button type="button" class="is-danger" data-dashboard-chat-thread-user-state="delete" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Delete for me</span><small>Remove your copy</small></button>` : ""}
               ${canLeaveThread ? `<button type="button" class="is-danger" data-dashboard-chat-leave-thread="${escapeHtml(activeThreadId)}"><span>Leave group</span><small>Remove yourself</small></button>` : ""}
               ${canBlockThread ? `<button type="button" class="is-danger" data-dashboard-chat-thread-user-state="block" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"><span>Block chat</span><small>Remove this direct chat</small></button>` : ""}
               ${canClearActiveThread ? `<button type="button" class="is-danger" data-dashboard-clear-thread data-dashboard-chat-clear-thread="${escapeHtml(activeThreadId)}"><span>Clear chat</span><small>Delete for everyone</small></button>` : ""}
               ${canManageGroup ? `<button type="button" class="is-danger" data-dashboard-chat-archive-thread="${escapeHtml(activeThreadId)}"><span>Delete group</span><small>Remove group for everyone</small></button>` : ""}
             </div>
-          </div>
+            ${notificationDiagnosticsMarkup}
+          </details>
         ` : ""}
       </div>
     `;
   }
 
   function renderThreadDetailsPanel(context = {}) {
-    const activeTab = normalizeDetailsTab(context.detailsTab);
+    const isDirect = isDirectThread(context.activeThread, context.activeThreadId);
+    const tabs = isDirect ? DIRECT_DETAILS_TABS : DETAILS_TABS;
+    const requestedTab = String(context.detailsTab || "").trim().toLowerCase();
+    const activeTab = tabs.includes(requestedTab) ? requestedTab : tabs[0];
     const content = activeTab === "shared"
       ? renderShared(context)
       : activeTab === "settings"
@@ -223,16 +194,12 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
         : renderPeople(context);
 
     return `
-      <section class="dashboard-chat-details-panel" aria-label="Conversation details">
+      <section class="dashboard-chat-details-panel${isDirect ? " is-direct" : ""}" aria-label="Conversation details">
         <header>
-          <div>
-            <span class="dashboard-chat-details-kicker">Conversation</span>
-            <strong>${escapeHtml(context.activeThreadLabel || "Conversation")}</strong>
-            <small>${escapeHtml(context.activeThreadSubLabel || "")}</small>
-          </div>
+          <strong>Conversation details</strong>
           <button type="button" data-dashboard-chat-details-close aria-label="Close conversation details">&times;</button>
         </header>
-        ${renderTabs(activeTab)}
+        ${renderTabs(tabs, activeTab)}
         <div class="dashboard-chat-details-content">${content}</div>
       </section>
     `;

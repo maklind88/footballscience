@@ -1059,6 +1059,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const previousMessageSearchSelectionStart = wasMessageSearchFocused ? previousMessageSearchInput.selectionStart : null;
     const previousMessageSearchSelectionEnd = wasMessageSearchFocused ? previousMessageSearchInput.selectionEnd : null;
     const previousInboxSearch = readInputDraft(root.querySelector("[data-dashboard-chat-filter]"));
+    const wasDetailsActionsOpen = root.querySelector("[data-dashboard-chat-details-actions]")?.open;
     const previousDialogDrafts = readDashboardChatDialogDrafts(root);
 
     if (!patchDashboardChatStableShell(root, renderedWidget.html)) {
@@ -1075,6 +1076,9 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       focusDashboardChatElement(root.querySelector("[data-dashboard-chat-create-menu-trigger]"));
     }
     restoreDashboardChatDialogDrafts(root, previousDialogDrafts);
+    if (wasDetailsActionsOpen && previousActiveChatThreadId === renderedWidget.activeThreadId) {
+      root.querySelector("[data-dashboard-chat-details-actions]")?.setAttribute("open", "");
+    }
     if (shouldClearSubmittedComposerDraft) {
       dashboardChatSubmittedComposerDrafts.delete(previousComposerThreadId);
     }

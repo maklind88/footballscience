@@ -1246,10 +1246,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       .reverse();
   }
 
-  function getSafePanelId(value = "") {
-    return String(value || "thread").replace(/[^a-zA-Z0-9_-]/g, "-") || "thread";
-  }
-
   function getAttachmentDisplayName(attachment = {}) {
     return String(
       attachment.metadata?.fileName ||
@@ -1263,24 +1259,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
 
   function getAttachmentMimeType(attachment = {}) {
     return String(attachment.metadata?.mimeType || attachment.mimeType || attachment.mime_type || "").toLowerCase();
-  }
-
-  function getAttachmentLibraryType(attachment = {}) {
-    const mimeType = getAttachmentMimeType(attachment);
-    const fileName = getAttachmentDisplayName(attachment).toLowerCase();
-    if (mimeType.startsWith("image/") || mimeType.startsWith("video/") || /\.(png|jpe?g|webp|gif|svg|mp4|mov|m4v|webm)$/.test(fileName)) {
-      return "media";
-    }
-    if (
-      mimeType.includes("pdf") ||
-      mimeType.includes("document") ||
-      mimeType.includes("spreadsheet") ||
-      mimeType.includes("presentation") ||
-      /\.(pdf|docx?|xlsx?|pptx?|csv|txt|rtf)$/.test(fileName)
-    ) {
-      return "docs";
-    }
-    return "files";
   }
 
   function getThreadLinks(messages = [], activeThreadId = teamThreadId) {
@@ -1317,7 +1295,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const url = cachedUrl || attachment.signedUrl || attachment.url || "";
     return `
       <button type="button" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(url)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(getAttachmentMimeType(attachment))}" ${url ? "" : "disabled"}>
-        <span>${escapeHtml(getAttachmentDraftIcon(attachment))}</span>
+        <span aria-hidden="true">${escapeHtml(getAttachmentDraftIcon(attachment))}</span>
         <small>${escapeHtml(name)}${size ? ` · ${escapeHtml(size)}` : ""}</small>
       </button>
     `;
@@ -1326,61 +1304,34 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
   function renderLinkLibraryItem(url = "") {
     return `
       <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
-        <span>LINK</span>
+        <span aria-hidden="true">&#8599;</span>
         <small>${escapeHtml(getLinkLabel(url))}</small>
       </a>
     `;
   }
 
-  function renderLibraryPanel(section) {
-    return `
-      <div class="dashboard-chat-library-panel is-${escapeHtml(section.key)}">
-        ${
-          section.items.length
-            ? section.items.map((item) => (section.key === "links" ? renderLinkLibraryItem(item) : renderAttachmentLibraryItem(item))).join("")
-            : `<em>No ${escapeHtml(section.label.toLowerCase())} yet.</em>`
-        }
-      </div>
-    `;
-  }
-
-  function renderAttachmentLibrary(messages = [], activeThreadId = teamThreadId) {
-    const attachments = getThreadFiles(messages, activeThreadId);
-    const links = getThreadLinks(messages, activeThreadId);
-    const sections = [
-      { key: "media", label: "Media", items: attachments.filter((entry) => getAttachmentLibraryType(entry.attachment) === "media") },
-      { key: "docs", label: "Docs", items: attachments.filter((entry) => getAttachmentLibraryType(entry.attachment) === "docs") },
-      { key: "links", label: "Links", items: links },
-      { key: "files", label: "Files", items: attachments.filter((entry) => getAttachmentLibraryType(entry.attachment) === "files") },
-    ];
-    const panelId = `dashboardChatLibrary-${getSafePanelId(activeThreadId)}`;
+  function renderAttachmentLibrary(attachments, links) {
+    if (!attachments.length && !links.length) return "";
     return `
       <div class="dashboard-chat-attachment-library">
-        ${sections
-          .map((section, index) => `<input class="dashboard-chat-library-radio is-${escapeHtml(section.key)}" type="radio" id="${escapeHtml(`${panelId}-${section.key}`)}" name="${escapeHtml(panelId)}" ${index === 0 ? "checked" : ""}>`)
-          .join("")}
-        <div class="dashboard-chat-library-tabs" role="tablist" aria-label="Attachment library">
-          ${sections
-            .map(
-              (section) => `
-                <label for="${escapeHtml(`${panelId}-${section.key}`)}">
-                  ${escapeHtml(section.label)}
-                  <span>${escapeHtml(String(section.items.length))}</span>
-                </label>
-              `
-            )
-            .join("")}
-        </div>
-        <div class="dashboard-chat-library-panels">
-          ${sections.map(renderLibraryPanel).join("")}
-        </div>
+        ${attachments.length ? `
+          <div class="dashboard-chat-details-section">
+            <strong>Files</strong>
+            <div class="dashboard-chat-details-library-items">${attachments.map(renderAttachmentLibraryItem).join("")}</div>
+          </div>
+        ` : ""}
+        ${links.length ? `
+          <div class="dashboard-chat-details-section">
+            <strong>Links</strong>
+            <div class="dashboard-chat-details-library-items">${links.map(renderLinkLibraryItem).join("")}</div>
+          </div>
+        ` : ""}
       </div>
     `;
   }
 
   const { renderThreadDetailsPanel } = createDashboardChatDetailsRenderer({
     escapeHtml,
-    formatTime,
     formatUserName,
     renderPresenceAvatar,
     renderPinnedMessages,
@@ -1912,7 +1863,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ${renderConfirmDialog(confirmAction)}
       ${isOpen ? groupCreateOverlayMarkup : ""}
       ${isOpen ? renderThreadSettingsDialog(threadSettingsDialog, threads, users, currentUser) : ""}
-      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, activeThreadLabel, activeThreadSubLabel, currentUser, users, messages, pinnedMessages, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount: hasThreadMessages.length, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
+      ${isOpen && detailsOpen ? renderThreadDetailsPanel({ activeThread, activeThreadId, activeThreadLabel, currentUser, users, messages, pinnedMessages, messageSearchQuery, searchMatchCount, searchActiveMatchIndex, threadMessageCount: hasThreadMessages.length, notificationState, notificationDiagnosticsMarkup, detailsTab }) : ""}
       <div class="dashboard-chat-widget-body">
         <section class="dashboard-chat-thread-list" aria-label="Chat threads">
           <div class="dashboard-chat-inbox-head">

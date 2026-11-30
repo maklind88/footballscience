@@ -1,6 +1,7 @@
 @import url("./src/modules/chat/chat-desktop.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-inbox.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-overlays.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-details-panel.css") layer(chat-desktop);
 
 /* Compact chat layout and base interaction styles. */
 .dashboard-chat-message-content,

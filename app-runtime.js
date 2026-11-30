@@ -11,7 +11,8 @@ import { createDashboardChatDomainRuntime } from "./src/modules/chat/dashboard-c
 import { createDashboardChatMessageRuntime } from "./src/modules/chat/dashboard-chat-message-runtime.mjs?v=chat-history-tombstone-20260629";
 import { createDashboardChatMessageActionsRuntime } from "./src/modules/chat/dashboard-chat-message-actions-runtime.mjs";
 import { createDashboardChatMessageRenderRuntime } from "./src/modules/chat/dashboard-chat-message-render-runtime.mjs";
-import { handleDashboardChatGroupCreateKey, normalizeDashboardChatGroupNameInput, syncDashboardChatGroupCreateForm } from "./src/modules/chat/chat-group-create.mjs";
+import { filterDashboardChatDirectCreateUsers } from "./src/modules/chat/chat-direct-create.mjs";
+import { handleDashboardChatPickerKey, normalizeDashboardChatGroupNameInput, syncDashboardChatGroupCreateForm } from "./src/modules/chat/chat-group-create.mjs";
 import { handleDashboardChatMessageMenuKey, positionDashboardChatMessageMenu } from "./src/modules/chat/chat-message-menu.mjs";
 import { createDashboardChatWidgetRuntime, filterDashboardChatInbox } from "./src/modules/chat/dashboard-chat-widget-runtime.mjs?v=chat-desktop-20261130";
 import { createDashboardChatLauncherRuntime } from "./src/modules/chat/dashboard-chat-launcher-runtime.mjs";
@@ -1443,50 +1444,6 @@ function filterDashboardChatGroupCreateUsers(form) {
   syncDashboardChatGroupCreateForm(form);
 }
 
-function syncDashboardChatDirectCreateForm(form) {
-  if (!form) {
-    return;
-  }
-  const selectedInput = form.querySelector("input[name='participantId']:checked");
-  const visibleCount = Array.from(form.querySelectorAll("[data-dashboard-chat-direct-user-search]")).filter((row) => !row.hidden).length;
-  const submitButton = form.querySelector("[data-dashboard-chat-direct-create-submit]");
-  const statusElement = form.querySelector("[data-dashboard-chat-direct-filter-status]");
-  form.querySelectorAll("[data-dashboard-chat-direct-user-search]").forEach((row) => {
-    const radio = row.querySelector("input[name='participantId']");
-    row.classList.toggle("is-selected", Boolean(radio?.checked));
-    row.classList.toggle("is-starting", Boolean(radio?.checked && form.dataset.busy === "true"));
-  });
-  if (submitButton) {
-    const selectedHasExistingThread = Boolean(selectedInput?.dataset.dashboardChatDirectExistingThread);
-    submitButton.disabled = !selectedInput || form.dataset.busy === "true";
-    submitButton.setAttribute("aria-disabled", submitButton.disabled ? "true" : "false");
-    submitButton.title = selectedInput ? (selectedHasExistingThread ? "Opening chat..." : "Starting chat...") : "Choose a teammate";
-    if (form.dataset.busy !== "true") {
-      submitButton.textContent = selectedInput
-        ? `${selectedHasExistingThread ? "Open" : "Start"} chat with ${String(selectedInput.dataset.dashboardChatDirectParticipantName || "teammate").trim() || "teammate"}`
-        : "Start chat";
-    }
-  }
-  if (statusElement) {
-    const selectedHasExistingThread = Boolean(selectedInput?.dataset.dashboardChatDirectExistingThread);
-    statusElement.textContent = selectedInput
-      ? `${selectedHasExistingThread ? "Opening" : "Starting"} ${String(selectedInput.dataset.dashboardChatDirectParticipantName || "chat").trim() || "chat"}...`
-      : `${visibleCount} teammate${visibleCount === 1 ? "" : "s"} visible · start new or open existing`;
-  }
-}
-
-function filterDashboardChatDirectCreateUsers(form) {
-  if (!form) {
-    return;
-  }
-  const query = String(form.querySelector("[data-dashboard-chat-direct-user-filter]")?.value || "").trim().toLowerCase();
-  form.querySelectorAll("[data-dashboard-chat-direct-user-search]").forEach((row) => {
-    const searchableText = row.dataset.dashboardChatDirectUserSearch || row.textContent || "";
-    row.hidden = Boolean(query) && !searchableText.toLowerCase().includes(query);
-  });
-  syncDashboardChatDirectCreateForm(form);
-}
-
 const getDashboardSupabaseClientFromAuthStore = () => {
   const authStore = getPlatformAuthStore?.();
   return authStore?.getSupabaseClient?.() || authStore?.supabase || null;
@@ -2833,7 +2790,7 @@ setDashboardChatComposerAttachmentDraft,
 setDashboardChatGroupCreatorOpen,
 setDashboardChatMessageSearchQuery,
 showDashboardChatWidgetToast,
-syncDashboardChatDirectCreateForm,
+activateDashboardChatThread,
 syncDashboardChatGroupCreateForm,
 writeDashboardChatWidgetState,
 focusDashboardChatWidgetComposer,
@@ -2847,7 +2804,7 @@ createDashboardChatAttachmentIntent,
 createDashboardAdvancedChatThread,
 handleDashboardChatAttachmentInputChange,
 setDashboardChatGroupCreateError,
-createDashboardDirectThreadFromForm,
+openDashboardChatDirectThread,
 createDashboardCustomGroupThreadFromForm,
 } = dashboardChatComposerRuntime;
 const {
@@ -3721,7 +3678,7 @@ ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-create-menu-trig
 });
 }
 function closeDashboardChatGroupCreator({ focusCreateMenu = true, render = true } = {}) {
-if (!dashboardChatGroupCreatorOpen || ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-group-create-form][aria-busy=true]")) {
+if (!dashboardChatGroupCreatorOpen || ui.dashboardChatWidgetRoot?.querySelector(".dashboard-chat-group-create-card [aria-busy=true]")) {
 return false;
 }
 setDashboardChatGroupCreatorOpen(false, { render: false });
@@ -3733,6 +3690,35 @@ if (focusCreateMenu) {
 focusDashboardChatCreateMenuTrigger();
 }
 return true;
+}
+function activateDashboardChatThread(threadId) {
+  const currentThreadId = normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
+  const isThreadSwitch = threadId !== currentThreadId;
+  clearDashboardChatTyping();
+  setDashboardChatReplyDraft("", "");
+  setDashboardChatPriorityDraft("normal");
+  dashboardChatMessageSearchQuery = "";
+  dashboardChatDetailsOpen = false;
+  dashboardChatDetailsTab = "people";
+  setDashboardChatGroupCreatorOpen(false, { render: false });
+  dashboardChatCreatorMode = "group";
+  dashboardChatMobileConversationOpen = true;
+  writeDashboardChatWidgetState({
+    isOpen: true,
+    selectedThreadId: threadId,
+  });
+  if (isThreadSwitch) {
+    requestDashboardChatScrollToLatest(threadId);
+  }
+  markDashboardChatWidgetNotificationSeenForThread(threadId);
+  hideDashboardChatWidgetToast();
+  renderDashboardChatWidget();
+  if (isThreadSwitch) {
+    scrollDashboardChatActiveThreadToLatest(threadId);
+  }
+  queueDashboardChatThreadSummaryRefresh({ delayMs: 0, immediate: true, forceNetwork: true });
+  void refreshDashboardChatFromApi({ threadId, forceNetwork: true });
+  focusDashboardChatWidgetComposer();
 }
 function closeDashboardChatThreadSettingsDialog({ render = true } = {}) {
 if (!dashboardChatThreadSettingsDialog) {
@@ -4385,16 +4371,9 @@ event.preventDefault();
 closeDashboardChatGroupCreator();
 return;
 }
-const directCreateUserRow = event.target.closest("[data-dashboard-chat-direct-user-search]");
-if (directCreateUserRow) {
-const directCreateForm = directCreateUserRow.closest("[data-dashboard-chat-direct-create-form]");
-const directParticipantInput = directCreateUserRow.querySelector("input[name='participantId']");
-if (directCreateForm && directParticipantInput && directCreateForm.dataset.busy !== "true") {
-event.preventDefault();
-directParticipantInput.checked = true;
-syncDashboardChatDirectCreateForm(directCreateForm);
-await createDashboardDirectThreadFromForm(directCreateForm);
-}
+const recipient = event.target.closest("[data-dashboard-chat-direct-recipient]");
+if (recipient) {
+await openDashboardChatDirectThread(recipient.closest("[data-dashboard-chat-direct-create-form]"), recipient);
 return;
 }
 const removeGroupParticipant = event.target.closest("[data-dashboard-chat-remove-group-participant]");
@@ -4555,33 +4534,7 @@ const threadId = normalizeDashboardChatThreadId(threadSwitchButton.dataset.dashb
 if (!threadId) {
 return;
 }
-const currentThreadId = normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
-const isThreadSwitch = threadId !== currentThreadId;
-clearDashboardChatTyping();
-setDashboardChatReplyDraft("", "");
-setDashboardChatPriorityDraft("normal");
-dashboardChatMessageSearchQuery = "";
-dashboardChatDetailsOpen = false;
-dashboardChatDetailsTab = "people";
-setDashboardChatGroupCreatorOpen(false, { render: false });
-dashboardChatCreatorMode = "group";
-dashboardChatMobileConversationOpen = true;
-writeDashboardChatWidgetState({
-isOpen: true,
-selectedThreadId: threadId,
-});
-if (isThreadSwitch) {
-requestDashboardChatScrollToLatest(threadId);
-}
-markDashboardChatWidgetNotificationSeenForThread(threadId);
-hideDashboardChatWidgetToast();
-renderDashboardChatWidget();
-if (isThreadSwitch) {
-scrollDashboardChatActiveThreadToLatest(threadId);
-}
-queueDashboardChatThreadSummaryRefresh({ delayMs: 0, immediate: true, forceNetwork: true });
-void refreshDashboardChatFromApi({ threadId, forceNetwork: true });
-focusDashboardChatWidgetComposer();
+activateDashboardChatThread(threadId);
 return;
 }
 const clearThreadButton = event.target.closest("[data-dashboard-clear-thread]");
@@ -4719,13 +4672,9 @@ syncDashboardChatGroupCreateForm(groupCreateForm);
 }
 return;
 }
-const directCreateForm = event.target.closest("[data-dashboard-chat-direct-create-form]");
-if (directCreateForm) {
-if (event.target.closest("[data-dashboard-chat-direct-user-filter]")) {
-filterDashboardChatDirectCreateUsers(directCreateForm);
-return;
-}
-syncDashboardChatDirectCreateForm(directCreateForm);
+const directSearch = event.target.closest("[data-dashboard-chat-direct-user-filter]");
+if (directSearch) {
+filterDashboardChatDirectCreateUsers(directSearch.closest("[data-dashboard-chat-direct-create-form]"));
 return;
 }
 const filterInput = event.target.closest("[data-dashboard-chat-filter]");
@@ -4749,7 +4698,7 @@ groupNameInput.value = normalizeDashboardChatGroupNameInput(groupNameInput.value
 syncDashboardChatGroupCreateForm(groupNameInput.closest("[data-dashboard-chat-group-create-form]"));
 });
 ui.dashboardChatWidgetRoot?.addEventListener("keydown", (event) => {
-if (handleDashboardChatGroupCreateKey(event) || handleDashboardChatMessageMenuKey(event)) return;
+if (handleDashboardChatPickerKey(event) || handleDashboardChatMessageMenuKey(event)) return;
 const chatDetailsTab = event.target.closest?.("[data-dashboard-chat-details-tab]");
 if (chatDetailsTab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
 event.preventDefault();
@@ -4825,12 +4774,6 @@ const groupCreateForm = event.target.closest("[data-dashboard-chat-group-create-
 if (groupCreateForm) {
 event.preventDefault();
 await createDashboardCustomGroupThreadFromForm(groupCreateForm);
-return;
-}
-const directCreateForm = event.target.closest("[data-dashboard-chat-direct-create-form]");
-if (directCreateForm) {
-event.preventDefault();
-await createDashboardDirectThreadFromForm(directCreateForm);
 return;
 }
 const moderationFilterForm = event.target.closest("[data-dashboard-chat-moderation-filter-form]");
@@ -5037,13 +4980,6 @@ ui.dashboardChatWidgetRoot?.addEventListener("change", async (event) => {
 const groupParticipantInput = event.target.closest("[data-dashboard-chat-group-create-form] input[name='participantIds']");
 if (groupParticipantInput) {
 syncDashboardChatGroupCreateForm(groupParticipantInput.closest("[data-dashboard-chat-group-create-form]"));
-return;
-}
-const directParticipantInput = event.target.closest("[data-dashboard-chat-direct-create-form] input[name='participantId']");
-if (directParticipantInput) {
-const directCreateForm = directParticipantInput.closest("[data-dashboard-chat-direct-create-form]");
-syncDashboardChatDirectCreateForm(directCreateForm);
-await createDashboardDirectThreadFromForm(directCreateForm);
 return;
 }
 const attachmentInput = event.target.closest("[data-dashboard-chat-attachment-input]");

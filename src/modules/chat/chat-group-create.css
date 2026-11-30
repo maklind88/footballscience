@@ -1,11 +1,11 @@
-.dashboard-chat-widget.is-open .dashboard-chat-group-create-card.is-group-creation {
+.dashboard-chat-widget.is-open .dashboard-chat-group-create-card:is(.is-group-creation, .is-direct-creation) {
   width: min(31rem, calc(100vw - 2rem)) !important;
   height: min(35rem, 78dvh) !important;
   min-height: 0 !important;
   border-radius: 14px !important;
 }
 
-.dashboard-chat-widget.is-open .is-group-creation > header {
+.dashboard-chat-widget.is-open :is(.is-group-creation, .is-direct-creation) > header {
   min-height: 3.15rem !important;
   padding: .6rem 1rem !important;
 }
@@ -156,7 +156,7 @@
   object-fit: cover;
 }
 
-.dashboard-chat-group-user .dashboard-presence-dot {
+:is(.dashboard-chat-group-user, .dashboard-chat-direct-user) .dashboard-presence-dot {
   display: none !important;
 }
 

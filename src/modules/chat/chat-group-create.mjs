@@ -99,9 +99,17 @@ export function syncDashboardChatGroupCreateForm(form) {
   renderSelectedPeople(form.querySelector("[data-dashboard-chat-group-selected-list]"), selected, busy);
 }
 
-export function handleDashboardChatGroupCreateKey(event) {
-  const dialog = event.target.closest?.(".dashboard-chat-group-create-card.is-group-creation");
+export function handleDashboardChatPickerKey(event) {
+  const dialog = event.target.closest?.(".dashboard-chat-group-create-card");
   if (!dialog) return false;
+
+  if (event.target.matches("[data-dashboard-chat-direct-user-filter]") && ["Enter", "ArrowDown"].includes(event.key) && !event.isComposing) {
+    event.preventDefault();
+    const first = dialog.querySelector("[data-dashboard-chat-direct-user-search]:not([hidden]) > button:not(:disabled)");
+    if (event.key === "Enter" && event.target.value.trim()) first?.click();
+    else first?.focus();
+    return true;
+  }
 
   if (event.key === "Enter" && !event.isComposing) {
     const name = event.target.matches("[data-dashboard-chat-group-name-input]");
@@ -116,7 +124,7 @@ export function handleDashboardChatGroupCreateKey(event) {
   }
 
   if (event.key !== "Tab") return false;
-  const controls = Array.from(dialog.querySelectorAll("button:not(:disabled), input:not(:disabled)"))
+  const controls = Array.from(dialog.querySelectorAll("button:not(:disabled), input:not(:disabled), details:not([inert]) > summary"))
     .filter((control) => control.getClientRects().length);
   if (!controls.length) {
     event.preventDefault();

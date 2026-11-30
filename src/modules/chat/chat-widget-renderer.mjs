@@ -1,3 +1,4 @@
+import { renderDashboardChatDirectCreate } from "./chat-direct-create.mjs";
 import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
@@ -1406,81 +1407,20 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const chatStatusOverlayMarkup = apiStatusBannerMarkup || conversationTrustMarkup
       ? `<div class="dashboard-chat-status-overlay" data-dashboard-chat-status-overlay>${apiStatusBannerMarkup}${conversationTrustMarkup}</div>`
       : "";
-    const renderDirectCreateForm = () => `
-          <form class="dashboard-chat-direct-create-form" aria-label="Start a private chat" data-dashboard-chat-direct-create-form>
-            <p class="dashboard-chat-group-create-error" data-dashboard-chat-group-create-error hidden></p>
-            ${emptyRooms.length ? `
-              <details class="dashboard-chat-new-message-rooms" data-dashboard-chat-new-message-rooms>
-                <summary>Rooms and groups</summary>
-                <div class="dashboard-chat-new-message-room-list">
-                  ${emptyRooms.map((thread) => `
-                    <button type="button" data-dashboard-chat-thread="${escapeHtml(thread.threadId)}">${escapeHtml(thread.label || thread.title || "Room")}</button>
-                  `).join("")}
-                </div>
-              </details>
-            ` : ""}
-            ${directCreateUsers.length ? `
-            <label class="dashboard-chat-group-search">
-              <span>Search people</span>
-              <input type="search" placeholder="Search name, role or email" autocomplete="off" data-dashboard-chat-direct-user-filter>
-            </label>
-            <div class="dashboard-chat-group-create-status" data-dashboard-chat-direct-filter-status aria-live="polite" aria-atomic="true">
-              ${escapeHtml(`${directCreateUsers.length} teammates available · start new or open existing`)}
-            </div>
-            <div class="dashboard-chat-group-create-users is-direct" role="list" aria-label="Start a private chat">
-              ${directCreateUsers
-                .map((user) => {
-                  const userName = formatUserName(user);
-                  const userInitial = String(userName || "?").trim().slice(0, 1).toUpperCase() || "?";
-                  const userMeta = user.role || user.teamRole || user.email || "Team member";
-                  const userDomId = String(user.id || userName || userInitial).trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "member";
-                  const userMetaId = `dashboardChatDirectUserMeta-${userDomId}`;
-                  const userSearch = `${userName} ${userMeta} ${user.email || ""} ${user.username || ""}`.toLowerCase();
-                  const existingDirectThread = getDirectThreadForUser(user, threads, currentUser);
-                  const existingDirectThreadId = String(existingDirectThread?.threadId || existingDirectThread?.legacyThreadId || existingDirectThread?.metadata?.legacyThreadId || "").trim();
-                  const directActionLabel = existingDirectThreadId ? "Open" : "Start";
-                  const directActionVerb = existingDirectThreadId ? "Open" : "Start";
-                  return `
-                    <label class="dashboard-chat-group-user dashboard-chat-direct-user${existingDirectThreadId ? " is-existing-thread" : " is-new-thread"}" role="listitem" data-dashboard-chat-direct-user-search="${escapeHtml(userSearch)}"${existingDirectThreadId ? ` data-dashboard-chat-direct-existing-thread="${escapeHtml(existingDirectThreadId)}"` : ""}>
-                      <input
-                        type="radio"
-                        name="participantId"
-                        value="${escapeHtml(user.id)}"
-                        aria-label="${escapeHtml(`${directActionVerb} private chat with ${userName} (${userMeta})`)}"
-                        aria-describedby="${escapeHtml(userMetaId)}"
-                        data-dashboard-chat-direct-existing-thread="${escapeHtml(existingDirectThreadId)}"
-                        data-dashboard-chat-direct-participant-email="${escapeHtml(user.email || "")}"
-                        data-dashboard-chat-direct-participant-username="${escapeHtml(user.username || "")}"
-                        data-dashboard-chat-direct-participant-name="${escapeHtml(userName)}"
-                      >
-                      <span class="dashboard-chat-group-user-avatar">${escapeHtml(userInitial)}</span>
-                      <span>
-                        <strong>${escapeHtml(userName)}</strong>
-                        <small id="${escapeHtml(userMetaId)}">${escapeHtml(userMeta)}</small>
-                      </span>
-                      <span class="dashboard-chat-direct-user-action" aria-hidden="true">${escapeHtml(directActionLabel)}</span>
-                    </label>
-                  `;
-                })
-                .join("")}
-            </div>
-            <button type="submit" class="dashboard-chat-direct-create-submit" data-dashboard-chat-direct-create-submit hidden aria-hidden="true" tabindex="-1" aria-label="Start selected private chat" title="Start chat">Start chat</button>
-            ` : '<div class="dashboard-chat-group-create-empty"><strong>No teammates yet</strong></div>'}
-          </form>
-        `;
     const groupCreateOverlayMarkup = groupCreatorOpen
       ? `
           <div class="dashboard-chat-group-create-overlay" data-dashboard-chat-group-create-backdrop>
-            <section id="dashboardChatGroupCreateDialog" class="dashboard-chat-group-create-card${normalizedChatCreatorMode === "group" ? " is-group-creation" : ""}" role="dialog" aria-modal="true" aria-keyshortcuts="Escape" aria-labelledby="dashboardChatGroupCreateTitle"${normalizedChatCreatorMode === "dm" ? ' aria-describedby="dashboardChatGroupCreateDescription"' : ' tabindex="-1"'}>
+            <section id="dashboardChatGroupCreateDialog" class="dashboard-chat-group-create-card${normalizedChatCreatorMode === "group" ? " is-group-creation" : " is-direct-creation"}" role="dialog" aria-modal="true" aria-keyshortcuts="Escape" aria-labelledby="dashboardChatGroupCreateTitle" tabindex="-1">
               <header>
                 <span>
                   <strong id="dashboardChatGroupCreateTitle">${normalizedChatCreatorMode === "dm" ? "New message" : "New group"}</strong>
-                  ${normalizedChatCreatorMode === "dm" ? `<small id="dashboardChatGroupCreateDescription">${emptyRooms.length ? "Choose a teammate or room." : "Choose a teammate."}</small>` : ""}
                 </span>
                 ${normalizedChatCreatorMode === "dm" && directCreateUsers.length ? '<button type="button" class="dashboard-chat-create-group-link" data-dashboard-chat-open-group-creator>New group</button>' : ""}
                 <button type="button" class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" title="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" data-dashboard-chat-group-create-close>×</button>
               </header>
-              ${normalizedChatCreatorMode === "dm" ? renderDirectCreateForm() : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar })}
+              ${normalizedChatCreatorMode === "dm"
+                ? renderDashboardChatDirectCreate({ users: directCreateUsers, rooms: emptyRooms, escapeHtml, formatUserName, renderPresenceAvatar, findExistingThread: (user) => getDirectThreadForUser(user, threads, currentUser) })
+                : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar })}
             </section>
           </div>
         `

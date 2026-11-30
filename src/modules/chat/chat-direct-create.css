@@ -1,0 +1,136 @@
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-direct-create-form {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch !important;
+  gap: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.dashboard-chat-direct-create-fields {
+  padding: .85rem 1rem .55rem;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation [data-dashboard-chat-direct-user-filter] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.28rem !important;
+  padding: 0 .65rem !important;
+  border: 1px solid var(--desktop-chat-line, #dce2e5) !important;
+  border-radius: 8px !important;
+  background: var(--desktop-chat-paper, #fff) !important;
+  color: var(--desktop-chat-ink, #18242a) !important;
+  font-size: .86rem !important;
+  font-weight: 450 !important;
+}
+
+.dashboard-chat-direct-results {
+  min-height: 0;
+  padding: .1rem 1rem .5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.dashboard-chat-direct-recipient-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-group-create-card.is-direct-creation .dashboard-chat-direct-user {
+  display: grid !important;
+  grid-template-columns: 1.9rem minmax(0, 1fr) 1rem !important;
+  align-items: center !important;
+  justify-items: start !important;
+  gap: .55rem !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 2.55rem !important;
+  padding: .29rem .48rem !important;
+  border: 1px solid transparent !important;
+  border-bottom-color: var(--desktop-chat-line, #e2e8ec) !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--desktop-chat-ink, #18242a) !important;
+  text-align: start !important;
+  transform: none !important;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-direct-user:is(:hover:not(:disabled), :focus-visible, .is-opening) {
+  background: var(--desktop-chat-accent-soft, #e7f3ee) !important;
+}
+
+.dashboard-chat-direct-user-name {
+  min-width: 0;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-direct-user-name > strong {
+  font-size: .84rem !important;
+  font-weight: 570 !important;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-direct-user-name > small {
+  color: var(--desktop-chat-muted, #53636b) !important;
+  font-size: .7rem !important;
+  font-weight: 450 !important;
+}
+
+.dashboard-chat-direct-user-chevron {
+  width: .4rem;
+  height: .4rem;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  color: var(--desktop-chat-muted, #53636b);
+  transform: rotate(45deg);
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation :is(li, .dashboard-chat-direct-empty, .dashboard-chat-direct-create-feedback)[hidden] {
+  display: none !important;
+}
+
+.dashboard-chat-direct-empty {
+  margin: 0;
+  padding: 1.7rem .3rem;
+  color: var(--desktop-chat-muted, #53636b);
+  font-size: .84rem;
+  text-align: center;
+}
+
+.dashboard-chat-direct-create-feedback {
+  margin: .5rem 0 0;
+  font-size: .79rem;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-new-message-rooms {
+  margin: 0;
+  padding: .55rem 1rem;
+  border: 0;
+  border-top: 1px solid var(--desktop-chat-line, #e2e8ec);
+  border-radius: 0;
+}
+
+.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-new-message-room-list {
+  max-height: min(10rem, 24dvh);
+  overflow-y: auto;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-group-create-card.is-direct-creation > header .dashboard-chat-create-group-link {
+  min-height: 2.1rem !important;
+  padding: 0 .6rem !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--desktop-chat-accent, #176b58) !important;
+  box-shadow: none !important;
+  font-size: .82rem !important;
+  font-weight: 570 !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-group-create-card.is-direct-creation > header .dashboard-chat-create-group-link:hover {
+  background: var(--desktop-chat-accent-soft, #e7f3ee) !important;
+}

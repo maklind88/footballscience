@@ -1,3 +1,4 @@
+import { setDashboardChatDirectCreateBusy } from "./chat-direct-create.mjs";
 import { maxChatGroupInvitees } from "./chat-group-create.mjs";
 
 export function createDashboardChatComposerRuntime({
@@ -27,7 +28,7 @@ export function createDashboardChatComposerRuntime({
   setDashboardChatGroupCreatorOpen,
   setDashboardChatMessageSearchQuery,
   showDashboardChatWidgetToast,
-  syncDashboardChatDirectCreateForm = () => {},
+  activateDashboardChatThread,
   syncDashboardChatGroupCreateForm = () => {},
   writeDashboardChatWidgetState,
   focusDashboardChatWidgetComposer,
@@ -209,39 +210,33 @@ export function createDashboardChatComposerRuntime({
     errorElement.hidden = !normalizedMessage;
   }
 
-  async function createDashboardDirectThreadFromForm(form) {
-    if (!form || form.dataset.busy === "true") {
+  async function openDashboardChatDirectThread(picker, recipient) {
+    if (!picker?.contains(recipient) || picker.dataset.busy === "true") {
       return null;
     }
 
     const currentUser = getCurrentPlatformUser();
-    const selectedInput = form.querySelector("input[name='participantId']:checked");
-    const selectedParticipant = selectedInput
-      ? {
-          id: String(selectedInput.value || "").trim(),
-          email: String(selectedInput.dataset.dashboardChatDirectParticipantEmail || "").trim().toLowerCase(),
-          username: String(selectedInput.dataset.dashboardChatDirectParticipantUsername || "").trim(),
-          name: String(selectedInput.dataset.dashboardChatDirectParticipantName || "").trim(),
-        }
-      : null;
+    const selectedParticipant = {
+      id: String(recipient.dataset.dashboardChatDirectRecipient || "").trim(),
+      email: String(recipient.dataset.dashboardChatDirectParticipantEmail || "").trim().toLowerCase(),
+      username: String(recipient.dataset.dashboardChatDirectParticipantUsername || "").trim(),
+      name: String(recipient.getAttribute("aria-label") || "").trim(),
+    };
 
-    setDashboardChatGroupCreateError(form, "");
+    setDashboardChatGroupCreateError(picker, "");
 
     if (!currentUser?.id) {
-      setDashboardChatGroupCreateError(form, "Sign in before starting a private chat.");
-      showDashboardChatWidgetToast("Sign in before starting a private chat.", getDashboardChatActiveToastThreadId());
+      setDashboardChatGroupCreateError(picker, "Sign in before starting a private chat.");
       return null;
     }
 
     if (!selectedParticipant?.id && !selectedParticipant?.email && !selectedParticipant?.username) {
-      setDashboardChatGroupCreateError(form, "Choose a teammate.");
-      showDashboardChatWidgetToast("Choose a teammate.", getDashboardChatActiveToastThreadId());
+      setDashboardChatGroupCreateError(picker, "Choose a teammate.");
       return null;
     }
 
     if (selectedParticipant.id && selectedParticipant.id === currentUser.id) {
-      setDashboardChatGroupCreateError(form, "Choose another teammate.");
-      showDashboardChatWidgetToast("Choose another teammate.", getDashboardChatActiveToastThreadId());
+      setDashboardChatGroupCreateError(picker, "Choose another teammate.");
       return null;
     }
 
@@ -249,52 +244,22 @@ export function createDashboardChatComposerRuntime({
       `dm:${currentUser.id}:${selectedParticipant.id || selectedParticipant.email || selectedParticipant.username}`,
       dashboardChatTeamThreadId
     );
-    const rawExistingThreadId = String(selectedInput?.dataset.dashboardChatDirectExistingThread || "").trim();
+    const rawExistingThreadId = String(recipient.dataset.dashboardChatDirectExistingThread || "").trim();
     const existingThreadId = rawExistingThreadId
       ? normalizeDashboardChatThreadId(rawExistingThreadId, dashboardChatTeamThreadId)
       : "";
-    if (existingThreadId) {
-      writeDashboardChatWidgetState({
-        isOpen: true,
-        selectedThreadId: existingThreadId,
-      });
-      setDashboardChatGroupCreatorOpen(false);
-      form.reset();
-      renderDashboardChatWidget();
-      focusDashboardChatWidgetComposer();
-      showDashboardChatWidgetToast(`Chat opened${selectedParticipant.name ? ` with ${selectedParticipant.name}` : ""}.`, existingThreadId);
-      if (typeof refreshDashboardChatFromApi === "function") {
-        void refreshDashboardChatFromApi({ threadId: existingThreadId, forceNetwork: true });
-      }
+    if (existingThreadId && existingThreadId !== dashboardChatTeamThreadId) {
+      activateDashboardChatThread(existingThreadId);
       return { threadId: existingThreadId };
     }
 
     if (!legacyThreadId || legacyThreadId === dashboardChatTeamThreadId) {
-      setDashboardChatGroupCreateError(form, "This private chat could not be started.");
-      showDashboardChatWidgetToast("This private chat could not be started.", getDashboardChatActiveToastThreadId());
+      setDashboardChatGroupCreateError(picker, "This private chat could not be started.");
       return null;
     }
 
     const participantIds = Array.from(new Set([currentUser.id, selectedParticipant.id].filter(Boolean)));
-    const submitButton = form.querySelector("button[type='submit']");
-    const previousSubmitState = submitButton
-      ? {
-          disabled: submitButton.disabled,
-          ariaDisabled: submitButton.getAttribute("aria-disabled"),
-          textContent: submitButton.textContent,
-          title: submitButton.title,
-        }
-      : null;
-
-    form.dataset.busy = "true";
-    form.setAttribute("aria-busy", "true");
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.setAttribute("aria-disabled", "true");
-      submitButton.title = "Starting chat...";
-      submitButton.textContent = "Starting...";
-    }
-    syncDashboardChatDirectCreateForm(form);
+    setDashboardChatDirectCreateBusy(picker, recipient, true);
 
     try {
       const result = await sendDashboardChatApiAction({
@@ -314,11 +279,11 @@ export function createDashboardChatComposerRuntime({
 
       if (!result.ok) {
         logDashboardChatApiFailure("createDirectThread", result);
-        setDashboardChatGroupCreateError(form, result.reason || "Could not start private chat.");
-        showDashboardChatWidgetToast(result.reason || "Could not start private chat.", getDashboardChatActiveToastThreadId());
+        setDashboardChatGroupCreateError(picker, result.reason || "Could not start private chat.");
         return null;
       }
 
+      if (getCurrentPlatformUser()?.id !== currentUser.id) return null;
       const apiPayload = result.result || {};
       const rawCreatedThread = apiPayload.thread || {};
       const createdThreadCreatedAt = String(rawCreatedThread.createdAt || rawCreatedThread.created_at || new Date().toISOString()).trim();
@@ -368,20 +333,7 @@ export function createDashboardChatComposerRuntime({
         },
         { threadId: createdThreadId }
       );
-      setDashboardChatMessageSearchQuery("");
-      writeDashboardChatWidgetState({
-        isOpen: true,
-        selectedThreadId: createdThreadId,
-      });
-      setDashboardChatGroupCreatorOpen(false);
-      form.reset();
-      renderDashboardChatWidget();
-      focusDashboardChatWidgetComposer();
-      showDashboardChatWidgetToast(`Chat opened${selectedParticipant.name ? ` with ${selectedParticipant.name}` : ""}.`, createdThreadId);
-      queueDashboardChatThreadSummaryRefresh({ delayMs: 0, render: true });
-      if (typeof refreshDashboardChatFromApi === "function") {
-        void refreshDashboardChatFromApi({ threadId: createdThreadId, forceNetwork: true });
-      }
+      if (picker.isConnected) activateDashboardChatThread(createdThreadId);
       return result.result?.thread || null;
     } catch (error) {
       logDashboardChatApiFailure("createDirectThread", {
@@ -390,23 +342,10 @@ export function createDashboardChatComposerRuntime({
         reason: error?.message || "Could not start private chat.",
         retryable: true,
       });
-      setDashboardChatGroupCreateError(form, error?.message || "Could not start private chat.");
-      showDashboardChatWidgetToast(error?.message || "Could not start private chat.", getDashboardChatActiveToastThreadId());
+      setDashboardChatGroupCreateError(picker, error?.message || "Could not start private chat.");
       return null;
     } finally {
-      delete form.dataset.busy;
-      form.removeAttribute("aria-busy");
-      if (submitButton) {
-        submitButton.disabled = Boolean(previousSubmitState?.disabled);
-        if (previousSubmitState?.ariaDisabled === null) {
-          submitButton.removeAttribute("aria-disabled");
-        } else if (previousSubmitState?.ariaDisabled) {
-          submitButton.setAttribute("aria-disabled", previousSubmitState.ariaDisabled);
-        }
-        submitButton.title = previousSubmitState?.title || "";
-        submitButton.textContent = previousSubmitState?.textContent || "Start chat";
-      }
-      syncDashboardChatDirectCreateForm(form);
+      setDashboardChatDirectCreateBusy(picker, recipient, false);
     }
   }
 
@@ -584,7 +523,7 @@ export function createDashboardChatComposerRuntime({
     handleDashboardChatAttachmentInputChange,
     createDashboardAdvancedChatThread,
     setDashboardChatGroupCreateError,
-    createDashboardDirectThreadFromForm,
+    openDashboardChatDirectThread,
     createDashboardCustomGroupThreadFromForm,
   };
 }

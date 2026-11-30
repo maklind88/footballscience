@@ -45,7 +45,9 @@ test.beforeEach(async ({ page }) => {
 
 test("Chat New message keeps recipient search and keyboard focus through background renders", async ({ page }) => {
   const picker = page.getByRole("dialog", { name: "New message" });
-  const search = picker.locator("[data-dashboard-chat-direct-user-filter]");
+  const search = picker.getByRole("searchbox", { name: "Search by name" });
+  const ceri = picker.getByRole("button", { name: "Ceri Bowley", exact: true });
+  const austin = picker.getByRole("button", { name: "Austin Da Luz", exact: true });
   await search.fill("Ceri");
 
   for (let update = 0; update < 3; update += 1) {
@@ -53,9 +55,13 @@ test("Chat New message keeps recipient search and keyboard focus through backgro
     await expect(picker).toBeVisible();
     await expect(search).toHaveValue("Ceri");
     await expect(search).toBeFocused();
-    await expect(picker.getByRole("radio", { name: /Ceri Bowley/ })).toBeVisible();
-    await expect(picker.getByRole("radio", { name: /Austin Da Luz/ })).toBeHidden();
+    await expect(ceri).toBeVisible();
+    await expect(austin).toBeHidden();
   }
+  await ceri.focus();
+  await page.evaluate(() => window.chatPickerQa.refresh("Team Chat recipient focused"));
+  await expect(ceri).toBeFocused();
+  await expect(search).toHaveValue("Ceri");
   await expect.poll(() => page.evaluate(() => window.chatPickerQa.controls.writes)).toBe(0);
 });
 

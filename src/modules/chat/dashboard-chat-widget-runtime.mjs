@@ -1,3 +1,4 @@
+import { filterDashboardChatDirectCreateUsers } from "./chat-direct-create.mjs";
 import { syncDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 
 export function filterDashboardChatInbox(root, value = "") {
@@ -132,7 +133,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       direct: directForm
         ? {
             filter: readInputDraft(directForm.querySelector("[data-dashboard-chat-direct-user-filter]")),
-            participantId: String(directForm.querySelector("input[name='participantId']:checked")?.value || "").trim(),
+            focusedRecipientId: directForm.contains(activeElement) ? activeElement.dataset.dashboardChatDirectRecipient : "",
+            scrollTop: directForm.querySelector("[data-dashboard-chat-direct-results]")?.scrollTop || 0,
             roomsOpen: Boolean(directRooms?.open),
             focusedRoomId: directRooms?.contains(activeElement) ? activeElement.dataset.dashboardChatThread || "" : null,
           }
@@ -152,36 +154,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     form?.querySelectorAll(selector).forEach((row) => {
       const searchableText =
         row.dataset.dashboardChatGroupUserSearch ||
-        row.dataset.dashboardChatDirectUserSearch ||
         row.textContent ||
         "";
       row.hidden = Boolean(normalizedQuery) && !searchableText.toLowerCase().includes(normalizedQuery);
     });
-  }
-
-  function refreshDashboardChatDirectCreateForm(form = null) {
-    if (!form) {
-      return;
-    }
-    const selectedInput = form.querySelector("input[name='participantId']:checked");
-    const visibleCount = Array.from(form.querySelectorAll("[data-dashboard-chat-direct-user-search]")).filter((row) => !row.hidden).length;
-    const submitButton = form.querySelector("[data-dashboard-chat-direct-create-submit]");
-    const statusElement = form.querySelector("[data-dashboard-chat-direct-filter-status]");
-    form.querySelectorAll("[data-dashboard-chat-direct-user-search]").forEach((row) => {
-      const radio = row.querySelector("input[name='participantId']");
-      row.classList.toggle("is-selected", Boolean(radio?.checked));
-    });
-    if (submitButton) {
-      const selectedHasExistingThread = Boolean(selectedInput?.dataset.dashboardChatDirectExistingThread);
-      submitButton.disabled = !selectedInput || form.dataset.busy === "true";
-      submitButton.setAttribute("aria-disabled", submitButton.disabled ? "true" : "false");
-      submitButton.title = selectedInput ? (selectedHasExistingThread ? "Open chat" : "Start chat") : "Choose a teammate";
-    }
-    if (statusElement) {
-      statusElement.textContent = selectedInput
-        ? `${visibleCount} teammate${visibleCount === 1 ? "" : "s"} visible - 1 selected`
-        : `${visibleCount} teammate${visibleCount === 1 ? "" : "s"} available - start new or open existing`;
-    }
   }
 
   function restoreDashboardChatDialogDrafts(root = null, drafts = {}) {
@@ -200,11 +176,14 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const directForm = root?.querySelector("[data-dashboard-chat-direct-create-form]");
     if (directForm && drafts.direct) {
       restoreInputDraft(directForm.querySelector("[data-dashboard-chat-direct-user-filter]"), drafts.direct.filter);
-      directForm.querySelectorAll("input[name='participantId']").forEach((input) => {
-        input.checked = String(input.value || "").trim() === drafts.direct.participantId;
-      });
-      applyDashboardChatUserFilter(directForm, "[data-dashboard-chat-direct-user-search]", drafts.direct.filter?.value || "");
-      refreshDashboardChatDirectCreateForm(directForm);
+      filterDashboardChatDirectCreateUsers(directForm);
+      const results = directForm.querySelector("[data-dashboard-chat-direct-results]");
+      if (results) results.scrollTop = drafts.direct.scrollTop;
+      if (drafts.direct.focusedRecipientId) {
+        const recipient = Array.from(directForm.querySelectorAll("[data-dashboard-chat-direct-user-search]:not([hidden]) > button"))
+          .find((button) => button.dataset.dashboardChatDirectRecipient === drafts.direct.focusedRecipientId);
+        focusDashboardChatElement(recipient || directForm.querySelector("[data-dashboard-chat-direct-user-filter]"));
+      }
       const directRooms = directForm.querySelector("[data-dashboard-chat-new-message-rooms]");
       if (directRooms) {
         directRooms.open = drafts.direct.roomsOpen;

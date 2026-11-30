@@ -2073,10 +2073,15 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   expect([...creations[0].participantIds].sort()).toEqual([qaChatCurrentUserId, "qa-chat-ceri", "qa-chat-zoe"].sort());
 });
 
-test("Chat direct creator opens a private chat by tapping a teammate", async ({ page }) => {
+test("Chat direct creator finds and opens a private chat by clicking a teammate", async ({ page }) => {
   const chatActions = [];
   const createdThreads = [];
+  const createFailure = "Could not open this test chat.";
+  let rejectedFirstCreate = false;
+  let releaseFailedCreate;
+  const failedCreateResponse = new Promise((resolve) => { releaseFailedCreate = resolve; });
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
     const request = route.request();
@@ -2101,6 +2106,13 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
         contentType: "application/json",
         body: JSON.stringify({ ok: true, threads: createdThreads, messages: [], pagination: {} }),
       });
+      return;
+    }
+
+    if (!rejectedFirstCreate) {
+      rejectedFirstCreate = true;
+      await failedCreateResponse;
+      await route.fulfill({ status: 400, json: { ok: false, reason: createFailure } });
       return;
     }
 
@@ -2160,6 +2172,14 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
         status: "active",
       },
       {
+        id: "qa-chat-zoe",
+        firstName: "Zoë",
+        lastName: "Zimmer",
+        role: "coach",
+        status: "active",
+        team: currentUser.team || "North Carolina Courage",
+      },
+      {
         id: "qa-chat-ceri",
         firstName: "Ceri",
         lastName: "Bowley",
@@ -2175,6 +2195,14 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
         status: "active",
         team: currentUser.team || "North Carolina Courage",
       },
+      ...Array.from({ length: 18 }, (_, index) => ({
+        id: `qa-chat-dm-staff-${index + 1}`,
+        firstName: "Jamie",
+        lastName: `Staff ${String(index + 1).padStart(2, "0")}`,
+        role: "coach",
+        status: "active",
+        team: currentUser.team || "North Carolina Courage",
+      })),
     ];
     window.platformAuthStore.writeUsers?.(teammates);
     window.platformAuthStore.setCurrentUser?.(currentUser.id || "dev-user-mak");
@@ -2182,24 +2210,77 @@ test("Chat direct creator opens a private chat by tapping a teammate", async ({ 
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.getByRole("button", { name: "New message", exact: true }).click();
+  const newMessage = page.getByRole("button", { name: "New message", exact: true });
+  await newMessage.click();
 
-  const overlay = page.locator(".dashboard-chat-group-create-overlay");
-  await expect(overlay).toBeVisible();
-  await expect(overlay.locator("[data-dashboard-chat-direct-filter-status]")).toContainText("start new or open existing");
-  const austinRow = overlay.locator("[data-dashboard-chat-direct-user-search]").filter({ hasText: "Austin Da Luz" }).first();
-  await expect(austinRow.locator(".dashboard-chat-direct-user-action")).toHaveText("Start");
-  await austinRow.click();
+  const dialog = page.getByRole("dialog", { name: "New message" });
+  const search = dialog.getByRole("searchbox", { name: "Search by name" });
+  const results = dialog.locator("[data-dashboard-chat-direct-results]");
+  const recipients = dialog.getByRole("list", { name: "Teammates" });
+  const buttons = recipients.getByRole("button");
+  const austin = recipients.getByRole("button", { name: "Austin Da Luz", exact: true });
+  const zoe = recipients.getByRole("button", { name: "Zoë Zimmer", exact: true });
+  await expect(search).toBeFocused();
+  await expect(buttons).toHaveCount(21);
+  await expect(buttons.first()).toHaveAccessibleName("Austin Da Luz");
+  await expect(buttons.last()).toHaveAccessibleName("Zoë Zimmer");
+  await search.press("ArrowDown");
+  await expect(austin).toBeFocused();
 
-  await expect(overlay).toHaveCount(0);
-  await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
-  await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Austin Da Luz" })).toHaveCount(0);
-  expect(chatActions.some((payload) => (
-    payload.action === "createThread"
-    && payload.type === "dm"
-    && Array.isArray(payload.participantIds)
-    && payload.participantIds.includes("qa-chat-austin")
-  ))).toBe(true);
+  const dialogBounds = await dialog.boundingBox();
+  const searchTop = (await search.boundingBox()).y;
+  expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(1165);
+  expect(dialogBounds.y).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds.y + dialogBounds.height).toBeLessThanOrEqual(764);
+  await zoe.scrollIntoViewIfNeeded();
+  await expect(zoe).toBeInViewport();
+  await expect.poll(() => results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect((await search.boundingBox()).y).toBeCloseTo(searchTop, 0);
+
+  await search.fill("unlisted teammate");
+  await expect(buttons).toHaveCount(0);
+  await expect(dialog.getByText("No teammates match your search.", { exact: true })).toBeVisible();
+  await search.press("Enter");
+  await expect(dialog).toBeVisible();
+  await search.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(newMessage).toBeFocused();
+  expect(chatActions.filter(({ action }) => action === "createThread")).toHaveLength(0);
+
+  await newMessage.click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await search.fill("  zOE  ");
+  await expect(buttons).toHaveCount(1);
+  try {
+    await zoe.click();
+    await expect(dialog.getByRole("status")).toHaveText("Opening chat with Zoë Zimmer…");
+    await expect(zoe).toBeDisabled();
+    await expect(search).toBeDisabled();
+    await zoe.dispatchEvent("click");
+  } finally {
+    releaseFailedCreate();
+  }
+  await expect(dialog.getByRole("alert")).toHaveText(createFailure);
+  await expect(search).toHaveValue("  zOE  ");
+  await expect(zoe).toBeFocused();
+  expect(chatActions.filter(({ action }) => action === "createThread")).toHaveLength(1);
+  await zoe.click();
+
+  await expect(dialog).toHaveCount(0);
+  const composer = page.locator("[data-dashboard-chat-input]");
+  await expect(composer).toHaveAttribute("aria-label", "Message Zoë Zimmer");
+  await expect(composer).toBeFocused();
+  await expect(page.locator("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]").filter({ hasText: "Zoë Zimmer" })).toHaveCount(0);
+  const creations = chatActions.filter(({ action }) => action === "createThread");
+  expect(creations).toHaveLength(2);
+  expect(creations[0]).toEqual(creations[1]);
+  expect(creations[1]).toMatchObject({
+    type: "dm",
+    visibility: "private",
+    participantIds: [qaChatCurrentUserId, "qa-chat-zoe"],
+  });
 });
 
 test("Chat direct creator opens an existing private chat instead of recreating it", async ({ page }) => {
@@ -2272,17 +2353,16 @@ test("Chat direct creator opens an existing private chat instead of recreating i
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
   await page.getByRole("button", { name: "New message", exact: true }).click();
 
-  const overlay = page.locator(".dashboard-chat-group-create-overlay");
-  await expect(overlay).toBeVisible();
-  const ceriRow = overlay.locator("[data-dashboard-chat-direct-user-search]").filter({ hasText: "Ceri Bowley" }).first();
-  await expect(ceriRow.locator(".dashboard-chat-direct-user-action")).toHaveText("Open");
-  await expect(ceriRow.locator("input[name='participantId']")).toHaveAttribute(
+  const dialog = page.getByRole("dialog", { name: "New message" });
+  const search = dialog.getByRole("searchbox", { name: "Search by name" });
+  await search.fill("Bowley");
+  await expect(dialog.getByRole("button", { name: "Ceri Bowley", exact: true })).toHaveAttribute(
     "data-dashboard-chat-direct-existing-thread",
     "dm:dev-user-mak:qa-chat-ceri"
   );
-  await ceriRow.click();
+  await search.press("Enter");
 
-  await expect(overlay).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Ceri Bowley|Direct message/i);
   await expect(page.locator("[data-dashboard-chat-thread]").filter({ hasText: "Ceri Bowley" })).toHaveCount(0);
   expect(chatActions.some((payload) => payload.action === "createThread")).toBe(false);
@@ -2444,9 +2524,8 @@ test("Chat compose send delivers inside a direct message thread", async ({ page 
   }
 
   await page.getByRole("button", { name: "New message", exact: true }).click();
-  const overlay = page.locator(".dashboard-chat-group-create-overlay");
-  await expect(overlay).toBeVisible();
-  await overlay.locator("[data-dashboard-chat-direct-user-search]").filter({ hasText: "Ceri Bowley" }).first().click();
+  const overlay = page.getByRole("dialog", { name: "New message" });
+  await overlay.getByRole("button", { name: "Ceri Bowley", exact: true }).click();
 
   await expect(overlay).toHaveCount(0);
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Ceri Bowley|Direct message/i);

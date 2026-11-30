@@ -19,3 +19,306 @@ details.admin-audit-card {
   gap: .9rem;
   margin-top: .75rem;
 }
+
+/* Selected user editor */
+.admin-user-editor-overlay.admin-edit-user-overlay {
+  padding: 1rem;
+  background: #15171b55;
+  backdrop-filter: blur(5px);
+}
+
+.admin-user-editor-modal.admin-edit-user-modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(44rem, 100%);
+  max-height: min(49rem, calc(100dvh - 2rem));
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--fs-border);
+  border-radius: 22px;
+  background: var(--fs-surface-strong);
+  color: var(--fs-text);
+  box-shadow: 0 22px 64px #0003;
+  backdrop-filter: none;
+}
+
+body.is-dark-mode .admin-edit-user-overlay {
+  background: #0007;
+}
+
+body.is-dark-mode .admin-edit-user-modal {
+  background: var(--fs-surface-strong) !important;
+}
+
+.admin-edit-user-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.125rem 1.5rem;
+  border-bottom: 1px solid var(--fs-border);
+}
+
+.admin-edit-user-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .875rem;
+}
+
+.admin-edit-user-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.admin-edit-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-edit-user-identity h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 3vw, 1.625rem);
+  letter-spacing: -.025em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.admin-edit-user-identity p {
+  margin: .25rem 0 0;
+  color: var(--fs-text-muted);
+  font-size: .875rem;
+}
+
+.admin-edit-user-modal .admin-edit-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  box-shadow: none;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.admin-edit-user-modal .admin-user-form {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.admin-edit-user-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1rem;
+  padding-inline: 1.5rem;
+}
+
+.admin-edit-section {
+  display: grid;
+  gap: .75rem;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--fs-border);
+}
+
+.admin-edit-section h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.admin-edit-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.admin-edit-access-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.6fr);
+}
+
+.admin-edit-user-modal .admin-edit-fields label {
+  color: var(--fs-text-muted);
+  font-weight: 600;
+}
+
+.admin-edit-user-modal .admin-edit-fields :is(input, select) {
+  border-color: var(--fs-border);
+  border-radius: 9px;
+  background: var(--fs-control-bg);
+  color: var(--fs-text);
+  font-size: .9375rem;
+  font-weight: 500;
+}
+
+.admin-edit-fields label:has(select:not(:disabled)) {
+  position: relative;
+}
+
+.admin-edit-user-modal .admin-edit-fields select:not(:disabled) {
+  padding-inline-end: 1.9rem;
+  cursor: pointer;
+}
+
+.admin-edit-fields label:has(select:not(:disabled))::after {
+  position: absolute;
+  inset-inline-end: .9rem;
+  bottom: 1.2rem;
+  width: .375rem;
+  height: .375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+.admin-edit-user-modal .admin-edit-fields :is(input, select):disabled {
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  opacity: 1;
+}
+
+.admin-edit-note {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.admin-edit-password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem 1rem;
+}
+
+.admin-edit-user-modal .admin-edit-password-actions button {
+  min-height: 2rem;
+  padding: .25rem 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fs-info);
+  box-shadow: none;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.admin-edit-password-actions button:hover {
+  text-decoration: underline;
+}
+
+.admin-edit-activity,
+.admin-edit-remove {
+  padding-block: 1rem;
+}
+
+.admin-edit-activity > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.admin-edit-activity .admin-account-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: .75rem 0 0;
+}
+
+.admin-edit-activity .admin-account-summary div {
+  padding: .55rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.admin-edit-activity .admin-account-summary span {
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.admin-edit-activity .admin-account-summary strong {
+  color: var(--fs-text);
+}
+
+.admin-edit-remove {
+  border-top: 1px solid var(--fs-border);
+}
+
+.admin-edit-user-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: .625rem;
+  padding: .8rem 1.5rem;
+  border-top: 1px solid var(--fs-border);
+}
+
+.admin-edit-user-modal .admin-edit-user-footer button {
+  min-width: 5rem;
+  min-height: 2.5rem;
+  border-radius: 9px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+  box-shadow: none;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.admin-edit-user-modal .admin-edit-user-footer button[type="submit"] {
+  background: #0868cf;
+  color: #fff;
+}
+
+.admin-edit-user-modal .admin-edit-user-footer button[type="submit"]:not(:disabled):hover {
+  background: #065dbb;
+}
+
+.admin-edit-user-modal :is(button, summary):focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .admin-user-editor-overlay.admin-edit-user-overlay {
+    padding: .625rem;
+  }
+
+  .admin-user-editor-modal.admin-edit-user-modal {
+    max-height: calc(100dvh - 1.25rem);
+    border-radius: 18px;
+  }
+
+  .admin-edit-user-header,
+  .admin-edit-user-footer,
+  .admin-edit-user-body {
+    padding-inline: 1rem;
+  }
+
+  .admin-edit-user-header {
+    padding-block: .875rem;
+  }
+
+  .admin-edit-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-edit-user-modal .admin-edit-fields :is(input, select) {
+    font-size: 1rem;
+  }
+}

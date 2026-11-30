@@ -20,6 +20,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
   const renderAdminTeamOptions = typeof options.renderAdminTeamOptions === "function" ? options.renderAdminTeamOptions : () => "";
   const renderAdminTransferRoomAccessPanel = typeof options.renderAdminTransferRoomAccessPanel === "function" ? options.renderAdminTransferRoomAccessPanel : () => "";
   const renderPasswordRevealInput = typeof options.renderPasswordRevealInput === "function" ? options.renderPasswordRevealInput : () => "";
+  const renderUserAvatar = typeof options.renderUserAvatar === "function" ? options.renderUserAvatar : () => "";
   const titleSuggestions = Array.isArray(options.titleSuggestions) ? options.titleSuggestions : [];
   const departmentSuggestions = Array.isArray(options.departmentSuggestions) ? options.departmentSuggestions : [];
 
@@ -49,40 +50,74 @@ export function createAdminWorkspaceRenderer(options = {}) {
           `<option value="${escapeHtml(status)}" ${status === selectedUser?.status ? "selected" : ""}>${escapeHtml(status === "active" ? "Active" : "Paused")}</option>`
       )
       .join("");
+    const userId = escapeHtml(selectedUser.id);
+    const userName = escapeHtml(formatUserName(selectedUser));
+    const accessDisabled = selectedUserIsSelf || !canManageSelectedUser ? "disabled" : "";
     return `
-      <div class="admin-user-editor-overlay" data-admin-user-editor-overlay role="dialog" aria-modal="true" aria-label="${escapeHtml(`Edit ${formatUserName(selectedUser)}`)}">
-        <article class="admin-card admin-user-editor-modal">
-          <div class="staff-card-head admin-user-editor-head">
-            <div>
-              <h2>Edit User</h2>
-              <span>${escapeHtml(formatUserName(selectedUser))} · ${escapeHtml(getRoleLabel(selectedUser.role))}</span>
+      <div class="admin-user-editor-overlay admin-edit-user-overlay" data-admin-user-editor-overlay>
+        <article class="admin-card admin-user-editor-modal admin-edit-user-modal" role="dialog" aria-modal="true" aria-label="Edit ${userName}">
+          <header class="admin-edit-user-header">
+            <div class="admin-edit-user-identity">
+              ${renderUserAvatar(selectedUser, "admin-edit-user-avatar")}
+              <div>
+                <h2>${userName}</h2>
+                <p>${escapeHtml(getRoleLabel(selectedUser.role))}</p>
+              </div>
             </div>
-            <button type="button" class="admin-send-button admin-user-editor-close" data-admin-close-user-editor>Close</button>
-          </div>
-          ${renderAdminAccountSummary(selectedUser)}
+            <button type="button" class="admin-edit-close" data-admin-close-user-editor aria-label="Close"><span aria-hidden="true">×</span></button>
+          </header>
           <form id="adminUserForm" class="platform-form admin-user-form">
-<label><span>First name</span><input name="firstName" value="${escapeHtml(selectedUser.firstName)}" ${selectedUserFieldDisabled} required /></label>
-<label><span>Last name</span><input name="lastName" value="${escapeHtml(selectedUser.lastName)}" ${selectedUserFieldDisabled} required /></label>
-<label><span>Email</span><input name="email" type="email" value="${escapeHtml(selectedUser.email)}" ${selectedUserFieldDisabled} required /></label>
-<label><span>Username</span><input name="username" value="${escapeHtml(selectedUser.username)}" ${selectedUserFieldDisabled} required /></label>
-<label><span>Role</span><select name="role" ${selectedUserIsSelf || !canManageSelectedUser ? "disabled" : ""}>${roleOptions}</select></label>
-<label><span>Status</span><select name="status" ${selectedUserIsSelf || !canManageSelectedUser ? "disabled" : ""}>${statusOptions}</select></label>
-<label><span>Title</span><input name="title" list="adminTitleSuggestions" value="${escapeHtml(selectedUser.title)}" ${selectedUserFieldDisabled} /></label>
-<label><span>Department</span><input name="department" list="adminDepartmentSuggestions" value="${escapeHtml(selectedUser.department)}" ${selectedUserFieldDisabled} /></label>
-<label><span>Set password</span>${renderPasswordRevealInput("password", "Optional; leave empty to keep current")}</label>
-<label><span>Confirm password</span>${renderPasswordRevealInput("passwordConfirm", "Repeat new password")}</label>
-<label class="profile-wide"><span>Team scope</span><select name="teamId" ${selectedUserIsSelf || !canManageSelectedUser ? "disabled" : ""}>${renderAdminTeamOptions(currentUser, structure, context.selectedUserTeamId)}</select></label>
-<div class="profile-form-footer">
-<span>${selectedUserIsSelf ? "Your own admin role and status are protected." : "Save user sets this password in Supabase. Reset actions replace the old password."}</span>
-<span class="admin-selected-user-actions">
-${canManageSelectedUser ? `<button type="submit">Save</button>` : ""}
-${canManageSelectedUser ? `<button type="button" data-admin-reset-password="${escapeHtml(selectedUser.id)}">Reset email</button>` : ""}
-${canManageSelectedUser ? `<button type="button" data-admin-generate-selected-password="${escapeHtml(selectedUser.id)}">Reset pass</button>` : ""}
-${canManageSelectedUser ? `<button type="button" data-admin-send-selected="${escapeHtml(selectedUser.id)}">Send login</button>` : ""}
-${canRemoveSelectedUser ? `<button type="button" class="staff-remove-button" data-admin-remove-user="${escapeHtml(selectedUser.id)}">Remove</button>` : ""}
-</span>
-</div>
-</form>
+            <div class="admin-edit-user-body">
+              <section class="admin-edit-section" aria-labelledby="adminEditProfile">
+                <h3 id="adminEditProfile">Profile</h3>
+                <div class="admin-edit-fields">
+                  <label><span>First name</span><input name="firstName" value="${escapeHtml(selectedUser.firstName)}" ${selectedUserFieldDisabled} required /></label>
+                  <label><span>Last name</span><input name="lastName" value="${escapeHtml(selectedUser.lastName)}" ${selectedUserFieldDisabled} required /></label>
+                  <label><span>Email</span><input name="email" type="email" value="${escapeHtml(selectedUser.email)}" ${selectedUserFieldDisabled} required /></label>
+                  <label><span>Username</span><input name="username" value="${escapeHtml(selectedUser.username)}" ${selectedUserFieldDisabled} required /></label>
+                  <label><span>Title</span><input name="title" list="adminTitleSuggestions" value="${escapeHtml(selectedUser.title)}" ${selectedUserFieldDisabled} /></label>
+                  <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" value="${escapeHtml(selectedUser.department)}" ${selectedUserFieldDisabled} /></label>
+                </div>
+              </section>
+              <section class="admin-edit-section" aria-labelledby="adminEditAccess">
+                <h3 id="adminEditAccess">Access</h3>
+                <div class="admin-edit-fields admin-edit-access-fields">
+                  <label><span>Role</span><select name="role" ${accessDisabled}>${roleOptions}</select></label>
+                  <label><span>Status</span><select name="status" ${accessDisabled}>${statusOptions}</select></label>
+                  <label><span>Team scope</span><select name="teamId" ${accessDisabled}>${renderAdminTeamOptions(currentUser, structure, context.selectedUserTeamId)}</select></label>
+                </div>
+                ${selectedUserIsSelf ? '<p class="admin-edit-note">Your own role, status and team scope are protected.</p>' : ""}
+              </section>
+              <section class="admin-edit-section" aria-labelledby="adminEditPassword">
+                <h3 id="adminEditPassword">Password</h3>
+                <div class="admin-edit-fields">
+                  <label><span>New password</span>${renderPasswordRevealInput("password", "Leave blank to keep current")}</label>
+                  <label><span>Confirm password</span>${renderPasswordRevealInput("passwordConfirm", "")}</label>
+                </div>
+                ${canManageSelectedUser ? `
+                  <div class="admin-edit-password-actions">
+                    <button type="button" data-admin-reset-password="${userId}">Send reset email</button>
+                    <button type="button" data-admin-generate-selected-password="${userId}">Generate temporary password</button>
+                    <button type="button" data-admin-send-selected="${userId}">Send temporary login</button>
+                  </div>
+                  <p class="admin-edit-note">Generating or sending a temporary password replaces the current password.</p>
+                ` : ""}
+              </section>
+              <details class="admin-edit-activity">
+                <summary>Account activity</summary>
+                ${renderAdminAccountSummary(selectedUser)}
+              </details>
+              ${canRemoveSelectedUser ? `
+                <div class="admin-edit-remove">
+                  <button type="button" class="staff-remove-button" data-admin-remove-user="${userId}">Remove user</button>
+                </div>
+              ` : ""}
+            </div>
+            <footer class="admin-edit-user-footer">
+              <button type="button" data-admin-close-user-editor>${canManageSelectedUser ? "Cancel" : "Close"}</button>
+              ${canManageSelectedUser ? '<button type="submit">Save</button>' : ""}
+            </footer>
+          </form>
         </article>
       </div>
     `;

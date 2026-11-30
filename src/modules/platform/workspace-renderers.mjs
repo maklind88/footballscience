@@ -175,6 +175,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     renderAdminTeamOptions,
     renderAdminTransferRoomAccessPanel: (users, structure) => adminAccessRenderer.renderTransferRoomAccessPanel(users, structure),
     renderPasswordRevealInput: passwordRevealInputRenderer,
+    renderUserAvatar,
     titleSuggestions: adminTitleSuggestions,
     departmentSuggestions: adminDepartmentSuggestions,
   });

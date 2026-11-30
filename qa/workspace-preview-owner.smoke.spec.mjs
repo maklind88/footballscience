@@ -81,6 +81,7 @@ test("Team opens the canonical login editor for the selected staff account", asy
     { id: "qa-staff-player", role: "guest", status: "active", firstName: "Portal", lastName: "Player", playerOnly: true },
     { id: "qa-staff-unverified", role: "guest", status: "active", firstName: "Unverified", lastName: "Guest", staffIdentityUnknown: true },
   ] });
+  await page.route("**/api/audit-log?limit=80", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
   await openAsFixture(page, "/?workspace=staff", id);
   const staff = page.locator("#staffWorkspace");
   await staff.getByRole("button", { name: /Staff Coach/ }).click();
@@ -91,8 +92,50 @@ test("Team opens the canonical login editor for the selected staff account", asy
   await expect(editor.getByRole("textbox", { name: "Email", exact: true })).toHaveValue("coach@footballscience.test");
   await expect(editor.getByRole("textbox", { name: "Username", exact: true })).toHaveValue("staff.coach");
   await expect(editor.locator('input[name="password"]')).toBeEditable();
-  await expect(page.locator("#adminWorkspace")).not.toContainText("Portal Player");
-  await expect(page.locator("#adminWorkspace")).not.toContainText("Unverified Guest");
+  const admin = page.locator("#adminWorkspace");
+  await expect(admin).not.toContainText("Portal Player");
+  await expect(admin).not.toContainText("Unverified Guest");
+
+  for (const section of ["Profile", "Access", "Password"]) {
+    await expect(editor.getByText(section, { exact: true })).toBeVisible();
+  }
+  const activity = editor.locator("details").filter({ hasText: "Account activity" });
+  await expect(activity).toHaveJSProperty("open", false);
+  await activity.locator("summary").press("Enter");
+  await expect(activity.getByText(/Last sign[ -]in/i)).toBeVisible();
+  await activity.locator("summary").click();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect.poll(() => editor.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return bounds.left >= -1 && bounds.right <= window.innerWidth + 1
+      && bounds.top >= -1 && bounds.bottom <= window.innerHeight + 1
+      && node.scrollWidth <= node.clientWidth + 1;
+  })).toBe(true);
+
+  const editorBody = editor.locator(".admin-edit-user-body");
+  expect(await editorBody.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  const save = editor.getByRole("button", { name: "Save", exact: true });
+  const cancel = editor.getByRole("button", { name: "Cancel", exact: true });
+  await expect(save).toBeInViewport({ ratio: 0.95 });
+  await expect(cancel).toBeInViewport({ ratio: 0.95 });
+  await activity.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ ratio: 0.95 });
+  await expect(cancel).toBeInViewport({ ratio: 0.95 });
+
+  await editor.getByRole("textbox", { name: "Username", exact: true }).fill("unsaved.staff.qa");
+  await cancel.click();
+  await expect(editor).toHaveCount(0);
+
+  await admin.locator('.admin-user-main[data-admin-select-user="qa-staff-coach"]').click();
+  await expect(editor.getByRole("textbox", { name: "Username", exact: true })).toHaveValue("staff.coach");
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
+
+  await admin.locator(`.admin-user-main[data-admin-select-user="${id}"]`).click();
+  const selfEditor = admin.getByRole("dialog", { name: "Edit Workspace Preview" });
+  for (const field of ["role", "status", "teamId"]) {
+    await expect(selfEditor.locator(`select[name="${field}"]`)).toBeDisabled();
+  }
 });
 
 test("Admin hides unused panels and keeps recent activity collapsed until opened", async ({ page }) => {

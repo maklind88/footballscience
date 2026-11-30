@@ -89,24 +89,27 @@
   box-shadow: none !important;
 }
 
+.dashboard-chat-widget .dashboard-chat-history-loading {
+  padding: 1.25rem 0;
+  color: var(--desktop-chat-muted, #64748b);
+  font-size: .84rem;
+  text-align: center;
+}
+
 .dashboard-chat-widget .dashboard-chat-check-cluster {
   display: inline-flex !important;
   align-items: center !important;
+  gap: 1.5px !important;
   line-height: 1 !important;
   white-space: nowrap !important;
 }
 
 .dashboard-chat-widget .dashboard-chat-check {
   display: inline-block !important;
-  width: 0.46rem !important;
-  color: #94a3b8 !important;
+  color: var(--desktop-chat-muted, #64748b) !important;
   font-size: 0.72rem !important;
-  font-weight: 950 !important;
+  font-weight: 700 !important;
   line-height: 1 !important;
-}
-
-.dashboard-chat-widget .dashboard-chat-check + .dashboard-chat-check {
-  margin-left: -0.31rem !important;
 }
 
 .dashboard-chat-widget .dashboard-chat-status.is-read .dashboard-chat-check {

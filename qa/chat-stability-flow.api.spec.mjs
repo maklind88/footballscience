@@ -1124,7 +1124,7 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(chatApiSource).toContain("function normalizeRateLimitAction");
   expect(chatApiSource).toContain("readThread: 18");
   expect(databaseSource).toContain("readThread: 120");
-  expect(chatApiRuntimeSource).toContain("mergeActiveThreadLastMessageFromSummary");
+  expect(chatApiRuntimeSource).toContain("isDashboardChatHistoryLoading");
   expect(appSource).toContain("mergeDashboardChatApiMessages: (...args) => mergeDashboardChatApiMessages(...args)");
   expect(appSource).toContain("isDashboardChatThreadActivelyViewed(notification.threadId)");
   expect(appSource).not.toContain("document.visibilityState === \"visible\" && readDashboardChatWidgetState().isOpen");
@@ -1882,12 +1882,7 @@ test("chat API runtime keeps active thread unhydrated when history payload is em
   const result = await runtime.refreshDashboardChatFromApi({ threadId: "team" });
 
   expect(result.ok).toBe(true);
-  expect(mergedMessages).toEqual([
-    expect.objectContaining({
-      id: "msg-latest",
-      text: "Latest server message",
-    }),
-  ]);
+  expect(mergedMessages).toEqual([]);
   expect(hydratedThreadIds.has("team")).toBe(false);
   expect(rendered).toBe(1);
 });
@@ -2238,8 +2233,9 @@ test("chat API runtime keeps verified exhausted history count over stale summari
   expect(apiThreads[0].historyComplete).toBe(true);
 });
 
-test("chat summary seeds active server last message while full thread history hydrates", async () => {
+test("chat summary keeps the inbox preview separate from conversation history", () => {
   const merged = [];
+  let storedThreads = [];
   const runtime = createDashboardChatApiRuntime({
     getDashboardChatCurrentViewState: () => ({ isOpen: true, selectedThreadId: "team" }),
     getDashboardMessages: () => [],
@@ -2251,7 +2247,7 @@ test("chat summary seeds active server last message while full thread history hy
     mergeDashboardChatApiMessages: (messages, options) => {
       merged.push({ messages, options });
     },
-    setDashboardApiThreads: () => {},
+    setDashboardApiThreads: (threads) => { storedThreads = threads; },
   });
 
   runtime.applyDashboardChatApiPayload({
@@ -2265,17 +2261,19 @@ test("chat summary seeds active server last message while full thread history hy
         id: "msg-team-latest",
         threadId: "team",
         userId: "coach-qa",
-        text: "fdsafas",
+        text: "Latest summary message",
         createdAt: "2026-06-27T01:08:00.000Z",
       },
     }],
     messages: [],
   }, { replaceThreadList: true });
 
-  expect(merged[0]).toEqual(expect.objectContaining({
-    messages: [expect.objectContaining({ id: "msg-team-latest", text: "fdsafas" })],
-    options: expect.objectContaining({ keepThread: true }),
-  }));
+  expect(merged.flatMap(({ messages }) => messages)).toEqual([]);
+  expect(storedThreads).toEqual([expect.objectContaining({
+    threadId: "team",
+    messageCount: 7,
+    lastMessage: expect.objectContaining({ id: "msg-team-latest", text: "Latest summary message" }),
+  })]);
 });
 
 test("closed chat runtime keeps polling paused but allows realtime notification summaries", async () => {

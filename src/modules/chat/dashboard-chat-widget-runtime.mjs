@@ -12,6 +12,7 @@ export function filterDashboardChatInbox(root, value = "") {
 export function createDashboardChatWidgetRuntime(dependencies = {}) {
   const {
     dashboardChatTeamThreadId = "team",
+    dashboardChatApiPageLimit = 40,
     dashboardChatWidgetRenderer = { render: () => ({ html: "", activeThreadId: "team", replyDraft: null }) },
     dashboardChatAdvancedThreadTemplates = [],
     dashboardChatSubmittedComposerDrafts = new Map(),
@@ -21,6 +22,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     getDashboardChatThreadSummaryLastRequestedAt = () => 0,
     queueDashboardChatThreadSummaryRefresh = () => {},
     queueDashboardChatApiRefresh = () => {},
+    isDashboardChatHistoryLoading = () => false,
     getDashboardHydratedThreadIds = () => new Set(),
     getDashboardChatApiSyncTimer = () => 0,
     getDashboardChatThreadList = () => [],
@@ -883,11 +885,13 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId) || null;
     const activeThreadMessages = resolvedMessages.filter((message) => message.threadId === activeThreadId);
     const activeThreadRealMessageCount = activeThreadMessages.filter((message) => !isDashboardChatPreviewMessage(message)).length;
-    const activeThreadExpectedMessageCount = getDashboardChatExpectedMessageCount(activeThread);
-    const activeThreadHasPartialHistory = Boolean(
-      activeThreadExpectedMessageCount &&
-        activeThreadRealMessageCount < activeThreadExpectedMessageCount
-    );
+    const activeThreadExpectedMessageCount = Math.min(getDashboardChatExpectedMessageCount(activeThread), dashboardChatApiPageLimit);
+    const apiPagination = getDashboardApiPagination?.() || {};
+    const hasOlderMessages = Boolean(apiPagination[activeThreadId]);
+    const activeThreadIsHydrated = hydratedThreadIds instanceof Set && hydratedThreadIds.has(activeThreadId);
+    const activeThreadHasPartialHistory =
+      activeThreadRealMessageCount < activeThreadExpectedMessageCount &&
+      !(activeThreadIsHydrated && hasOlderMessages);
     const activeThreadHasServerActivity = Boolean(
       activeThread &&
         (
@@ -904,7 +908,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       activeThreadId &&
         hydratedThreadIds instanceof Set &&
         (
-          !hydratedThreadIds.has(activeThreadId) ||
+          !activeThreadIsHydrated ||
           (activeThreadHasServerActivity && activeThreadRealMessageCount === 0) ||
           activeThreadHasPartialHistory
         )
@@ -920,12 +924,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         root.querySelector(".dashboard-chat-widget.is-open") ||
         root.querySelector("[data-dashboard-chat-form]")
     );
-    if (
-      widgetAppearsOpen &&
-      activeThreadId &&
-      activeThreadNeedsHydration &&
-      canQueueActiveThreadHydration
-    ) {
+    const historyRequestPending = isDashboardChatHistoryLoading(activeThreadId);
+    const shouldQueueHistory =
+      widgetAppearsOpen && activeThreadNeedsHydration && canQueueActiveThreadHydration && !historyRequestPending;
+    if (shouldQueueHistory) {
       dashboardChatHydrationAttemptAtByThread.set(activeThreadId, Date.now());
       queueDashboardChatApiRefresh({
         threadId: activeThreadId,
@@ -939,7 +941,16 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const apiUnreadCount = threads.reduce((total, thread) => total + (Number(thread?.unreadCount || 0) || 0), 0);
     const serverThreads = getDashboardApiThreads?.();
     const unreadCount = Array.isArray(serverThreads) && serverThreads.length ? apiUnreadCount : localUnreadCount;
-    const apiPagination = getDashboardApiPagination?.() || {};
+    const wasLoadingHistory = existingChatList?.getAttribute?.("aria-busy") === "true" &&
+      previousActiveChatThreadId === activeThreadId;
+    const isOpeningThread = !previousWidgetWasOpen || previousActiveChatThreadId !== activeThreadId;
+    const historyLoading = Boolean(
+      state.isOpen &&
+      (historyRequestPending || shouldQueueHistory) &&
+      (wasLoadingHistory || (
+        isOpeningThread && (activeThreadHasPartialHistory || !activeThreadRealMessageCount)
+      ))
+    );
     const renderedWidget = dashboardChatWidgetRenderer.render({
       currentUser,
       users,
@@ -961,7 +972,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       confirmAction: getDashboardChatConfirmAction(),
       messageSearchQuery: getDashboardChatMessageSearchQuery(),
       messageSearchActiveIndex: getDashboardChatMessageSearchActiveIndex(),
-      hasOlderMessages: Boolean(apiPagination?.[activeThreadId]),
+      hasOlderMessages,
+      historyLoading,
       advancedThreadTemplates: dashboardChatAdvancedThreadTemplates,
       moderationOpen: getDashboardChatModerationOpen(),
       moderationState: dashboardChatModerationState,

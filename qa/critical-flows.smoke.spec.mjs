@@ -1380,7 +1380,28 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
       },
     },
   ];
+  const [readMessage] = serverMessages;
+  serverMessages.push(
+    {
+      ...readMessage,
+      id: "qa-chat-own-delivered-status",
+      text: "QA delivered message.",
+      createdAt: "2026-06-04T08:35:00.000Z",
+      readBy: [qaChatCurrentUserId],
+      delivery: { status: "delivered" },
+    },
+    {
+      ...readMessage,
+      id: "qa-chat-own-sent-status",
+      text: "QA sent message.",
+      createdAt: "2026-06-04T08:55:00.000Z",
+      readBy: [qaChatCurrentUserId],
+      deliveredAt: "",
+      delivery: { status: "sent" },
+    },
+  );
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
     await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
@@ -1392,7 +1413,27 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
 
   const message = page.locator('[data-dashboard-chat-message-id="qa-chat-own-read-status"]');
   const status = message.locator('[data-dashboard-chat-message-delivery-status="read"]');
-  await expect(status.locator(".dashboard-chat-check")).toHaveCount(2);
+  const delivered = page.locator('[data-dashboard-chat-message-id="qa-chat-own-delivered-status"] [data-dashboard-chat-message-delivery-status="delivered"]');
+  const sent = page.locator('[data-dashboard-chat-message-id="qa-chat-own-sent-status"] [data-dashboard-chat-message-delivery-status="sent"]');
+  await expect(status).toHaveAttribute("aria-label", "Read by 1");
+  await expect(delivered).toHaveAttribute("aria-label", "Delivered");
+  await expect(sent).toHaveAttribute("aria-label", "Sent");
+  await expect(sent.locator(".dashboard-chat-check")).toHaveCount(1);
+  for (const receipt of [status, delivered]) {
+    const ticks = receipt.locator(".dashboard-chat-check");
+    await expect(ticks).toHaveCount(2);
+    const [first, second] = await ticks.evaluateAll((checks) => checks.map((check) => {
+      const { left, right, width } = check.getBoundingClientRect();
+      return { left, right, width, color: getComputedStyle(check).color };
+    }));
+    expect(first.width).toBeGreaterThan(0);
+    expect(second.width).toBeGreaterThan(0);
+    expect(second.left - first.right).toBeGreaterThanOrEqual(1);
+    expect(second.left - first.right).toBeLessThanOrEqual(3);
+    expect(second.color).toBe(first.color);
+  }
+  const tickColor = (receipt) => receipt.locator(".dashboard-chat-check").first().evaluate((tick) => getComputedStyle(tick).color);
+  expect(await tickColor(status)).not.toBe(await tickColor(delivered));
 
   const statusGeometry = await message.evaluate((node) => {
     const bubble = node.querySelector(".dashboard-chat-message-content");
@@ -1400,7 +1441,7 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
     const time = footer.querySelector("time");
     const check = footer.querySelector(".dashboard-chat-check");
     const timeRect = time.getBoundingClientRect();
-    const checkRect = check.getBoundingClientRect();
+    const checkRect = footer.querySelector(".dashboard-chat-check-cluster").getBoundingClientRect();
     const bubbleRect = bubble.getBoundingClientRect();
     const luminance = (color) => {
       const weights = [0.2126, 0.7152, 0.0722];
@@ -3172,7 +3213,14 @@ test("Chat thread click keeps long histories scrollable during background sync",
     { id: qaChatCurrentUserId, userId: qaChatCurrentUserId, participantRole: "owner" },
     { id: "qa-chat-ceri", userId: "qa-chat-ceri", participantRole: "member" },
   ];
+  let directHistoryReads = 0;
+  let olderHistoryReads = 0;
+  let releaseDirectHistory;
+  let releaseOlderHistory;
+  const heldDirectHistory = new Promise((resolve) => { releaseDirectHistory = resolve; });
+  const heldOlderHistory = new Promise((resolve) => { releaseOlderHistory = resolve; });
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);
   });
@@ -3189,8 +3237,10 @@ test("Chat thread click keeps long histories scrollable during background sync",
           }
         });
       }
+      await route.fulfill({ json: { ok: true } });
+      return;
     }
-    await fulfillQaChatPayload(route, serverMessages, {
+    const summary = createQaChatPayload(serverMessages, {
       threadIds: ["team", directThreadId],
       threadOptions: {
         [directThreadId]: {
@@ -3198,6 +3248,34 @@ test("Chat thread click keeps long histories scrollable during background sync",
           participants: directParticipants,
         },
       },
+    });
+    const query = new URL(request.url()).searchParams;
+    const requestedThread = summary.threads.find((thread) => thread.threadId === query.get("threadId"));
+    if (!requestedThread || query.get("view") === "threads") {
+      await route.fulfill({ json: { ...summary, messages: [] } });
+      return;
+    }
+    if (requestedThread.threadId === directThreadId) {
+      const earlier = query.has("cursor");
+      if (earlier) {
+        olderHistoryReads += 1;
+        await heldOlderHistory;
+      } else {
+        directHistoryReads += 1;
+        await heldDirectHistory;
+      }
+      await route.fulfill({
+        json: {
+          ...summary,
+          thread: requestedThread,
+          messages: earlier ? directMessages.slice(0, -3) : directMessages.slice(-3),
+          nextCursor: earlier ? null : undefined,
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: { ...summary, thread: requestedThread, messages: teamMessages, nextCursor: null },
     });
   });
 
@@ -3303,7 +3381,25 @@ test("Chat thread click keeps long histories scrollable during background sync",
 
   const directThread = page.locator(`[data-dashboard-chat-thread="${directThreadId}"]`).first();
   await expect(directThread).toBeVisible();
-  await directThread.click();
+  await expect(directThread).toContainText("QA long DM thread message 55");
+  const history = page.locator("[data-dashboard-chat-list]");
+  const historyLoader = history.locator("[data-dashboard-chat-history-loading]");
+  try {
+    await directThread.click();
+    await expect.poll(() => directHistoryReads).toBeGreaterThan(0);
+    await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", directThreadId);
+    await expect(history).toHaveAttribute("aria-busy", "true");
+    await expect(historyLoader).toHaveText("Loading messages…");
+    await expect(history.locator("[data-dashboard-chat-message-card]")).toHaveCount(0);
+    await expect(directThread).toContainText("QA long DM thread message 55");
+    releaseDirectHistory();
+    await expect.poll(() => olderHistoryReads).toBeGreaterThan(0);
+    await expect(historyLoader).toHaveText("Loading messages…");
+    await expect(history.locator("[data-dashboard-chat-message-card]")).toHaveCount(0);
+  } finally {
+    releaseDirectHistory();
+    releaseOlderHistory();
+  }
   await expect
     .poll(async () => (await readThreadViewState()).activeThread, { timeout: 7_000 })
     .toBe(directThreadId);
@@ -3311,6 +3407,9 @@ test("Chat thread click keeps long histories scrollable during background sync",
     .poll(async () => (await readThreadViewState()).visibleText, { timeout: 7_000 })
     .toContain("QA long DM thread message 55");
   await expect(page.locator("[data-dashboard-chat-list] [data-dashboard-chat-message-card]")).toHaveCount(55);
+  await expect(historyLoader).toHaveCount(0);
+  await expect(history).not.toHaveAttribute("aria-busy", "true");
+  await expect(history.locator(".dashboard-chat-message.is-preview")).toHaveCount(0);
 
   const directState = await readThreadViewState();
   expect(directState.scrollTop).toBeGreaterThan(0);

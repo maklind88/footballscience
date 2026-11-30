@@ -473,6 +473,9 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
       createdAt,
       editedAt: String(message?.editedAt || message?.edited_at || "").trim(),
       deliveredAt: message?.deliveredAt || message?.createdAt || createdAt,
+      ...(message?.delivery && typeof message.delivery === "object" && !Array.isArray(message.delivery)
+        ? { delivery: message.delivery }
+        : {}),
       readBy: Array.from(new Set([userId, ...readBy].filter(Boolean))),
       mentionedUserIds: Array.from(new Set(mentionedUserIds)),
       reactions: normalizeDashboardReactions(message?.reactions),

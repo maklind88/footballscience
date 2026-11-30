@@ -6,7 +6,8 @@ import {
   clampDashboardChatLauncherPosition,
   isDashboardChatImmersiveSurfaceActive,
 } from "../src/modules/chat/dashboard-chat-launcher-runtime.mjs";
-import { createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "../src/modules/chat/chat-widget-renderer.mjs";
+import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "../src/modules/chat/chat-widget-renderer.mjs";
+import { createDashboardChatDomainRuntime } from "../src/modules/chat/dashboard-chat-domain-runtime.mjs";
 import { normalizeDashboardChatGroupNameInput } from "../src/modules/chat/chat-group-create.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -641,9 +642,14 @@ test("chat conversation trust prioritizes API delivery contracts", () => {
 
 test("chat API domain keeps explicit delivery payloads after normalization", async () => {
   const { createDashboardChatApiDomainRuntime } = await import("../src/modules/chat/dashboard-chat-api-domain-runtime.mjs");
+  const getCurrentPlatformUser = () => ({ id: "u1" });
+  const { normalizeDashboardMessage } = createDashboardChatDomainRuntime({
+    getCurrentPlatformUser,
+    createDashboardChatMessageTextRenderer,
+  });
   const runtime = createDashboardChatApiDomainRuntime({
-    getCurrentPlatformUser: () => ({ id: "u1" }),
-    normalizeDashboardMessage: (message) => message,
+    getCurrentPlatformUser,
+    normalizeDashboardMessage,
   });
   const message = runtime.normalizeDashboardApiMessage({
     id: "m1",
@@ -692,8 +698,6 @@ test("chat delivery status labels are explicit on own message footers", () => {
   expect(read).toContain("Read by 1");
   expect(read).toContain("dashboard-chat-check-cluster is-read");
   expect(read.match(/class="dashboard-chat-check"/g)).toHaveLength(2);
-  expect(dashboardChatMessageCss).toContain("width: 0.46rem !important;");
-  expect(dashboardChatMessageCss).toContain("margin-left: -0.31rem !important;");
   expect(delivered).toContain('data-dashboard-chat-message-delivery-status="delivered"');
   expect(delivered).toContain("Delivered");
   expect(delivered).toContain("dashboard-chat-check-cluster is-checkmark");
@@ -752,14 +756,14 @@ test("chat widget keeps loaded older history visible in the active conversation 
   expect(result.html).not.toContain("No messages yet");
 });
 
-test("chat widget shows server summary latest message when active history is still hydrating", () => {
+test("chat widget keeps the latest summary in the inbox while conversation history loads", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Analyst", status: "active" }];
   const lastMessage = {
     id: "server-latest-message",
     userId: "u1",
     threadId: "team",
-    text: "fdsafas",
+    text: "Latest summary message",
     createdAt: "2026-06-27T01:08:00.000Z",
     readBy: ["u1"],
     mentionedUserIds: [],
@@ -774,7 +778,7 @@ test("chat widget shows server summary latest message when active history is sti
     unreadCount: 0,
     mentionCount: 0,
     lastMessage,
-    lastMessagePreview: "You: fdsafas",
+    lastMessagePreview: "You: Latest summary message",
     lastMessageAt: "2026-06-27T01:08:00.000Z",
     settings: {},
     permissions: {},
@@ -787,13 +791,15 @@ test("chat widget shows server summary latest message when active history is sti
     messages: [],
     threads,
     activeThreadId: "team",
+    historyLoading: true,
     mobileConversationOpen: true,
     realtimeStatus: { key: "connected", label: "Connected", detail: "Realtime active" },
   });
 
-  expect(result.html).toContain("fdsafas");
-  expect(result.html).toContain('data-dashboard-chat-message-id="server-latest-message"');
-  expect(result.html).toContain("is-preview");
+  expect(result.html).toMatch(/class="dashboard-chat-thread-preview">[^<]*Latest summary message/);
+  expect(result.html).toContain("data-dashboard-chat-history-loading");
+  expect(result.html).toContain("Loading messages…");
+  expect(result.html).not.toContain('data-dashboard-chat-message-id="server-latest-message"');
   expect(result.html).not.toContain("No messages yet");
   expect(result.html).not.toContain("data-dashboard-reply-message");
   expect(result.html).not.toContain("data-dashboard-delete-message-for-me");
@@ -1090,8 +1096,6 @@ test("chat composer stays focused on emoji, attachment, and send while preservin
   expect(dashboardChatMessageCss).toContain("width: 2.55rem !important;");
   expect(dashboardChatMessageCss).toContain("font-size: 1.34rem !important;");
   expect(dashboardChatMessageCss).toContain("grid-template-columns: repeat(6, minmax(2rem, 1fr)) !important;");
-  expect(dashboardChatMessageCss).toContain("margin-left: -0.31rem !important;");
-  expect(dashboardChatExperienceCss).toContain("margin-left: -0.34rem !important;");
   expect(result.html).toContain('data-dashboard-chat-emoji="👍"');
   expect(result.html).toContain('data-dashboard-chat-emoji="🚀"');
   expect(appRuntimeSource).toContain('event.target.closest("[data-dashboard-chat-emoji]")');

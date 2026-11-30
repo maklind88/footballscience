@@ -429,50 +429,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return thread?.lastMessage || thread?.apiThread?.lastMessage || thread?.apiThread?.last_message || null;
   }
 
-  function getThreadPreviewFallbackMessages(thread = null, activeThreadId = teamThreadId, users = [], currentUser = null) {
-    if (!thread?.threadId) {
-      return [];
-    }
-
-    const lastMessage = getThreadLastMessage(thread);
-    const previewText = String(thread.lastMessagePreview || thread.apiThread?.lastMessagePreview || thread.apiThread?.last_message_preview || "").trim();
-    const lastMessageText = String(lastMessage?.text ?? lastMessage?.body ?? "").trim();
-    const fallbackText = lastMessageText || previewText.replace(/^you:\s*/i, "").trim();
-    if (!fallbackText) {
-      return [];
-    }
-
-    const currentUserId = String(currentUser?.id || "").trim();
-    const senderId = String(
-      lastMessage?.userId ||
-        lastMessage?.author_id ||
-        lastMessage?.authorId ||
-        lastMessage?.author?.id ||
-        (/^you:\s*/i.test(previewText) ? currentUserId : "")
-    ).trim();
-    const fallbackUserId = senderId || users.find((user) => user?.id)?.id || "chat-preview";
-    const createdAt = String(lastMessage?.createdAt || lastMessage?.created_at || thread.lastMessageAt || thread.apiThread?.lastMessageAt || thread.apiThread?.last_message_at || "").trim();
-    const messageId = String(lastMessage?.id || lastMessage?.messageId || thread.lastMessageId || thread.apiThread?.lastMessageId || thread.apiThread?.last_message_id || "").trim();
-
-    return [{
-      ...lastMessage,
-      id: messageId || `thread-preview-${thread.threadId}`,
-      threadId: activeThreadId,
-      text: fallbackText,
-      userId: fallbackUserId,
-      createdAt,
-      status: "preview",
-      metadata: {
-        ...(lastMessage?.metadata || {}),
-        previewOnly: true,
-      },
-      readBy: Array.isArray(lastMessage?.readBy) ? lastMessage.readBy : [],
-      mentionedUserIds: Array.isArray(lastMessage?.mentionedUserIds) ? lastMessage.mentionedUserIds : [],
-      reactions: lastMessage?.reactions || {},
-      attachments: Array.isArray(lastMessage?.attachments) ? lastMessage.attachments : [],
-    }];
-  }
-
   function getMessageAttachmentCount(message = {}) {
     return Array.isArray(message?.attachments) ? message.attachments.length : 0;
   }
@@ -1350,6 +1306,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       messageSearchQuery = "",
       messageSearchActiveIndex = 0,
       hasOlderMessages = false,
+      historyLoading = false,
       advancedThreadTemplates = [],
       attachmentDraft = null,
       teamChatTitle = "Team Chat",
@@ -1364,7 +1321,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     } = options;
     const isOpen = Boolean(state.isOpen);
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId);
-    const hasThreadMessages = messages.filter((message) => message.threadId === activeThreadId);
+    const hasThreadMessages = messages.filter((message) =>
+      message.threadId === activeThreadId && message.status !== "preview" &&
+      !message.previewOnly && !message.metadata?.previewOnly
+    );
     const headerSearchQuery = String(messageSearchQuery || "");
     const normalizedMessageSearch = headerSearchQuery.trim().toLowerCase();
     const searchedMessages = normalizedMessageSearch
@@ -1386,11 +1346,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const visibleSearchWindowStart = normalizedMessageSearch && searchedMessages.length > activeMessageLimit
       ? Math.max(0, Math.min(searchActiveMatchIndex - Math.floor(activeMessageLimit / 2), searchedMessages.length - activeMessageLimit))
       : Math.max(0, searchedMessages.length - activeMessageLimit);
-    const visibleMessages = searchedMessages.slice(visibleSearchWindowStart, visibleSearchWindowStart + activeMessageLimit);
-    const previewFallbackMessages = visibleMessages.length || normalizedMessageSearch
+    const conversationMessages = historyLoading
       ? []
-      : getThreadPreviewFallbackMessages(activeThread, activeThreadId, users, currentUser);
-    const conversationMessages = visibleMessages.length ? visibleMessages : previewFallbackMessages;
+      : searchedMessages.slice(visibleSearchWindowStart, visibleSearchWindowStart + activeMessageLimit);
     const requestedFirstUnreadMessageId = normalizedMessageSearch ? "" : String(firstUnreadMessageId || getFirstUnreadMessageId(hasThreadMessages, currentUser)).trim();
     const visibleFirstUnreadMessageId = requestedFirstUnreadMessageId && conversationMessages.some((message) => String(message.id) === requestedFirstUnreadMessageId)
       ? requestedFirstUnreadMessageId
@@ -1742,9 +1700,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${chatStatusOverlayMarkup}
           ${renderPinnedMessages(pinnedMessages, users, currentUser)}
           ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}
-          <div class="dashboard-chat-list" id="dashboardChatMessageList" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite">
-            ${hasOlderMessages && !normalizedMessageSearch ? `<button type="button" class="dashboard-chat-load-more" data-dashboard-chat-load-earlier="${escapeHtml(activeThreadId)}">Load earlier</button>` : ""}
-            ${conversationMessages.length ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId }) : `<div class="dashboard-chat-empty-state"><strong>${normalizedMessageSearch ? "No matching messages" : "No messages yet"}</strong></div>`}
+          <div class="dashboard-chat-list" id="dashboardChatMessageList" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite"${historyLoading ? ' aria-busy="true"' : ""}>
+            ${hasOlderMessages && !historyLoading && !normalizedMessageSearch ? `<button type="button" class="dashboard-chat-load-more" data-dashboard-chat-load-earlier="${escapeHtml(activeThreadId)}">Load earlier</button>` : ""}
+            ${historyLoading
+              ? '<div class="dashboard-chat-history-loading" data-dashboard-chat-history-loading role="status">Loading messages…</div>'
+              : conversationMessages.length
+                ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId })
+                : `<div class="dashboard-chat-empty-state"><strong>${normalizedMessageSearch ? "No matching messages" : "No messages yet"}</strong></div>`}
           </div>
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}

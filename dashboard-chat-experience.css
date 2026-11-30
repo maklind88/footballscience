@@ -512,10 +512,6 @@
   bottom: 0.19rem !important;
 }
 
-.dashboard-chat-widget .dashboard-chat-check + .dashboard-chat-check {
-  margin-left: -0.34rem !important;
-}
-
 .dashboard-chat-widget.is-open .dashboard-chat-new-message,
 .dashboard-chat-group-create-card > header .dashboard-chat-create-group-link {
   display: inline-flex;

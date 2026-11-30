@@ -118,6 +118,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
   const DASHBOARD_CHAT_THREAD_SUMMARY_REFRESH_MIN_INTERVAL_MS = 15000;
   let dashboardChatApiLastRequestedAt = 0;
   let threadSummaryRequestSequence = 0;
+  const initialHistoryRequests = new Map();
 
   function normalizeRefreshDelay(value = 0) {
     const delayMs = Number(value) || 0;
@@ -520,46 +521,6 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     setApiThreads(Array.from(byId.values()).filter((thread) => !isArchivedApiThread(thread)));
   }
 
-  function mergeActiveThreadLastMessageFromSummary(threads = []) {
-    if (!Array.isArray(threads) || !threads.length) {
-      return;
-    }
-
-    const activeThreadId = normalizeDashboardChatThreadId(
-      getDashboardChatCurrentViewState?.().selectedThreadId || "",
-      ""
-    );
-    if (!activeThreadId) {
-      return;
-    }
-
-    const hasLocalActiveMessages = getDashboardMessages()
-      .some((message) => normalizeDashboardChatThreadId(message?.threadId || "", "") === activeThreadId);
-    if (hasLocalActiveMessages) {
-      return;
-    }
-
-    const activeSummary = threads.find((thread) => normalizeDashboardApiThread(thread)?.threadId === activeThreadId) || null;
-    const lastMessage = activeSummary?.lastMessage || activeSummary?.last_message || null;
-    const hasServerActivity = Boolean(
-      lastMessage ||
-        Number(activeSummary?.messageCount || activeSummary?.message_count || 0) > 0 ||
-        activeSummary?.lastMessageAt ||
-        activeSummary?.last_message_at ||
-        activeSummary?.lastMessageId ||
-        activeSummary?.last_message_id
-    );
-    if (!lastMessage || !hasServerActivity) {
-      return;
-    }
-
-    mergeDashboardChatApiMessages([lastMessage], {
-      render: false,
-      thread: activeSummary,
-      keepThread: true,
-    });
-  }
-
   function applyDashboardChatApiPayload(payload = {}, options = {}) {
     if (payload.scope) {
       setApiScope(payload.scope);
@@ -578,13 +539,12 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     const payloadThreads = getDashboardChatPayloadThreads(payload);
     if (payloadThreads.length) {
       updateDashboardChatApiThreads(payloadThreads, { replace: Boolean(options.replaceThreadList) });
-      mergeActiveThreadLastMessageFromSummary(payloadThreads);
     } else if (payload.thread) {
       updateDashboardChatApiThreads([payload.thread]);
     }
 
-    if (payload.nextCursor !== undefined || options.nextCursorFallback !== undefined) {
-      const cursorValue = payload.nextCursor !== undefined ? payload.nextCursor : options.nextCursorFallback;
+    if (!options.preserveCursor && (payload.nextCursor !== undefined || options.nextCursorFallback !== undefined)) {
+      const cursorValue = options.nextCursorFallback ?? payload.nextCursor;
       const threadId = normalizeDashboardChatThreadId(
         options.threadId || payload.thread?.threadId || payload.thread?.legacyThreadId || payload.thread?.metadata?.legacyThreadId || dashboardChatTeamThreadId,
         dashboardChatTeamThreadId
@@ -614,12 +574,6 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       mergeDashboardChatApiMessages([payload.message], {
         render: false,
         thread: payloadThread,
-      });
-    } else if (!payloadMessages.length && (payloadThread?.lastMessage || payloadThread?.last_message)) {
-      mergeDashboardChatApiMessages([payloadThread.lastMessage || payloadThread.last_message], {
-        render: false,
-        thread: payloadThread,
-        keepThread: true,
       });
     }
   }
@@ -746,6 +700,29 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       dashboardChatTeamThreadId
     );
 
+    if (options.cursor || options.search) {
+      return fetchDashboardChatHistory(threadId, options);
+    }
+    const existingRequest = initialHistoryRequests.get(threadId);
+    if (existingRequest) {
+      return existingRequest;
+    }
+    const request = fetchDashboardChatHistory(threadId, { ...options, deferRender: true });
+    initialHistoryRequests.set(threadId, request);
+    try {
+      return await request;
+    } finally {
+      initialHistoryRequests.delete(threadId);
+      renderDashboardChatWidget();
+    }
+  }
+
+  function isDashboardChatHistoryLoading(threadId) {
+    return initialHistoryRequests.has(threadId);
+  }
+
+  async function fetchDashboardChatHistory(threadId, options) {
+    const initialCursor = getPagination()[threadId];
     const query = {
       threadId,
       threadType: getDashboardChatThreadTypeForApi(threadId),
@@ -775,7 +752,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       if (!canFallbackDashboardChatApiResult(result)) {
         logDashboardChatApiFailure("load", result);
       }
-      renderDashboardChatWidget();
+      if (!options.deferRender) renderDashboardChatWidget();
       return result;
     }
 
@@ -814,11 +791,13 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
         )
     );
 
+    const cursorAdvanced = !options.cursor && !isSearch && getPagination()[threadId] !== initialCursor;
     applyDashboardChatApiPayload(payload, {
       threadId,
-      replaceThread: !options.cursor && !options.search,
-      keepThread: payloadHasIncompleteInitialHistory,
-      nextCursorFallback: payloadHasIncompleteInitialHistory && payload.nextCursor === undefined ? recoveryCursor : undefined,
+      replaceThread: !options.cursor && !isSearch,
+      keepThread: payloadHasIncompleteInitialHistory || cursorAdvanced,
+      preserveCursor: cursorAdvanced,
+      nextCursorFallback: recoveryCursor || undefined,
     });
 
     if (!isSearch) {
@@ -828,12 +807,13 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
         unmarkThreadHydrated(threadId);
       }
     }
-    renderDashboardChatWidget();
-    if (recoveryCursor && options.autoLoadOlder !== false) {
+    if (!options.deferRender) renderDashboardChatWidget();
+    if (recoveryCursor && !cursorAdvanced && options.autoLoadOlder !== false) {
       const recoveryResult = await refreshDashboardChatFromApi({
         threadId,
         cursor: recoveryCursor,
         forceNetwork: options.forceNetwork,
+        deferRender: options.deferRender,
         autoLoadOlder: false,
       });
       return {
@@ -1059,6 +1039,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     queueDashboardChatThreadSummaryRefresh,
     queueDashboardChatCurrentViewRefresh,
     refreshDashboardChatFromApi,
+    isDashboardChatHistoryLoading,
     queueDashboardChatApiRefresh,
     loadOlderDashboardChatMessagesWithApi,
     isDashboardChatPageScrollActive,

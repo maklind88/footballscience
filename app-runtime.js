@@ -2575,6 +2575,7 @@ const {
   queueDashboardChatThreadSummaryRefresh,
   queueDashboardChatCurrentViewRefresh,
   refreshDashboardChatFromApi,
+  isDashboardChatHistoryLoading,
   queueDashboardChatApiRefresh,
   loadOlderDashboardChatMessagesWithApi,
   isDashboardChatPageScrollActive,
@@ -3082,6 +3083,7 @@ const {
   scrollDashboardChatFirstUnread: _scrollDashboardChatFirstUnread,
 } = (dashboardChatWidgetRuntime = createDashboardChatWidgetRuntime({
   dashboardChatTeamThreadId,
+  dashboardChatApiPageLimit,
   dashboardChatWidgetRenderer,
   dashboardChatAdvancedThreadTemplates,
   dashboardChatSubmittedComposerDrafts,
@@ -3091,6 +3093,7 @@ const {
   getDashboardChatThreadSummaryLastRequestedAt: () => getThreadSummaryLastRequestedAt(),
   queueDashboardChatThreadSummaryRefresh,
   queueDashboardChatApiRefresh,
+  isDashboardChatHistoryLoading,
   getDashboardHydratedThreadIds: () => dashboardChatHydratedThreadIds,
   getDashboardChatApiSyncTimer: () => dashboardChatApiSyncTimer,
   getDashboardChatThreadList,

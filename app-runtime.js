@@ -2079,8 +2079,13 @@ renderTeamLogoMark: renderPlatformTeamLogoMark,
 renderUserAvatar,
 resolvePlayerWorkActorLabel,
 });
+function canOpenPlayerApp() {
+  return getSafeWorkspaceId("staff") === "staff" &&
+    workspaceRuntimeComposition.profileStaffWorkspaceController.canManagePlayerApp();
+}
 adminRuntimeService = createAdminRuntimeService({
 adminWorkspaceRenderer,
+canOpenPlayerApp,
 buildPlatformTemporaryLoginMessage,
 buildPlatformUserCredentialMessage,
 canAdminManageUser,
@@ -5047,6 +5052,8 @@ importFootballScienceDataBackupFile, importSquadDataFoundationFile, importSquadD
 isMedicalItemArchived, isPlatformAdminUser, isTemporaryPlayerProfile, loadAdminAuditLog, loadPlatformReadinessReport,
 maybeCopyToClipboard, normalizeAdminUserSubmissionValues, normalizeMedicalOperationsTab, normalizeMedicalParticipation,
 normalizeMedicalPlayer, normalizeMedicalPlayerModalTab, normalizePlayerProfileTab, openCredentialsMailto, openLeaderboardAward, openMedicalPlayerModal,
+openPlayerApp: () => canOpenPlayerApp() && setActiveWorkspace("staff") &&
+  workspaceRuntimeComposition.profileStaffWorkspaceController.selectTeamAccountView("player"),
 openStaffLoginEditor: (userId) => getSafeWorkspaceId("admin") === "admin" &&
   adminRuntimeService.selectUserForEditor(userId) && setActiveWorkspace("admin"),
 selectAdminUserForEditor: adminRuntimeService.selectUserForEditor,

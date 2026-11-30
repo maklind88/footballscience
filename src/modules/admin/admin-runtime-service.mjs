@@ -334,6 +334,7 @@ export function createAdminRuntimeService(deps = {}) {
       adminCreateUserEditorOpen: state.adminCreateUserEditorOpen,
       adminUserEditorOpen: state.adminUserEditorOpen,
       canManageSelectedUser,
+      canOpenPlayerApp: currentUserIsPlatformAdmin && Boolean(call("canOpenPlayerApp")),
       canRemoveSelectedUser,
       createRole,
       createUserClub,

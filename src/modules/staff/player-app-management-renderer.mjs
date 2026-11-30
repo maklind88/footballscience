@@ -10,7 +10,7 @@ export function renderPlayerAppManagement() {
             <label>Squad player <select name="player" required></select></label>
             <button type="submit" class="player-access-quiet">Create invitation code</button>
           </form>
-          <p class="player-access-status">One-time codes expire after seven days.</p>
+          <p class="player-access-status">Share the code with the player to set up their account. One-time codes expire after seven days.</p>
           <div class="profile-image-field" data-player-invitation-result hidden>
             <label class="platform-form">Invitation code <input type="text" readonly autocomplete="off"></label>
             <button type="button" class="player-access-quiet" data-copy-invitation>Copy code</button>

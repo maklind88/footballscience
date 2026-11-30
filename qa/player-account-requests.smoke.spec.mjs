@@ -140,6 +140,63 @@ test("My Team opens both Player App workflows from More, away from My Profile", 
   await expect(inbox.getByText("qa-player@example.test")).toHaveCount(0);
 });
 
+test("Admin opens the existing Player App controls in Team without reloading", async ({ page }) => {
+  await mockAdmin(page, true);
+  await page.route("**/api/audit-log?limit=80", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
+  const player = { id: "qa-admin-invite-player", name: "QA Invitation Player" };
+  const invitationId = "514da87c-e443-4543-b87d-ce04e616c961";
+  const requestId = "4d64e4f4-9cf9-4d7b-8ae3-12212b500eee";
+  const expiresAt = "2026-12-07T00:00:00Z";
+  const calls = [];
+  let invitations = [];
+  await page.route("**/api/player-account-requests**", (route) => {
+    const request = route.request();
+    expect(request.headers().authorization).toBe(`Bearer ${token}`);
+    const view = new URL(request.url()).searchParams.get("view");
+    calls.push({ method: request.method(), view });
+    if (request.method() === "POST") {
+      expect(view).toBe("invitations");
+      expect(request.postDataJSON()).toEqual({ playerId: player.id });
+      invitations = [{ id: invitationId, playerId: player.id, expiresAt }];
+      return route.fulfill({ status: 201, json: { ok: true, id: invitationId, expiresAt, code: "ABCDE-12345-ABCDE-12345" } });
+    }
+    expect(request.method()).toBe("GET");
+    if (view === "accounts") return route.fulfill({ json: { ok: true, accounts: [{
+      playerId: "qa-linked-player",
+      userId: "34b0ada0-ad33-4b68-b7c4-dfe6a186b7a0",
+      linkedAt: "2026-11-30T00:00:00Z",
+      name: "QA Linked Player",
+      email: "linked@example.test",
+    }] } });
+    if (view === "invitations") {
+      return route.fulfill({ json: { ok: true, invitations, players: [player] } });
+    }
+    return route.fulfill({ json: { ok: true, requests: [{
+      id: requestId, firstName: "QA", lastName: "Request", email: "pending@example.test", registration: "verify-email",
+    }] } });
+  });
+
+  await openAdminWorkspace(page, "/?workspace=admin");
+  const workspace = page.locator("#adminWorkspace");
+  await expect(workspace.locator('[data-admin-panel="users"]').getByText("QA Admin", { exact: true })).toBeVisible();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  expect(calls).toEqual([]);
+  await workspace.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Player App", exact: true }).click();
+
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "staff");
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+  await expect(teamAccountViews(page).getByRole("button", { name: "Player App", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const management = page.getByRole("region", { name: "Player App", exact: true });
+  await expect(management.getByRole("region", { name: "Player accounts", exact: true })
+    .getByRole("button", { name: /QA Linked Player.*linked@example.test/ })).toBeVisible();
+  await expect(management.getByRole("region", { name: "Player account requests" }).getByText("pending@example.test")).toBeVisible();
+  const invitationPanel = management.getByRole("region", { name: "Player invitations" });
+  await invitationPanel.getByRole("combobox", { name: "Squad player" }).selectOption({ label: player.name });
+  await invitationPanel.getByRole("button", { name: "Create invitation code" }).click();
+  await expect(invitationPanel.getByRole("textbox", { name: "Invitation code" })).toHaveValue("ABCDE-12345-ABCDE-12345");
+  expect(calls.filter(({ method }) => method !== "GET")).toEqual([{ method: "POST", view: "invitations" }]);
+});
+
 test("Player accounts show sign-in details and handle password and access changes for the selected player", async ({ page }) => {
   await mockAdmin(page, true);
   const key = {
@@ -341,10 +398,13 @@ test("an admin without the preview grant cannot open Player App management by di
     requests.push(route.request().url());
     return route.fulfill({ status: 403, json: { ok: false } });
   });
-  await openAdminWorkspace(page, "/?workspace=staff");
-  await expect(page.locator('[data-workspace-view="staff"]')).not.toHaveClass(/is-active/);
-  await expect(page.locator(".platform-nav-more-trigger")).toHaveCount(0);
-  await expect(page.locator("[data-player-app-management]:visible")).toHaveCount(0);
+  for (const workspace of ["admin", "staff"]) {
+    await openAdminWorkspace(page, `/?workspace=${workspace}`);
+    await expect(page.locator(`[data-workspace-view="${workspace}"]`)).not.toHaveClass(/is-active/);
+    await expect(page.locator(".platform-nav-more-trigger")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Player App", exact: true })).toHaveCount(0);
+    await expect(page.locator("[data-player-app-management]:visible")).toHaveCount(0);
+  }
   expect(requests).toEqual([]);
 });
 

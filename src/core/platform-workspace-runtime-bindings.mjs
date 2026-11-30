@@ -111,6 +111,7 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       maybeCopyToClipboard: actions.maybeCopyToClipboard,
       normalizeAdminUserSubmissionValues: actions.normalizeAdminUserSubmissionValues,
       openCredentialsMailto: actions.openCredentialsMailto,
+      openPlayerApp: actions.openPlayerApp,
       publishPlatformAppearanceConfig: actions.publishPlatformAppearanceConfig,
       readPlatformAppearanceState: actions.readPlatformAppearanceState,
       renderAdminWorkspace: actions.renderAdminWorkspace,

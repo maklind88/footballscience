@@ -147,6 +147,10 @@ export function bindAdminRuntimeBindings(deps = {}) {
   }
 
   const onClick = async (event) => {
+    if (event.target.closest("[data-admin-open-player-app]")) {
+      actions.openPlayerApp?.();
+      return;
+    }
     const sectionButton = event.target.closest("[data-admin-section]");
     if (sectionButton) {
       showAdminSection(workspaceElement, sectionButton.dataset.adminSection);

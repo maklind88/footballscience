@@ -221,7 +221,7 @@ test("Admin separates the searchable Users directory from Clubs & teams without 
 
   const admin = page.locator("#adminWorkspace");
   const nav = admin.getByRole("navigation", { name: "Admin sections" });
-  const usersTab = nav.getByRole("button", { name: "Users", exact: true });
+  const usersTab = nav.getByRole("button", { name: "Staff accounts", exact: true });
   const clubsTab = nav.getByRole("button", { name: "Clubs & teams", exact: true });
   const users = admin.locator('[data-admin-panel="users"]');
   const clubs = admin.locator('[data-admin-panel="clubs"]');
@@ -297,7 +297,7 @@ test("Admin hides unused panels and keeps recent activity collapsed until opened
   const nav = admin.getByRole("navigation", { name: "Admin sections" });
   const permissionsTab = nav.getByRole("button", { name: "Permissions", exact: true });
   const permissions = admin.locator('[data-admin-panel="permissions"]');
-  await expect(nav.getByRole("button", { name: "Users", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("button", { name: "Staff accounts", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(admin.locator("#platformAppearanceForm, .platform-install-admin-panel, .pr-card")).toHaveCount(0);
   await expect(permissions).toBeHidden();
 

@@ -189,9 +189,12 @@ export function createAdminWorkspaceRenderer(options = {}) {
   function renderWorkspace(context = {}) {
     const {
       adminPermissionsOpen = [], adminSearchQuery = "", adminSection, adminStructureSetupOpen = false,
-      currentUser, currentUserIsPlatformAdmin = false, message = "", roles = [], structure, users = [],
+      canOpenPlayerApp = false, currentUser, currentUserIsPlatformAdmin = false, message = "", roles = [], structure, users = [],
     } = context;
-    const sections = [["users", "Users"], ["clubs", "Clubs & teams"]];
+    const sections = [["users", "Staff accounts"], ["clubs", "Clubs & teams"]];
+    const playerAppShortcut = canOpenPlayerApp
+      ? `<button type="button" class="admin-player-app-shortcut" data-admin-open-player-app>Player App<span aria-hidden="true">›</span></button>`
+      : "";
     if (currentUserIsPlatformAdmin) sections.push(["permissions", "Permissions"]);
     const selectedSection = sections.some(([id]) => id === adminSection) ? adminSection : "users";
     const renderSection = (id, content) => `
@@ -209,13 +212,14 @@ export function createAdminWorkspaceRenderer(options = {}) {
         <nav class="admin-settings-nav" aria-label="Admin sections">
           ${sections.map(([id, label]) => `
             <button type="button" id="admin-nav-${id}" data-admin-section="${id}" aria-controls="admin-section-${id}"${id === selectedSection ? ' aria-current="page"' : ""}>${escapeHtml(label)}</button>
+            ${id === "users" ? playerAppShortcut : ""}
           `).join("")}
         </nav>
         <div class="admin-settings-content">
           ${renderSection("users", `
             <div class="admin-user-directory" data-admin-user-directory>
               <div class="admin-section-heading admin-directory-heading">
-                <h2>Users <span class="admin-directory-count" data-admin-user-count>${users.length}</span></h2>
+                <h2>Staff accounts <span class="admin-directory-count" data-admin-user-count>${users.length}</span></h2>
                 <input type="search" data-admin-user-search-input aria-label="Search users" placeholder="Search name, email or username" value="${escapeHtml(adminSearchQuery)}" />
               </div>
               <div class="admin-user-list">${renderAdminGroupedUsers(users, currentUser, structure)}</div>

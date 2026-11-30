@@ -68,10 +68,19 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     accountViewControls = teamAccountViews;
     teamAccountViews.addEventListener("click", (event) => {
       const button = event.target.closest("[data-team-account-view]");
-      if (!button || !playerRequestsInbox.getReviewerKey()) return;
-      accountView = button.dataset.teamAccountView === "player" ? "player" : "staff";
-      syncTeamAccountView(ui);
+      if (button) selectTeamAccountView(button.dataset.teamAccountView);
     });
+  }
+
+  function canManagePlayerApp() {
+    return Boolean(playerRequestsInbox.getReviewerKey());
+  }
+
+  function selectTeamAccountView(view) {
+    if (getActiveWorkspaceId() !== "staff" || !canManagePlayerApp()) return false;
+    accountView = view === "player" ? "player" : "staff";
+    syncTeamAccountView(getUi());
+    return true;
   }
 
   function getProfileWorkspaceMessage(message = "") {
@@ -175,6 +184,8 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   }
 
   return {
+    canManagePlayerApp,
+    selectTeamAccountView,
     getProfileWorkspaceMessage,
     renderProfileWorkspace,
     renderStaffWorkspace,

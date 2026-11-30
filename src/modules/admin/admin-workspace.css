@@ -520,3 +520,22 @@ details.admin-settings-disclosure {
     font-size: 1rem;
   }
 }
+
+.admin-settings-nav .admin-player-app-shortcut {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  justify-content: space-between;
+}
+
+.admin-player-app-shortcut span {
+  color: var(--fs-text-muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+@media (max-width: 720px) {
+  .admin-settings-nav .admin-player-app-shortcut {
+    justify-content: center;
+  }
+}

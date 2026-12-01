@@ -4303,9 +4303,18 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
 });
 
 test("Chat compose send clears input and keeps sent message after reload", async ({ page }) => {
-  const messageText = `QA compose send ${Date.now()}`;
+  const stamp = Date.now();
+  const normalMessages = [`QA first quiet send ${stamp}`, `QA second quiet send ${stamp}`];
+  const retryText = `QA retry after failure ${stamp}`;
+  const failureReason = "QA send requires a retry";
   const chatActions = [];
   const serverMessages = [];
+  const confirmations = new Map(normalMessages.map((messageText) => {
+    let confirm;
+    const pending = new Promise((resolve) => { confirm = resolve; });
+    return [messageText, { pending, confirm }];
+  }));
+  let rejectedFirstAttempt = false;
 
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
@@ -4321,10 +4330,17 @@ test("Chat compose send clears input and keeps sent message after reload", async
       await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
       return;
     }
+    await confirmations.get(payload.text)?.pending;
+    if (payload.text === retryText && !rejectedFirstAttempt) {
+      rejectedFirstAttempt = true;
+      await route.fulfill({ status: 409, json: { ok: false, reason: failureReason } });
+      return;
+    }
 
     const now = new Date().toISOString();
     const message = {
       id: payload.clientMessageId || payload.id || `qa-sent-${Date.now()}`,
+      clientMessageId: payload.clientMessageId || payload.id || "",
       userId: "dev-user-mak",
       threadId: payload.threadId || "team",
       text: payload.text,
@@ -4355,7 +4371,7 @@ test("Chat compose send clears input and keeps sent message after reload", async
           legacyThreadId: "team",
           type: "team",
           title: "North Carolina Courage Chat",
-          messageCount: 1,
+          messageCount: serverMessages.length,
           unreadCount: 0,
           lastMessage: message,
           lastMessageAt: now,
@@ -4387,25 +4403,68 @@ test("Chat compose send clears input and keeps sent message after reload", async
   });
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator("[data-dashboard-chat-input]").fill(messageText);
-  await page.locator("[data-dashboard-chat-form] button[type='submit']").click();
+  const chat = page.locator(".dashboard-chat-widget.is-open");
+  const composer = chat.locator("[data-dashboard-chat-input]");
+  const send = chat.getByRole("button", { name: "Send message", exact: true });
+  const history = chat.locator("[data-dashboard-chat-list]");
+  const overlay = chat.locator("[data-dashboard-chat-status-overlay]");
+  const toast = chat.locator("[data-dashboard-chat-widget-toast]");
+  const messageCard = (text) => history.locator("[data-dashboard-chat-message-card]").filter({ hasText: text });
+  const deliveryStatus = (message, status) => message.locator(`[data-dashboard-chat-message-delivery-status="${status}"]`);
+  const submitMessage = async (text) => {
+    await composer.fill(text);
+    await send.click();
+    await expect(composer).toHaveValue("");
+  };
 
-  await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("");
-  await expect(page.locator("[data-dashboard-chat-list]")).toContainText(messageText);
-  expect(chatActions.some((payload) => payload.action === "sendMessage" && payload.text === messageText)).toBe(true);
+  await expect(chat).toBeVisible();
+  await expect(history.getByText("No messages yet", { exact: true })).toBeVisible();
+  await expect(overlay).toHaveCount(0);
+  for (const text of normalMessages) {
+    const message = messageCard(text);
+    try {
+      await submitMessage(text);
+      await expect.poll(() => chatActions.some((payload) => payload.action === "sendMessage" && payload.text === text)).toBe(true);
+      await expect(deliveryStatus(message, "pending")).toBeVisible();
+      await expect(overlay).toHaveCount(0);
+      await expect(toast).toBeHidden();
+    } finally {
+      confirmations.get(text).confirm();
+    }
+    await expect(deliveryStatus(message, "sent")).toBeVisible();
+    await expect(overlay).toHaveCount(0);
+    await expect(toast).toBeHidden();
+    await expect(message).toHaveCount(1);
+  }
+
+  await submitMessage(retryText);
+  const failedMessage = messageCard(retryText);
+  await expect(deliveryStatus(failedMessage, "failed")).toBeVisible();
+  await expect(toast).toContainText(failureReason);
+  await expect(toast).toBeVisible();
+  await failedMessage.locator('.dashboard-chat-message-menu > summary').click();
+  const retry = failedMessage.getByRole("menuitem", { name: "Retry send", exact: true });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(deliveryStatus(failedMessage, "sent")).toBeVisible();
+  await expect(failedMessage).toHaveCount(1);
+  const sends = chatActions.filter((payload) => payload.action === "sendMessage");
+  expect(sends.map((payload) => payload.text)).toEqual([...normalMessages, retryText, retryText]);
+  expect(sends[3].clientMessageId).toBe(sends[2].clientMessageId);
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForPlatformShell(page);
   await dismissDashboardModal(page);
-  const openWidgetCount = await page.locator(".dashboard-chat-widget.is-open").count();
-  if (!openWidgetCount) {
+  if (!(await chat.count())) {
     await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   }
 
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("");
-  await expect(page.locator("[data-dashboard-chat-list]")).toContainText(messageText);
+  await expect(chat).toBeVisible();
+  await expect(composer).toHaveValue("");
+  for (const text of [...normalMessages, retryText]) {
+    await expect(messageCard(text)).toBeVisible();
+    await expect(messageCard(text)).toHaveCount(1);
+  }
 });
 
 test("Chat attachment composer captures and sends a camera photo", async ({ page }) => {

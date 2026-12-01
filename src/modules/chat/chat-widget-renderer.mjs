@@ -581,90 +581,37 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return status.retryable ? "Retry sync" : status.label || "Sync needs attention";
   }
 
-  function getMessageReadByCount(message = {}, currentUser = {}) {
+  function getConversationDeliveryFailure(messages, currentUser) {
     const currentUserId = String(currentUser?.id || "").trim();
-    const messageUserId = String(message?.userId || "").trim();
-    const delivery = message?.delivery && typeof message.delivery === "object" && !Array.isArray(message.delivery) ? message.delivery : {};
-    const deliveryReadBy = Array.isArray(delivery.readBy) ? delivery.readBy : [];
-    return new Set(
-      [...(Array.isArray(message?.readBy) ? message.readBy : []), ...deliveryReadBy]
-        .map((userId) => String(userId || "").trim())
-        .filter((userId) => userId && userId !== currentUserId && userId !== messageUserId)
-    ).size;
-  }
-
-  function getOwnDeliveryMessages(messages = [], currentUser = {}) {
-    const currentUserId = String(currentUser?.id || "").trim();
-    return (Array.isArray(messages) ? messages : []).filter((message) => {
+    if (!currentUserId) {
+      return null;
+    }
+    const failedMessages = messages.filter((message) => {
       const status = String(message?.status || "").trim().toLowerCase();
       return (
-        currentUserId &&
-        String(message?.userId || "").trim() === currentUserId &&
-        status !== "deleted" &&
-        status !== "preview" &&
-        !message?.isDeleted
+        status === "failed" &&
+        !message.isDeleted &&
+        String(message.userId || "").trim() === currentUserId
       );
     });
-  }
-
-  function getConversationDeliveryState(messages = [], currentUser = {}) {
-    const ownMessages = getOwnDeliveryMessages(messages, currentUser);
-    const failedMessages = ownMessages.filter((message) => String(message?.status || "").trim().toLowerCase() === "failed");
-    const pendingMessages = ownMessages.filter((message) => String(message?.status || "").trim().toLowerCase() === "pending");
-    if (failedMessages.length) {
-      const latestFailedMessage = failedMessages.at(-1);
-      return {
-        key: "failed",
-        label: `${failedMessages.length} not sent`,
-        detail: failedMessages.length === 1 ? "Retry the failed message." : "Retry the latest failed message.",
-        retryMessageId: latestFailedMessage?.id || "",
-      };
+    if (!failedMessages.length) {
+      return null;
     }
-    if (pendingMessages.length) {
-      return {
-        key: "pending",
-        label: `${pendingMessages.length} sending`,
-        detail: "Waiting for server confirmation.",
-        retryMessageId: "",
-      };
-    }
-    const latestOwnMessage = ownMessages.at(-1);
-    const readCount = getMessageReadByCount(latestOwnMessage, currentUser);
-    if (readCount) {
-      return {
-        key: "read",
-        label: `Read by ${readCount}`,
-        detail: readCount === 1 ? "Latest message has been read." : "Latest message has been read by teammates.",
-        retryMessageId: "",
-      };
-    }
-    const latestOwnStatus = String(latestOwnMessage?.status || "").trim().toLowerCase();
-    if (latestOwnStatus === "read") {
-      return { key: "read", label: "Read", detail: "Latest message has been read.", retryMessageId: "" };
-    }
-    const latestOwnDeliveryStatus = String(latestOwnMessage?.delivery?.status || "").trim().toLowerCase();
-    if (latestOwnDeliveryStatus === "read") {
-      return { key: "read", label: "Read", detail: "Latest message has been read.", retryMessageId: "" };
-    }
-    if (latestOwnMessage && hasDashboardChatRecipientDelivery(latestOwnMessage)) {
-      return { key: "delivered", label: "Delivered", detail: "Latest message reached a recipient.", retryMessageId: "" };
-    }
-    return latestOwnMessage
-      ? { key: "sent", label: "Sent", detail: "Latest message is safely stored.", retryMessageId: "" }
-      : { key: "ready", label: "Ready to send", detail: "No outgoing messages yet.", retryMessageId: "" };
+    return {
+      label: `${failedMessages.length} not sent`,
+      detail: failedMessages.length === 1 ? "Retry the failed message." : "Retry the latest failed message.",
+      retryMessageId: failedMessages.at(-1).id || "",
+    };
   }
 
   function renderConversationTrustStrip({ status = {}, activeThread = null, messages = [], currentUser = {}, users = [] } = {}) {
-    const syncLabel = getChatSyncTrustLabel(status);
-    const deliveryState = getConversationDeliveryState(messages, currentUser);
-    const shouldRenderSync = shouldRenderDashboardChatApiStatus(status);
-    const shouldRenderDelivery = deliveryState.key === "failed" || deliveryState.key === "pending";
-    if (!shouldRenderSync && !shouldRenderDelivery) {
+    const deliveryFailure = getConversationDeliveryFailure(messages, currentUser);
+    if (!deliveryFailure && !shouldRenderDashboardChatApiStatus(status)) {
       return "";
     }
-    const deliveryAriaLabel = `${deliveryState.label}. ${deliveryState.detail}`;
-    const deliveryRetryMarkup = deliveryState.retryMessageId
-      ? `<button type="button" data-dashboard-retry-message="${escapeHtml(deliveryState.retryMessageId)}" data-dashboard-chat-delivery-retry="${escapeHtml(deliveryState.retryMessageId)}">Retry</button>`
+    const retryMessageId = escapeHtml(deliveryFailure?.retryMessageId || "");
+    const deliveryRetryMarkup = retryMessageId
+      ? `<button type="button" data-dashboard-retry-message="${retryMessageId}" data-dashboard-chat-delivery-retry="${retryMessageId}">Retry</button>`
       : "";
     const messageCount = Number(activeThread?.messageCount || messages.length || 0) || 0;
     const contextLabel = activeThread
@@ -674,14 +621,14 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       <section class="dashboard-chat-sync-status dashboard-chat-trust-strip is-${escapeHtml(status.key || "idle")}" data-dashboard-chat-trust role="status" aria-live="polite" aria-atomic="true">
         <span class="dashboard-chat-sync-status-dot" aria-hidden="true"></span>
         <span class="dashboard-chat-sync-status-copy">
-          <strong data-dashboard-chat-trust-sync>${escapeHtml(syncLabel)}</strong>
+          <strong data-dashboard-chat-trust-sync>${escapeHtml(getChatSyncTrustLabel(status))}</strong>
           <small data-dashboard-chat-trust-context>${escapeHtml(contextLabel)}</small>
         </span>
         ${
-          shouldRenderDelivery
-            ? `<span class="dashboard-chat-delivery-pill is-${escapeHtml(deliveryState.key)}" data-dashboard-chat-delivery-state="${escapeHtml(deliveryState.key)}" aria-label="${escapeHtml(deliveryAriaLabel)}">
-                <strong data-dashboard-chat-trust-delivery>${escapeHtml(deliveryState.label)}</strong>
-                <small data-dashboard-chat-trust-delivery-detail>${escapeHtml(deliveryState.detail)}</small>
+          deliveryFailure
+            ? `<span class="dashboard-chat-delivery-pill is-failed" data-dashboard-chat-delivery-state="failed" aria-label="${escapeHtml(`${deliveryFailure.label}. ${deliveryFailure.detail}`)}">
+                <strong data-dashboard-chat-trust-delivery>${escapeHtml(deliveryFailure.label)}</strong>
+                <small data-dashboard-chat-trust-delivery-detail>${escapeHtml(deliveryFailure.detail)}</small>
                 ${deliveryRetryMarkup}
               </span>`
             : ""

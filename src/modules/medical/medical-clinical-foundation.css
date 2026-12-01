@@ -2,12 +2,17 @@
   padding: 0;
 }
 
+.platform-content:has(> .platform-medical-view.is-active),
+body .platform-medical-view.is-active {
+  background: var(--fs-page-bg) !important;
+}
+
 #medicalTeamWorkspace {
-  --medical-canvas: #f5f5f7;
-  --medical-surface: #ffffff;
-  --medical-surface-muted: #f6f6f8;
-  --medical-ink: #1d1d1f;
-  --medical-muted: #63636b;
+  --medical-canvas: var(--fs-page-bg);
+  --medical-surface: var(--fs-panel-bg-strong);
+  --medical-surface-muted: var(--fs-control-muted);
+  --medical-ink: var(--fs-text-strong);
+  --medical-muted: var(--fs-text-muted);
   --medical-line: #e1e3e6;
   --medical-line-strong: #bfc3c9;
   --medical-accent: #1f5b45;
@@ -20,8 +25,8 @@
   --medical-text-label: 0.8125rem;
   --medical-text-body: 0.875rem;
   --medical-control-height: 2.5rem;
-  --medical-action: #1d1d1f;
-  --medical-action-ink: #ffffff;
+  --medical-action: var(--fs-control-action);
+  --medical-action-ink: var(--fs-control-action-text);
   width: 100%;
   min-width: 0;
   padding: clamp(0.75rem, 1.1vw, 1rem);
@@ -40,13 +45,13 @@
 }
 
 #medicalTeamWorkspace :is(button, input, select, textarea, summary, [role="button"]):focus-visible {
-  outline: 2px solid var(--medical-ink);
+  outline: 2px solid var(--medical-action);
   outline-offset: 2px;
   box-shadow: none;
 }
 
 body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, summary, [role="button"]):focus-visible {
-  outline: 2px solid var(--medical-ink) !important;
+  outline: 2px solid var(--medical-action) !important;
   outline-offset: 2px;
 }
 
@@ -198,13 +203,13 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 }
 
 #medicalTeamWorkspace .medical-ops-tabs button:focus-visible {
-  outline: 2px solid var(--medical-ink);
+  outline: 2px solid var(--medical-action);
   outline-offset: -2px;
 }
 
 #medicalTeamWorkspace .medical-ops-tabs button.is-active {
-  border-bottom-color: var(--medical-accent);
-  color: var(--medical-accent);
+  border-bottom-color: var(--medical-action);
+  color: var(--medical-action);
   background: transparent;
   box-shadow: none;
 }
@@ -243,8 +248,8 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 #medicalTeamWorkspace .medical-date-strip > button:hover,
 #medicalTeamWorkspace .medical-date-strip > button:focus-visible,
 #medicalTeamWorkspace .medical-date-strip > input:focus-visible {
-  border-color: var(--medical-accent);
-  outline: 2px solid color-mix(in srgb, var(--medical-accent) 16%, transparent);
+  border-color: var(--medical-action);
+  outline: 2px solid var(--medical-action);
   outline-offset: 0;
   transform: none;
 }
@@ -293,9 +298,9 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 }
 
 #medicalTeamWorkspace .medical-window-day.is-active {
-  border-color: var(--medical-accent);
-  color: var(--medical-accent);
-  background: var(--medical-accent-soft);
+  border-color: var(--medical-action) !important;
+  color: var(--fs-control-selection-text) !important;
+  background: var(--fs-control-selection) !important;
   box-shadow: none;
 }
 
@@ -371,13 +376,6 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 }
 
 body.is-dark-mode #medicalTeamWorkspace {
-  --medical-action: #f5f5f7;
-  --medical-action-ink: #1d1d1f;
-  --medical-canvas: #161618;
-  --medical-surface: #202023;
-  --medical-surface-muted: #28282c;
-  --medical-ink: #f5f5f7;
-  --medical-muted: #b1b1b9;
   --medical-line: #3c3c42;
   --medical-line-strong: #686872;
   --medical-accent: #7fc8a7;
@@ -386,19 +384,39 @@ body.is-dark-mode #medicalTeamWorkspace {
   --medical-danger-soft: #432724;
   --medical-warning: #dfb561;
   --medical-warning-soft: #3b321e;
-  --fs-text: var(--medical-ink);
-  --fs-text-strong: var(--medical-ink);
-  --fs-text-muted: var(--medical-muted);
-  --fs-input-bg: var(--medical-surface);
-  --fs-input-border: var(--medical-line);
-  --fs-button-bg: var(--medical-surface-muted);
-  --fs-button-bg-hover: #343438;
   --fs-button-selected-bg: var(--medical-surface-muted);
   --fs-button-selected-border: var(--medical-line-strong);
   --fs-button-primary-bg: var(--medical-action);
   --fs-button-primary-text: var(--medical-action-ink);
   background: var(--medical-canvas);
   min-height: calc(100dvh - 2rem);
+}
+
+/* The platform's legacy dark rules also target these Medical panels and wrappers. */
+body.is-dark-mode #medicalTeamWorkspace :is(
+  .medical-command-center, .medical-availability-workspace, .medical-roster-overview, .medical-temporary-player-panel
+) {
+  --medical-surface: var(--fs-panel-bg-strong);
+}
+
+body.is-dark-mode #medicalTeamWorkspace :is(.medical-roster-panel, .medical-date-strip, .medical-ops-card, .medical-metrics-grid) {
+  background: var(--medical-surface) !important;
+}
+
+body.is-dark-mode .platform-medical-view,
+body.is-dark-mode #medicalTeamWorkspace :is(button, [role="button"], input, select, textarea, summary),
+body.is-dark-mode[data-active-workspace="medical-team"] .platform-confirm-dialog button,
+html body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="medical-team"] :is(
+  .dashboard-chat-widget-root, .dashboard-chat-widget, .dashboard-chat-launcher
+) {
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+html body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="medical-team"] :is(
+  .dashboard-chat-widget-root, .dashboard-chat-widget
+) {
+  background: transparent !important;
 }
 
 /* Keep Medical's underline tabs when the platform's generic dark buttons apply. */
@@ -408,8 +426,8 @@ body.is-dark-mode #medicalTeamWorkspace :is(.medical-ops-tabs, .medical-modal-ta
   color: var(--medical-muted) !important;
 }
 body.is-dark-mode #medicalTeamWorkspace :is(.medical-ops-tabs, .medical-modal-tabs) > button.is-active {
-  border-bottom-color: var(--medical-accent) !important;
-  color: var(--medical-accent) !important;
+  border-bottom-color: var(--medical-action) !important;
+  color: var(--medical-action) !important;
 }
 
 @media (max-width: 1100px) {

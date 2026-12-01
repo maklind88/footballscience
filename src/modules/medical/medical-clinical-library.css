@@ -163,9 +163,10 @@
 }
 
 #medicalTeamWorkspace .medical-rtp-profile-quick-nav button[aria-pressed="true"] {
-  color: var(--medical-ink);
-  background: var(--medical-surface-muted);
-  box-shadow: inset 3px 0 var(--medical-accent);
+  color: var(--fs-control-selection-text) !important;
+  background: var(--fs-control-selection) !important;
+  outline: 1px solid var(--medical-action);
+  outline-offset: -1px;
 }
 
 #medicalTeamWorkspace .medical-rtp-profile-body { gap: 1.25rem; }

@@ -4,11 +4,15 @@
   position: fixed;
   inset: 0;
   padding: 1rem;
-  background: rgb(20 20 24 / 42%);
+  background: var(--fs-overlay) !important;
+  box-shadow: none !important;
   backdrop-filter: blur(4px);
 }
 #medicalTeamWorkspace .medical-rtp-profile-modal { z-index: 470; }
-#medicalTeamWorkspace button.medical-rtp-profile-modal-backdrop { background: transparent; border: 0; }
+#medicalTeamWorkspace :is(.medical-modal-backdrop, .medical-rtp-profile-modal-backdrop) {
+  background: transparent !important;
+  border: 0;
+}
 
 #medicalTeamWorkspace :is(.medical-rtp-profile-dialog, .medical-rtp-exercise-overlay-panel, .medical-board-editor-modal) {
   width: min(76rem, 100%);
@@ -110,6 +114,21 @@
 #medicalTeamWorkspace .medical-modal-player h2 { white-space: normal; overflow-wrap: anywhere; }
 #medicalTeamWorkspace .medical-coach-safe-body { padding: 1.25rem; }
 
+body.is-dark-mode #medicalTeamWorkspace :is(
+  .medical-modal-card, .medical-modal-header, .medical-modal-body, .medical-rtp-profile-dialog,
+  .medical-rtp-exercise-overlay-panel, .medical-board-editor-modal
+) {
+  background: var(--medical-surface) !important;
+  box-shadow: none !important;
+}
+
+body.is-dark-mode #medicalTeamWorkspace :is(
+  .medical-modal-player, .medical-modal-main-card, .medical-side-card, .medical-card-headline
+) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 #medicalTeamWorkspace .medical-board-editor-layout {
   grid-template-columns: minmax(11rem, 0.6fr) minmax(0, 1.7fr) minmax(11rem, 0.6fr);
   padding: 1rem;
@@ -160,18 +179,12 @@
 
 /* Preserve dangerous action styling and the shared confirmation behavior. */
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-layer {
-  --medical-confirm-surface: #fff;
-  --medical-confirm-ink: #1d1d1f;
-  --medical-confirm-muted: #63636b;
-  --medical-confirm-line: #e1e3e6;
-  background: rgb(20 20 24 / 42%);
+  --medical-confirm-surface: var(--fs-panel-bg-strong);
+  --medical-confirm-ink: var(--fs-text-strong);
+  --medical-confirm-muted: var(--fs-text-muted);
+  --medical-confirm-line: var(--fs-border);
+  background: var(--fs-overlay);
   backdrop-filter: blur(4px);
-}
-body.is-dark-mode:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-layer {
-  --medical-confirm-surface: #202023;
-  --medical-confirm-ink: #f5f5f7;
-  --medical-confirm-muted: #b1b1b9;
-  --medical-confirm-line: #3c3c42;
 }
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-dialog {
   width: min(28rem, calc(100vw - 2rem));
@@ -180,8 +193,11 @@ body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-dialog {
   padding: 1.25rem;
   border: 1px solid var(--medical-confirm-line);
   border-radius: 8px;
-  background: var(--medical-confirm-surface);
+  background: var(--medical-confirm-surface) !important;
   box-shadow: 0 24px 80px rgb(0 0 0 / 22%);
+}
+body.is-dark-mode:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-dialog {
+  box-shadow: none !important;
 }
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-dialog::before { content: none; }
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-copy { padding: 0.75rem 0 1rem; }
@@ -241,7 +257,7 @@ body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-close {
 }
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-close span { width: 1.125rem; height: 1.125rem; font-size: 0; background: currentColor; mask: url("./icons/x.svg") center / contain no-repeat; }
 body:has(#medicalTeamWorkspace .medical-modal-layer) .platform-confirm-dialog button:focus-visible {
-  outline: 2px solid var(--medical-confirm-ink) !important;
+  outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
   box-shadow: none !important;
 }

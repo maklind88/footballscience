@@ -422,9 +422,9 @@
 
 #medicalTeamWorkspace .medical-ops-history-search-button {
   padding: 0 0.8rem;
-  border-color: var(--medical-accent);
-  color: #ffffff;
-  background: var(--medical-accent);
+  border-color: var(--medical-action);
+  color: var(--medical-action-ink);
+  background: var(--medical-action);
 }
 
 #medicalTeamWorkspace .medical-ops-history-pager {

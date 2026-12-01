@@ -6,7 +6,26 @@ const percentageColors = [
   "rgb(246, 220, 117)", "rgb(194, 221, 165)", "rgb(31, 91, 69)",
 ];
 
+const cssColor = (red, green, blue) => `${"rgb"}(${red}, ${green}, ${blue})`;
+const panelColor = (dark) => dark ? cssColor(36, 39, 45) : cssColor(255, 255, 255);
+
+async function setMedicalTheme(page, dark) {
+  const mode = dark ? "dark" : "light";
+  await page.emulateMedia({ colorScheme: mode });
+  await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
+}
+
+async function expectShadowFreeControls(container) {
+  const shadows = await container.locator('button:visible, [role="button"]:visible, input:visible, select:visible, textarea:visible, summary:visible')
+    .evaluateAll((nodes) => nodes.map((node) => {
+      const { boxShadow, filter } = getComputedStyle(node);
+      return { control: node.className || node.tagName, boxShadow, filter };
+    }).filter(({ boxShadow, filter }) => boxShadow !== "none" || filter.includes("drop-shadow")));
+  expect(shadows).toEqual([]);
+}
+
 async function openMedical(page) {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
   await page.addInitScript(() => {
     const values = [0, 10, 25, 50, 75, 100];
@@ -105,9 +124,14 @@ for (const width of [1470, 820, 390, 320]) {
       expect(await guide.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`guide-${group}.png`), animations: "disabled" });
     }
-    await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+    await setMedicalTheme(page, true);
+    await expect(guide).toHaveCSS("background-color", panelColor(true));
+    await expect(guide).toHaveCSS("box-shadow", "none");
+    await expectShadowFreeControls(guide);
+    const selected = guide.locator('[data-medical-rtp-guide-group][aria-pressed="true"]');
+    await expect(selected).toHaveCSS("background-color", cssColor(38, 62, 91));
     await page.screenshot({ path: testInfo.outputPath("guide-dark.png"), animations: "disabled" });
-    await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
+    await setMedicalTheme(page, false);
     await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
     await expect(guideTrigger).toBeFocused();
@@ -147,17 +171,36 @@ for (const width of [1470, 820, 390, 320]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
     await openMedical(page);
+    const room = page.locator("#medicalTeamWorkspace");
     for (const dark of [false, true]) {
-      await page.evaluate(value => document.body.classList.toggle("is-dark-mode", value), dark);
+      await setMedicalTheme(page, dark);
+      await expect(page.locator(".platform-medical-view.is-active")).toHaveCSS(
+        "background-color", dark ? cssColor(16, 17, 18) : cssColor(245, 245, 247)
+      );
+      await expect(room.locator(".medical-hero")).toHaveCSS("background-color", panelColor(dark));
+      await expect(room.locator(".medical-roster-panel")).toHaveCSS("background-color", panelColor(dark));
+      await expect(room.locator('.medical-ops-tabs button.is-active')).toHaveCSS(
+        "color", dark ? cssColor(120, 181, 255) : cssColor(0, 102, 204)
+      );
       for (const [index, participation] of percentages.entries()) {
         const selected = page.locator(`[data-medical-quick-recommend="qa-design-${participation}"][data-medical-quick-participation="${participation}"]`);
         await expect(selected).toHaveClass(/is-active/);
         await expect(selected).toHaveCSS("background-color", percentageColors[index]);
       }
+      if (dark) {
+        const recommendation = room.locator('[data-medical-quick-recommend="qa-design-0"].is-active');
+        await recommendation.hover();
+        await expect(recommendation).toHaveCSS("background-color", percentageColors[0]);
+        await page.keyboard.press("Tab");
+        await recommendation.focus();
+        await expect(recommendation).toHaveCSS("outline-color", cssColor(120, 181, 255));
+        await expect(recommendation).toHaveCSS("outline-style", "solid");
+        await expectShadowFreeControls(room);
+      }
       await expectPageFits(page);
       await page.screenshot({ path: testInfo.outputPath(`availability-${dark ? "dark" : "light"}.png`), animations: "disabled" });
     }
-    await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
+    await setMedicalTheme(page, false);
 
     await page.locator('.medical-roster-row[data-medical-select-player="qa-design-0"] .medical-roster-player-cell').click();
     const dialog = page.locator(".medical-modal-card");
@@ -196,10 +239,11 @@ for (const width of [1470, 820, 390, 320]) {
         await expect(label).toHaveCSS("grid-column", "1 / -1");
       }
       await page.screenshot({ path: testInfo.outputPath(`${tab}.png`), animations: "disabled" });
-      await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+      await setMedicalTheme(page, true);
+      await expectShadowFreeControls(room);
       await expectPageFits(page);
       await page.screenshot({ path: testInfo.outputPath(`${tab}-dark.png`), animations: "disabled" });
-      await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
+      await setMedicalTheme(page, false);
       if (tab === "programs") {
         await page.locator('[data-medical-select-board-plan="qa-design-case"]').click();
         await expect(page.locator('[data-medical-program-view="detail"]')).toBeVisible();
@@ -229,10 +273,14 @@ for (const width of [1470, 390]) {
     await page.screenshot({ path: testInfo.outputPath("expanded-plan.png"), animations: "disabled" });
     await dialog.locator('[data-medical-modal-tab="profile"]').click();
     const archive = dialog.locator('[data-medical-delete-record="qa-design-rec-0"]');
+    await setMedicalTheme(page, true);
     await archive.click();
     const confirmation = page.locator(".platform-confirm-dialog");
     await expect(page.locator(".platform-confirm-layer")).toHaveCSS("position", "fixed");
     await expectDialogFits(page, confirmation);
+    await expect(confirmation).toHaveCSS("background-color", panelColor(true));
+    await expect(confirmation).toHaveAttribute("data-platform-confirm-tone", "warning");
+    await expectShadowFreeControls(confirmation);
     await page.screenshot({ path: testInfo.outputPath("archive-confirmation.png"), animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(confirmation).toBeHidden();
@@ -240,7 +288,9 @@ for (const width of [1470, 390]) {
     await dialog.locator('[data-medical-modal-tab="plan"]').click();
     await expect(form.locator('[name="injuryType"]')).toHaveValue("Unsaved clinical draft");
     await expect(form.locator('[name="comment"]')).toHaveValue("Keep this text while switching tabs.");
-    await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+    await expect(dialog).toHaveCSS("background-color", panelColor(true));
+    await expect(dialog).toHaveCSS("box-shadow", "none");
+    await expectShadowFreeControls(dialog);
     await page.screenshot({ path: testInfo.outputPath("plan-dark.png"), animations: "disabled" });
     await expectDialogFits(page, dialog);
     await dialog.locator(".medical-modal-close").click();

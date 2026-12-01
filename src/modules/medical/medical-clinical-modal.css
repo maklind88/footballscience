@@ -205,8 +205,8 @@
 }
 
 #medicalTeamWorkspace .medical-modal-tab.is-active {
-  border-bottom-color: var(--medical-accent);
-  color: var(--medical-accent);
+  border-bottom-color: var(--medical-action);
+  color: var(--medical-action);
   background: transparent;
   box-shadow: none;
 }
@@ -324,8 +324,8 @@
 #medicalTeamWorkspace .medical-modal-body input:focus,
 #medicalTeamWorkspace .medical-modal-body select:focus,
 #medicalTeamWorkspace .medical-modal-body textarea:focus {
-  border-color: var(--medical-accent);
-  outline: 2px solid var(--medical-accent);
+  border-color: var(--medical-action);
+  outline: 2px solid var(--medical-action);
   box-shadow: none;
 }
 
@@ -353,9 +353,9 @@
 #medicalTeamWorkspace .medical-form-actions button[type="submit"],
 #medicalTeamWorkspace .medical-profile-form > button[type="submit"],
 #medicalTeamWorkspace .medical-modal-body button[type="submit"] {
-  border-color: var(--medical-accent);
-  color: #ffffff;
-  background: var(--medical-accent);
+  border-color: var(--medical-action);
+  color: var(--medical-action-ink);
+  background: var(--medical-action);
 }
 
 #medicalTeamWorkspace .medical-secondary-button {

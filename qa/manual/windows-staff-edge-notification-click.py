@@ -23,12 +23,12 @@ def matching_notification(desktop, processes, label):
     pattern = re.compile(re.escape(label))
     matches = []
     for root in roots:
-        for item in root.descendants(title_re=f'.*{pattern.pattern}.*'):
-            if item.process_id() not in processes or not item.is_visible():
-                continue
+        for item in root.descendants():
             name = item.window_text()
+            if not pattern.search(name) or item.process_id() not in processes or not item.is_visible():
+                continue
             rect = item.rectangle()
-            if pattern.search(name) and rect.width() > 0 and rect.height() > 0:
+            if rect.width() > 0 and rect.height() > 0:
                 matches.append((name != label, rect.width() * rect.height(), item))
     return min(matches, key=lambda entry: entry[:2])[2] if matches else None
 

@@ -429,7 +429,7 @@ try {
       stages.clicks[name] = { click, ...await waitForClickDestination(path, view) };
       assert.deepEqual(await chromeProcesses(), [], 'Chrome launched instead of Edge following an OS notification.');
     } catch (error) {
-      stages.clicks[name] = { error: error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
+      stages.clicks[name] = { error: error.stdout?.trim().slice(-1000) || error.stderr?.trim().slice(-1000) || error.message.split('\n')[0] };
     } finally {
       await Promise.all(getAppPages().map(page => page.close()));
       assert.equal(getAppPages().length, 0);

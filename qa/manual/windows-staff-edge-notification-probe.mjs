@@ -108,16 +108,31 @@ entry.addEventListener('click', () => {
 const runLocalControl = async () => {
   let workerNotification = false;
   let documentNotification = false;
+  let staffOptionsNotification = false;
   try {
     const registration = await navigator.serviceWorker.ready;
     await registration.showNotification(${JSON.stringify(localControlTitle)} + ' worker', { body: 'Synthetic local Edge control.' });
     workerNotification = true;
   } catch (error) { void report({ localWorkerError: error.name }); }
   try {
+    const registration = await navigator.serviceWorker.ready;
+    const icon = new URL('/assets/football-science-mark.png', location.origin).href;
+    const url = new URL('/?workspace=home&chatThread=' + expectedThread + '&message=' + expectedMessage, location.origin).href;
+    await registration.showNotification(${JSON.stringify(localControlTitle)} + ' staff-options', {
+      body: 'Synthetic local Edge control.',
+      tag: 'footballscience-chat-' + expectedThread,
+      icon,
+      badge: icon,
+      data: { url, threadId: expectedThread, messageId: expectedMessage },
+      renotify: false,
+    });
+    staffOptionsNotification = true;
+  } catch (error) { void report({ localStaffOptionsError: error.name }); }
+  try {
     new Notification(${JSON.stringify(localControlTitle)} + ' document', { body: 'Synthetic local Edge control.' });
     documentNotification = true;
   } catch (error) { void report({ localDocumentError: error.name }); }
-  void report({ localControl: { workerNotification, documentNotification } });
+  void report({ localControl: { workerNotification, documentNotification, staffOptionsNotification } });
 };
 document.querySelector('#directStaffQA').onclick = runLocalControl;
 if (${installedProfile}) {
@@ -466,15 +481,23 @@ async function probeInstalledEdgeProfile() {
   stages.localControl = { attempts: localOutcome.localControl, receipt: await readLocalControlReceipt(localControlStarted) };
   stages.appToastSetting = await readNativeToastSetting(link.aumid);
   stages.nativeHistogramsAfterLocalControl = await getHistograms().catch(() => []);
+
+  const keepAlive = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--new-window', 'about:blank'], { stdio: 'ignore' });
+  keepAlive.on('error', error => { stages.keepAliveLaunchIssue = error.code; });
+  keepAlive.unref();
+  await sleep(1250);
   const closed = await runNativeUi('--close-staff');
   assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in normal Edge.');
   stages.app = closed;
+  stages.edgeRegularWindowBeforeSend = await runNativeUi('--edge-regular-state');
+  assert.ok(stages.edgeRegularWindowBeforeSend.regularWindows > 0, 'Independent blank Edge browser window must stay open.');
   stages.windowsStateAtRemote = await runNativeUi('--notification-state');
   const beforeDelivery = Date.now();
   pageObservations.length = 0;
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the installed Edge push test.');
   await sendBothNotifications();
   stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
+  stages.edgeRegularWindowAtObservation = await runNativeUi('--edge-regular-state');
   assert.equal(pageObservations.length, 0, 'A Staff window reopened before the Windows native click.');
   stages.nativeHistogramsAfterRemote = await getHistograms().catch(() => []);
   stages.clicks = {};

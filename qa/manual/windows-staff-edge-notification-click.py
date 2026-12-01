@@ -101,9 +101,16 @@ def main():
         state = ctypes.c_int()
         hr = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
         windows = staff_windows(Desktop(backend='uia'))
-        process_ids = {window.process_id() for window in windows}
-        elevated = [is_process_elevated(pid) for pid in process_ids]
+        window_pids = {window.process_id() for window in windows}
+        elevated = [is_process_elevated(pid) for pid in window_pids]
         print(json.dumps({'shellQueryResult': hr, 'shellNotificationState': state.value, 'staffEdgeBrowserElevated': elevated}))
+        return 0
+    if label == '--edge-regular-state':
+        desktop = Desktop(backend='uia')
+        staff_handles = {window.handle for window in staff_windows(desktop)}
+        edge_pids = process_ids({'msedge.exe'})
+        regular_handles = [window.handle for window in desktop.windows() if window.process_id() in edge_pids and window.handle not in staff_handles and window.window_text()]
+        print(json.dumps({'regularWindows': len(regular_handles), 'staffWindows': len(staff_handles), 'edgeProcesses': len(edge_pids)}))
         return 0
     if label == '--dismiss-staff-dialog':
         windows = staff_windows(Desktop(backend='uia'))

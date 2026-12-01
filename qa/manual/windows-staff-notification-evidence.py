@@ -104,7 +104,7 @@ def main():
         found = set()
         touched = False
         deadline = time.monotonic() + 8
-        while time.monotonic() < deadline and len(found) < 2:
+        while time.monotonic() < deadline and len(found) < 3:
             try:
                 with sqlite3.connect(f'{database.as_uri()}?mode=ro', uri=True, timeout=0.2) as con:
                     for (payload,) in con.execute("SELECT Payload FROM Notification WHERE Type = 'toast' AND ArrivalTime >= ?", (earliest,)):
@@ -112,14 +112,14 @@ def main():
                         if toast is None:
                             continue
                         text = {''.join(node.itertext()) for node in toast.iter() if node.tag.rsplit('}', 1)[-1] == 'text'}
-                        for suffix in ('worker', 'document'):
+                        for suffix in ('worker', 'document', 'staff-options'):
                             if f'{args.local_title} {suffix}' in text:
                                 found.add(suffix)
                 touched = True
             except sqlite3.Error:
                 pass
             time.sleep(0.4)
-        print(json.dumps({'workerToast': 'worker' in found, 'documentToast': 'document' in found, 'databaseRead': touched}))
+        print(json.dumps({'workerToast': 'worker' in found, 'documentToast': 'document' in found, 'staffOptionsToast': 'staff-options' in found, 'databaseRead': touched}))
         return 0
     if args.snapshot:
         try:

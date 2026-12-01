@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { stagingQaHeaders } from "../scripts/lib/staging-qa-auth.mjs";
 import { installProductionBrowserReadGuard } from "./helpers/live-browser-readonly.mjs";
 
 const qaDir = path.dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,9 @@ function writeAuthState(state) {
 }
 
 async function loginWithApiBackedSession(page, baseURL) {
-  const response = await page.request.post(new URL("/api/client-config", baseURL).href, {
+  const url = new URL("/api/client-config", baseURL).href;
+  const response = await page.request.post(url, {
+    headers: stagingQaHeaders(url),
     data: {
       email: process.env.LIVE_QA_USERNAME,
       password: process.env.LIVE_QA_PASSWORD,

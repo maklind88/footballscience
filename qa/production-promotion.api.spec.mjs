@@ -8,6 +8,7 @@ import {
 } from "../scripts/lib/production-promotion.mjs";
 import { runProductionPromotionVerification } from "../scripts/verify-production-promotion.mjs";
 import { publishDirectProduction } from "../scripts/lib/direct-production-release.mjs";
+import { verifyStagingDomainBinding } from "../scripts/verify-staging-domain-binding.mjs";
 
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const deploymentOrigin = "https://footballscience-release-owner.vercel.app";
@@ -16,6 +17,7 @@ const deploymentId = "dpl_exactRelease";
 const projectId = "prj_footballscience";
 const commitSha = "a".repeat(40);
 const projectRef = "bustidorxevacosqhkcz";
+const stagingDomainPath = "/v9/projects/footballscience/domains/staging.footballscience.xyz";
 
 function response(body, status = 200) {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -29,6 +31,12 @@ function deployment(overrides = {}) {
     target: "production",
     meta: { githubCommitSha: commitSha },
     ...overrides,
+  };
+}
+
+function stagingDomain(overrides = {}) {
+  return {
+    name: "staging.footballscience.xyz", projectId, verified: true, gitBranch: "staging", ...overrides,
   };
 }
 
@@ -62,6 +70,24 @@ function env() {
     GITHUB_SHA: commitSha,
   };
 }
+
+test("CI verifies staging's saved branch assignment in the canonical Vercel project", async ({}, testInfo) => {
+  const rootDir = testInfo.outputPath("unlinked-release-project");
+  const fetchImpl = async (input, options) => {
+    const url = new URL(input);
+    expect(url.origin).toBe("https://api.vercel.com");
+    expect(url.pathname).toBe(stagingDomainPath);
+    expect(url.searchParams.get("teamId")).toBe("team_owner");
+    expect(options.redirect).toBe("error");
+    expect(options.method || "GET").toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer not-a-real-token");
+    return response(stagingDomain());
+  };
+  await expect(verifyStagingDomainBinding({ rootDir, env: env(), fetchImpl })).resolves.toBeUndefined();
+  await expect(verifyStagingDomainBinding({
+    rootDir, env: env(), fetchImpl: async () => response({}, 403),
+  })).rejects.toThrow(/Could not verify/);
+});
 
 test("production promotion accepts only the exact ready production deployment", () => {
   expect(typeof runProductionPromotionVerification).toBe("function");
@@ -151,6 +177,7 @@ function directReleaseFixture(testInfo, {
   remoteMain = commitSha,
   aliasMoves = true,
   publicBuildMoves = true,
+  stagingMetadata = {},
 } = {}) {
   const fixtureRoot = testInfo.outputPath("direct-release-project");
   const projectLink = path.join(fixtureRoot, ".vercel");
@@ -195,6 +222,11 @@ function directReleaseFixture(testInfo, {
         });
       }
       if (args.includes("api")) {
+        if (args.includes(stagingDomainPath)) {
+          expect(args).toContain("team_owner");
+          events.push("verify staging branch binding");
+          return JSON.stringify(stagingDomain(stagingMetadata));
+        }
         const endpoint = args.find((arg) => arg.startsWith("/v13/deployments/"));
         const inspected = endpoint && new URL(endpoint, "https://api.vercel.com").pathname.split("/").pop();
         if (inspected === deploymentId || inspected === new URL(deploymentOrigin).hostname) {
@@ -245,6 +277,7 @@ function directReleaseFixture(testInfo, {
       execute,
       fetchImpl,
       releaseFetch,
+      env: {},
       liveAttempts: 1,
       liveDelayMs: 0,
     }),
@@ -269,6 +302,7 @@ test("direct production verifies the artifact before promoting it and verifies t
   expect(guarded).toBeGreaterThan(verified);
   expect(mainChecked).toBeGreaterThan(verified);
   expect(promoted).toBeGreaterThan(Math.max(guarded, mainChecked));
+  expect(events[promoted - 1]).toBe("verify staging branch binding");
   expect(aliasChecked).toBeGreaterThan(promoted);
   expect(liveChecked).toBeGreaterThan(promoted);
 });
@@ -279,6 +313,9 @@ for (const [description, changes, reason] of [
   ["old runtime build", { candidateBuildId: "dpl_previous_release" }, /expected runtime/],
   ["wrong database", { candidateProjectRef: "pokrksgempkuraueglpu" }, /production database/],
   ["main moved", { remoteMain: "b".repeat(40) }, /changed before production promotion/],
+  ["staging configured as a production domain", { stagingMetadata: { gitBranch: null } }, /verified Preview domain/],
+  ["staging owned by a different project", { stagingMetadata: { projectId: "prj_wrong" } }, /canonical Vercel project/],
+  ["staging configured to redirect", { stagingMetadata: { redirect: "footballscience.xyz" } }, /verified Preview domain/],
 ]) {
   test(`direct promotion refuses ${description} before touching the domain`, async ({}, testInfo) => {
     const { events, publish } = directReleaseFixture(testInfo, changes);

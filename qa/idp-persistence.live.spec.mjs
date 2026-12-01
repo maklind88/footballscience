@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { stagingQaHeaders } from "../scripts/lib/staging-qa-auth.mjs";
 
 const stagingOrigin = "https://staging.footballscience.xyz";
 const stagingRef = "pokrksgempkuraueglpu";
@@ -8,30 +9,33 @@ const origin = new URL(process.env.LIVE_QA_BASE_URL || "https://footballscience.
 test("IDP staging persists Game Model links on existing focuses and preserves connected work", async ({ request }) => {
   test.skip(origin !== stagingOrigin, "Write proof is restricted to the separate staging database.");
   test.setTimeout(180_000);
-  const configResponse = await request.get(`${origin}/api/client-config`, { maxRedirects: 0 });
+  const configUrl = `${origin}/api/client-config`;
+  const configResponse = await request.get(configUrl, { headers: stagingQaHeaders(configUrl), maxRedirects: 0 });
   expect(configResponse.ok()).toBeTruthy();
   const config = await configResponse.json();
   expect(new URL(config.url).hostname).toBe(`${stagingRef}.supabase.co`);
   expect(process.env.STAGING_SUPABASE_PROJECT_REF).toBe(stagingRef);
   expect(Boolean(process.env.LIVE_QA_USERNAME && process.env.LIVE_QA_PASSWORD)).toBeTruthy();
 
-  const login = await request.post(`${origin}/api/client-config`, {
+  const login = await request.post(configUrl, {
+    headers: stagingQaHeaders(configUrl),
     maxRedirects: 0,
     data: { email: process.env.LIVE_QA_USERNAME, password: process.env.LIVE_QA_PASSWORD },
   });
   expect(login.ok()).toBeTruthy();
   const session = (await login.json()).session;
   expect(Boolean(session?.access_token)).toBeTruthy();
-  const headers = { Authorization: `Bearer ${session.access_token}` };
+  const idpUrl = `${origin}/api/idp`;
+  const headers = stagingQaHeaders(idpUrl, { Authorization: `Bearer ${session.access_token}` });
   const playerId = `qa-idp-persistence-${randomUUID()}`;
   console.log(`IDP staging fixture: ${playerId}`);
   const read = async () => {
-    const response = await request.get(`${origin}/api/idp?action=player&playerId=${playerId}`, { headers, maxRedirects: 0 });
+    const response = await request.get(`${idpUrl}?action=player&playerId=${playerId}`, { headers, maxRedirects: 0 });
     expect(response.ok(), `IDP read status ${response.status()}`).toBeTruthy();
     return response.json();
   };
   const write = async (action, payload) => {
-    const response = await request.post(`${origin}/api/idp`, { headers, maxRedirects: 0, data: { action, playerId, ...payload } });
+    const response = await request.post(idpUrl, { headers, maxRedirects: 0, data: { action, playerId, ...payload } });
     const result = await response.json();
     expect(response.ok(), `${action}: ${response.status()} ${result.reason || ""}`).toBeTruthy();
     return result;
@@ -100,7 +104,7 @@ test("IDP staging persists Game Model links on existing focuses and preserves co
         console.log("IDP staging Game Model link verified: same focus and attached records preserved");
       }
     }
-    const stale = await request.post(`${origin}/api/idp`, {
+    const stale = await request.post(idpUrl, {
       headers, maxRedirects: 0, data: { action: "update-intervention", playerId, id: current.id, rowVersion: created.row_version, title: "stale" },
     });
     expect(stale.status()).toBe(409);

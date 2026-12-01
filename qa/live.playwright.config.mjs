@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const qaDir = path.dirname(fileURLToPath(import.meta.url));
+const protectedStaging = Boolean(process.env.VERCEL_OIDC_TOKEN);
 const liveAuthStatePath = path.resolve(qaDir, "..", ".playwright", "auth", "live.json");
 
 export default defineConfig({
@@ -16,8 +17,8 @@ export default defineConfig({
   globalSetup: path.join(qaDir, "live-auth.global-setup.mjs"),
   use: {
     baseURL: process.env.LIVE_QA_BASE_URL || "https://footballscience.xyz",
-    screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    screenshot: protectedStaging ? "off" : "only-on-failure",
+    trace: protectedStaging ? "off" : "retain-on-failure",
     storageState: liveAuthStatePath,
   },
   projects: [

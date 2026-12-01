@@ -10,8 +10,9 @@ const readPath = centralPath + "?fresh=1&keys=" + encodeURIComponent(scheduleSto
 
 async function centralSchedule(qa, authorization) {
   if (!authorization?.startsWith("Bearer ")) throw new Error("An authenticated staging QA session is required.");
-  const response = await fetch(qa.origin + readPath, {
-    headers: { authorization, "x-footballscience-fresh-state": "1" },
+  const url = qa.origin + readPath;
+  const response = await fetch(url, {
+    headers: qa.headers(url, { authorization, "x-footballscience-fresh-state": "1" }),
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(30000),
@@ -87,7 +88,7 @@ async function guardedContextRoute(route, { qa, guard, operation, report }) {
   const method = request.method();
   const readOnly = ["GET", "HEAD", "OPTIONS"].includes(method);
   const stageAuth = url.origin === qa.backend && /^\/auth\/v1\/(user|token)$/.test(url.pathname);
-  if (readOnly && (url.origin === qa.origin || stageAuth)) return route.continue();
+  if (readOnly && stageAuth) return route.continue();
   if (method === "GET" && url.href === "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js") {
     const response = await route.fetch({ maxRedirects: 0, timeout: 20000 });
     if (response.ok()) return route.fulfill({ response });
@@ -96,11 +97,13 @@ async function guardedContextRoute(route, { qa, guard, operation, report }) {
 
   let phase = "staging authentication";
   try {
+    if (readOnly && url.origin === qa.origin) {
+      return route.fulfill({ response: await qa.fetchRoute(route) });
+    }
     if (method === "POST" && (stageAuth && url.pathname.endsWith("/token") ||
         url.origin === qa.origin && url.pathname === "/api/client-config" && !url.search)) {
       await qa.identity();
-      const response = await route.fetch({ maxRedirects: 0, timeout: 40000 });
-      if (response.status() >= 300 && response.status() < 400) throw new Error();
+      const response = await qa.fetchRoute(route, { timeout: 40000 });
       return route.fulfill({ response });
     }
     if (method !== "POST" || url.origin !== qa.origin || url.pathname !== centralPath || url.search || !operation()) {
@@ -121,8 +124,7 @@ async function guardedContextRoute(route, { qa, guard, operation, report }) {
     const payload = guard.prepare(body, current, operation());
     phase = "Schedule database response";
     report.forwarded += 1;
-    const response = await route.fetch({ postData: payload, maxRedirects: 0, timeout: 45000 });
-    if (response.status() >= 300 && response.status() < 400) throw new Error();
+    const response = await qa.fetchRoute(route, { postData: payload, timeout: 45000 });
     if (response.ok() && /(?:^|,)\s*database;dur=/.test(response.headers()["server-timing"] || "")) {
       report.databaseReceipts += 1;
     }

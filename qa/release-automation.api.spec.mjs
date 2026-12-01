@@ -56,6 +56,8 @@ test("release defaults to direct checks even when a change touches API code", ()
     fs.mkdirSync(fixtureScriptsDir);
     fs.cpSync(path.join(rootDir, "scripts", "lib"), path.join(fixtureScriptsDir, "lib"), { recursive: true });
     fs.writeFileSync(path.join(fixtureScriptsDir, "release-ship.mjs"), readProjectFile("scripts/release-ship.mjs"));
+    fs.copyFileSync(path.join(rootDir, "scripts", "verify-staging-domain-binding.mjs"),
+      path.join(fixtureScriptsDir, "verify-staging-domain-binding.mjs"));
     fs.mkdirSync(path.join(tempDir, "api"));
     fs.writeFileSync(path.join(tempDir, "api", "example.js"), "export {};\n");
 
@@ -135,9 +137,13 @@ test("release automation keeps staging and live environments isolated", () => {
   expect(isolationSource).toContain("footballscience.xyz");
   expect(isolationSource).toContain("alias");
   expect(isolationSource).toContain("set");
+  expect(isolationSource.indexOf("await verifyStagingDomainBinding()"))
+    .toBeLessThan(isolationSource.indexOf("const initialReport = await readIsolationReport()"));
   expect(quickDeploy).toContain("release:staging-isolation:repair");
   expect(productionDeployWorkflow).toContain("npm run release:staging-isolation:repair");
   expect(rollbackWorkflow).toContain("npm run release:staging-isolation:repair");
+  expect(productionDeployWorkflow).toMatch(/node scripts\/verify-staging-domain-binding\.mjs\s+npx --yes vercel@53\.2\.0 promote/);
+  expect(rollbackWorkflow).toMatch(/node scripts\/verify-staging-domain-binding\.mjs\s+npx --yes vercel@53\.2\.0 rollback/);
 });
 
 test("production deploy validates and promotes the exact staged artifact before live QA", () => {

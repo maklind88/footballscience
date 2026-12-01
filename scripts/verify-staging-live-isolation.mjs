@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { createProtectedReleaseFetch, readReleaseClientConfig, supabaseRefFromConfig } from "./lib/vercel-protected-read.mjs";
+import { verifyStagingDomainBinding } from "./verify-staging-domain-binding.mjs";
 
 const releaseFetch = createProtectedReleaseFetch();
 
@@ -21,6 +22,7 @@ if (!liveHost || !stagingHost || !stagingBranchHost) {
   throw new Error("Live, staging, and staging branch hosts are required for staging/live isolation verification.");
 }
 
+await verifyStagingDomainBinding();
 const initialReport = await readIsolationReport();
 printReport(initialReport);
 

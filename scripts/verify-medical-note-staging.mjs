@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { stagingQaHeaders } from "./lib/staging-qa-auth.mjs";
 
 const surfaces = [
   ["medical_availability_recommendations", "medical_coach_availability"],
@@ -33,7 +34,11 @@ async function verifyMedicalNoteBoundary({ env = process.env, fetchImpl = fetch,
       : !["footballscience.xyz", "www.footballscience.xyz"].includes(base.hostname)), `Expected ${label} origin`);
 
   async function request(url, options = {}) {
-    const response = await fetchImpl(url, { ...options, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    const headers = stagingQaHeaders(url, options.headers, env);
+    const response = await fetchImpl(url, {
+      ...options, ...(Object.keys(headers).length ? { headers } : {}),
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000),
+    });
     const payload = response.status === 204 ? null : await response.json();
     return { status: response.status, payload };
   }

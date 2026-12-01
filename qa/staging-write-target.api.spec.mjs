@@ -13,6 +13,7 @@ const deploymentId = "dpl_TestStage4567890123";
 const env = {
   GITHUB_SHA: sha, GITHUB_REPOSITORY: "example/platform", GITHUB_TOKEN: "actions-test",
   VERCEL_TOKEN: "vercel-test", VERCEL_ORG_ID: "test-org", VERCEL_PROJECT_ID: "test-project",
+  VERCEL_OIDC_TOKEN: "staging-oidc-test",
   STAGING_DEPLOYMENT_URL: "https://immutable-staging.vercel.app", STAGING_QA_BASE_URL: "https://staging.footballscience.xyz",
   STAGING_SUPABASE_PROJECT_REF: stageRef, SUPABASE_PROJECT_REF: liveRef,
 };
@@ -30,7 +31,11 @@ function simulate({ deployment = metadata, alias = metadata, staging = config(st
       expect(options.headers.Authorization).toBe("Bearer vercel-test");
       return Response.json(url.pathname.endsWith("staging.footballscience.xyz") ? alias : deployment);
     }
-    expect(options.headers).toBeUndefined();
+    if (url.hostname === "staging.footballscience.xyz") {
+      expect(options.headers).toEqual({ "x-vercel-trusted-oidc-idp-token": "staging-oidc-test" });
+    } else {
+      expect(options.headers).toBeUndefined();
+    }
     return Response.json(url.hostname === "footballscience.xyz" ? config(liveRef, "live-build") : staging);
   };
 }

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { createProtectedReleaseFetch, readReleaseClientConfig, supabaseRefFromConfig } from "../scripts/lib/vercel-protected-read.mjs";
@@ -28,6 +29,16 @@ test("protected config authenticates using pinned CLI without following redirect
   expect(calls[1][1]).toContain(origin);
   expect(calls[1][1]).toContain("--no-location");
   expect(calls[1][2].timeout).toBe(90_000);
+});
+
+test("the protected staging custom hostname only permits allowlisted reads", async () => {
+  const staging = "https://staging.footballscience.xyz";
+  const { fetchImpl, calls } = harness();
+  expect(await readReleaseClientConfig(fetchImpl, `${staging}/api/client-config`)).toEqual(config);
+  expect(calls[1][1]).toContain(staging);
+  await expect(fetchImpl(`${staging}/api/client-config`, { method: "POST", body: "{}" })).rejects.toThrow(/refused/);
+  await expect(fetchImpl(`${staging}/api/app-state`)).rejects.toThrow(/refused/);
+  expect(calls).toHaveLength(2);
 });
 
 test("public response stays public and direct requests prohibit redirects", async () => {
@@ -92,11 +103,17 @@ test("Supabase identity uses an exact HTTPS host", () => {
   }
 });
 
-for (const scenario of ["isolated", "same-database", "missing-live", "branch-mismatch", "login-page"]) {
-  test(`isolation executable fails closed: ${scenario}`, () => {
+for (const scenario of ["isolated", "production-domain-binding", "same-database", "missing-live", "branch-mismatch", "login-page"]) {
+  test(`isolation executable fails closed: ${scenario}`, ({}, testInfo) => {
+    const cwd = testInfo.outputPath("release-project");
+    mkdirSync(cwd, { recursive: true });
     const bootstrap = `globalThis.fetch = async input => {
       const host = new URL(input).hostname;
       const scenario = ${JSON.stringify(scenario)};
+      if (host === "api.vercel.com") return Response.json({
+        name: "staging.footballscience.xyz", projectId: "prj_fixture", verified: true,
+        gitBranch: scenario === "production-domain-binding" ? null : "staging"
+      });
       if (scenario === "login-page") return new Response("<html>login</html>");
       let ref = host === "footballscience.xyz" ? "bustidorxevacosqhkcz" : "pokrksgempkuraueglpu";
       if (scenario === "same-database") ref = "bustidorxevacosqhkcz";
@@ -106,8 +123,16 @@ for (const scenario of ["isolated", "same-database", "missing-live", "branch-mis
     const result = spawnSync(process.execPath, [
       "--import", "data:text/javascript;base64," + Buffer.from(bootstrap).toString("base64"),
       fileURLToPath(new URL("../scripts/verify-staging-live-isolation.mjs", import.meta.url)),
-    ], { encoding: "utf8", env: { ...process.env, LIVE_QA_BASE_URL: "https://footballscience.xyz", STAGING_QA_BASE_URL: "https://staging.footballscience.xyz", STAGING_BRANCH_ALIAS: new URL(origin).hostname }, timeout: 10_000 });
+    ], {
+      cwd, encoding: "utf8", timeout: 10_000,
+      env: {
+        ...process.env, VERCEL_PROJECT_ID: "prj_fixture", VERCEL_ORG_ID: "team_fixture", VERCEL_TOKEN: "synthetic",
+        LIVE_QA_BASE_URL: "https://footballscience.xyz", STAGING_QA_BASE_URL: "https://staging.footballscience.xyz",
+        STAGING_BRANCH_ALIAS: new URL(origin).hostname,
+      },
+    });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(scenario === "isolated" ? 0 : 1);
+    if (scenario === "production-domain-binding") expect(result.stderr).toContain("verified Preview domain");
   });
 }

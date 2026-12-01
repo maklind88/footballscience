@@ -53,7 +53,7 @@ jobs:
         shell: bash
         run: |
           missing=()
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID STAGING_QA_USERNAME STAGING_QA_PASSWORD STAGING_SUPABASE_PROJECT_REF; do
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID STAGING_QA_BASE_URL STAGING_QA_USERNAME STAGING_QA_PASSWORD STAGING_SUPABASE_PROJECT_REF; do
             if [ -z "${!name}" ]; then
               missing+=("$name")
             fi
@@ -105,35 +105,19 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          const stagingHost = new URL(process.env.STAGING_QA_BASE_URL).hostname;
-          const deploymentHost = new URL(process.env.STAGING_DEPLOYMENT_URL).hostname;
-
-          if (stagingHost === deploymentHost) {
-            console.log("Staging smoke will use the deployment URL directly.");
-            process.exit(0);
-          }
-
+          import { verifyStagingPreviewBeforeAlias } from "./scripts/lib/staging-preview-verification.mjs";
+          const { deploymentId, deploymentHost, stagingHost } = await verifyStagingPreviewBeforeAlias();
           const teamId = process.env.VERCEL_ORG_ID;
           const headers = {
             Authorization: `Bearer ${process.env.VERCEL_TOKEN}`,
             "Content-Type": "application/json",
           };
-
-          const deploymentUrl = new URL(`https://api.vercel.com/v13/deployments/${deploymentHost}`);
-          deploymentUrl.searchParams.set("teamId", teamId);
-          const deploymentResponse = await fetch(deploymentUrl, { headers });
-          const deployment = await deploymentResponse.json();
-
-          if (!deploymentResponse.ok) {
-            throw new Error(`Could not inspect staging deployment: ${deployment.error?.message || deployment.message || deploymentResponse.status}`);
-          }
-
-          const deploymentId = deployment.id || deployment.uid;
           const aliasUrl = new URL(`https://api.vercel.com/v2/deployments/${deploymentId}/aliases`);
           aliasUrl.searchParams.set("teamId", teamId);
           const aliasResponse = await fetch(aliasUrl, {
             method: "POST",
             headers,
+            redirect: "error",
             body: JSON.stringify({ alias: stagingHost }),
           });
           const aliasPayload = await aliasResponse.json();
@@ -145,32 +129,9 @@ jobs:
           console.log(`Assigned ${stagingHost} to ${deploymentHost}.`);
           NODE
 
-      - name: Wait for staging alias propagation
+      - name: Verify staging alias serves the exact isolated preview
         if: ${{ steps.staging-env.outputs.enabled == 'true' }}
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          const baseUrl = process.env.STAGING_QA_BASE_URL || process.env.STAGING_DEPLOYMENT_URL;
-          const probeUrl = new URL("/api/leaderboard", baseUrl);
-          const deadline = Date.now() + 90_000;
-          let lastStatus = 0;
-
-          while (Date.now() < deadline) {
-            try {
-              const response = await fetch(probeUrl, { redirect: "manual", cache: "no-store" });
-              lastStatus = response.status;
-              if (lastStatus === 401) {
-                console.log(`Staging alias is serving the Leaderboard API (${lastStatus}).`);
-                process.exit(0);
-              }
-            } catch (error) {
-              console.log(`Staging alias probe failed: ${error.message}`);
-            }
-            await new Promise((resolve) => setTimeout(resolve, 3_000));
-          }
-
-          throw new Error(`Staging alias did not expose the Leaderboard API within 90 seconds (last status: ${lastStatus || "no response"}).`);
-          NODE
+        run: node scripts/run-staging-live-qa.mjs --required --verify-alias
 
       - name: Isolated Schedule and Chat write, reload, and cleanup proofs
         if: ${{ steps.staging-env.outputs.enabled == 'true' }}

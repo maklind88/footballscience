@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { verifyCanonicalVercelProjectLink } from "./vercel-project-link.mjs";
 
 const runFile = promisify(execFile);
+const stagingHostname = "staging.footballscience.xyz";
 const allowedPaths = new Set([
   "/api/client-config", "/app.js", "/app-runtime.js",
   "/src/modules/platform/navigation-controller.mjs",
@@ -23,7 +24,8 @@ export function createProtectedReleaseFetch({
     });
     const protectedStatus = [301, 302, 303, 307, 308, 401, 403].includes(response.status);
     if (!protectedStatus) return response;
-    if (!url.hostname.endsWith(".vercel.app") || !allowedPaths.has(url.pathname)
+    const protectedDeploymentHost = url.hostname.endsWith(".vercel.app") || url.hostname === stagingHostname;
+    if (!protectedDeploymentHost || !allowedPaths.has(url.pathname)
       || (options.method && options.method !== "GET") || options.body || options.headers) {
       throw new Error(`Release probe refused redirect or denied response from ${url.hostname}.`);
     }

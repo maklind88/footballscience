@@ -4,6 +4,7 @@ import { setTimeout as waitForPropagation } from "node:timers/promises";
 import { parseEnv } from "node:util";
 import { deploymentIdOf, normalizeHttpsOrigin } from "./lib/production-promotion.mjs";
 import { supabaseRefFromConfig } from "./lib/vercel-protected-read.mjs";
+import { stagingQaHeaders } from "./lib/staging-qa-auth.mjs";
 
 const stagingOrigin = "https://staging.footballscience.xyz";
 const productionOrigin = "https://footballscience.xyz";
@@ -57,9 +58,10 @@ export async function verifyStagingWriteTarget({ env = process.env, request = fe
   // Never retry a backend mismatch, and do not send the application’s QA credentials during the wait.
   const attempts = 12;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const stagingConfigUrl = new URL("/api/client-config", stagingOrigin);
     const [alias, staging] = await Promise.all([
       inspect(stagingOrigin),
-      read(new URL("/api/client-config", stagingOrigin)),
+      read(stagingConfigUrl, stagingQaHeaders(stagingConfigUrl, {}, env)),
     ]);
     requireProof(staging.ok && supabaseRefFromConfig(staging) === env.STAGING_SUPABASE_PROJECT_REF
       && env.STAGING_SUPABASE_PROJECT_REF !== liveRef, "Staging fixture writes require the configured backend separate from production.");

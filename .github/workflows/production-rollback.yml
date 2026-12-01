@@ -66,7 +66,9 @@ jobs:
       - run: npm run release:vercel-token
       - run: npx --yes vercel@53.2.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Roll back production alias
-        run: npx --yes vercel@53.2.0 rollback "$ROLLBACK_DEPLOYMENT" --yes --timeout=5m --token="$VERCEL_TOKEN"
+        run: |
+          node scripts/verify-staging-domain-binding.mjs
+          npx --yes vercel@53.2.0 rollback "$ROLLBACK_DEPLOYMENT" --yes --timeout=5m --token="$VERCEL_TOKEN"
       - run: npm run release:staging-isolation:repair
       - run: npm run release:postdeploy
       - run: npm run qa:live:required

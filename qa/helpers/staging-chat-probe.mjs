@@ -17,7 +17,11 @@ export async function installStagingChatBrowserGuard(context, staging) {
     const url = new URL(request.url());
     const method = request.method();
     if (url.pathname.startsWith('/api/') && url.origin !== staging.origin) return route.abort('blockedbyclient');
-    if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return route.fallback();
+    if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      if (url.origin !== staging.origin) return route.fallback();
+      try { return route.fulfill({ response: await staging.fetchRoute(route) }); }
+      catch { return route.abort('blockedbyclient'); }
+    }
     if (method !== 'POST') return route.abort('blockedbyclient');
 
     const stageAuth = url.origin === staging.origin && url.pathname === '/api/client-config';
@@ -29,9 +33,8 @@ export async function installStagingChatBrowserGuard(context, staging) {
     if (!stageAuth && !backendAuth && !stageChat) return route.abort('blockedbyclient');
 
     await staging.identity();
-    const response = await route.fetch({ maxRedirects: 0 });
-    if (response.status() >= 300 && response.status() < 400) return route.abort('blockedbyclient');
-    return route.fulfill({ response });
+    try { return route.fulfill({ response: await staging.fetchRoute(route) }); }
+    catch { return route.abort('blockedbyclient'); }
   });
   await context.routeWebSocket('**/*', socket => socket.close());
 }
@@ -53,7 +56,7 @@ export async function trackStagingChatPeer({ staging, token, primaryUser, fetchI
     try {
       response = await fetchImpl(url, {
         method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30_000),
-        headers: { Authorization: `Bearer ${token}`, ...(data ? { 'Content-Type': 'application/json' } : {}) },
+        headers: staging.headers(url, { Authorization: `Bearer ${token}`, ...(data ? { 'Content-Type': 'application/json' } : {}) }),
         ...(data ? { body: JSON.stringify(data) } : {}),
       });
     } catch {

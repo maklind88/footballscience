@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { assertProductionDeployment, deploymentIdOf, normalizeHttpsOrigin } from "./production-promotion.mjs";
 import { createProtectedReleaseFetch, readReleaseClientConfig, supabaseRefFromConfig } from "./vercel-protected-read.mjs";
 import { readVercelProjectLink, verifyCanonicalVercelProjectLink } from "./vercel-project-link.mjs";
+import { verifyStagingDomainBinding } from "../verify-staging-domain-binding.mjs";
 
 const runFile = promisify(execFile);
 const liveOrigin = "https://footballscience.xyz";
@@ -20,7 +21,7 @@ async function clientConfig(fetcher, origin) {
 }
 
 export async function publishDirectProduction({
-  rootDir, releaseSha, fetchImpl = fetch, liveAttempts = 25, liveDelayMs = 2_000,
+  rootDir, releaseSha, fetchImpl = fetch, env = process.env, liveAttempts = 25, liveDelayMs = 2_000,
   releaseFetch = createProtectedReleaseFetch({ rootDir, fetchImpl }),
   execute = async (command, args) => {
     const { stdout } = await runFile(command, args, { cwd: rootDir, timeout: 360_000, maxBuffer: 8 * 1024 * 1024 });
@@ -72,6 +73,7 @@ export async function publishDirectProduction({
     throw new Error("The release commit, origin/main, or worktree changed before production promotion.");
   }
 
+  await verifyStagingDomainBinding({ rootDir, env, fetchImpl, execute });
   await execute("npx", [...vercel, "promote", id, "--yes", "--timeout=5m", "--scope", orgId]);
   const host = new URL(liveOrigin).hostname;
   for (let attempt = 0; attempt < liveAttempts; attempt += 1) {

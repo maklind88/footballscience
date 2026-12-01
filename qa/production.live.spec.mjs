@@ -1,3 +1,4 @@
+import { stagingQaHeaders } from "../scripts/lib/staging-qa-auth.mjs";
 import crypto from "node:crypto";
 import { verifyRecoveryDraftLive } from "./helpers/recovery-draft-live-probe.mjs";
 import { verifyAuthenticatedHistory } from "./helpers/history-live-probe.mjs";
@@ -112,7 +113,9 @@ async function waitForCentralStateReady(page, options = {}) {
 async function establishServerBackedSession(page, credentials = primaryLiveCredentials) {
   const endpointBase = new URL(getLiveBaseUrl()).origin;
   expect(new URL(page.url()).origin).toBe(endpointBase);
-  const loginResponse = await page.request.post(`${endpointBase}/api/client-config`, {
+  const loginUrl = `${endpointBase}/api/client-config`;
+  const loginResponse = await page.request.post(loginUrl, {
+    headers: stagingQaHeaders(loginUrl),
     data: {
       email: credentials.username,
       password: credentials.password,
@@ -129,15 +132,11 @@ async function establishServerBackedSession(page, credentials = primaryLiveCrede
   expect(session.access_token, "API login did not return an access token.").toBeTruthy();
   expect(session.refresh_token, "API login did not return a refresh token.").toBeTruthy();
 
-  const centralResponse = await page.request.get(
-    `${endpointBase}/api/app-state?keys=${encodeURIComponent("football-schedule-v1")}`,
-    {
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      timeout: 15_000, maxRedirects: 0,
-    }
-  );
+  const centralUrl = `${endpointBase}/api/app-state?keys=${encodeURIComponent("football-schedule-v1")}`;
+  const centralResponse = await page.request.get(centralUrl, {
+    headers: stagingQaHeaders(centralUrl, { Authorization: `Bearer ${session.access_token}` }),
+    timeout: 15_000, maxRedirects: 0,
+  });
   const centralPayload = await centralResponse.json().catch(() => ({}));
   expect(
     centralResponse.ok(),
@@ -254,8 +253,9 @@ test("The authenticated team's shared Game Model catalogue remains available", a
   await signIn(page);
   const origin = new URL(page.url()).origin;
   const token = await getLiveAccessToken(page);
-  const response = await page.request.get(`${origin}/api/game-model`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const catalogueUrl = `${origin}/api/game-model`;
+  const response = await page.request.get(catalogueUrl, {
+    headers: stagingQaHeaders(catalogueUrl, { Authorization: `Bearer ${token}` }),
     maxRedirects: 0,
   });
   expect(response.ok(), `Game Model catalogue returned HTTP ${response.status()}`).toBeTruthy();
@@ -282,11 +282,12 @@ async function getLiveAccessToken(page) {
 
 async function requestStagingChat(page, staging, token, query = "threadId=team&threadType=team&limit=80") {
   await staging.identity();
-  const response = await page.request.get(`${staging.origin}/api/chat?${query}`, {
-    headers: {
+  const url = `${staging.origin}/api/chat?${query}`;
+  const response = await page.request.get(url, {
+    headers: staging.headers(url, {
       Authorization: `Bearer ${token}`,
       "x-footballscience-chat-active": "active",
-    },
+    }),
     timeout: 45_000, maxRedirects: 0,
   });
   const payload = await response.json().catch(() => ({}));
@@ -300,10 +301,9 @@ async function requestStagingChat(page, staging, token, query = "threadId=team&t
 
 async function postStagingChatAction(page, staging, token, data, label) {
   await staging.identity();
-  const response = await page.request.post(`${staging.origin}/api/chat`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  const url = `${staging.origin}/api/chat`;
+  const response = await page.request.post(url, {
+    headers: staging.headers(url, { Authorization: `Bearer ${token}` }),
     data,
     timeout: 45_000, maxRedirects: 0,
   });
@@ -404,16 +404,18 @@ test("The smoke account cannot open the owner's More workspaces", async ({ page 
   await signIn(page);
   const origin = new URL(page.url()).origin;
   const token = await getLiveAccessToken(page);
-  const response = await page.request.get(`${origin}/api/admin-users?me=1`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const userUrl = `${origin}/api/admin-users?me=1`;
+  const response = await page.request.get(userUrl, {
+    headers: stagingQaHeaders(userUrl, { Authorization: `Bearer ${token}` }),
     maxRedirects: 0,
   });
   expect(response.ok()).toBe(true);
   const { user, canPreviewWorkspaces } = await response.json();
   if (expectsAdminCredentials) {
     expect(user.role).toBe("admin");
-    const readiness = await page.request.get(`${origin}/api/platform-readiness`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const readinessUrl = `${origin}/api/platform-readiness`;
+    const readiness = await page.request.get(readinessUrl, {
+      headers: stagingQaHeaders(readinessUrl, { Authorization: `Bearer ${token}` }),
       maxRedirects: 0,
     });
     expect(readiness.ok(), "The authenticated admin readiness read must still succeed.").toBe(true);
@@ -436,10 +438,10 @@ test("production test account retains its scoped Scouting database API access", 
   const token = await page.evaluate(() => window.platformAuthStore?.getAccessToken?.() || "");
   expect(token).toBeTruthy();
 
-  const statusResponse = await page.request.get(`${endpointBase}/api/football-science-db?action=status`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  const statusUrl = `${endpointBase}/api/football-science-db?action=status`;
+  const statusResponse = await page.request.get(statusUrl, {
+    headers: stagingQaHeaders(statusUrl, { Authorization: `Bearer ${token}` }),
+    maxRedirects: 0,
   });
   expect(statusResponse.ok()).toBeTruthy();
   const statusPayload = await statusResponse.json();
@@ -723,7 +725,7 @@ test.describe("authenticated Schedule", () => {
     await page.context().route(
       url => url.pathname === "/api/app-state",
       route => ["GET", "HEAD", "OPTIONS"].includes(route.request().method())
-        ? route.continue()
+        ? route.fallback()
         : route.abort("blockedbyclient"),
     );
 

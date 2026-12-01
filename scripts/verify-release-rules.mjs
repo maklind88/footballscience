@@ -184,7 +184,7 @@ requireText("qa/production.live.spec.mjs", "production Chat is reachable for aut
 requireText("qa/production.live.spec.mjs", "production test account can open Schedule", "live smoke must retain authenticated Schedule read verification");
 requireText("scripts/run-staging-live-qa.mjs", "qa/schedule-write.staging.config.mjs", "isolated staging smoke must retain the Schedule write and reload probe");
 requireText("scripts/run-staging-live-qa.mjs", "qa/chat-write.staging.config.mjs", "isolated staging smoke must retain two-account Chat write and receipt probes");
-requireText("scripts/run-staging-live-qa.mjs", "verifyStagingWriteTarget()", "staging fixture runner must verify the exact deployment before contacting it");
+requireText("scripts/run-staging-live-qa.mjs", "await verifyStagingWriteTarget(", "staging fixture runner must await the exact deployment check before contacting it");
 
 requireText(".github/workflows/full-qa.yml", "workflow_call:", "full QA must be a reusable exact-commit workflow");
 requireText(".github/workflows/full-qa.yml", "npm run qa:static", "full QA must retain every static, security, storage, migration, and architecture gate");

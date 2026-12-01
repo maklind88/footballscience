@@ -1,3 +1,4 @@
+import { stagingQaHeaders } from "../scripts/lib/staging-qa-auth.mjs";
 import { expect, request } from "@playwright/test";
 import { test } from "./helpers/live-browser-readonly.mjs";
 import { assertSupabaseUrl, sanitizedApiRequest } from "../scripts/lib/leaderboard-production-release-security.mjs";
@@ -61,7 +62,9 @@ async function authenticatePage(page) {
   expect(new URL(page.url()).origin === expectedOrigin).toBe(true);
   await page.waitForFunction(() => Boolean(window.platformAuthReadyPromise), null, { timeout: 20_000 });
   await page.evaluate(() => window.platformAuthReadyPromise);
-  const loginResponse = await sanitizedApiRequest("login", () => page.request.post(`${expectedOrigin}/api/client-config`, {
+  const loginUrl = `${expectedOrigin}/api/client-config`;
+  const loginResponse = await sanitizedApiRequest("login", () => page.request.post(loginUrl, {
+    headers: stagingQaHeaders(loginUrl),
     data: { email: qaUsername, password: qaPassword },
     maxRedirects: 0,
   }));
@@ -141,13 +144,17 @@ test("Leaderboard is authenticated, tenant-bound, internally consistent, and rea
   const token = await tokenFrom(page);
   expect(new URL(page.url()).origin === expectedOrigin).toBe(true);
 
-  const clientConfigResponse = await sanitizedApiRequest("client-config", () => page.request.get(`${expectedOrigin}/api/client-config`, { maxRedirects: 0 }));
+  const configUrl = `${expectedOrigin}/api/client-config`;
+  const clientConfigResponse = await sanitizedApiRequest("client-config", () => page.request.get(configUrl, {
+    headers: stagingQaHeaders(configUrl), maxRedirects: 0,
+  }));
   const clientConfig = await clientConfigResponse.json().catch(() => null);
   expect(clientConfigResponse.status()).toBe(200);
   assertSupabaseUrl(clientConfig?.url, expectedRef, deniedRef);
 
-  const identityResponse = await sanitizedApiRequest("identity", () => page.request.get(`${expectedOrigin}/api/platform-identity`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const identityUrl = `${expectedOrigin}/api/platform-identity`;
+  const identityResponse = await sanitizedApiRequest("identity", () => page.request.get(identityUrl, {
+    headers: stagingQaHeaders(identityUrl, { Authorization: `Bearer ${token}` }),
     maxRedirects: 0,
   }));
   const identity = await identityResponse.json().catch(() => null);
@@ -221,7 +228,9 @@ test("Leaderboard is authenticated, tenant-bound, internally consistent, and rea
 
   const anonymous = await request.newContext({ baseURL: expectedOrigin });
   try {
-    const denied = await sanitizedApiRequest("anonymous-leaderboard", () => anonymous.get(`/api/leaderboard?${params}`, { maxRedirects: 0 }));
+    const denied = await sanitizedApiRequest("anonymous-leaderboard", () => anonymous.get(leaderboardUrl, {
+      headers: stagingQaHeaders(leaderboardUrl), maxRedirects: 0,
+    }));
     expect([401, 403]).toContain(denied.status());
     const payload = await denied.json().catch(() => null);
     expect(payload?.ok === false).toBe(true);

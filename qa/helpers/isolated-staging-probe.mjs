@@ -1,4 +1,5 @@
 import { setTimeout as waitForPropagation } from "node:timers/promises";
+import { fetchStagingQaRoute, stagingQaHeaders } from "../../scripts/lib/staging-qa-auth.mjs";
 
 const productionOrigin = "https://footballscience.xyz";
 const stagingOrigin = "https://staging.footballscience.xyz";
@@ -26,7 +27,9 @@ export async function createIsolatedStagingProbe({
     try {
       const url = new URL("/api/client-config", origin);
       url.searchParams.set("qaProbe", crypto.randomUUID());
+      const headers = stagingQaHeaders(url, {}, env);
       const response = await fetchImpl(url.href, {
+        ...(Object.keys(headers).length ? { headers } : {}),
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(20000),
@@ -55,5 +58,9 @@ export async function createIsolatedStagingProbe({
   }
 
   await identity();
-  return { origin: stagingOrigin, backend: backendUrl(stagingRef), identity, username, password, expectedBuild };
+  return {
+    origin: stagingOrigin, backend: backendUrl(stagingRef), identity, username, password, expectedBuild,
+    headers: (url, headers) => stagingQaHeaders(url, headers, env),
+    fetchRoute: (route, options) => fetchStagingQaRoute(route, options, env),
+  };
 }

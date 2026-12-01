@@ -82,6 +82,8 @@ Staged production deploys run through `.github/workflows/production-deploy.yml`.
 
 Staged production deploys must fail closed when required secrets or staging isolation are missing. Do not bypass the project deploy commands or CI workflow with ad hoc production deploys.
 
+`staging.footballscience.xyz` is a protected Preview domain bound to the `staging` Git branch in Vercel. The active Firewall rule `Deny staging hostname on Production` denies requests for that hostname on Production deployments. Release tooling verifies the domain binding before changing production traffic. Staging QA uses the linked project's short-lived Vercel identity for the staging origin and verifies the expected database before authenticated requests.
+
 Automatic Vercel Git production builds are blocked by `vercel.json` through `scripts/vercel-ignore-build.mjs`. Preview/staging builds continue, but production should go through `npm run deploy`, `npm run deploy:safe`, the staged GitHub workflow, or an explicitly acknowledged emergency path.
 
 Required GitHub repository secrets for CI deploy:

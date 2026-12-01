@@ -1,0 +1,339 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { chromium, expect } from '@playwright/test';
+
+assert.equal(process.platform, 'win32', 'The native notification probe requires a Windows runtime.');
+const root = process.cwd();
+const require = createRequire(join(root, 'package.json'));
+const webPush = require('web-push');
+const { notifyChatMessageCreated, sendStaffPlayerFeedbackPush } = require('./api/_lib/chat-push-notifications.js');
+const { dispatchStaffPlayerFeedback } = require('./api/_lib/staff-player-feedback-notifications.js');
+const [staffId, senderId, orgId, teamId, subscriptionId, deliveryId, threadId, messageId] = Array.from({ length: 8 }, randomUUID);
+const marker = randomUUID().slice(0, 12);
+const chatBody = `Synthetic Desktop push check ${marker}`;
+const feedbackBody = 'New player feedback is available.';
+const testKey = webPush.generateVAPIDKeys();
+const dbOrigin = 'https://staff-push-fixture.example.test';
+const args = process.argv.slice(2);
+const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
+const stages = { isolated: true, browserMode: 'Edge app window', marker, os: process.platform, architecture: process.arch };
+const execute = promisify(execFile);
+let device;
+let session;
+const navigations = [];
+
+// These values are used only by this isolated process and can never reach a real database.
+Object.assign(process.env, {
+  SUPABASE_URL: dbOrigin,
+  SUPABASE_SECRET_KEY: 'synthetic-local-fixture',
+  CHAT_PUSH_VAPID_PUBLIC_KEY: testKey.publicKey,
+  CHAT_PUSH_VAPID_PRIVATE_KEY: testKey.privateKey,
+  CHAT_PUSH_VAPID_SUBJECT: 'mailto:staff-qa@footballscience.xyz',
+});
+
+const pageHtml = `<!DOCTYPE html><meta charset="utf-8"><title>Staff Desktop QA · isolated</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<button id="profileMenuButton">Account</button><button id="staffDesktopNotificationsButton">Desktop notifications</button>
+<script type="module">
+import { createChatPushClient } from '/src/modules/chat/chat-push-client.mjs';
+import { createDashboardChatNotificationLinkRuntime } from '/src/modules/chat/chat-notification-link.mjs';
+import { createWorkspaceAccessRuntimeService } from '/src/core/workspace-access-runtime-service.mjs';
+import { bindStaffDesktopNotifications } from '/src/core/staff-desktop-notifications.mjs';
+const userId = ${JSON.stringify(staffId)};
+const push = createChatPushClient({win:window, getAuthStore:()=>({getAccessToken:async()=>"isolated-test",getCurrentUser:()=>({id:userId})})});
+bindStaffDesktopNotifications({documentRef:document,win:window,push,getStaffUserId:()=>userId,closeAccountMenu(){},getChatLevel:()=>"all"});
+const user = { id: userId, role: 'coach', organizationId: ${JSON.stringify(orgId)}, teamId: ${JSON.stringify(teamId)} };
+const workspaces = [{ id: 'home', kind: 'home' }, { id: 'idp', kind: 'idp' }];
+const access = createWorkspaceAccessRuntimeService({ window, defaultHubState: { workspaces }, getCurrentPlatformUser: () => user, isPlatformStaffUser: () => user.role === 'coach' });
+const workspaceId = access.getWorkspaceIdFromUrl() || 'home';
+if (workspaces.some(workspace => workspace.id === workspaceId && access.canUserAccessWorkspace(workspace, user))) {
+  document.body.dataset.openWorkspace = workspaceId;
+}
+const expectedThread = ${JSON.stringify(threadId)};
+const expectedMessage = ${JSON.stringify(messageId)};
+const runtime = createDashboardChatNotificationLinkRuntime({
+  namedThreads: new Set(), readLocation: () => location, replaceLocation: url => history.replaceState(null, '', url),
+  waitForAuth: async () => {}, getUser: () => user, isStaff: candidate => candidate.role === 'coach',
+  readChatState: () => ({ isOpen: false, selectedThreadId: '' }),
+  fetchChat: async ({ threadId, messageId }) => ({ ok: threadId === expectedThread && messageId === expectedMessage,
+    result: { thread: { id: expectedThread }, targetMessageId: expectedMessage } }),
+  applyThread: result => {
+    document.body.dataset.openChat = result.thread.id;
+    document.body.dataset.openMessage = result.targetMessageId;
+    return true;
+  },
+});
+await runtime.openFromUrl();
+</script>`;
+const assets = new Set([
+  '/footballscience-sw.js', '/src/core/sessions-offline-code-worker.js', '/src/modules/chat/chat-push-client.mjs',
+  '/src/core/staff-desktop-notifications.mjs', '/assets/football-science-mark.png', '/manifest.webmanifest',
+  '/src/modules/chat/chat-notification-link.mjs', '/src/core/workspace-access-runtime-service.mjs',
+  '/src/core/workspace-hub-state.mjs', '/src/core/workspace-defaults.mjs',
+  '/assets/pwa/icon-192.png', '/assets/pwa/icon-512.png', '/assets/pwa/maskable-512.png', '/assets/pwa/apple-touch-icon-180.png',
+]);
+
+function json(res, status, payload) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(payload));
+}
+
+async function serve(req, res) {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (assets.has(url.pathname)) {
+    const data = await readFile(join(root, url.pathname.slice(1)));
+    const contentType = url.pathname.endsWith('.png') ? 'image/png' : url.pathname === '/manifest.webmanifest' ? 'application/manifest+json' : 'text/javascript';
+    res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store' });
+    return res.end(data);
+  }
+  if (url.pathname === '/api/client-config') return json(res, 200, { chatPush: { enabled: true, publicKey: testKey.publicKey } });
+  if (url.pathname === '/api/push-subscriptions') {
+    if (req.headers.authorization !== 'Bearer isolated-test') return json(res, 401, { ok: false });
+    if (req.method === 'GET') return json(res, 200, { ok: true, configured: true, subscriptions: device ? [{
+      id: subscriptionId, endpoint_hash: createHash('sha256').update(device.endpoint).digest('hex'),
+    }] : [] });
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    const body = JSON.parse(Buffer.concat(parts).toString());
+    if (body.action === 'subscribe') {
+      const endpoint = new URL(body.subscription.endpoint);
+      const supportedHost = endpoint.hostname === 'fcm.googleapis.com' || endpoint.hostname.endsWith('.notify.windows.com');
+      if (endpoint.protocol !== 'https:' || !supportedHost) {
+        stages.unexpectedProviderHost = endpoint.hostname;
+        return json(res, 400, { ok: false, reason: 'Unsupported Edge Web Push provider' });
+      }
+      device = body.subscription;
+      stages.provider = endpoint.hostname;
+      console.log(`Browser PushManager registered with ${endpoint.hostname}.`);
+      return json(res, 200, { ok: true });
+    }
+    if (body.action === 'staff-feedback-status') return json(res, 200, { ok: true, enabled: true });
+    return json(res, 400, { ok: false });
+  }
+  if (url.pathname === '/') {
+    if (req.headers['sec-fetch-mode'] === 'navigate') navigations.push(url.pathname + url.search);
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
+    return res.end(pageHtml);
+  }
+  res.writeHead(404).end();
+}
+
+async function sendChat() {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const target = new URL(input);
+    assert.equal(target.origin, dbOrigin, 'Staff push attempted a request outside the fixture database.');
+    if (init.method !== 'GET') return Response.json([]);
+    if (target.pathname.endsWith('/chat_team_memberships')) return Response.json([{ user_id: staffId, role: 'coach', metadata: {} }]);
+    if (target.pathname.endsWith('/chat_push_subscriptions')) return Response.json([{
+      id: subscriptionId, user_id: staffId, endpoint: device.endpoint, p256dh_key: device.keys.p256dh,
+      auth_key: device.keys.auth, metadata: { notificationLevel: 'all' },
+    }]);
+    throw new Error('Unexpected Staff push fixture table.');
+  };
+  try {
+    return await notifyChatMessageCreated({ id: senderId, firstName: 'Staff QA' }, {
+      thread: { id: threadId, type: 'team', organization_id: orgId, team_id: teamId, title: chatBody, metadata: {} },
+      message: { id: messageId, created_at: new Date().toISOString() },
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function sendFeedback() {
+  const lease = randomUUID();
+  return dispatchStaffPlayerFeedback({ sendNotification: sendStaffPlayerFeedbackPush, rpc: async (name, args) => {
+    if (name === 'claim_staff_player_feedback_push') return [{ id: deliveryId, lease_token: lease }];
+    assert.equal(args.p_delivery_id, deliveryId);
+    assert.equal(args.p_lease_token, lease);
+    if (name === 'read_staff_player_feedback_push_target') return device;
+    if (name === 'finish_staff_player_feedback_push') {
+      assert.equal(args.p_outcome, 'sent');
+      return true;
+    }
+    throw new Error('Unexpected Staff feedback dispatch call.');
+  } });
+}
+
+async function verifyWindowsNotifications(origin, appClosedAt, snapshot = false) {
+  try {
+    const { stdout } = await execute('python', [
+      join(root, 'qa', 'manual', 'windows-staff-notification-evidence.py'), marker, origin, deliveryId,
+      '--not-before-ms', String(appClosedAt),
+      ...(snapshot ? ['--snapshot'] : []),
+    ], { timeout: 75000, windowsHide: true, maxBuffer: 64000 });
+    return JSON.parse(stdout);
+  } catch (error) {
+    if (error.stdout) {
+      try { return JSON.parse(error.stdout); } catch {}
+    }
+    return { error: 'could-not-query-Windows-notification-history' };
+  }
+}
+
+async function chromeProcesses() {
+  const { stdout } = await execute('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000 });
+  assert.match(stdout, /^"[^"]+","\d+",/m, 'Windows did not return a complete process snapshot.');
+  const chromeImage = /^"(chrome|chrome_proxy|notification_helper|chrome_crashpad_handler)\.exe","(\d+)",/gim;
+  return Array.from(stdout.matchAll(chromeImage), ([, name, pid]) => ({ name: name.toLowerCase(), pid: Number(pid) }));
+}
+
+async function sendBothNotifications() {
+  stages.chat = await sendChat();
+  assert.equal(stages.chat.sent, 1, 'Staff Chat push provider did not accept the test notification.');
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started during the Chat send.');
+  stages.feedback = await sendFeedback();
+  assert.equal(stages.feedback.sent, 1, 'IDP feedback push provider did not accept the test notification.');
+  console.log('Push provider accepted Staff Chat and IDP feedback.');
+}
+
+async function connectBrowserApi(profilePath) {
+  const [port, address] = (await readFile(join(profilePath, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/);
+  const browser = await chromium.connectOverCDP(`ws://127.0.0.1:${port}${address}`, { timeout: 7000 });
+  return browser.newBrowserCDPSession();
+}
+
+async function clickNativeNotification(label) {
+  const { stdout } = await execute('python', [join(root, 'qa', 'manual', 'windows-staff-edge-notification-click.py'), label], {
+    timeout: 40000, windowsHide: true, maxBuffer: 64000,
+  });
+  const proof = JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+  assert.ok(proof?.clicked, `Expected a native Windows notification click for ${label}`);
+  return proof;
+}
+
+async function waitForClickDestination(path, expectedAttributes) {
+  const target = new URL(path, origin);
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    if (navigations.includes(path)) {
+      for (const page of session.pages()) {
+        const url = new URL(page.url());
+        if (url.origin !== target.origin || url.searchParams.get('workspace') !== target.searchParams.get('workspace')) continue;
+        const valid = await page.evaluate(attributes => Object.entries(attributes).every(([name, value]) => document.body?.dataset[name] === value), expectedAttributes).catch(() => false);
+        if (valid) return { navigation: path, activated: expectedAttributes };
+      }
+    }
+    await sleep(250);
+  }
+  throw new Error(`No matching Staff destination after native click. Loopback navigations: ${JSON.stringify(navigations)}`);
+}
+
+const server = createServer((req, res) => {
+  serve(req, res).catch(() => { res.writeHead(500).end(); });
+});
+const profile = await mkdtemp(join(tmpdir(), 'fs-staff-notification-profile-'));
+let origin;
+try {
+  await new Promise((resolveBinding, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolveBinding);
+  });
+  origin = `http://127.0.0.1:${server.address().port}`;
+  assert.deepEqual(await chromeProcesses(), [], 'Expected Chrome and Chrome helpers to be absent in the isolated runner.');
+  const preferences = { profile: { content_settings: { exceptions: { notifications: { [`${origin},*`]: { setting: 1 } } } } } };
+  await mkdir(join(profile, 'Default'));
+  await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(preferences));
+  session = await chromium.launchPersistentContext(profile, {
+    channel: 'msedge', headless: false,
+    args: [`--app=${origin}/`, '--enable-devtools-pwa-handler', '--remote-debugging-port=0'],
+    ignoreDefaultArgs: ['--disable-background-networking'], timeout: 30000,
+  });
+  let app = session.pages().find(page => page.url().startsWith(`${origin}/`)) || await session.waitForEvent('page', {
+    predicate: page => page.url().startsWith(`${origin}/`), timeout: 20000,
+  });
+  const initialCdp = await session.newCDPSession(app);
+  stages.browser = (await initialCdp.send('Browser.getVersion')).product;
+  const keepAliveOpened = session.waitForEvent('page', { timeout: 10000 });
+  await initialCdp.send('Target.createTarget', { url: 'about:blank', newWindow: true });
+  const keepAlive = await keepAliveOpened;
+  const keepAliveCdp = await session.newCDPSession(keepAlive);
+  const keepAliveWindow = (await keepAliveCdp.send('Browser.getWindowForTarget')).windowId;
+  try {
+    const browserCdp = await connectBrowserApi(profile);
+    const manifestId = `${origin}/?app=football-science`;
+    await browserCdp.send('PWA.install', { manifestId, installUrlOrBundleUrl: `${origin}/` });
+    const launchResult = await browserCdp.send('PWA.launch', { manifestId });
+    const appDeadline = Date.now() + 7500;
+    let installedApp = null;
+    while (Date.now() < appDeadline && !installedApp) {
+      for (const candidate of session.pages().filter(page => page !== app && page !== keepAlive && page.url().startsWith(`${origin}/`))) {
+        const candidateCdp = await session.newCDPSession(candidate);
+        if ((await candidateCdp.send('Target.getTargetInfo')).targetInfo.targetId === launchResult.targetId) installedApp = candidate;
+        await candidateCdp.detach();
+      }
+      if (!installedApp) await sleep(200);
+    }
+    assert.ok(installedApp, 'The installed app did not open a distinct page.');
+    await app.close();
+    app = installedApp;
+    stages.browserMode = 'installed Edge PWA';
+    await browserCdp.detach();
+  } catch (error) {
+    stages.pwaInstallIssue = error.message.split('\n')[0];
+  }
+  assert.equal(await app.evaluate(() => Notification.permission), 'granted', 'The test permission must be present in Edge.');
+  const appCdp = await session.newCDPSession(app);
+  const appWindow = (await appCdp.send('Browser.getWindowForTarget')).windowId;
+  assert.notEqual(appWindow, keepAliveWindow, 'The app needs its own window.');
+  await app.getByRole('button', { name: 'Desktop notifications', exact: true }).click({ timeout: 15000 });
+  await app.getByRole('button', { name: 'Enable on this device', exact: true }).click({ timeout: 15000 });
+  const status = app.getByRole('status');
+  await expect(status).toHaveText('Enabled on this device.', { timeout: 45000 });
+  assert.ok(device, 'Real PushManager subscription did not complete.');
+  const feedbackButton = app.getByRole('button', { name: 'Player feedback' });
+  await expect(feedbackButton).toHaveAttribute('aria-pressed', 'true');
+  await app.close();
+
+  const getAppPages = () => session.pages().filter(page => page.url().startsWith(`${origin}/`));
+  assert.ok(app.isClosed() && !keepAlive.isClosed() && getAppPages().length === 0);
+  const appClosedAt = Date.now();
+  stages.appClosed = { windowId: appWindow, keepAliveWindow, appPages: 0, beforeDelivery: new Date(appClosedAt).toISOString() };
+  console.log('QA app window closed before sending both pushes.');
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge push test.');
+  await sendBothNotifications();
+  stages.nativeEvidence = await verifyWindowsNotifications(origin, appClosedAt);
+  assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both Edge pushes.');
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge native receipt observation.');
+  stages.chromeProcessCount = 0;
+  assert.equal(getAppPages().length, 0, 'A Staff app page reopened before both native notifications arrived.');
+  stages.appClosed.appPagesAtEvidence = 0;
+  console.log('Windows Notification Center received both Edge notifications with no Staff page and no Chrome process.');
+  stages.clicks = {};
+  for (const { name, label, path, view } of [
+    { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, view: { openWorkspace: 'home', openChat: threadId, openMessage: messageId } },
+    { name: 'idp', label: feedbackBody, path: '/?workspace=idp', view: { openWorkspace: 'idp' } },
+  ]) {
+    navigations.length = 0;
+    const click = await clickNativeNotification(label);
+    stages.clicks[name] = { click, ...await waitForClickDestination(path, view) };
+    assert.deepEqual(await chromeProcesses(), [], 'Chrome launched instead of Edge following an OS notification.');
+    await Promise.all(getAppPages().map(page => page.close()));
+    assert.equal(getAppPages().length, 0);
+  }
+} catch (error) {
+  // For a failed native probe preserve only the verifier's explicit JSON, never Chrome profile data.
+  if (error.stdout) stages.clickDiagnostic = error.stdout.slice(-2000);
+  stages.error = error.message.split('\n')[0];
+  console.error(`Windows Staff notification probe failed: ${stages.error}`);
+  process.exitCode = 1;
+} finally {
+  await writeFile(output, `${JSON.stringify(stages, null, 2)}\n`);
+  console.log(JSON.stringify(stages));
+  if (session) {
+    const worker = session.serviceWorkers().find(candidate => candidate.url().startsWith(`${origin}/`));
+    await worker?.evaluate(async () => (await self.registration.pushManager.getSubscription())?.unsubscribe()).catch(() => false);
+    await session.close();
+  }
+  await new Promise(resolveClose => server.close(resolveClose));
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 }).catch(() => {});
+}

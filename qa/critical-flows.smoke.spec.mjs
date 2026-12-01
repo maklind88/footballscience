@@ -437,6 +437,20 @@ async function expectQaChatConversationEmptyLayout(emptyState) {
   expect(offsets.vertical).toBeLessThanOrEqual(2);
 }
 
+async function expectQaChatConversationMenuActions(container, actions) {
+  const menu = container.locator(".dashboard-chat-more-menu-panel");
+  for (const [name, description = ""] of actions) {
+    const action = menu.getByRole("button", { name, exact: true });
+    await expect(action).toHaveAccessibleDescription(description);
+    await expect(action.locator("svg")).toHaveCount(1);
+    const icon = action.locator("svg.dashboard-chat-conversation-menu-icon");
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAttribute("aria-hidden", "true");
+    await expect(icon).toHaveCSS("width", "16px");
+    await expect(icon).toHaveCSS("height", "16px");
+  }
+}
+
 async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } = {}) {
   const geometry = await form.evaluate((composer) => {
     const measure = (element) => {
@@ -1664,6 +1678,11 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(details).toHaveCount(0);
 
   await chatMenu.click();
+  await expectQaChatConversationMenuActions(header, [
+    ["People"],
+    ["Shared items"],
+    ["Conversation settings", "Notifications and access"],
+  ]);
   await header.getByRole("button", { name: "People", exact: true }).click();
   const detailsHeader = details.locator(":scope > header");
   await expect(detailsHeader.getByText("People", { exact: true })).toBeVisible();
@@ -1858,6 +1877,13 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(activeMatch).toHaveCount(0);
   await chatMenu.click();
   await expect(header.getByRole("button", { name: "People", exact: true })).toHaveCount(0);
+  await expectQaChatConversationMenuActions(header, [
+    ["Shared items"],
+    ["Conversation settings", "Notifications and access"],
+    ["Archive chat", "Hide from your inbox"],
+    ["Delete chat for me", "Clear your copy only"],
+    ["Block chat", "Remove this direct chat"],
+  ]);
   await header.getByRole("button", { name: "Shared items", exact: true }).click();
   await expect(detailsHeader.getByText("Shared items", { exact: true })).toBeVisible();
   await expect(detailsHeader).not.toContainText("QA Colleague");
@@ -3624,8 +3650,18 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle }).click();
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", `Message ${groupTitle}`);
-  const chatMenu = page.locator('summary[aria-label="Open chat menu"]');
+  const header = page.locator(".dashboard-chat-widget-header");
+  const chatMenu = header.locator('summary[aria-label="Open chat menu"]');
   await chatMenu.click();
+  await expectQaChatConversationMenuActions(header, [
+    ["People"],
+    ["Shared items"],
+    ["Conversation settings", "Notifications and access"],
+    ["Archive chat", "Hide from your inbox"],
+    ["Delete chat for me", "Clear your copy only"],
+    ["Leave group", "Remove yourself"],
+    ["Delete group", "Remove group for everyone"],
+  ]);
   await page.locator("[data-dashboard-chat-open-people]").click();
   const details = page.locator(".dashboard-chat-details-panel");
   await expect(details).toBeVisible();
@@ -4350,9 +4386,8 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   };
   await more.click();
   await expect(deleteChat).toHaveAttribute("data-dashboard-chat-clear-thread", "team");
-  await expect(deleteChat).toHaveAccessibleDescription("Delete messages for everyone");
+  await expectQaChatConversationMenuActions(widget, [["Delete Chat", "Delete messages for everyone"]]);
   const trashIcon = deleteChat.locator('svg[aria-hidden="true"]');
-  await expect(trashIcon).toBeVisible();
   await expect(trashIcon).toHaveAttribute("width", "16");
   await expect(trashIcon).toHaveAttribute("height", "16");
   const redEmphasis = await deleteChat.evaluate((button) => {

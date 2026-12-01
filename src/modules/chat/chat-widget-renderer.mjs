@@ -3,14 +3,10 @@ import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
+import { renderDashboardChatConversationMenuItem } from "./chat-conversation-menu.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
-const chatTrashIconMarkup = `
-  <svg class="dashboard-chat-delete-history-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-    <path d="M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6m4-6v6"></path>
-  </svg>
-`;
 const chatNavIconMarkup = `
   <svg viewBox="0 0 24 24" focusable="false">
     <path d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"></path>
@@ -1543,88 +1539,37 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
-                    ${!isDirectConversation(activeThread) ? '<button type="button" class="dashboard-chat-more-action" data-dashboard-chat-open-people>People</button>' : ""}
-                    <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-open-shared>Shared items</button>
-                    <button
-                      type="button"
-                      class="dashboard-chat-more-action"
-                      data-dashboard-chat-open-settings
-                    >
-                      Conversation settings
-                      <small>Notifications and access</small>
-                    </button>
+                    ${!isDirectConversation(activeThread) ? renderDashboardChatConversationMenuItem("people", "data-dashboard-chat-open-people") : ""}
+                    ${renderDashboardChatConversationMenuItem("shared", "data-dashboard-chat-open-shared")}
+                    ${renderDashboardChatConversationMenuItem("settings", "data-dashboard-chat-open-settings")}
                     ${
                       headerCanArchiveForMe
-                        ? `
-                          <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-thread-user-state="archive" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}">
-                            Archive chat
-                            <small>Hide from your inbox</small>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("archive", `data-dashboard-chat-thread-user-state="archive" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                     ${
                       headerCanDeleteForMe
-                        ? `
-                          <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-thread-user-state="delete" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}">
-                            Delete chat for me
-                            <small>Clear your copy only</small>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("personalDelete", `data-dashboard-chat-thread-user-state="delete" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                     ${
                       headerCanLeaveThread
-                        ? `
-                          <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-leave-thread="${escapeHtml(activeThreadId)}">
-                            Leave group
-                            <small>Remove yourself</small>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("leave", `data-dashboard-chat-leave-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                     ${
                       headerCanBlockThread
-                        ? `
-                          <button type="button" class="dashboard-chat-more-action is-danger" data-dashboard-chat-thread-user-state="block" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}">
-                            Block chat
-                            <small>Remove this direct chat</small>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("block", `data-dashboard-chat-thread-user-state="block" data-dashboard-chat-thread-user-state-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                     ${
                       headerCanClearThread
-                        ? `
-                          <button
-                            type="button"
-                            class="dashboard-chat-more-action is-danger dashboard-chat-delete-history-action"
-                            data-dashboard-clear-thread
-                            data-dashboard-chat-clear-thread="${escapeHtml(activeThreadId)}"
-                            aria-labelledby="dashboardChatDeleteHistoryLabel"
-                            aria-describedby="dashboardChatDeleteHistoryDescription"
-                          >
-                            ${chatTrashIconMarkup}
-                            <span class="dashboard-chat-delete-history-copy">
-                              <span id="dashboardChatDeleteHistoryLabel">Delete Chat</span>
-                              <small id="dashboardChatDeleteHistoryDescription">Delete messages for everyone</small>
-                            </span>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("deleteHistory", `data-dashboard-clear-thread data-dashboard-chat-clear-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                     ${
                       headerCanManageGroup
-                        ? `
-                          <button
-                            type="button"
-                            class="dashboard-chat-more-action is-danger"
-                            data-dashboard-chat-more-archive-thread="${escapeHtml(activeThreadId)}"
-                          >
-                            Delete group
-                            <small>Remove group for everyone</small>
-                          </button>
-                        `
+                        ? renderDashboardChatConversationMenuItem("deleteGroup", `data-dashboard-chat-more-archive-thread="${escapeHtml(activeThreadId)}"`)
                         : ""
                     }
                   </div>

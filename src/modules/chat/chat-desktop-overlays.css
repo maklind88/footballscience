@@ -1,32 +1,44 @@
 /* Desktop conversation menus, information panel and dialogs. */
-.dashboard-chat-widget.is-open .dashboard-chat-more-action.is-danger.dashboard-chat-delete-history-action {
+.dashboard-chat-widget.is-open .dashboard-chat-conversation-menu-action {
   display: grid !important;
   grid-template-columns: 1rem minmax(0, 1fr);
   align-items: center;
-  gap: .55rem;
+  gap: .6rem;
+}
+
+.dashboard-chat-conversation-menu-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--desktop-chat-muted, #53636b);
+}
+
+.dashboard-chat-more-action.is-danger .dashboard-chat-conversation-menu-icon {
+  color: inherit;
+}
+
+.dashboard-chat-conversation-menu-copy {
+  display: grid;
+  gap: .1rem;
+  min-width: 0;
+}
+
+.dashboard-chat-conversation-menu-copy > small {
+  color: var(--desktop-chat-muted, #53636b) !important;
+  font-size: .7rem;
+  font-weight: 500 !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-more-action.is-danger.dashboard-chat-delete-history-action {
   background: var(--desktop-chat-overlay-danger-soft, #faeaec) !important;
   color: var(--desktop-chat-overlay-danger, #ab313a) !important;
 }
 
-.dashboard-chat-delete-history-icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-.dashboard-chat-delete-history-copy {
-  display: grid;
-  gap: .1rem;
-  color: inherit;
-}
-
-.dashboard-chat-delete-history-copy > span {
+.dashboard-chat-delete-history-action .dashboard-chat-conversation-menu-copy > span {
   font-weight: 650;
 }
 
-.dashboard-chat-delete-history-copy > small {
+.dashboard-chat-delete-history-action .dashboard-chat-conversation-menu-copy > small {
   color: inherit !important;
-  font-size: .7rem;
-  font-weight: 500;
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-more-action.is-danger.dashboard-chat-delete-history-action:is(:hover, :focus-visible) {

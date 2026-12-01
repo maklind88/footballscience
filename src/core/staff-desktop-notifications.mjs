@@ -7,6 +7,7 @@ export function bindStaffDesktopNotifications({
   let dialog = null;
   let openedFor = "";
   let operation = 0;
+  let feedback = null;
 
   function syncAccount() {
     const staffUserId = getStaffUserId();
@@ -28,7 +29,8 @@ export function bindStaffDesktopNotifications({
         <button type="button" data-staff-notification-action="enable">Enable on this device</button>
         <button type="button" data-staff-notification-action="test" hidden>Send a test</button>
         <button type="button" data-staff-notification-action="disable" hidden>Turn off on this device</button>
-      </div>`;
+      </div>
+      <p data-staff-feedback-row hidden><button type="button" data-staff-notification-action="feedback" aria-pressed="false">Player feedback</button></p>`;
     panel.addEventListener("click", event => {
       const action = event.target.closest("[data-staff-notification-action]")?.dataset.staffNotificationAction;
       if (!action || openedFor !== getStaffUserId()) return;
@@ -52,11 +54,16 @@ export function bindStaffDesktopNotifications({
       : enabled && level === "muted" ? "Enabled on this device. Chat is muted in Chat settings."
       : enabled ? "Enabled on this device." : "Turn on system notifications for this browser or installed desktop app.");
     dialog.querySelector("[data-staff-notification-status]").textContent = message || status?.hint || detail;
-    for (const button of dialog.querySelectorAll("[data-staff-notification-action]")) {
+    for (const button of dialog.querySelectorAll(".staff-desktop-notification-actions button")) {
       const enable = button.dataset.staffNotificationAction === "enable";
       button.hidden = enable ? enabled : !enabled;
       button.disabled = enable && (!status?.supported || status.permission === "denied" || status.serverConfigured === false);
     }
+    const feedbackRow = dialog.querySelector("[data-staff-feedback-row]");
+    feedbackRow.hidden = !enabled || !feedback;
+    const feedbackButton = feedbackRow.querySelector("button");
+    feedbackButton.disabled = feedbackRow.hidden;
+    feedbackButton.setAttribute("aria-pressed", feedback?.enabled === true ? "true" : "false");
   }
 
   async function run(action = "check") {
@@ -69,7 +76,8 @@ export function bindStaffDesktopNotifications({
     try {
       const result = action === "enable" ? await push.subscribe(getChatLevel())
         : action === "test" ? await push.sendDeviceTest()
-        : action === "disable" ? await push.disableThisDevice() : null;
+        : action === "disable" ? await push.disableThisDevice()
+        : action === "feedback" && feedback ? await push.setStaffFeedback(feedback.deviceId, !feedback.enabled) : null;
       if (result?.ok === false) message = result.reason || "This device could not be updated.";
       if (action === "test" && result?.ok) message = "Test sent to this device. Check your system notifications.";
     } catch (error) {
@@ -77,7 +85,10 @@ export function bindStaffDesktopNotifications({
     }
     if (!stillOpen()) return;
     const status = await push.status({ force: true }).catch(() => ({ reason: "This device could not be checked. Reopen to retry." }));
-    if (stillOpen()) render(status, message);
+    const preference = status.deviceId ? await push.getStaffFeedback(status.deviceId).catch(() => null) : null;
+    if (!stillOpen()) return;
+    feedback = typeof preference?.enabled === "boolean" ? { deviceId: status.deviceId, enabled: preference.enabled } : null;
+    render(status, message);
   }
 
   entry.addEventListener("click", () => {

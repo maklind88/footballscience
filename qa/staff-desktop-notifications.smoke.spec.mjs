@@ -9,6 +9,7 @@ const anotherDevice = { id: "other-device", endpoint_hash: "other-device-hash" }
 test("Staff can enable and send a test to this desktop without changing another device", async ({ page }) => {
   await installStorageHealthAppFixture(page);
   let enabled = false;
+  let feedbackEnabled = false;
   const actions = [];
   await page.route("**/api/client-config?push=*", route => route.fulfill({ json: { chatPush: { enabled: true, publicKey: "AQID" } } }));
   await page.route("**/api/push-subscriptions", async (route) => {
@@ -21,6 +22,8 @@ test("Staff can enable and send a test to this desktop without changing another 
     actions.push(body);
     if (body.action === "subscribe") enabled = true;
     if (body.action === "unsubscribe") enabled = false;
+    if (body.action === "staff-feedback-opt-in") feedbackEnabled = body.enabled;
+    if (body.action.startsWith("staff-feedback-")) return route.fulfill({ json: { ok: true, enabled: feedbackEnabled } });
     return route.fulfill({ json: { ok: true, sent: body.action === "test-device" ? 1 : 0 } });
   });
 
@@ -65,6 +68,14 @@ test("Staff can enable and send a test to this desktop without changing another 
   await expect(dialog.getByRole("status")).toContainText("Enabled on this device");
   expect(actions.find(action => action.action === "subscribe")?.subscription.endpoint).toBe(endpoint);
 
+  const feedback = dialog.getByRole("button", { name: "Player feedback" });
+  await expect(feedback).toHaveAttribute("aria-pressed", "false");
+  await feedback.click();
+  await expect(feedback).toHaveAttribute("aria-pressed", "true");
+  expect(actions.find(action => action.action === "staff-feedback-opt-in")).toEqual({
+    action: "staff-feedback-opt-in", subscriptionId: "this-device", enabled: true,
+  });
+
   await dialog.getByRole("button", { name: "Send a test" }).click();
   await expect(dialog.getByRole("status")).toContainText("Test sent to this device");
   expect(actions.find(action => action.action === "test-device")).toEqual({ action: "test-device", endpoint });
@@ -72,4 +83,5 @@ test("Staff can enable and send a test to this desktop without changing another 
   await dialog.getByRole("button", { name: "Turn off on this device" }).click();
   await expect(dialog.getByRole("status")).toContainText("Turn on system notifications");
   expect(actions.at(-1)).toEqual({ action: "unsubscribe", endpoint });
+  await expect(feedback).toHaveCount(0);
 });

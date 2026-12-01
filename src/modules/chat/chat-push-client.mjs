@@ -263,12 +263,12 @@ export function createChatPushClient(options = {}) {
     return { ok: true };
   }
 
-  async function isRegisteredDevice(subscription, registrations) {
-    if (!subscription?.endpoint || !win.crypto?.subtle) return false;
+  async function findRegisteredDevice(subscription, registrations) {
+    if (!subscription?.endpoint || !win.crypto?.subtle) return null;
     const bytes = new TextEncoder().encode(subscription.endpoint);
     const digest = new Uint8Array(await win.crypto.subtle.digest("SHA-256", bytes));
     const hash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
-    return registrations.some(device => device.endpoint_hash === hash);
+    return registrations.find(device => device.endpoint_hash === hash) || null;
   }
 
   async function unsubscribe() {
@@ -306,7 +306,7 @@ export function createChatPushClient(options = {}) {
         statusError = error;
       }
       const serverSubscriptions = Array.isArray(serverStatus?.subscriptions) ? serverStatus.subscriptions : [];
-      const registeredHere = await isRegisteredDevice(subscription, serverSubscriptions).catch(() => false);
+      const device = await findRegisteredDevice(subscription, serverSubscriptions).catch(() => null);
       if (actorId !== getCurrentActorId()) return { ok: false, reason: "The signed-in account changed. Try again." };
       lastStatusErrorAt = statusError ? nowMs() : 0;
       return rememberStatusResult({
@@ -318,7 +318,8 @@ export function createChatPushClient(options = {}) {
         subscribed: Boolean(subscription),
         serverConfigured: Boolean(serverStatus?.configured),
         serverSubscriptions,
-        registeredHere,
+        registeredHere: Boolean(device),
+        deviceId: device?.id || "",
         hint: platformHint(),
       });
     })().finally(() => {
@@ -381,19 +382,30 @@ export function createChatPushClient(options = {}) {
 
   async function toggleFromNotificationLevel(nextLevel) {
     if (nextLevel === "muted") {
-      await unsubscribe();
-      showToast("Push notifications disabled.");
-      return { ok: true, enabled: false };
+      const subscription = await currentSubscription();
+      const result = subscription ? await refreshExistingSubscription("muted", { force: true }) : { ok: true };
+      if (result.ok) showToast("Chat notifications muted.");
+      return { ...result, enabled: false };
     }
     const result = await subscribe(nextLevel);
     showToast(result.ok ? "Push notifications enabled." : result.reason || "Push notifications could not be enabled.");
     return { ...result, enabled: result.ok };
   }
 
+  function getStaffFeedback(deviceId) {
+    return apiRequest("POST", { action: "staff-feedback-status", subscriptionId: deviceId });
+  }
+
+  function setStaffFeedback(deviceId, enabled) {
+    return apiRequest("POST", { action: "staff-feedback-opt-in", subscriptionId: deviceId, enabled });
+  }
+
   return {
     disableThisDevice,
+    getStaffFeedback,
     refreshExistingSubscription,
     sendDeviceTest,
+    setStaffFeedback,
     sendTest,
     status,
     subscribe,

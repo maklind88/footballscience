@@ -3681,7 +3681,7 @@ ok: false,
 reason: error?.message || "Push notifications could not be updated.",
 }));
 let notificationMessage = nextLevel === "muted" ? "Chat notifications muted." : nextLevel === "mentions" ? "Only mentions will notify you." : "Chat notifications enabled.";
-if (nextLevel !== "muted" && !pushResult?.ok) {
+if (!pushResult?.ok) {
 notificationMessage = pushResult?.reason || "Push notifications could not be updated.";
 void refreshDashboardChatPushDiagnostics({ render: false, force: true });
 renderDashboardChatWidget();

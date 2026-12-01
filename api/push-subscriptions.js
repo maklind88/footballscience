@@ -11,6 +11,10 @@ const {
   sendChatPushTest,
   upsertChatPushSubscription,
 } = require("./_lib/chat-push-notifications.js");
+const {
+  getStaffPlayerFeedbackOptIn,
+  setStaffPlayerFeedbackOptIn,
+} = require("./_lib/staff-player-feedback-notifications.js");
 
 function actionFromBody(body = {}) {
   return String(body.action || body.intent || "").trim().toLowerCase();
@@ -63,6 +67,11 @@ module.exports = async (req, res) => {
 
     const body = await parseJsonBody(req);
     const action = actionFromBody(body);
+    if (action === "staff-feedback-status" || action === "staff-feedback-opt-in") {
+      const result = action === "staff-feedback-status" ? await getStaffPlayerFeedbackOptIn(actor, body)
+        : await setStaffPlayerFeedbackOptIn(actor, body);
+      return sendJson(res, result.ok ? 200 : result.status, result);
+    }
     const result = action === "test" || action === "test-device"
       ? await sendChatPushTest(actor, body, { deviceOnly: action === "test-device" })
       : action === "unsubscribe" || action === "revoke"

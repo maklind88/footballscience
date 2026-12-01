@@ -448,6 +448,12 @@ const apiRouteSecurity = Object.freeze({
     rateLimits: Object.freeze({ read: 30, write: 20, delete: 12 }),
     enforcePermission: true,
   }),
+  "/api/staff-notification-dispatch": Object.freeze({
+    moduleId: "chat",
+    actions: Object.freeze({ GET: "read" }),
+    rateLimits: Object.freeze({ read: 10 }),
+    enforcePermission: true,
+  }),
   "/api/gameplan-player-brief": Object.freeze({
     moduleId: "gameplan",
     public: true,

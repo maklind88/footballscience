@@ -113,6 +113,10 @@
     {
       "path": "/api/app-state-backup",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/staff-notification-dispatch",
+      "schedule": "* * * * *"
     }
   ]
 }

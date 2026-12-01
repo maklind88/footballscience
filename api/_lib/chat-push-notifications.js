@@ -308,6 +308,20 @@ function webPushSubscription(row = {}) {
   };
 }
 
+async function sendStaffPlayerFeedbackPush(subscription, payload, { topic, ttl }) {
+  const url = new URL(subscription.endpoint);
+  const host = url.hostname;
+  const trusted = host === "fcm.googleapis.com" || host === "updates.push.services.mozilla.com"
+    || host.endsWith(".push.apple.com") || host.endsWith(".notify.windows.com");
+  if (!trusted || url.protocol !== "https:" || url.username || url.password || url.port) {
+    throw Object.assign(new Error("Unsupported browser push provider."), { statusCode: 400 });
+  }
+  if (!configureWebPush()) throw new Error("Staff Web Push is not configured.");
+  return webPush.sendNotification(subscription, JSON.stringify(payload), {
+    TTL: ttl, topic, urgency: "normal", timeout: PUSH_SEND_TIMEOUT_MS,
+  });
+}
+
 async function recordDeliveryAttempt(row = {}) {
   return insertRows("chat_push_delivery_attempts", row).catch(() => []);
 }
@@ -472,6 +486,7 @@ module.exports = {
   readChatPushSubscriptionStatus,
   revokeChatPushSubscription,
   sendChatPushTest,
+  sendStaffPlayerFeedbackPush,
   upsertChatPushSubscription,
   _private: {
     hashEndpoint,

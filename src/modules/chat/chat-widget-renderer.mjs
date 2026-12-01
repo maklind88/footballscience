@@ -5,6 +5,12 @@ import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-render
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
+const chatNavIconMarkup = `
+  <svg viewBox="0 0 24 24" focusable="false">
+    <path d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"></path>
+    <path d="M7.2 10h9.6M7.2 13.2h5.8"></path>
+  </svg>
+`;
 
 function defaultEscapeHtml(value) {
   return String(value ?? "");
@@ -1293,6 +1299,21 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       </div>`;
   }
 
+  function renderConversationEmptyState(thread, threadLabel, isSearching) {
+    const isDirect = isDirectConversation(thread);
+    const heading = isSearching ? "No matching messages" : isDirect ? "Start a conversation" : "No messages yet";
+    const description = isSearching
+      ? "Try a different search term."
+      : isDirect ? `Send your first message to ${threadLabel}.` : "Write the first message below.";
+    return `
+      <div class="dashboard-chat-empty-state dashboard-chat-conversation-empty${isSearching ? " is-search" : ""}">
+        <span class="dashboard-chat-conversation-empty-icon" aria-hidden="true">${isSearching ? chatSearchIconMarkup : chatNavIconMarkup}</span>
+        <strong>${heading}</strong>
+        <p>${escapeHtml(description)}</p>
+        ${isSearching ? '<button type="button" data-dashboard-chat-search-clear>Clear search</button>' : ""}
+      </div>`;
+  }
+
   function render(options = {}) {
     const {
       currentUser,
@@ -1497,12 +1518,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const widgetDialogAttributes = isOpen
       ? ` role="dialog" aria-modal="false" aria-keyshortcuts="Escape" aria-label="${escapeHtml(widgetDialogLabel)}"`
       : "";
-    const chatNavIconMarkup = `
-      <svg viewBox="0 0 24 24" focusable="false">
-        <path d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"></path>
-        <path d="M7.2 10h9.6M7.2 13.2h5.8"></path>
-      </svg>
-    `;
     const mobileInboxSubLabel = unreadCount ? `${unreadCount} unread` : "Inbox";
     const headerCanManageParticipants = Boolean(activeThread?.permissions?.canManageParticipants && !activeThread?.isTeamThread);
     const headerCanManageGroup = Boolean(activeThread && activeThread.type === "group" && headerCanManageParticipants);
@@ -1727,7 +1742,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               ? '<div class="dashboard-chat-history-loading" data-dashboard-chat-history-loading role="status">Loading messages…</div>'
               : conversationMessages.length
                 ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId })
-                : `<div class="dashboard-chat-empty-state"><strong>${normalizedMessageSearch ? "No matching messages" : "No messages yet"}</strong></div>`}
+                : renderConversationEmptyState(activeThread, activeThreadLabel, Boolean(normalizedMessageSearch))}
           </div>
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}

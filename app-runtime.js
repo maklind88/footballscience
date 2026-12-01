@@ -4679,6 +4679,13 @@ if (searchToggle) {
   ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-message-search]")?.focus({ preventScroll: true });
   return;
 }
+if (event.target.closest("[data-dashboard-chat-search-clear]")) {
+  if (!getCurrentDashboardChatMessageSearchScope()) return;
+  setDashboardChatMessageSearchQuery("");
+  renderDashboardChatWidget();
+  ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-message-search]")?.focus({ preventScroll: true });
+  return;
+}
 const searchStepButton = event.target.closest("[data-dashboard-chat-search-step]");
 if (!searchStepButton) {
 return;

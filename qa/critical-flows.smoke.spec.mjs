@@ -421,6 +421,20 @@ function expectQaChatMessageGeometryStable(baseline, current, label) {
   });
 }
 
+async function expectQaChatConversationEmptyLayout(emptyState) {
+  await expect(emptyState).toHaveCSS("box-shadow", "none");
+  const offsets = await emptyState.evaluate((element) => {
+    const state = element.getBoundingClientRect();
+    const history = element.closest("[data-dashboard-chat-list]").getBoundingClientRect();
+    return {
+      horizontal: Math.abs((state.left + state.right - history.left - history.right) / 2),
+      vertical: Math.abs((state.top + state.bottom - history.top - history.bottom) / 2),
+    };
+  });
+  expect(offsets.horizontal).toBeLessThanOrEqual(2);
+  expect(offsets.vertical).toBeLessThanOrEqual(2);
+}
+
 async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } = {}) {
   const geometry = await form.evaluate((composer) => {
     const measure = (element) => {
@@ -1177,9 +1191,22 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(messageSearch).toHaveValue("Recovery plan");
   await expect(searchPosition).toHaveText("1 / 1");
   await messageSearch.fill("no matching text");
-  await expect(panel.locator("[data-dashboard-chat-list]").getByText("No matching messages", { exact: true })).toBeVisible();
+  const history = panel.locator("[data-dashboard-chat-list]");
+  const emptySearch = history.locator(".dashboard-chat-conversation-empty");
+  await expect(emptySearch.getByText("No matching messages", { exact: true })).toBeVisible();
+  await expect(emptySearch.getByText("Try a different search term.", { exact: true })).toBeVisible();
+  await expectQaChatConversationEmptyLayout(emptySearch);
   await expect(searchPosition).toHaveText("0 / 0");
   await expect(activeMatch).toHaveCount(0);
+  await emptySearch.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(searchToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(messageSearch).toHaveValue("");
+  await expect(messageSearch).toBeFocused();
+  await expect(emptySearch).toHaveCount(0);
+  await expect(history.locator('[data-dashboard-chat-message-id="qa-control-first"]')).toBeVisible();
+  await expect(history.locator('[data-dashboard-chat-message-id="qa-control-second"]')).toBeVisible();
+  await messageSearch.fill("Recovery");
+  await expect(searchPosition).toHaveText("1 / 2");
   await messageSearch.press("Escape");
   await expect(searchPanel).toHaveCount(0);
   await expect(searchToggle).toBeFocused();
@@ -2503,6 +2530,11 @@ test("Chat direct creator finds and opens a private chat by clicking a teammate"
   await expect(dialog).toHaveCount(0);
   const composer = page.locator("[data-dashboard-chat-input]");
   await expect(composer).toHaveAttribute("aria-label", "Message Zoë Zimmer");
+  await expect(composer).toBeFocused();
+  const emptyConversation = page.locator("[data-dashboard-chat-list] .dashboard-chat-conversation-empty");
+  await expect(emptyConversation.getByText("Start a conversation", { exact: true })).toBeVisible();
+  await expect(emptyConversation.getByText("Send your first message to Zoë Zimmer.", { exact: true })).toBeVisible();
+  await expectQaChatConversationEmptyLayout(emptyConversation);
   await expect(composer).toBeFocused();
   await expect(page.locator("[data-dashboard-chat-thread-list] [data-dashboard-chat-thread]").filter({ hasText: "Zoë Zimmer" })).toHaveCount(0);
   const creations = chatActions.filter(({ action }) => action === "createThread");

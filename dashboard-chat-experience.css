@@ -10,6 +10,7 @@
 @import url("./src/modules/chat/chat-group-create.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-direct-create.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-header-search.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-conversation-empty.css") layer(chat-desktop);
 
 /* Compact chat layout and base interaction styles. */
 .dashboard-chat-message-content,

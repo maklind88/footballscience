@@ -1,0 +1,86 @@
+.dashboard-chat-widget.is-open .dashboard-chat-list > .dashboard-chat-conversation-empty {
+  --chat-empty-ink: var(--desktop-chat-ink, #18242a);
+  --chat-empty-muted: var(--desktop-chat-muted, #53636b);
+  --chat-empty-accent: var(--desktop-chat-accent, #176b58);
+  --chat-empty-tint: var(--desktop-chat-accent-soft, #e7f3ee);
+  --chat-empty-control: var(--desktop-chat-control, #f0f2f3);
+  width: min(23rem, 100%) !important;
+  min-height: 0 !important;
+  margin: auto !important;
+  padding: .9rem 1rem !important;
+  gap: .35rem !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget.is-open .dashboard-chat-list > .dashboard-chat-conversation-empty {
+  --chat-empty-ink: var(--desktop-chat-ink, #edf1f2);
+  --chat-empty-muted: var(--desktop-chat-muted, #a2b1b7);
+  --chat-empty-accent: var(--desktop-chat-accent, #8bd3bd);
+  --chat-empty-tint: var(--desktop-chat-accent-soft, #25423a);
+  --chat-empty-control: var(--desktop-chat-control, #293337);
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-list > .dashboard-chat-conversation-empty::before {
+  content: none !important;
+  display: none !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-conversation-empty > .dashboard-chat-conversation-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  margin-bottom: .35rem;
+  border-radius: 13px;
+  background: var(--chat-empty-tint);
+  color: var(--chat-empty-accent) !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-conversation-empty.is-search > .dashboard-chat-conversation-empty-icon {
+  background: var(--chat-empty-control);
+  color: var(--chat-empty-muted) !important;
+}
+
+.dashboard-chat-conversation-empty-icon > svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-list > .dashboard-chat-conversation-empty > strong {
+  color: var(--chat-empty-ink) !important;
+  font-size: 1rem !important;
+  font-weight: 650 !important;
+}
+
+.dashboard-chat-conversation-empty > p {
+  margin: 0;
+  color: var(--chat-empty-muted);
+  font-size: .82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-conversation-empty > button {
+  pointer-events: auto !important;
+  min-height: 2rem !important;
+  margin-top: .35rem !important;
+  padding: .35rem .75rem !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: var(--chat-empty-control) !important;
+  color: var(--chat-empty-ink) !important;
+  box-shadow: none !important;
+  font-size: .78rem !important;
+  font-weight: 600 !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-conversation-empty > button:hover {
+  background: var(--chat-empty-tint) !important;
+}

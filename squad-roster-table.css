@@ -264,14 +264,14 @@ body.is-dark-mode .platform-player-profiles-view .squad-player-row:hover {
 }
 
 body.is-dark-mode .platform-player-profiles-view .squad-profile-modal {
-  border-color: var(--dark-line) !important;
-  background: rgba(15, 23, 42, 0.97) !important;
+  border-color: var(--fs-border) !important;
+  background: var(--fs-panel-bg-strong) !important;
 }
 
 body.is-dark-mode .platform-player-profiles-view .squad-profile-modal-close {
-  color: var(--dark-text);
-  border-color: var(--dark-line);
-  background: rgba(30, 41, 59, 0.96);
+  color: var(--fs-text-strong);
+  border-color: var(--fs-border-strong);
+  background: var(--fs-button-bg);
 }
 
 body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fields {
@@ -351,16 +351,15 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
     gap: 0.58rem 0.75rem;
     min-width: 0;
     padding: 0.72rem;
-    border: 1px solid rgba(29, 29, 31, 0.1);
+    border: 1px solid var(--fs-border);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.82);
-    box-shadow: 0 9px 22px rgba(29, 29, 31, 0.06);
+    background: var(--fs-panel-bg-strong);
+    box-shadow: none;
   }
 
   .platform-player-profiles-view .squad-player-row.is-selected {
-    border-color: rgba(47, 143, 107, 0.42);
-    background: rgba(241, 249, 245, 0.94);
-    box-shadow: inset 3px 0 0 #2f8f6b, 0 9px 22px rgba(29, 29, 31, 0.06);
+    border-color: var(--fs-control-action);
+    box-shadow: none;
   }
 
   .platform-player-profiles-view .squad-player-row > td {
@@ -421,7 +420,7 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
     content: attr(data-label);
     display: block;
     margin-bottom: 0.38rem;
-    color: #6e6e73;
+    color: var(--fs-text-muted);
     font-size: 0.62rem;
     font-weight: 950;
     text-transform: uppercase;
@@ -450,13 +449,12 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
   }
 
   body.is-dark-mode .platform-player-profiles-view .squad-player-row {
-    border-color: var(--dark-line);
-    background: var(--dark-surface-soft);
+    border-color: var(--fs-border);
+    background: var(--fs-panel-bg-strong);
   }
 
   body.is-dark-mode .platform-player-profiles-view .squad-player-row.is-selected {
-    border-color: rgba(129, 210, 159, 0.46);
-    background: rgba(47, 143, 107, 0.14);
+    border-color: var(--fs-control-action);
   }
 
   body.is-dark-mode .platform-player-profiles-view .squad-table-idp,
@@ -529,11 +527,9 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
     min-width: 0;
   }
 
-  .platform-player-profiles-view .squad-player-cell strong,
-  .platform-player-profiles-view .squad-player-cell small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .platform-player-profiles-view .squad-player-cell :is(strong, small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -541,5 +537,162 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
   .platform-player-profiles-view .squad-player-row,
   .platform-player-profiles-view .squad-profile-modal-close {
     transition: none;
+  }
+}
+
+.platform-content:has(> .platform-player-profiles-view.is-active),
+body .platform-player-profiles-view.is-active {
+  background: var(--fs-page-bg) !important;
+}
+
+.platform-player-profiles-view .squad-board-shell {
+  --squad-control-edge: color-mix(in srgb, var(--fs-text) 50%, var(--fs-input-bg));
+  color: var(--fs-text);
+}
+
+.platform-player-profiles-view :is(#playerProfilesWorkspace, .squad-workspace-layout, .squad-list-panel) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view :is(.squad-command-bar, .squad-table-wrap, .squad-profile-modal, .squad-profile-identity, .squad-profile-section) {
+  background: var(--fs-panel-bg-strong) !important;
+  border-color: var(--fs-border) !important;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view :is(.squad-command-tools, .squad-profile-tabs, .squad-table th) {
+  background: var(--fs-control-muted) !important;
+  border-color: var(--fs-border) !important;
+  color: var(--fs-text-muted) !important;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view :is(.squad-command-title h1, .squad-roster-section-head h2, .squad-player-cell strong) {
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-player-profiles-view :is(.squad-command-title p, .squad-player-cell small:not(.squad-player-temporary-meta), .squad-idp-cell small, .squad-availability-cell small) {
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-player-profiles-view .squad-profile-identity header :is(p, span:not([class])),
+.platform-player-profiles-view .squad-profile-form .squad-secondary-role-field > legend {
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-player-profiles-view .squad-board-shell .squad-profile-modal .squad-profile-tabs {
+  background: var(--fs-control-muted) !important;
+}
+
+.platform-player-profiles-view .squad-profile-tabs button {
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-player-profiles-view .squad-profile-tabs button:hover:not(.is-active) {
+  background: var(--fs-button-bg-hover) !important;
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-player-profiles-view .squad-profile-tabs button.is-active {
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+.platform-player-profiles-view .squad-list-tools :is(input, select) {
+  background: var(--fs-input-bg) !important;
+  border-color: var(--squad-control-edge) !important;
+  color: var(--fs-text) !important;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view .squad-list-tools input::placeholder {
+  color: var(--fs-text-muted);
+  opacity: 1;
+}
+
+.platform-player-profiles-view .squad-command-actions .squad-add-player-trigger {
+  background: var(--fs-control-action) !important;
+  border-color: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view .squad-command-actions .squad-add-player-trigger:hover:not(:disabled) {
+  background: var(--fs-control-action-hover) !important;
+}
+
+.platform-player-profiles-view .squad-board-shell :is(button, input, select, textarea, summary, .squad-player-row):focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+
+.platform-player-profiles-view .squad-board-shell .squad-player-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.platform-player-profiles-view .squad-player-row:hover:not(.is-selected) {
+  background: var(--fs-button-bg-hover) !important;
+}
+
+.platform-player-profiles-view .squad-player-row.is-selected {
+  background: var(--fs-control-selection) !important;
+}
+
+.platform-player-profiles-view .squad-table-status .squad-status-stack {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.platform-player-profiles-view .squad-table-status .squad-return-date {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  padding-block: .2rem;
+  font-size: .68rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Restore the lost status hues without using them for control focus or selection. */
+body.is-dark-mode .platform-player-profiles-view :is(.squad-status-pill.is-available, .squad-option-pill.is-idp-active) {
+  color: var(--fs-success) !important;
+  background: var(--fs-success-soft) !important;
+}
+
+body.is-dark-mode .platform-player-profiles-view :is(.squad-status-pill.is-managed, .squad-status-pill.is-rehab) {
+  color: var(--fs-warning) !important;
+  background: var(--fs-warning-soft) !important;
+}
+
+body.is-dark-mode .platform-player-profiles-view :is(.squad-player-row, button, input, select, textarea, summary),
+body.is-dark-mode .platform-player-profiles-view {
+  box-shadow: none !important;
+}
+
+body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 820px) {
+  .platform-player-profiles-view .squad-table-wrap {
+    background: transparent !important;
+  }
+
+  .platform-player-profiles-view .squad-list-tools :is(input, select),
+  .platform-player-profiles-view .squad-command-actions .squad-add-player-trigger {
+    min-height: 2.75rem;
+  }
+
+  .platform-player-profiles-view .squad-command-actions .squad-add-player-trigger {
+    min-width: 2.75rem;
+  }
+
+  body.is-dark-mode .platform-player-profiles-view .squad-table tbody :is(.squad-table-season, .squad-table-recent) {
+    background: var(--fs-control-muted) !important;
   }
 }

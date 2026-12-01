@@ -99,6 +99,7 @@ ${context.canEdit ? "" : "disabled"}
 type="search"
 value="${escapeHtml(context.searchQuery)}"
 placeholder="Search player, role, number..."
+aria-label="Search squad"
 data-player-profile-search
 />
 <select data-player-profile-role-group-filter aria-label="Filter by role group">

@@ -265,6 +265,7 @@ ${entry.details
 <button
 type="button"
 class="${tab.key === getActiveTab() ? "is-active" : ""}"
+${tab.key === getActiveTab() ? 'aria-current="true"' : ""}
 data-player-profile-tab="${escapeHtml(tab.key)}"
 >
 ${escapeHtml(tab.label)}

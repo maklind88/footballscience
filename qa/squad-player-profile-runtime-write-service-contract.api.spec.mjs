@@ -69,12 +69,14 @@ function createHarness(options = {}) {
     playerProfileRosterTypeOptions: [{ key: "squad", label: "Squad" }],
     playerProfileSquadStatusOptions: [{ key: "active", label: "Active" }],
     recordPlayerProfileChange: (type, player, diff) => changes.push({ type, player, diff }),
-    setPlayerProfilesState: (nextState) => {
-      playerProfilesState = nextState;
-    },
     syncMedicalPlayersFromPlayerProfiles: (players) => medicalSyncs.push(players),
     validatePlayerProfileFormValues: validate,
-    writePlayerProfilesState: () => writes.push("players"),
+    writePlayerProfilesState: (nextState) => {
+      if (options.denyWrite) return false;
+      writes.push("players");
+      playerProfilesState = nextState;
+      return true;
+    },
   });
   return {
     archives,
@@ -169,6 +171,25 @@ test("Squad player profile write service updates status fields", () => {
     status: "managed",
     squadStatus: "active",
   });
+});
+
+test("Denied Squad writes leave the roster and Medical projection intact and can be retried", () => {
+  const options = { denyWrite: true };
+  const harness = createHarness(options);
+  const original = structuredClone(harness.getState());
+  const edit = { playerId: "p1", status: "managed" };
+
+  expect(harness.service.updatePlayerProfile(edit)).toMatchObject({ ok: false, saveFailed: true });
+  expect(harness.service.addPlayerProfile({ name: "Unsaved player" })).toMatchObject({ ok: false, saveFailed: true });
+  expect(harness.service.removePlayerProfile("p1")).toBe(false);
+  expect(harness.getState()).toEqual(original);
+  expect(harness.medicalSyncs).toEqual([]);
+  expect(harness.archives).toEqual([]);
+
+  options.denyWrite = false;
+  expect(harness.service.updatePlayerProfile(edit)).toMatchObject({ ok: true });
+  expect(harness.getState().players[0].status).toBe("managed");
+  expect(harness.medicalSyncs).toHaveLength(1);
 });
 
 test("Squad player profile write service preserves remove admin guard and Medical archive hook", () => {

@@ -8172,6 +8172,51 @@ test("Medical recommends only Available date-bound Squad training guests and inc
   await expect(presentation.locator(".presentation-medical-player", { hasText: blockedGuest.name })).toHaveCount(0);
 });
 
+test("Squad keeps a denied profile edit in the form and retries without replacing prior storage", async ({ page }) => {
+  await page.addInitScript((key) => {
+    const nativeSetItem = Storage.prototype.setItem;
+    const nativeGetItem = Storage.prototype.getItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key && window.__qaDenySquadWrite) {
+        throw new DOMException("Synthetic full storage", "QuotaExceededError");
+      }
+      return nativeSetItem.call(this, name, value);
+    };
+    window.__qaReadSquadStorage = () => ({
+      bytes: nativeGetItem.call(localStorage, key),
+      pendingEntry: JSON.parse(nativeGetItem.call(localStorage, "football-data-safety-v1") || "{}").entries?.[key],
+    });
+  }, playerProfilesKey);
+  await bootApp(page);
+  await openWorkspace(page, "player-profiles");
+  await page.locator("[data-player-profile-select]").first().click();
+  const modal = page.locator(".squad-profile-modal:has(#playerProfileEditForm)");
+  await modal.locator('[data-player-profile-tab="notes"]').click();
+  const playerId = await modal.locator('input[name="playerId"]').inputValue();
+  const notes = modal.locator('textarea[name="coachNotes"]');
+  const originalStorage = await page.evaluate(() => window.__qaReadSquadStorage());
+  const draft = "Synthetic Squad note retained after a denied browser save";
+  await page.evaluate(() => { window.__qaDenySquadWrite = true; });
+  await notes.fill(draft);
+  await notes.dispatchEvent("change");
+
+  const feedback = modal.locator("[data-player-profile-save-feedback]");
+  await expect(feedback).toContainText("Could not confirm the local save");
+  await expect(feedback).toBeVisible();
+  await modal.locator("[data-player-profile-modal-close]").click();
+  await expect(notes).toHaveValue(draft);
+  expect(await page.evaluate(() => window.__qaReadSquadStorage())).toEqual(originalStorage);
+
+  await page.evaluate(() => { window.__qaDenySquadWrite = false; });
+  await modal.getByRole("button", { name: "Retry save" }).click();
+  await expect(feedback).toBeHidden();
+  await page.reload();
+  await waitForPlatformShell(page);
+  const persistedNote = await page.evaluate((id) =>
+    JSON.parse(window.__qaReadSquadStorage().bytes).players.find((player) => player.id === id)?.coachNotes, playerId);
+  expect(persistedNote).toBe(draft);
+});
+
 test("Squad profile modal autosaves edits and keeps its size across tabs", async ({ page }) => {
   const coachNote = `QA autosave note ${Date.now()}`;
   await bootApp(page);

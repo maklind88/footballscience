@@ -2,6 +2,7 @@ import { createPlayerProfileRuntimeImportService } from "./player-profile-runtim
 import { createPlayerProfileRuntimeMedicalSyncService } from "./player-profile-runtime-medical-sync-service.mjs";
 import { createPlayerProfileRuntimeStateService } from "./player-profile-runtime-state-service.mjs";
 import { createPlayerProfileRuntimeWriteService } from "./player-profile-runtime-write-service.mjs";
+import { playerProfileSaveFailureMessage } from "./player-profile-feedback.mjs";
 import { createSquadMedicalStatusService } from "./squad-medical-status-service.mjs";
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
@@ -14,6 +15,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   let ageHydrationLastFingerprint = "";
   let autosaveTimer = 0;
   let autosaveLastSignature = "";
+  let failedEdit = null;
   let importUndoHistory = [];
   let lastImportSnapshot = null;
   let newPlayerDraft = {};
@@ -37,23 +39,47 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     }
   }
 
+  function getEditScope() {
+    const user = deps.getCurrentPlatformUser?.();
+    const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
+    return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
+  }
+
+  function updateEditSaveFeedback(form, failedPlayerId = "") {
+    const feedback = form.querySelector?.("[data-player-profile-save-feedback]");
+    failedEdit = failedPlayerId ? { form, scope: getEditScope(), playerId: failedPlayerId } : null;
+    if (!feedback) return;
+    feedback.hidden = !failedPlayerId;
+    feedback.querySelector("p").textContent = failedPlayerId ? playerProfileSaveFailureMessage : "";
+  }
+
   function savePlayerProfileEditForm(form) {
     if (!form || !canEditPlayerProfiles()) return null;
+    if (failedEdit?.form === form && failedEdit.scope !== getEditScope()) return null;
     const values = call("getPlayerProfileFormValues", form);
     if (!values.playerId) return null;
     const signature = JSON.stringify(values);
-    if (signature && signature === autosaveLastSignature) return { ok: true, skipped: true };
+    if (signature && signature === autosaveLastSignature) {
+      updateEditSaveFeedback(form);
+      return { ok: true, skipped: true };
+    }
     const result = updatePlayerProfile(values);
-    if (result?.ok) autosaveLastSignature = getPlayerProfileFormSignature(form);
+    if (result?.ok) {
+      autosaveLastSignature = getPlayerProfileFormSignature(form);
+      updateEditSaveFeedback(form);
+    } else if (result?.saveFailed) {
+      updateEditSaveFeedback(form, values.playerId);
+    }
     return result;
   }
 
   function queuePlayerProfileAutosave(form, delayMs = 420) {
     if (!form || !canEditPlayerProfiles()) return;
+    const editScope = getEditScope();
     win.clearTimeout(autosaveTimer);
     autosaveTimer = win.setTimeout(() => {
       autosaveTimer = 0;
-      savePlayerProfileEditForm(form);
+      if (form.isConnected !== false && editScope === getEditScope()) savePlayerProfileEditForm(form);
     }, delayMs);
   }
 
@@ -259,7 +285,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     setPlayerProfileLastImportSnapshot: (nextSnapshot) => {
       lastImportSnapshot = nextSnapshot;
     },
-    setPlayerProfilesState: setProfilesState,
     syncMedicalPlayersFromPlayerProfiles,
     writeMedicalState: deps.writeMedicalState,
     writePlayerProfilesState,
@@ -268,6 +293,15 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   function renderPlayerProfilesWorkspace(message = "", renderOptions = {}) {
     if (!ui.playerProfilesWorkspace) {
       return;
+    }
+    if (failedEdit) {
+      // Keep the form available for a retry when a background refresh arrives.
+      if (failedEdit.playerId === getProfilesState()?.selectedPlayerId &&
+          failedEdit.form === ui.playerProfilesWorkspace.querySelector("#playerProfileEditForm") &&
+          failedEdit.scope === getEditScope() && deps.getPlayerProfileModalOpen() &&
+          renderOptions.canEdit !== false && canEditPlayerProfiles()) return;
+      failedEdit = null;
+      autosaveLastSignature = "";
     }
     const { generation: hydrationGeneration } = squadRosterRuntimeController.beginWorkspaceRender();
     ensurePlayerProfilesState();
@@ -353,7 +387,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     playerProfileRosterTypeOptions: deps.playerProfileRosterTypeOptions,
     playerProfileSquadStatusOptions: deps.playerProfileSquadStatusOptions,
     recordPlayerProfileChange,
-    setPlayerProfilesState: setProfilesState,
     syncMedicalPlayersFromPlayerProfiles,
     validatePlayerProfileFormValues: deps.validatePlayerProfileFormValues,
     writePlayerProfilesState,

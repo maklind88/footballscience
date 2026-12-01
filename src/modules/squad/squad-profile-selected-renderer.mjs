@@ -116,6 +116,10 @@ export function createSquadProfileSelectedRenderer({
       <article class="squad-profile-section squad-editor-section">
         <form id="playerProfileEditForm" class="squad-profile-form">
           <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
+          <div data-player-profile-save-feedback hidden>
+            <p role="status"></p>
+            <button type="button" data-player-profile-retry-save>Retry save</button>
+          </div>
           <header class="squad-section-head">
             <div>
               <p>${escapeHtml(activeTabTitle)}</p>

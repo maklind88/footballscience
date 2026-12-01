@@ -33,7 +33,7 @@ test("Squad player profile feedback helpers build import feedback and preview me
     { undoState: { canUndo: true, summary: "Undo is available." } }
   );
   expect(feedback.status).toBe("warning");
-  expect(feedback.lines).toContain("2 player profiles imported: 1 added, 1 updated.");
+  expect(feedback.lines).toContain("2 player profiles imported on this device: 1 added, 1 updated.");
   expect(feedback.lines).toContain("Undo is available.");
   expect(feedback.items).toContain("Row 3: Duplicate ignored");
 

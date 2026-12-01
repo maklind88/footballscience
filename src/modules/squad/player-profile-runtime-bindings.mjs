@@ -130,8 +130,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   });
 
   const closePlayerDialog = () => {
-    callOptional(actions.closePlayerProfileModal);
-    restoreDialogTriggerFocus();
+    if (callOptional(actions.closePlayerProfileModal) !== false) restoreDialogTriggerFocus();
   };
 
   const closeNewPlayerDialog = () => {
@@ -140,6 +139,12 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onClick = async (event) => {
+    const retrySave = event.target.closest("[data-player-profile-retry-save]");
+    if (retrySave) {
+      const result = actions.savePlayerProfileEditForm?.(retrySave.closest("#playerProfileEditForm"));
+      if (result?.ok) renderWorkspace();
+      return;
+    }
     if (event.target.matches("[data-player-profile-modal-overlay]") || event.target.closest("[data-player-profile-modal-close]")) {
       closePlayerDialog();
       return;
@@ -159,7 +164,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
     }
     const tabButton = event.target.closest("[data-player-profile-tab]");
     if (tabButton) {
-      callOptional(actions.flushPlayerProfileAutosave);
+      if (callOptional(actions.flushPlayerProfileAutosave)?.saveFailed) return;
       setStateValue(state, "PlayerProfileActiveTab", helpers.normalizePlayerProfileTab?.(tabButton.dataset.playerProfileTab));
       renderWorkspace();
       setStateValue(state, "PlayerProfileAutosaveLastSignature", helpers.getPlayerProfileFormSignature?.(workspaceElement.querySelector("#playerProfileEditForm")));
@@ -194,7 +199,6 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         return;
       }
       const pendingImport = getStateValue(state, "PendingPlayerProfileImportPlan", null);
-      setStateValue(state, "PendingPlayerProfileImportPlan", null);
       if (!pendingImport || !pendingImport.canApply) {
         renderWorkspace({
           status: "warning",
@@ -203,6 +207,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         return;
       }
       const result = actions.importSquadDataFoundationPayload?.({}, { apply: true, plan: pendingImport });
+      if (!result?.canApply) setStateValue(state, "PendingPlayerProfileImportPlan", null);
       renderWorkspace(actions.buildPlayerProfileImportFeedback?.(result));
       return;
     }
@@ -274,9 +279,11 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       : false;
     if (player && confirmed) {
       const removed = actions.removePlayerProfile?.(player.id);
-      setStateValue(state, "PlayerProfileModalOpen", false);
-      setStateValue(state, "PlayerProfileNewPlayerModalOpen", false);
-      renderWorkspace(removed ? "Player removed." : { status: "warning", lines: ["Only team admins can remove players from Squad Room."] });
+      if (removed) {
+        setStateValue(state, "PlayerProfileModalOpen", false);
+        setStateValue(state, "PlayerProfileNewPlayerModalOpen", false);
+      }
+      renderWorkspace(removed ? "Player removed on this device." : { status: "error", lines: ["Player removal could not be confirmed."] });
     }
   };
 
@@ -324,7 +331,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       const playerId = playerPhotoInput.dataset.playerProfilePhotoUpload || "";
       const file = playerPhotoInput.files?.[0] ?? null;
       playerPhotoInput.value = "";
-      actions.flushPlayerProfileAutosave?.();
+      if (actions.flushPlayerProfileAutosave?.()?.saveFailed) return;
       if (typeof actions.uploadPlayerProfilePhoto === "function") {
         void actions.uploadPlayerProfilePhoto(playerId, file);
       } else {
@@ -342,7 +349,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         const result = actions.savePlayerProfileEditForm?.(editForm);
         if (result?.ok) {
           renderWorkspace();
-        } else if (result) {
+        } else if (result && !result.saveFailed) {
           renderWorkspace(actions.buildPlayerProfileOperationFeedback?.(result, "Player profile could not be saved."));
         }
         return;
@@ -426,7 +433,9 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         actions.buildPlayerProfileOperationFeedback?.(
           result,
           player
-            ? `${helpers.isTemporaryPlayerProfile?.(player) ? "Temporary player added. Planner placement is ready without Medical clearance." : "Player added. Medical roster slot and planner placement are ready for clearance."}`
+            ? helpers.isTemporaryPlayerProfile?.(player)
+              ? "Temporary player added on this device. Planner placement is ready without Medical clearance."
+              : "Player added on this device."
             : "Could not add player profile."
         )
       );
@@ -444,7 +453,9 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       return;
     }
     const result = actions.savePlayerProfileEditForm?.(editForm);
-    if (result && !result.ok) renderWorkspace(actions.buildPlayerProfileOperationFeedback?.(result, "Player profile could not be saved."));
+    if (result && !result.ok && !result.saveFailed) {
+      renderWorkspace(actions.buildPlayerProfileOperationFeedback?.(result, "Player profile could not be saved."));
+    }
   };
 
   workspaceElement.addEventListener("click", onClick);

@@ -147,6 +147,7 @@ function createHarness(options = {}) {
     playerProfilesStorageKey,
     rawDataSafetySetItem: (key, value) => {
       rawWrites.push({ key, value });
+      if (value.length > (options.maxCacheLength ?? Infinity)) throw new DOMException("Full storage", "QuotaExceededError");
       storage.setItem(key, value);
     },
     renderPlayerProfilesRosterListOnly: () => renders.push("roster-list"),
@@ -280,6 +281,19 @@ test("Squad player profile runtime state service respects legacy removedIds duri
 
   expect(state.removedPlayerIds).toEqual(["legacy-1"]);
   expect(state.players.map((player) => player.id)).toContain("active-1");
+});
+
+test("Squad reads a legacy roster and preserves its exact bytes when cache normalization is denied", () => {
+  const key = "football-player-profiles-v1";
+  const legacy = { id: "legacy-1", name: "Legacy Player", rosterType: "squad", coachNotes: "Existing work".repeat(100) };
+  const raw = JSON.stringify({ schemaVersion: 2, players: [legacy] });
+  const fallbackLength = JSON.stringify(createHarness().service.clonePlayerProfilesState({})).length;
+  const harness = createHarness({ storage: { [key]: raw }, maxCacheLength: fallbackLength });
+
+  expect(harness.service.readPlayerProfilesState().players).toContainEqual(expect.objectContaining({ id: "legacy-1" }));
+  expect(harness.storage.value(key)).toBe(raw);
+  expect(harness.rawWrites).toHaveLength(1);
+  expect(harness.rawWrites[0].value.length).toBeGreaterThan(fallbackLength);
 });
 
 test("Squad player profile runtime state service hides removed players restored with a different id", () => {

@@ -80,7 +80,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
   }
 
   function recordPlayerProfileChange(type, player = {}, changes = [], recordOptions = {}) {
-    const state = ensurePlayerProfilesState();
+    const state = recordOptions.state || ensurePlayerProfilesState();
     const safeChanges = Array.isArray(changes) ? changes.filter(Boolean) : [];
     const summary = recordOptions.summary || options.getSquadChangeSummary(type, player, safeChanges);
     const entry = options.normalizePlayerProfileChangeLogEntry({
@@ -94,7 +94,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       createdAt: recordOptions.createdAt || getNow(),
     });
     state.changeLog = options.normalizePlayerProfileChangeLog([entry, ...(state.changeLog || [])]);
-    setPlayerProfilesState(state);
+    if (!recordOptions.state) setPlayerProfilesState(state);
   }
   function getPlayerProfileChangeLog(playerId = "") {
     const state = ensurePlayerProfilesState();
@@ -342,52 +342,52 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     if (!importedProfiles.length) {
       return false;
     }
-    state.players = [...state.players, ...importedProfiles].sort(options.comparePlayerProfiles);
-    if (!state.selectedPlayerId && state.players[0]) {
-      state.selectedPlayerId = state.players[0].id;
-    }
-    setPlayerProfilesState(state);
-    if (syncOptions.persist !== false) {
-      writePlayerProfilesState();
-    }
+    const players = [...state.players, ...importedProfiles].sort(options.comparePlayerProfiles);
+    const nextState = { ...state, players, selectedPlayerId: state.selectedPlayerId || players[0]?.id || "" };
+    if (syncOptions.persist !== false) return writePlayerProfilesState(nextState);
+    setPlayerProfilesState(nextState);
     return true;
   }
   function readPlayerProfilesState() {
+    let state;
+    let needsCacheWrite;
     try {
       const raw = win.localStorage.getItem(options.playerProfilesStorageKey);
       const parsed = raw ? JSON.parse(raw) : {};
-      const state = clonePlayerProfilesState(parsed);
-      if (!raw || parsed?.schemaVersion !== options.playerProfilesSchemaVersion) {
-        options.rawDataSafetySetItem(options.playerProfilesStorageKey, JSON.stringify(state));
-      }
-      return state;
+      state = clonePlayerProfilesState(parsed);
+      needsCacheWrite = !raw || parsed?.schemaVersion !== options.playerProfilesSchemaVersion;
     } catch {
-      const state = clonePlayerProfilesState({});
+      state = clonePlayerProfilesState({});
+      needsCacheWrite = true;
+    }
+    if (needsCacheWrite) {
       try {
         options.rawDataSafetySetItem(options.playerProfilesStorageKey, JSON.stringify(state));
       } catch {
         options.logEvent("Player Profiles data could not be written to local storage.");
       }
-      return state;
     }
+    return state;
   }
-  function writePlayerProfilesState() {
-    const state = getPlayerProfilesState();
-    if (!state) {
-      return;
-    }
+  function writePlayerProfilesState(state = getPlayerProfilesState()) {
+    if (!state) return false;
+    const removedPlayerIdSet = new Set(options.normalizePlayerProfileRemovedIds(state.removedPlayerIds));
+    const removedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys(state);
+    const nextState = {
+      ...state,
+      removedPlayerIds: Array.from(removedPlayerIdSet),
+      players: (Array.isArray(state.players) ? state.players : [])
+        .filter((player) => !removedPlayerIdSet.has(player?.id) && !playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys)),
+      updatedAt: getNow(),
+    };
     try {
-      const removedPlayerIdSet = new Set(options.normalizePlayerProfileRemovedIds(state.removedPlayerIds));
-      const removedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys(state);
-      state.removedPlayerIds = Array.from(removedPlayerIdSet);
-      state.players = (Array.isArray(state.players) ? state.players : [])
-        .filter((player) => !removedPlayerIdSet.has(player?.id) && !playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys));
-      state.updatedAt = getNow();
-      setPlayerProfilesState(state);
-      win.localStorage.setItem(options.playerProfilesStorageKey, JSON.stringify(state));
+      win.localStorage.setItem(options.playerProfilesStorageKey, JSON.stringify(nextState));
     } catch {
       options.logEvent("Player Profiles data could not be written to local storage.");
+      return false;
     }
+    setPlayerProfilesState(nextState);
+    return true;
   }
 
   function getPlayerProfileAgeHydrationCandidates(players = []) {
@@ -579,6 +579,8 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     if (!state.players.some((player) => player.id === playerId)) {
       return;
     }
+    if (options.getPlayerProfileModalOpen() && state.selectedPlayerId !== playerId &&
+        options.flushPlayerProfileAutosave()?.saveFailed) return;
     state.selectedPlayerId = playerId;
     setPlayerProfilesState(state);
     options.setPlayerProfileModalOpen(true);
@@ -594,7 +596,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     if (!options.getPlayerProfileModalOpen()) {
       return;
     }
-    options.flushPlayerProfileAutosave();
+    if (options.flushPlayerProfileAutosave()?.saveFailed) return false;
     options.setPlayerProfileModalOpen(false);
     options.renderPlayerProfilesWorkspace();
   }
@@ -603,6 +605,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     if (!canEditPlayerProfiles()) {
       return;
     }
+    if (options.getPlayerProfileModalOpen() && options.flushPlayerProfileAutosave()?.saveFailed) return;
     options.setPlayerProfileModalOpen(false);
     options.setPlayerProfileNewPlayerModalOpen(true);
     options.renderPlayerProfilesWorkspace("", { canEdit: true });

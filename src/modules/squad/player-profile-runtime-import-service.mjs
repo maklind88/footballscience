@@ -9,7 +9,6 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
   const getPendingPlan = typeof options.getPendingPlayerProfileImportPlan === "function" ? options.getPendingPlayerProfileImportPlan : () => null;
   const setPendingPlan = typeof options.setPendingPlayerProfileImportPlan === "function" ? options.setPendingPlayerProfileImportPlan : () => {};
   const getPlayerProfilesState = typeof options.getPlayerProfilesState === "function" ? options.getPlayerProfilesState : () => null;
-  const setPlayerProfilesState = typeof options.setPlayerProfilesState === "function" ? options.setPlayerProfilesState : () => {};
   const getMedicalState = typeof options.getMedicalState === "function" ? options.getMedicalState : () => null;
   const setMedicalState = typeof options.setMedicalState === "function" ? options.setMedicalState : () => {};
 
@@ -138,17 +137,18 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
         ],
       };
     }
-    setPlayerProfilesState(options.clonePlayerProfilesState(topSnapshot.playerProfilesState));
+    if (!options.writePlayerProfilesState(options.clonePlayerProfilesState(topSnapshot.playerProfilesState))) {
+      return { status: "error", lines: ["The local save could not be confirmed. Retry the undo."] };
+    }
     setMedicalState(options.cloneMedicalState(topSnapshot.medicalState || {}));
     const nextHistory = history.slice(1);
     setUndoHistory(nextHistory);
     setLastSnapshot(nextHistory[0] || null);
     const restoredCount = Number(topSnapshot?.plan?.importedCount) || 0;
-    options.writePlayerProfilesState();
     options.writeMedicalState();
     return {
       status: "success",
-      lines: [`Last player profile import was undone${restoredCount ? ` (${restoredCount} record${restoredCount === 1 ? "" : "s"})` : ""}.`],
+      lines: [`Last player profile import was undone on this device${restoredCount ? ` (${restoredCount} record${restoredCount === 1 ? "" : "s"})` : ""}.`],
     };
   }
 
@@ -204,7 +204,7 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
       };
     }
     const preApplySnapshot = createPlayerProfileImportUndoSnapshot(basePlan);
-    const state = getPlayerProfilesState();
+    const state = { ...getPlayerProfilesState() };
     const importedCount = basePlan.importedCount || 0;
     const importedPlayerIds = new Set(
       (basePlan.profilesForMedicalSync || []).map((player) => String(player?.id || "").trim()).filter(Boolean)
@@ -217,7 +217,6 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
     if (!state.selectedPlayerId && state.players[0]) {
       state.selectedPlayerId = state.players[0].id;
     }
-    setPlayerProfilesState(state);
     if (importedCount) {
       options.recordPlayerProfileChange(
         "squad-import",
@@ -226,8 +225,19 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
           field: `Player ${index + 1}`,
           from: "Import file",
           to: "Squad profile",
-        }))
+        })),
+        { state }
       );
+    }
+    if (!options.writePlayerProfilesState(state)) {
+      return {
+        ok: false,
+        status: "error",
+        canApply: true,
+        errors: [{ row: 0, message: "The local save could not be confirmed. Retry this import." }],
+      };
+    }
+    if (importedCount) {
       const latestLog = options.getRecentPlayerProfileChangeLog(1)[0];
       preApplySnapshot.undoChangeLogId = latestLog?.id || "";
       preApplySnapshot.appliedBy = latestLog?.actor || options.getCurrentSquadActorLabel();
@@ -235,7 +245,6 @@ export function createPlayerProfileRuntimeImportService(options = {}) {
       preApplySnapshot.actor = preApplySnapshot.appliedBy;
       registerPlayerProfileImportUndoSnapshot(preApplySnapshot);
     }
-    options.writePlayerProfilesState();
     options.syncMedicalPlayersFromPlayerProfiles(basePlan.profilesForMedicalSync || []);
     options.writeMedicalState();
     return {

@@ -28,7 +28,6 @@ function createHarness(options = {}) {
   const writes = [];
   const renders = [];
   const medicalSyncs = [];
-  const changeLog = [];
   const buildPlan = options.buildPlan || (() => ({
     ok: true,
     status: "success",
@@ -78,18 +77,19 @@ function createHarness(options = {}) {
     getPlayerProfileImportUndoRelativeTimeLabel: () => "just now",
     getPlayerProfileLastImportSnapshot: () => lastSnapshot,
     getPlayerProfilesState: () => playerProfilesState,
-    getRecentPlayerProfileChangeLog: () => changeLog.slice(0, 1),
+    getRecentPlayerProfileChangeLog: () => playerProfilesState.changeLog.slice(0, 1),
     normalizePlayerProfileRemovedIds: (value = []) => Array.from(new Set((Array.isArray(value) ? value : []).filter(Boolean))),
     playerProfileImportUndoHistoryLimit: 3,
-    recordPlayerProfileChange: (type, player, changes) => {
-      changeLog.unshift({
-        id: `change-${changeLog.length + 1}`,
+    recordPlayerProfileChange: (type, player, changes, { state }) => {
+      const change = {
+        id: `change-${state.changeLog.length + 1}`,
         type,
         playerName: player?.name || "",
         actor: "Mak Lind",
         changes,
         createdAt: "2026-05-31T11:14:00.000Z",
-      });
+      };
+      state.changeLog = [change, ...state.changeLog];
     },
     renderPendingPlayerProfileImport: (plan, preview, canEdit) => `pending:${plan.importedCount}:${preview.lines[0]}:${canEdit}`,
     renderPlayerProfilesWorkspace: (message) => renders.push(message),
@@ -105,15 +105,16 @@ function createHarness(options = {}) {
     setPlayerProfileLastImportSnapshot: (nextSnapshot) => {
       lastSnapshot = nextSnapshot;
     },
-    setPlayerProfilesState: (nextState) => {
-      playerProfilesState = nextState;
-    },
     syncMedicalPlayersFromPlayerProfiles: (players) => medicalSyncs.push(players),
     writeMedicalState: () => writes.push("medical"),
-    writePlayerProfilesState: () => writes.push("players"),
+    writePlayerProfilesState: (nextState) => {
+      if (options.denyWrite) return false;
+      writes.push("players");
+      playerProfilesState = nextState;
+      return true;
+    },
   });
   return {
-    changeLog,
     getLastSnapshot: () => lastSnapshot,
     getMedicalState: () => medicalState,
     getPendingPlan: () => pendingPlan,
@@ -197,6 +198,29 @@ test("Squad player profile import service blocks stale previews and restores sna
   expect(harness.getState().players.map((player) => player.id)).toEqual(["p1"]);
   expect(harness.getMedicalState().players.map((player) => player.id)).toEqual(["p1"]);
   expect(harness.getUndoHistory()).toEqual([]);
+});
+
+test("Denied Squad import and undo writes retain the previous roster and retry intent", () => {
+  const options = { denyWrite: true };
+  const harness = createHarness(options);
+
+  expect(harness.service.importSquadDataFoundationPayload({})).toMatchObject({ ok: false, canApply: true });
+  expect(harness.getState().players.map((player) => player.id)).toEqual(["p1"]);
+  expect(harness.getState().changeLog).toEqual([]);
+  expect(harness.getUndoHistory()).toEqual([]);
+  expect(harness.medicalSyncs).toEqual([]);
+
+  options.denyWrite = false;
+  expect(harness.service.importSquadDataFoundationPayload({})).toMatchObject({ ok: true });
+  options.denyWrite = true;
+  expect(harness.service.applyPlayerProfileImportUndo()).toMatchObject({ status: "error" });
+  expect(harness.getState().players.map((player) => player.id)).toEqual(["p2"]);
+  expect(harness.getUndoHistory()).toHaveLength(1);
+  expect(harness.writes).toEqual(["players", "medical"]);
+
+  options.denyWrite = false;
+  expect(harness.service.applyPlayerProfileImportUndo()).toMatchObject({ status: "success" });
+  expect(harness.getState().players.map((player) => player.id)).toEqual(["p1"]);
 });
 
 test("Squad player profile import service preserves file preview and pending import rendering", () => {

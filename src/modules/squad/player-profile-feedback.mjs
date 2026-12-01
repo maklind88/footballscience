@@ -1,3 +1,5 @@
+export const playerProfileSaveFailureMessage = "Could not confirm the local save. Your changes are still in this form. Retry before closing.";
+
 export function buildPlayerProfileOperationFeedback(result = {}, successMessage = "") {
   if (!result || typeof result !== "object") {
     return successMessage || "";
@@ -44,7 +46,7 @@ export function buildPlayerProfileImportFeedback(result = {}, options = {}) {
     };
   }
   if (imported) {
-    lines.push(`${imported} player profile${imported === 1 ? "" : "s"} imported: ${created} added, ${updated} updated.`);
+    lines.push(`${imported} player profile${imported === 1 ? "" : "s"} imported on this device: ${created} added, ${updated} updated.`);
   } else {
     lines.push("No player profiles were imported.");
   }

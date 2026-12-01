@@ -1,9 +1,20 @@
 const defaultNow = () => new Date().toISOString();
 
+function buildSaveFailure() {
+  return {
+    ok: false,
+    status: "error",
+    saveFailed: true,
+    errors: ["Could not confirm the local save. Try again."],
+    warnings: [],
+    duplicates: [],
+    player: null,
+  };
+}
+
 export function createPlayerProfileRuntimeWriteService(options = {}) {
   const getNow = typeof options.getNow === "function" ? options.getNow : defaultNow;
   const getPlayerProfilesState = typeof options.getPlayerProfilesState === "function" ? options.getPlayerProfilesState : () => null;
-  const setPlayerProfilesState = typeof options.setPlayerProfilesState === "function" ? options.setPlayerProfilesState : () => {};
 
   function addPlayerProfile(values = {}) {
     const state = options.ensurePlayerProfilesState();
@@ -33,18 +44,20 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
         player: null,
       };
     }
-    state.removedPlayerIds = options.normalizePlayerProfileRemovedIds(state.removedPlayerIds)
-      .filter((removedPlayerId) => removedPlayerId !== player.id);
-    state.players = [...state.players, player].sort(options.comparePlayerProfiles);
-    state.selectedPlayerId = player.id;
-    setPlayerProfilesState(state);
+    const nextState = {
+      ...state,
+      removedPlayerIds: options.normalizePlayerProfileRemovedIds(state.removedPlayerIds)
+        .filter((removedPlayerId) => removedPlayerId !== player.id),
+      players: [...state.players, player].sort(options.comparePlayerProfiles),
+      selectedPlayerId: player.id,
+    };
     options.recordPlayerProfileChange("player-added", player, [
       { field: "Primary role", from: "-", to: player.primaryRole },
       { field: "Role group", from: "-", to: options.formatPlayerProfileChangeValue(player.roleGroup, { options: options.playerProfileRoleGroupOptions }) },
       { field: "Squad status", from: "-", to: options.formatPlayerProfileChangeValue(player.squadStatus, { options: options.playerProfileSquadStatusOptions }) },
       { field: "Roster type", from: "-", to: options.formatPlayerProfileChangeValue(player.rosterType, { options: options.playerProfileRosterTypeOptions }) },
-    ]);
-    options.writePlayerProfilesState();
+    ], { state: nextState });
+    if (!options.writePlayerProfilesState(nextState)) return buildSaveFailure();
     options.syncMedicalPlayersFromPlayerProfiles([player]);
     return {
       ok: true,
@@ -155,13 +168,15 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
     const changes = options.getPlayerProfileChangeDiffs(currentPlayer, normalizedNextPlayer);
     const nextPlayers = [...state.players];
     nextPlayers[playerIndex] = normalizedNextPlayer;
-    state.players = nextPlayers.sort(options.comparePlayerProfiles);
-    state.selectedPlayerId = normalizedNextPlayer.id;
-    setPlayerProfilesState(state);
+    const nextState = {
+      ...state,
+      players: nextPlayers.sort(options.comparePlayerProfiles),
+      selectedPlayerId: normalizedNextPlayer.id,
+    };
     if (changes.length) {
-      options.recordPlayerProfileChange("profile-updated", normalizedNextPlayer, changes);
+      options.recordPlayerProfileChange("profile-updated", normalizedNextPlayer, changes, { state: nextState });
     }
-    options.writePlayerProfilesState();
+    if (!options.writePlayerProfilesState(nextState)) return buildSaveFailure();
     options.syncMedicalPlayersFromPlayerProfiles([normalizedNextPlayer]);
     return {
       ok: true,
@@ -177,15 +192,17 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
     if (!options.isCurrentPlatformUserAdmin()) return false;
     const state = options.ensurePlayerProfilesState();
     const removedPlayer = state.players.find((player) => player.id === playerId) ?? null;
-    const removedPlayerIds = options.normalizePlayerProfileRemovedIds(state.removedPlayerIds);
+    const removedPlayerIds = [...options.normalizePlayerProfileRemovedIds(state.removedPlayerIds)];
     if (playerId && !removedPlayerIds.includes(playerId)) {
       removedPlayerIds.push(playerId);
     }
-    state.removedPlayerIds = removedPlayerIds;
     const nextPlayers = state.players.filter((player) => player.id !== playerId);
-    state.players = nextPlayers;
-    state.selectedPlayerId = nextPlayers[0]?.id || "";
-    setPlayerProfilesState(state);
+    const nextState = {
+      ...state,
+      removedPlayerIds,
+      players: nextPlayers,
+      selectedPlayerId: nextPlayers[0]?.id || "",
+    };
     if (removedPlayer) {
       options.recordPlayerProfileChange("player-removed", removedPlayer, [
         {
@@ -193,9 +210,9 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
           from: options.formatPlayerProfileChangeValue(removedPlayer.squadStatus, { options: options.playerProfileSquadStatusOptions }),
           to: "Removed",
         },
-      ]);
+      ], { state: nextState });
     }
-    options.writePlayerProfilesState();
+    if (!options.writePlayerProfilesState(nextState)) return false;
     options.archiveMedicalPlayersForRemovedPlayerProfile(removedPlayer || { id: playerId });
     return true;
   }

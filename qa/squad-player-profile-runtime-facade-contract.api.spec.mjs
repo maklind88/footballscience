@@ -11,7 +11,7 @@ function readProjectFile(path) {
   return readFileSync(resolve(root, path), "utf8");
 }
 
-function createHarness() {
+function createHarness(options = {}) {
   let playerProfilesState = {
     selectedPlayerId: "p1",
     players: [
@@ -41,7 +41,9 @@ function createHarness() {
   const frames = [];
   const rosterRenderCalls = [];
   const timers = [];
-  const form = { id: "playerProfileEditForm" };
+  const feedbackText = { textContent: "" };
+  const saveFeedback = { hidden: true, querySelector: () => feedbackText };
+  const form = { id: "playerProfileEditForm", querySelector: () => saveFeedback };
   const newPlayerForm = {
     id: "playerProfileNewPlayerForm",
     values: {
@@ -84,7 +86,10 @@ function createHarness() {
     clearTimeout: () => {},
     localStorage: {
       getItem: () => null,
-      setItem: (key, value) => localStorageWrites.push({ key, value }),
+      setItem: (key, value) => {
+        if (options.denyWrite && key === "player-profiles") throw new DOMException("Full storage", "QuotaExceededError");
+        localStorageWrites.push({ key, value });
+      },
     },
     requestAnimationFrame: (handler) => {
       frames.push(handler);
@@ -165,7 +170,7 @@ function createHarness() {
       futureData: {},
     }),
     getPlayerProfileImportUndoRelativeTimeLabel: () => "just now",
-    getPlayerProfileModalOpen: () => false,
+    getPlayerProfileModalOpen: () => options.modalOpen === true,
     getPlayerProfileNewPlayerModalOpen: () => playerProfileNewPlayerModalOpen,
     getPlayerProfileRoleGroupForRole: () => "midfielder",
     getPlayerProfilesRosterSummary: (players = []) => ({ totalCount: players.length, squadCount: players.length }),
@@ -261,6 +266,7 @@ function createHarness() {
   return {
     facade,
     form,
+    feedbackText,
     frames,
     getState: () => playerProfilesState,
     localStorageWrites,
@@ -268,6 +274,7 @@ function createHarness() {
     modalDrafts,
     newPlayerForm,
     rosterRenderCalls,
+    saveFeedback,
     timers,
     ui,
   };
@@ -334,6 +341,31 @@ test("Squad player profile runtime facade preserves workspace render and edit-sa
   expect(harness.medicalUpserts[0]).toEqual([expect.objectContaining({ id: "p1", name: "Ada Updated" })]);
 
   expect(harness.facade.savePlayerProfileEditForm(harness.form)).toMatchObject({ ok: true, skipped: true });
+});
+
+test("Squad edit autosave exposes a failed local write and retries the identical form after quota is restored", () => {
+  const options = { denyWrite: true, modalOpen: true };
+  const harness = createHarness(options);
+  harness.facade.renderPlayerProfilesWorkspace();
+  const originalMarkup = harness.ui.playerProfilesWorkspace.innerHTML;
+
+  harness.facade.queuePlayerProfileAutosave(harness.form, 5);
+  harness.timers.find((timer) => timer.delayMs === 5).handler();
+  expect(harness.saveFeedback.hidden).toBe(false);
+  expect(harness.feedbackText.textContent).toContain("Could not confirm the local save");
+  expect(harness.getState().players[0].name).toBe("Ada Midfielder");
+  expect(harness.medicalUpserts).toHaveLength(0);
+  expect(harness.localStorageWrites).toHaveLength(0);
+  expect(harness.facade.closePlayerProfileModal()).toBe(false);
+  harness.facade.renderPlayerProfilesWorkspace("Background refresh");
+  expect(harness.ui.playerProfilesWorkspace.innerHTML).toBe(originalMarkup);
+
+  options.denyWrite = false;
+  expect(harness.facade.savePlayerProfileEditForm(harness.form)).toMatchObject({ ok: true });
+  expect(harness.saveFeedback.hidden).toBe(true);
+  expect(harness.localStorageWrites.filter(({ key }) => key === "player-profiles")).toHaveLength(1);
+  expect(harness.getState().players[0].name).toBe("Ada Updated");
+  expect(harness.medicalUpserts).toHaveLength(1);
 });
 
 test("Squad player profile runtime facade preserves Add Player draft values across workspace rerenders", () => {

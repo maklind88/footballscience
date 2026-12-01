@@ -163,3 +163,39 @@ body .platform-home-view.is-active {
   outline-offset: 2px;
   box-shadow: none !important;
 }
+
+@media (min-width: 1100px) and (max-width: 1330px) {
+  .platform-home-view .dashboard-presentation-card {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    column-gap: .55rem;
+  }
+
+  .platform-home-view .dashboard-presentation-visual {
+    width: 2.75rem;
+  }
+}
+
+@media (min-width: 1100px) and (width < 1280px) {
+  .platform-home-view .dashboard-presentation-card {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: .25rem;
+  }
+
+  .platform-home-view .dashboard-presentation-visual {
+    grid-row: 1 / -1;
+  }
+
+  .platform-home-view .dashboard-presentation-copy h2 {
+    white-space: normal;
+  }
+
+  .platform-home-view .dashboard-presentation-action {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .platform-home-view .dashboard-presentation-action button {
+    min-height: 2rem;
+  }
+}

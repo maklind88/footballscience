@@ -18,6 +18,7 @@ import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { renderPlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
+import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 
 const defaultUiState = Object.freeze({
   selectedPlayerId: "",
@@ -1681,7 +1682,7 @@ function renderProfileSignalStream(detail = {}, canEdit = false, canShare = fals
           <span>Observations</span>
           <strong>${escapeHtml(String(evidence.length))} captured signals</strong>
         </div>
-        ${canShare ? '<button type="button" class="idp-share-record-button" data-idp-staff-player-feedback>Player feedback</button>' : ""}
+        ${canShare ? renderStaffPlayerFeedbackButton() : ""}
       </div>
       <div class="idp-signal-stream">
         ${evidence.length

@@ -32,7 +32,7 @@ import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
-import { handleIdpStaffPlayerFeedbackClick } from "./idp-staff-player-feedback.mjs";
+import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -146,6 +146,7 @@ function queueSyncCheck(activeRuntime = runtime) {
     .then(() => Promise.all([
       activeRuntime.actions.checkForExternalUpdates(),
       syncIdpShareStatus(activeRuntime, { refresh: true }),
+      syncStaffPlayerFeedbackStatus(activeRuntime, { refresh: true }),
     ]))
     .catch(() => {})
     .finally(() => {
@@ -242,6 +243,7 @@ function paint(activeRuntime = runtime) {
   const previous = activeRuntime.lastPaint;
   if (previous?.root === root && previous.markup === markup) {
     void syncIdpShareStatus(activeRuntime);
+    void syncStaffPlayerFeedbackStatus(activeRuntime);
     return;
   }
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
@@ -249,6 +251,7 @@ function paint(activeRuntime = runtime) {
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
   void syncIdpShareStatus(activeRuntime);
+  void syncStaffPlayerFeedbackStatus(activeRuntime);
   restoreSearchFocus(activeRuntime, searchFocus);
   setupIdpClipPreviewPlayback(activeRuntime);
   bindIdpPlayerBoardEvents(activeRuntime);

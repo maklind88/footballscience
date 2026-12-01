@@ -1663,10 +1663,17 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
-  if (url.searchParams.get("action") === "player-feedback") {
+  const feedbackStatus = url.searchParams.get("action") === "player-feedback-status";
+  if (feedbackStatus || url.searchParams.get("action") === "player-feedback") {
     res.setHeader("Cache-Control", "private, no-store");
-    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
-    const result = await handleStaffPlayerFeedback({ actor, query: url.searchParams });
+    const markAsSeen = feedbackStatus && req.method === "POST";
+    if (req.method !== "GET" && !markAsSeen) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const contentType = String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (markAsSeen && contentType !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send the feedback IDs as JSON." });
+    }
+    const body = markAsSeen ? await parseJsonBody(req, { maxBytes: 4096 }) : undefined;
+    const result = await handleStaffPlayerFeedback({ actor, query: url.searchParams, body });
     return sendJson(res, result.status, result.payload);
   }
   if (url.searchParams.get("action") === "player-sharing") {

@@ -1,6 +1,88 @@
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
+import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 
 const formatDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
+const triggerSelector = "[data-idp-staff-player-feedback]";
+
+export function renderStaffPlayerFeedbackButton() {
+  return `<button type="button" class="idp-feedback-icon-button" data-idp-staff-player-feedback aria-label="Player feedback">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20 16a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"></path>
+      <path d="M7 9h9m-9 4h6"></path>
+    </svg>
+    <span class="idp-feedback-tooltip" aria-hidden="true">Player feedback</span>
+  </button>`;
+}
+
+function feedbackButton(runtime) {
+  return runtime.context.ui.idpWorkspace?.querySelector?.(triggerSelector);
+}
+
+function updateUnreadBadge(button, unread) {
+  if (!button) return;
+  const state = unread === true ? "true" : "false";
+  if (button.dataset.idpFeedbackUnread === state) return;
+  button.dataset.idpFeedbackUnread = state;
+  if (unread) button.setAttribute("aria-description", "Unread player feedback.");
+  else button.removeAttribute("aria-description");
+  button.querySelector(".idp-feedback-tooltip").textContent = unread ? "Unread player feedback" : "Player feedback";
+}
+
+export async function syncStaffPlayerFeedbackStatus(runtime, { refresh = false } = {}) {
+  const button = feedbackButton(runtime);
+  const scope = idpShareStatusScope(runtime);
+  let state = runtime.staffFeedbackStatus;
+  if (!button || !scope) {
+    state?.request?.abort();
+    runtime.staffFeedbackStatus = null;
+    return;
+  }
+  if (state?.scope !== scope) {
+    state?.request?.abort();
+    state = { scope, unread: null, checked: false, request: null, acknowledgement: null };
+    runtime.staffFeedbackStatus = state;
+  }
+  updateUnreadBadge(button, state.unread);
+  if ((!refresh && state.checked) || state.request || state.acknowledgement) return;
+  state.checked = true;
+  const request = new AbortController();
+  state.request = request;
+  try {
+    const result = await runtime.api.loadStaffPlayerFeedbackStatus(selectedProfile(runtime).playerId, request.signal);
+    if (state === runtime.staffFeedbackStatus && state.request === request
+      && scope === idpShareStatusScope(runtime) && typeof result.hasUnread === "boolean") {
+      state.unread = result.hasUnread;
+      updateUnreadBadge(feedbackButton(runtime), state.unread);
+    }
+  } catch {
+    // Leave the last confirmed badge visible until the next status check.
+  } finally {
+    if (state.request === request) state.request = null;
+  }
+}
+
+async function acknowledgeFeedback(runtime, scope, playerId, entries) {
+  const state = runtime.staffFeedbackStatus;
+  if (!entries.length || state?.scope !== scope) return;
+  const current = () => state === runtime.staffFeedbackStatus && scope === idpShareStatusScope(runtime);
+  state.request?.abort();
+  state.request = null;
+  const acknowledgement = Promise.resolve(state.acknowledgement).catch(() => {}).then(() => {
+    if (current()) return runtime.api.markStaffPlayerFeedbackRead(playerId, entries.map(({ id }) => id));
+  });
+  state.acknowledgement = acknowledgement;
+  try {
+    const result = await acknowledgement;
+    if (current() && state.acknowledgement === acknowledgement && typeof result?.hasUnread === "boolean") {
+      state.unread = result.hasUnread;
+      updateUnreadBadge(feedbackButton(runtime), state.unread);
+    }
+  } catch {
+    // The badge stays unread when its receipt could not be saved.
+  } finally {
+    if (state.acknowledgement === acknowledgement) state.acknowledgement = null;
+  }
+}
 
 function selectedProfile(runtime) {
   const { ui, playerDetail } = runtime.store.getState();
@@ -20,7 +102,7 @@ function feedbackCard(doc, entry) {
 }
 
 export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
-  const trigger = event?.target?.closest?.("[data-idp-staff-player-feedback]");
+  const trigger = event?.target?.closest?.(triggerSelector);
   if (!trigger) return false;
   const profile = selectedProfile(runtime);
   if (!profile) return true;
@@ -46,9 +128,8 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   const status = dialog.querySelector("[role=status]");
   const list = dialog.querySelector("ul");
   const retry = dialog.querySelector("[data-player-feedback-retry]");
-  const coachId = runtime.context.currentUser?.id;
-  const matchesContext = () => selectedProfile(runtime)?.playerId === profile.playerId
-    && runtime.context.currentUser?.id === coachId
+  const scope = idpShareStatusScope(runtime);
+  const matchesContext = () => idpShareStatusScope(runtime) === scope
     && canSharePlayerDevelopment(runtime.context);
   const controller = new AbortController();
 
@@ -61,6 +142,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
       list.replaceChildren(...result.feedback.map((entry) => feedbackCard(doc, entry)));
       list.hidden = !result.feedback.length;
       status.textContent = result.feedback.length ? "" : "The player hasn’t submitted feedback yet.";
+      void acknowledgeFeedback(runtime, scope, profile.playerId, result.feedback);
     } catch {
       if (!dialog.open || !matchesContext()) return;
       status.textContent = "Could not load player feedback.";

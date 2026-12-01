@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { Readable } from "node:stream";
 import staff from "../api/_lib/idp-staff-player-feedback.js";
 import database from "../api/_lib/idp-database.js";
 
@@ -6,6 +7,7 @@ const actor = { id: "4765b949-4f59-4303-9d91-1515353b0104", role: "coach", statu
 const scope = { organizationId: "4765b949-4f59-4303-9d91-1515353b0105", teamId: "4765b949-4f59-4303-9d91-1515353b0106" };
 const feedback = { id: "4765b949-4f59-4303-9d91-1515353b0107", message: "I want more reps scanning.", createdAt: "2026-12-01T14:30:00Z" };
 const query = new URLSearchParams({ action: "player-feedback", playerId: "courage-player" });
+const statusQuery = new URLSearchParams({ action: "player-feedback-status", playerId: "courage-player" });
 
 test("Staff feedback resolves only the trusted team and projects only player feedback fields", async () => {
   const calls = [];
@@ -47,5 +49,62 @@ test("The IDP feedback route is read-only and non-cacheable", async () => {
   const res = { setHeader: (name, value) => { headers[name.toLowerCase()] = value; }, end() {} };
   await database.handleIdpRequest({ method: "POST", url: `/api/idp?${query}` }, res, actor);
   expect(res.statusCode).toBe(405);
+  expect(headers["cache-control"]).toBe("private, no-store");
+});
+
+test("Staff feedback status returns a boolean and acknowledges only the supplied entries in scope", async () => {
+  const calls = [];
+  const read = (body) => staff.handleStaffPlayerFeedback({ actor, query: statusQuery, body }, {
+    readScope: async (candidate) => { expect(candidate).toEqual(actor); return { ok: true }; },
+    resolveTeam: async (_, mode) => { expect(mode).toBe("read"); return scope; },
+    rpc: async (name, params) => {
+      calls.push({ name, params });
+      return params.p_seen_ids === null;
+    },
+  });
+  expect(await read()).toEqual({ status: 200, payload: { ok: true, hasUnread: true } });
+  expect(await read({ seenIds: [feedback.id] })).toEqual({ status: 200, payload: { ok: true, hasUnread: false } });
+  expect(calls).toEqual([null, [feedback.id]].map((seenIds) => ({
+    name: "staff_player_idp_feedback_has_unread",
+    params: {
+      p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
+      p_player_id: "courage-player", p_seen_ids: seenIds,
+    },
+  })));
+});
+
+test("Staff feedback status rejects malformed receipt requests and fails closed", async () => {
+  const read = (changes, rpc = async () => { throw new Error("RPC must not be called."); }) =>
+    staff.handleStaffPlayerFeedback({ actor, query: statusQuery, ...changes }, {
+      readScope: async () => ({ ok: true }), resolveTeam: async () => scope, rpc,
+    });
+  for (const body of [null, [], {}, { seenIds: [] }, { seenIds: 1 },
+    { seenIds: ["invalid"] }, { seenIds: [` ${feedback.id}`] }, { seenIds: [[feedback.id]] },
+    { seenIds: Array(51).fill(feedback.id) }, { seenIds: [feedback.id], coachId: actor.id }]) {
+    expect((await read({ body })).status).toBe(400);
+  }
+  for (const suffix of ["&action=player-feedback-status", "&playerId=another", "&teamId=outside"]) {
+    expect((await read({ query: new URLSearchParams(`${statusQuery}${suffix}`) })).status).toBe(400);
+  }
+  expect((await read({ actor: { ...actor, playerOnly: true } })).status).toBe(403);
+  expect((await read({}, async () => null)).status).toBe(403);
+  expect((await read({}, async () => ({ hasUnread: true, message: feedback.message }))).status).toBe(503);
+  expect((await read({}, async () => { throw Object.assign(new Error("denied"), { code: "42501" }); })).status).toBe(403);
+});
+
+test("The IDP feedback status route bounds writes and marks responses private", async () => {
+  const headers = {};
+  const res = { setHeader: (name, value) => { headers[name.toLowerCase()] = value; }, end() {} };
+  const url = `/api/idp?${statusQuery}`;
+  const post = (body) => Object.assign(Readable.from([body]), {
+    method: "POST", url, headers: { "content-type": "application/json; charset=utf-8" },
+  });
+  await database.handleIdpRequest({ method: "DELETE", url }, res, actor);
+  expect(res.statusCode).toBe(405);
+  await database.handleIdpRequest({ method: "POST", url }, res, actor);
+  expect(res.statusCode).toBe(415);
+  await database.handleIdpRequest(post("null"), res, actor);
+  expect(res.statusCode).toBe(400);
+  await expect(database.handleIdpRequest(post(" ".repeat(4097)), res, actor)).rejects.toMatchObject({ code: "BODY_TOO_LARGE" });
   expect(headers["cache-control"]).toBe("private, no-store");
 });

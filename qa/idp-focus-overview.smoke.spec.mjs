@@ -6,7 +6,7 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false, readSharing = () => [] } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
@@ -18,11 +18,14 @@ async function mount(page, { rows = focuses, goals, evidence, canEdit = true, co
   const initial = structuredClone(detail);
   await page.route("**/__idp-overview-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
   await page.route("**/api/idp**", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("action") === "player-feedback-status") {
+      return route.fulfill({ json: { ok: true, hasUnread: feedbackStatus(route.request()) } });
+    }
     if (route.request().method() !== "GET") {
       writes.push(route.request().postDataJSON());
       return route.fulfill({ status: 500, json: { error: "No writes expected" } });
     }
-    const query = new URL(route.request().url()).searchParams;
     if (query.get("action") === "player-sharing" && !query.has("kind")) {
       return route.fulfill({ json: { sharing: { items: await readSharing() } } });
     }
@@ -320,29 +323,46 @@ for (const kind of ["goal", "focus"]) {
 
 test("a Courage coach reads only the selected player’s submitted feedback and can retry", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { writes } = await mount(page, { courageCoach: true });
+  const first = { id: "4765b949-4f59-4303-9d91-1515353b0107", message: "Saw space <after the first touch>.", createdAt: "2026-12-01T14:30:00Z" };
+  const second = { id: "4765b949-4f59-4303-9d91-1515353b0108", message: "Can we practise that again?", createdAt: "2026-12-01T15:30:00Z" };
+  const acknowledgements = [];
+  const { writes } = await mount(page, { courageCoach: true, feedbackStatus: (request) => {
+    expect(new URL(request.url()).searchParams.get("playerId")).toBe("p1");
+    if (request.method() === "POST") acknowledgements.push(request.postDataJSON());
+    return acknowledgements.length < 2;
+  } });
   let reads = 0;
   await page.route("**/api/idp?action=player-feedback&playerId=p1", (route) => {
     expect(route.request().method()).toBe("GET");
     reads += 1;
     if (reads === 1) return route.fulfill({ status: 503, json: { ok: false } });
-    return route.fulfill({ json: { ok: true, feedback: [{
-      id: "4765b949-4f59-4303-9d91-1515353b0107", message: "Saw space <after the first touch>.", createdAt: "2026-12-01T14:30:00Z",
-    }] } });
+    return route.fulfill({ json: { ok: true, feedback: reads === 2 ? [first] : [second, first] } });
   });
   const trigger = page.getByRole("button", { name: "Player feedback", exact: true });
-  await expect(trigger).toBeVisible();
+  await expect(trigger.locator("svg")).toBeVisible();
+  await expect(trigger).toHaveAttribute("data-idp-feedback-unread", "true");
+  await expect(trigger).toHaveAttribute("aria-description", "Unread player feedback.");
+  expect(await trigger.evaluate((node) => getComputedStyle(node, "::after").backgroundColor)).toBe("rgb(36, 87, 166)");
   expect(reads).toBe(0);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Player feedback" });
   await expect(dialog.getByText("Player One")).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveText("Could not load player feedback.");
+  expect(acknowledgements).toEqual([]);
   await dialog.getByRole("button", { name: "Try again" }).click();
-  await expect(dialog.getByText("Saw space <after the first touch>.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(first.message, { exact: true })).toBeVisible();
   await expect(dialog.getByText("1 Dec 2026")).toBeVisible();
+  await expect.poll(() => acknowledgements).toEqual([{ seenIds: [first.id] }]);
+  await expect(trigger).toHaveAttribute("data-idp-feedback-unread", "true");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await trigger.press("Enter");
+  await expect(dialog.getByText(second.message, { exact: true })).toBeVisible();
+  await expect(trigger).toHaveAttribute("data-idp-feedback-unread", "false");
+  await expect(trigger).not.toHaveAttribute("aria-description");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  expect(reads).toBe(2);
+  expect(reads).toBe(3);
+  expect(acknowledgements).toEqual([{ seenIds: [first.id] }, { seenIds: [second.id, first.id] }]);
   expect(writes).toEqual([]);
 });

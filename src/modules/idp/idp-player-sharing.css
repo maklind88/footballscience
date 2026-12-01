@@ -4,7 +4,6 @@
   gap: 4px;
 }
 
-.idp-signal-stream-panel [data-idp-staff-player-feedback],
 .idp-share-dialog .idp-share-record-button {
   justify-self: start;
   min-height: 32px;
@@ -18,7 +17,7 @@
   cursor: pointer;
 }
 
-.idp-share-icon-button {
+:is(.idp-share-icon-button, .idp-feedback-icon-button) {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -42,18 +41,17 @@
   color: #92630c;
 }
 
-.idp-share-icon-button:hover,
-.idp-share-icon-button:focus-visible {
+:is(.idp-share-icon-button, .idp-feedback-icon-button):is(:hover, :focus-visible) {
   background: rgb(15 118 110 / 10%);
   border-color: rgb(15 118 110 / 25%);
 }
 
-.idp-share-icon-button:focus-visible {
+:is(.idp-share-icon-button, .idp-feedback-icon-button):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
-.idp-share-icon-button > svg {
+:is(.idp-share-icon-button, .idp-feedback-icon-button) > svg {
   width: 17px;
   height: 17px;
   fill: none;
@@ -71,7 +69,7 @@
   display: inline;
 }
 
-.idp-share-icon-button .idp-share-tooltip {
+:is(.idp-share-icon-button, .idp-feedback-icon-button) :is(.idp-share-tooltip, .idp-feedback-tooltip) {
   position: absolute;
   inset-inline-end: 0;
   top: calc(100% + 4px);
@@ -83,24 +81,40 @@
   background: #142033;
   color: #fff;
   font: 600 .75rem/1.4 system-ui, sans-serif;
+  text-transform: none;
   pointer-events: none;
 }
 
-.idp-share-icon-button:focus-visible .idp-share-tooltip {
+:is(.idp-share-icon-button, .idp-feedback-icon-button):focus-visible :is(.idp-share-tooltip, .idp-feedback-tooltip) {
   visibility: visible;
 }
 
 @media (hover: hover) {
-  .idp-share-icon-button:hover .idp-share-tooltip {
+  :is(.idp-share-icon-button, .idp-feedback-icon-button):hover :is(.idp-share-tooltip, .idp-feedback-tooltip) {
     visibility: visible;
   }
 }
 
 @media (pointer: coarse) {
-  .idp-share-icon-button {
+  :is(.idp-share-icon-button, .idp-feedback-icon-button) {
     width: 44px;
     height: 44px;
   }
+}
+
+.idp-feedback-icon-button[data-idp-feedback-unread="true"] {
+  color: var(--idp-teal, #0f766e);
+}
+
+.idp-feedback-icon-button[data-idp-feedback-unread="true"]::after {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #2457a6;
+  content: "";
 }
 
 .idp-share-dialog {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { asActor, id, statementOutcome, syntheticPostgres } from "./helpers/relations-permissions-postgres.mjs";
 
@@ -18,6 +18,12 @@ const feedbackSave = (user, player = "player-one", entry = id(700), message = "'
 const staffRead = (actor = 1, organization = 101, team = 301, player = "player-one") =>
   `select public.read_staff_player_idp_feedback('${id(actor)}', '${id(organization)}', '${id(team)}', '${player}')`;
 
+function staffUnread({ actor = 1, organization = 101, team = 301, player = "player-one", seenIds = null } = {}) {
+  const seen = seenIds === null ? "null" : `array[${seenIds.map((feedbackId) => `'${feedbackId}'`).join(", ")}]::uuid[]`;
+  return `select public.staff_player_idp_feedback_has_unread(
+    '${id(actor)}', '${id(organization)}', '${id(team)}', '${player}', ${seen})::text`;
+}
+
 test("IDP feedback keeps a scoped, idempotent player and staff history", async (t) => {
   const db = await syntheticPostgres();
   t.after(() => db.close());
@@ -30,8 +36,11 @@ test("IDP feedback keeps a scoped, idempotent player and staff history", async (
       add column deleted_at timestamptz, add column banned_until timestamptz,
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
-  for (const migration of migrations) {
-    await sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
+  const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
+  const receiptMigrations = readdirSync(migrationDirectory).filter((name) => name.endsWith("_staff_idp_feedback_read_receipts.sql"));
+  assert.equal(receiptMigrations.length, 1, "expected one IDP feedback read receipt migration");
+  for (const migration of [...migrations, receiptMigrations[0]]) {
+    await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
   }
   await sql(`
     grant select on public.platform_organizations, public.platform_teams, public.platform_memberships to service_role;
@@ -150,5 +159,68 @@ test("IDP feedback keeps a scoped, idempotent player and staff history", async (
     assert.equal(next.state, "saved");
     assert.deepEqual(await serviceRead(feedbackRead(7)), [next.entry]);
     assert.deepEqual(await serviceRead(staffRead()), [next.entry, ...previous]);
+  });
+
+  await t.test("unread receipts acknowledge only displayed feedback for the requesting coach", async () => {
+    await sql(`insert into auth.users (id) values ('${id(11)}');
+      insert into public.platform_user_profiles
+        (user_id, primary_organization_id, primary_team_id, display_name)
+      values ('${id(11)}', '${id(101)}', '${id(301)}', 'Second coach');
+      insert into public.platform_memberships (organization_id, team_id, user_id, role, scope)
+      values ('${id(101)}', '${id(301)}', '${id(11)}', 'coach', 'team');`);
+
+    const displayedIds = (await serviceRead(staffRead())).map(({ id: feedbackId }) => feedbackId);
+    assert.deepEqual(displayedIds, [id(703), id(700)]);
+    assert.equal(await serviceRead(staffUnread()), true);
+    assert.equal(await serviceRead(staffUnread({ actor: 11 })), true);
+
+    const foreignId = id(704);
+    const lateId = id(705);
+    assert.equal((await save(feedbackSave(10, "player-one", foreignId, "'Foreign tenant feedback'"))).state, "saved");
+    assert.equal(await save(staffUnread({ seenIds: [foreignId, id(701), lateId] })), true);
+    assert.equal((await save(feedbackSave(7, "player-one", lateId, "'Submitted after the dialog loaded'"))).state, "saved");
+    const delayedId = id(706);
+    await sql(`insert into app_private.player_idp_feedback
+      (organization_id, team_id, player_id, feedback_id, author_user_id, message, created_at)
+      select organization_id, team_id, player_id, '${delayedId}', author_user_id,
+        'Earlier timestamp, later commit', created_at - interval '1 second'
+      from app_private.player_idp_feedback
+      where player_id = 'player-one' and feedback_id = '${id(703)}';`);
+    const markDisplayed = staffUnread({ seenIds: displayedIds });
+    assert.equal(await save(markDisplayed), true);
+    assert.equal(await save(markDisplayed), true);
+    assert.equal(await serviceRead(staffUnread()), true);
+
+    assert.equal(await save(staffUnread({ seenIds: [lateId] })), true);
+    const markDelayed = staffUnread({ seenIds: [delayedId] });
+    assert.deepEqual(await Promise.all([save(markDelayed), save(markDelayed)]), [false, false]);
+    assert.equal(await serviceRead(staffUnread()), false);
+    assert.equal(await serviceRead(staffUnread({ actor: 11 })), true);
+    assert.equal(await serviceRead(staffUnread({ actor: 2, organization: 102, team: 302 })), true);
+    assert.equal(await serviceRead(staffUnread({ player: "player-two" })), true);
+  });
+
+  await t.test("unread status only covers the newest 50 feedback entries in staff history", async () => {
+    const player = "player-two";
+    const displayed = await serviceRead(staffRead(1, 101, 301, player));
+    assert.equal(displayed.length, 50);
+    assert.equal(displayed.at(-1).id, id(1003));
+    assert.equal(await serviceRead(staffUnread({ player })), true);
+    assert.equal(await save(staffUnread({ player, seenIds: displayed.map(({ id: feedbackId }) => feedbackId) })), false);
+    assert.equal(await serviceRead(staffUnread({ player })), false);
+  });
+
+  await t.test("feedback status and acknowledgements retain staff and tenant permission boundaries", async () => {
+    for (const operation of [staffUnread(), staffUnread({ seenIds: [id(700)] })]) {
+      for (const role of ["anon", "authenticated"]) {
+        assert.equal(await statementOutcome(db, operation, { role, jwt: { sub: id(1) } }), "42501");
+      }
+      assert.equal(await statementOutcome(db, operation, { ...service, jwt: { sub: id(2) } }), "42501");
+    }
+    for (const actor of [2, 3, 4]) {
+      assert.equal(await statementOutcome(db, staffUnread({ actor }), service), "42501");
+      assert.equal(await statementOutcome(db, staffUnread({ actor, seenIds: [id(700)] }), service), "42501");
+    }
+    assert.equal(await statementOutcome(db, staffUnread({ organization: 102, team: 302 }), service), "42501");
   });
 });

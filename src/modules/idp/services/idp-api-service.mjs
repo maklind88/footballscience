@@ -37,6 +37,10 @@ export function createIdpApiService(context = {}) {
   return {
     loadStaffPlayerFeedback: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
+    loadStaffPlayerFeedbackStatus: (playerId, signal) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-feedback-status", playerId })}`, { signal }),
+    markStaffPlayerFeedbackRead: (playerId, seenIds) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-feedback-status", playerId })}`, { method: "POST", body: { seenIds } }),
     loadPlayerSharingStatuses: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId })}`, { signal }),
     loadPlayerSharingItem: (playerId, kind, id) =>

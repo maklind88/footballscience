@@ -2688,7 +2688,7 @@ body.is-dark-mode .idp-team-mark.has-logo {
   margin-top: 3px;
 }
 
-.idp-section-head button,
+.idp-section-head button:not(:where(.idp-feedback-icon-button)),
 .idp-ownership-studio button {
   background: #0f766e;
   border: 0;
@@ -5059,7 +5059,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   background: rgba(255, 255, 255, .84);
 }
 
-.idp-section-head button,
+.idp-section-head button:not(:where(.idp-feedback-icon-button)),
 .idp-ownership-studio button {
   background: #101828;
   color: #fff;

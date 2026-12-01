@@ -22,6 +22,7 @@ const migrations = [
   "20261201180025_idp_player_leadership_focus.sql",
   "20261201185742_idp_exercise_sharing.sql",
 ];
+const pitchModesMigration = new URL("20261201190634_idp_supported_pitch_modes.sql", migrationDirectory);
 
 const organization = id(101);
 const team = id(301);
@@ -89,6 +90,7 @@ test("Pitch exercises require deliberate sharing and keep the exact version appr
       ('${foreignExercise}', 'foreign-club', 'foreign-team', 'player-one', '${id(701)}', null, 'Foreign drawing',
         null, null, '{}', '{}', 'half');
   `);
+  await sql(readFileSync(pitchModesMigration, "utf8"));
 
   for (const role of ["anon", "authenticated"]) {
     const caller = { role, jwt: { sub: id(4) } };
@@ -99,6 +101,8 @@ test("Pitch exercises require deliberate sharing and keep the exact version appr
   assert.equal(await statementOutcome(db, shareExercise("publish", { actor: 2 }), service), "42501");
   assert.equal(await statementOutcome(db, shareExercise("publish"), { ...service, jwt: { sub: id(2) } }), "42501");
   assert.equal(await statementOutcome(db, shareExercise("publish", { revision: -1 }), service), "22023");
+  assert.equal(await statementOutcome(db,
+    `update public.idp_development_interventions set pitch_mode = 'unknown' where id = '${exercise}'`, service), "23514");
   assert.deepEqual(await write(shareExercise("publish", { source: foreignExercise })), { state: "not-found" });
   assert.deepEqual(await write(shareExercise("publish", { playerId: "player-two" })), { state: "not-found" });
   assert.deepEqual(await write(shareExercise("publish", { playerId: "unlinked" })), { state: "unlinked" });
@@ -133,7 +137,7 @@ test("Pitch exercises require deliberate sharing and keep the exact version appr
 
   await sql(`
     update public.idp_development_interventions set title = 'Turn on the half turn', objective = null,
-      board_state = '{"steps":[{"id":"second"}]}', pitch_mode = 'final-third', row_version = 2
+      board_state = '{"steps":[{"id":"second"}]}', pitch_mode = 'full-wide', row_version = 2
     where id = '${exercise}';
   `);
   assert.deepEqual((await readBoards())[0], original);
@@ -148,7 +152,7 @@ test("Pitch exercises require deliberate sharing and keep the exact version appr
   assert.equal(updated.title, "Turn on the half turn");
   assert.equal(updated.objective, "");
   assert.deepEqual(updated.board_state, { steps: [{ id: "second" }] });
-  assert.equal(updated.pitch_mode, "final-third");
+  assert.equal(updated.pitch_mode, "full-wide");
   assert.notEqual(updated.updated_at, original.updated_at);
 
   await sql(`update public.idp_development_interventions set status = 'archived', row_version = 3 where id = '${exercise}'`);

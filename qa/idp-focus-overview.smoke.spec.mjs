@@ -6,12 +6,12 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, canEdit = true, courageCoach = false } = {}) {
+async function mount(page, { rows = focuses, goals, canEdit = true, courageCoach = false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
     focuses: structuredClone(rows),
-    goals: [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
+    goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
     evidence: [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note" }],
     interventions: [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
   };
@@ -136,6 +136,61 @@ test("a Courage coach can publish and withdraw a legacy player focus", async ({ 
   await expect(page.getByText("Legacy focus withdrawn.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toBeHidden();
 });
+
+for (const kind of ["goal", "focus"]) {
+  test(`Share ${kind} has a visible confirmation button even in a short dialog`, async ({ page }) => {
+    const isFocus = kind === "focus";
+    await page.setViewportSize(isFocus ? { width: 390, height: 480 } : { width: 1180, height: 756 });
+    const record = {
+      id: "4765b949-4f59-4303-9d91-1515353b0107",
+      title: isFocus ? "Receive under pressure" : "Three controlled receptions",
+      description: isFocus ? "Scan before the pass arrives. Open the next passing lane. ".repeat(30) : "",
+    };
+    const fixture = isFocus
+      ? { rows: [{ ...focuses[0], ...record }] }
+      : { goals: [{ ...record, focusId: "main-focus", status: "active" }] };
+    await mount(page, { courageCoach: true, ...fixture });
+    if (isFocus) await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+
+    let item = { ...record, kind, visible: false, published: false, revision: 0, sourceVersion: 4, nextStep: "" };
+    const changes = [];
+    await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
+      if (route.request().method() === "POST") {
+        const change = route.request().postDataJSON();
+        changes.push(change);
+        const published = change.operation === "publish";
+        item = { ...item, visible: published, published, revision: item.revision + 1, nextStep: change.nextStep ?? item.nextStep };
+      }
+      return route.fulfill({ json: { sharing: { item } } });
+    });
+    const trigger = page.getByRole("button", { name: `Share ${kind} with player`, exact: true });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: `Share ${kind}`, exact: true });
+    await expect(dialog.getByText(record.title, { exact: true })).toBeVisible();
+    const confirmedShare = dialog.getByRole("button", { name: "Share with player", exact: true });
+    await expect(confirmedShare).toBeInViewport({ ratio: 1 });
+    await expect(confirmedShare).toHaveCSS("background-color", "rgb(15, 118, 110)");
+    await expect(confirmedShare).toHaveCSS("color", "rgb(255, 255, 255)");
+    expect(changes).toEqual([]);
+    if (isFocus) {
+      expect(await dialog.locator(".idp-share-form-body").evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
+      await dialog.getByRole("textbox", { name: /Next step for the player/ }).fill("Scan both shoulders.");
+      await expect(confirmedShare).toBeInViewport({ ratio: 1 });
+    }
+    await confirmedShare.click();
+    await expect(dialog.getByRole("status")).toHaveText("Shared with Player One.");
+    expect(changes).toEqual([{
+      id: record.id, kind, operation: "publish", revision: 0, sourceVersion: 4,
+      ...(isFocus ? { nextStep: "Scan both shoulders." } : {}),
+    }]);
+    await expect(dialog.getByRole("button", { name: "Update shared preview" })).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("button", { name: "Remove from player view" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Removed from player view.");
+    expect(changes[1]).toEqual({ id: record.id, kind, operation: "withdraw", revision: 1 });
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(trigger).toBeFocused();
+  });
+}
 
 test("a Courage coach reads only the selected player’s submitted feedback and can retry", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -70,6 +70,117 @@ body.is-dark-mode .idp-share-dialog {
   border-color: #3f4a48;
   background: #202728;
 }
+
+/* The record dialog is mounted under body, outside the IDP shell's theme. */
+dialog.idp-record-share-dialog {
+  --idp-ink: #142033;
+  --idp-muted: #566477;
+  --idp-line: #cbd5e1;
+  --idp-teal: #0f766e;
+  --idp-surface: #fff;
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--idp-line);
+  border-radius: 14px;
+  background: var(--idp-surface);
+  color: var(--idp-ink);
+}
+
+body.is-dark-mode dialog.idp-record-share-dialog {
+  --idp-ink: #eef2f1;
+  --idp-muted: #b9c5c5;
+  --idp-line: #526061;
+  --idp-surface: #202728;
+  background: var(--idp-surface);
+  color: var(--idp-ink);
+}
+
+.idp-record-share-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+dialog.idp-record-share-dialog header {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+dialog.idp-record-share-dialog header span {
+  color: var(--idp-muted);
+}
+
+.idp-record-share-dialog .idp-action-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.idp-share-form-body {
+  display: grid;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.idp-record-share-dialog .idp-share-preview {
+  border-color: var(--idp-line);
+  overflow-wrap: anywhere;
+}
+
+.idp-record-share-dialog .idp-share-status,
+.idp-record-share-dialog .idp-share-feedback,
+.idp-record-share-dialog .idp-share-preview p,
+.idp-record-share-dialog .idp-action-form label span {
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-transform: none;
+}
+
+.idp-record-share-dialog .idp-share-status,
+.idp-record-share-dialog .idp-share-preview small,
+.idp-record-share-dialog label small {
+  color: var(--idp-muted);
+}
+
+dialog.idp-record-share-dialog .idp-action-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--idp-surface);
+  color: var(--idp-ink);
+  font-size: 1rem;
+}
+
+.idp-record-share-dialog .idp-action-form-actions {
+  flex: none;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 0;
+  border-top: 1px solid var(--idp-line);
+}
+
+.idp-record-share-dialog .idp-action-form-actions button {
+  min-height: 44px;
+}
+
+.idp-record-share-dialog button[value="publish"]:not(:disabled):hover {
+  background: #115e59;
+}
+
+@media (max-width: 480px) {
+  .idp-record-share-dialog .idp-action-form-actions button {
+    flex-basis: 100%;
+  }
+}
+
 .idp-staff-feedback-list {
   display: grid;
   gap: 10px;

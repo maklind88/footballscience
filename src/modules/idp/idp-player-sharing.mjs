@@ -42,21 +42,23 @@ function observationPlacement(item) {
 function renderPreview(item) {
   const status = item.visible ? "Visible to the player."
     : item.published ? "Shared. Hidden while the linked focus is unavailable."
-      : "Internal.";
+      : "Internal · Only visible to staff";
   const sourceChanged = item.published && item.publishedSourceVersion != null
     && item.publishedSourceVersion !== item.sourceVersion;
   const context = item.dueOn ? `Due ${item.dueOn}`
     : item.observedAt ? `Observed ${item.observedAt.slice(0, 10)}` : "";
   return `
-    <p class="idp-share-status">${status}</p>
-    ${sourceChanged ? '<p class="idp-share-status">The player sees the previously shared version. Review the current content before sharing the update.</p>' : ""}
-    <div class="idp-share-preview">
-      <strong>${escapeHtml(item.title)}</strong>
-      ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
-      ${context ? `<small>${escapeHtml(context)}</small>` : ""}
+    <div class="idp-share-form-body">
+      <p class="idp-share-status">${status}</p>
+      ${sourceChanged ? '<p class="idp-share-status">The player sees the previously shared version. Review the current content before sharing the update.</p>' : ""}
+      <div class="idp-share-preview">
+        <strong>${escapeHtml(item.title)}</strong>
+        ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+        ${context ? `<small>${escapeHtml(context)}</small>` : ""}
+      </div>
+      ${item.kind === "focus" ? `<label><span>Next step for the player <small>(optional)</small></span><textarea name="nextStep" maxlength="800" rows="3">${escapeHtml(item.nextStep)}</textarea></label>` : ""}
+      ${observationPlacement(item)}
     </div>
-    ${item.kind === "focus" ? `<label><span>Next step for the player</span><textarea name="nextStep" maxlength="800" rows="3">${escapeHtml(item.nextStep)}</textarea></label>` : ""}
-    ${observationPlacement(item)}
     <div class="idp-action-form-actions">
       ${item.published ? '<button type="submit" name="operation" value="withdraw" class="idp-secondary-action">Remove from player view</button>' : ""}
       <button type="submit" name="operation" value="publish">${item.published ? "Update shared preview" : "Share with player"}</button>
@@ -74,7 +76,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
 
   const doc = trigger.ownerDocument;
   const dialog = doc.createElement("dialog");
-  dialog.className = "idp-action-dialog idp-share-dialog";
+  dialog.className = "idp-action-dialog idp-share-dialog idp-record-share-dialog";
   dialog.setAttribute("aria-labelledby", "idp-share-dialog-title");
   dialog.innerHTML = `
     <header>

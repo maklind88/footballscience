@@ -1,0 +1,42 @@
+name: Staff Windows notification probe
+
+on:
+  push:
+    branches:
+      - codex/qa-windows-staff-notifications-20261201
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows 11 native Staff notifications
+    runs-on: windows-11-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify the test uses the deployed production source
+        shell: pwsh
+        run: |
+          $expected = '5f7bb6940cb2f178ea2fba2c5be14d448f36d58c'
+          if ((git rev-parse 'HEAD^') -ne $expected) { throw 'Unexpected QA base' }
+          $allowed = @('.github/workflows/staff-windows-notifications-probe.yml', 'qa/manual/windows-staff-notification-probe.mjs', 'qa/manual/windows-staff-notification-evidence.py', 'vercel.json')
+          foreach ($file in (git diff --name-only $expected HEAD)) {
+            if ($file -notin $allowed) { throw "Unexpected test change: $file" }
+          }
+          git show -s --format='Testing deployed source %h' $expected
+      - name: Record the real Windows desktop and browser environment
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          $chrome = Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+          $explorer = Get-Process explorer -ErrorAction SilentlyContinue
+          Write-Output "$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE; Chrome $($chrome.VersionInfo.ProductVersion); desktop session $($explorer.SessionId)"
+          node --version
+          python --version
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Deliver both notifications with the app window closed
+        run: node qa/manual/windows-staff-notification-probe.mjs

@@ -118,5 +118,10 @@
       "path": "/api/staff-notification-dispatch",
       "schedule": "* * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "codex/qa-windows-staff-notifications-20261201": false
+    }
+  }
 }

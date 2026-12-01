@@ -17,6 +17,7 @@ const operations = new Map([
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
+  ["idp-pitch", { methods: ["GET"], handler: require("../apps/player/server/idp-pitch.cjs") }],
   ["videos", { methods: ["GET"], handler: listPlayerVideos }],
   ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],

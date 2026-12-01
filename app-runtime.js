@@ -802,6 +802,7 @@ getSupabaseClient: getDashboardSupabaseClient,
 const dashboardChatAttachmentPreview = createDashboardChatAttachmentPreview();
 const dashboardChatWidgetRenderer = createDashboardChatWidgetRenderer({
 isVoiceRecordingSupported: () => Boolean(dashboardChatVoiceRecorder?.isSupported()),
+isPlatformStaffUser,
 teamThreadId: dashboardChatTeamThreadId,
 messageLimit: dashboardChatWidgetMessageLimit,
 conversationMessageLimit: dashboardChatWidgetConversationMessageLimit,

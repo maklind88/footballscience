@@ -1052,6 +1052,11 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     role: "coach",
     status: "active",
   }))];
+  const nonChatAccounts = [
+    { id: "qa-player-portal", firstName: "Player", lastName: "Portal", role: "guest", playerOnly: true },
+    { id: "qa-player-legacy", firstName: "Player", lastName: "Legacy", role: "coach", playerOnly: true },
+    { id: "qa-guest", firstName: "Guest", lastName: "Viewer", role: "guest", playerOnly: false },
+  ].map((user) => ({ ...user, status: "active" }));
   const messages = [
     { id: "qa-control-first", threadId: "team", text: "Recovery plan is ready https://example.com/recovery", readBy: [qaChatCurrentUserId] },
     { id: "qa-control-second", threadId: "team", text: "Recovery group meets at noon", readBy: [qaChatCurrentUserId] },
@@ -1100,7 +1105,7 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     const viewer = { ...current, firstName: "QA", lastName: "Viewer", profileImageUrl: "", avatarUrl: "" };
     window.platformAuthStore.writeUsers([viewer, ...users.map((user) => ({ ...user, team: current.team }))]);
     window.platformAuthStore.setCurrentUser(current.id);
-  }, colleagues);
+  }, [...colleagues, ...nonChatAccounts]);
 
   const launcher = page.locator(".dashboard-chat-launcher");
   await launcher.click();
@@ -1226,6 +1231,7 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   const photoRow = people.getByRole("listitem").filter({ hasText: "QA Colleague" });
   const initialsRow = people.getByRole("listitem").filter({ hasText: "QA Viewer" });
   await expect(people.getByRole("listitem")).toHaveCount(21);
+  await expect(people).not.toContainText(/Player Portal|Player Legacy|Guest Viewer/);
   await expect(people).not.toContainText(/not read|\bread\b|owner|coach/);
   await expect(photoRow.locator(".dashboard-chat-details-avatar img")).toBeVisible();
   await expect(initialsRow.locator(".dashboard-chat-details-avatar img")).toHaveCount(0);
@@ -1236,6 +1242,18 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   expect(photo.height).toBeCloseTo(photo.width, 1);
   expect(initials.width).toBeCloseTo(photo.width, 1);
   expect(initials.height).toBeCloseTo(photo.height, 1);
+  const initialsOffset = await initialsRow.locator(".dashboard-chat-details-avatar").evaluate((avatar) => {
+    const initials = document.createRange();
+    initials.selectNodeContents(avatar);
+    const text = initials.getBoundingClientRect();
+    const bounds = avatar.getBoundingClientRect();
+    return {
+      horizontal: Math.abs((text.left + text.right - bounds.left - bounds.right) / 2),
+      vertical: Math.abs((text.top + text.bottom - bounds.top - bounds.bottom) / 2),
+    };
+  });
+  expect(initialsOffset.horizontal).toBeLessThanOrEqual(1);
+  expect(initialsOffset.vertical).toBeLessThanOrEqual(2);
   const detailsContent = details.locator(".dashboard-chat-details-content");
   const topOfHeader = (await detailsHeader.boundingBox()).y;
   const scrollArea = await detailsContent.evaluate((element) => ({ actual: element.scrollHeight, visible: element.clientHeight }));
@@ -1408,7 +1426,9 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
 
   const newMessage = panel.getByRole("button", { name: "New message", exact: true });
   await newMessage.click();
-  await expect(panel.getByRole("dialog", { name: "New message" })).toBeVisible();
+  const recipientPicker = panel.getByRole("dialog", { name: "New message" });
+  await expect(recipientPicker.getByRole("button", { name: "QA Colleague", exact: true })).toBeVisible();
+  await expect(recipientPicker).not.toContainText(/Player Portal|Player Legacy|Guest Viewer/);
   await page.keyboard.press("Escape");
   await expect(newMessage).toBeFocused();
   await page.keyboard.press("Escape");

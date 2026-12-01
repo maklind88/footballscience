@@ -3,6 +3,7 @@ import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
 const chatNavIconMarkup = `
@@ -380,6 +381,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     conversationMessageLimit = 500,
     maxMessageLength = 1600,
     isVoiceRecordingSupported = () => false,
+    isPlatformStaffUser = () => true,
     groupNameMinLength = 2,
     priorityOptions = [],
     escapeHtml = defaultEscapeHtml,
@@ -405,6 +407,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     canClearThread = (currentUser) => canDeleteMessage(null, currentUser),
   } = dependencies;
   const renderSavedTasks = createDashboardChatSavedTasksRenderer({ escapeHtml, formatUserName, formatTime });
+  const isStaffChatRecipient = (user) => Boolean(user?.id && isStaffPlatformAccount(user) && isPlatformStaffUser(user));
 
   function renderMessagePriority(message, normalizedPriority = "") {
     const priority = normalizedPriority || normalizePriority(message?.priority);
@@ -1124,10 +1127,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     if (!thread) {
       return [];
     }
+    if (isTeamConversation(thread)) {
+      return users.filter(isStaffChatRecipient);
+    }
     if (Array.isArray(thread.participants) && thread.participants.length) {
       return thread.participants;
     }
-    if (thread.isTeamThread || !thread.participant) {
+    if (!thread.participant) {
       return users;
     }
     return [thread.participant].filter(Boolean);
@@ -1411,7 +1417,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       : "";
     const normalizedApiStatus = getStableDashboardChatApiDisplayStatus(normalizeDashboardChatApiStatus(apiStatus));
     const apiStatusBannerMarkup = renderDashboardChatApiStatusBanner(normalizedApiStatus, activeThreadId, escapeHtml);
-    const directCreateUsers = users.filter((user) => user?.id && user.id !== currentUser?.id);
+    const directCreateUsers = users.filter((user) => isStaffChatRecipient(user) && user.id !== currentUser?.id);
     const normalizedChatCreatorMode = chatCreatorMode === "dm" ? "dm" : "group";
     const normalizedThreadFilter = getNormalizedThreadFilter(threadFilter);
     const inboxThreads = threads.filter(shouldShowThreadInInbox);

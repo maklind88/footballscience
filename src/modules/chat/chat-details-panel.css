@@ -28,6 +28,7 @@
 
 .dashboard-chat-details-people > li :is(.dashboard-presence-avatar, .dashboard-chat-details-avatar) {
   display: grid !important;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   inline-size: 2rem !important;
   block-size: 2rem !important;
@@ -42,6 +43,11 @@
   color: var(--desktop-chat-muted, #53636b) !important;
   font-size: .72rem;
   font-weight: 650;
+}
+
+.dashboard-chat-details-people > li .dashboard-chat-details-avatar:not(.has-photo) {
+  background: var(--desktop-chat-accent-soft, #e7f3ee) !important;
+  color: var(--desktop-chat-accent, #176b58) !important;
 }
 
 .dashboard-chat-details-avatar > img {

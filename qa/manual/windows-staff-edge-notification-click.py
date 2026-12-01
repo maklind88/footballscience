@@ -106,7 +106,19 @@ def main():
         except (RuntimeError, OSError):
             pass
         time.sleep(0.4)
-    print(json.dumps({'clicked': False, 'surface': 'Windows Notification Center', 'reason': 'synthetic notification not found in Windows shell UI'}))
+    roots = [window for window in desktop.windows() if window.process_id() in processes]
+    notification_ui = []
+    for root in roots:
+        name = root.window_text()
+        if 'notification' in name.lower() or 'action center' in name.lower():
+            notification_ui.append(name)
+    send_keys('{ESC}')
+    print(json.dumps({
+        'clicked': False,
+        'surface': 'Windows Notification Center',
+        'visibleNotificationWindows': notification_ui,
+        'reason': 'synthetic notification not found in Windows shell UI',
+    }))
     return 1
 
 

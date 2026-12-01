@@ -405,8 +405,9 @@ try {
   console.log(`Staff pages before send: ${getAppPages().length}; browser mode: ${stages.browserMode}`);
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge push test.');
   await sendBothNotifications();
-  stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
-  assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both Edge pushes.');
+  await waitForObservation(() => stages.edgeBackgroundEvents.filter(event => event.event === 'Notification displayed').length === 2, 12000);
+  await sleep(750);
+  stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery, true);
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge native receipt observation.');
   stages.chromeProcessCount = 0;
   stages.app.appPagesAtEvidence = getAppPages().length;
@@ -416,19 +417,25 @@ try {
   } else {
     assert.equal(stages.app.appPagesAtEvidence, 0, 'A Staff app page reopened before both native notifications arrived.');
   }
-  console.log(`Windows Notification Center received both Edge notifications; Staff pages: ${stages.app.appPagesAtEvidence}; Chrome processes: 0.`);
+  console.log(`Windows history Chat: ${stages.nativeEvidence.chat}; IDP: ${stages.nativeEvidence.idpFeedback}; Staff pages: ${stages.app.appPagesAtEvidence}; Chrome processes: 0.`);
   stages.clicks = {};
   for (const { name, label, path, view } of [
     { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, view: { openWorkspace: 'home', openChat: threadId, openMessage: messageId } },
     { name: 'idp', label: feedbackBody, path: '/?workspace=idp', view: { openWorkspace: 'idp' } },
   ]) {
     navigations.length = 0;
-    const click = await clickNativeNotification(label);
-    stages.clicks[name] = { click, ...await waitForClickDestination(path, view) };
-    assert.deepEqual(await chromeProcesses(), [], 'Chrome launched instead of Edge following an OS notification.');
-    await Promise.all(getAppPages().map(page => page.close()));
-    assert.equal(getAppPages().length, 0);
+    try {
+      const click = await clickNativeNotification(label);
+      stages.clicks[name] = { click, ...await waitForClickDestination(path, view) };
+      assert.deepEqual(await chromeProcesses(), [], 'Chrome launched instead of Edge following an OS notification.');
+    } catch (error) {
+      stages.clicks[name] = { error: error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
+    } finally {
+      await Promise.all(getAppPages().map(page => page.close()));
+      assert.equal(getAppPages().length, 0);
+    }
   }
+  assert.ok(stages.clicks.chat.activated && stages.clicks.idp.activated, 'Windows native click and Staff destination proof did not pass for both notifications.');
   }
 } catch (error) {
   // For a failed native probe preserve only the verifier's explicit JSON, never Chrome profile data.

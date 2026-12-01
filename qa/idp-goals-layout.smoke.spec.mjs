@@ -8,11 +8,17 @@ for (const width of [1450, 390]) {
       id: "goal-1", playerId: "p1", title: "Playing slower with more touches on the ball under pressure",
       description: "Recognise the available space before receiving and choose the next action with composure.",
       goalRole: "supporting", category: "Psychological", status: "active",
-      metricLabel: "Player observations of composed decisions under pressure", metricType: "observation",
-      currentValue: 3, targetValue: 5, cadence: "daily",
+      metricLabel: "Player observations of composed decisions under pressure", metricType: "count",
+      currentValue: 3, targetValue: 10, cadence: "weekly",
     };
     let goals = [goal];
     const note = "Looked up before receiving and found the forward pass. Repeat this in the next training session, including when the first option is blocked.";
+    const playerCheckinNote = "A player log has its own session history";
+    const playerGoalAttempts = [{
+      goalId: goal.id, target: 10, total: 5, weekStart: "2026-11-30", weekEnd: "2026-12-06",
+      entries: [{ id: "session-2", sessionDate: "2026-12-02", attempts: 2, revision: 1 },
+        { id: "session-1", sessionDate: "2026-12-01", attempts: 3, revision: 1 }],
+    }];
     await page.route("**/__idp-goals-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>',
@@ -20,7 +26,11 @@ for (const width of [1450, 390]) {
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : {
-        profile, focuses: [], goals, goalCheckins: [{ id: "check-1", goalId: "goal-1", checkinOn: "2026-09-23", note }],
+        profile, focuses: [], goals, playerGoalAttempts,
+        goalCheckins: [
+          { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", note },
+          { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", note: playerCheckinNote },
+        ],
       } });
     });
     async function openGoals() {
@@ -52,7 +62,14 @@ for (const width of [1450, 390]) {
     const card = page.locator(".idp-goals-board .idp-goal-card");
     await expect(card).toHaveCount(1);
     await expect(card).toContainText(goal.metricLabel);
-    await expect(card).toContainText(note);
+    await expect(card.locator(".idp-goal-footer")).toContainText(note);
+    await expect(card.locator(".idp-goal-footer")).not.toContainText(playerCheckinNote);
+    await expect(card.locator(".idp-goal-metrics > span").nth(1).locator("strong")).toHaveText("3");
+    const playerAttempts = card.getByRole("region", { name: "Player-reported attempts" });
+    await expect(playerAttempts).toContainText("5 of 10 attempts");
+    await expect(playerAttempts).toContainText("Week of 30 Nov 2026");
+    await playerAttempts.getByText("Session history", { exact: true }).click();
+    await expect(playerAttempts.getByRole("listitem")).toHaveText(["2 Dec 2026 2 attempts", "1 Dec 2026 3 attempts"]);
     await expect(card.locator(".idp-goal-metrics strong").first()).toHaveCSS("white-space", "normal");
     const cardBox = await card.boundingBox();
     const gridBox = await page.locator(".idp-goals-grid").first().boundingBox();
@@ -64,6 +81,7 @@ for (const width of [1450, 390]) {
     goals = [goal, { ...goal, id: "goal-2", title: "First touch into space", category: "Technical" }, { ...goal, id: "goal-3", goalRole: "leadership", category: "Leadership", title: "Organise the midfield before the restart" }];
     await openGoals();
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(3);
+    await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
   });

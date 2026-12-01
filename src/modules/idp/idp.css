@@ -1,4 +1,5 @@
 @import url("./game-model/action-flow.css");
+@import url("./idp-goal-attempts.css");
 
 .idp-workspace {
   min-height: 100%;

@@ -64,8 +64,9 @@ test("player sharing keeps each active IDP focus and its linked records independ
       add column deleted_at timestamptz, add column banned_until timestamptz,
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
-  const changes = readdirSync(migrationDirectory).filter((name) => /_idp_(player_leadership_focus|card_seen_receipts)\.sql$/.test(name)).sort();
-  assert.equal(changes.length, 2, "expected the leadership and receipt migrations");
+  const changes = readdirSync(migrationDirectory).filter((name) =>
+    /_idp_(player_leadership_focus|card_seen_receipts|player_goal_attempts)\.sql$/.test(name)).sort();
+  assert.equal(changes.length, 3, "expected the leadership, receipt, and goal attempts migrations");
   for (const migration of [...migrations, ...changes]) {
     try {
       await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
@@ -209,6 +210,108 @@ test("player sharing keeps each active IDP focus and its linked records independ
     assert.equal(Number.isFinite(Date.parse(seen.staffSeenAt)), true);
     assert.equal(await write(mark), false);
     assert.deepEqual(await read(reflectionHistory), [seen]);
+  });
+
+  await t.test("weekly attempts sum session entries and protect the shared coaching agreement", async () => {
+    const firstSession = id(750);
+    const secondSession = id(751);
+    const coachCheckin = id(752);
+    const previousAccountSession = id(753);
+    const team = id(301);
+    const organization = id(101);
+    const todaySql = "(statement_timestamp() at time zone 'America/New_York')::date";
+    const playerProgress = (user = 4, player = "player-one") =>
+      `select public.read_player_idp_goal_attempts('${id(user)}', '${player}')`;
+    const staffProgress = ({ actor = 1, clubTeam = team } = {}) =>
+      `select public.read_staff_idp_goal_attempts('${id(actor)}', '${organization}', '${clubTeam}', 'player-one')`;
+    const save = ({
+      user = 4, player = "player-one", goalId = goal.main, entryId = firstSession, date = todaySql,
+      attempts = 2, revision = 0,
+    } = {}) => `select public.save_player_idp_goal_attempts(
+      '${id(user)}', '${player}', '${goalId}', '${entryId}', ${date}, ${attempts}, ${revision})`;
+
+    await sql(`
+      update public.idp_development_goals set player_tracks_attempts = true, metric_type = 'count',
+        target_value = 10, cadence = 'weekly', current_value = 6, created_at = now() - interval '7 days'
+      where id in ('${goal.main}', '${goal.private}');
+      insert into public.idp_goal_checkins (id, organization_id, team_id, player_id, profile_id, goal_id, value, checkin_on)
+      values ('${coachCheckin}', 'club-ncc', 'team-ncc-first', 'player-one', '${id(700)}', '${goal.main}', 6, ${todaySql});
+    `);
+    assert.deepEqual(await read(playerProgress()), []);
+    assert.deepEqual(await write(save()), { state: "unavailable" });
+    assert.equal((await write(staffSharing("publish", "goal", goal.main, { revision: 1, version: 2 }))).state, "ready");
+
+    const [initial] = await read(playerProgress());
+    assert.equal(initial.goalId, goal.main);
+    assert.equal(initial.target, 10);
+    assert.equal(initial.total, 0);
+    assert.equal(initial.canLog, true);
+    assert.deepEqual(initial.entries, []);
+    assert.equal(new Date(initial.weekStart).getUTCDay(), 1);
+    assert.equal(new Date(initial.weekEnd).getUTCDay(), 0);
+    assert.equal(initial.minDate, initial.weekStart);
+    assert.equal(initial.maxDate, (await sql(`select ${todaySql}`)).trim());
+    assert.deepEqual(await read(staffProgress()), [initial, {
+      ...initial, goalId: goal.private, canLog: false,
+    }].sort((left, right) => left.goalId.localeCompare(right.goalId)));
+    for (const call of [playerProgress(), staffProgress(), save()]) {
+      for (const role of ["anon", "authenticated"]) {
+        assert.equal(await statementOutcome(db, call, { role, jwt: { sub: id(4) } }), "42501");
+      }
+    }
+    assert.equal(await statementOutcome(db, staffProgress({ actor: 2 }), service), "42501");
+    assert.equal(await statementOutcome(db, staffProgress({ clubTeam: id(999) }), service), "42501");
+    assert.equal(await read(playerProgress(5)), null);
+    assert.deepEqual(await read(playerProgress(5, "player-two")), []);
+    assert.deepEqual(await write(save({ user: 5, player: "player-two" })), { state: "unavailable" });
+    assert.deepEqual(await write(save({ goalId: goal.private })), { state: "unavailable" });
+    assert.deepEqual(await write(save({ date: `${todaySql} + 1` })), { state: "invalid" });
+    assert.deepEqual(await write(save({ date: `${todaySql} - 7` })), { state: "invalid" });
+    assert.deepEqual(await write(save({ attempts: 1000 })), { state: "invalid" });
+    assert.deepEqual(await write(save({ attempts: -1 })), { state: "invalid" });
+    assert.deepEqual(await write(save({ entryId: coachCheckin, revision: 1 })), { state: "conflict" });
+
+    const first = await write(save());
+    assert.deepEqual(first, { state: "saved", progress: {
+      ...initial, total: 2, entries: [{ id: firstSession, sessionDate: initial.maxDate, attempts: 2, revision: 1 }],
+    } });
+    assert.deepEqual(await write(save()), first);
+    assert.deepEqual(await write(save({ attempts: 7 })), { state: "conflict" });
+    assert.equal((await write(save({ entryId: secondSession, attempts: 3 }))).progress.total, 5);
+    const revised = await write(save({ attempts: 4, revision: 1 }));
+    assert.equal(revised.progress.total, 7);
+    assert.equal(revised.progress.entries.find((entry) => entry.id === firstSession).revision, 2);
+    assert.deepEqual(await write(save({ attempts: 4, revision: 1 })), revised);
+    assert.deepEqual(await write(save({ attempts: 8, revision: 1 })), { state: "conflict" });
+    assert.deepEqual((await read(staffProgress())).find((item) => item.goalId === goal.main), revised.progress);
+    assert.deepEqual(await read(playerProgress()), [revised.progress]);
+
+    await sql(`
+      insert into public.idp_goal_checkins (
+        id, organization_id, team_id, player_id, profile_id, goal_id, value, checkin_on, entry_source, created_by
+      ) values (
+        '${previousAccountSession}', 'club-ncc', 'team-ncc-first', 'player-one', '${id(700)}', '${goal.main}',
+        8, ${todaySql}, 'player_attempts', '${id(5)}'
+      );
+      insert into public.idp_goal_checkins (
+        organization_id, team_id, player_id, profile_id, goal_id, value, checkin_on, entry_source, created_by
+      )
+      select 'club-ncc', 'team-ncc-first', 'player-one', '${id(700)}', '${goal.main}', 1, ${todaySql}, 'player_attempts', '${id(4)}'
+      from generate_series(1, 51);
+    `);
+    assert.deepEqual(await write(save({ entryId: previousAccountSession, revision: 1, attempts: 9 })), { state: "conflict" });
+    const [bounded] = await read(playerProgress());
+    assert.equal(bounded.total, 58);
+    assert.equal(bounded.entries.length, 50);
+    assert.equal((await read(staffProgress())).find((item) => item.goalId === goal.main).total, 66);
+    assert.equal(Number((await sql(`select current_value from public.idp_development_goals where id = '${goal.main}'`)).trim()), 6);
+
+    await sql(`update public.idp_development_goals set target_value = 12 where id = '${goal.main}'`);
+    assert.deepEqual(await read(playerProgress()), []);
+    assert.deepEqual(await write(save()), { state: "unavailable" });
+    const stale = (await read(staffProgress())).find((item) => item.goalId === goal.main);
+    assert.equal(stale.canLog, false);
+    assert.equal(stale.total, 66);
   });
 
   const withdrawn = await write(staffSharing("withdraw", "focus", focus.supporting, { revision: 1 }));

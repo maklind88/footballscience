@@ -1,0 +1,53 @@
+.idp-goal-player-attempts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--idp-subtle);
+  border: 1px solid var(--idp-line);
+  border-radius: 8px;
+}
+
+.idp-goal-attempts-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.idp-goal-attempts-summary > div {
+  display: grid;
+  gap: 3px;
+}
+
+.idp-goal-player-attempts .idp-goal-attempts-summary strong { color: var(--idp-cobalt); }
+.idp-goal-attempts-summary > span,
+.idp-goal-player-attempts li { font-size: .85rem; color: var(--idp-muted); }
+
+.idp-goal-player-attempts details {
+  border-top: 1px solid var(--idp-line);
+}
+
+.idp-goal-player-attempts summary {
+  padding-block: 9px 3px;
+  color: var(--idp-cobalt);
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.idp-goal-player-attempts ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idp-goal-player-attempts li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}

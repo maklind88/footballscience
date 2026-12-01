@@ -17,6 +17,7 @@ const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
+const { readStaffPlayerGoalAttempts } = require("./idp-goal-attempts.js");
 
 const IDP_SCHEMA = "footballscience-idp-v1";
 const CATEGORIES = new Set(["Technical", "Tactical", "Physical", "Psychological", "Leadership"]);
@@ -570,7 +571,10 @@ async function getPlayerDevelopment(query, actor) {
   ]);
   const failed = [profiles, focuses, clipBank, evidence, reviews, actions, milestones, ownership, interventions, goals, goalCheckins].find((result) => !result.ok);
   if (failed) return failed;
-  const enrichedClipBank = await enrichClipBankItems(clipBank.payload, scope);
+  const [enrichedClipBank, playerGoalAttempts] = await Promise.all([
+    enrichClipBankItems(clipBank.payload, scope),
+    goals.payload.some((goal) => goal.player_tracks_attempts === true) ? readStaffPlayerGoalAttempts(actor, playerId) : [],
+  ]);
   return {
     ok: true,
     payload: {
@@ -586,6 +590,7 @@ async function getPlayerDevelopment(query, actor) {
       interventions: interventions.payload,
       goals: goals.payload,
       goalCheckins: goalCheckins.payload,
+      ...(playerGoalAttempts.length ? { playerGoalAttempts } : {}),
       sync: sync.payload,
     },
   };

@@ -455,6 +455,7 @@ export function normalizeIdpGoalCheckin(value = {}) {
     playerId: normalizeText(value.playerId || value.player_id, 160),
     focusId: normalizeText(value.focusId || value.focus_id, 160),
     goalId: normalizeText(value.goalId || value.goal_id, 160),
+    entrySource: (value.entrySource ?? value.entry_source) === "player_attempts" ? "player_attempts" : "staff",
     value: normalizeOptionalNumber(value.value),
     confidence: normalizeOptionalNumber(value.confidence),
     note: normalizeText(value.note, 800),
@@ -466,6 +467,21 @@ export function normalizeIdpGoalCheckin(value = {}) {
     createdAt: normalizeText(value.createdAt || value.created_at, 80),
     updatedAt: normalizeText(value.updatedAt || value.updated_at, 80),
   };
+}
+
+export function normalizeIdpPlayerGoalAttempts(value) {
+  const goalId = normalizeText(value?.goalId, 160);
+  const weekStart = normalizeDate(value?.weekStart);
+  const weekEnd = normalizeDate(value?.weekEnd);
+  const { target, total } = value ?? {};
+  if (!goalId || !weekStart || !weekEnd || weekEnd < weekStart || !Number.isSafeInteger(target) || target < 1
+    || !Number.isSafeInteger(total) || total < 0) return null;
+  const entries = (Array.isArray(value.entries) ? value.entries : []).flatMap((entry) => {
+    const sessionDate = normalizeDate(entry?.sessionDate);
+    const attempts = entry?.attempts;
+    return sessionDate && Number.isSafeInteger(attempts) && attempts >= 0 ? [{ sessionDate, attempts }] : [];
+  });
+  return { goalId, weekStart, weekEnd, target, total, entries };
 }
 
 export function normalizeIdpMilestone(value = {}) {

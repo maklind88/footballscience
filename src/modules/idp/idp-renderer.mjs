@@ -840,7 +840,45 @@ function latestAddedGoal(detail = {}) {
 
 function goalCheckins(detail = {}, goalId = "") {
   return newestFirst(detail.goalCheckins || [], ["checkinOn", "createdAt"])
-    .filter((item) => item.goalId === goalId);
+    .filter((item) => item.goalId === goalId && item.entrySource !== "player_attempts");
+}
+
+const attemptDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+
+function formatAttemptDate(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? attemptDate.format(time) : value;
+}
+
+function renderPlayerGoalAttempts(report) {
+  if (!report) return "";
+  const { weekStart, total, target, entries } = report;
+  return `
+    <section class="idp-goal-player-attempts" aria-label="Player-reported attempts">
+      <div class="idp-goal-attempts-summary">
+        <div>
+          <small>Player-reported attempts</small>
+          <strong>${escapeHtml(total)} of ${escapeHtml(target)} attempts</strong>
+        </div>
+        <span>Week of <time datetime="${escapeHtml(weekStart)}">${escapeHtml(formatAttemptDate(weekStart))}</time></span>
+      </div>
+      ${entries.length ? `
+        <details>
+          <summary>Session history</summary>
+          <ul>
+            ${entries.map(({ sessionDate, attempts }) => `
+              <li>
+                <time datetime="${escapeHtml(sessionDate)}">${escapeHtml(formatAttemptDate(sessionDate))}</time>
+                <span>${escapeHtml(attempts)} ${attempts === 1 ? "attempt" : "attempts"}</span>
+              </li>
+            `).join("")}
+          </ul>
+        </details>
+      ` : ""}
+    </section>
+  `;
 }
 
 function numericGoalValue(value) {
@@ -867,6 +905,7 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   const checkins = goalCheckins(detail, goal.id);
   const linkedFocus = (detail.focuses || []).find((focus) => focus.id === goal.focusId);
   const latest = checkins[0] || {};
+  const playerAttempts = detail.playerGoalAttempts?.find(({ goalId }) => goalId === goal.id);
   const progress = goalProgress(goal);
   const role = goalRoleLabel(goal.goalRole);
   const isLeadership = goal.goalRole === "leadership" || goal.category === "Leadership";
@@ -890,6 +929,7 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         <span><small>Target</small><strong>${escapeHtml(formatGoalValue(goal.targetValue, goal.unit))}</strong></span>
         <span><small>Cadence</small><strong>${escapeHtml(goal.cadence || "weekly")}</strong></span>
       </div>
+      ${renderPlayerGoalAttempts(playerAttempts)}
       <div class="idp-goal-footer">
         <small>${escapeHtml(latest.note ? `Latest: ${latest.note}` : latest.checkinOn ? `Last check-in ${formatShortDate(latest.checkinOn)}` : goal.dueOn ? `Due ${formatShortDate(goal.dueOn)}` : "No check-in yet")}</small>
         ${canEdit ? `

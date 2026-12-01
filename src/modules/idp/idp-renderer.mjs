@@ -490,14 +490,12 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
     const focus = entry.focus || {};
     const active = selectedPlayerId === profile.playerId;
     const playerName = profile.playerName || "Player";
-    const squadNumber = playerSquadNumber(profile);
     const ownerId = primaryOwnerId(profile, focus);
     const idpInactive = isInactiveIdpProfile(profile);
     const tone = statusTone(entry.overallStatus);
     const nextAction = idpInactive ? "Monitor availability" : coachLabel(entry.nextAction || "Add evidence");
     return `
       <button type="button" class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" data-idp-player="${escapeHtml(profile.playerId)}">
-        <span class="idp-overview-rank" aria-label="${escapeHtml(squadNumber ? `Squad number ${squadNumber}` : "Squad number not set")}">${escapeHtml(squadNumber || "-")}</span>
         <span class="idp-overview-player">
           ${renderOverviewPlayerAvatar(profile)}
           <span>
@@ -1439,7 +1437,6 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
       </div>
       <div class="idp-overview-table" role="table" aria-label="Player development overview">
         <div class="idp-overview-row is-header" role="row">
-          <span>#</span>
           <span>Player</span>
           <span>Current Focus</span>
           <span>Observations</span>

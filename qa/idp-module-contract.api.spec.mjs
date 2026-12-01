@@ -1362,7 +1362,9 @@ test("idp renderer separates the overview from the player development profile", 
   const overviewHtml = renderIdpWorkspace(state, staffOptions);
 
   expect(overviewHtml).toContain("data-idp-player=\"p1\"");
-  expect(overviewHtml).toContain("Squad number 19");
+  expect(overviewHtml).not.toContain("idp-overview-rank");
+  expect(renderIdpWorkspace({ ...state, ui: { ...state.ui, searchQuery: "19" } }, staffOptions))
+    .toContain("data-idp-player=\"p1\"");
   expect(overviewHtml).toContain("data-idp-filter=\"status\"");
   expect(overviewHtml).toContain("data-idp-filter=\"owner\"");
   expect(overviewHtml).not.toContain("data-idp-filter=\"category\"");
@@ -1376,7 +1378,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("Current Focus");
   expect(overviewHtml).toContain("Next Action");
   expect(overviewHtml).toContain("Observations");
-  expect(overviewHtml).not.toMatch(/>(Profile|Review \/ IDP Coach)<\/span>/);
+  expect(overviewHtml).not.toMatch(/>(#|Profile|Review \/ IDP Coach)<\/span>/);
   expect(overviewHtml).not.toContain("data-idp-action=\"focus\"");
   expect(overviewHtml).not.toContain("Development Timeline");
 

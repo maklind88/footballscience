@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [1450, 390]) {
+for (const [width, expectedColumns] of [[1450, 4], [850, 2], [390, 1]]) {
   test(`IDP background sync preserves DOM, focus and unaffected sections at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     let revision = "r1";
@@ -36,6 +36,8 @@ for (const width of [1450, 390]) {
     const row = page.locator('[data-idp-player="p1"]');
     const nextAction = row.locator(".idp-overview-action");
     const reviewDate = nextAction.locator(".idp-overview-review-date");
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(expectedColumns);
     await expect(nextAction.locator("strong")).toHaveText("Review clip bank");
     await expect(reviewDate).toHaveText(dateOnProfile ? "Review overdue · 2000-01-15" : "Review 2099-02-20");
     await expect(reviewDate).toBeVisible();

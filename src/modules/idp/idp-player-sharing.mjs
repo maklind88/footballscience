@@ -3,6 +3,12 @@ const observationTypes = new Set(["Coach Note", "Training Observation", "Match O
 const goalStatuses = new Set(["active", "paused", "achieved", "at_risk"]);
 const kindLabels = new Map([["focus", "focus"], ["goal", "goal"], ["observation", "observation"]]);
 const savedIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="5" r="3"></circle>
+  <circle cx="6" cy="12" r="3"></circle>
+  <circle cx="18" cy="19" r="3"></circle>
+  <path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"></path>
+</svg>`;
 
 function escapeHtml(value = "") {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -20,7 +26,8 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "goal" && !goalStatuses.has(record.status || "active")) return "";
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
-  return `<button type="button" class="idp-share-record-button" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player">Share with player</button>`;
+  const iconOnly = kind !== "goal";
+  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player">${iconOnly ? `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>` : "Share with player"}</button>`;
 }
 
 function validItem(item, kind, id) {

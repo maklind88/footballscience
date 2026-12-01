@@ -2766,10 +2766,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
   min-height: 48px;
 }
 
-.idp-stream-item {
-  position: relative;
-}
-
 .idp-stream-item time {
   align-items: center;
   background: rgba(36, 87, 166, .1);
@@ -2782,7 +2778,7 @@ body.is-dark-mode .idp-team-mark.has-logo {
   justify-content: center;
 }
 
-.idp-stream-item div,
+.idp-stream-item > div,
 .idp-river-item div {
   border-bottom: 1px solid rgba(20, 32, 51, .1);
   display: grid;
@@ -2791,34 +2787,27 @@ body.is-dark-mode .idp-team-mark.has-logo {
   padding-bottom: 10px;
 }
 
-.idp-stream-item > div:not(.idp-stream-actions) {
-  padding-right: 54px;
+.idp-stream-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .idp-stream-actions {
   align-items: center;
-  border: 0;
   display: inline-flex;
+  flex: 0 0 auto;
   gap: 3px;
-  min-width: auto;
-  opacity: 0;
-  padding: 0;
-  pointer-events: none;
-  position: absolute;
-  right: 0;
-  top: 1px;
-  transition: opacity .14s ease, transform .14s ease;
-  z-index: 2;
 }
 
-.idp-stream-item:hover .idp-stream-actions,
-.idp-stream-item:focus-within .idp-stream-actions {
+.idp-stream-item:hover .idp-stream-actions button:not(.idp-share-icon-button),
+.idp-stream-item:focus-within .idp-stream-actions button:not(.idp-share-icon-button) {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(-1px);
 }
 
-.idp-stream-actions button {
+.idp-stream-actions button:not(.idp-share-icon-button) {
   align-items: center;
   background: rgba(255, 255, 255, .9);
   border: 1px solid rgba(17, 24, 39, .08);
@@ -2829,13 +2818,15 @@ body.is-dark-mode .idp-team-mark.has-logo {
   display: inline-flex;
   height: 22px;
   justify-content: center;
+  opacity: 0;
   padding: 0;
-  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
+  pointer-events: none;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, opacity .14s ease, transform .14s ease;
   width: 22px;
 }
 
-.idp-stream-actions button:hover,
-.idp-stream-actions button:focus-visible {
+.idp-stream-actions button:not(.idp-share-icon-button):hover,
+.idp-stream-actions button:not(.idp-share-icon-button):focus-visible {
   background: #fff;
   border-color: rgba(15, 118, 110, .22);
   color: #0f766e;
@@ -2843,13 +2834,13 @@ body.is-dark-mode .idp-team-mark.has-logo {
   transform: translateY(-1px);
 }
 
-.idp-stream-actions [data-idp-delete-evidence]:hover,
-.idp-stream-actions [data-idp-delete-evidence]:focus-visible {
+.idp-stream-actions button[data-idp-delete-evidence]:hover,
+.idp-stream-actions button[data-idp-delete-evidence]:focus-visible {
   border-color: rgba(180, 35, 24, .24);
   color: #b42318;
 }
 
-.idp-stream-actions svg {
+.idp-stream-actions button:not(.idp-share-icon-button) svg {
   fill: none;
   height: 12px;
   stroke: currentColor;
@@ -5055,17 +5046,9 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   color: #2457a6;
 }
 
-.idp-stream-item div,
+.idp-stream-item > div,
 .idp-river-item div {
   border-color: rgba(17, 24, 39, .08);
-}
-
-.idp-stream-item .idp-stream-actions {
-  border: 0;
-  display: inline-flex;
-  gap: 3px;
-  min-width: auto;
-  padding: 0;
 }
 
 .idp-river-item > span {
@@ -5239,7 +5222,7 @@ body.is-dark-mode .idp-stage-actions-menu button:focus-visible {
   color: #0f766e;
 }
 
-body.is-dark-mode .idp-stream-actions button {
+body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   background: rgba(255, 255, 255, .9);
   border-color: rgba(17, 24, 39, .1);
   color: #475467;
@@ -5450,7 +5433,7 @@ body.is-dark-mode .idp-stream-actions button {
 }
 
 @media (hover: none) {
-  .idp-stream-actions {
+  .idp-stream-actions button:not(.idp-share-icon-button) {
     opacity: .78;
     pointer-events: auto;
   }

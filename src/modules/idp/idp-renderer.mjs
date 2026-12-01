@@ -1096,12 +1096,14 @@ function renderProfileScoutingRadar(profile = {}, options = {}, ui = {}) {
   );
 }
 
-function renderObservationButtons(item = {}, canEdit = false) {
-  if (!canEdit || !item.id) return "";
+function renderObservationButtons(item = {}, canEdit = false, canShare = false) {
+  const share = canShare ? renderIdpPlayerSharingButton("observation", item) : "";
+  const canManage = canEdit && item.id;
+  if (!canManage && !share) return "";
   const id = escapeHtml(item.id);
   return `
     <div class="idp-stream-actions" aria-label="Observation actions">
-      <button type="button" data-idp-edit-evidence="${id}" aria-label="Edit observation" title="Edit observation">
+      ${canManage ? `<button type="button" data-idp-edit-evidence="${id}" aria-label="Edit observation" title="Edit observation">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path>
           <path d="M13.5 6 18 10.5"></path>
@@ -1115,7 +1117,8 @@ function renderObservationButtons(item = {}, canEdit = false) {
           <path d="M8 7l1-3h6l1 3"></path>
           <path d="M7 7l1 13h8l1-13"></path>
         </svg>
-      </button>
+      </button>` : ""}
+      ${share}
     </div>
   `;
 }
@@ -1656,12 +1659,13 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
     <div class="idp-stream-item">
       <time>${escapeHtml(formatShortDate(item.createdAt, "--"))}</time>
       <div>
-        <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
+        <div class="idp-stream-heading">
+          <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
+          ${renderObservationButtons(item, canEdit, canShare)}
+        </div>
         ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
         <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
-        ${canShare ? renderIdpPlayerSharingButton("observation", item) : ""}
       </div>
-      ${renderObservationButtons(item, canEdit)}
     </div>
   `;
 }

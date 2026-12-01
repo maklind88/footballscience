@@ -6,13 +6,13 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, canEdit = true, courageCoach = false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
     focuses: structuredClone(rows),
     goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
-    evidence: [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note" }],
+    evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note" }],
     interventions: [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
   };
   const initial = structuredClone(detail);
@@ -138,6 +138,47 @@ test("all three saved active focuses open their own player-sharing preview", asy
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
   }
   expect(loaded).toEqual(rows.map(({ id }) => id));
+});
+
+test("focus and observation share icons have a tooltip and open the existing preview", async ({ page }) => {
+  const focus = { ...focuses[0], id: "4765b949-4f59-4303-9d91-1515353b0101" };
+  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", note: "Opened the passing lane", evidenceType: "Coach Note" };
+  const goal = { id: "4765b949-4f59-4303-9d91-1515353b0103", title: "Three controlled receptions", status: "active" };
+  const { writes } = await mount(page, { rows: [focus], evidence: [note], goals: [goal], courageCoach: true });
+  await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { sharing: { item: {
+      id: note.id, kind: "observation", title: note.evidenceType, description: note.note, revision: 0, sourceVersion: 1,
+    } } } });
+  });
+
+  const focusShare = page.getByRole("button", { name: "Share focus with player", exact: true });
+  const observationShare = page.getByRole("button", { name: "Share observation with player", exact: true });
+  await expect(focusShare.locator("svg")).toBeVisible();
+  await expect(observationShare.locator("svg")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share goal with player", exact: true })).toHaveText("Share with player");
+
+  const focusTip = focusShare.locator(".idp-share-tooltip");
+  await expect(focusTip).toBeHidden();
+  await focusShare.hover();
+  await expect(focusTip).toBeVisible();
+  await expect(focusTip).toHaveText("Share with player");
+  await page.mouse.move(0, 0);
+  await expect(focusTip).toBeHidden();
+
+  expect(await observationShare.evaluate((button) => {
+    const header = button.closest(".idp-stream-heading");
+    const rightEdge = Math.abs(header.getBoundingClientRect().right - button.getBoundingClientRect().right) < 1;
+    return rightEdge && button.getBoundingClientRect().bottom <= header.parentElement.lastElementChild.getBoundingClientRect().top;
+  })).toBe(true);
+  await page.getByRole("button", { name: "Delete observation", exact: true }).press("Tab");
+  await expect(observationShare).toBeFocused();
+  await expect(observationShare.locator(".idp-share-tooltip")).toBeVisible();
+  await observationShare.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Share observation", exact: true });
+  await expect(dialog.getByText(note.note)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeEnabled();
+  expect(writes).toEqual([]);
 });
 
 test("a Courage coach can publish and withdraw a legacy player focus", async ({ page }) => {

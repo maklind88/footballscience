@@ -4,9 +4,7 @@
   gap: 4px;
 }
 
-.idp-focus-card-actions .idp-share-record-button,
 .idp-signal-stream-panel [data-idp-staff-player-feedback],
-.idp-stream-item .idp-share-record-button,
 .idp-share-dialog .idp-share-record-button {
   justify-self: start;
   min-height: 32px;
@@ -18,6 +16,73 @@
   font: inherit;
   font-size: .75rem;
   cursor: pointer;
+}
+
+.idp-share-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--focus-accent, var(--idp-teal, #0f766e));
+  cursor: pointer;
+}
+
+.idp-share-icon-button:hover,
+.idp-share-icon-button:focus-visible {
+  background: rgb(15 118 110 / 10%);
+  border-color: rgb(15 118 110 / 25%);
+}
+
+.idp-share-icon-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.idp-share-icon-button > svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.idp-share-icon-button .idp-share-tooltip {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 3;
+  visibility: hidden;
+  width: max-content;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #142033;
+  color: #fff;
+  font: 600 .75rem/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.idp-share-icon-button:focus-visible .idp-share-tooltip {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .idp-share-icon-button:hover .idp-share-tooltip {
+    visibility: visible;
+  }
+}
+
+@media (pointer: coarse) {
+  .idp-share-icon-button {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .idp-share-dialog {

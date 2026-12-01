@@ -3,7 +3,7 @@
   --chat-composer-line: 41px;
   --chat-composer-control-offset: calc((var(--chat-composer-line) + 2px - var(--chat-composer-control)) / 2);
   display: grid !important;
-  grid-template-columns: var(--chat-composer-control) minmax(0, 1fr) repeat(2, var(--chat-composer-control)) !important;
+  grid-template-columns: var(--chat-composer-control) minmax(0, 1fr) var(--chat-composer-control) !important;
   align-items: end !important;
   gap: .45rem !important;
   min-height: 0 !important;
@@ -18,12 +18,23 @@
 
 .dashboard-chat-widget.is-open .dashboard-chat-input-shell {
   display: grid !important;
+  grid-template-columns: minmax(0, 1fr) var(--chat-composer-control);
+  align-items: end;
+  column-gap: .25rem;
   min-width: 0;
-  padding-inline: .85rem;
+  padding-inline: .85rem .25rem;
   border: 1px solid var(--desktop-chat-line, #e2e8ec) !important;
   border-radius: calc((var(--chat-composer-line) + 2px) / 2) !important;
   background: var(--desktop-chat-panel, #f6f7f8) !important;
   box-shadow: none !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-input-shell > .dashboard-chat-compose-status {
+  grid-column: 1 / -1;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-input-shell > .dashboard-chat-emoji-menu {
+  margin-block-end: calc(var(--chat-composer-control-offset) - 1px);
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-input-shell:focus-within {

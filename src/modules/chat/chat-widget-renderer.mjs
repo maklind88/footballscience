@@ -1799,9 +1799,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 placeholder="Message"
                 aria-label="${escapeHtml(`Message ${activeThreadLabel}`)}"
               ></textarea>
+              ${emojiPickerMarkup}
               ${mentionPickerMarkup}
             </div>
-            ${emojiPickerMarkup}
             ${showVoiceRecording ? `<button type="button" class="dashboard-chat-record-voice" data-dashboard-chat-record-voice aria-label="Record voice message" title="Record voice message"${attachmentDraft ? " hidden" : ""}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="3" width="6" height="12" rx="3" />

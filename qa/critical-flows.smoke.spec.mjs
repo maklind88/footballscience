@@ -456,26 +456,29 @@ async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } =
     const primary = [...composer.querySelectorAll(":scope > button")].find((button) => button.getClientRects().length);
     return {
       shell: measure(shell),
+      input: measure(shell.querySelector("[data-dashboard-chat-input]")),
       emoji: measure(emojiMenu.querySelector("summary")),
       attachment: measure(attachmentMenu.querySelector("summary")),
       primary: measure(primary),
-      separateControls: [attachmentMenu, emojiMenu, primary].every((control) => control.parentElement === composer),
-      containsInput: Boolean(shell.querySelector("[data-dashboard-chat-input]")),
+      externalControls: [attachmentMenu, primary].every((control) => control.parentElement === composer),
+      emojiInField: emojiMenu.parentElement === shell,
       leftPadding: parseFloat(formStyle.paddingLeft),
       rightPadding: parseFloat(formStyle.paddingRight),
     };
   });
-  const { shell, emoji, attachment, primary, separateControls, containsInput, leftPadding, rightPadding } = geometry;
-  expect(separateControls).toBe(true);
-  expect(containsInput).toBe(true);
+  const { shell, input, emoji, attachment, primary, externalControls, emojiInField, leftPadding, rightPadding } = geometry;
+  expect(externalControls).toBe(true);
+  expect(emojiInField).toBe(true);
   for (const button of [emoji, attachment, primary]) {
     expect(button.width).toBeCloseTo(36, 0);
     expect(button.height).toBeCloseTo(button.width, 0);
     expect(button.radius).toBeGreaterThanOrEqual(button.width / 2 - 0.5);
   }
   expect(attachment.right).toBeLessThan(shell.left);
-  expect(shell.right).toBeLessThan(emoji.left);
-  expect(emoji.right).toBeLessThan(primary.left);
+  expect(input.right).toBeLessThanOrEqual(emoji.left);
+  expect(emoji.right).toBeLessThan(shell.right);
+  expect(shell.right - emoji.right).toBeLessThanOrEqual(8);
+  expect(shell.right).toBeLessThan(primary.left);
   expect(Math.abs(emoji.centerY - attachment.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(attachment.centerY - primary.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(leftPadding - rightPadding)).toBeLessThanOrEqual(1);

@@ -13,6 +13,16 @@ const chatNavIconMarkup = `
   </svg>
 `;
 
+const attachmentMenuIconPaths = {
+  document: '<path d="M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8.5L13.5 3Z"/><path d="M13.5 3v5.5H19M8.5 13h7M8.5 16.5h7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3.5 16.5 4.2-3.8a1 1 0 0 1 1.4.1l2.2 2.2 4.1-4a1 1 0 0 1 1.4 0l4.2 4.2"/>',
+  camera: '<path d="M4.5 7H7l1.2-2a1 1 0 0 1 .9-.5h5.8a1 1 0 0 1 .9.5L17 7h2.5A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8.5A1.5 1.5 0 0 1 4.5 7Z"/><circle cx="12" cy="13.25" r="3.2"/>',
+};
+
+function renderAttachmentMenuIcon(kind) {
+  return `<svg class="dashboard-chat-attachment-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${attachmentMenuIconPaths[kind]}</svg>`;
+}
+
 function defaultEscapeHtml(value) {
   return String(value ?? "");
 }
@@ -1782,9 +1792,15 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 <span aria-hidden="true">+</span>
               </summary>
               <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">Attach document</button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">Upload image</button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>Take photo</button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
+                  ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">
+                  ${renderAttachmentMenuIcon("image")}<span>Upload image</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>
+                  ${renderAttachmentMenuIcon("camera")}<span>Take photo</span>
+                </button>
               </div>
             </details>
             <input type="file" data-dashboard-chat-attachment-input hidden />

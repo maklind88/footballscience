@@ -7,9 +7,23 @@
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-attachment-menu .dashboard-chat-more-action {
-  min-height: 2.15rem !important;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  align-items: center;
+  gap: .65rem !important;
+  min-height: 2.375rem !important;
   padding: .35rem .65rem !important;
   text-align: start;
+}
+
+.dashboard-chat-attachment-menu-icon {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--desktop-chat-muted, currentColor);
+}
+
+.dashboard-chat-attachment-menu .dashboard-chat-more-action:is(:hover, :focus-visible) .dashboard-chat-attachment-menu-icon {
+  color: var(--desktop-chat-accent, currentColor);
 }
 
 .dashboard-chat-camera-dialog {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 const scheduleKey = "football-schedule-v1";
@@ -4062,21 +4063,28 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   });
 });
 
-test("Chat attachment preview opens above chat with toolbar controls", async ({ page }) => {
+test("Chat attachment preview renders PDF pages under the production CSP", async ({ page }) => {
   const messageId = `qa-chat-attachment-${Date.now()}`;
   const attachmentName = "qa-match-recovery-brief.pdf";
   const nextAttachmentName = "qa-next.svg";
-  const pdf = [
-    "%PDF-1.4",
-    "1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj",
-    "2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj",
-    "3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 320 180]>> endobj",
-    "trailer <</Root 1 0 R>>",
-    "%%EOF",
-  ].join("\n");
+  const streams = ["1 0 0 rg", "0 0 1 rg"].map((color) => `${color}\n40 30 240 120 re f\n`);
+  const pdfObjects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    ...streams.map((_, index) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 180] /Resources << >> /Contents ${index + 5} 0 R >>`),
+    ...streams.map((stream) => `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}endstream`),
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = pdfObjects.map((object, index) => {
+    const offset = Buffer.byteLength(pdf);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(offset).padStart(10, "0")} 00000 n \n`;
+  });
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.join("")}trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   const signedUrls = {
-    [`qa/${attachmentName}`]: `data:application/pdf;base64,${Buffer.from(pdf).toString("base64")}`,
-    [`qa/${nextAttachmentName}`]: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="18" fill="#0f172a"/><text x="160" y="96" text-anchor="middle" font-family="Arial" font-size="24" fill="#ffffff">QA preview</text></svg>')}`,
+    [`qa/${attachmentName}`]: `/qa/${attachmentName}`,
+    [`qa/${nextAttachmentName}`]: `/qa/${nextAttachmentName}`,
   };
   const now = new Date().toISOString();
   const serverMessages = [
@@ -4110,6 +4118,26 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
 
   await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const productionCsp = vercel.headers.flatMap((rule) => rule.headers)
+    .find((header) => header.key === "Content-Security-Policy").value;
+  await page.route((url) => url.pathname === "/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": productionCsp } });
+  });
+  let pdfRequests = 0;
+  await page.route(`**/qa/${attachmentName}`, async (route) => {
+    pdfRequests += 1;
+    if (pdfRequests === 1) {
+      await route.fulfill({ status: 404, body: "Fixture unavailable" });
+      return;
+    }
+    await route.fulfill({ contentType: "application/pdf", body: Buffer.from(pdf) });
+  });
+  await page.route(`**/qa/${nextAttachmentName}`, (route) => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="green"/></svg>',
+  }));
   await page.route("**/api/chat**", async (route) => {
     await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
   });
@@ -4166,14 +4194,45 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
   await expect(preview).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-title]")).toContainText(attachmentName);
   await expect(page.locator("[data-chat-attachment-preview-body]")).toBeVisible();
-  await expect(preview.locator(`iframe[title="${attachmentName}"]`)).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-download]")).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-save]")).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Open tab" })).toHaveAttribute("href", new RegExp(`/qa/${attachmentName}$`));
   await expect(preview.getByRole("button", { name: "Close attachment preview" })).toBeFocused();
+  const retry = preview.getByRole("button", { name: "Retry attachment preview" });
+  await expect(preview.getByText(/^The attachment could not be loaded\./)).toBeVisible();
+  await expect(retry).toBeVisible();
+  await expect(preview.locator("canvas.dashboard-chat-pdf-page")).toHaveCount(0);
+  await retry.click();
+
+  const expectPdfPage = async (pageNumber, pixel) => {
+    const pageLabel = `Page ${pageNumber} of 2`;
+    const canvas = preview.getByRole("img", { name: pageLabel, exact: true });
+    await expect(preview.getByText(pageLabel, { exact: true })).toBeVisible();
+    await expect(canvas).toBeVisible();
+    await expect(canvas).toHaveClass(/dashboard-chat-pdf-page/);
+    await expect.poll(() => canvas.evaluate((element) => {
+      const x = Math.floor(element.width / 2);
+      const y = Math.floor(element.height / 2);
+      return Array.from(element.getContext("2d").getImageData(x, y, 1, 1).data);
+    })).toEqual(pixel);
+  };
+  const previousPage = preview.getByRole("button", { name: "Previous PDF page" });
+  const nextPage = preview.getByRole("button", { name: "Next PDF page" });
+  await expectPdfPage(1, [255, 0, 0, 255]);
+  await expect(previousPage).toBeDisabled();
+  await nextPage.click();
+  await expectPdfPage(2, [0, 0, 255, 255]);
+  await expect(nextPage).toBeDisabled();
+  await previousPage.click();
+  await expectPdfPage(1, [255, 0, 0, 255]);
+  await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(attachmentName);
+
   await preview.getByRole("button", { name: "Next attachment" }).click();
   await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(nextAttachmentName);
+  await expect(preview.getByRole("img", { name: nextAttachmentName })).toBeVisible();
   await preview.getByRole("button", { name: "Previous attachment" }).click();
   await expect(preview.locator("[data-chat-attachment-preview-title]")).toHaveText(attachmentName);
+  await expectPdfPage(1, [255, 0, 0, 255]);
   await page.keyboard.press("ArrowRight");
   await expect(preview.locator("[data-chat-attachment-preview-count]")).toHaveText("2 of 2");
 

@@ -3,6 +3,8 @@ import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveChatPdfPackageAsset } from "../scripts/lib/chat-pdf-static-assets.mjs";
+import { CHAT_PDF_ASSET_BASE } from "../src/modules/chat/chat-pdf-assets.mjs";
 import {
   createQaServerIdentity,
   isQaServerReadyPath,
@@ -33,6 +35,7 @@ const contentTypes = {
   ".mp4": "video/mp4",
   ".png": "image/png",
   ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
   ".webp": "image/webp",
 };
 
@@ -118,6 +121,9 @@ function handleMockApi(req, res) {
 function resolveRequestPath(url = "/") {
   const parsedUrl = new URL(url, `http://${host}:${port}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
+  if (pathname.startsWith(CHAT_PDF_ASSET_BASE)) {
+    return resolveChatPdfPackageAsset(pathname);
+  }
   const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const filePath = path.resolve(rootDir, relativePath);
 

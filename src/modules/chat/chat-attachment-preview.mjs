@@ -1,3 +1,5 @@
+import { mountDashboardChatPdfPreview } from "./chat-pdf-preview.mjs";
+
 function safeText(value) {
   return String(value || "");
 }
@@ -115,6 +117,7 @@ export function createDashboardChatAttachmentPreview() {
   let previewRoot = null;
   let previewObjectUrl = "";
   let previewLoadToken = 0;
+  let stopPdfPreview = null;
   let restoreFocus = null;
   let previousBodyOverflow = "";
   let state = { items: [], index: 0 };
@@ -123,7 +126,9 @@ export function createDashboardChatAttachmentPreview() {
   const currentItem = () => state.items[state.index] || null;
   const canNavigatePreview = () => state.items.length > 1;
 
-  const revokeObjectUrl = () => {
+  const releasePreviewResources = () => {
+    stopPdfPreview?.();
+    stopPdfPreview = null;
     if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
     previewObjectUrl = "";
   };
@@ -131,7 +136,7 @@ export function createDashboardChatAttachmentPreview() {
   const close = () => {
     if (!previewRoot) return;
     previewLoadToken += 1;
-    revokeObjectUrl();
+    releasePreviewResources();
     previewRoot.remove();
     previewRoot = null;
     document.body.style.overflow = previousBodyOverflow;
@@ -185,10 +190,6 @@ export function createDashboardChatAttachmentPreview() {
       renderPreview(`<img src="${html(url)}" alt="${html(name)}">`);
       return;
     }
-    if (kind === "pdf") {
-      renderPreview(`<iframe src="${html(url)}#toolbar=1&navpanes=0" title="${html(name)}"></iframe>`);
-      return;
-    }
     if (kind === "video") {
       renderPreview(`<video controls playsinline src="${html(url)}" aria-label="${html(name)}"></video>`);
       return;
@@ -208,7 +209,7 @@ export function createDashboardChatAttachmentPreview() {
     if (!item?.url) return;
     const loadToken = previewLoadToken + 1;
     previewLoadToken = loadToken;
-    revokeObjectUrl();
+    releasePreviewResources();
     renderPreview(`
       <div class="dashboard-chat-attachment-preview-empty is-loading" role="status" aria-live="polite">
         <span aria-hidden="true">...</span>
@@ -222,8 +223,23 @@ export function createDashboardChatAttachmentPreview() {
       if (!response.ok) throw new Error("Preview request failed.");
       const blob = await response.blob();
       if (loadToken !== previewLoadToken) return;
+      const mimeType = blob.type || item.mimeType;
+      if (getPreviewKind(mimeType, item.name) === "pdf" || getPreviewKind(item.mimeType, item.name) === "pdf") {
+        previewObjectUrl = URL.createObjectURL(blob.slice(0, blob.size, "application/pdf"));
+        const bodyNode = previewRoot.querySelector("[data-chat-attachment-preview-body]");
+        stopPdfPreview = mountDashboardChatPdfPreview(bodyNode, blob, (error) => {
+          if (loadToken !== previewLoadToken) return;
+          stopPdfPreview?.();
+          stopPdfPreview = null;
+          const message = error?.name === "PasswordException"
+            ? "This PDF is password protected."
+            : "This PDF could not be displayed.";
+          renderPreview(previewUnavailableMarkup(item.name, message));
+        });
+        return;
+      }
       previewObjectUrl = URL.createObjectURL(blob);
-      renderFilePreview(previewObjectUrl, item.name, blob.type || item.mimeType);
+      renderFilePreview(previewObjectUrl, item.name, mimeType);
     } catch {
       if (loadToken !== previewLoadToken) return;
       const kind = getPreviewKind(item.mimeType, item.name);
@@ -231,7 +247,7 @@ export function createDashboardChatAttachmentPreview() {
         renderFilePreview(item.url, item.name, item.mimeType);
         return;
       }
-      renderPreview(previewUnavailableMarkup(item.name, "The browser blocked the embedded preview."));
+      renderPreview(previewUnavailableMarkup(item.name, "The attachment could not be loaded."));
     }
   };
 
@@ -262,6 +278,11 @@ export function createDashboardChatAttachmentPreview() {
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (!first || !last) return;
+    if (!previewRoot.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -316,6 +337,7 @@ export function createDashboardChatAttachmentPreview() {
       }
       if (event.target.closest("[data-chat-attachment-preview-retry]") && item) {
         void loadPreviewBlob(item);
+        previewRoot.querySelector("button[data-chat-attachment-preview-close]")?.focus();
       }
     });
     document.body.append(previewRoot);
@@ -332,6 +354,7 @@ export function createDashboardChatAttachmentPreview() {
       event.stopPropagation();
       close();
     }
+    if (event.target.closest?.(".dashboard-chat-pdf-scroll")) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();

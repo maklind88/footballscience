@@ -1,0 +1,272 @@
+.platform-session-view #sessionPlannerWorkspace {
+  --module-shadow: none;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  color: var(--fs-text);
+}
+
+#sessionPlannerWorkspace :is(.session-planner-hero, .session-card, .session-library-modal, .session-add-menu, .session-multiselect-menu) {
+  border-color: var(--fs-border) !important;
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong) !important;
+  color: var(--fs-text);
+  backdrop-filter: none;
+}
+
+#sessionPlannerWorkspace .session-planner-hero h1 {
+  color: var(--fs-text-strong);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+#sessionPlannerWorkspace :is(.session-overview-title, .session-builder-title-input, .session-card-head h2, .session-tool-panel-head strong) {
+  color: var(--fs-text-strong) !important;
+  letter-spacing: 0;
+}
+
+#sessionPlannerWorkspace :is(
+  .session-card-head > div > span, .session-builder-head > div > span, .session-builder-field > span,
+  .session-tool-panel-head > span, .session-medical-availability header span,
+  .session-date-pill em, .session-multiselect-value-list em, .session-multiselect-caret,
+  .session-post-notes-summary-copy small, .session-post-notes-field > span, .session-post-notes-history summary small,
+  .session-block-button :is(small, span), .session-field-readonly > span, .session-empty-state,
+  .session-library-item span, .session-periodization-card .periodization-day-detail small
+) {
+  color: var(--fs-text-muted) !important;
+  opacity: 1;
+}
+
+.platform-session-view #sessionPlannerWorkspace :is(
+  .session-date-strip, .session-detail-card, .session-tool-panel, .session-field-readonly,
+  .session-medical-availability, .session-block-empty, .session-periodization-card,
+  .session-post-notes-history, .session-post-notes-history-item, .session-post-notes-prompt-grid span
+) {
+  border-color: var(--fs-border) !important;
+  border-radius: 8px;
+  background: var(--fs-control-muted) !important;
+  color: var(--fs-text);
+}
+
+#sessionPlannerWorkspace .session-date-controls {
+  background: transparent !important;
+}
+
+#sessionPlannerWorkspace .session-date-strip {
+  min-width: 0;
+  mask-image: none;
+}
+
+#sessionPlannerWorkspace :is(
+  .session-date-nav-button, .session-date-today-button, .session-date-pill, .session-add-block-button,
+  .session-print-open-button, .session-block-button, .session-builder-action-button:not(.session-builder-action-button-danger),
+  .session-block-order-controls button, .session-multiselect-trigger, .session-add-menu button, .session-multiselect-clear,
+  .session-multiselect-option,
+  .session-media-actions button, .session-media-upload-button, [data-session-review-local],
+  .session-library-modal-head button, .session-print-control select, .session-history-toggle
+) {
+  border: 1px solid var(--fs-border-strong) !important;
+  border-radius: 8px;
+  background: var(--fs-button-bg) !important;
+  color: var(--fs-text) !important;
+}
+
+#sessionPlannerWorkspace :is(
+  .session-date-nav-button, .session-date-today-button, .session-date-pill, .session-print-open-button,
+  .session-block-button, .session-builder-action-button, .session-multiselect-trigger, .session-add-menu button,
+  .session-media-actions button, .session-media-upload-button, .session-history-toggle
+):not(:disabled, [aria-disabled="true"]):hover {
+  background: var(--fs-button-bg-hover) !important;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-date-pill {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+#sessionPlannerWorkspace .session-date-pill.has-session::after {
+  background: var(--fs-control-action);
+}
+
+#sessionPlannerWorkspace :is(.session-date-pill, .session-block-button).is-active,
+#sessionPlannerWorkspace :is(.session-multiselect-value-list i, .session-multiselect-option.is-selected) {
+  border-color: var(--fs-control-action) !important;
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+#sessionPlannerWorkspace :is(.session-date-pill, .session-block-button).is-active :is(span, strong, small, em) {
+  color: inherit !important;
+}
+
+#sessionPlannerWorkspace .session-date-pill.is-active.has-session::after {
+  background: var(--fs-control-action);
+}
+
+#sessionPlannerWorkspace :is(
+  .session-add-block-button, .session-builder-action-button-save, .session-print-primary-button
+):not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--fs-control-action) !important;
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+#sessionPlannerWorkspace :is(.session-add-block-button, .session-builder-action-button-save, .session-print-primary-button):not(:disabled, [aria-disabled="true"]):hover {
+  background: var(--fs-control-action-hover) !important;
+}
+
+#sessionPlannerWorkspace :is(.session-builder-action-button-danger, .session-block-delete-button) {
+  border-color: transparent !important;
+  border-radius: 8px;
+  background: var(--fs-danger-soft) !important;
+  color: color-mix(in srgb, var(--fs-danger) 75%, var(--fs-text-strong)) !important;
+}
+
+#sessionPlannerWorkspace :is(.session-builder-action-button-danger, .session-block-delete-button):not(:disabled, [aria-disabled="true"]):hover {
+  border-color: var(--fs-danger) !important;
+  background: var(--fs-danger-soft) !important;
+}
+
+#sessionPlannerWorkspace .session-card-head .session-total-time-chip {
+  background: var(--fs-control-selection) !important;
+}
+
+#sessionPlannerWorkspace .session-card-head .session-total-time-chip :is(span, b) {
+  color: var(--fs-control-selection-text) !important;
+}
+
+.platform-session-view #sessionPlannerWorkspace :is(
+  .session-builder-head, .session-builder-fields, .session-post-notes-body, .session-library-modal
+) :is(input:not([type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) {
+  border-color: var(--fs-input-border) !important;
+  border-radius: 8px;
+  background: var(--fs-input-bg) !important;
+  color: var(--fs-text) !important;
+}
+
+#sessionPlannerWorkspace :is(input, textarea)::placeholder {
+  color: var(--fs-text-muted) !important;
+  opacity: 1;
+}
+
+#sessionPlannerWorkspace :is(button, input, textarea, select, summary, a[href], [role="button"]):focus-visible,
+#sessionPlannerWorkspace .session-media-upload-button:has(input:focus-visible) {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: -2px;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:not(.is-empty) {
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong);
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-details {
+  grid-template-rows: none;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail.is-empty {
+  display: none;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-details:not(:has(.periodization-day-detail:not(.is-empty))) {
+  min-height: 2.75rem;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail strong {
+  color: var(--fs-text-strong);
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-load-label {
+  color: color-mix(in srgb, var(--load-color) 58%, var(--fs-text-strong));
+}
+
+#sessionPlannerWorkspace .session-medical-bucket > :is(strong, small) {
+  color: var(--fs-text-strong) !important;
+  opacity: 1;
+}
+
+body.is-dark-mode .platform-session-view #sessionPlannerWorkspace :is(
+  button, input, textarea, select, summary, [role="button"], [role="dialog"],
+  .session-planner-hero, .session-card, .session-tool-panel, .session-detail-card, .session-add-menu,
+  .session-multiselect-menu, .session-periodization-card .periodization-day-detail, .session-medical-availability,
+  .session-periodization-card :is(.periodization-load-gauge, .periodization-load-pin, .periodization-load-needle),
+  .session-medical-bucket, .session-media-upload-button, .session-player-board-preview,
+  .session-media-preview .session-pitch-diagram
+) {
+  box-shadow: none !important;
+}
+
+body.is-dark-mode #sessionPlannerWorkspace :is(
+  button, input, textarea, select, summary, [role="button"], h1, h2, h3, h4, p, em, i, span, strong, b, small, label
+):not(:where(.session-print-document *)) {
+  text-shadow: none !important;
+}
+
+body.is-dark-mode #sessionPlannerWorkspace :is(button, [role="button"], .session-media-upload-button) {
+  filter: none !important;
+}
+
+body.is-dark-mode #sessionPlannerWorkspace .session-block-row.is-drop-after::after,
+body.is-dark-mode #sessionPlannerWorkspace .session-block-row.is-drop-before::before {
+  box-shadow: none;
+}
+
+body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planner"] :is(.dashboard-chat-widget-root, .dashboard-chat-widget, .dashboard-chat-launcher) {
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planner"] :is(.dashboard-chat-widget-root, .dashboard-chat-widget) {
+  background: transparent !important;
+}
+
+@media (max-width: 820px) {
+  #sessionPlannerWorkspace .session-planner-hero h1 {
+    font-size: 1.65rem;
+  }
+
+  #sessionPlannerWorkspace .session-planner-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #sessionPlannerWorkspace .session-date-controls {
+    width: 100%;
+  }
+
+  #sessionPlannerWorkspace .session-date-strip {
+    flex: 1 1 0;
+  }
+
+  #sessionPlannerWorkspace :is(.session-date-nav-button, .session-date-today-button) {
+    min-height: 44px;
+    height: 44px;
+  }
+
+  #sessionPlannerWorkspace .session-date-nav-button {
+    width: 44px;
+  }
+
+  #sessionPlannerWorkspace .session-date-today-button {
+    padding-inline: 0.6rem;
+  }
+
+  #sessionPlannerWorkspace :is(.session-builder-action-row, .session-post-notes-card > summary) {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  #sessionPlannerWorkspace :is(.session-tools-card, .session-tool-panel, .session-media-drop) {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  #sessionPlannerWorkspace .session-player-board-panel-heading {
+    flex-wrap: wrap;
+  }
+
+  #sessionPlannerWorkspace .session-media-actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
+  }
+}

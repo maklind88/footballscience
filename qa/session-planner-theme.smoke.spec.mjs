@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+
+const color = (...channels) => (channels.length === 3 ? "rgb" : "rgba") + `(${channels.join(", ")})`;
+const date = "2026-12-01";
+
+async function expectReadable(locator, pseudo) {
+  await expect(locator).toBeVisible();
+  const ratio = await locator.evaluate((element, pseudo) => {
+    const parse = (value) => {
+      const parts = value.match(/[\d.]+/g).map(Number);
+      return value.startsWith("color(srgb ") ? [...parts.slice(0, 3).map((number) => 255 * number), parts[3]] : parts;
+    };
+    const mix = ([r, g, b, alpha = 1], behind) => [r, g, b].map((x, i) => alpha * x + (1 - alpha) * behind[i]);
+    const luminance = (channels) => channels.reduce((total, value, index) => {
+      const x = value / 255;
+      return total + [0.2126, 0.7152, 0.0722][index] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const surfaces = [];
+    for (let node = element; node; node = node.parentElement) {
+      const fill = parse(getComputedStyle(node).backgroundColor);
+      surfaces.unshift(fill);
+      if ((fill[3] ?? 1) === 1) break;
+    }
+    const behind = surfaces.reduce((acc, fill) => mix(fill, acc), [255, 255, 255]);
+    const ink = mix(parse(getComputedStyle(element, pseudo).color), behind);
+    const [dark, light] = [luminance(ink), luminance(behind)].sort((a, b) => a - b);
+    return (light + 0.05) / (dark + 0.05);
+  }, pseudo ?? null);
+  expect(ratio, `Text contrast for ${locator}`).toBeGreaterThanOrEqual(4.5);
+}
+
+const availabilityFills = [
+  [0, [254, 226, 226], [146, 39, 39, 0.24]],
+  [10, [255, 241, 242], [190, 18, 60, 0.22]],
+  [25, [255, 237, 213], [180, 83, 9, 0.2]],
+  [50, [254, 249, 195], [161, 98, 7, 0.22]],
+  [75, [236, 253, 245], [22, 101, 52, 0.24]],
+  [100, [220, 252, 231], [21, 128, 61, 0.24]],
+];
+
+async function expectFlatControls(root) {
+  const withShadows = await root.evaluate((element) => Array.from(element.querySelectorAll(
+    "button, input, textarea, select, summary, [role=dialog], .session-card, .session-detail-card, .session-medical-bucket",
+  )).filter((control) => control.getClientRects().length).filter((control) => {
+    const style = getComputedStyle(control);
+    return style.boxShadow !== "none" || style.textShadow !== "none";
+  }).map((control) => control.className || control.tagName));
+  expect(withShadows).toEqual([]);
+}
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+  test(`Sessions is readable and fits both themes at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+    await page.addInitScript((date) => {
+      localStorage.setItem("football-session-planner-v3", JSON.stringify({
+        selectedDate: date,
+        sessions: {
+          [date]: {
+            id: "theme-session", date, title: "Training", selectedBlockId: "theme-block-one",
+            blocks: [
+              { id: "theme-block-one", title: "Passing under pressure", phase: "In Possession", minutes: 15, diagram: "half-pitch" },
+              { id: "theme-block-two", title: "Small-sided game", minutes: 20, diagram: "half-pitch" },
+            ],
+          },
+        },
+      }));
+    }, date);
+    await page.goto("/?workspace=session-planner");
+
+    const root = page.locator("#sessionPlannerWorkspace");
+    const profile = page.locator("#profileMenuButton");
+    const theme = page.getByLabel("Theme mode", { exact: true });
+    const print = root.locator("[data-session-open-print]");
+    const add = root.getByRole("button", { name: "Add exercise", exact: true });
+    const title = root.locator(".session-builder-title-input");
+    await expect(title).toHaveValue("Passing under pressure");
+
+    for (const mode of ["light", "dark"]) {
+      const dark = mode === "dark";
+      if (!(await theme.isVisible())) await profile.click();
+      await theme.selectOption(mode);
+      await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
+      if (await theme.isVisible()) await profile.click();
+
+      await expect(root.locator(".session-planner-hero")).toHaveCSS("background-color", dark ? color(36, 39, 45) : color(255, 255, 255));
+      await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
+      const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
+      await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
+      await expect(root.locator(".session-block-button.is-active")).toHaveCSS("background-color", selectedBackground);
+      await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+      for (const selector of [
+        "h1", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
+        ".session-builder-title-input", ".session-builder-field > span", ".session-tool-panel-head > span",
+        ".session-builder-action-button-save", ".session-builder-action-button-danger", ".periodization-load-label",
+      ]) {
+        await expectReadable(root.locator(selector).first());
+      }
+      await expectReadable(root.locator(".session-builder-focus-input"), "::placeholder");
+      for (const [level, light, darkFill] of availabilityFills) {
+        const bucket = root.locator(`.session-medical-bucket.is-availability-${level}`);
+        await expect(bucket).toHaveCSS("background-color", color(...(dark ? darkFill : light)));
+        await expectReadable(bucket.locator("strong"));
+      }
+
+      await add.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(print).toBeFocused();
+      await expect(print).toHaveCSS("outline-color", dark ? color(120, 181, 255) : color(0, 102, 204));
+      await expect(print).toHaveCSS("outline-style", "solid");
+      if (dark) await expectFlatControls(root);
+      await root.locator("h1").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`${mode}-planner.png`), animations: "disabled" });
+
+      const phase = root.locator('[data-session-multiselect-toggle="phase"]');
+      await phase.click();
+      const menu = root.locator(".session-multiselect-menu");
+      await expectReadable(menu.locator(".session-multiselect-clear"));
+      if (dark) await expectFlatControls(menu);
+      await phase.click();
+
+      const notes = root.locator(".session-post-notes-card");
+      await notes.locator("summary").click();
+      await expectReadable(notes.locator(".session-post-notes-field > span").first());
+      if (dark) await expectFlatControls(notes);
+      await notes.locator("summary").click();
+
+      await print.click();
+      const dialog = root.getByRole("dialog", { name: "Print session" });
+      await expectReadable(dialog.getByRole("heading", { name: "Coach sheet" }));
+      await expectReadable(dialog.getByRole("button", { name: "Print", exact: true }));
+      await expect(dialog.locator(".session-print-document")).toBeVisible();
+      if (dark) await expectFlatControls(dialog);
+      await dialog.getByRole("button", { name: "Close print preview" }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+}

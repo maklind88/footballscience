@@ -1,5 +1,7 @@
 @import url("./src/modules/session-planner/session-save-review.css");
 
+@import url("./src/modules/session-planner/session-planner-theme.css");
+
 /*
   Session Planner overlays must sit above the compact platform navigation.
   The sidebar/more menu uses z-index values up to 430, so planner modals need

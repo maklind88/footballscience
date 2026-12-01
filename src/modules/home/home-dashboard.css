@@ -1,0 +1,165 @@
+.platform-content:has(> .platform-home-view.is-active),
+body .platform-home-view.is-active {
+  background: var(--fs-page-bg) !important;
+  color: var(--fs-text);
+}
+
+.platform-home-view > .platform-home-shell,
+.platform-home-view :is(#dashboardGrid, .dashboard-panel-head, .dashboard-card-kicker) {
+  background: transparent !important;
+}
+
+.platform-home-view .dashboard-home-main .dashboard-appearance-tone-calm {
+  --home-panel-bg: color-mix(in srgb, var(--fs-panel-bg-strong) 93%, var(--fs-control-action));
+}
+
+.platform-home-view .dashboard-home-main .dashboard-appearance-tone-pitch {
+  --home-panel-bg: color-mix(in srgb, var(--fs-panel-bg-strong) 93%, var(--fs-success));
+}
+
+.platform-home-view .dashboard-home-main .dashboard-appearance-tone-contrast {
+  --home-panel-bg: var(--fs-surface-muted);
+}
+
+/* Override legacy dark surfaces only on the Home dashboard. */
+.platform-home-view :is(
+  .platform-home-hero,
+  .dashboard-presentation-card,
+  .dashboard-birthday-card,
+  .dashboard-upcoming-lineup-card,
+  .dashboard-schedule-month-card,
+  .leaderboard-home-summary,
+  .dashboard-home-main > .dashboard-panel,
+  .dashboard-top-task-panel
+) {
+  background: var(--home-panel-bg, var(--fs-panel-bg-strong)) !important;
+  color: var(--fs-text);
+}
+
+.platform-home-view :is(
+  .platform-home-hero,
+  .dashboard-presentation-card,
+  .dashboard-birthday-card:not(.has-birthday-today),
+  .dashboard-upcoming-lineup-card,
+  .dashboard-schedule-month-card,
+  .leaderboard-home-summary,
+  .dashboard-home-main > .dashboard-panel,
+  .dashboard-top-task-panel
+) {
+  border-color: var(--fs-border) !important;
+  box-shadow: var(--fs-shadow-soft) !important;
+}
+
+.platform-home-view :is(
+  .platform-home-hero .workspace-heading,
+  .dashboard-panel-head h2,
+  .dashboard-presentation-copy h2,
+  .dashboard-birthday-spotlight-copy h3,
+  .dashboard-birthday-copy strong,
+  .dashboard-birthday-empty strong,
+  .dashboard-match-gateway-head h2,
+  .dashboard-match-gateway-empty strong,
+  .dashboard-match-history-item header strong,
+  .dashboard-schedule-month-card > header h2,
+  .dashboard-schedule-day-panel > header h3,
+  .leaderboard-home-head h2,
+  .dashboard-todo-columns h3
+) {
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-home-view :is(
+  .platform-home-hero .workspace-date,
+  .platform-home-hero .dashboard-welcome,
+  .dashboard-panel:not(.has-birthday-today) .dashboard-card-kicker,
+  .dashboard-panel-count,
+  .dashboard-birthday-spotlight:not(.is-today) .dashboard-birthday-spotlight-copy p,
+  .dashboard-birthday-spotlight-copy small,
+  .dashboard-birthday-copy small,
+  .dashboard-birthday-empty span,
+  .dashboard-match-gateway-date,
+  .dashboard-match-gateway-empty span,
+  .dashboard-match-selection-copy small,
+  .dashboard-match-history summary small,
+  .dashboard-match-history-item header span,
+  .dashboard-match-history-menu > p,
+  .dashboard-schedule-month-card > header p,
+  .dashboard-schedule-day-panel > header p,
+  .dashboard-schedule-weekdays span,
+  .leaderboard-home-head p,
+  .leaderboard-home-copy > span,
+  .dashboard-top-task-copy small
+) {
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-home-view :is(
+  .dashboard-presentation-visual,
+  .leaderboard-home-visual,
+  .dashboard-birthday-spotlight:not(.is-today),
+  .dashboard-birthday-item,
+  .dashboard-birthday-empty,
+  .dashboard-match-history-item header,
+  .dashboard-top-task-row,
+  .dashboard-task-row:not(.is-done)
+) {
+  border-color: var(--fs-border) !important;
+  background: var(--fs-control-muted) !important;
+  color: var(--fs-text);
+}
+
+.platform-home-view :is(.dashboard-match-history-menu, .dashboard-match-history-item) {
+  background: var(--fs-panel-bg-strong);
+  border-color: var(--fs-border-strong);
+}
+
+.platform-home-view :is(.dashboard-match-selection-row, .dashboard-match-history summary) {
+  color: var(--fs-text) !important;
+}
+
+.platform-home-view .dashboard-match-selection-row {
+  border-color: var(--fs-border) !important;
+  background: transparent !important;
+}
+
+.platform-home-view :is(.dashboard-match-selection-row, .dashboard-match-history summary):hover {
+  background: var(--fs-button-bg-hover) !important;
+}
+
+.platform-home-view :is(.dashboard-schedule-month-card > header, .dashboard-schedule-day-panel) {
+  border-color: var(--fs-border);
+}
+
+.platform-home-view :is(.dashboard-schedule-controls button, .dashboard-schedule-panel-close) {
+  border-color: var(--fs-border-strong) !important;
+  background: var(--fs-button-bg) !important;
+  color: var(--fs-text) !important;
+}
+
+.platform-home-view :is(.dashboard-schedule-controls button, .dashboard-schedule-panel-close):hover {
+  background: var(--fs-button-bg-hover) !important;
+  color: var(--fs-control-action) !important;
+}
+
+.platform-home-view :is(.dashboard-presentation-action button, .leaderboard-home-open) {
+  background: var(--fs-button-primary-bg) !important;
+  color: var(--fs-button-primary-text) !important;
+}
+
+.platform-home-view :is(.dashboard-presentation-action button, .leaderboard-home-open):hover {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+.platform-home-view :is(
+  .dashboard-presentation-action button,
+  .leaderboard-home-open,
+  .dashboard-match-selection-row,
+  .dashboard-match-history summary,
+  .dashboard-schedule-controls button,
+  .dashboard-schedule-panel-close
+):focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}

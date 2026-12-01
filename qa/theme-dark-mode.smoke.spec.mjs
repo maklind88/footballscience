@@ -205,10 +205,21 @@ test("dark mode foundation keeps all major workspaces visually consistent and re
 });
 
 for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 }]) {
-  test(`blue shell stays in sync with common controls at ${viewport.width}px`, async ({ page }) => {
+  test(`blue shell and Home stay in sync at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.clock.setFixedTime(new Date("2026-08-24T16:00:00Z"));
     await page.emulateMedia({ colorScheme: "light" });
+    await page.addInitScript(() => {
+      localStorage.setItem("football-player-profiles-v1", JSON.stringify({
+        rosterVersion: "qa-home-theme-v1",
+        schemaVersion: 3,
+        players: [
+          { id: "theme-player-today", name: "Avery Stone", birthDate: "2001-08-24" },
+          { id: "theme-player-upcoming", name: "Blake River", birthDate: "2000-08-27" },
+        ],
+        removedPlayerIds: [],
+      }));
+    });
     await page.goto("/?workspace=home");
     await waitForPlatformShell(page);
 
@@ -217,6 +228,8 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     const select = sidebar.getByLabel("Theme mode");
     const schedule = sidebar.locator('.platform-nav-item[data-open-workspace="schedule"]');
     const legend = page.locator("#dashboardSchedulePreview .dashboard-schedule-legend");
+    const home = page.locator(".platform-home-view.is-active");
+    const birthday = home.locator(".dashboard-birthday-spotlight.is-today");
     const railBlue = [21, 34, 53];
     const indicator = [120, 181, 255];
 
@@ -235,6 +248,26 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       await expect(select).toBeFocused();
       await expectColor(select, "outline-color", focusColor);
       await expect(select).toHaveCSS("outline-style", "solid");
+
+      const isDark = mode === "dark";
+      await expectColor(home, "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expectColor(page.locator(".platform-content"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expect(home.locator(".dashboard-presentation-card .dashboard-card-kicker").first()).toHaveCSS(
+        "background-color", /^rgba\(0, 0, 0, 0\)$/
+      );
+      for (const selector of [
+        ".platform-home-hero", ".dashboard-presentation-card", ".dashboard-birthday-card",
+        ".dashboard-upcoming-lineup-card", ".dashboard-schedule-month-card", ".leaderboard-home-summary",
+      ]) {
+        await expectColor(home.locator(selector).first(), "background-color", panel);
+      }
+      await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
+      await expectColor(home.locator(".dashboard-welcome"), "color", isDark ? [196, 201, 209] : [110, 110, 115]);
+      await expectColor(birthday, "border-left-color", isDark ? [245, 177, 80] : [154, 82, 8]);
+      await expectColor(birthday, "background-color", isDark ? [33, 29, 24] : [255, 250, 242]);
+      await expect(home.locator(".dashboard-schedule-day.is-match").first()).toHaveCSS(
+        "background-color", isDark ? /^rgba\(255, 59, 48, 0\.18\)$/ : /^rgba\(255, 59, 48, 0\.14\)$/
+      );
 
       for (const [category, color] of [
         ["match", [255, 59, 48]],

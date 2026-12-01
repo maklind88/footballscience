@@ -534,7 +534,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           <small>Next Action</small>
           <strong>${escapeHtml(nextAction)}</strong>
         </span>
-        <span class="idp-open-profile">Profile</span>
       </button>
     `;
   }).join("");
@@ -1469,7 +1468,6 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
           <span>Observations</span>
           <span>Review / IDP Coach</span>
           <span>Next Action</span>
-          <span>Profile</span>
         </div>
         <div class="idp-overview-rows">
           ${renderOverviewRows({ ...state, ui: normalizedUi }, dashboard, options)}

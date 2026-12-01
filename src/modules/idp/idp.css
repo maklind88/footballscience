@@ -908,7 +908,7 @@
   display: grid;
   font: inherit;
   gap: 12px;
-  grid-template-columns: 38px minmax(190px, .95fr) minmax(260px, 1.28fr) minmax(250px, .95fr) minmax(160px, .68fr) minmax(170px, .72fr) 112px;
+  grid-template-columns: 38px minmax(190px, .95fr) minmax(260px, 1.28fr) minmax(250px, .95fr) minmax(160px, .68fr) minmax(170px, .72fr);
   min-height: 82px;
   overflow: hidden;
   padding: 12px;
@@ -1079,20 +1079,6 @@
   color: var(--idp-ink);
   font-size: .84rem;
   font-weight: 800;
-}
-
-.idp-open-profile {
-  align-items: center;
-  background: #142033;
-  border-radius: 8px;
-  color: #fff;
-  display: inline-flex;
-  font-size: .76rem;
-  font-weight: 900;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
-  white-space: nowrap;
 }
 
 .idp-status-pill {
@@ -1933,7 +1919,6 @@ body.is-dark-mode .idp-status-segments {
   background: rgba(31, 41, 55, .62);
 }
 
-body.is-dark-mode .idp-open-profile,
 body.is-dark-mode .idp-status-segments button.is-active,
 body.is-dark-mode .idp-status-segments button:hover {
   background: rgba(15, 118, 110, .9);
@@ -2040,13 +2025,8 @@ body.is-dark-mode .idp-team-mark.has-logo {
   .idp-overview-metrics,
   .idp-overview-focus,
   .idp-overview-review,
-  .idp-overview-action,
-  .idp-open-profile {
+  .idp-overview-action {
     grid-column: 1 / -1;
-  }
-
-  .idp-open-profile {
-    justify-self: start;
   }
 
   .idp-overview-review,
@@ -2141,10 +2121,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
   .idp-overview-metrics .idp-status-pill {
     min-height: 42px;
     padding: 6px;
-  }
-
-  .idp-open-profile {
-    display: none;
   }
 
   .idp-player-hero,
@@ -3447,7 +3423,7 @@ body.is-dark-mode .idp-player-voice-card {
   border-color: rgba(23, 32, 51, .08);
   box-shadow: 0 5px 18px rgba(16, 24, 40, .045);
   gap: 10px;
-  grid-template-columns: 34px minmax(170px, .9fr) minmax(230px, 1.2fr) minmax(180px, .78fr) minmax(132px, .56fr) minmax(142px, .62fr) 78px;
+  grid-template-columns: 34px minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .78fr) minmax(0, .56fr) minmax(0, .62fr);
   min-height: 66px;
   padding: 8px 10px;
 }
@@ -3550,13 +3526,6 @@ body.is-dark-mode .idp-player-voice-card {
   min-height: 22px;
 }
 
-.idp-open-profile {
-  background: rgba(23, 32, 51, .06);
-  color: #344054;
-  font-size: .72rem;
-  min-height: 32px;
-}
-
 body.is-dark-mode .idp-overview-board {
   --idp-ink: #172033;
   --idp-muted: #667085;
@@ -3587,8 +3556,7 @@ body.is-dark-mode .idp-overview-head {
 }
 
 body.is-dark-mode .idp-status-segments button.is-active,
-body.is-dark-mode .idp-status-segments button:hover,
-body.is-dark-mode .idp-open-profile {
+body.is-dark-mode .idp-status-segments button:hover {
   background: #fff;
   color: #172033;
 }

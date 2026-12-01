@@ -1,5 +1,6 @@
 import csv
 import ctypes
+from ctypes import wintypes
 import json
 import re
 import subprocess
@@ -42,6 +43,32 @@ def staff_windows(desktop):
     )]
 
 
+def is_process_elevated(pid):
+    kernel = ctypes.windll.kernel32
+    advapi = ctypes.windll.advapi32
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    advapi.OpenProcessToken.argtypes = (wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE))
+    advapi.GetTokenInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
+    process = kernel.OpenProcess(0x1000, False, pid)
+    if not process:
+        return None
+    token = wintypes.HANDLE()
+    try:
+        if not advapi.OpenProcessToken(process, 8, ctypes.byref(token)):
+            return None
+        elevated = wintypes.DWORD()
+        size = wintypes.DWORD()
+        if advapi.GetTokenInformation(token, 20, ctypes.byref(elevated), ctypes.sizeof(elevated), ctypes.byref(size)):
+            return bool(elevated.value)
+        return None
+    finally:
+        if token:
+            kernel.CloseHandle(token)
+        kernel.CloseHandle(process)
+
+
 def edge_click(desktop, label):
     allowed = {'Install Staff QA app', 'Install', 'Desktop notifications', 'Enable on this device', 'Allow', 'Send local notification control'}
     if label not in allowed:
@@ -73,7 +100,10 @@ def main():
     if label == '--notification-state':
         state = ctypes.c_int()
         hr = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
-        print(json.dumps({'shellQueryResult': hr, 'shellNotificationState': state.value}))
+        windows = staff_windows(Desktop(backend='uia'))
+        process_ids = {window.process_id() for window in windows}
+        elevated = [is_process_elevated(pid) for pid in process_ids]
+        print(json.dumps({'shellQueryResult': hr, 'shellNotificationState': state.value, 'staffEdgeBrowserElevated': elevated}))
         return 0
     if label == '--dismiss-staff-dialog':
         windows = staff_windows(Desktop(backend='uia'))

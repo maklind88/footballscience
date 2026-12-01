@@ -33,6 +33,7 @@ const execute = promisify(execFile);
 let device;
 let session;
 let debugBrowser;
+let localControlArmed = false;
 const navigations = [];
 const pageObservations = [];
 const pageDiagnostics = [];
@@ -104,7 +105,7 @@ entry.addEventListener('click', () => {
     void report({ notificationPermission: window.Notification?.permission, status: status?.textContent, disabled: button?.disabled, hidden: button?.hidden });
   }, 1200);
 });
-document.querySelector('#directStaffQA').onclick = async () => {
+const runLocalControl = async () => {
   let workerNotification = false;
   let documentNotification = false;
   try {
@@ -118,6 +119,17 @@ document.querySelector('#directStaffQA').onclick = async () => {
   } catch (error) { void report({ localDocumentError: error.name }); }
   void report({ localControl: { workerNotification, documentNotification } });
 };
+document.querySelector('#directStaffQA').onclick = runLocalControl;
+if (${installedProfile}) {
+  const interval = setInterval(async () => {
+    if (Notification.permission !== 'granted') return;
+    const response = await fetch('/qa-local-control-arm');
+    if ((await response.json()).armed) {
+      clearInterval(interval);
+      await runLocalControl();
+    }
+  }, 450);
+}
 void fetch('/qa-observed-view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
   workspace: document.body.dataset.openWorkspace,
   thread: document.body.dataset.openChat,
@@ -150,6 +162,11 @@ async function serve(req, res) {
     return res.end(data);
   }
   if (url.pathname === '/api/client-config') return json(res, 200, { chatPush: { enabled: true, publicKey: testKey.publicKey } });
+  if (url.pathname === '/qa-local-control-arm' && installedProfile) {
+    const armed = localControlArmed;
+    localControlArmed = false;
+    return json(res, 200, { armed });
+  }
   if (url.pathname === '/qa-observed-view' && req.method === 'POST') {
     const parts = [];
     for await (const part of req) parts.push(part);
@@ -354,7 +371,7 @@ async function readInstalledAppRegistration() {
       if (-not $aumid -and $known.Count -eq 1) { $aumid = $known[0].AppID; }
       $classActivation = $false;
       if ($activator) { $classActivation = Test-Path "Registry::HKEY_CLASSES_ROOT\CLSID\$activator\LocalServer32"; }
-      $result += [pscustomobject]@{ path = $link.FullName; appId = $appId; hasAumid = [bool]$aumid; startRegistered = ($known.Count -gt 0); shortcutActivator = [bool]$activator; classActivation = $classActivation; proxy = [IO.Path]::GetFileName($spec.TargetPath) };
+      $result += [pscustomobject]@{ path = $link.FullName; appId = $appId; aumid = [string]$aumid; hasAumid = [bool]$aumid; startRegistered = ($known.Count -gt 0); shortcutActivator = [bool]$activator; classActivation = $classActivation; proxy = [IO.Path]::GetFileName($spec.TargetPath) };
     }
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent();
     $principal = [Security.Principal.WindowsPrincipal]::new($identity);
@@ -364,6 +381,26 @@ async function readInstalledAppRegistration() {
     windowsHide: true, timeout: 16000, env: { ...process.env, STAFF_QA_APP_NAME: installedName },
   });
   return JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+}
+
+async function readNativeToastSetting(aumid) {
+  const command = String.raw`
+    try {
+      [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] > $null;
+      $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:STAFF_QA_AUMID);
+      [pscustomobject]@{ setting = $notifier.Setting.ToString() } | ConvertTo-Json -Compress;
+    } catch {
+      [pscustomobject]@{ issue = $_.Exception.GetType().Name; hresult = $_.Exception.HResult } | ConvertTo-Json -Compress;
+    }
+  `;
+  try {
+    const { stdout } = await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+      windowsHide: true, timeout: 18000, env: { ...process.env, STAFF_QA_AUMID: aumid },
+    });
+    return JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+  } catch (error) {
+    return { issue: error.code || 'native toast setting unavailable' };
+  }
 }
 
 async function observeNativeHistograms() {
@@ -403,7 +440,7 @@ async function probeInstalledEdgeProfile() {
     await sleep(700);
   } while (Date.now() < registrationDeadline);
   const link = registration.links.find(candidate => candidate.hasAumid);
-  stages.installRegistration = { links: registration.links.map(({ path, ...safe }) => safe), memberOfElevatedAdministrators: registration.memberOfElevatedAdministrators };
+  stages.installRegistration = { links: registration.links.map(({ path, aumid, ...safe }) => safe), memberOfElevatedAdministrators: registration.memberOfElevatedAdministrators };
   assert.ok(link, 'No native Staff QA shortcut with Windows AppUserModelID was registered by Edge.');
   await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:STAFF_QA_SHORTCUT'], {
     windowsHide: true, timeout: 10000, env: { ...process.env, STAFF_QA_SHORTCUT: link.path },
@@ -421,20 +458,18 @@ async function probeInstalledEdgeProfile() {
   }
   assert.ok(await waitForObservation(() => device, 22000), 'No installed Edge WNS subscription was registered.');
 
-  let localControlStarted = Date.now();
-  try {
-    await runNativeUi('--dismiss-staff-dialog');
-    localControlStarted = Date.now();
-    await runNativeUi('--edge-click', 'Send local notification control');
-    await waitForObservation(() => pageDiagnostics.some(event => event.localControl), 4000);
-    stages.localControl = await readLocalControlReceipt(localControlStarted);
-  } catch (error) {
-    stages.localControlIssue = error.stderr?.trim().slice(-500) || error.stdout?.trim().slice(-500) || error.message.split('\n')[0];
-  }
+  stages.windowsStateAtLocalControl = await runNativeUi('--notification-state');
+  const localControlStarted = Date.now();
+  localControlArmed = true;
+  const localOutcome = await waitForObservation(() => pageDiagnostics.find(event => event.localControl), 8000);
+  assert.ok(localOutcome, 'The synthetic body-only local controls did not complete.');
+  stages.localControl = { attempts: localOutcome.localControl, receipt: await readLocalControlReceipt(localControlStarted) };
+  stages.appToastSetting = await readNativeToastSetting(link.aumid);
   stages.nativeHistogramsAfterLocalControl = await getHistograms().catch(() => []);
   const closed = await runNativeUi('--close-staff');
   assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in normal Edge.');
   stages.app = closed;
+  stages.windowsStateAtRemote = await runNativeUi('--notification-state');
   const beforeDelivery = Date.now();
   pageObservations.length = 0;
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the installed Edge push test.');

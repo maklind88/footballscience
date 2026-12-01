@@ -50,6 +50,18 @@ body .platform-home-view.is-active {
   box-shadow: var(--fs-shadow-soft) !important;
 }
 
+body.is-dark-mode .platform-home-view :is(
+  .platform-home-hero,
+  .dashboard-panel,
+  .dashboard-schedule-month-card,
+  .dashboard-match-history-menu,
+  .leaderboard-home-summary
+),
+body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day),
+body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="home"] .dashboard-chat-launcher {
+  box-shadow: none !important;
+}
+
 .platform-home-view :is(
   .platform-home-hero .workspace-heading,
   .dashboard-panel-head h2,
@@ -158,7 +170,8 @@ body .platform-home-view.is-active {
   .dashboard-match-history summary,
   .dashboard-schedule-controls button,
   .dashboard-schedule-panel-close
-):focus-visible {
+):focus-visible,
+body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day):focus-visible {
   outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
   box-shadow: none !important;

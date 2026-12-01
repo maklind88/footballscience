@@ -259,7 +259,9 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
         ".platform-home-hero", ".dashboard-presentation-card", ".dashboard-birthday-card",
         ".dashboard-upcoming-lineup-card", ".dashboard-schedule-month-card", ".leaderboard-home-summary",
       ]) {
-        await expectColor(home.locator(selector).first(), "background-color", panel);
+        const card = home.locator(selector).first();
+        await expectColor(card, "background-color", panel);
+        if (isDark) await expect(card).toHaveCSS("box-shadow", "none");
       }
       await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
       await expectColor(home.locator(".dashboard-welcome"), "color", isDark ? [196, 201, 209] : [110, 110, 115]);
@@ -284,6 +286,23 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
     await profile.click();
+
+    const chatLauncher = page.locator(".dashboard-chat-launcher");
+    const presentationButton = home.locator("[data-dashboard-open-presentation]").first();
+    await expect(chatLauncher).toHaveCSS("box-shadow", "none");
+    await expect(presentationButton).toHaveCSS("box-shadow", "none");
+    await expect(home.locator(".dashboard-schedule-day.is-today")).toHaveCSS("box-shadow", /inset/);
+    if (viewport.width > 820) {
+      await chatLauncher.hover();
+      await expect(chatLauncher).toHaveCSS("box-shadow", "none");
+      await presentationButton.hover();
+      await expect(presentationButton).toHaveCSS("box-shadow", "none");
+    }
+    await page.keyboard.press("Tab");
+    await presentationButton.focus();
+    await expect(presentationButton).toHaveCSS("outline-style", "solid");
+    await expectColor(presentationButton, "outline-color", indicator);
+    await expect(presentationButton).toHaveCSS("box-shadow", "none");
 
     if (viewport.width > 820) {
       await schedule.hover();

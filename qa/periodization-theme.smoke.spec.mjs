@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+
+const days = {
+  "2026-05-04": { daySchedule: "Training", physicalLoad: "Hard", pitchSize: "SSG", matchPhases: ["In Possession"] },
+  "2026-05-05": { daySchedule: "Travel", physicalLoad: "Moderate" },
+  "2026-05-06": { daySchedule: "Match", sessionType: "Match", physicalLoad: "Match" },
+  "2026-05-07": { daySchedule: "Recovery", physicalLoad: "Low" },
+  "2026-05-09": { daySchedule: "Off", sessionType: "Off", physicalLoad: "Off" },
+};
+
+const calendarTones = {
+  light: { match: [255, 59, 48, .17], travel: [255, 149, 0, .16], recovery: [48, 176, 199, .13], off: [142, 142, 147, .26] },
+  dark: { match: [150, 37, 37, .26], travel: [190, 125, 35, .26], off: [95, 108, 125, .24] },
+};
+
+function cssColor(values) {
+  const name = values.length === 4 ? "rgba" : "rgb";
+  return `${name}(${values.join(", ")})`;
+}
+
+async function expectFlat(control) {
+  await expect(control).toHaveCSS("box-shadow", "none");
+  await expect(control).toHaveCSS("filter", "none");
+}
+
+for (const [layout, width] of [["desktop", 1440], ["mobile", 390]]) {
+  for (const mode of ["light", "dark"]) {
+    test(`Periodization theme on ${layout} in ${mode} mode preserves calendar and load colors`, async ({ page }) => {
+      const dark = mode === "dark";
+      const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
+      const focusColor = cssColor(dark ? [120, 181, 255] : [0, 102, 204]);
+      await page.setViewportSize({ width, height: 844 });
+      await page.clock.setFixedTime(new Date("2026-05-06T16:00:00Z"));
+      await page.addInitScript(({ mode, days }) => {
+        localStorage.setItem("football-platform-theme-mode-v1", mode);
+        localStorage.setItem("football-periodization-v2", JSON.stringify({
+          selectedYear: 2026, selectedMonthIndex: 4, selectedDate: "2026-05-03",
+          importVersion: "ncc-2026-periodization-v1", days,
+        }));
+        localStorage.setItem("football-schedule-v1", JSON.stringify({
+          selectedYear: 2026, selectedMonthIndex: 4, selectedDate: "2026-05-03",
+          importVersion: "ncc-2026-numbers-v1",
+          events: [{ id: "period-theme-match", type: "match", date: "2026-05-06", title: "QA Match" }],
+        }));
+      }, { mode, days });
+
+      await page.goto("/?workspace=periodization");
+      const period = page.locator(".platform-periodization-view.is-active");
+      const week = period.locator('[data-periodization-week-start="2026-05-04"]');
+      const training = week.locator('[data-periodization-date="2026-05-04"]');
+      const month = period.locator("#periodizationMonthSelect");
+      const today = period.getByRole("button", { name: "Today", exact: true });
+      const matchTag = week.locator(".periodization-day-card.is-match .periodization-day-md");
+      const off = week.locator(".periodization-day-card.is-off").first();
+      await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
+      await expect(period).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
+      for (const selector of [".periodization-hero-card", ".periodization-board", ".periodization-microcycle-card"]) {
+        const panel = period.locator(selector).first();
+        await expect(panel).toHaveCSS("background-color", panelColor);
+        await expect(panel).toHaveCSS("background-image", "none");
+      }
+      const weekGrid = week.locator(".periodization-week-grid");
+      if (layout === "mobile") {
+        await expect(weekGrid).toHaveCSS("overflow-x", "auto");
+        expect(await weekGrid.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+      }
+      for (const [tone, values] of Object.entries(calendarTones[mode])) {
+        const image = await week.locator(`.periodization-day-card.is-${tone}`).first().evaluate((e) => getComputedStyle(e).backgroundImage);
+        expect(image).toContain(cssColor(values));
+      }
+      await expect(matchTag).toHaveText("QA Match");
+      await expect(matchTag).toHaveCSS("background-color", cssColor([255, 59, 48, .13]));
+      await expect(week.locator(".periodization-microcycle-load-day.is-match i")).toHaveCSS("background-color", cssColor([220, 70, 87]));
+      await expect(week.locator(".periodization-microcycle-load-day.is-off i").first()).toHaveCSS("background-color", cssColor([255, 255, 255, .24]));
+      await expect(training.locator(".periodization-load-pin")).toHaveCSS("background-color", cssColor([245, 124, 43]));
+      await expect(training.locator(".periodization-pitch-icon")).toHaveCSS("background-color", cssColor([34, 131, 75]));
+
+      if (dark) {
+        await expect(matchTag).toHaveCSS("color", cssColor([255, 154, 146]));
+        await expect(off.locator(".periodization-day-main")).toHaveCSS("color", cssColor([196, 201, 209]));
+        await expectFlat(period);
+        await today.hover();
+        await expectFlat(today);
+        await page.keyboard.press("Tab");
+        await month.focus();
+        await expect(month).toHaveCSS("outline-color", focusColor);
+        await expect(month).toHaveCSS("outline-style", "solid");
+        await expectFlat(month);
+        await expectFlat(period.locator(".periodization-day-card.is-selected"));
+        await expect(period.locator(".periodization-day-card.is-selected")).toHaveCSS("outline-color", focusColor);
+      }
+
+      await training.locator(".periodization-day-main").click();
+      const panel = period.getByRole("complementary", { name: "Selected training day" });
+      const edit = panel.getByRole("button", { name: "Edit training day" });
+      await expect(panel).toHaveCSS("background-color", panelColor);
+      await expect(edit).toBeVisible();
+      if (dark) await expectFlat(edit);
+      await edit.click();
+      const field = panel.locator('[data-periodization-field="preTrainingNotes"]');
+      const choices = panel.locator(".periodization-multi-trigger").first();
+      await expect(field).toHaveCSS("background-color", cssColor(dark ? [17, 19, 22] : [255, 255, 255]));
+      if (dark) {
+        await expectFlat(choices);
+        await expectFlat(field);
+      }
+      await choices.click();
+      await expect(panel.locator(".periodization-choice-menu").first()).toHaveCSS("background-color", panelColor);
+      await panel.getByRole("button", { name: "Close training day" }).click();
+      await expect(panel).toHaveCount(0);
+    });
+  }
+}

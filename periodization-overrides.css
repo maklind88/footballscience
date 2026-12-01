@@ -101,3 +101,202 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Theme neutral surfaces independently of day tones, load markers and pitch graphics. */
+.platform-content:has(> .platform-periodization-view.is-active),
+body .platform-periodization-view.is-active {
+  background: var(--fs-page-bg) !important;
+}
+
+.platform-periodization-view .periodization-shell,
+.platform-periodization-view .periodization-day-panel-head,
+.platform-periodization-view .periodization-overlay-actions,
+.platform-periodization-view .periodization-day-md-row {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body .platform-periodization-view .periodization-shell :is(
+  .periodization-hero-card, .periodization-board, .periodization-microcycle-card,
+  .periodization-day-panel, .periodization-choice-menu
+) {
+  background: var(--fs-panel-bg-strong) !important;
+  border-color: var(--fs-border) !important;
+  color: var(--fs-text) !important;
+  box-shadow: none !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .periodization-toolbar, .periodization-microcycle-head, .periodization-day-view-hero > div,
+  .periodization-view-section, .periodization-view-item, .periodization-form-section,
+  .periodization-edit-context .periodization-microcycle-metric,
+  .periodization-day-detail:not(.is-empty)
+) {
+  background: var(--fs-control-muted) !important;
+  border-color: var(--fs-border) !important;
+  box-shadow: none !important;
+}
+
+.platform-periodization-view .periodization-week-grid {
+  background: var(--fs-border);
+}
+
+.platform-periodization-view .periodization-shell .periodization-day-card:not(
+  .is-match, .is-travel, .is-off, .is-recovery, .is-low
+) {
+  background: var(--fs-panel-bg-strong) !important;
+}
+
+.platform-periodization-view .periodization-day-overlay {
+  background: var(--fs-overlay) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .schedule-title, .periodization-microcycle-head strong, .periodization-day-panel-head h2,
+  .periodization-day-view-hero strong, .periodization-view-item strong, .periodization-microcycle-metric strong
+) {
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .placeholder-tag, .periodization-microcycle-head span, .periodization-microcycle-head p,
+  .periodization-day-topline strong, .periodization-day-detail small, .periodization-day-panel-head span,
+  .periodization-day-view-hero > div > span:first-child, .periodization-view-section h3,
+  .periodization-view-item > span, .periodization-form-section h3, .periodization-field,
+  .periodization-microcycle-metric small, .periodization-multi-value-list em, .periodization-multi-caret
+) {
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-periodization-view .periodization-day-card:not(.is-off) .periodization-day-topline span {
+  background: var(--fs-surface-muted);
+  color: var(--fs-text-strong) !important;
+}
+
+/* Keep the chart's light OFF marks and saturated load colors legible in both themes. */
+.platform-periodization-view .periodization-shell .periodization-microcycle-load-rail {
+  background: var(--fs-nav-bg) !important;
+  box-shadow: none !important;
+}
+
+.platform-periodization-view .periodization-microcycle-load-day small {
+  color: var(--fs-nav-text) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .periodization-toolbar button, .periodization-day-edit, .periodization-overlay-close
+) {
+  background: var(--fs-button-bg) !important;
+  border-color: var(--fs-border) !important;
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .periodization-toolbar button, .periodization-day-edit, .periodization-overlay-close
+):hover:not(:disabled) {
+  background: var(--fs-button-bg-hover) !important;
+}
+
+.platform-periodization-view .periodization-shell .periodization-overlay-action {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+.platform-periodization-view .periodization-shell .periodization-overlay-action:hover {
+  background: var(--fs-control-action-hover) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .periodization-month-select, .periodization-multi-trigger,
+  .periodization-field :is(input:not([type=checkbox]), select, textarea)
+) {
+  background: var(--fs-input-bg) !important;
+  border-color: var(--fs-input-border) !important;
+  color: var(--fs-text) !important;
+}
+
+.platform-periodization-view .periodization-shell .periodization-choice-option {
+  color: var(--fs-text) !important;
+}
+
+.platform-periodization-view .periodization-shell :is(
+  .periodization-choice-option:has(input:checked), .periodization-multi-value-list i
+) {
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+.platform-periodization-view .periodization-shell .periodization-choice-option input[type=checkbox]:checked {
+  background: var(--fs-control-action) !important;
+  border-color: var(--fs-control-action) !important;
+}
+
+.platform-periodization-view .periodization-shell .periodization-choice-option input[type=checkbox]:checked::after {
+  color: var(--fs-control-action-text);
+}
+
+body.is-dark-mode .platform-periodization-view .periodization-day-card.is-off .periodization-day-main {
+  color: var(--fs-text-muted);
+}
+
+body.is-dark-mode .platform-periodization-view .periodization-day-md {
+  color: var(--fs-danger);
+}
+
+body.is-dark-mode .platform-periodization-view,
+body.is-dark-mode .platform-periodization-view :is(button, [role="button"], input, select, textarea),
+html body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="periodization"] :is(
+  .dashboard-chat-widget-root, .dashboard-chat-widget, .dashboard-chat-launcher
+) {
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+html body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="periodization"] :is(
+  .dashboard-chat-widget-root, .dashboard-chat-widget
+) {
+  background: transparent !important;
+}
+
+.platform-periodization-view .periodization-shell :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 2px;
+}
+
+body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-selected, :focus-visible) {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: -2px;
+}
+
+@media (max-width: 760px) {
+  .platform-periodization-view .periodization-hero-card {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .platform-periodization-view .periodization-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: .3rem;
+    padding: .3rem;
+  }
+
+  .platform-periodization-view .periodization-month-select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: .6rem;
+    font-size: .82rem;
+    text-overflow: ellipsis;
+  }
+
+  .platform-periodization-view .periodization-week-grid {
+    grid-template-columns: repeat(7, minmax(8rem, 1fr));
+    overflow-x: auto;
+  }
+
+  .platform-periodization-view .periodization-day-md {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -289,7 +289,13 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
 
     const chatLauncher = page.locator(".dashboard-chat-launcher");
     const presentationButton = home.locator("[data-dashboard-open-presentation]").first();
-    await expect(chatLauncher).toHaveCSS("box-shadow", "none");
+    await expect(home).toHaveCSS("box-shadow", "none");
+    await expect(home.locator("#dashboardGrid")).toHaveCSS("box-shadow", "none");
+    for (const selector of [".dashboard-chat-widget-root", ".dashboard-chat-widget", ".dashboard-chat-launcher"]) {
+      const layer = page.locator(selector);
+      await expect(layer).toHaveCSS("box-shadow", "none");
+      await expect(layer).toHaveCSS("filter", "none");
+    }
     await expect(presentationButton).toHaveCSS("box-shadow", "none");
     await expect(home.locator(".dashboard-schedule-day.is-today")).toHaveCSS("box-shadow", /inset/);
     if (viewport.width > 820) {

@@ -50,6 +50,8 @@ body .platform-home-view.is-active {
   box-shadow: var(--fs-shadow-soft) !important;
 }
 
+body.is-dark-mode .platform-home-view,
+body.is-dark-mode .platform-home-view #dashboardGrid,
 body.is-dark-mode .platform-home-view :is(
   .platform-home-hero,
   .dashboard-panel,
@@ -57,9 +59,17 @@ body.is-dark-mode .platform-home-view :is(
   .dashboard-match-history-menu,
   .leaderboard-home-summary
 ),
-body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day),
-body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="home"] .dashboard-chat-launcher {
+body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day) {
   box-shadow: none !important;
+}
+
+body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active-workspace="home"] :is(
+  .dashboard-chat-widget-root,
+  .dashboard-chat-widget,
+  .dashboard-chat-launcher
+) {
+  box-shadow: none !important;
+  filter: none !important;
 }
 
 .platform-home-view :is(

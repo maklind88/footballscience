@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
+import { renderPositionFocusPanel } from "./position-focus-panel.mjs";
 
 export const sections = [
   { id: "team-principle", label: "Team Principles" },
@@ -174,6 +175,7 @@ function renderList(model) {
       ${renderPositionFilter(positionId, disabled)}
       ${editable && !draft ? `<button type="button" class="gm-primary" data-gm-add${disabled}>Add action</button>` : ""}
     </div>` : ""}
+    ${isAction && !draft ? renderPositionFocusPanel(model) : ""}
     ${draft ? renderEditor(model) : ""}
     ${currentItems.length
       ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, editable, disabled)).join("")}</ul>`

@@ -27,6 +27,7 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
         root,
         getCatalog: catalog.getCatalog,
         saveItem: catalog.saveItem,
+        savePositionFocus: catalog.savePositionFocus,
         canEdit,
       });
       render();

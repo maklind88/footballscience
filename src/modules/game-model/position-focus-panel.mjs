@@ -1,0 +1,89 @@
+import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
+import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
+
+const esc = (value) => escapeHtml(value ?? "");
+
+export function getPositionFocusSelection(model) {
+  const position = gameModelPositions.find(({ id }) => id === model.positionId);
+  if (!position || !Array.isArray(model.catalog?.positionFocuses)) return null;
+  const saved = model.catalog.positionFocuses.find(({ positionId }) => positionId === position.id) ??
+    { positionId: position.id, revision: 0, items: [] };
+  const candidates = model.items.filter((item) =>
+    item.kind === "individual-action" && !item.archived && item.positionIds?.includes(position.id));
+  const byId = new Map(candidates.map((item) => [item.id, item]));
+  const slots = [0, 1].map((index) => {
+    const id = model.positionFocusDraft?.[index] ?? saved.items[index]?.id;
+    return byId.get(id) ?? null;
+  });
+  const selected = slots.filter(Boolean);
+  const published = saved.items.filter((item) => byId.get(item.id)?.revision === item.revision);
+  const changed = saved.items.length !== selected.length ||
+    selected.some((item, index) => item.id !== saved.items[index]?.id || item.revision !== saved.items[index]?.revision);
+  return { position, saved, candidates, slots, selected, published, changed };
+}
+
+function focusOptions(candidates, activeId, otherId) {
+  return gameModelSubPhases.map((phase) => {
+    const actions = candidates.filter(({ subPhaseId }) => subPhaseId === phase.id);
+    if (!actions.length) return "";
+    return `<optgroup label="${esc(phase.label)}">${actions.map(({ id, title }) => `
+      <option value="${esc(id)}"${id === activeId ? " selected" : ""}${id === otherId ? " disabled" : ""}>${esc(title)}</option>`
+    ).join("")}</optgroup>`;
+  }).join("");
+}
+
+function pickAction(selection, index) {
+  const activeId = selection.slots[index]?.id;
+  const otherId = selection.slots[1 - index]?.id;
+  return `<label>Focus ${index + 1}
+    <select data-gm-focus-slot="${index}">
+      <option value="">No action</option>
+      ${focusOptions(selection.candidates, activeId, otherId)}
+    </select>
+  </label>`;
+}
+
+function playerPreview(items, label) {
+  return items.length ? `<div class="gm-position-focus-preview">
+    <h4 id="gm-position-focus-preview-title">${label}</h4>
+    <ul aria-labelledby="gm-position-focus-preview-title" role="list">
+      ${items.map(({ title, when }) => `<li><strong>${esc(title)}</strong><p>${esc(when)}</p></li>`).join("")}
+    </ul>
+  </div>` : "";
+}
+
+export function renderPositionFocusPanel(model) {
+  const selection = getPositionFocusSelection(model);
+  if (!selection) return "";
+  const { position, saved, selected, published, changed } = selection;
+  const { editable, saving, loading, positionFocusError, positionFocusStatus, positionFocusConflict } = model;
+  const inactive = saving || loading;
+  const isRemoving = !selected.length && saved.items.length;
+  return `<section class="gm-position-focus" aria-labelledby="gm-position-focus-title">
+    <header>
+      <h3 id="gm-position-focus-title">Player app focus</h3>
+      <p>${esc(position.label)} · ${published.length ? `${published.length} published` : "No focus published"}</p>
+    </header>
+    ${editable ? `<form data-gm-position-focus aria-label="Publish position focus" aria-busy="${saving}">
+      <fieldset${inactive ? " disabled" : ""}>
+        <legend>Choose up to two actions for Home</legend>
+        <div class="gm-position-focus-fields">
+          ${pickAction(selection, 0)}
+          ${pickAction(selection, 1)}
+        </div>
+      </fieldset>
+      ${saved.items.length !== published.length ? `<p class="gm-position-focus-notice">
+        An action changed or was archived. Review the selection before publishing again.
+      </p>` : ""}
+      ${playerPreview(selected, "Player app preview")}
+      <div class="gm-position-focus-actions">
+        <button type="submit" class="gm-primary"${inactive || !changed || positionFocusConflict ? " disabled" : ""}>${
+          isRemoving ? "Remove player app focus" : "Publish to player app"
+        }</button>
+        ${positionFocusConflict ? `<button type="button" data-gm-focus-reload${inactive ? " disabled" : ""}>Reload latest</button>` : ""}
+      </div>
+      ${positionFocusError ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-error" role="alert">${esc(positionFocusError)}</p>` :
+        positionFocusStatus ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-notice" role="status">${esc(positionFocusStatus)}</p>` : ""}
+    </form>` : playerPreview(published, "Published position focus")}
+  </section>`;
+}

@@ -73,5 +73,29 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
     return result;
   }
 
-  return { getCatalog, getSnapshot, saveItem, getScopeKey: () => currentScope().key };
+  async function savePositionFocus(positionFocus, teamId) {
+    const scope = currentScope();
+    const current = getSnapshot();
+    if (!current?.canEdit || current.teamId !== teamId || !Array.isArray(current.positionFocuses)) {
+      throw new Error("Reload Game Model for your active team.");
+    }
+    if (pending?.scope === scope.key) await pending.promise;
+    const result = await send("/api/game-model", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teamId, positionFocus }),
+    }, scope);
+    const saved = result.positionFocus;
+    if (saved?.positionId !== positionFocus.positionId || !Array.isArray(saved.items)) {
+      throw new Error("Game Model returned a different position.");
+    }
+    const latest = getSnapshot();
+    if (latest?.teamId === teamId) {
+      const positionFocuses = latest.positionFocuses.filter(({ positionId }) => positionId !== saved.positionId).concat(saved);
+      snapshot = { scope: scope.key, catalog: { ...latest, positionFocuses } };
+    }
+    return result;
+  }
+
+  return { getCatalog, getSnapshot, saveItem, savePositionFocus, getScopeKey: () => currentScope().key };
 }

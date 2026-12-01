@@ -23,19 +23,37 @@ const starterItems = [
   },
 ];
 
-async function mockCatalog(page, { canEdit = true } = {}) {
-  const rows = structuredClone(starterItems);
+async function mockCatalog(page, { canEdit = true, extraItems = [], focuses } = {}) {
+  const rows = structuredClone([...starterItems, ...extraItems]);
+  const positionFocuses = focuses && structuredClone(focuses);
   const writes = [];
   await page.route("**/api/game-model**", async (route) => {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer qa-game-model-token");
     if (request.method() === "GET") {
-      return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows } });
+      return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows, positionFocuses } });
     }
     expect(request.method()).toBe("POST");
     const payload = request.postDataJSON();
     writes.push(payload);
     expect(payload.teamId).toBe(teamId);
+    if (payload.positionFocus) {
+      const { positionId, revision, items } = payload.positionFocus;
+      const priorIndex = positionFocuses.findIndex((record) => record.positionId === positionId);
+      expect(revision).toBe(positionFocuses[priorIndex]?.revision ?? 0);
+      const focus = {
+        positionId, revision: revision + 1,
+        items: items.map(({ id, revision: itemRevision }) => {
+          const item = rows.find((row) =>
+            row.id === id && row.revision === itemRevision && row.positionIds.includes(positionId) && !row.archived);
+          expect(item).toBeTruthy();
+          return { id, revision: itemRevision, title: item.title, when: item.when };
+        }),
+      };
+      if (priorIndex === -1) positionFocuses.push(focus);
+      else positionFocuses[priorIndex] = focus;
+      return route.fulfill({ json: { ok: true, positionFocus: focus } });
+    }
     const existing = rows.find((row) => row.id === payload.item.id);
     expect(payload.item.revision ?? 0).toBe(existing?.revision ?? 0);
     const item = {
@@ -164,14 +182,76 @@ test("main navigation opens Game Model and staff can create, edit and archive an
 });
 
 test("Game Model read-only access still shows actions and exposes no write controls", async ({ page }) => {
-  const { writes } = await mockCatalog(page, { canEdit: false });
+  const { id, revision, title, when } = starterItems[2];
+  const { writes } = await mockCatalog(page, {
+    canEdit: false, focuses: [{ positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] }],
+  });
   const workspace = await openGameModel(page);
   await chooseBuildUp(workspace);
   await showActions(workspace);
   await expect(workspace.getByText("Find the free third player", { exact: true })).toBeVisible();
   await expect(workspace.locator("[data-gm-add]")).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: /^(Edit|Archive) / })).toHaveCount(0);
+  await workspace.getByRole("combobox", { name: "Position", exact: true }).selectOption("CMF-6");
+  const panel = workspace.getByRole("region", { name: "Player app focus", exact: true });
+  await expect(panel.getByRole("list", { name: "Published position focus" })).toContainText(title);
+  await expect(panel.getByRole("combobox")).toHaveCount(0);
+  await expect(panel.getByRole("button")).toHaveCount(0);
   expect(writes).toHaveLength(0);
+});
+
+test("Staff publish and remove two ordered player app actions for a position", async ({ page }) => {
+  const first = starterItems[2];
+  const second = {
+    ...first,
+    id: "qa-midfield-position-home",
+    subPhaseId: "high-press",
+    title: "Keep the lane closed",
+    when: "The centre-back looks forward.",
+    detail: "Staff cue for coaches",
+    revision: 2,
+  };
+  const archived = { ...second, id: "qa-midfield-home-archived", archived: true };
+  const { writes } = await mockCatalog(page, { extraItems: [second, archived], focuses: [] });
+  const workspace = await openGameModel(page);
+  await chooseBuildUp(workspace);
+  await showActions(workspace);
+  const panel = workspace.getByRole("region", { name: "Player app focus", exact: true });
+  await expect(panel).toHaveCount(0);
+  const position = workspace.getByRole("combobox", { name: "Position", exact: true });
+  await position.selectOption("CMF-6");
+  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
+  const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
+  await expect(primary.locator(`option[value="${archived.id}"]`)).toHaveCount(0);
+  await expect(primary.locator(`option[value="${starterItems[3].id}"]`)).toHaveCount(0);
+  await primary.selectOption(second.id);
+  await expect(secondary.locator(`option[value="${second.id}"]`)).toHaveJSProperty("disabled", true);
+  await secondary.selectOption(first.id);
+
+  const preview = panel.getByRole("list", { name: "Player app preview" });
+  await expect(preview.getByRole("listitem")).toHaveText([
+    `${second.title}${second.when}`, `${first.title}${first.when}`,
+  ]);
+  await expect(preview).not.toContainText(second.detail);
+  expect(writes).toHaveLength(0);
+  await panel.getByRole("button", { name: "Publish to player app" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  expect(writes[0]).toEqual({
+    teamId, positionFocus: { positionId: "CMF-6", revision: 0, items: [
+      { id: second.id, revision: second.revision }, { id: first.id, revision: first.revision },
+    ] },
+  });
+
+  await position.selectOption("CB");
+  await expect(panel).toContainText("No focus published");
+  await position.selectOption("CMF-6");
+  await expect(primary).toHaveValue(second.id);
+  await expect(secondary).toHaveValue(first.id);
+  await primary.selectOption("");
+  await secondary.selectOption("");
+  await panel.getByRole("button", { name: "Remove player app focus" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
+  expect(writes[1]).toEqual({ teamId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
 });
 
 test("staff can manage principles from the tabs and each row", async ({ page }) => {

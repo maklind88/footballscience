@@ -7,6 +7,9 @@ const require = createRequire(import.meta.url);
 const { createGameModelHandler } = require("../api/game-model.js");
 const { readGameModelCatalog, saveGameModelItem } = require("../api/_lib/game-model-catalog.js");
 const { resolveGameModelScope } = require("../api/_lib/game-model-scope.js");
+const { readGameModelPositionFocuses, readPlayerPositionFocus, saveGameModelPositionFocus } =
+  require("../api/_lib/game-model-position-focus.js");
+const { createPlayerPositionFocusHandler } = require("../apps/player/server/position-focus.cjs");
 
 const actorId = "f428b29e-eae8-4088-81a7-87fc9baf06b0";
 const teamId = "40234f5f-b7d2-4a62-bf1a-a31a57908d04";
@@ -49,6 +52,7 @@ test("the Game Model route uses fresh team membership to authorize reads and wri
       expect(scope).toMatchObject({ teamId, organizationId, actor: { id: actorId, role: "analyst" } });
       return { ok: true, items: [] };
     },
+    readGameModelPositionFocuses: async () => ({ ok: true, positionFocuses: [] }),
     saveGameModelItem: async () => {
       calls.save += 1;
       return { ok: true, item: {} };
@@ -61,7 +65,81 @@ test("the Game Model route uses fresh team membership to authorize reads and wri
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect((await invoke(handler, { url: `/api/game-model?teamId=${otherTeamId}` })).status).toBe(403);
   expect((await invoke(handler, { method: "POST", body: { teamId, item: { title: "Cannot write" } } })).status).toBe(403);
+  expect((await invoke(handler, { method: "POST", body: { teamId, positionFocus: { positionId: "CB", revision: 0, items: [] } } })).status).toBe(403);
   expect(calls).toEqual({ read: 1, save: 0 });
+});
+
+test("position focus uses active same-position revisions and serves an ordered public snapshot", async () => {
+  const scope = { ok: true, teamId, organizationId, canEdit: true, actor: { id: actorId, role: "coach" } };
+  const [first, second] = defaultGameModelItems.filter((item) => item.kind === "individual-action"
+    && item.positionIds.includes("CMF-6"));
+  const selection = { positionId: "CMF-6", revision: 0, items: [second, first].map(({ id, revision }) => ({ id, revision })) };
+  const snapshots = [second, first].map(({ id, revision, title, when }) => ({ id, revision, title, when }));
+  const positionFocus = { positionId: "CMF-6", revision: 1, items: snapshots };
+  const calls = [];
+  const rpc = async (name, fields) => {
+    calls.push([name, fields]);
+    if (name === "read_staff_game_model_position_focuses") return [positionFocus];
+    if (name === "read_player_game_model_position_focus") return snapshots;
+    return { state: "saved", positionFocus };
+  };
+  const service = { rpc, readCatalog: async () => ({ ok: true, items: defaultGameModelItems }) };
+  const handler = createGameModelHandler({
+    getCurrentActor: async () => scope.actor, resolveGameModelScope: async () => scope,
+    guardApiRequest: () => ({ ok: true }), enforceApiPermission: () => ({ ok: true }),
+    readGameModelCatalog: service.readCatalog,
+    readGameModelPositionFocuses: (requestScope) => readGameModelPositionFocuses(requestScope, { rpc }),
+    saveGameModelPositionFocus: (requestScope, value) => saveGameModelPositionFocus(requestScope, value, service),
+  });
+
+  expect((await invoke(handler)).body.positionFocuses).toEqual([positionFocus]);
+  expect(await invoke(handler, { method: "POST", body: { teamId, positionFocus: selection } }))
+    .toMatchObject({ status: 200, body: { ok: true, positionFocus } });
+  expect(calls.at(-1)).toEqual(["save_game_model_position_focus", {
+    p_actor_id: actorId, p_organization_id: organizationId, p_team_id: teamId,
+    p_position_id: "CMF-6", p_expected_revision: 0, p_items: snapshots,
+  }]);
+  const writes = calls.length;
+  for (const items of [[selection.items[0], selection.items[0]], [...selection.items, selection.items[0]]]) {
+    expect(await saveGameModelPositionFocus(scope, { ...selection, items }, service)).toMatchObject({ status: 400 });
+  }
+  expect(await saveGameModelPositionFocus(scope, { ...selection, positionId: "CB" }, service)).toMatchObject({ status: 409 });
+  expect(await saveGameModelPositionFocus(scope, selection, {
+    ...service, readCatalog: async () => ({ ok: true, items: [{ ...first, archived: true }, { ...second, revision: 1 }] }),
+  })).toMatchObject({ status: 409 });
+  expect(calls).toHaveLength(writes);
+
+  const player = { id: "bound-player", primaryRole: "6", position: "CB" };
+  expect(await readPlayerPositionFocus({ actor: scope.actor, player }, { rpc }))
+    .toEqual({ positionLabel: "CMF – 6", items: snapshots.map(({ title, when }) => ({ title, when })) });
+  expect(calls.at(-1)).toEqual(["read_player_game_model_position_focus", {
+    p_user_id: actorId, p_player_id: player.id, p_position_id: "CMF-6",
+  }]);
+  for (const primaryRole of ["GK", "LWB", "RWB", ""]) {
+    expect(await readPlayerPositionFocus({ actor: scope.actor, player: { ...player, primaryRole } }, { rpc })).toBeNull();
+  }
+  expect(calls).toHaveLength(writes + 1);
+});
+
+test("position focus reads the bound official squad player without a client selector", async () => {
+  const actor = { id: actorId, role: "guest", status: "active", playerOnly: true };
+  const player = { id: "own-player", primaryRole: "ST" };
+  const ownFocus = { positionLabel: "9", items: [{ title: "Own action", when: "During attacks" }] };
+  const calls = [];
+  const makeHandler = (overrides) => createPlayerPositionFocusHandler({
+    config: () => ({}), bind: async () => ({ actor, playerId: player.id }),
+    readRoster: async () => [player, { id: "other-player", primaryRole: "CMF-6" }],
+    readFocus: async (parameters) => { calls.push(parameters); return ownFocus; },
+    ...overrides,
+  });
+  const query = "/api/player-app?operation=position-focus&positionId=CB&playerId=other-player";
+  expect(await invoke(makeHandler(), { url: query })).toMatchObject({ status: 200, body: { ok: true, positionFocus: ownFocus } });
+  expect(calls).toEqual([{ actor, player }]);
+  expect((await invoke(makeHandler(), { method: "POST", body: { positionId: "CB" } })).status).toBe(405);
+  expect((await invoke(makeHandler({ bind: async () => ({ actor, demo: true }) }), { url: query })).body)
+    .toEqual({ ok: true, positionFocus: null });
+  expect((await invoke(makeHandler({ readRoster: async () => [] }), { url: query })).status).toBe(403);
+  expect(calls).toHaveLength(1);
 });
 
 test("team overrides retain stable IDs and scoped revisions across save, archive and read", async () => {

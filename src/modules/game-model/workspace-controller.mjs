@@ -1,5 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
+import { getPositionFocusSelection } from "./position-focus-panel.mjs";
 import { renderGameModelWorkspace, sections } from "./workspace-renderer.mjs";
 
 function initialState() {
@@ -7,6 +8,10 @@ function initialState() {
     subPhaseId: gameModelSubPhases[0]?.id || "",
     kind: "team-principle",
     positionId: "",
+    positionFocusDraft: null,
+    positionFocusStatus: "",
+    positionFocusError: "",
+    positionFocusConflict: false,
     showArchived: false,
     catalog: null,
     items: [],
@@ -35,7 +40,7 @@ function writeErrorMessage(error, fallback) {
   return [400, 403, 422].includes(Number(error?.status)) && error.message ? error.message : fallback;
 }
 
-export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit = () => false }) {
+export function createGameModelWorkspace({ root, getCatalog, saveItem, savePositionFocus, canEdit = () => false }) {
   let model = initialState();
   let generation = 0;
   let paintedEditable = false;
@@ -95,6 +100,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
       if (!response.teamId || !Array.isArray(items)) throw new Error("Invalid Game Model response.");
       model.catalog = response;
       model.items = items;
+      if (model.positionFocusConflict) resetPositionFocus();
       model.reloadAfterError = false;
       resolveConflict();
     } catch {
@@ -169,6 +175,67 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
     paint();
     if (item.isNew) focus("[data-gm-add]");
     else focusItem(item.id, "[data-gm-edit]");
+  }
+
+  function resetPositionFocus() {
+    model.positionFocusDraft = null;
+    model.positionFocusStatus = "";
+    model.positionFocusError = "";
+    model.positionFocusConflict = false;
+  }
+
+  function changePositionFocusSlot(control) {
+    if (!canWrite() || model.draft || model.saving || model.loading) return;
+    const selection = getPositionFocusSelection(model);
+    if (!selection) return;
+    const index = Number(control.dataset.gmFocusSlot);
+    if (![0, 1].includes(index)) return;
+    const id = control.value;
+    if (id && (!selection.candidates.some((item) => item.id === id) || selection.slots[1 - index]?.id === id)) return;
+    model.positionFocusDraft = selection.slots.map((item) => item?.id || "");
+    model.positionFocusDraft[index] = id;
+    model.positionFocusStatus = "";
+    if (!model.positionFocusConflict) model.positionFocusError = "";
+    paint(`[data-gm-focus-slot="${index}"]`);
+  }
+
+  async function submitPositionFocus(event) {
+    event.preventDefault();
+    if (!canWrite() || model.draft || model.saving || model.loading || model.positionFocusConflict) return;
+    const selection = getPositionFocusSelection(model);
+    if (!selection?.changed) return;
+    const current = generation;
+    const { teamId } = model.catalog;
+    const { position, saved, selected } = selection;
+    model.saving = true;
+    model.positionFocusError = "";
+    model.positionFocusStatus = "";
+    paint();
+    try {
+      const response = await savePositionFocus({
+        positionId: position.id,
+        revision: saved.revision,
+        items: selected.map(({ id, revision }) => ({ id, revision })),
+      }, teamId);
+      if (current !== generation) return;
+      const publication = requireResult(response, "positionFocus", "Game Model could not publish these actions.");
+      if (publication.positionId !== position.id) throw new Error("Game Model returned a different position.");
+      const positionFocuses = model.catalog.positionFocuses.filter(({ positionId }) => positionId !== position.id).concat(publication);
+      model.catalog = { ...model.catalog, positionFocuses };
+      resetPositionFocus();
+      model.positionFocusStatus = selected.length ? "Published to the player app." : "Focus removed from the player app.";
+    } catch (error) {
+      if (current !== generation) return;
+      model.positionFocusConflict = isConflict(error);
+      model.positionFocusError = model.positionFocusConflict
+        ? "This selection changed. Reload the latest version before publishing."
+        : writeErrorMessage(error, "The selection could not be published. Try again.");
+    } finally {
+      if (current === generation) {
+        model.saving = false;
+        paint("[data-gm-focus-feedback]");
+      }
+    }
   }
 
   function saveFormFields(form) {
@@ -283,7 +350,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
     if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
     const control = event.target.closest?.("button");
     if (!control || !root.contains(control) || model.saving) return;
-    if (control.hasAttribute("data-gm-reload")) {
+    if (control.hasAttribute("data-gm-reload") || control.hasAttribute("data-gm-focus-reload")) {
       void load({ moveFocus: true });
       return;
     }
@@ -335,14 +402,20 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, canEdit =
   root.addEventListener("change", (event) => {
     if (event.target.matches("[data-gm-subphase-select]")) {
       selectSubPhase(event.target.value, true);
+    } else if (event.target.matches("[data-gm-focus-slot]")) {
+      changePositionFocusSlot(event.target);
     } else if (event.target.matches("[data-gm-position-filter]") && !model.draft && !model.saving && !model.loading) {
       const id = event.target.value;
       model.positionId = gameModelPositions.some((entry) => entry.id === id) ? id : "";
       model.showArchived = false;
+      resetPositionFocus();
       paint("[data-gm-position-filter]");
     }
   });
 
-  root.addEventListener("submit", submitDraft);
+  root.addEventListener("submit", (event) => {
+    if (event.target.matches("[data-gm-position-focus]")) void submitPositionFocus(event);
+    else submitDraft(event);
+  });
   return { render, reset };
 }

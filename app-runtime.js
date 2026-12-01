@@ -3098,6 +3098,7 @@ return false;
 const dashboardChatNotificationLinkRuntime = createDashboardChatNotificationLinkRuntime({
   namedThreads: new Set([dashboardChatTeamThreadId, ...dashboardChatAdvancedThreadTemplates.map(({ key }) => key)]),
   readLocation: () => win.location,
+  replaceLocation: (url) => win.history.replaceState(win.history.state, "", url),
   waitForAuth: () => win.platformAuthReadyPromise,
   getUser: getCurrentPlatformUser,
   isStaff: isPlatformStaffUser,

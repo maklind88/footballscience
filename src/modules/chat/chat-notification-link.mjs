@@ -26,6 +26,7 @@ function getViewerScope(user) {
 export function createDashboardChatNotificationLinkRuntime({
   namedThreads,
   readLocation,
+  replaceLocation,
   waitForAuth,
   getUser,
   isStaff,
@@ -60,19 +61,28 @@ export function createDashboardChatNotificationLinkRuntime({
     return applyThread(response.result);
   }
 
-  function openFromUrl() {
+  async function openFromUrl() {
     const { pathname, search } = readLocation();
     const params = new URLSearchParams(search);
-    if (params.getAll("chatThread").length !== 1 || params.getAll("message").length > 1) return Promise.resolve(false);
+    if (params.getAll("chatThread").length !== 1 || params.getAll("message").length > 1) return false;
     const thread = params.get("chatThread");
     const message = params.get("message");
     const target = parseNotificationTarget(thread, message, namedThreads);
-    return open(target, () => {
+    const stillNavigating = () => {
       const nextLocation = readLocation();
       const current = new URLSearchParams(nextLocation.search);
       return nextLocation.pathname === pathname && current.get("workspace") === params.get("workspace") &&
+        current.getAll("chatThread").length === 1 && current.getAll("message").length <= 1 &&
         current.get("chatThread") === thread && current.get("message") === message;
-    });
+    };
+    const opened = await open(target, stillNavigating);
+    if (opened && stillNavigating()) {
+      const url = new URL(readLocation().href);
+      url.searchParams.delete("chatThread");
+      url.searchParams.delete("message");
+      replaceLocation(url.href);
+    }
+    return opened;
   }
 
   function openFromNotification({ threadId, messageId }) {

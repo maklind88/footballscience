@@ -1031,7 +1031,7 @@ test("Chat notification intent stays closed for a guest opening Storage health",
 });
 
 for (const legacyKey of ["group-qa-notification", ""]) {
-  test(`Chat notification opens the authorized ${legacyKey ? "legacy-key" : "UUID-only"} conversation at the exact message`, async ({ page }) => {
+  test(`Chat notification opens the authorized ${legacyKey ? "legacy-key" : "UUID-only"} conversation once per click`, async ({ page }) => {
     const databaseThreadId = "10e80af7-9328-444f-9118-57386f893fbf";
     const threadId = legacyKey || databaseThreadId;
     const sender = { id: "52851774-15a4-4ef2-9090-fb344ba564c0", firstName: "QA", lastName: "Sender" };
@@ -1058,9 +1058,17 @@ for (const legacyKey of ["group-qa-notification", ""]) {
     });
     if (!legacyKey) thread.metadata = {};
     const { url } = chatPushNotifications._private.pushPayload(sender, thread, target);
+    const sourceUrl = new URL(url, "https://qa.footballscience.test");
+    sourceUrl.searchParams.set("source", "Desktop notification");
+    sourceUrl.hash = "qa-preserved-fragment";
+    const notificationPath = `${sourceUrl.pathname}${sourceUrl.search}${sourceUrl.hash}`;
+    sourceUrl.searchParams.delete("chatThread");
+    sourceUrl.searchParams.delete("message");
+    const consumedPath = `${sourceUrl.pathname}${sourceUrl.search}${sourceUrl.hash}`;
     const payload = createQaChatPayload(messages, { threads: [thread] });
     const notificationRequests = [];
     const writes = [];
+    const expectedLookup = { threadId, messageId: target.id, limit: "40", activeRead: "1" };
     let authorizeNotification;
     const authorization = new Promise((resolve) => { authorizeNotification = resolve; });
 
@@ -1088,20 +1096,42 @@ for (const legacyKey of ["group-qa-notification", ""]) {
     });
 
     const panel = page.locator(".dashboard-chat-widget.is-open");
-    try {
-      await bootApp(page, { path: url });
-      await expect.poll(() => notificationRequests).toEqual([
-        { threadId, messageId: target.id, limit: "40", activeRead: "1" },
-      ]);
-      await expect(panel).toHaveCount(0);
-      expect(writes).toEqual([]);
-      authorizeNotification();
-
-      const history = panel.locator("[data-dashboard-chat-list]");
+    const history = panel.locator("[data-dashboard-chat-list]");
+    const expectExactTarget = async () => {
       await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", threadId);
       await expect(history.locator(".is-deep-link-target")).toHaveAttribute("data-dashboard-chat-message-id", target.id);
       await expect(history.getByText(target.text, { exact: true })).toBeVisible();
       await expect(history.getByText(newer.text, { exact: true })).toBeVisible();
+    };
+    const expectConsumedPath = async () => {
+      await expect(page).toHaveURL((location) => `${location.pathname}${location.search}${location.hash}` === consumedPath);
+    };
+    try {
+      await bootApp(page, { path: notificationPath });
+      await expect.poll(() => notificationRequests).toEqual([expectedLookup]);
+      await expect(panel).toHaveCount(0);
+      expect(writes).toEqual([]);
+      authorizeNotification();
+
+      await expectExactTarget();
+      await expectConsumedPath();
+      await panel.locator(".dashboard-chat-widget-close").click();
+      await expect(panel).toHaveCount(0);
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForPlatformShell(page);
+      await page.evaluate(() => window.platformAuthReadyPromise);
+      await dismissDashboardModal(page);
+      await expectConsumedPath();
+      await expect(panel).toHaveCount(0);
+      expect(notificationRequests).toEqual([expectedLookup]);
+
+      await page.goto(notificationPath, { waitUntil: "domcontentloaded" });
+      await waitForPlatformShell(page);
+      await dismissDashboardModal(page);
+      await expect.poll(() => notificationRequests).toEqual([expectedLookup, expectedLookup]);
+      await expectExactTarget();
+      await expectConsumedPath();
       expect(writes.filter(({ action }) => action !== "markThreadRead")).toEqual([]);
     } finally {
       authorizeNotification();

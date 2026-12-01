@@ -1218,7 +1218,7 @@ test("chat message bubble shows only the clock time inside the bubble", () => {
   expect(result.html).toMatch(/class="dashboard-chat-message-content"[\s\S]*?class="dashboard-chat-message-footer"[\s\S]*?<time class="dashboard-chat-bubble-time"/);
 });
 
-test("chat message menu exposes WhatsApp baseline actions", () => {
+test("chat message menu leaves out Forward and keeps labels on forwarded messages", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Coach A", status: "active" }];
   const messages = [
@@ -1261,7 +1261,7 @@ test("chat message menu exposes WhatsApp baseline actions", () => {
   });
 
   expect(result.html).toContain('data-dashboard-edit-message="m1"');
-  expect(result.html).toContain('data-dashboard-forward-message="m1"');
+  expect(result.html).not.toContain("data-dashboard-forward-message");
   expect(result.html).toContain('data-dashboard-reply-message="m1"');
   expect(result.html).toContain('data-dashboard-copy-message="m1"');
   expect(result.html).toContain('data-dashboard-toggle-pin-message="m1"');

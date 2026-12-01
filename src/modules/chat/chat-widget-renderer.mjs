@@ -824,7 +824,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const canEditChat = !isPreviewOnly && isOwn && canDeleteForMe;
     const hasMessageText = Boolean(String(message.text || "").trim());
     const displayMessageText = getDashboardChatMessageDisplayText(message);
-    const canForwardChat = canDeleteForMe && hasMessageText;
     const canCreateTask = canDeleteForMe && hasMessageText;
     const canPinChat = !isPreviewOnly && canPinMessage(currentUser);
     const canRetryMessage = isOwn && messageStatus === "failed";
@@ -884,7 +883,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <button type="button" class="dashboard-chat-menu-action" data-dashboard-reply-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8617;</span><span>Reply</span></button>
               ${canEditChat ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-edit-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#9998;</span><span>Edit</span></button>` : ""}
               ${hasMessageText ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-copy-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#10697;</span><span>Copy</span></button>` : ""}
-              ${canForwardChat ? `<button type="button" class="dashboard-chat-menu-action" data-dashboard-forward-message="${escapeHtml(message.id)}" role="menuitem"><span aria-hidden="true">&#8599;</span><span>Forward</span></button>` : ""}
             </div>
             ${canPinChat || canCreateTask ? `
               <div class="dashboard-chat-menu-section" role="group" aria-label="Organize message">

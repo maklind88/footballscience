@@ -44,6 +44,8 @@ def read_evidence(database, earliest, marker, origin, feedback_id):
     feedback_pattern = re.compile(rf'(?<![0-9a-f]){re.escape(feedback_id)}(?![0-9a-f-])', re.I)
     chats = []
     feedback = []
+    matching_title_count = 0
+    matching_origin_count = 0
     for record_id, arrival, payload, tag, app_id in rows:
         toast = toast_xml(payload)
         if toast is None:
@@ -51,6 +53,8 @@ def read_evidence(database, earliest, marker, origin, feedback_id):
         text = {''.join(node.itertext()) for node in toast.iter() if node.tag.rsplit('}', 1)[-1] == 'text'}
         launch = unquote(toast.get('launch', ''))
         same_origin = bool(origin_pattern.search(launch)) or origin_host in text
+        matching_title_count += bool({CHAT_TITLE, FEEDBACK_TITLE} & text)
+        matching_origin_count += same_origin
         if {CHAT_TITLE, f'Synthetic Desktop push check {marker}'} <= text:
             chats.append((record_id, arrival, app_id, same_origin))
         if {FEEDBACK_TITLE, FEEDBACK_BODY} <= text:
@@ -72,7 +76,10 @@ def read_evidence(database, earliest, marker, origin, feedback_id):
                     'idpCorrelation': 'push-tag' if exact_tag else 'shared-test-origin-and-handler',
                     'source': 'Windows Notification Center database',
                 }
-    return {'chat': bool(chats), 'idpFeedback': any(row[3] for row in feedback), 'source': 'Windows Notification Center database'}
+    return {
+        'chat': bool(chats), 'idpFeedback': any(row[3] for row in feedback), 'source': 'Windows Notification Center database',
+        'recentToastCount': len(rows), 'matchingTitleCount': matching_title_count, 'matchingFixtureOriginCount': matching_origin_count,
+    }
 
 
 def main():

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -24,12 +24,14 @@ const testKey = webPush.generateVAPIDKeys();
 const dbOrigin = 'https://staff-push-fixture.example.test';
 const args = process.argv.slice(2);
 const openControl = args.includes('--open-control');
+const ordinaryProfile = args.includes('--ordinary-profile');
 const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
 const stages = { isolated: true, browserMode: 'Edge browser window', stateAtSend: openControl ? 'staff-open' : 'staff-closed', marker, os: process.platform, architecture: process.arch };
 const execute = promisify(execFile);
 let device;
 let session;
 const navigations = [];
+const pageObservations = [];
 
 // These values are used only by this isolated process and can never reach a real database.
 Object.assign(process.env, {
@@ -83,6 +85,12 @@ const runtime = createDashboardChatNotificationLinkRuntime({
   },
 });
 await runtime.openFromUrl();
+void fetch('/qa-observed-view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+  workspace: document.body.dataset.openWorkspace,
+  thread: document.body.dataset.openChat,
+  message: document.body.dataset.openMessage,
+  standalone: matchMedia('(display-mode: standalone)').matches,
+}) });
 </script>`;
 const assets = new Set([
   '/footballscience-sw.js', '/src/core/sessions-offline-code-worker.js', '/src/modules/chat/chat-push-client.mjs',
@@ -106,6 +114,12 @@ async function serve(req, res) {
     return res.end(data);
   }
   if (url.pathname === '/api/client-config') return json(res, 200, { chatPush: { enabled: true, publicKey: testKey.publicKey } });
+  if (url.pathname === '/qa-observed-view' && req.method === 'POST') {
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    pageObservations.push(JSON.parse(Buffer.concat(parts).toString()));
+    return json(res, 200, { ok: true });
+  }
   if (url.pathname === '/api/push-subscriptions') {
     if (req.headers.authorization !== 'Bearer isolated-test') return json(res, 401, { ok: false });
     if (req.method === 'GET') return json(res, 200, { ok: true, configured: true, subscriptions: device ? [{
@@ -229,13 +243,82 @@ async function installEdgeApp(app, keepAlive) {
   throw new Error('Edge installation was confirmed but no standalone Staff browser context appeared.');
 }
 
-async function clickNativeNotification(label) {
-  const { stdout } = await execute('python', [join(root, 'qa', 'manual', 'windows-staff-edge-notification-click.py'), label], {
+async function runNativeUi(...keys) {
+  const { stdout } = await execute('python', [join(root, 'qa', 'manual', 'windows-staff-edge-notification-click.py'), ...keys], {
     timeout: 40000, windowsHide: true, maxBuffer: 64000,
   });
-  const proof = JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+  return JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+}
+
+async function clickNativeNotification(label) {
+  const proof = await runNativeUi(label);
   assert.ok(proof?.clicked, `Expected a native Windows notification click for ${label}`);
   return proof;
+}
+
+async function waitForObservation(predicate, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  do {
+    const result = predicate();
+    if (result) return result;
+    await sleep(200);
+  } while (Date.now() < deadline);
+  return null;
+}
+
+async function probeOrdinaryEdgeProfile() {
+  assert.equal(process.env.GITHUB_ACTIONS, 'true', 'The ordinary-profile probe is limited to a disposable GitHub Windows guest.');
+  stages.browserMode = 'Edge ordinary profile and browser window';
+  const edgePath = join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+  const launch = url => {
+    const proc = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--new-window', url], { stdio: 'ignore' });
+    proc.on('error', () => {});
+    proc.unref();
+  };
+  launch('about:blank');
+  await sleep(1500);
+  launch(`${origin}/`);
+  assert.ok(await waitForObservation(() => pageObservations.some(event => event.workspace === 'home'), 25000), 'Ordinary Edge never loaded the synthetic Staff page.');
+  try {
+    await runNativeUi('--edge-click', 'Install Staff QA app');
+    await runNativeUi('--confirm-install');
+    if (await waitForObservation(() => pageObservations.some(event => event.standalone))) stages.browserMode = 'Edge ordinary profile installed PWA';
+    else stages.pwaInstallIssue = 'No verified standalone launch following Edge native install confirmation.';
+  } catch {
+    stages.pwaInstallIssue = 'Edge native install flow could not be completed.';
+  }
+  await runNativeUi('--edge-click', 'Desktop notifications');
+  await runNativeUi('--edge-click', 'Enable on this device');
+  if (!await waitForObservation(() => device, 3000)) {
+    try { await runNativeUi('--edge-click', 'Allow'); } catch {}
+  }
+  assert.ok(await waitForObservation(() => device, 25000), 'No ordinary-profile Edge WNS subscription was registered.');
+  const closed = await runNativeUi('--close-staff');
+  assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in ordinary Edge.');
+  stages.app = closed;
+  const beforeDelivery = Date.now();
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the ordinary Edge push test.');
+  await sendBothNotifications();
+  stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
+  stages.clicks = {};
+  for (const { name, label, path, isView } of [
+    { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, isView: event => event.workspace === 'home' && event.thread === threadId && event.message === messageId },
+    { name: 'idp', label: feedbackBody, path: '/?workspace=idp', isView: event => event.workspace === 'idp' },
+  ]) {
+    navigations.length = 0;
+    pageObservations.length = 0;
+    try {
+      const click = await clickNativeNotification(label);
+      const target = await waitForObservation(() => navigations.includes(path) && pageObservations.find(isView));
+      stages.clicks[name] = { click, openedProperView: Boolean(target), standalone: target?.standalone };
+      await runNativeUi('--close-staff');
+    } catch (error) {
+      stages.clicks[name] = { clicked: false, diagnostic: error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
+    }
+  }
+  stages.chromeProcessCount = (await chromeProcesses()).length;
+  assert.equal(stages.chromeProcessCount, 0);
+  assert.ok(stages.clicks.chat.openedProperView && stages.clicks.idp.openedProperView, 'Windows native click and Staff destination proof did not pass for both notifications.');
 }
 
 async function waitForClickDestination(path, expectedAttributes) {
@@ -267,6 +350,9 @@ try {
   });
   origin = `http://127.0.0.1:${server.address().port}`;
   assert.deepEqual(await chromeProcesses(), [], 'Expected Chrome and Chrome helpers to be absent in the isolated runner.');
+  if (ordinaryProfile) {
+    await probeOrdinaryEdgeProfile();
+  } else {
   const preferences = { profile: { content_settings: { exceptions: { notifications: { [`${origin},*`]: { setting: 1 } } } } } };
   await mkdir(join(profile, 'Default'));
   await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(preferences));
@@ -342,6 +428,7 @@ try {
     assert.deepEqual(await chromeProcesses(), [], 'Chrome launched instead of Edge following an OS notification.');
     await Promise.all(getAppPages().map(page => page.close()));
     assert.equal(getAppPages().length, 0);
+  }
   }
 } catch (error) {
   // For a failed native probe preserve only the verifier's explicit JSON, never Chrome profile data.

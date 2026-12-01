@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 8
+          fetch-depth: 12
           persist-credentials: false
       - name: Verify the test uses the deployed production source
         shell: pwsh
@@ -58,5 +58,25 @@ jobs:
           if ($env:STAFF_EDGE_PROBE_STATE -eq 'open-control') {
             node qa/manual/windows-staff-edge-notification-probe.mjs --open-control
           } else {
-            node qa/manual/windows-staff-edge-notification-probe.mjs
+            node qa/manual/windows-staff-edge-notification-probe.mjs --ordinary-profile
+          }
+      - name: Record selected browser and Windows shell notification settings
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($hive in @('HKCU:', 'HKLM:')) {
+            $value = (Get-ItemProperty -Path "$hive\SOFTWARE\Policies\Microsoft\Edge" -Name AllowSystemNotifications -ErrorAction SilentlyContinue).AllowSystemNotifications
+            if ($null -eq $value) {$value = 'not configured'}
+            Write-Output "$hive Edge AllowSystemNotifications = $value"
+          }
+          $toast = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' -Name ToastEnabled -ErrorAction SilentlyContinue).ToastEnabled
+          if ($null -eq $toast) {$toast = 'not configured'}
+          Write-Output "Windows ToastEnabled = $toast"
+          $statuses = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSChildName -match 'MicrosoftEdge|MSEdge' } |
+            ForEach-Object { (Get-ItemProperty $_.PSPath -Name Enabled -ErrorAction SilentlyContinue).Enabled }
+          Write-Output "Edge notification application Enabled values: $($statuses -join ', ')"
+          foreach ($log in @('Microsoft-Windows-PushNotifications-Platform/Operational','Microsoft-Windows-TWinUI/Operational')) {
+            $counts = Get-WinEvent -FilterHashtable @{ LogName=$log; StartTime=(Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Group-Object Id | Select-Object Name, Count
+            Write-Output "$log event-ID counts: $($counts | ConvertTo-Json -Compress)"
           }

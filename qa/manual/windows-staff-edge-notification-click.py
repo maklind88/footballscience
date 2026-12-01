@@ -1,4 +1,5 @@
 import csv
+import ctypes
 import json
 import re
 import subprocess
@@ -32,8 +33,44 @@ def matching_notification(desktop, processes, label):
     return min(matches, key=lambda entry: entry[:2])[2] if matches else None
 
 
+def staff_windows(desktop):
+    processes = process_ids({'msedge.exe'})
+    return [win for win in desktop.windows() if win.process_id() in processes and 'Staff Desktop QA' in win.window_text()]
+
+
+def edge_click(desktop, label):
+    allowed = {'Install Staff QA app', 'Install', 'Desktop notifications', 'Enable on this device', 'Allow'}
+    if label not in allowed:
+        raise SystemExit('Unrecognized synthetic Edge control.')
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        for window in staff_windows(desktop):
+            for control_type in ('Button', 'Hyperlink'):
+                for button in window.descendants(title=label, control_type=control_type):
+                    if button.is_visible() and button.is_enabled():
+                        button.click_input()
+                        print(json.dumps({'clicked': True, 'surface': 'Edge Windows UI Automation'}))
+                        return 0
+        time.sleep(0.25)
+    print(json.dumps({'clicked': False, 'label': label, 'staffWindowCount': len(staff_windows(desktop))}))
+    return 1
+
+
 def main():
-    label, = sys.argv[1:]
+    label, *extra = sys.argv[1:]
+    if label == '--edge-click':
+        return edge_click(Desktop(backend='uia'), extra[0])
+    if label == '--close-staff':
+        desktop = Desktop(backend='uia')
+        windows = staff_windows(desktop)
+        for window in windows:
+            ctypes.windll.user32.PostMessageW(window.handle, 0x0010, 0, 0)
+        deadline = time.monotonic() + 7
+        while staff_windows(desktop) and time.monotonic() < deadline:
+            time.sleep(0.25)
+        count = len(staff_windows(desktop))
+        print(json.dumps({'closed': len(windows), 'staffWindowCount': count, 'source': 'Windows UI Automation'}))
+        return 0 if count == 0 else 1
     if label == '--confirm-install':
         processes = process_ids({'msedge.exe'})
         desktop = Desktop(backend='uia')

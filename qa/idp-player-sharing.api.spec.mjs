@@ -31,6 +31,7 @@ test("IDP card sharing forwards only the reviewed source and verified coach scop
     p_source_version: 4, p_revision: 2, p_next_step: "Scan the far shoulder", p_standalone: false,
   } }]);
   expect((await call({ body: { ...input.body, description: "Unreviewed staff text" } })).status).toBe(400);
+  expect((await call({ body: { operation: "publish", kind: "goal", id: goal, revision: 0, sourceVersion: 1, isLeadership: true } })).status).toBe(400);
   expect((await call({ body: { ...input.body, sourceVersion: undefined } })).status).toBe(400);
   expect((await call({ body: { ...input.body, standalone: true } })).status).toBe(400);
   expect((await call({ actor: { ...actor, role: "guest" } })).status).toBe(403);
@@ -58,9 +59,9 @@ test("only allowlisted fields and visible focus relationships reach the player",
     useLegacyFocus: false,
     coach: { name: "Coach Riley", email: "firstname@example.test" },
     focus: { id, title: "Scan before receiving", description: "See the defender", nextStep: "Scan twice", publishedAt, private: "Staff" },
-    goals: [{ id: goal, focusId: id, title: "Scan early", description: "Check the far shoulder", dueOn: "2026-12-07", publishedAt, private: "Staff" }],
+    goals: [{ id: goal, focusId: id, title: "Lead the press", description: "Cue the first defender", dueOn: "2026-12-07", publishedAt, isLeadership: true, private: "Staff" }],
     observations: [
-      { id: observation, focusId: null, title: "Coach Note", description: "Supported a teammate", observedAt: publishedAt, publishedAt },
+      { id: observation, focusId: null, title: "Coach Note", description: "Supported a teammate", observedAt: publishedAt, publishedAt, isLeadership: true },
       { id: observation, focusId: goal, title: "Private parent", publishedAt },
     ],
   } };
@@ -68,8 +69,17 @@ test("only allowlisted fields and visible focus relationships reach the player",
   expect(result.development).toBeNull();
   expect(result.developmentSharing.coach).toEqual({ name: "Coach Riley" });
   expect(result.developmentSharing.focus).not.toHaveProperty("private");
-  expect(result.developmentSharing.goals.map(({ id }) => id)).toEqual([goal]);
+  expect(result.developmentSharing.goals).toEqual([{
+    id: goal, focusId: id, title: "Lead the press", description: "Cue the first defender", dueOn: "2026-12-07", publishedAt, isLeadership: true,
+  }]);
   expect(result.developmentSharing.observations.map(({ title }) => title)).toEqual(["Coach Note"]);
+  expect(result.developmentSharing.observations[0]).not.toHaveProperty("isLeadership");
+  for (const isLeadership of [undefined, null, false, "true", 1]) {
+    const projection = sharing.projectIdpPlayerSharing({
+      ...data.developmentSharing, goals: [{ ...data.developmentSharing.goals[0], isLeadership }],
+    });
+    expect(projection.goals[0].isLeadership).toBe(false);
+  }
   const withdrawn = profile.projectPlayerModules({
     ...data, developmentSharing: { ...data.developmentSharing, focus: null },
   }, playerId, new Map());

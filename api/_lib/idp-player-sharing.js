@@ -80,10 +80,10 @@ function projectSharingRecords(value, focusId, kind) {
   return value.slice(0, 48).flatMap(item => {
     const card = projectSharingCard(item);
     if (!card || (item.focusId !== null && (!focusId || item.focusId !== focusId))) return [];
-    const timestamp = kind === "goal"
-      ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null }
+    const details = kind === "goal"
+      ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
       : { observedAt: boundedText(item.observedAt, 40) };
-    return [{ ...card, ...timestamp, focusId: item.focusId }];
+    return [{ ...card, ...details, focusId: item.focusId }];
   });
 }
 

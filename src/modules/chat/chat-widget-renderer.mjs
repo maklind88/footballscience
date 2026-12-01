@@ -7,7 +7,7 @@ import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
 const chatTrashIconMarkup = `
-  <svg class="dashboard-chat-delete-history-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <svg class="dashboard-chat-delete-history-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     <path d="M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6m4-6v6"></path>
   </svg>
 `;

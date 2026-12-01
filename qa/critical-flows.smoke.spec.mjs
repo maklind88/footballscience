@@ -4272,6 +4272,7 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
     readBy: [qaChatCurrentUserId],
   }));
   const clearActions = [];
+  const { promise: directReadReceipt, resolve: finishDirectReadReceipt } = Promise.withResolvers();
 
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
@@ -4290,6 +4291,12 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
       return;
     }
     const payload = request.postDataJSON();
+    if (payload.action === "markThreadRead" && payload.threadId === directThreadId) {
+      // Acknowledge the incidental receipt after the history check so it cannot invalidate the in-flight read.
+      await directReadReceipt;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
     if (payload.action !== "clearThread") {
       await fulfillQaChatPayload(route, serverMessages, chatOptions);
       return;
@@ -4344,7 +4351,10 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   await more.click();
   await expect(deleteChat).toHaveAttribute("data-dashboard-chat-clear-thread", "team");
   await expect(deleteChat).toHaveAccessibleDescription("Delete messages for everyone");
-  await expect(deleteChat.locator('svg[aria-hidden="true"]')).toBeVisible();
+  const trashIcon = deleteChat.locator('svg[aria-hidden="true"]');
+  await expect(trashIcon).toBeVisible();
+  await expect(trashIcon).toHaveAttribute("width", "16");
+  await expect(trashIcon).toHaveAttribute("height", "16");
   const redEmphasis = await deleteChat.evaluate((button) => {
     const [red, green, blue] = getComputedStyle(button).color.match(/[\d.]+/g).map(Number);
     return red - Math.max(green, blue);
@@ -4389,9 +4399,13 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   const expectedAction = expect.objectContaining({ action: "clearThread", threadId: "team", threadType: "team" });
   expect(clearActions).toEqual([expectedAction, expectedAction]);
 
-  await direct.click();
-  await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", directThreadId);
-  await expect(history.getByText("Other conversation stays")).toBeVisible();
+  try {
+    await direct.click();
+    await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", directThreadId);
+    await expect(history.getByText("Other conversation stays")).toBeVisible();
+  } finally {
+    finishDirectReadReceipt();
+  }
   await team.click();
   await expect(history.getByText("No messages yet")).toBeVisible();
   await expect(history.locator("[data-dashboard-chat-message-id]")).toHaveCount(0);

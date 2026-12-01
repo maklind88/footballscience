@@ -5,11 +5,13 @@ import idpPitch from "../apps/player/server/idp-pitch.cjs";
 
 const actor = { id: "862f973d-d19b-40ae-bf98-2f71aeb1f762", role: "guest", playerOnly: true };
 const exerciseId = "862f973d-d19b-40ae-bf98-2f71aeb1f763";
+const focusId = "862f973d-d19b-40ae-bf98-2f71aeb1f764";
 const playerId = "roster-synthetic-player";
 const route = "/api/player-app?operation=idp-pitch";
 const ability = { actor, playerId };
 const makeRow = (overrides = {}) => ({
   id: exerciseId,
+  focus_id: focusId,
   player_id: playerId,
   organization_id: "club-ncc",
   team_id: "team-ncc-first",
@@ -65,7 +67,8 @@ test("reads only exact bound player active assignments in Courage scope and rech
     assert.equal(query.get("player_id"), `eq.${playerId}`);
     assert.equal(query.get("status"), "eq.active");
     assert.equal(query.get("deleted_at"), "is.null");
-    assert.doesNotMatch(query.get("select"), /metadata|focus_id|goal_id/);
+    assert.match(query.get("select"), /\bfocus_id\b/);
+    assert.doesNotMatch(query.get("select"), /metadata|goal_id/);
     return { ok: true, payload: [
       makeRow(), ...["draft", "review", "completed", "archived"].map((status) => makeRow({ status })),
       makeRow({ player_id: "different-player" }), makeRow({ organization_id: "different-organization" }),
@@ -75,6 +78,20 @@ test("reads only exact bound player active assignments in Courage scope and rech
   assert.equal(read.status, 200);
   assert.equal(read.payload.exercises.length, 1);
   assert.equal(read.payload.exercises[0].id, exerciseId);
+  assert.equal(read.payload.exercises[0].focusId, focusId);
+});
+
+test("lists only scoped exercise links without loading boards or accepting player or focus selectors", async () => {
+  const linksRoute = `${route}-links`;
+  const handler = testHandler({ linksOnly: true, queryRows: async (_, query) => {
+    assert.equal(query.get("select"), "id,focus_id,organization_id,team_id,player_id,status,deleted_at");
+    return { ok: true, payload: [makeRow(), makeRow({ status: "archived" }), makeRow({ player_id: "different-player" })] };
+  } });
+  const links = await invoke(handler, { url: linksRoute });
+  assert.deepEqual(links.payload, { ok: true, exercises: [{ id: exerciseId, focusId }] });
+  assert.equal((await invoke(handler, { url: linksRoute, token: false })).status, 401);
+  assert.equal((await invoke(playerApp, { url: `${linksRoute}&focusId=${focusId}` })).status, 400);
+  assert.equal((await invoke(playerApp, { url: linksRoute, method: "POST" })).status, 405);
 });
 
 test("keeps saved frames and safe geometry while withholding raw board keys", async () => {
@@ -97,7 +114,7 @@ test("keeps saved frames and safe geometry while withholding raw board keys", as
   });
   const { payload } = await invoke(testHandler({ queryRows: async () => ({ ok: true, payload: [row] }) }));
   const [exercise] = payload.exercises;
-  assert.deepEqual(Object.keys(exercise).sort(), ["activeFrameId", "coachingCue", "frames", "id", "objective", "pitchMode", "successCriteria", "title"]);
+  assert.deepEqual(Object.keys(exercise).sort(), ["activeFrameId", "coachingCue", "focusId", "frames", "id", "objective", "pitchMode", "successCriteria", "title"]);
   assert.equal(exercise.coachingCue.length, 800);
   assert.equal(exercise.pitchMode, "defending-half");
   assert.equal(exercise.activeFrameId, "finish");

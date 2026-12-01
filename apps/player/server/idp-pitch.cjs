@@ -12,12 +12,14 @@ const exerciseLimit = 60;
 const maxPayloadBytes = 3 * 1024 * 1024;
 const unavailable = "IDP Pitch is temporarily unavailable. Try again.";
 
-function pitchQuery(playerId) {
+function pitchQuery(playerId, linksOnly) {
   const query = buildTeamParams(pitchScope);
   query.set("player_id", `eq.${playerId}`);
   query.set("status", "eq.active");
   query.set("deleted_at", "is.null");
-  query.set("select", "id,organization_id,team_id,player_id,status,deleted_at,title,objective,coaching_cue,success_criteria,pitch_mode,board_state");
+  const assignmentFields = "id,focus_id,organization_id,team_id,player_id,status,deleted_at";
+  query.set("select", linksOnly ? assignmentFields
+    : `${assignmentFields},title,objective,coaching_cue,success_criteria,pitch_mode,board_state`);
   query.set("order", "updated_at.desc,id.desc");
   query.set("limit", String(exerciseLimit));
   return query;
@@ -30,9 +32,13 @@ function activeAssignment(row, playerId) {
 
 const asText = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
+function projectExerciseLink(row) {
+  return { id: row.id, focusId: isUuid(row.focus_id) ? row.focus_id : null };
+}
+
 function projectExercise(row) {
   return {
-    id: row.id,
+    ...projectExerciseLink(row),
     title: asText(row.title, 180) || "Individual exercise",
     objective: asText(row.objective, 1200),
     coachingCue: asText(row.coaching_cue, 800),
@@ -43,12 +49,12 @@ function projectExercise(row) {
   };
 }
 
-function projectExercises(rows, playerId) {
+function projectExercises(rows, playerId, linksOnly) {
   const exercises = [];
   let bytes = Buffer.byteLength('{"ok":true,"exercises":[]}');
   for (const row of rows) {
     if (!activeAssignment(row, playerId)) continue;
-    const exercise = projectExercise(row);
+    const exercise = linksOnly ? projectExerciseLink(row) : projectExercise(row);
     bytes += Buffer.byteLength(JSON.stringify(exercise)) + Number(exercises.length > 0);
     if (bytes > maxPayloadBytes) return null;
     exercises.push(exercise);
@@ -58,7 +64,7 @@ function projectExercises(rows, playerId) {
 }
 
 function createIdpPitchHandler({
-  config, bind = readBoundPlayer, queryRows = selectRows,
+  config, bind = readBoundPlayer, queryRows = selectRows, linksOnly = false,
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
 } = {}) {
   return playerRoute(["GET"], async (req, res) => {
@@ -68,9 +74,9 @@ function createIdpPitchHandler({
     if (demo) return sendJson(res, 200, { ok: true, exercises: [] });
     if (!(await readRoster()).some((player) => player.id === playerId)) return rejectPlayer(res);
 
-    const read = await queryRows(exerciseTable, pitchQuery(playerId));
+    const read = await queryRows(exerciseTable, pitchQuery(playerId, linksOnly));
     if (!read.ok || !Array.isArray(read.payload)) return sendJson(res, 503, { ok: false, reason: unavailable });
-    const exercises = projectExercises(read.payload, playerId);
+    const exercises = projectExercises(read.payload, playerId, linksOnly);
     if (!exercises) return sendJson(res, 503, { ok: false, reason: "The assigned drawings are too large to load together." });
     return sendJson(res, 200, { ok: true, exercises });
   }, { config });
@@ -78,3 +84,4 @@ function createIdpPitchHandler({
 
 module.exports = createIdpPitchHandler();
 module.exports.createIdpPitchHandler = createIdpPitchHandler;
+module.exports.listIdpPitchLinks = createIdpPitchHandler({ linksOnly: true });

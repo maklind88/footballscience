@@ -4,6 +4,7 @@ const { createInvitationRegistrationHandler, createInvitationActivationHandler }
   require("../apps/player/server/invitation.cjs");
 
 const { listPlayerVideos, openPlayerVideo } = require("../apps/player/server/video.cjs");
+const idpPitch = require("../apps/player/server/idp-pitch.cjs");
 
 const route = "/api/player-app";
 const operations = new Map([
@@ -17,7 +18,8 @@ const operations = new Map([
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
-  ["idp-pitch", { methods: ["GET"], handler: require("../apps/player/server/idp-pitch.cjs") }],
+  ["idp-pitch", { methods: ["GET"], handler: idpPitch }],
+  ["idp-pitch-links", { methods: ["GET"], handler: idpPitch.listIdpPitchLinks }],
   ["videos", { methods: ["GET"], handler: listPlayerVideos }],
   ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],

@@ -456,9 +456,7 @@ function setBoardOpen(activeRuntime = {}, isOpen = false) {
 }
 
 function setPreviewOpen(activeRuntime = {}, isOpen = false) {
-  if (isOpen && activeRuntime.idpPlayerBoardActiveBlock?.playerId) {
-    persistBlockToDetail(activeRuntime, activeRuntime.idpPlayerBoardActiveBlock, { syncStore: true });
-  }
+  if (Boolean(getIdpPlayerBoardRuntimeUi(activeRuntime).idpPlayerBoardPreviewOpen) === isOpen) return;
   closeTransientTacticalState(activeRuntime);
   activeRuntime.store?.setState?.({
     ui: {
@@ -466,6 +464,8 @@ function setPreviewOpen(activeRuntime = {}, isOpen = false) {
       idpPlayerBoardOpen: false,
     },
   });
+  const target = isOpen ? "[data-session-close-visual-preview]" : "[data-idp-board-preview]";
+  getRoot(activeRuntime)?.querySelector?.(target)?.focus({ preventScroll: true });
 }
 
 function selectExercise(activeRuntime = {}, interventionId = "") {
@@ -721,6 +721,12 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
 
 export function handleIdpPlayerBoardKeydown(event, activeRuntime = {}) {
   const ui = getIdpPlayerBoardRuntimeUi(activeRuntime);
+  if (ui.idpPlayerBoardPreviewOpen && event.key === "Escape"
+    && event.target?.closest?.("[data-session-visual-preview-overlay]")) {
+    event.preventDefault();
+    setPreviewOpen(activeRuntime, false);
+    return true;
+  }
   if (!ui.idpPlayerBoardOpen) return false;
   const tab = event?.target?.closest?.("[data-idp-board-tool-group]");
   if (tab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {

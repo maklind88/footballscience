@@ -4,7 +4,7 @@ const { resolvePerformanceTeam } = require("./performance-load-sources.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
-const kinds = new Set(["focus", "goal", "observation"]);
+const kinds = new Set(["focus", "goal", "observation", "exercise"]);
 const focusLevels = new Set(["main", "secondary", "personal"]);
 const publicationFields = new Set(["operation", "kind", "id", "sourceVersion", "revision", "nextStep", "standalone"]);
 const unavailable = "Player sharing is temporarily unavailable.";
@@ -69,11 +69,15 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
       p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
       p_player_id: playerId,
     };
-    const payload = await rpc("manage_idp_player_sharing", {
-      ...actorScope, p_operation: fields.operation, p_kind: fields.kind, p_source_id: fields.id,
+    const source = {
+      ...actorScope, p_operation: fields.operation, p_source_id: fields.id,
       p_source_version: fields.sourceVersion ?? null, p_revision: fields.revision ?? null,
-      p_next_step: fields.nextStep?.trim() ?? null, p_standalone: fields.standalone ?? false,
-    });
+    };
+    const payload = fields.kind === "exercise"
+      ? await rpc("manage_idp_player_exercise_sharing", source)
+      : await rpc("manage_idp_player_sharing", {
+        ...source, p_kind: fields.kind, p_next_step: fields.nextStep?.trim() ?? null, p_standalone: fields.standalone ?? false,
+      });
     if (payload?.state === "unlinked") return fail(404, "Ask a team administrator to link this player's account.");
     if (payload?.state === "not-found") return fail(404, "This IDP record is unavailable for player sharing.");
     if (payload?.state === "source-conflict") return fail(409, "The IDP record changed. Preview it again before sharing.");
@@ -85,7 +89,8 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
       return result(200, { ok: true, sharing: { item } });
     }
     if (!fields.id && Array.isArray(payload.items)) {
-      const items = await withPlayerObservationViews(payload.items, rpc, actorScope);
+      const shareCards = payload.items.filter((item) => item.kind !== "exercise");
+      const items = await withPlayerObservationViews(shareCards, rpc, actorScope);
       return result(200, { ok: true, sharing: { items } });
     }
     return fail(503, unavailable);

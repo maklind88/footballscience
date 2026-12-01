@@ -115,6 +115,30 @@ test("Staff sees an observation timestamp only on the matching visible publicati
   expect((await read({ ...item, visible: false }, current)).payload.sharing.item).not.toHaveProperty("playerSeenAt");
 });
 
+test("exercise sharing uses the saved board and the verified coach scope", async () => {
+  const calls = [];
+  const query = new URLSearchParams({ playerId: "courage-player" });
+  const body = { operation: "publish", kind: "exercise", id, sourceVersion: 5, revision: 0 };
+  const deps = {
+    readScope: async () => ({ ok: true }),
+    resolveTeam: async () => team,
+    rpc: async (name, params) => {
+      calls.push({ name, params });
+      return { state: "ready", item: { id, kind: "exercise", visible: true } };
+    },
+  };
+  expect((await sharing.handleIdpPlayerSharing({ actor, query, body }, deps)).status).toBe(200);
+  expect(calls).toEqual([{ name: "manage_idp_player_exercise_sharing", params: {
+    p_actor_id: actor.id, p_organization_id: team.organizationId, p_team_id: team.teamId,
+    p_player_id: "courage-player", p_operation: "publish", p_source_id: id,
+    p_source_version: 5, p_revision: 0,
+  } }]);
+  expect((await sharing.handleIdpPlayerSharing({
+    actor, query, body: { ...body, boardState: { tacticalFrames: [] } },
+  }, deps)).status).toBe(400);
+  expect(calls).toHaveLength(1);
+});
+
 test("all published focuses keep their own linked cards and the first focus remains compatible", () => {
   const personal = "4765b949-4f59-4303-9d91-1515353b0107";
   const supporting = "4765b949-4f59-4303-9d91-1515353b0108";

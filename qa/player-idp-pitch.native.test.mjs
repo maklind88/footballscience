@@ -13,6 +13,7 @@ const makeRow = (overrides = {}) => ({
   id: exerciseId,
   focus_id: focusId,
   player_id: playerId,
+  viewer_user_id: actor.id,
   organization_id: "club-ncc",
   team_id: "team-ncc-first",
   status: "active",
@@ -49,7 +50,7 @@ function testHandler(options = {}) {
 }
 
 test("requires a bound active roster player and avoids any database query in denied or practice cases", async () => {
-  const queryRows = () => assert.fail("exercise table is only read for a bound active roster player");
+  const queryRows = () => assert.fail("exercise publications are only read for a bound active roster player");
   const denied = await invoke(testHandler({ queryRows }), { token: false });
   assert.equal(denied.status, 401);
   assert.equal(denied.headers["cache-control"], "private, no-store");
@@ -59,19 +60,21 @@ test("requires a bound active roster player and avoids any database query in den
   assert.deepEqual(demo.payload, { ok: true, exercises: [] });
 });
 
-test("reads only exact bound player active assignments in Courage scope and rechecks returned rows", async () => {
+test("reads only the exact bound player's shared exercises in Courage scope and rechecks returned rows", async () => {
   const read = await invoke(testHandler({ queryRows: async (table, query) => {
-    assert.equal(table, "idp_development_interventions");
+    assert.equal(table, "idp_player_shared_exercise_boards");
     assert.equal(query.get("organization_id"), "eq.club-ncc");
     assert.equal(query.get("team_id"), "eq.team-ncc-first");
     assert.equal(query.get("player_id"), `eq.${playerId}`);
+    assert.equal(query.get("viewer_user_id"), `eq.${actor.id}`);
     assert.equal(query.get("status"), "eq.active");
     assert.equal(query.get("deleted_at"), "is.null");
     assert.match(query.get("select"), /\bfocus_id\b/);
     assert.doesNotMatch(query.get("select"), /metadata|goal_id/);
     return { ok: true, payload: [
       makeRow(), ...["draft", "review", "completed", "archived"].map((status) => makeRow({ status })),
-      makeRow({ player_id: "different-player" }), makeRow({ organization_id: "different-organization" }),
+      makeRow({ player_id: "different-player" }), makeRow({ viewer_user_id: "different-user" }),
+      makeRow({ organization_id: "different-organization" }),
       makeRow({ team_id: "different-team" }), makeRow({ deleted_at: "2026-12-01T10:00:00Z" }),
     ] };
   } }));
@@ -83,8 +86,9 @@ test("reads only exact bound player active assignments in Courage scope and rech
 
 test("lists only scoped exercise links without loading boards or accepting player or focus selectors", async () => {
   const linksRoute = `${route}-links`;
-  const handler = testHandler({ linksOnly: true, queryRows: async (_, query) => {
-    assert.equal(query.get("select"), "id,focus_id,organization_id,team_id,player_id,status,deleted_at");
+  const handler = testHandler({ linksOnly: true, queryRows: async (table, query) => {
+    assert.equal(table, "idp_player_shared_exercise_boards");
+    assert.equal(query.get("select"), "id,focus_id,organization_id,team_id,player_id,viewer_user_id,status,deleted_at");
     return { ok: true, payload: [makeRow(), makeRow({ status: "archived" }), makeRow({ player_id: "different-player" })] };
   } });
   const links = await invoke(handler, { url: linksRoute });
@@ -148,5 +152,5 @@ test("returns a clear failure when many saved drawings exceed the aggregate resp
   assert.equal(single.payload.exercises[0].frames[0].elements[0].points.length, 200);
   const many = await invoke(testHandler({ queryRows: async () => ({ ok: true, payload: Array(26).fill(row) }) }));
   assert.equal(many.status, 503);
-  assert.deepEqual(many.payload, { ok: false, reason: "The assigned drawings are too large to load together." });
+  assert.deepEqual(many.payload, { ok: false, reason: "The shared drawings are too large to load together." });
 });

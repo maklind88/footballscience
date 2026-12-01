@@ -3,7 +3,7 @@ import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus } from "./idp-
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
 const goalStatuses = new Set(["active", "paused", "achieved", "at_risk"]);
-const kindLabels = new Map([["focus", "focus"], ["goal", "goal"], ["observation", "observation"]]);
+const kindLabels = new Map([["focus", "focus"], ["goal", "goal"], ["observation", "observation"], ["exercise", "exercise"]]);
 const savedIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
   <circle cx="18" cy="5" r="3"></circle>
@@ -27,9 +27,10 @@ export function canSharePlayerDevelopment(options = {}) {
 export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (!kindLabels.has(kind) || !savedIdPattern.test(record.id || "")) return "";
   if (kind === "goal" && !goalStatuses.has(record.status || "active")) return "";
+  if (kind === "exercise" && record.status !== "active") return "";
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
-  const iconOnly = kind !== "goal";
+  const iconOnly = kind === "focus" || kind === "observation";
   return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${iconOnly ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>` : "Share with player"}</button>`;
 }
 
@@ -68,6 +69,7 @@ function renderPreview(item) {
         ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
         ${context ? `<small>${escapeHtml(context)}</small>` : ""}
       </div>
+      ${item.kind === "exercise" ? '<p class="idp-share-status">Share the saved exercise under Pitch in the Player App.</p>' : ""}
       ${item.kind === "focus" ? `<label><span>Next step for the player <small>(optional)</small></span><textarea name="nextStep" maxlength="800" rows="3">${escapeHtml(item.nextStep)}</textarea></label>` : ""}
       ${observationPlacement(item)}
     </div>

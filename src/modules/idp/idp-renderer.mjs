@@ -1772,7 +1772,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
       ${profileView === "clip-bank"
         ? renderProfileClipBankPage(detail, canEdit && !idpInactive, state.ui || {})
         : profileView === "player-board"
-          ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {})
+          ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {}, { canShare })
         : profileView === "goals"
           ? `
             ${renderProfileScoutingRadar(profile, options, state.ui || {})}

@@ -4,6 +4,7 @@ import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
 import { renderIdpWorkspace as renderMarkup } from "./idp-renderer.mjs";
 import { updateIdpWorkspaceMarkup } from "./idp-workspace-paint.mjs";
+import { mountIdpBoardPreview, retainIdpBoardPreview } from "./idp-board-preview.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import {
   bindIdpPlayerBoardEvents,
@@ -241,7 +242,9 @@ function paint(activeRuntime = runtime) {
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
+  const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
   if (previous?.root === root && previous.markup === markup) {
+    mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
     void syncStaffPlayerFeedbackStatus(activeRuntime);
     return;
@@ -250,6 +253,7 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
   void syncStaffPlayerFeedbackStatus(activeRuntime);
   restoreSearchFocus(activeRuntime, searchFocus);

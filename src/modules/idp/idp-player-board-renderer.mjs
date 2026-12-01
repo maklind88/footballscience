@@ -1,5 +1,6 @@
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
+import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
 import {
   activeIdpFocus,
@@ -221,7 +222,7 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
   `;
 }
 
-function renderBoardStage(renderer, block = {}, hasBoardContent = false, canEdit = false, playerName = "") {
+function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, canShare, playerName }) {
   return `
     <div class="idp-player-board-stage-head">
       <div>
@@ -229,6 +230,7 @@ function renderBoardStage(renderer, block = {}, hasBoardContent = false, canEdit
         <strong>${escapeHtml(normalizeText(playerName, "Player"))}</strong>
       </div>
       <div class="idp-player-board-actions" aria-label="Board actions">
+        ${canShare && !block.isDraft ? renderIdpPlayerSharingButton("exercise", { id: block.interventionId, status: block.status }) : ""}
         <button type="button" data-idp-board-preview ${hasBoardContent ? "" : "disabled"}>Preview</button>
         <button type="button" data-idp-board-open ${canEdit ? "" : "disabled"}>Edit</button>
       </div>
@@ -272,14 +274,14 @@ function renderIdpTacticalboardOverlay(renderer, block = {}, canEdit = false, pl
   return withActions;
 }
 
-export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}) {
+export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, { canShare = false } = {}) {
   const uiState = getIdpPlayerBoardUiState(ui);
   const interventions = listIdpPlayerBoardInterventions(detail);
   const block = buildIdpPlayerBoardBlock(detail, {
     selectedInterventionId: uiState.idpPlayerBoardSelectedInterventionId,
   });
   const renderer = createIdpPlayerBoardVisualRenderer(block, ui);
-  const hasBoardContent = Array.isArray(block.tacticalElements) && block.tacticalElements.length;
+  const hasBoardContent = Boolean(block.visualImage || block.tacticalFrames.some((frame) => frame.elements.length));
   const focus = activeIdpFocus(detail) || {};
   return `
     <section class="idp-profile-subpage idp-profile-player-board-page">
@@ -290,11 +292,11 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}) 
         </aside>
         <div class="idp-player-board-visual-stack">
           <div class="idp-player-board-stage">
-            ${renderBoardStage(renderer, block, hasBoardContent, canEdit, detail.profile?.playerName)}
+            ${renderBoardStage(renderer, block, { hasBoardContent, canEdit, canShare, playerName: detail.profile?.playerName })}
           </div>
         </div>
       </article>
-      ${renderer.renderVisualPreviewOverlay(block)}
+      ${renderer.renderVisualPreviewOverlay(block, { readOnlyPlayback: true })}
       ${renderIdpTacticalboardOverlay(renderer, block, canEdit, detail.profile?.playerName)}
     </section>
   `;

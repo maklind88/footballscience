@@ -14,6 +14,25 @@ const result = (status, payload) => ({ status, payload });
 const fail = (status, reason) => result(status, { ok: false, reason });
 const revisionNumber = (value, minimum) => Number.isInteger(value) && value >= minimum && value < 2147483647;
 
+async function withPlayerObservationViews(items, rpc, scope) {
+  const visibleObservation = (item) => item?.kind === "observation" && item.visible === true && item.published === true;
+  if (!items.some(visibleObservation)) return items;
+  try {
+    const receipts = await rpc("read_staff_idp_observation_views", scope);
+    if (!Array.isArray(receipts)) return items;
+    const seenByVersion = new Map(receipts.filter((receipt) => isUuid(receipt?.id) && revisionNumber(receipt.revision, 1)
+      && typeof receipt.seenAt === "string" && Number.isFinite(Date.parse(receipt.seenAt)))
+      .map(({ id, revision, seenAt }) => [`${id}:${revision}`, seenAt]));
+    return items.map((item) => {
+      const seen = visibleObservation(item) && seenByVersion.get(`${item.id}:${item.revision}`);
+      return seen ? { ...item, playerSeenAt: seen } : item;
+    });
+  } catch {
+    // A receipt lookup must never stop staff from reviewing and sharing observations.
+    return items;
+  }
+}
+
 function sharingFields(query, body) {
   if (body === null) {
     const kind = query.get("kind");
@@ -46,9 +65,12 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
     if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, "Active team access is required.");
     const scope = await resolveTeam(platform, "read");
     if (!scope) return fail(403, "Player sharing is unavailable for this team.");
-    const payload = await rpc("manage_idp_player_sharing", {
+    const actorScope = {
       p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
-      p_player_id: playerId, p_operation: fields.operation, p_kind: fields.kind, p_source_id: fields.id,
+      p_player_id: playerId,
+    };
+    const payload = await rpc("manage_idp_player_sharing", {
+      ...actorScope, p_operation: fields.operation, p_kind: fields.kind, p_source_id: fields.id,
       p_source_version: fields.sourceVersion ?? null, p_revision: fields.revision ?? null,
       p_next_step: fields.nextStep?.trim() ?? null, p_standalone: fields.standalone ?? false,
     });
@@ -58,8 +80,14 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
     if (payload?.state === "conflict") return fail(409, "Sharing changed. Reload the player preview and try again.");
     if (payload?.state === "focus-not-shared") return fail(409, "Share the linked focus first.");
     if (payload?.state !== "ready") return fail(503, unavailable);
-    if (fields.id && payload.item) return result(200, { ok: true, sharing: { item: payload.item } });
-    if (!fields.id && Array.isArray(payload.items)) return result(200, { ok: true, sharing: { items: payload.items } });
+    if (fields.id && payload.item) {
+      const [item] = fields.operation === "read" ? await withPlayerObservationViews([payload.item], rpc, actorScope) : [payload.item];
+      return result(200, { ok: true, sharing: { item } });
+    }
+    if (!fields.id && Array.isArray(payload.items)) {
+      const items = await withPlayerObservationViews(payload.items, rpc, actorScope);
+      return result(200, { ok: true, sharing: { items } });
+    }
     return fail(503, unavailable);
   } catch (error) {
     if (error?.code === "42501") return fail(403, accessRequired);
@@ -83,7 +111,7 @@ function projectSharingRecords(value, focusIds, kind) {
     if (!card || (item.focusId !== null && !focusIds.has(item.focusId))) return [];
     const details = kind === "goal"
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
-      : { observedAt: boundedText(item.observedAt, 40) };
+      : { observedAt: boundedText(item.observedAt, 40), ...(revisionNumber(item.revision, 1) ? { revision: item.revision } : {}) };
     return [{ ...card, ...details, focusId: item.focusId }];
   });
 }

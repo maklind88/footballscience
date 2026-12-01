@@ -64,8 +64,9 @@ test("Staff feedback status returns a boolean and acknowledges only the supplied
   });
   expect(await read()).toEqual({ status: 200, payload: { ok: true, hasUnread: true } });
   expect(await read({ seenIds: [feedback.id] })).toEqual({ status: 200, payload: { ok: true, hasUnread: false } });
-  expect(calls).toEqual([null, [feedback.id]].map((seenIds) => ({
-    name: "staff_player_idp_feedback_has_unread",
+  expect(await read({ seenIds: [feedback.id], cardVisible: true })).toEqual({ status: 200, payload: { ok: true, hasUnread: false } });
+  expect(calls).toEqual([null, [feedback.id], [feedback.id]].map((seenIds, index) => ({
+    name: index === 2 ? "staff_player_idp_feedback_cards_seen" : "staff_player_idp_feedback_has_unread",
     params: {
       p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
       p_player_id: "courage-player", p_seen_ids: seenIds,
@@ -80,7 +81,8 @@ test("Staff feedback status rejects malformed receipt requests and fails closed"
     });
   for (const body of [null, [], {}, { seenIds: [] }, { seenIds: 1 },
     { seenIds: ["invalid"] }, { seenIds: [` ${feedback.id}`] }, { seenIds: [[feedback.id]] },
-    { seenIds: Array(51).fill(feedback.id) }, { seenIds: [feedback.id], coachId: actor.id }]) {
+    { seenIds: Array(51).fill(feedback.id) }, { seenIds: [feedback.id], coachId: actor.id },
+    { seenIds: [feedback.id], cardVisible: false }, { seenIds: [feedback.id], cardVisible: "true" }]) {
     expect((await read({ body })).status).toBe(400);
   }
   for (const suffix of ["&action=player-feedback-status", "&playerId=another", "&teamId=outside"]) {

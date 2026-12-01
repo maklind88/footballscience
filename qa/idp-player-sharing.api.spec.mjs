@@ -61,7 +61,7 @@ test("only allowlisted fields and visible focus relationships reach the player",
     focus: { id, title: "Scan before receiving", description: "See the defender", nextStep: "Scan twice", publishedAt, private: "Staff" },
     goals: [{ id: goal, focusId: id, title: "Lead the press", description: "Cue the first defender", dueOn: "2026-12-07", publishedAt, isLeadership: true, private: "Staff" }],
     observations: [
-      { id: observation, focusId: null, title: "Coach Note", description: "Supported a teammate", observedAt: publishedAt, publishedAt, isLeadership: true },
+      { id: observation, focusId: null, title: "Coach Note", description: "Supported a teammate", observedAt: publishedAt, publishedAt, revision: 3, isLeadership: true },
       { id: observation, focusId: goal, title: "Private parent", publishedAt },
     ],
   } };
@@ -74,6 +74,7 @@ test("only allowlisted fields and visible focus relationships reach the player",
   }]);
   expect(result.developmentSharing.observations.map(({ title }) => title)).toEqual(["Coach Note"]);
   expect(result.developmentSharing.observations[0]).not.toHaveProperty("isLeadership");
+  expect(result.developmentSharing.observations[0].revision).toBe(3);
   for (const isLeadership of [undefined, null, false, "true", 1]) {
     const projection = sharing.projectIdpPlayerSharing({
       ...data.developmentSharing, goals: [{ ...data.developmentSharing.goals[0], isLeadership }],
@@ -90,6 +91,28 @@ test("only allowlisted fields and visible focus relationships reach the player",
   expect(badData.development).toBeNull();
   expect(badData.developmentSharing.focus).toBeNull();
   expect(profile.projectPlayerModules(data, "different-player", new Map())).toBeNull();
+});
+
+test("Staff sees an observation timestamp only on the matching visible publication revision", async () => {
+  const seenAt = "2026-12-01T17:35:04Z";
+  const item = { kind: "observation", id: observation, revision: 3, visible: true, published: true };
+  const input = { actor, body: null, query: new URLSearchParams({ playerId: "courage-player", id: observation, kind: "observation" }) };
+  const dependencies = { readScope: async () => ({ ok: true }), resolveTeam: async () => team };
+  const read = (record, receipt) => sharing.handleIdpPlayerSharing(input, {
+    ...dependencies,
+    rpc: async (operation, params) => {
+      if (operation === "manage_idp_player_sharing") return { state: "ready", item: record };
+      expect(operation).toBe("read_staff_idp_observation_views");
+      expect(params).toEqual({
+        p_actor_id: actor.id, p_organization_id: team.organizationId, p_team_id: team.teamId, p_player_id: "courage-player",
+      });
+      return [receipt];
+    },
+  });
+  const current = { id: observation, revision: 3, seenAt, readerId: "hidden" };
+  expect((await read(item, current)).payload.sharing.item).toEqual({ ...item, playerSeenAt: seenAt });
+  expect((await read(item, { ...current, revision: 2 })).payload.sharing.item).toEqual(item);
+  expect((await read({ ...item, visible: false }, current)).payload.sharing.item).not.toHaveProperty("playerSeenAt");
 });
 
 test("all published focuses keep their own linked cards and the first focus remains compatible", () => {

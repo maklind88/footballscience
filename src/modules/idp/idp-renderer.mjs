@@ -1660,6 +1660,7 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
         </div>
         ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
         <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
+        ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
       </div>
     </div>
   `;

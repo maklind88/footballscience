@@ -1,4 +1,8 @@
 const iconSelector = ".idp-share-icon-button[data-idp-share-kind][data-idp-share-id]";
+const seenDateTime = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  timeZone: "America/New_York",
+});
 const labels = {
   unshared: ["Share with player", "Not shared with the player."],
   visible: ["Shared with player", "Visible to the player. Open sharing options."],
@@ -16,6 +20,28 @@ function visibilityOf(item) {
   return item.published === true ? "hidden" : "unshared";
 }
 
+export function playerSeenLabel(item) {
+  const seenAt = item?.playerSeenAt;
+  if (item?.kind !== "observation" || item.visible !== true ||
+    typeof seenAt !== "string" || !Number.isFinite(Date.parse(seenAt))) return "";
+  return `Seen by player · ${seenDateTime.format(new Date(seenAt))}`;
+}
+
+function shareStatusOf(item) {
+  return { visibility: visibilityOf(item), seen: playerSeenLabel(item), publishedSourceVersion: item.publishedSourceVersion };
+}
+
+function observationReceipt(button, status) {
+  const receipt = button.closest(".idp-stream-item")?.querySelector("[data-idp-player-seen]");
+  if (!receipt) return;
+  const version = Number(receipt.dataset.idpSourceVersion);
+  const newerDraft = version > 0 && Number.isInteger(status?.publishedSourceVersion)
+    && status.publishedSourceVersion !== version;
+  const label = newerDraft ? "" : status?.seen || "";
+  if (receipt.textContent !== label) receipt.textContent = label;
+  receipt.hidden = !label;
+}
+
 export function idpShareStatusScope(runtime) {
   const { ui, playerDetail } = runtime.store.getState();
   const playerId = playerDetail?.profile?.playerId;
@@ -28,7 +54,9 @@ function updateIcons(root, snapshot) {
   const fallback = snapshot.loaded ? "unshared" : snapshot.failed ? "unavailable" : "pending";
   for (const button of root?.querySelectorAll(iconSelector) || []) {
     const { idpShareKind, idpShareId } = button.dataset;
-    const state = snapshot.statuses.get(itemKey(idpShareKind, idpShareId)) || fallback;
+    const status = snapshot.statuses.get(itemKey(idpShareKind, idpShareId));
+    if (idpShareKind === "observation") observationReceipt(button, status);
+    const state = status?.visibility || fallback;
     if (button.dataset.idpShareStatus === state) continue;
     const [tooltip, description] = labels[state];
     button.dataset.idpShareStatus = state;
@@ -53,7 +81,7 @@ export async function syncIdpShareStatus(runtime, { refresh = false, confirmedIt
     runtime.playerShareStatus = snapshot;
   }
 
-  const confirmedStatus = confirmedItem && [itemKey(confirmedItem.kind, confirmedItem.id), visibilityOf(confirmedItem)];
+  const confirmedStatus = confirmedItem && [itemKey(confirmedItem.kind, confirmedItem.id), shareStatusOf(confirmedItem)];
   if (confirmedStatus) snapshot.statuses.set(...confirmedStatus);
   updateIcons(root, snapshot);
   const { playerDetail } = runtime.store.getState();
@@ -72,7 +100,7 @@ export async function syncIdpShareStatus(runtime, { refresh = false, confirmedIt
     if (!current()) return;
     const items = result.sharing?.items;
     if (!Array.isArray(items)) throw new Error("Player sharing status is unavailable.");
-    snapshot.statuses = new Map(items.map((item) => [itemKey(item.kind, item.id), visibilityOf(item)]));
+    snapshot.statuses = new Map(items.map((item) => [itemKey(item.kind, item.id), shareStatusOf(item)]));
     snapshot.loaded = true;
     snapshot.failed = false;
   } catch {

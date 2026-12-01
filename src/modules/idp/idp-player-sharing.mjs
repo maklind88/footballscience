@@ -1,4 +1,4 @@
-import { idpShareStatusScope, syncIdpShareStatus } from "./idp-player-share-status.mjs";
+import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus } from "./idp-player-share-status.mjs";
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
@@ -55,12 +55,14 @@ function renderPreview(item) {
       : "Internal · Only visible to staff";
   const sourceChanged = item.published && item.publishedSourceVersion != null
     && item.publishedSourceVersion !== item.sourceVersion;
+  const seen = playerSeenLabel(item);
   const context = item.dueOn ? `Due ${item.dueOn}`
     : item.observedAt ? `Observed ${item.observedAt.slice(0, 10)}` : "";
   return `
     <div class="idp-share-form-body">
       <p class="idp-share-status">${status}</p>
       ${sourceChanged ? '<p class="idp-share-status">The player sees the previously shared version. Review the current content before sharing the update.</p>' : ""}
+      ${seen ? `<p class="idp-share-status">${escapeHtml(seen)}</p>` : ""}
       <div class="idp-share-preview">
         <strong>${escapeHtml(item.title)}</strong>
         ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}

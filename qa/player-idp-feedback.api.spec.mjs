@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import feedback from "../apps/player/server/idp-feedback.cjs";
+import observationSeen from "../apps/player/server/idp-observation-seen.cjs";
 
 const actor = { id: "a6fab77f-66aa-4dd0-84d7-b6de00107bcc", role: "guest", status: "active", playerOnly: true };
 const playerId = "fixture-bound-player";
@@ -10,14 +11,16 @@ async function request(method, options = {}) {
   const calls = [];
   const chunks = options.rawBody ?? (options.body === undefined ? [] : [JSON.stringify(options.body)]);
   const req = Object.assign(Readable.from(chunks), {
-    method, url: "/api/player-app?operation=idp-feedback", headers: { authorization: "Bearer fixture" },
+    method, url: `/api/player-app?operation=${options.observation ? "idp-observation-seen" : "idp-feedback"}`,
+    headers: { authorization: "Bearer fixture" },
   });
   const responseHeaders = {};
   const res = {
     setHeader(name, value) { responseHeaders[name.toLowerCase()] = value; },
     end(payload) { this.body = JSON.parse(payload); },
   };
-  await feedback.createPlayerIdpFeedbackHandler({
+  const handler = options.observation ? observationSeen.createObservationSeenHandler : feedback.createPlayerIdpFeedbackHandler;
+  await handler({
     config: () => options.config !== false,
     bind: async (auth) => {
       expect(auth).toBe("Bearer fixture");
@@ -71,6 +74,36 @@ test("player IDP feedback requires an active, non-practice linkage for a live wr
   expect(await request("GET", { binding: { actor, playerId, demo: true } })).toMatchObject({
     status: 200, body: { ok: true, entries: [], practice: true }, calls: [],
   });
+});
+
+test("only the coach card display timestamp is disclosed on a player's reflection", async () => {
+  const staffSeenAt = "2026-12-01T16:03:12Z";
+  const response = await request("GET", {
+    payload: [{ ...entry, staffSeenAt, readerId: "private-reader", readAt: "legacy-read" }],
+  });
+  expect(response.body).toEqual({ ok: true, entries: [{ ...entry, staffSeenAt }] });
+  expect((await request("GET", { payload: [{ ...entry, staffSeenAt: "invalid" }] })).body)
+    .toEqual({ ok: true, entries: [entry] });
+});
+
+test("observation receipts accept only exact revisions and the authenticated binding", async () => {
+  const operation = { observation: true, payload: true };
+  const seen = [{ id: entry.id, revision: 2 }];
+  const body = { seen };
+  expect(await request("POST", { ...operation, body })).toEqual({
+    status: 200, body: { ok: true }, calls: [{ name: "mark_player_idp_observations_seen", fields: {
+      p_user_id: actor.id, p_player_id: playerId, p_seen: seen,
+    } }],
+  });
+  for (const invalid of [{ seen: [] }, { seen: Array(51).fill(seen[0]) }, { seen, playerId: "other" },
+    { seen: [{ id: "invalid", revision: 2 }] }, { seen: [{ id: entry.id, revision: "2" }] },
+    { seen: [{ id: entry.id, revision: 0 }] }, { seen: [{ ...seen[0], seenAt: entry.createdAt }] }]) {
+    expect(await request("POST", { ...operation, body: invalid })).toMatchObject({ status: 400, calls: [] });
+  }
+  expect(await request("GET", operation)).toMatchObject({ status: 405, calls: [] });
+  expect(await request("POST", { ...operation, body, binding: { actor, playerId, demo: true } }))
+    .toMatchObject({ status: 403, calls: [] });
+  expect(await request("POST", { ...operation, body, payload: null })).toMatchObject({ status: 403 });
 });
 
 test("an unconfirmed or conflicting IDP write cannot return a successful receipt", async () => {

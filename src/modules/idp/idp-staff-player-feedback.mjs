@@ -61,14 +61,14 @@ export async function syncStaffPlayerFeedbackStatus(runtime, { refresh = false }
   }
 }
 
-async function acknowledgeFeedback(runtime, scope, playerId, entries) {
+async function acknowledgeFeedback(runtime, scope, playerId, ids) {
   const state = runtime.staffFeedbackStatus;
-  if (!entries.length || state?.scope !== scope) return;
+  if (!ids.length || state?.scope !== scope) return false;
   const current = () => state === runtime.staffFeedbackStatus && scope === idpShareStatusScope(runtime);
   state.request?.abort();
   state.request = null;
   const acknowledgement = Promise.resolve(state.acknowledgement).catch(() => {}).then(() => {
-    if (current()) return runtime.api.markStaffPlayerFeedbackRead(playerId, entries.map(({ id }) => id));
+    if (current()) return runtime.api.markStaffPlayerFeedbackRead(playerId, ids);
   });
   state.acknowledgement = acknowledgement;
   try {
@@ -77,8 +77,10 @@ async function acknowledgeFeedback(runtime, scope, playerId, entries) {
       state.unread = result.hasUnread;
       updateUnreadBadge(feedbackButton(runtime), state.unread);
     }
+    return typeof result?.hasUnread === "boolean";
   } catch {
     // The badge stays unread when its receipt could not be saved.
+    return false;
   } finally {
     if (state.acknowledgement === acknowledgement) state.acknowledgement = null;
   }
@@ -132,6 +134,38 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   const matchesContext = () => idpShareStatusScope(runtime) === scope
     && canSharePlayerDevelopment(runtime.context);
   const controller = new AbortController();
+  const cards = new Map();
+  const acknowledged = new Set();
+  let retryAcknowledgement;
+  const canObserve = () => dialog.open && doc.visibilityState === "visible" && matchesContext();
+  const Observer = doc.defaultView?.IntersectionObserver;
+  const observer = Observer ? new Observer(async (entries) => {
+    if (!canObserve()) return;
+    const visible = entries.filter(({ target, isIntersecting, intersectionRatio }) =>
+      isIntersecting && intersectionRatio >= .5 && cards.has(target) && !acknowledged.has(cards.get(target)));
+    if (!visible.length) return;
+    const ids = visible.map(({ target }) => cards.get(target));
+    ids.forEach((id) => acknowledged.add(id));
+    if (await acknowledgeFeedback(runtime, scope, profile.playerId, ids)) {
+      visible.forEach(({ target }) => observer.unobserve(target));
+    } else {
+      ids.forEach((id) => acknowledged.delete(id));
+      if (canObserve() && retryAcknowledgement === undefined) {
+        retryAcknowledgement = setTimeout(() => {
+          retryAcknowledgement = undefined;
+          observeCards();
+        }, 15000);
+      }
+    }
+  }, { threshold: .5 }) : null;
+
+  function observeCards() {
+    observer?.disconnect();
+    if (!observer || !canObserve()) return;
+    for (const [card, id] of cards) {
+      if (!acknowledged.has(id)) observer.observe(card);
+    }
+  }
 
   async function load() {
     status.textContent = "Loading player feedback…";
@@ -139,10 +173,12 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
     try {
       const result = await runtime.api.loadStaffPlayerFeedback(profile.playerId, controller.signal);
       if (!dialog.open || !matchesContext()) return;
-      list.replaceChildren(...result.feedback.map((entry) => feedbackCard(doc, entry)));
+      cards.clear();
+      for (const entry of result.feedback) cards.set(feedbackCard(doc, entry), entry.id);
+      list.replaceChildren(...cards.keys());
       list.hidden = !result.feedback.length;
       status.textContent = result.feedback.length ? "" : "The player hasn’t submitted feedback yet.";
-      void acknowledgeFeedback(runtime, scope, profile.playerId, result.feedback);
+      observeCards();
     } catch {
       if (!dialog.open || !matchesContext()) return;
       status.textContent = "Could not load player feedback.";
@@ -157,12 +193,16 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   });
   dialog.addEventListener("close", () => {
     controller.abort();
+    clearTimeout(retryAcknowledgement);
+    observer?.disconnect();
+    doc.removeEventListener("visibilitychange", observeCards);
     unsubscribe();
     dialog.remove();
     if (trigger.isConnected) trigger.focus({ preventScroll: true });
   }, { once: true });
   dialog.querySelector("[aria-label=Close]").addEventListener("click", () => dialog.close());
   retry.addEventListener("click", () => void load());
+  doc.addEventListener("visibilitychange", observeCards);
   doc.body.append(dialog);
   dialog.showModal();
   void load();

@@ -24,9 +24,11 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
     return fail(400, "Choose a single player.");
   }
   let seenIds = null;
+  let cardVisible = false;
   if (body !== undefined) {
+    cardVisible = body?.cardVisible === true;
     if (!statusOnly || !body || typeof body !== "object" || Array.isArray(body)
-      || Object.keys(body).length !== 1 || !Object.hasOwn(body, "seenIds")
+      || Object.keys(body).length !== (cardVisible ? 2 : 1) || !Object.hasOwn(body, "seenIds")
       || !Array.isArray(body.seenIds) || body.seenIds.length < 1 || body.seenIds.length > 50
       || !body.seenIds.every((id) => typeof id === "string" && id === id.trim() && isUuid(id))) {
       return fail(400, "Provide the IDs of the feedback entries you viewed.");
@@ -43,7 +45,8 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
       p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId, p_player_id: playerId,
     };
     if (statusOnly) {
-      const hasUnread = await rpc("staff_player_idp_feedback_has_unread", { ...scopeFields, p_seen_ids: seenIds });
+      const operation = cardVisible ? "staff_player_idp_feedback_cards_seen" : "staff_player_idp_feedback_has_unread";
+      const hasUnread = await rpc(operation, { ...scopeFields, p_seen_ids: seenIds });
       if (hasUnread === null) return fail(403, accessRequired);
       if (typeof hasUnread !== "boolean") return fail(503, unavailable);
       return { status: 200, payload: { ok: true, hasUnread } };

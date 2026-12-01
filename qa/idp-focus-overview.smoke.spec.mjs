@@ -184,7 +184,8 @@ test("focus and observation share icons have a tooltip and open the existing pre
   expect(await observationShare.evaluate((button) => {
     const header = button.closest(".idp-stream-heading");
     const rightEdge = Math.abs(header.getBoundingClientRect().right - button.getBoundingClientRect().right) < 1;
-    return rightEdge && button.getBoundingClientRect().bottom <= header.parentElement.lastElementChild.getBoundingClientRect().top;
+    const message = header.parentElement.querySelector(":scope > span");
+    return rightEdge && button.getBoundingClientRect().bottom <= message.getBoundingClientRect().top;
   })).toBe(true);
   await page.getByRole("button", { name: "Delete observation", exact: true }).press("Tab");
   await expect(observationShare).toBeFocused();
@@ -198,10 +199,14 @@ test("focus and observation share icons have a tooltip and open the existing pre
 
 test("sharing icons reflect player visibility after a focus is withdrawn", async ({ page }) => {
   const focus = { ...focuses[0], id: "4765b949-4f59-4303-9d91-1515353b0101" };
-  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", focusId: focus.id, note: "Opened the passing lane", evidenceType: "Coach Note" };
+  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", focusId: focus.id, note: "Opened the passing lane", evidenceType: "Coach Note", rowVersion: 1 };
   let shared = { ...focus, kind: "focus", published: true, visible: true, revision: 1, sourceVersion: 4 };
   let available = true;
-  const readSharing = () => available ? [shared, { ...note, kind: "observation", published: true, visible: shared.visible }] : null;
+  const noteSharing = () => ({
+    ...note, kind: "observation", title: note.evidenceType, published: true, visible: shared.visible,
+    revision: 1, sourceVersion: 1, publishedSourceVersion: 1, playerSeenAt: "2026-12-01T14:30:00Z",
+  });
+  const readSharing = () => available ? [shared, noteSharing()] : null;
   await page.clock.install();
   await mount(page, { rows: [focus], evidence: [note], courageCoach: true, readSharing });
   let confirmWithdraw;
@@ -211,8 +216,10 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
       expect(route.request().postDataJSON()).toMatchObject({ id: focus.id, operation: "withdraw", revision: 1 });
       await pendingWithdraw;
       shared = { ...shared, published: false, visible: false, revision: 2 };
-    } else if (!new URL(route.request().url()).searchParams.has("kind")) {
-      return route.fallback();
+    } else {
+      const kind = new URL(route.request().url()).searchParams.get("kind");
+      if (!kind) return route.fallback();
+      if (kind === "observation") return route.fulfill({ json: { sharing: { item: noteSharing() } } });
     }
     return route.fulfill({ json: { sharing: { item: shared } } });
   });
@@ -221,6 +228,13 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "visible");
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
   await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
+  const receipt = page.locator("[data-idp-player-seen]");
+  await expect(receipt).toBeVisible();
+  await expect(receipt).toHaveText("Seen by player · 1 Dec 2026, 09:30");
+  await noteShare.click();
+  const observationDialog = page.getByRole("dialog", { name: "Share observation", exact: true });
+  await expect(observationDialog.getByText("Seen by player · 1 Dec 2026, 09:30")).toBeVisible();
+  await observationDialog.getByRole("button", { name: "Close", exact: true }).click();
   await focusShare.click();
   const dialog = page.getByRole("dialog", { name: "Share focus", exact: true });
   await dialog.getByRole("button", { name: "Remove from player view" }).click();
@@ -231,16 +245,19 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");
   await expect(focusShare).toBeFocused();
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "hidden");
+  await expect(receipt).toBeHidden();
   await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared, hidden from player");
   await expect(noteShare.locator(".idp-share-slash")).toBeVisible();
 
   shared = { ...shared, published: true, visible: true, revision: 3 };
   await page.clock.fastForward(30000);
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(receipt).toBeVisible();
   await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared with player");
   available = false;
   await page.clock.fastForward(30000);
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "unavailable");
+  await expect(receipt).toBeHidden();
   await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
 });
 
@@ -357,7 +374,7 @@ test("a Courage coach reads only the selected player’s submitted feedback and 
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(dialog.getByText(first.message, { exact: true })).toBeVisible();
   await expect(dialog.getByText("1 Dec 2026")).toBeVisible();
-  await expect.poll(() => acknowledgements).toEqual([{ seenIds: [first.id] }]);
+  await expect.poll(() => acknowledgements).toEqual([{ seenIds: [first.id], cardVisible: true }]);
   await expect(trigger).toHaveAttribute("data-idp-feedback-unread", "true");
   await dialog.getByRole("button", { name: "Close" }).click();
   await trigger.press("Enter");
@@ -368,6 +385,32 @@ test("a Courage coach reads only the selected player’s submitted feedback and 
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   expect(reads).toBe(3);
-  expect(acknowledgements).toEqual([{ seenIds: [first.id] }, { seenIds: [second.id, first.id] }]);
+  expect(acknowledgements).toEqual([{ seenIds: [first.id], cardVisible: true }, { seenIds: [second.id, first.id], cardVisible: true }]);
   expect(writes).toEqual([]);
+});
+
+test("each Staff receipt follows the visibility of its own card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  const feedback = Array.from({ length: 12 }, (_, index) => ({
+    id: `4765b949-4f59-4303-9d91-${String(index).padStart(12, "0")}`,
+    message: `Reflection ${index + 1}. ${"I checked over my shoulder before receiving the ball. ".repeat(4)}`,
+    createdAt: "2026-12-01T14:30:00Z",
+  }));
+  const acknowledged = new Set();
+  await mount(page, { courageCoach: true, feedbackStatus: (request) => {
+    if (request.method() === "POST") {
+      const { seenIds, cardVisible } = request.postDataJSON();
+      expect(cardVisible).toBe(true);
+      seenIds.forEach((id) => acknowledged.add(id));
+    }
+    return true;
+  } });
+  await page.route("**/api/idp?action=player-feedback&playerId=p1", (route) =>
+    route.fulfill({ json: { ok: true, feedback } }));
+  await page.getByRole("button", { name: "Player feedback", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Player feedback" });
+  await expect.poll(() => acknowledged.has(feedback[0].id)).toBe(true);
+  expect(acknowledged.has(feedback.at(-1).id)).toBe(false);
+  await dialog.getByRole("listitem").last().scrollIntoViewIfNeeded();
+  await expect.poll(() => acknowledged.has(feedback.at(-1).id)).toBe(true);
 });

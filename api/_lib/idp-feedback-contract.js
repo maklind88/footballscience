@@ -12,7 +12,11 @@ function feedbackMessage(value) {
 function projectFeedbackEntry(entry) {
   if (!isUuid(entry?.id) || !feedbackMessage(entry?.message) || typeof entry.createdAt !== "string" ||
       !Number.isFinite(Date.parse(entry.createdAt))) throw new Error("Invalid IDP feedback entry.");
-  return { id: entry.id, message: entry.message, createdAt: entry.createdAt };
+  const projected = { id: entry.id, message: entry.message, createdAt: entry.createdAt };
+  if (typeof entry.staffSeenAt === "string" && Number.isFinite(Date.parse(entry.staffSeenAt))) {
+    projected.staffSeenAt = entry.staffSeenAt;
+  }
+  return projected;
 }
 
 function projectFeedbackEntries(entries) {

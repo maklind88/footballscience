@@ -289,3 +289,10 @@ dialog.idp-record-share-dialog .idp-action-form textarea {
 .idp-staff-feedback-list[hidden] { display: none; }
 
 .idp-staff-feedback-list time { font-size: .8125rem; }
+
+.idp-stream-item .idp-player-seen {
+  color: var(--idp-muted, #566477);
+  font-size: .8125rem;
+}
+
+.idp-player-seen[hidden] { display: none; }

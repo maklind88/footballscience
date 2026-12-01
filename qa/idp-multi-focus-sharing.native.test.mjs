@@ -17,11 +17,15 @@ const migrations = [
   "20261130032004_player_account_onboarding.sql",
   "20261130223819_idp_player_sharing.sql",
   "20261201040015_idp_player_goal_leadership.sql",
+  "20261201144444_player_idp_feedback.sql",
   "20261201163617_idp_share_all_focuses.sql",
+  "20261201170257_staff_idp_feedback_read_receipts.sql",
 ];
 
 const focus = { main: id(710), supporting: id(711), personal: id(712), archived: id(713) };
 const goal = { linked: id(720), private: id(721), foreign: id(722), main: id(723), leadership: id(724) };
+const observation = { published: id(730), unshared: id(731) };
+const reflection = id(740);
 const service = { role: "service_role", jwt: {} };
 const playerRead = (user = 4) => `select public.read_courage_player_profile_modules('${id(user)}', '2026-11-30')`;
 function staffSharing(operation, kind, sourceId, { actor = 1, revision = 0, version = 1 } = {}) {
@@ -30,12 +34,29 @@ function staffSharing(operation, kind, sourceId, { actor = 1, revision = 0, vers
     '${sourceId}', ${version}, ${revision}, ${kind === "focus" ? "'Review next session'" : "null"}, false)`;
 }
 
+function playerObservationSeen(entries, { user = 4, player = "player-one" } = {}) {
+  return `select public.mark_player_idp_observations_seen('${id(user)}', '${player}',
+    '${JSON.stringify(entries)}'::jsonb)::text`;
+}
+
+function staffObservationViews({ actor = 1, player = "player-one" } = {}) {
+  return `select public.read_staff_idp_observation_views('${id(actor)}', '${id(101)}', '${id(301)}', '${player}')`;
+}
+
+function staffReflectionSeen(functionName, { actor = 1, player = "player-one" } = {}) {
+  return `select public.${functionName}('${id(actor)}', '${id(101)}', '${id(301)}', '${player}',
+    array['${reflection}']::uuid[])::text`;
+}
+
+const reflectionHistory = `select public.read_player_idp_feedback('${id(4)}', 'player-one')`;
+const reflectionCardSeen = "staff_player_idp_feedback_cards_seen";
+
 test("player sharing keeps each active IDP focus and its linked records independent", async (t) => {
   const db = await syntheticPostgres();
   t.after(() => db.close());
   const sql = (query) => db.pg.sql(db.source, query);
   const read = async (query) => JSON.parse(await asActor(db, query, service) || "null");
-  const write = async (query) => JSON.parse(await sql(`set role service_role; ${query};`));
+  const write = async (query) => JSON.parse((await sql(`set role service_role; ${query};`)).trim() || "null");
   const readSharing = async (user) => (await read(playerRead(user))).developmentSharing;
 
   await sql(`
@@ -43,9 +64,9 @@ test("player sharing keeps each active IDP focus and its linked records independ
       add column deleted_at timestamptz, add column banned_until timestamptz,
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
-  const changes = readdirSync(migrationDirectory).filter((name) => name.endsWith("_idp_player_leadership_focus.sql"));
-  assert.equal(changes.length, 1, "expected one migration for leadership focus placement");
-  for (const migration of [...migrations, changes[0]]) {
+  const changes = readdirSync(migrationDirectory).filter((name) => /_idp_(player_leadership_focus|card_seen_receipts)\.sql$/.test(name)).sort();
+  assert.equal(changes.length, 2, "expected the leadership and receipt migrations");
+  for (const migration of [...migrations, ...changes]) {
     try {
       await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
     } catch (error) {
@@ -79,6 +100,10 @@ test("player sharing keeps each active IDP focus and its linked records independ
       ('${goal.main}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.main}', 'Tactical', 'Shared main goal', 'Observations', 'supporting'),
       ('${goal.foreign}', 'foreign-club', 'foreign-team', '${id(701)}', 'player-one', null, 'Technical', 'Foreign goal', 'Observations', 'supporting'),
       ('${goal.leadership}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', null, 'Leadership', 'Call the trigger for the press', 'Leadership moments', 'leadership');
+    insert into public.idp_evidence
+      (id, organization_id, team_id, profile_id, player_id, focus_id, evidence_type, source_module, note) values
+      ('${observation.published}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Coach Note', 'idp', 'Well done'),
+      ('${observation.unshared}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Leadership Note', 'idp', 'Internal note');
   `);
 
   for (const role of ["anon", "authenticated"]) {
@@ -130,6 +155,62 @@ test("player sharing keeps each active IDP focus and its linked records independ
   assert.deepEqual(otherPlayer.focuses, []);
   assert.deepEqual(otherPlayer.goals, []);
 
+  await t.test("player receipts require visible exact publications and survive retries", async () => {
+    const incoming = [{ id: observation.published, revision: 1 }, { id: observation.unshared, revision: 1 }];
+    const acknowledge = playerObservationSeen(incoming);
+    const seen = staffObservationViews();
+    assert.equal((await write(staffSharing("publish", "observation", observation.published))).state, "ready");
+    assert.deepEqual((await readSharing()).observations.map(({ id, revision }) => ({ id, revision })), [incoming[0]]);
+    for (const call of [acknowledge, seen, "select * from app_private.player_idp_observation_reads", staffReflectionSeen(reflectionCardSeen)]) {
+      for (const role of ["anon", "authenticated"]) {
+        assert.equal(await statementOutcome(db, call, { role, jwt: { sub: id(4) } }), "42501");
+      }
+    }
+    assert.equal(await statementOutcome(db, staffObservationViews({ actor: 2 }), service), "42501");
+    assert.deepEqual(await read(seen), []);
+    assert.equal(await write(playerObservationSeen(incoming, { user: 5 })), null);
+    assert.equal(await write(playerObservationSeen(incoming, { player: "player-two" })), null);
+    assert.equal(await write(playerObservationSeen(incoming, { user: 5, player: "player-two" })), true);
+    assert.equal(await statementOutcome(db, playerObservationSeen([{ id: "invalid", revision: 1 }]), service), "22023");
+    assert.equal(await statementOutcome(db, playerObservationSeen([{ id: observation.published, revision: 2147483648 }]), service), "22023");
+    assert.deepEqual(await read(seen), []);
+    assert.deepEqual(await Promise.all([write(acknowledge), write(acknowledge)]), [true, true]);
+    const [first] = await read(seen);
+    assert.deepEqual(first, { ...incoming[0], seenAt: first.seenAt });
+    assert.equal(Number.isFinite(Date.parse(first.seenAt)), true);
+    assert.deepEqual(await read(staffObservationViews({ player: "player-two" })), []);
+    assert.deepEqual(await read(seen), [first]);
+
+    assert.equal((await write(staffSharing("publish", "observation", observation.published, { revision: 1 }))).state, "ready");
+    assert.deepEqual(await read(seen), []);
+    assert.equal(await write(acknowledge), true);
+    assert.deepEqual(await read(seen), []);
+    assert.equal(await write(playerObservationSeen([{ id: observation.published, revision: 2 }])), true);
+    const [latest] = await read(seen);
+    assert.equal(latest.revision, 2);
+    assert.notEqual(latest.seenAt, first.seenAt);
+    assert.equal((await read(seen)).length, 1);
+  });
+
+  await t.test("players see first verified staff card receipt without a reader identity", async () => {
+    const saved = await write(`select public.submit_player_idp_feedback('${id(4)}', 'player-one', '${reflection}', 'I practised')`);
+    assert.equal(saved.state, "saved");
+    assert.deepEqual(await read(reflectionHistory), [saved.entry]);
+    assert.equal(await write(staffReflectionSeen("staff_player_idp_feedback_has_unread")), false);
+    assert.deepEqual(await read(reflectionHistory), [saved.entry]);
+    assert.equal(await statementOutcome(db, staffReflectionSeen(reflectionCardSeen, { actor: 2 }), service), "42501");
+    assert.equal(await write(staffReflectionSeen(reflectionCardSeen, { player: "player-two" })), false);
+    assert.deepEqual(await read(reflectionHistory), [saved.entry]);
+
+    const mark = staffReflectionSeen(reflectionCardSeen);
+    assert.deepEqual(await Promise.all([write(mark), write(mark)]), [false, false]);
+    const [seen] = await read(reflectionHistory);
+    assert.deepEqual(seen, { ...saved.entry, staffSeenAt: seen.staffSeenAt });
+    assert.equal(Number.isFinite(Date.parse(seen.staffSeenAt)), true);
+    assert.equal(await write(mark), false);
+    assert.deepEqual(await read(reflectionHistory), [seen]);
+  });
+
   const withdrawn = await write(staffSharing("withdraw", "focus", focus.supporting, { revision: 1 }));
   assert.equal(withdrawn.state, "ready");
   assert.equal(withdrawn.item.visible, false);
@@ -138,4 +219,6 @@ test("player sharing keeps each active IDP focus and its linked records independ
   assert.deepEqual(remaining.focuses.map((item) => item.id), [focus.main, focus.personal]);
   assert.equal(remaining.focus.id, focus.main);
   assert.deepEqual(remaining.goals.map((item) => item.id).sort(), [goal.main, goal.leadership]);
+  assert.deepEqual(remaining.observations, []);
+  assert.deepEqual(await read(staffObservationViews()), []);
 });

@@ -412,8 +412,10 @@ async function probeInstalledEdgeProfile() {
   stages.browserMode = 'Edge ordinary profile installed PWA via Windows shortcut';
   const getHistograms = await observeNativeHistograms();
   stages.windowsNotificationState = await runNativeUi('--notification-state');
-  await runNativeUi('--edge-click', 'Desktop notifications');
-  await runNativeUi('--edge-click', 'Enable on this device');
+  stages.entryActivation = await runNativeUi('--edge-click', 'Desktop notifications');
+  assert.ok(await waitForObservation(() => pageDiagnostics.some(event => event.action === 'staffDesktopNotificationsButton'), 4000),
+    'The isolated Staff entry activation never reached the page.');
+  stages.optInActivation = await runNativeUi('--edge-click', 'Enable on this device');
   if (!await waitForObservation(() => device, 2500)) {
     try { await runNativeUi('--edge-click', 'Allow'); } catch (error) { stages.permissionPromptIssue = error.stdout?.slice(-400); }
   }

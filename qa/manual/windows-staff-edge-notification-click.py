@@ -6,8 +6,10 @@ import subprocess
 import sys
 import time
 
+from comtypes import COMError
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
+from pywinauto.uia_defines import NoPatternInterfaceError
 
 
 SHELL_PROCESSES = {'shellexperiencehost.exe', 'shellhost.exe', 'explorer.exe', 'startmenuexperiencehost.exe'}
@@ -51,8 +53,13 @@ def edge_click(desktop, label):
                 for button in window.descendants(title=label, control_type=control_type):
                     if button.is_visible() and button.is_enabled():
                         window.set_focus()
-                        button.click_input()
-                        print(json.dumps({'clicked': True, 'surface': 'Edge Windows UI Automation'}))
+                        try:
+                            button.iface_invoke.Invoke()
+                            method = 'InvokePattern'
+                        except (COMError, NoPatternInterfaceError):
+                            button.click_input()
+                            method = 'native pointer'
+                        print(json.dumps({'clicked': True, 'surface': 'Edge Windows UI Automation', 'method': method}))
                         return 0
         time.sleep(0.25)
     print(json.dumps({'clicked': False, 'label': label, 'staffWindowCount': len(staff_windows(desktop))}))

@@ -65,7 +65,11 @@ jobs:
             ForEach-Object { (Get-ItemProperty $_.PSPath -Name Enabled -ErrorAction SilentlyContinue).Enabled }
           Write-Output "Edge notification application Enabled values: $($statuses -join ', ')"
           foreach ($log in @('Microsoft-Windows-PushNotifications-Platform/Operational','Microsoft-Windows-TWinUI/Operational')) {
-            $counts = Get-WinEvent -FilterHashtable @{ LogName=$log; StartTime=(Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Group-Object Id | Select-Object Name, Count
-            Write-Output "$log event-ID counts: $($counts | ConvertTo-Json -Compress)"
+            try {
+              $counts = Get-WinEvent -FilterHashtable @{ LogName=$log; StartTime=(Get-Date).AddMinutes(-5) } -ErrorAction Stop | Group-Object Id | Select-Object Name, Count
+              Write-Output "$log event-ID counts: $($counts | ConvertTo-Json -Compress)"
+            } catch {
+              Write-Output "$log event counts unavailable in this image"
+            }
           }
           exit 0

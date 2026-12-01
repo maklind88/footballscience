@@ -47,7 +47,7 @@ jobs:
       - name: Install the Windows native click fixture dependency
         run: python -m pip install --disable-pip-version-check pywinauto==0.6.9
       - name: Test Edge Native delivery while Chrome and Staff are closed, then click
-        run: node qa/manual/windows-staff-edge-notification-probe.mjs
+        run: node qa/manual/windows-staff-edge-notification-probe.mjs --installed-profile
       - name: Record selected browser and Windows shell notification settings
         if: always()
         shell: pwsh

@@ -35,11 +35,13 @@ def matching_notification(desktop, processes, label):
 
 def staff_windows(desktop):
     processes = process_ids({'msedge.exe'})
-    return [win for win in desktop.windows() if win.process_id() in processes and 'Staff Desktop QA' in win.window_text()]
+    return [win for win in desktop.windows() if win.process_id() in processes and any(
+        name in win.window_text() for name in ('Staff Desktop QA', 'Football Science Staff QA')
+    )]
 
 
 def edge_click(desktop, label):
-    allowed = {'Install Staff QA app', 'Install', 'Desktop notifications', 'Enable on this device', 'Allow'}
+    allowed = {'Install Staff QA app', 'Install', 'Desktop notifications', 'Enable on this device', 'Allow', 'Send local notification control'}
     if label not in allowed:
         raise SystemExit('Unrecognized synthetic Edge control.')
     deadline = time.monotonic() + 10
@@ -48,6 +50,7 @@ def edge_click(desktop, label):
             for control_type in ('Button', 'Hyperlink'):
                 for button in window.descendants(title=label, control_type=control_type):
                     if button.is_visible() and button.is_enabled():
+                        window.set_focus()
                         button.click_input()
                         print(json.dumps({'clicked': True, 'surface': 'Edge Windows UI Automation'}))
                         return 0
@@ -60,6 +63,19 @@ def main():
     label, *extra = sys.argv[1:]
     if label == '--edge-click':
         return edge_click(Desktop(backend='uia'), extra[0])
+    if label == '--notification-state':
+        state = ctypes.c_int()
+        hr = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+        print(json.dumps({'shellQueryResult': hr, 'shellNotificationState': state.value}))
+        return 0
+    if label == '--dismiss-staff-dialog':
+        windows = staff_windows(Desktop(backend='uia'))
+        if len(windows) != 1:
+            raise SystemExit('A single synthetic Staff window is required.')
+        windows[0].set_focus()
+        send_keys('{ESC}')
+        print(json.dumps({'sent': True}))
+        return 0
     if label == '--close-staff':
         desktop = Desktop(backend='uia')
         windows = staff_windows(desktop)

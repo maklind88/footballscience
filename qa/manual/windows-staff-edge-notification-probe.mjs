@@ -20,18 +20,22 @@ const [staffId, senderId, orgId, teamId, subscriptionId, deliveryId, threadId, m
 const marker = randomUUID().slice(0, 12);
 const chatBody = `Synthetic Desktop push check ${marker}`;
 const feedbackBody = 'New player feedback is available.';
+const localControlTitle = `Staff QA local ${marker}`;
+const installedName = `Football Science Staff QA ${marker}`;
 const testKey = webPush.generateVAPIDKeys();
 const dbOrigin = 'https://staff-push-fixture.example.test';
 const args = process.argv.slice(2);
 const openControl = args.includes('--open-control');
-const ordinaryProfile = args.includes('--ordinary-profile');
+const installedProfile = args.includes('--installed-profile');
 const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
 const stages = { isolated: true, browserMode: 'Edge browser window', stateAtSend: openControl ? 'staff-open' : 'staff-closed', marker, os: process.platform, architecture: process.arch };
 const execute = promisify(execFile);
 let device;
 let session;
+let debugBrowser;
 const navigations = [];
 const pageObservations = [];
+const pageDiagnostics = [];
 
 // These values are used only by this isolated process and can never reach a real database.
 Object.assign(process.env, {
@@ -45,6 +49,7 @@ Object.assign(process.env, {
 const pageHtml = `<!DOCTYPE html><meta charset="utf-8"><title>Staff Desktop QA · isolated</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <button id="installStaffQA" hidden>Install Staff QA app</button>
+<button id="directStaffQA">Send local notification control</button>
 <button id="profileMenuButton">Account</button><button id="staffDesktopNotificationsButton">Desktop notifications</button>
 <script>
 const install = document.querySelector('#installStaffQA');
@@ -85,6 +90,34 @@ const runtime = createDashboardChatNotificationLinkRuntime({
   },
 });
 await runtime.openFromUrl();
+const report = values => fetch('/qa-page-diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(values) });
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  void report({ action: button.id || button.dataset.staffNotificationAction || '', trusted: event.isTrusted });
+});
+const entry = document.querySelector('#staffDesktopNotificationsButton');
+entry.addEventListener('click', () => {
+  window.setTimeout(() => {
+    const status = document.querySelector('[data-staff-notification-status]');
+    const button = document.querySelector('[data-staff-notification-action="enable"]');
+    void report({ notificationPermission: window.Notification?.permission, status: status?.textContent, disabled: button?.disabled, hidden: button?.hidden });
+  }, 1200);
+});
+document.querySelector('#directStaffQA').onclick = async () => {
+  let workerNotification = false;
+  let documentNotification = false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(${JSON.stringify(localControlTitle)} + ' worker', { body: 'Synthetic local Edge control.' });
+    workerNotification = true;
+  } catch (error) { void report({ localWorkerError: error.name }); }
+  try {
+    new Notification(${JSON.stringify(localControlTitle)} + ' document', { body: 'Synthetic local Edge control.' });
+    documentNotification = true;
+  } catch (error) { void report({ localDocumentError: error.name }); }
+  void report({ localControl: { workerNotification, documentNotification } });
+};
 void fetch('/qa-observed-view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
   workspace: document.body.dataset.openWorkspace,
   thread: document.body.dataset.openChat,
@@ -108,7 +141,10 @@ function json(res, status, payload) {
 async function serve(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (assets.has(url.pathname)) {
-    const data = await readFile(join(root, url.pathname.slice(1)));
+    let data = await readFile(join(root, url.pathname.slice(1)));
+    if (installedProfile && url.pathname === '/manifest.webmanifest') {
+      data = JSON.stringify({ ...JSON.parse(data), name: installedName, short_name: installedName });
+    }
     const contentType = url.pathname.endsWith('.png') ? 'image/png' : url.pathname === '/manifest.webmanifest' ? 'application/manifest+json' : 'text/javascript';
     res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store' });
     return res.end(data);
@@ -118,6 +154,12 @@ async function serve(req, res) {
     const parts = [];
     for await (const part of req) parts.push(part);
     pageObservations.push(JSON.parse(Buffer.concat(parts).toString()));
+    return json(res, 200, { ok: true });
+  }
+  if (url.pathname === '/qa-page-diagnostic' && req.method === 'POST') {
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    pageDiagnostics.push(JSON.parse(Buffer.concat(parts).toString()));
     return json(res, 200, { ok: true });
   }
   if (url.pathname === '/api/push-subscriptions') {
@@ -205,6 +247,14 @@ async function verifyWindowsNotifications(origin, appClosedAt, snapshot = false)
   }
 }
 
+async function readLocalControlReceipt(notBefore) {
+  const { stdout } = await execute('python', [
+    join(root, 'qa', 'manual', 'windows-staff-notification-evidence.py'), marker, origin, deliveryId,
+    '--not-before-ms', String(notBefore), '--local-title', localControlTitle,
+  ], { timeout: 14000, windowsHide: true });
+  return JSON.parse(stdout.trim());
+}
+
 async function chromeProcesses() {
   const { stdout } = await execute('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000 });
   assert.match(stdout, /^"[^"]+","\d+",/m, 'Windows did not return a complete process snapshot.');
@@ -266,40 +316,130 @@ async function waitForObservation(predicate, timeout = 10000) {
   return null;
 }
 
-async function probeOrdinaryEdgeProfile() {
-  assert.equal(process.env.GITHUB_ACTIONS, 'true', 'The ordinary-profile probe is limited to a disposable GitHub Windows guest.');
-  stages.browserMode = 'Edge ordinary profile and browser window';
-  const edgePath = join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
-  const launch = url => {
-    const proc = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--new-window', url], { stdio: 'ignore' });
-    proc.on('error', () => {});
-    proc.unref();
-  };
-  launch('about:blank');
-  await sleep(1500);
-  launch(`${origin}/`);
-  assert.ok(await waitForObservation(() => pageObservations.some(event => event.workspace === 'home'), 25000), 'Ordinary Edge never loaded the synthetic Staff page.');
-  try {
-    await runNativeUi('--edge-click', 'Install Staff QA app');
-    await runNativeUi('--confirm-install');
-    if (await waitForObservation(() => pageObservations.some(event => event.standalone))) stages.browserMode = 'Edge ordinary profile installed PWA';
-    else stages.pwaInstallIssue = 'No verified standalone launch following Edge native install confirmation.';
-  } catch {
-    stages.pwaInstallIssue = 'Edge native install flow could not be completed.';
+const edgePolicyKey = 'HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge';
+let installPolicyWritten = false;
+
+async function installPolicyForSyntheticApp() {
+  const key = 'WebAppInstallForceList';
+  for (const hive of ['HKCU', 'HKLM']) {
+    const existing = await execute('reg.exe', ['query', `${hive}\\SOFTWARE\\Policies\\Microsoft\\Edge`, '/v', key], {
+      windowsHide: true,
+    }).then(() => true, error => {
+      if (error.code === 1 && /unable to find|could not find|not found/i.test(error.stderr)) return false;
+      throw error;
+    });
+    assert.ok(!existing, 'A pre-existing Edge app install policy must be preserved.');
   }
+  const list = [{ url: `${origin}/`, default_launch_container: 'window', create_desktop_shortcut: true, custom_name: installedName }];
+  await execute('reg.exe', ['add', edgePolicyKey, '/v', key, '/t', 'REG_SZ', '/d', JSON.stringify(list), '/f'], { windowsHide: true });
+  installPolicyWritten = true;
+}
+
+async function readInstalledAppRegistration() {
+  const command = String.raw`
+    $known = @(Get-StartApps | Where-Object { $_.Name -eq $env:STAFF_QA_APP_NAME });
+    $shortcutTool = New-Object -ComObject WScript.Shell;
+    $shell = New-Object -ComObject Shell.Application;
+    $dirs = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'));
+    $links = @(Get-ChildItem -Path $dirs -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $env:STAFF_QA_APP_NAME });
+    $result = @();
+    foreach ($link in $links) {
+      $spec = $shortcutTool.CreateShortcut($link.FullName);
+      if ($spec.Arguments -notmatch '--app-id[= ]([a-p]{32})') { continue; }
+      $appId = $Matches[1];
+      $dir = $shell.NameSpace($link.DirectoryName);
+      $item = $dir.ParseName($link.Name);
+      $aumid = $item.ExtendedProperty('System.AppUserModel.ID');
+      $activator = $item.ExtendedProperty('System.AppUserModel.ToastActivatorCLSID');
+      if (-not $aumid -and $known.Count -eq 1) { $aumid = $known[0].AppID; }
+      $classActivation = $false;
+      if ($activator) { $classActivation = Test-Path "Registry::HKEY_CLASSES_ROOT\CLSID\$activator\LocalServer32"; }
+      $result += [pscustomobject]@{ path = $link.FullName; appId = $appId; hasAumid = [bool]$aumid; startRegistered = ($known.Count -gt 0); shortcutActivator = [bool]$activator; classActivation = $classActivation; proxy = [IO.Path]::GetFileName($spec.TargetPath) };
+    }
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent();
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity);
+    [pscustomobject]@{ links = $result; memberOfElevatedAdministrators = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } | ConvertTo-Json -Compress -Depth 5;
+  `;
+  const { stdout } = await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, timeout: 16000, env: { ...process.env, STAFF_QA_APP_NAME: installedName },
+  });
+  return JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+}
+
+async function observeNativeHistograms() {
+  const debugFile = join(process.env.LOCALAPPDATA, 'Microsoft', 'Edge', 'User Data', 'DevToolsActivePort');
+  try {
+    const [port, address] = (await readFile(debugFile, 'utf8')).trim().split(/\r?\n/);
+    assert.match(port, /^\d{1,5}$/);
+    assert.match(address, /^\/devtools\/browser\/[a-f0-9-]+$/);
+    debugBrowser = await chromium.connectOverCDP(`ws://127.0.0.1:${port}${address}`, { timeout: 3000 });
+    const cdp = await debugBrowser.newBrowserCDPSession();
+    const get = async () => {
+      const { histograms } = await cdp.send('Browser.getHistograms', { query: 'Notifications.Windows', delta: false });
+      return histograms.map(({ name, buckets }) => ({ name, buckets }));
+    };
+    stages.nativeHistogramsInitial = await get();
+    return get;
+  } catch (error) {
+    stages.nativeHistogramIssue = error.message.split('\n')[0];
+    return async () => [];
+  }
+}
+
+async function probeInstalledEdgeProfile() {
+  assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Normal-profile setup is allowed only inside the disposable Windows guest.');
+  stages.browserMode = 'Edge ordinary profile pending installed identity';
+  await installPolicyForSyntheticApp();
+  const edgePath = join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+  const proc = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--force-renderer-accessibility', '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
+  proc.on('error', error => { stages.browserLaunchError = error.code; });
+  proc.unref();
+
+  const registrationDeadline = Date.now() + 45000;
+  let registration;
+  do {
+    registration = await readInstalledAppRegistration();
+    if (registration.links.some(link => link.hasAumid)) break;
+    await sleep(700);
+  } while (Date.now() < registrationDeadline);
+  const link = registration.links.find(candidate => candidate.hasAumid);
+  stages.installRegistration = { links: registration.links.map(({ path, ...safe }) => safe), memberOfElevatedAdministrators: registration.memberOfElevatedAdministrators };
+  assert.ok(link, 'No native Staff QA shortcut with Windows AppUserModelID was registered by Edge.');
+  await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:STAFF_QA_SHORTCUT'], {
+    windowsHide: true, timeout: 10000, env: { ...process.env, STAFF_QA_SHORTCUT: link.path },
+  });
+  assert.ok(await waitForObservation(() => pageObservations.some(event => event.workspace === 'home' && event.standalone), 20000), 'Registered Edge shortcut did not launch a standalone Staff window.');
+  stages.browserMode = 'Edge ordinary profile installed PWA via Windows shortcut';
+  const getHistograms = await observeNativeHistograms();
+  stages.windowsNotificationState = await runNativeUi('--notification-state');
   await runNativeUi('--edge-click', 'Desktop notifications');
   await runNativeUi('--edge-click', 'Enable on this device');
-  if (!await waitForObservation(() => device, 3000)) {
-    try { await runNativeUi('--edge-click', 'Allow'); } catch {}
+  if (!await waitForObservation(() => device, 2500)) {
+    try { await runNativeUi('--edge-click', 'Allow'); } catch (error) { stages.permissionPromptIssue = error.stdout?.slice(-400); }
   }
-  assert.ok(await waitForObservation(() => device, 25000), 'No ordinary-profile Edge WNS subscription was registered.');
+  assert.ok(await waitForObservation(() => device, 22000), 'No installed Edge WNS subscription was registered.');
+
+  let localControlStarted = Date.now();
+  try {
+    await runNativeUi('--dismiss-staff-dialog');
+    localControlStarted = Date.now();
+    await runNativeUi('--edge-click', 'Send local notification control');
+    await waitForObservation(() => pageDiagnostics.some(event => event.localControl), 4000);
+    stages.localControl = await readLocalControlReceipt(localControlStarted);
+  } catch (error) {
+    stages.localControlIssue = error.stderr?.trim().slice(-500) || error.stdout?.trim().slice(-500) || error.message.split('\n')[0];
+  }
+  stages.nativeHistogramsAfterLocalControl = await getHistograms().catch(() => []);
   const closed = await runNativeUi('--close-staff');
-  assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in ordinary Edge.');
+  assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in normal Edge.');
   stages.app = closed;
   const beforeDelivery = Date.now();
-  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the ordinary Edge push test.');
+  pageObservations.length = 0;
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the installed Edge push test.');
   await sendBothNotifications();
   stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
+  assert.equal(pageObservations.length, 0, 'A Staff window reopened before the Windows native click.');
+  stages.nativeHistogramsAfterRemote = await getHistograms().catch(() => []);
   stages.clicks = {};
   for (const { name, label, path, isView } of [
     { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, isView: event => event.workspace === 'home' && event.thread === threadId && event.message === messageId },
@@ -313,7 +453,7 @@ async function probeOrdinaryEdgeProfile() {
       stages.clicks[name] = { click, openedProperView: Boolean(target), standalone: target?.standalone };
       await runNativeUi('--close-staff');
     } catch (error) {
-      stages.clicks[name] = { clicked: false, diagnostic: error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
+      stages.clicks[name] = { clicked: false, diagnostic: error.stderr?.trim().slice(-1000) || error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
     }
   }
   stages.chromeProcessCount = (await chromeProcesses()).length;
@@ -350,8 +490,8 @@ try {
   });
   origin = `http://127.0.0.1:${server.address().port}`;
   assert.deepEqual(await chromeProcesses(), [], 'Expected Chrome and Chrome helpers to be absent in the isolated runner.');
-  if (ordinaryProfile) {
-    await probeOrdinaryEdgeProfile();
+  if (installedProfile) {
+    await probeInstalledEdgeProfile();
   } else {
   const preferences = { profile: { content_settings: { exceptions: { notifications: { [`${origin},*`]: { setting: 1 } } } } } };
   await mkdir(join(profile, 'Default'));
@@ -440,10 +580,15 @@ try {
 } catch (error) {
   // For a failed native probe preserve only the verifier's explicit JSON, never Chrome profile data.
   if (error.stdout) stages.clickDiagnostic = error.stdout.slice(-2000);
+  if (error.stderr) stages.childError = error.stderr.trim().slice(-1700);
   stages.error = error.message.split('\n')[0];
   console.error(`Windows Staff notification probe failed: ${stages.error}`);
   process.exitCode = 1;
 } finally {
+  if (installedProfile) stages.pageDiagnostics = pageDiagnostics.slice(-16);
+  if (installPolicyWritten) {
+    stages.policyRemoved = await execute('reg.exe', ['delete', edgePolicyKey, '/v', 'WebAppInstallForceList', '/f'], { windowsHide: true }).then(() => true, () => false);
+  }
   await writeFile(output, `${JSON.stringify(stages, null, 2)}\n`);
   console.log(JSON.stringify(stages));
   if (session) {
@@ -451,6 +596,7 @@ try {
     await worker?.evaluate(async () => (await self.registration.pushManager.getSubscription())?.unsubscribe()).catch(() => false);
     await session.close();
   }
+  if (debugBrowser) await debugBrowser.close().catch(() => {});
   await new Promise(resolveClose => server.close(resolveClose));
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 }).catch(() => {});
 }

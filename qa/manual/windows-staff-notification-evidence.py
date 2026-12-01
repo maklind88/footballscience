@@ -89,6 +89,7 @@ def main():
     parser.add_argument('feedback_id', type=uuid.UUID)
     parser.add_argument('--not-before-ms', type=int)
     parser.add_argument('--snapshot', action='store_true')
+    parser.add_argument('--local-title')
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if not re.fullmatch(r'[a-zA-Z0-9-]{1,64}', args.marker) or origin.scheme != 'http' or origin.hostname != '127.0.0.1' or not origin.port or origin.username or origin.path not in {'', '/'} or origin.query or origin.fragment:
@@ -97,6 +98,29 @@ def main():
     database = Path(os.environ['LOCALAPPDATA']) / 'Microsoft' / 'Windows' / 'Notifications' / 'wpndatabase.db'
     earliest_seconds = args.not_before_ms / 1000 if args.not_before_ms else time.time() - 90
     earliest = int((earliest_seconds + WINDOWS_EPOCH) * 10_000_000)
+    if args.local_title:
+        if args.local_title != f'Staff QA local {args.marker}':
+            parser.error('expected the synthetic local control title')
+        found = set()
+        touched = False
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and len(found) < 2:
+            try:
+                with sqlite3.connect(f'{database.as_uri()}?mode=ro', uri=True, timeout=0.2) as con:
+                    for (payload,) in con.execute("SELECT Payload FROM Notification WHERE Type = 'toast' AND ArrivalTime >= ?", (earliest,)):
+                        toast = toast_xml(payload)
+                        if toast is None:
+                            continue
+                        text = {''.join(node.itertext()) for node in toast.iter() if node.tag.rsplit('}', 1)[-1] == 'text'}
+                        for suffix in ('worker', 'document'):
+                            if f'{args.local_title} {suffix}' in text:
+                                found.add(suffix)
+                touched = True
+            except sqlite3.Error:
+                pass
+            time.sleep(0.4)
+        print(json.dumps({'workerToast': 'worker' in found, 'documentToast': 'document' in found, 'databaseRead': touched}))
+        return 0
     if args.snapshot:
         try:
             print(json.dumps(read_evidence(database, earliest, args.marker, args.origin, str(args.feedback_id))))

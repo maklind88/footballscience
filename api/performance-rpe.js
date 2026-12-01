@@ -4,7 +4,9 @@ const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { callCheckinRpc, checkinWeekEnd, projectWellness } = require("./_lib/performance-checkins.js");
 const { activityTitle, assignedRpeEntries, mergeScheduledRpeEntries, scheduledRpeActivities } = require("./_lib/performance-player-rpe.js");
 const { readPlayerPortalSources } = require("./_lib/performance-load-sources.js");
+const { projectTodaySchedule } = require("./_lib/player-home-schedule.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
+const { playerDay } = require("../apps/player/server/player-access.cjs");
 
 const route = "/api/performance-rpe";
 const demoActivityId = "performance-qa-session";
@@ -86,6 +88,10 @@ function createRpeResponseHandler({
         if (modules === undefined && !standalone) return sendJson(res, 200, { ...result, profile, modulesUnavailable: true });
         const projection = projectPlayerModules(modules, portal.playerId, activities);
         if (!projection) return fail(503, "Your profile is temporarily unavailable. Try again.");
+        if (canUseSchedule && req.method === "GET") {
+          const today = playerDay(currentTime);
+          if (dates.has(today)) result.todaySchedule = projectTodaySchedule(activities.values(), today);
+        }
         return sendJson(res, 200, { ...result, profile, ...projection });
       }
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import scheduleRpe from "../api/_lib/performance-rpe-schedule.js";
 import performanceSources from "../api/_lib/performance-load-sources.js";
 import staffCheckins from "../api/_lib/performance-checkins.js";
+import playerRpe from "../api/performance-rpe.js";
 import { renderPerformanceCheckins } from "../src/modules/performance/performance-checkins.mjs";
 
 const { canRateScheduledActivity } = scheduleRpe;
@@ -65,6 +66,61 @@ test("automatic RPE uses regular Squad membership while the portal keeps other a
   expect(portal.activities).toEqual([training, recovery]);
   const staff = await performanceSources.readPerformanceSources(week, end, read);
   expect(staff.players.map(({ id }) => id)).toEqual(["squad", "legacy-player"]);
+});
+
+test("Home returns only today's team sessions to a bound Squad player", async () => {
+  const actorId = "d40e552e-451e-48c8-bf59-cd4ba9ce8693";
+  const playerId = "player-squad";
+  const today = training.date;
+  const activities = [
+    { ...training, id: "untimed", time: "", title: "  Gym  " },
+    { ...match, time: "17:00", visibility: "team" },
+    { ...training, note: "Internal Staff plan", location: "Locker room" },
+    ...[
+      { date: "2026-12-02" }, { date: "2026-11-30" }, { visibility: "staff" },
+      { visibility: " Private " }, { visibility: "invite-only" }, { status: "draft" },
+      { status: "cancelled" }, { status: "postponed" }, { archivedAt: today }, { deletedAt: today },
+      { cancelledAt: today }, { canceled: true }, { title: " " },
+    ].map((fields, index) => ({ ...training, id: `excluded-${index}`, ...fields })),
+    recovery,
+  ];
+
+  async function readPortal({ standalone = true, squad = true, playerOnly = true, demo = false,
+    requestedWeek = week, utc = "2026-12-01T13:00:00Z" } = {}) {
+    const subject = demo ? `performance-qa-${actorId}` : playerId;
+    const handler = playerRpe.createRpeResponseHandler({
+      standalone,
+      now: () => new Date(utc),
+      readActor: async () => ({ id: actorId, status: "active", role: "guest", playerOnly }),
+      readSources: async () => ({ activities, players: [{ id: playerId }], subjectKeys: new Set([`player:${playerId}`]),
+        squadPlayerIds: new Set(squad ? [playerId] : []) }),
+      rpc: async (operation) => {
+        if (operation === "read_performance_player_portal") return { playerId: subject, demo, rpe: [], wellness: [] };
+        if (operation === "read_courage_player_profile_modules") return demo ? null : { playerId: subject, gps: [] };
+        if (operation === "read_performance_scheduled_rpe") return [];
+        throw new Error(`Unexpected RPC: ${operation}`);
+      },
+    });
+    const response = { setHeader() {}, end(payload) { this.body = JSON.parse(payload); } };
+    await handler({ method: "GET", url: `/api/player-app?view=profile&week=${requestedWeek}`, headers: {} }, response);
+    expect(response.statusCode).toBe(200);
+    return response.body;
+  }
+
+  const upcoming = await readPortal();
+  expect(upcoming.rpe.filter(({ date }) => date === today)).toEqual([]);
+  expect(upcoming.todaySchedule).toEqual({ date: today, activities: [
+    { time: "10:00", type: "training", title: "Training" },
+    { time: "17:00", type: "match", title: "Match" },
+    { time: null, type: "training", title: "Gym" },
+  ] });
+  expect((await readPortal({ utc: "2026-12-02T04:45:00Z" })).todaySchedule).toEqual(upcoming.todaySchedule);
+  expect((await readPortal({ utc: "2026-12-03T05:00:00Z" })).todaySchedule).toEqual({ date: "2026-12-03", activities: [] });
+
+  for (const restrictions of [{ standalone: false }, { squad: false }, { playerOnly: false }, { demo: true },
+    { requestedWeek: "2026-11-23" }]) {
+    expect(await readPortal(restrictions)).not.toHaveProperty("todaySchedule");
+  }
 });
 
 test("Staff sees actual RPE responses with automatic opening and preserves manual recovery", async () => {

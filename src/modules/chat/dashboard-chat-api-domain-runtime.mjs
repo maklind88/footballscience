@@ -226,11 +226,12 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
   }
 
   async function sendDashboardChatApiAction(payload = {}) {
+    const isTyping = payload.action === "setTyping";
     let token = "";
     try {
       token = await withUiTimeout(
         getDashboardChatApiAccessToken(),
-        8000,
+        isTyping ? 2000 : 8000,
         "Chat session check took too long. Try again."
       );
     } catch (error) {
@@ -250,10 +251,10 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
     let timeoutId = 0;
     try {
       if (controller) {
-        timeoutId = win.setTimeout(() => controller.abort(), 15000);
+        timeoutId = win.setTimeout(() => controller.abort(), isTyping ? 2500 : 15000);
       }
 
-      const response = await fetchImpl("/api/chat", {
+      const response = await fetchImpl(isTyping ? "/api/chat?intent=typing" : "/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -275,7 +276,7 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
 
       if (!response.ok || result?.ok === false) {
         const reason = result?.reason || result?.message || `Chat API failed (${response.status}).`;
-        if (response.status === 429 || response.status >= 500) {
+        if (!isTyping && (response.status === 429 || response.status >= 500)) {
           markDashboardChatApiBackoff(
             getRetryAfterMs(response) || (response.status === 429 ? 15 * 1000 : dashboardChatApiBackoffMs),
             response.status,
@@ -290,13 +291,15 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
         };
       }
 
-      clearDashboardChatApiBackoff();
-      dashboardChatApiWriteRevision += 1;
-      dashboardChatApiReadRequests.clear();
+      if (!isTyping) {
+        clearDashboardChatApiBackoff();
+        dashboardChatApiWriteRevision += 1;
+        dashboardChatApiReadRequests.clear();
+      }
       return { ok: true, status: response.status, result };
     } catch (error) {
       const timedOut = error?.name === "AbortError";
-      markDashboardChatApiBackoff();
+      if (!isTyping) markDashboardChatApiBackoff();
       return {
         ok: false,
         status: 0,

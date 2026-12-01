@@ -22,6 +22,7 @@ import { createDashboardChatLauncherRuntime } from "./src/modules/chat/dashboard
 import { createDashboardChatComposerRuntime } from "./src/modules/chat/dashboard-chat-composer-runtime.mjs";
 import { createDashboardChatThreadRuntime } from "./src/modules/chat/dashboard-chat-thread-runtime.mjs";
 import { createDashboardChatPresenceRuntime } from "./src/modules/chat/dashboard-chat-presence-runtime.mjs";
+import { createDashboardChatTypingRuntime } from "./src/modules/chat/dashboard-chat-typing-runtime.mjs";
 import { createChatPushClient } from "./src/modules/chat/chat-push-client.mjs";
 import { uploadDashboardChatAttachmentFile as uploadDashboardChatAttachmentFileWithClient } from "./src/modules/chat/chat-attachment-storage.mjs";
 import {
@@ -293,9 +294,6 @@ const {
 const dashboardPresenceHeartbeatMs = 90000;
 const dashboardPresencePollMs = 90000;
 const dashboardPresenceSteadyPushMinMs = 45000;
-const dashboardPresenceTypingPushMinMs = 5000;
-const dashboardPresenceTypingSendThrottleMs = 1800;
-const dashboardPresenceTypingTtlMs = 9000;
 const dashboardPresencePollMinMs = 60000;
 const dashboardPresenceIdleMs = 90000;
 const dashboardPresenceOnlineTtlMs = 85000;
@@ -824,7 +822,6 @@ getAttachmentPreviewTarget: dashboardChatAttachmentRenderer.getAttachmentPreview
 renderMessageReactions: renderDashboardMessageReactions,
 renderReplyReference: renderDashboardReplyReference,
 renderPinnedMessages: renderDashboardPinnedMessages,
-renderTypingIndicator: renderDashboardTypingIndicator,
 getPinnedMessagesForThread: getDashboardPinnedMessagesForThread,
 getMessageById: getDashboardMessageById,
 canDeleteMessage: canDeleteDashboardChatMessage,
@@ -2755,27 +2752,27 @@ const dashboardChatMessageActionsRuntime = createDashboardChatMessageActionsRunt
   showDashboardChatWidgetToast,
   writeDashboardMessages,
 });
+const dashboardChatTypingRuntime = createDashboardChatTypingRuntime({
+  getClient: getDashboardSupabaseClient,
+  sendAction: sendDashboardChatApiAction,
+  getCurrentUserId: () => getCurrentPlatformUser()?.id,
+  getRoot: () => ui.dashboardChatWidgetRoot,
+  formatUserName,
+  win,
+  documentRef: document,
+});
 const dashboardChatPresenceRuntime = createDashboardChatPresenceRuntime({
   dashboardPresenceHeartbeatMs,
   dashboardPresencePollMs,
   dashboardPresenceSteadyPushMinMs,
-  dashboardPresenceTypingPushMinMs,
-  dashboardPresenceTypingSendThrottleMs,
-  dashboardPresenceTypingTtlMs,
   dashboardPresencePollMinMs,
   dashboardPresenceIdleMs,
   dashboardPresenceOnlineTtlMs,
   dashboardPresenceAwayTtlMs,
-  dashboardChatTeamThreadId,
-  normalizeDashboardChatThreadId,
   getCurrentPlatformUser,
   getPlatformAuthStore,
-  getPlatformUsers,
   getHubState: () => hubState,
-  readDashboardMessages,
-  writeDashboardJson,
   escapeHtml,
-  formatUserName,
   renderUserAvatar,
   win,
   renderDashboardChatWidget,
@@ -3051,18 +3048,6 @@ function pauseDashboardPresenceRuntime(options) {
 function stopDashboardPresenceRuntime() {
   return dashboardChatPresenceRuntime.stopDashboardPresenceRuntime();
 }
-function clearDashboardChatTyping() {
-  return dashboardChatPresenceRuntime.clearDashboardChatTyping();
-}
-function queueDashboardChatTyping(threadId) {
-  return dashboardChatPresenceRuntime.queueDashboardChatTyping(threadId);
-}
-function getDashboardTypingUsers(threadId, users, currentUser) {
-  return dashboardChatPresenceRuntime.getDashboardTypingUsers(threadId, users, currentUser);
-}
-function renderDashboardTypingIndicator(threadId, users, currentUser) {
-  return dashboardChatPresenceRuntime.renderDashboardTypingIndicator(threadId, users, currentUser);
-}
 function sendDashboardChatBrowserNotification(notification = {}) {
 try {
 if (!("Notification" in win) || win.Notification.permission !== "granted") {
@@ -3179,6 +3164,7 @@ const {
   queueDashboardChatThreadSummaryRefresh,
   queueDashboardChatApiRefresh,
   isDashboardChatHistoryLoading,
+  syncDashboardChatTypingConversation: dashboardChatTypingRuntime.syncConversation,
   getDashboardHydratedThreadIds: () => dashboardChatHydratedThreadIds,
   getDashboardChatApiSyncTimer: () => dashboardChatApiSyncTimer,
   getDashboardChatThreadList,
@@ -3790,7 +3776,7 @@ function activateDashboardChatThread(threadId) {
     dashboardChatCamera?.close({ focus: false });
     dashboardChatVoiceRecorder?.close({ focus: false });
   }
-  clearDashboardChatTyping();
+  dashboardChatTypingRuntime.stopTyping();
   setDashboardChatReplyDraft("", "");
   setDashboardChatPriorityDraft("normal");
   dashboardChatDetailsOpen = false;
@@ -3833,7 +3819,7 @@ return false;
 closeChatMenus();
 dashboardChatCamera?.close({ focus: false });
 dashboardChatVoiceRecorder?.close({ focus: false });
-clearDashboardChatTyping();
+dashboardChatTypingRuntime.stopTyping();
 setDashboardChatReplyDraft("", "");
 setDashboardChatPriorityDraft("normal");
 setDashboardChatConfirmAction(null);
@@ -3964,11 +3950,6 @@ function insertDashboardChatComposerEmoji(nextEmoji = "") {
   input.value = `${currentValue.slice(0, safeStart)}${emojiValue}${currentValue.slice(safeEnd)}`;
   const nextCursor = safeStart + emojiValue.length;
   input.setSelectionRange?.(nextCursor, nextCursor);
-  const currentState = readDashboardChatWidgetState();
-  const threadId = normalizeDashboardChatThreadId(currentState.selectedThreadId, dashboardChatTeamThreadId);
-  if (input.value.trim()) {
-    queueDashboardChatTyping(threadId);
-  }
   input.dispatchEvent(new Event("input", { bubbles: true }));
   const currentEmojiMenu = input.closest("[data-dashboard-chat-form]")?.querySelector(".dashboard-chat-emoji-menu");
   if (currentEmojiMenu?.open) {
@@ -4747,9 +4728,9 @@ countElement.textContent = `${String(chatInput.value || "").length}/${dashboardC
 const currentState = readDashboardChatWidgetState();
 const threadId = normalizeDashboardChatThreadId(currentState.selectedThreadId, dashboardChatTeamThreadId);
 if (chatInput.value.trim()) {
-queueDashboardChatTyping(threadId);
+dashboardChatTypingRuntime.noteTyping(threadId);
 } else {
-clearDashboardChatTyping();
+dashboardChatTypingRuntime.stopTyping();
 }
 return;
 }
@@ -4971,7 +4952,7 @@ input.value = "";
 }
 chatForm.setAttribute("data-dashboard-chat-sending", "");
 syncDashboardChatComposerAction(input);
-clearDashboardChatTyping();
+dashboardChatTypingRuntime.stopTyping();
 let message = null;
 try {
 message = await createDashboardMessageWithApi(messageText, threadId);

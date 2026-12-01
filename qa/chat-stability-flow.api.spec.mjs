@@ -1119,7 +1119,7 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(chatApiRuntimeSource).toContain("__activeChatRead: true");
   expect(databaseSource).toContain("CHAT_ACTIVE_READ_HEADER");
   expect(databaseSource).toContain("chat_read_inactive");
-  expect(chatApiSource).toContain('req.method === "GET" && !isDatabaseChatEnabled()');
+  expect(chatApiSource).toContain('req.method === "GET" && !databaseMode');
   expect(chatApiSource).toContain("function getChatReadAction");
   expect(chatApiSource).toContain("function normalizeRateLimitAction");
   expect(chatApiSource).toContain("readThread: 18");

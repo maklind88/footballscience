@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -13,6 +14,7 @@ const chatThreadRuntimeSource = readFileSync(path.join(__dirname, "../src/module
 const chatApiUiActionsSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-ui-actions.mjs"), "utf8");
 const chatApiClientSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-client.mjs"), "utf8");
 const chatApi = require("../api/chat.js");
+const presenceApi = require("../api/presence.js");
 const chatDatabase = require("../api/_lib/chat-database.js");
 const { validateChatGroupAvatarImage } = require("../api/_lib/chat-group-avatar.js");
 const groupAvatarPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFUlEQVR4nGNgYPhLIhrVMKph2GoAAISu/QH+5zsIAAAAAElFTkSuQmCC";
@@ -50,6 +52,192 @@ const adminActor = {
 test("chat action layer excludes guests", () => {
   expect(canUseChat({ id: "guest-1", role: "guest" })).toBe(false);
   expect(canUseChat(staffActor)).toBe(true);
+});
+
+test("typing broadcasts only verified ephemeral updates for accessible canonical threads", async () => {
+  const databaseUrl = "https://chat-typing-fixture.invalid";
+  const actorId = "11811111-1111-4111-8111-111111111111";
+  const threadId = "b2222222-2222-4222-8222-222222222222";
+  const sessionId = "c3333333-3333-4333-8333-333333333333";
+  const originalFetch = globalThis.fetch;
+  const environment = {
+    SUPABASE_URL: databaseUrl,
+    SUPABASE_ANON_KEY: "typing-anon-fixture",
+    SUPABASE_SECRET_KEY: "sb_secret_typing_fixture",
+    CHAT_STORAGE_MODE: "database",
+    CHAT_ALLOW_LEGACY_STORAGE_FALLBACK: "0",
+  };
+  const originalEnv = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  const broadcasts = [];
+  const databaseRequests = [];
+  let isParticipant = true;
+  let archivedAt = null;
+  let broadcastUnavailable = false;
+
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    expect(url.origin).toBe(databaseUrl);
+    const method = options.method || "GET";
+    if (url.pathname === "/auth/v1/user") {
+      const token = options.headers.Authorization;
+      return Response.json({
+        id: actorId,
+        app_metadata: {
+          role: token.includes("player") ? "player-portal" : "coach",
+          status: token.includes("paused") ? "paused" : "active",
+        },
+      });
+    }
+    if (url.pathname === "/realtime/v1/api/broadcast") {
+      expect(method).toBe("POST");
+      expect(options.headers.apikey).toBe(environment.SUPABASE_SECRET_KEY);
+      expect(options.headers.Authorization).toBeUndefined();
+      broadcasts.push(...JSON.parse(options.body).messages);
+      return Response.json({}, { status: broadcastUnavailable ? 503 : 202 });
+    }
+    databaseRequests.push({ method, path: url.pathname });
+    if (url.pathname === "/rest/v1/chat_threads") {
+      expect(url.searchParams.get("id")).toBe(`eq.${threadId}`);
+      return Response.json([{ id: threadId, type: "group", visibility: "private", archived_at: archivedAt }]);
+    }
+    if (url.pathname === "/rest/v1/chat_thread_participants") {
+      expect(url.searchParams.get("user_id")).toBe(`eq.${actorId}`);
+      expect(url.searchParams.get("left_at")).toBe("is.null");
+      return Response.json(isParticipant ? [{ thread_id: threadId, user_id: actorId, left_at: null }] : []);
+    }
+    throw new Error(`Unexpected typing fixture request ${method} ${url.pathname}`);
+  };
+
+  async function request(overrides = {}, token = "typing-staff-fixture") {
+    const req = Readable.from([JSON.stringify({ action: "setTyping", threadId, active: true, sessionId, ...overrides })]);
+    req.method = "POST";
+    req.url = "/api/chat?intent=typing";
+    req.headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    let payload;
+    const res = { setHeader() {}, end: (body) => { payload = JSON.parse(body); } };
+    await chatApi(req, res);
+    return { status: res.statusCode, payload, security: res.__platformSecurityContext };
+  }
+
+  try {
+    expect((await request({ action: "sendMessage" })).status).toBe(400);
+    expect((await request({ threadId: "team" })).status).toBe(400);
+    expect((await request({ sessionId: "invalid" })).status).toBe(400);
+    expect((await request({ active: "true" })).status).toBe(400);
+    expect((await request({}, "typing-paused-fixture")).status).toBe(403);
+    expect((await request({}, "typing-player-fixture")).status).toBe(403);
+    expect(databaseRequests).toEqual([]);
+
+    isParticipant = false;
+    expect((await request()).status).toBe(403);
+    isParticipant = true;
+    archivedAt = "2026-12-01T12:00:00.000Z";
+    expect((await request()).status).toBe(404);
+    archivedAt = null;
+    expect(broadcasts).toEqual([]);
+
+    const startedAt = Date.now();
+    const started = await request({ threadId: threadId.toUpperCase(), sessionId: sessionId.toUpperCase(), userId: "spoofed", expiresAt: 1 });
+    expect(started.status).toBe(200);
+    expect(started.security).toMatchObject({ logLifecycle: false, rateLimitBucket: "typing" });
+    expect(broadcasts[0]).toEqual({
+      topic: `chat-typing:${threadId}`,
+      event: "typing",
+      private: true,
+      payload: { userId: actorId, active: true, sessionId, expiresAt: expect.any(Number) },
+    });
+    expect(broadcasts[0].payload.expiresAt).toBeGreaterThanOrEqual(startedAt + 6500);
+    expect(broadcasts[0].payload.expiresAt).toBeLessThanOrEqual(Date.now() + 6500);
+
+    expect((await request({ active: false })).status).toBe(200);
+    expect(broadcasts[1].payload).toEqual({ userId: actorId, active: false, sessionId, expiresAt: 0 });
+    broadcastUnavailable = true;
+    expect((await request()).status).toBe(503);
+
+    process.env.CHAT_STORAGE_MODE = "legacy";
+    process.env.CHAT_ALLOW_LEGACY_STORAGE_FALLBACK = "1";
+    expect((await request({ action: "sendMessage" })).status).toBe(400);
+    expect((await request()).status).toBe(400);
+    expect(broadcasts).toHaveLength(3);
+    expect(databaseRequests.every(({ method }) => method === "GET")).toBe(true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("presence strips historical typing fields and ignores typing supplied by old clients", async () => {
+  const databaseUrl = "https://presence-fixture.invalid";
+  const actorId = "22222222-2222-4222-8222-222222222222";
+  const otherId = "33333333-3333-4333-8333-333333333333";
+  const seenAt = new Date().toISOString();
+  const originalFetch = globalThis.fetch;
+  const environment = {
+    SUPABASE_URL: databaseUrl,
+    SUPABASE_ANON_KEY: "presence-anon-fixture",
+    SUPABASE_SECRET_KEY: "presence-server-fixture",
+  };
+  const originalEnv = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  const writes = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    expect(url.origin).toBe(databaseUrl);
+    if (url.pathname === "/auth/v1/user") {
+      return Response.json({ id: actorId, app_metadata: { role: "coach" } });
+    }
+    if (url.pathname === "/storage/v1/bucket/footballscience-app-state") {
+      return Response.json({ id: "footballscience-app-state" });
+    }
+    expect(url.pathname).toBe("/storage/v1/object/footballscience-app-state/global/football-presence-v1.json");
+    if (options.method === "PUT") {
+      writes.push(JSON.parse(JSON.parse(options.body).value));
+      return Response.json({});
+    }
+    return Response.json({ value: JSON.stringify({ entries: {
+      [otherId]: { status: "online", lastSeenAt: seenAt, workspaceId: "team", typingThreadId: "legacy-private-dm", typingAt: seenAt },
+    } }) });
+  };
+
+  async function request(method, body) {
+    const req = Readable.from(body ? [JSON.stringify(body)] : []);
+    req.method = method;
+    req.url = "/api/presence";
+    req.headers = { authorization: "Bearer presence-typing-fixture", "content-type": "application/json" };
+    let payload;
+    const res = { setHeader() {}, end: (result) => { payload = JSON.parse(result); } };
+    await presenceApi(req, res);
+    expect(res.statusCode).toBe(200);
+    return payload;
+  }
+
+  function expectNoTyping(entries) {
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty("typingThreadId");
+      expect(entry).not.toHaveProperty("typingAt");
+    }
+  }
+
+  try {
+    const read = await request("GET");
+    expect(read.entries).toEqual([expect.objectContaining({ userId: otherId, status: "online", workspaceId: "team" })]);
+    expectNoTyping(read.entries);
+    const updated = await request("POST", { status: "away", workspaceId: "coach", typingThreadId: "another-private-dm", typingAt: seenAt });
+    expect(updated.entries).toEqual(expect.arrayContaining([expect.objectContaining({ userId: actorId, status: "away", workspaceId: "coach" })]));
+    expectNoTyping(updated.entries);
+    expect(writes).toHaveLength(1);
+    expectNoTyping(Object.values(writes[0].entries));
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("sendMessage normalizes length and redacts body text from audit", () => {

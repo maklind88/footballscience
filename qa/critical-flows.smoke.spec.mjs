@@ -658,6 +658,161 @@ test("Profile updates sync to the account menu and local dev keeps Mak signed in
   await expect(page.locator("#coachName")).toContainText("Mak Lind");
 });
 
+test("Chat typing stays in the active conversation across desktop sessions", async ({ browser, baseURL }) => {
+  const sender = { id: "11111111-1111-4111-8111-111111111111", firstName: "Addie", lastName: "Claire", email: "addie@qa.example", username: "qa.addie" };
+  const recipient = { id: "22222222-2222-4222-8222-222222222222", firstName: "QA", lastName: "Recipient", email: "recipient@qa.example", username: "qa.recipient" };
+  const teamDatabaseId = "33333333-3333-4333-8333-333333333333";
+  const directDatabaseId = "44444444-4444-4444-8444-444444444444";
+  const directThreadId = `dm:${sender.id}:${recipient.id}`;
+  const teamTopic = `chat-typing:${teamDatabaseId}`;
+  const directTopic = `chat-typing:${directDatabaseId}`;
+  const contexts = [];
+  const viewers = [];
+  const typingRequests = [];
+  const messageSends = [];
+  const timestamp = new Date().toISOString();
+  const messages = ["team", directThreadId].map((threadId, index) => ({
+    id: `qa-typing-history-${index}`,
+    threadId,
+    userId: sender.id,
+    text: `Existing conversation ${index}`,
+    createdAt: timestamp,
+    readBy: [sender.id, recipient.id],
+  }));
+  const chatOptions = {
+    threadIds: ["team", directThreadId],
+    threadOptions: {
+      team: { id: teamDatabaseId, unreadCount: 0 },
+      [directThreadId]: {
+        id: directDatabaseId,
+        participants: [sender, recipient].map((user) => ({ ...user, userId: user.id, participantRole: "member" })),
+        unreadCount: 0,
+      },
+    },
+  };
+
+  async function openViewer(actor) {
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 1165, height: 764 } });
+    contexts.push(context);
+    const page = await context.newPage();
+    await installQaChatApiAuth(page);
+    await page.route("**/api/chat**", async (route) => {
+      const request = route.request();
+      const body = request.method() === "POST" ? request.postDataJSON() : {};
+      if (body.action === "sendMessage") messageSends.push(body);
+      if (body.action !== "setTyping") {
+        await fulfillQaChatPayload(route, messages, chatOptions);
+        return;
+      }
+      typingRequests.push({ ...body, actorId: actor.id, intent: new URL(request.url()).searchParams.get("intent") });
+      const topic = `chat-typing:${body.threadId}`;
+      const payload = { userId: actor.id, active: body.active, sessionId: body.sessionId, expiresAt: body.active ? Date.now() + 9_000 : 0 };
+      await route.fulfill({ json: { ok: true } });
+      for (const viewer of viewers) {
+        if (viewer.isClosed()) continue;
+        await viewer.evaluate(({ topic, payload }) => {
+          const channel = window.qaChatTypingChannels.find((entry) => entry.topic === topic);
+          if (channel?.private && channel.typingListener) channel.typingListener({ payload });
+        }, { topic, payload });
+      }
+    });
+    await bootApp(page);
+    await page.evaluate(({ actorId, users }) => {
+      const store = window.platformAuthStore;
+      const current = store.getCurrentUser();
+      const channels = [];
+      window.qaChatTypingChannels = channels;
+      const client = {
+        realtime: { setAuth: async () => {} },
+        channel(topic, options) {
+          const channel = {
+            topic,
+            private: options?.config?.private === true,
+            on(type, filter, callback) {
+              if (type === "broadcast" && filter.event === "typing") this.typingListener = callback;
+              return this;
+            },
+            subscribe(callback) {
+              channels.push(this);
+              queueMicrotask(() => callback?.("SUBSCRIBED"));
+              return this;
+            },
+          };
+          return channel;
+        },
+        async removeChannel(channel) {
+          const index = channels.indexOf(channel);
+          if (index >= 0) channels.splice(index, 1);
+        },
+      };
+      store.getSupabaseClient = () => client;
+      store.writeUsers(users.map((user) => ({ ...current, ...user, role: "coach", status: "active" })));
+      store.setCurrentUser(actorId);
+    }, { actorId: actor.id, users: [sender, recipient] });
+    viewers.push(page);
+    await page.locator(".dashboard-chat-launcher").click();
+    await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
+    return page;
+  }
+
+  const subscribedTopics = (page) => page.evaluate(() => window.qaChatTypingChannels
+    .filter((channel) => channel.private && channel.typingListener)
+    .map((channel) => channel.topic));
+  const composer = (page) => page.locator("[data-dashboard-chat-input]");
+  const indicator = (page) => page.locator('[data-dashboard-chat-typing][role="status"]');
+  const typingText = (page) => indicator(page).locator("[data-dashboard-chat-typing-text]");
+  const selectDirect = async (page) => {
+    await page.locator(`[data-dashboard-chat-thread-list] [data-dashboard-chat-thread="${directThreadId}"]`).click();
+    await expect.poll(() => subscribedTopics(page)).toEqual([directTopic]);
+  };
+
+  try {
+    const author = await openViewer(sender);
+    const reader = await openViewer(recipient);
+    for (const page of [author, reader]) {
+      await expect.poll(() => subscribedTopics(page)).toEqual([teamTopic]);
+      await expect(indicator(page)).toHaveCSS("height", "0px");
+    }
+
+    await author.bringToFront();
+    await composer(author).fill("QA draft stays private");
+    const peerText = typingText(reader);
+    await expect(peerText).toHaveText("Addie Claire is typing…");
+    await expect(peerText).toBeVisible();
+    await expect(indicator(reader).locator("[data-dashboard-chat-typing-dots]")).toBeVisible();
+    await expect(typingText(author)).toHaveText("");
+    const firstStart = typingRequests.find((entry) => entry.threadId === teamDatabaseId && entry.active);
+    expect(firstStart).toMatchObject({
+      actorId: sender.id,
+      intent: "typing",
+      active: true,
+      sessionId: expect.stringMatching(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i),
+    });
+    expect(JSON.stringify(firstStart)).not.toContain("QA draft stays private");
+
+    await composer(author).clear();
+    await expect(peerText).toHaveText("");
+    expect(typingRequests).toContainEqual(expect.objectContaining({ threadId: teamDatabaseId, active: false, sessionId: firstStart.sessionId }));
+
+    await selectDirect(reader);
+    await author.bringToFront();
+    await composer(author).fill("Typing in the team thread again");
+    await expect.poll(() => typingRequests.filter((entry) => entry.threadId === teamDatabaseId && entry.active).length).toBeGreaterThanOrEqual(2);
+    await expect(peerText).toHaveText("");
+
+    await selectDirect(author);
+    await composer(author).fill("Typing in the direct thread");
+    await expect(peerText).toHaveText("Addie Claire is typing…");
+    await expect(peerText).toBeVisible();
+    await expect(peerText).toHaveText("");
+    await expect(indicator(reader)).toHaveCSS("height", "0px");
+    expect(typingRequests).toContainEqual(expect.objectContaining({ threadId: directDatabaseId, actorId: sender.id, active: false }));
+    expect(messageSends).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
 test("Chat launcher shows unread chat until the thread is opened", async ({ page }) => {
   await page.setViewportSize({ width: 1165, height: 764 });
   const messageId = `qa-chat-unread-${Date.now()}`;

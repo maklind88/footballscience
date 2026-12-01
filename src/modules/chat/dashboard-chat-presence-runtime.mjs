@@ -1,26 +1,17 @@
 export function createDashboardChatPresenceRuntime(dependencies = {}) {
   const {
-    dashboardChatTeamThreadId = "team",
     dashboardPresenceHeartbeatMs = 90000,
     dashboardPresencePollMs = 90000,
     dashboardPresenceSteadyPushMinMs = 45000,
-    dashboardPresenceTypingPushMinMs = 5000,
     dashboardPresencePollMinMs = 60000,
     dashboardPresenceIdleMs = 90000,
     dashboardPresenceOnlineTtlMs = 85000,
     dashboardPresenceAwayTtlMs = 6 * 60 * 1000,
-    dashboardTypingTtlMs = 9000,
-    dashboardTypingSendThrottleMs = 1800,
     getCurrentPlatformUser = () => null,
     getPlatformAuthStore = () => null,
-    getPlatformUsers = () => [],
     getHubState = () => null,
-    normalizeDashboardChatThreadId = (threadId, fallbackThreadId = dashboardChatTeamThreadId) =>
-      String(threadId || fallbackThreadId || "").trim() || String(fallbackThreadId || "team").trim(),
     renderDashboardChatWidget = () => {},
     escapeHtml = (value) => String(value ?? ""),
-    formatUserName = (user = {}) =>
-      [user.firstName || user.first_name, user.lastName || user.last_name].filter(Boolean).join(" ") || "Staff",
     renderUserAvatar = () => "",
     win = typeof globalThis !== "undefined" ? globalThis : {},
     documentRef = typeof document !== "undefined" ? document : null,
@@ -38,11 +29,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
   let dashboardPresenceLastPollAt = 0;
   let dashboardPresenceBackoffUntil = 0;
   const dashboardPresenceBackoffMs = 120 * 1000;
-
-  let dashboardChatTypingThreadId = "";
-  let dashboardChatTypingAt = 0;
-  let dashboardChatTypingLastSentAt = 0;
-  let dashboardChatTypingClearTimer = null;
 
   function normalizeDashboardPresenceStatus(value) {
     const status = String(value || "").trim().toLowerCase();
@@ -110,8 +96,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
               lastSeenAt: String(entry.lastSeenAt || entry.updatedAt || ""),
               lastActivityAt: String(entry.lastActivityAt || ""),
               workspaceId: String(entry.workspaceId || ""),
-              typingThreadId: entry.typingThreadId ? normalizeDashboardChatThreadId(entry.typingThreadId, dashboardChatTeamThreadId) : "",
-              typingAt: String(entry.typingAt || ""),
               updatedAt: String(entry.updatedAt || ""),
             },
           ];
@@ -123,7 +107,7 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
   function getDashboardPresenceSignature(entriesByUserId = dashboardPresenceEntriesByUserId) {
     return Object.entries(entriesByUserId)
       .sort(([firstId], [secondId]) => firstId.localeCompare(secondId))
-      .map(([userId, entry]) => `${userId}:${entry.status}:${entry.lastSeenAt}:${entry.typingThreadId}:${entry.typingAt}`)
+      .map(([userId, entry]) => `${userId}:${entry.status}:${entry.lastSeenAt}`)
       .join("|");
   }
 
@@ -197,13 +181,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
     return getHubState?.()?.activeWorkspaceId || "";
   }
 
-  function getActiveDashboardTypingThreadId() {
-    if (!dashboardChatTypingThreadId || Date.now() - dashboardChatTypingAt > dashboardTypingTtlMs) {
-      return "";
-    }
-    return dashboardChatTypingThreadId;
-  }
-
   async function pushDashboardPresence(statusOverride = "", options = {}) {
     const currentUser = getCurrentPlatformUser();
     const authStore = getPlatformAuthStore();
@@ -212,16 +189,12 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
     if ((documentRef?.visibilityState || "") !== "visible" && statusOverride !== "away" && statusOverride !== "offline") return;
 
     const status = statusOverride || getDashboardSelfPresenceStatus();
-    const typingThreadId = getActiveDashboardTypingThreadId();
     const payload = {
       lastActivityAt: new Date(dashboardPresenceLastActivityAt).toISOString(),
       workspaceId: getDashboardPresenceWorkspaceId(),
-      typingThreadId,
-      typingAt: typingThreadId ? new Date(dashboardChatTypingAt).toISOString() : "",
     };
     const now = Date.now();
-    const minInterval = typingThreadId ? dashboardPresenceTypingPushMinMs : dashboardPresenceSteadyPushMinMs;
-    if (!options.force && now - dashboardPresenceLastPushAt < minInterval) return;
+    if (!options.force && now - dashboardPresenceLastPushAt < dashboardPresenceSteadyPushMinMs) return;
     dashboardPresenceInFlight = true;
 
     try {
@@ -295,66 +268,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
     pauseDashboardPresenceRuntime({ clearEntries: true });
   }
 
-  function clearDashboardChatTyping() {
-    dashboardChatTypingThreadId = "";
-    dashboardChatTypingAt = 0;
-    if (dashboardChatTypingClearTimer) {
-      win.clearTimeout(dashboardChatTypingClearTimer);
-      dashboardChatTypingClearTimer = null;
-    }
-    pushDashboardPresence().catch(() => {});
-  }
-
-  function queueDashboardChatTyping(threadId) {
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    dashboardChatTypingThreadId = normalizedThreadId;
-    dashboardChatTypingAt = Date.now();
-    if (dashboardChatTypingClearTimer) {
-      win.clearTimeout(dashboardChatTypingClearTimer);
-    }
-    dashboardChatTypingClearTimer = win.setTimeout(() => {
-      dashboardChatTypingClearTimer = null;
-      clearDashboardChatTyping();
-    }, dashboardTypingTtlMs);
-
-    if (Date.now() - dashboardChatTypingLastSentAt < dashboardTypingSendThrottleMs) {
-      return;
-    }
-    dashboardChatTypingLastSentAt = Date.now();
-    pushDashboardPresence().catch(() => {});
-  }
-
-  function getDashboardTypingUsers(threadId, users = getPlatformUsers(), currentUser = getCurrentPlatformUser()) {
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    const now = Date.now();
-    return users.filter((user) => {
-      if (!user?.id || user.id === currentUser?.id) {
-        return false;
-      }
-      const entry = getDashboardPresenceEntry(user.id);
-      const typingAtMs = new Date(entry?.typingAt || 0).getTime();
-      return (
-        entry?.typingThreadId === normalizedThreadId &&
-        Number.isFinite(typingAtMs) &&
-        now - typingAtMs <= dashboardTypingTtlMs
-      );
-    });
-  }
-
-  function renderDashboardTypingIndicator(threadId, users, currentUser) {
-    const typingUsers = getDashboardTypingUsers(threadId, users, currentUser);
-    if (!typingUsers.length) {
-      return "";
-    }
-    const names = typingUsers.slice(0, 2).map(formatUserName);
-    const label = typingUsers.length === 1
-      ? `${names[0]} is typing`
-      : typingUsers.length === 2
-      ? `${names[0]} and ${names[1]} are typing`
-      : `${names[0]}, ${names[1]} and ${typingUsers.length - 2} more are typing`;
-    return `<div class="dashboard-chat-typing" aria-live="polite"><span></span><span></span><span></span><strong>${escapeHtml(label)}</strong></div>`;
-  }
-
   return {
     getDashboardPresenceSummary,
     getDashboardPresenceStatus,
@@ -367,10 +280,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
     startDashboardPresenceRuntime,
     pauseDashboardPresenceRuntime,
     stopDashboardPresenceRuntime,
-    clearDashboardChatTyping,
-    queueDashboardChatTyping,
-    getDashboardTypingUsers,
-    renderDashboardTypingIndicator,
     applyDashboardPresenceEntries,
   };
 }

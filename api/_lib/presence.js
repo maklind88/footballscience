@@ -7,11 +7,9 @@ const PRESENCE_SCHEMA = "footballscience-presence-v1";
 const ONLINE_TTL_MS = 80 * 1000;
 const AWAY_TTL_MS = 6 * 60 * 1000;
 const RETAIN_TTL_MS = 24 * 60 * 60 * 1000;
-const TYPING_TTL_MS = 9 * 1000;
 const PRESENCE_BUCKET_CHECK_TTL_MS = 10 * 60 * 1000;
 const PRESENCE_READ_CACHE_TTL_MS = 5000;
 const PRESENCE_WRITE_MIN_INTERVAL_MS = 45 * 1000;
-const PRESENCE_TYPING_WRITE_MIN_INTERVAL_MS = 5 * 1000;
 const PRESENCE_STORAGE_REQUEST_TIMEOUT_MS = 8000;
 let presenceBucketReadyCache = { checkedAt: 0, ready: false, pending: null };
 let presenceObjectCache = { updatedAt: 0, value: null };
@@ -255,7 +253,6 @@ function getPresenceEntrySignature(entry = {}) {
   return [
     normalizePresenceStatus(entry.rawStatus || entry.status),
     normalizePresenceString(entry.workspaceId || ""),
-    normalizePresenceString(entry.typingThreadId || ""),
   ].join(":");
 }
 
@@ -290,22 +287,20 @@ function sanitizePresenceEntries(entries = {}) {
         if (!actor.id) {
           actor.id = userId;
         }
-        const typingAt = entry?.typingAt || "";
-        const typingAtMs = new Date(typingAt || 0).getTime();
-        const isTypingFresh = Number.isFinite(typingAtMs) && nowMs - typingAtMs <= TYPING_TTL_MS;
+        const presence = { ...entry };
+        delete presence.typingThreadId;
+        delete presence.typingAt;
 
         return [
           actor.id,
           {
-            ...entry,
+            ...presence,
             userId: actor.id,
             user: actor,
             status: resolvePresenceStatus(entry, nowMs),
             rawStatus: normalizePresenceStatus(entry?.status),
             lastSeenAt: entry?.lastSeenAt || entry?.updatedAt || "",
             lastActivityAt: entry?.lastActivityAt || "",
-            typingThreadId: isTypingFresh ? normalizePresenceString(entry?.typingThreadId || "") : "",
-            typingAt: isTypingFresh ? typingAt : "",
             updatedAt: entry?.updatedAt || "",
           },
         ];
@@ -350,27 +345,14 @@ async function updatePresence(actor, values = {}) {
     return { ok: false, reason: "Missing signed-in user." };
   }
   const previousEntry = entries[normalizedActor.id] || {};
-  const hasTypingThread = Object.prototype.hasOwnProperty.call(values, "typingThreadId");
-  const typingThreadId = hasTypingThread
-    ? normalizePresenceString(values.typingThreadId || "")
-    : normalizePresenceString(previousEntry.typingThreadId || "");
-  const typingAt = typingThreadId
-    ? normalizePresenceString(values.typingAt || previousEntry.typingAt || now)
-    : "";
   const previousSeenMs = new Date(previousEntry.lastSeenAt || previousEntry.updatedAt || 0).getTime();
-  const previousTypingMs = new Date(previousEntry.typingAt || 0).getTime();
-  const nextSignature = getPresenceEntrySignature({ status, workspaceId: values.workspaceId, typingThreadId });
+  const nextSignature = getPresenceEntrySignature({ status, workspaceId: values.workspaceId });
   const previousSignature = getPresenceEntrySignature(previousEntry);
-  const typingRefreshDue =
-    typingThreadId &&
-    (!Number.isFinite(previousTypingMs) || nowMs - previousTypingMs > PRESENCE_TYPING_WRITE_MIN_INTERVAL_MS);
-  const minimumWriteInterval = typingThreadId ? PRESENCE_TYPING_WRITE_MIN_INTERVAL_MS : PRESENCE_WRITE_MIN_INTERVAL_MS;
   if (
     previousEntry?.userId &&
     nextSignature === previousSignature &&
-    !typingRefreshDue &&
     Number.isFinite(previousSeenMs) &&
-    nowMs - previousSeenMs < minimumWriteInterval
+    nowMs - previousSeenMs < PRESENCE_WRITE_MIN_INTERVAL_MS
   ) {
     return {
       ok: true,
@@ -388,8 +370,6 @@ async function updatePresence(actor, values = {}) {
     lastSeenAt: now,
     lastActivityAt: normalizePresenceString(values.lastActivityAt || now),
     workspaceId: normalizePresenceString(values.workspaceId || ""),
-    typingThreadId,
-    typingAt,
     updatedAt: now,
   };
 

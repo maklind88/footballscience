@@ -18,6 +18,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     dashboardChatAdvancedThreadTemplates = [],
     dashboardChatSubmittedComposerDrafts = new Map(),
     getDashboardApiThreads = () => [],
+    syncDashboardChatTypingConversation = () => {},
     getDashboardApiPagination = () => ({}),
     getDashboardChatThreadSummarySyncTimer = () => 0,
     getDashboardChatThreadSummaryLastRequestedAt = () => 0,
@@ -746,7 +747,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
           liveChild = nextChild.cloneNode(true);
           currentChild.replaceWith(liveChild);
         }
-      } else if (currentChild.outerHTML !== nextChild.outerHTML) {
+      } else if (key !== "dashboard-chat-typing" && currentChild.outerHTML !== nextChild.outerHTML) {
         liveChild = nextChild.cloneNode(true);
         currentChild.replaceWith(liveChild);
       }
@@ -794,6 +795,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
 
     const currentUser = getCurrentPlatformUser();
     if (!currentUser) {
+      syncDashboardChatTypingConversation();
       readDashboardChatWidgetState(); // Drop the previous principal's navigation on logout.
       documentRef?.body?.classList.remove("has-dashboard-chat-widget");
       documentRef?.body?.classList.remove("is-dashboard-chat-closed");
@@ -992,8 +994,15 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       });
     }
 
+    const typingConversation = state.isOpen && activeThread?.apiThread?.databaseThreadId ? {
+      logicalThreadId: activeThreadId,
+      threadId: activeThread.apiThread.databaseThreadId,
+      userId: currentUser.id,
+      users: [...users, ...(activeThread.participants || [])],
+    } : undefined;
     const renderSignature = getDashboardChatRenderSignature(renderedWidget.html);
     if (root.dataset.dashboardChatRenderSignature === renderSignature) {
+      syncDashboardChatTypingConversation(typingConversation);
       if (shouldClearSubmittedComposerDraft) {
         dashboardChatSubmittedComposerDrafts.delete(previousComposerThreadId);
       }
@@ -1116,6 +1125,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       }
     }
 
+    syncDashboardChatTypingConversation(typingConversation);
     platformNavigationController.renderTopIconMenu?.();
   }
 

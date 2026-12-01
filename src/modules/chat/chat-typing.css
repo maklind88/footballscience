@@ -1,0 +1,63 @@
+.dashboard-chat-widget.is-open [data-dashboard-chat-typing] {
+  display: flex !important;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .35rem !important;
+  min-width: 0;
+  min-height: 1.5rem;
+  padding: .15rem clamp(.75rem, 2.7vw, 2.6rem) .25rem !important;
+  color: var(--desktop-chat-muted, #53636b) !important;
+  font-size: .75rem !important;
+  font-weight: 500 !important;
+  line-height: 1.1rem;
+  pointer-events: none;
+}
+
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget.is-open [data-dashboard-chat-typing] {
+  color: var(--desktop-chat-muted, #a2b1b7) !important;
+}
+
+.dashboard-chat-widget.is-open [data-dashboard-chat-typing]:has(> [data-dashboard-chat-typing-text]:empty) {
+  height: 0;
+  min-height: 0;
+  padding-block: 0 !important;
+  overflow: hidden;
+}
+
+[data-dashboard-chat-typing-text] {
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-dashboard-chat-typing-dots]:not([hidden]) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .16rem;
+}
+
+[data-dashboard-chat-typing-dots] > i {
+  width: .23rem;
+  height: .23rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .55;
+  animation: dashboardTypingPulse 1.2s ease-in-out infinite;
+}
+
+[data-dashboard-chat-typing-dots] > i:nth-child(2) {
+  animation-delay: .16s;
+}
+
+[data-dashboard-chat-typing-dots] > i:nth-child(3) {
+  animation-delay: .32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dashboard-chat-typing-dots] > i {
+    animation: none;
+  }
+}

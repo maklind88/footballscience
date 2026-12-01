@@ -104,6 +104,8 @@ function createApiRequestContext(req, options = {}) {
     userAgent: normalizeText(getHeader(req, "user-agent"), 180),
     actorId: normalizeText(actor?.id || "", 120),
     actorRole: normalizeText(actor?.role || "", 40),
+    logLifecycle: options.logLifecycle !== false,
+    rateLimitBucket: options.rateLimitBucket || "",
     startedAt: Date.now(),
     loggedStart: false,
     done: false,
@@ -127,7 +129,9 @@ function attachApiRequestContext(req, res, options = {}) {
   const context = res.__platformSecurityContext;
   if (!context.loggedStart) {
     context.loggedStart = true;
-    logSecurityEvent(context, { eventType: "api.request.start" });
+    if (context.logLifecycle !== false) {
+      logSecurityEvent(context, { eventType: "api.request.start" });
+    }
   }
   return context;
 }
@@ -154,7 +158,7 @@ function getRouteRateLimit(routeConfig = {}, action) {
 
 function checkApiRateLimit(context, routeConfig = {}, nowMs = Date.now()) {
   const max = getRouteRateLimit(routeConfig, context.action);
-  const key = `${context.route}:${context.method}:${context.action}:${rateLimitIdentity(context)}`;
+  const key = [context.route, context.method, context.action, context.rateLimitBucket, rateLimitIdentity(context)].filter(Boolean).join(":");
   const bucket = rateLimitBuckets.get(key);
   if (!bucket || nowMs - bucket.startedAt >= RATE_LIMIT_WINDOW_MS) {
     rateLimitBuckets.set(key, { startedAt: nowMs, count: 1 });
@@ -330,6 +334,9 @@ function finishApiRequest(res, status, payload = {}) {
     return;
   }
   context.done = true;
+  if (context.logLifecycle === false) {
+    return;
+  }
   const responseStatus = Number(status || res.statusCode || 0);
   logSecurityEvent(context, {
     eventType: responseStatus >= 400 ? "api.request.failed" : "api.request.done",

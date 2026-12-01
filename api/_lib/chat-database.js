@@ -7,6 +7,7 @@ const {
 } = require("./supabase-admin.js");
 const { notifyChatMessageCreated } = require("./chat-push-notifications.js");
 const { validateChatGroupAvatarImage } = require("./chat-group-avatar.js");
+const { broadcastChatTyping } = require("./chat-typing.js");
 
 const CHAT_DATABASE_MODE_VALUES = new Set(["database", "db", "postgres", "supabase"]);
 const CHAT_LEGACY_MODE_VALUES = new Set(["legacy", "storage", "app-state", "appstate", "local", "off", "false", "0"]);
@@ -14,6 +15,7 @@ const CHAT_ACTIVE_READ_HEADER = "x-footballscience-chat-active";
 const CHAT_READ_RETRY_AFTER_SECONDS = 300;
 const STAFF_ROLES = new Set(["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"]);
 const MANAGER_ROLES = new Set(["admin", "club-admin", "team-admin", "coach"]);
+const MEDICAL_THREAD_ROLES = new Set(["admin", "club-admin", "team-admin", "coach", "medical", "performance"]);
 const ADMIN_ROLES = new Set(["admin"]);
 const MAX_MESSAGE_LENGTH = 1600;
 const MAX_TEXT_LENGTH = 240;
@@ -59,6 +61,7 @@ const RATE_LIMITS = {
   addReaction: 80,
   removeReaction: 80,
   markThreadRead: 120,
+  setTyping: 45,
   setThreadSettings: 30,
   setThreadUserState: 30,
   leaveThread: 10,
@@ -1553,7 +1556,7 @@ async function ensureThreadAccess(actor, thread, options = {}) {
   }
 
   if (["team", "medical", "matchday", "training", "announcement"].includes(type) && membership) {
-    if (type === "medical" && !["admin", "club-admin", "team-admin", "coach", "medical", "performance"].includes(String(membership.role || "").toLowerCase())) {
+    if (type === "medical" && !MEDICAL_THREAD_ROLES.has(actorRole(membership))) {
       return { ok: false, status: 403, reason: "Medical chat access required." };
     }
     const isGroupOwner = normalizeParticipantRole(actorParticipant?.participant_role) === "owner";
@@ -4105,12 +4108,51 @@ async function uploadAttachmentObject(actor, body, file) {
   };
 }
 
-async function handleDatabasePost(req, res, actor) {
-  const multipart = String(req.headers?.["content-type"] || req.headers?.["Content-Type"] || "").toLowerCase().includes("multipart/form-data")
-    ? await parseMultipartRequest(req)
-    : null;
-  const body = multipart?.fields || await parseJsonBody(req);
+async function setTyping(actor, body) {
+  if (!isUuid(actor.id) || actor.playerOnly || (actor.status && actor.status !== "active")) {
+    return { ok: false, status: 403, reason: "Typing requires an active staff account." };
+  }
+  const { threadId, active, sessionId } = body;
+  if (typeof threadId !== "string" || !isUuid(threadId)
+    || typeof sessionId !== "string" || !isUuid(sessionId) || typeof active !== "boolean") {
+    return { ok: false, status: 400, reason: "Typing requires a valid threadId, sessionId and active state." };
+  }
+
+  const thread = await readThread(threadId.trim().toLowerCase());
+  if (!thread || thread.archived_at) {
+    return { ok: false, status: 404, reason: "Thread not found." };
+  }
+  const access = await ensureThreadAccess(actor, thread, { strict: true });
+  if (!access.ok) {
+    return access;
+  }
+  if ((thread.visibility === "private" && !access.participant)
+    || (thread.visibility === "medical" && !MEDICAL_THREAD_ROLES.has(actorRole(access.membership || {})))) {
+    return { ok: false, status: 403, reason: "You do not have access to this chat thread." };
+  }
+
+  const published = await broadcastChatTyping({
+    threadId: thread.id,
+    userId: actor.id,
+    active,
+    sessionId: sessionId.trim().toLowerCase(),
+  });
+  return published
+    ? { ok: true, action: "setTyping" }
+    : { ok: false, status: 503, reason: "Typing status is temporarily unavailable." };
+}
+
+async function handleDatabasePost(req, res, actor, { typingOnly = false } = {}) {
+  const isMultipart = String(readHeaderValue(req, "content-type")).toLowerCase().includes("multipart/form-data");
+  if (typingOnly && isMultipart) {
+    return sendJson(res, 415, { ok: false, reason: "Typing updates require JSON." });
+  }
+  const multipart = isMultipart ? await parseMultipartRequest(req) : null;
+  const body = multipart?.fields || await parseJsonBody(req, typingOnly ? { maxBytes: 2048 } : undefined);
   const action = normalizeString(body?.action, 48);
+  if (typingOnly && action !== "setTyping") {
+    return sendJson(res, 400, { ok: false, reason: "Unsupported typing action." });
+  }
   const rateLimit = checkRateLimit(actor, action);
   if (!rateLimit.ok) {
     return sendJson(res, rateLimit.status || 429, rateLimit);
@@ -4141,6 +4183,8 @@ async function handleDatabasePost(req, res, actor) {
     result = await setReaction(actor, body, false);
   } else if (action === "markThreadRead") {
     result = await markThreadRead(actor, body);
+  } else if (action === "setTyping") {
+    result = await setTyping(actor, body);
   } else if (action === "setThreadSettings") {
     result = await setThreadSettings(actor, body);
   } else if (action === "setThreadUserState") {
@@ -4168,7 +4212,7 @@ async function handleDatabasePost(req, res, actor) {
   });
 }
 
-async function handleDatabaseChatRequest(req, res, actor) {
+async function handleDatabaseChatRequest(req, res, actor, options) {
   if (!canUseChat(actor)) {
     return sendJson(res, 403, { ok: false, reason: "Chat access requires a staff role." });
   }
@@ -4185,7 +4229,7 @@ async function handleDatabaseChatRequest(req, res, actor) {
   }
 
   if (req.method === "POST") {
-    return handleDatabasePost(req, res, actor);
+    return handleDatabasePost(req, res, actor, options);
   }
 
   return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

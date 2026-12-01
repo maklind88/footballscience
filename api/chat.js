@@ -1762,16 +1762,24 @@ module.exports = async (req, res) => {
     return sendJson(res, 403, { ok: false, reason: "Chat access requires a staff role." });
   }
 
+  const typingOnly = req.method === "POST"
+    && new URL(req.url || "/", "http://localhost").searchParams.get("intent") === "typing";
   const security = guardApiRequest(req, res, {
     route: "/api/chat",
     moduleId: "chat",
     actor,
+    ...(typingOnly && { logLifecycle: false, rateLimitBucket: "typing" }),
   });
   if (!security.ok) {
     return;
   }
 
-  if (req.method === "GET" && !isDatabaseChatEnabled()) {
+  const databaseMode = isDatabaseChatEnabled();
+  if (typingOnly && !databaseMode) {
+    return sendJson(res, 400, { ok: false, reason: "Typing indicators are unavailable." });
+  }
+
+  if (req.method === "GET" && !databaseMode) {
     if (!hasActiveChatReadIntent(req)) {
       return sendChatReadPaused(res);
     }
@@ -1781,9 +1789,9 @@ module.exports = async (req, res) => {
     }
   }
 
-  if (isDatabaseChatEnabled()) {
+  if (databaseMode) {
     try {
-      return await handleDatabaseChatRequest(req, res, actor);
+      return await handleDatabaseChatRequest(req, res, actor, { typingOnly });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") {
         return sendJson(res, 413, { ok: false, reason: error.message || "Request body is too large." });

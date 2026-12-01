@@ -399,7 +399,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     getAttachmentPreviewTarget = () => ({ key: "", url: "" }),
     renderReplyReference = () => "",
     renderPinnedMessages = () => "",
-    renderTypingIndicator = () => "",
     getPinnedMessagesForThread = () => [],
     getMessageById = (messageId, messages = []) => messages.find((message) => message.id === messageId) || null,
     canDeleteMessage = () => false,
@@ -1769,9 +1768,14 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 ? renderMessagesWithDateSeparators(conversationMessages, users, currentUser, { searchQuery: normalizedMessageSearch, activeSearchMatchId, firstUnreadMessageId: visibleFirstUnreadMessageId })
                 : renderConversationEmptyState(activeThread, activeThreadLabel, Boolean(normalizedMessageSearch))}
           </div>
-          ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}
           ${attachmentDraftMarkup}
+          ${isOpen ? `
+            <div class="dashboard-chat-typing" data-dashboard-chat-typing role="status">
+              <div data-dashboard-chat-typing-dots aria-hidden="true" hidden><i></i><i></i><i></i></div>
+              <small data-dashboard-chat-typing-text></small>
+            </div>
+          ` : ""}
           <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentDraft?.status === "uploaded" ? " data-dashboard-chat-attachment-ready" : ""}>
             <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
               <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">

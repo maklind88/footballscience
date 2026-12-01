@@ -1,5 +1,6 @@
 @import url("./src/modules/chat/chat-desktop.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-composer.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-typing.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-voice-recorder.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-inbox.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-overlays.css") layer(chat-desktop);

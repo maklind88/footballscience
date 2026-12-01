@@ -302,7 +302,7 @@ export function createDashboardChatComposerRuntime({
   }
 
   async function createDashboardCustomGroupThreadFromForm(form) {
-    if (!form || form.dataset.busy === "true") {
+    if (!form || form.dataset.busy === "true" || form.dataset.photoPreparing === "true") {
       return null;
     }
 
@@ -349,6 +349,7 @@ export function createDashboardChatComposerRuntime({
     }
 
     const legacyThreadId = createDashboardId("group");
+    const avatarImage = form.querySelector("[data-dashboard-chat-group-photo-preview]")?.getAttribute("src") || "";
     const participantIds = Array.from(new Set([currentUser.id, ...selectedParticipantIds].filter(Boolean)));
     const submitButton = form.querySelector("button[type='submit']");
     form.dataset.busy = "true";
@@ -364,6 +365,7 @@ export function createDashboardChatComposerRuntime({
         type: "group",
         title,
         visibility: "members",
+        ...(avatarImage ? { avatarImage } : {}),
         participantIds,
         participants: [{
           id: currentUser.id,

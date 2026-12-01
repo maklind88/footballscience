@@ -974,10 +974,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     let avatarMarkup;
     if (isTeamConversation(thread)) {
       avatarMarkup = renderThreadAvatarStack(thread, [], teamChatLogoUrl);
-    } else if (thread.participant) {
+    } else if (thread.participant && isDirectConversation(thread)) {
       avatarMarkup = renderPresenceAvatar(thread.participant, "dashboard-chat-thread-avatar");
     } else {
-      const avatarLabel = threadSettings.avatarLabel || threadLabel[0] || "C";
+      const avatarLabel = getThreadAvatarLabel(thread);
       const avatarUrl = threadSettings.avatarUrl || thread.avatarUrl || "";
       avatarMarkup = avatarUrl
         ? `<span class="dashboard-chat-thread-avatar is-team has-photo" aria-hidden="true"><img src="${escapeHtml(avatarUrl)}" alt=""></span>`

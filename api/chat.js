@@ -8,6 +8,7 @@ const {
   sendJson,
 } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
+const { validateChatGroupAvatarImage } = require("./_lib/chat-group-avatar.js");
 const {
   handleDatabaseChatRequest,
   isDatabaseChatEnabled,
@@ -555,7 +556,7 @@ function getMessageById(state, messageId) {
   return state.messages.find((message) => normalizeId(message?.id || message?.messageId, "") === messageId) || null;
 }
 
-function upsertThread(state, actor, body = {}, now = new Date().toISOString()) {
+function upsertThread(state, actor, body = {}, now = new Date().toISOString(), { avatarImage = "" } = {}) {
   const requestedId = normalizeId(body.threadId || body.id, "");
   const threadId = requestedId || randomId("thread");
   const existing = getThreadById(state, threadId);
@@ -593,6 +594,7 @@ function upsertThread(state, actor, body = {}, now = new Date().toISOString()) {
     createdAt: now,
     createdBy: actor.id || actor.email || "",
     updatedAt: now,
+    ...(type === "group" && avatarImage ? { metadata: { avatarImage } } : {}),
   };
 
   state.threads.push(thread);
@@ -617,7 +619,9 @@ function ensureActionAllowed(actor, state, thread) {
 }
 
 function applyCreateThread(state, actor, body, now) {
-  const thread = upsertThread(state, actor, body, now);
+  const avatar = validateChatGroupAvatarImage(body.avatarImage, normalizeThreadType(body.type || body.kind));
+  if (!avatar.ok) return avatar;
+  const thread = upsertThread(state, actor, body, now, { avatarImage: avatar.avatarImage });
   const access = ensureActionAllowed(actor, state, thread);
   if (!access.ok) {
     return access;
@@ -1115,6 +1119,9 @@ function applySetThreadSettings(state, actor, body, now) {
     settingsByUser,
     threadSettingsUpdatedAt: now,
   };
+  if (hasOwn(sharedPatch, "avatarLabel") || hasOwn(sharedPatch, "avatarUrl")) {
+    delete thread.metadata.avatarImage;
+  }
   thread.updatedAt = now;
 
   const auditEntry = addChatAuditEntry(state, actor, "setThreadSettings", "Updated chat thread settings.", {

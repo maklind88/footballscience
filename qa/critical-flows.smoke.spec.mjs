@@ -2156,6 +2156,18 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   const groupTitle = `QA Group ${Date.now()}`;
   const chatActions = [];
   const createdThreads = [];
+  const groupPhoto = {
+    name: "qa-group-photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from([
+      "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAcklEQVR4nK3MyQ2AMAwEwHRBa/RAnymCJ5UQiYgjOLZ3bWneU5ZtTVFSlnrsCVFbEqJriUb3",
+      "EoreCx8NCxn9FyYSFziaLVikLECkL97IXFyRZ7Ej52JE/kWLoGUaoYscEYsQccsY0csniixPFFx6FF+aE3U3s85GRzQjAAAAAElFTkSuQmCC",
+    ].join(""), "base64"),
+  };
+  const expectDecodedPhoto = async (image) => {
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element) => element.complete ? element.naturalWidth : 0)).toBeGreaterThan(0);
+  };
 
   await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
@@ -2200,7 +2212,11 @@ test("Chat group creator creates a focused group from New message", async ({ pag
         joinedAt: new Date().toISOString(),
       })),
       permissions: { canManageParticipants: true },
-      metadata: { legacyThreadId: payload.threadId || "qa-group", avatarLabel: payload.avatarLabel || "" },
+      metadata: {
+        legacyThreadId: payload.threadId || "qa-group",
+        avatarLabel: payload.avatarLabel || "",
+        avatarImage: payload.avatarImage || "",
+      },
     };
     createdThreads.push(thread);
 
@@ -2274,6 +2290,9 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   const groupName = overlay.getByRole("textbox", { name: "Group name" });
   const search = overlay.getByRole("searchbox", { name: "Add people" });
   const searchIcon = overlay.locator(".dashboard-chat-group-search-field .dashboard-chat-search-icon");
+  const photoInput = overlay.locator("[data-dashboard-chat-group-photo-input]");
+  const photoPreview = overlay.locator("[data-dashboard-chat-group-photo-preview]");
+  const removePhoto = overlay.getByRole("button", { name: "Remove group photo", exact: true });
   await expect(search).toHaveAttribute("placeholder", "Search");
   await expect(searchIcon).toBeVisible();
   const searchIconRight = await searchIcon.evaluate((icon) => icon.getBoundingClientRect().right);
@@ -2343,6 +2362,13 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(ceriCheckbox).not.toBeChecked();
   await expect(selectedMembers).not.toContainText("Ceri Bowley");
   await expect(search).toBeFocused();
+  await expect(photoPreview).toBeHidden();
+  await photoInput.setInputFiles(groupPhoto);
+  await expectDecodedPhoto(photoPreview);
+  await removePhoto.click();
+  await expect(photoPreview).toBeHidden();
+  await photoInput.setInputFiles(groupPhoto);
+  await expectDecodedPhoto(photoPreview);
   await cancel.click();
   await expect(overlay).toHaveCount(0);
   await expect(newMessage).toBeFocused();
@@ -2351,9 +2377,12 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await newMessage.click();
   await newGroup.click();
   await expect(groupName).toHaveValue("");
+  await expect(photoPreview).toBeHidden();
   await groupName.fill(groupTitle);
   await expect(createGroup).toBeDisabled();
   await ceri.click();
+  await photoInput.setInputFiles(groupPhoto);
+  await expectDecodedPhoto(photoPreview);
   await search.fill("zimmer");
   await zoe.click();
   await createGroup.click();
@@ -2362,7 +2391,18 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("placeholder", "Message");
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", `Message ${groupTitle}`);
   const inbox = page.locator("[data-dashboard-chat-thread-list]");
-  await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toHaveCount(0);
+  const groupRow = inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle });
+  const headerPhoto = page.locator(".dashboard-chat-widget-title .dashboard-chat-stack-avatar > img");
+  const creations = chatActions.filter((payload) => payload.action === "createThread");
+  expect(creations).toHaveLength(1);
+  expect(creations[0]).toMatchObject({ type: "group", title: groupTitle, visibility: "members" });
+  expect([...creations[0].participantIds].sort()).toEqual([qaChatCurrentUserId, "qa-chat-ceri", "qa-chat-zoe"].sort());
+  const { avatarImage } = creations[0];
+  expect(avatarImage).toMatch(/^data:image\/(?:png|jpeg|webp);base64,/);
+  expect(avatarImage.length).toBeLessThanOrEqual(8192);
+  await expect(headerPhoto).toHaveAttribute("src", avatarImage);
+  await expectDecodedPhoto(headerPhoto);
+  await expect(groupRow).toHaveCount(0);
   await expect(inbox.locator('[data-dashboard-chat-thread="matchday"]')).toHaveCount(0);
 
   await newMessage.click();
@@ -2373,13 +2413,16 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(picker).toHaveCount(0);
   await page.locator('.dashboard-chat-thread-filter-more > summary').click();
   await page.locator('[data-dashboard-chat-thread-filter="rooms"]').click();
-  await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: groupTitle })).toBeVisible();
+  await expect(groupRow).toBeVisible();
+  const inboxPhoto = groupRow.locator(".dashboard-chat-thread-avatar > img");
+  await expect(inboxPhoto).toHaveAttribute("src", avatarImage);
+  await expectDecodedPhoto(inboxPhoto);
   await inbox.locator('[data-dashboard-chat-thread="matchday"]').click();
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", /Message .*Matchday/i);
-  const creations = chatActions.filter((payload) => payload.action === "createThread");
-  expect(creations).toHaveLength(1);
-  expect(creations[0]).toMatchObject({ type: "group", title: groupTitle, visibility: "members" });
-  expect([...creations[0].participantIds].sort()).toEqual([qaChatCurrentUserId, "qa-chat-ceri", "qa-chat-zoe"].sort());
+  await groupRow.click();
+  await expect(page.locator("[data-dashboard-chat-input]")).toHaveAttribute("aria-label", `Message ${groupTitle}`);
+  await expect(headerPhoto).toHaveAttribute("src", avatarImage);
+  await expectDecodedPhoto(headerPhoto);
 });
 
 test("Chat direct creator finds and opens a private chat by clicking a teammate", async ({ page }) => {

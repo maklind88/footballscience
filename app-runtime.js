@@ -15,7 +15,7 @@ import { createDashboardChatMessageRuntime } from "./src/modules/chat/dashboard-
 import { createDashboardChatMessageActionsRuntime } from "./src/modules/chat/dashboard-chat-message-actions-runtime.mjs";
 import { createDashboardChatMessageRenderRuntime } from "./src/modules/chat/dashboard-chat-message-render-runtime.mjs";
 import { filterDashboardChatDirectCreateUsers } from "./src/modules/chat/chat-direct-create.mjs";
-import { handleDashboardChatPickerKey, normalizeDashboardChatGroupNameInput, syncDashboardChatGroupCreateForm } from "./src/modules/chat/chat-group-create.mjs";
+import { clearDashboardChatGroupPhoto, handleDashboardChatPickerKey, normalizeDashboardChatGroupNameInput, prepareDashboardChatGroupPhoto, syncDashboardChatGroupCreateForm } from "./src/modules/chat/chat-group-create.mjs";
 import { handleDashboardChatMessageMenuKey, positionDashboardChatMessageMenu } from "./src/modules/chat/chat-message-menu.mjs";
 import { createDashboardChatWidgetRuntime, filterDashboardChatInbox } from "./src/modules/chat/dashboard-chat-widget-runtime.mjs?v=chat-desktop-20261130";
 import { createDashboardChatLauncherRuntime } from "./src/modules/chat/dashboard-chat-launcher-runtime.mjs";
@@ -4457,6 +4457,16 @@ form.querySelector("[data-dashboard-chat-group-user-filter]")?.focus({ preventSc
 }
 return;
 }
+const chooseGroupPhoto = event.target.closest("[data-dashboard-chat-group-photo-choose]");
+if (chooseGroupPhoto) {
+chooseGroupPhoto.form?.querySelector("[data-dashboard-chat-group-photo-input]")?.click();
+return;
+}
+const removeGroupPhoto = event.target.closest("[data-dashboard-chat-group-photo-remove]");
+if (removeGroupPhoto?.form) {
+clearDashboardChatGroupPhoto(removeGroupPhoto.form);
+return;
+}
 const createThreadButton = event.target.closest("[data-dashboard-chat-create-thread]");
 if (createThreadButton) {
 await createDashboardAdvancedChatThread(createThreadButton.dataset.dashboardChatCreateThread);
@@ -5092,6 +5102,11 @@ updatePlatformUserFromPayload, uploadPlayerProfilePhoto, uploadSquadTeamLogo, up
 },
 });
 ui.dashboardChatWidgetRoot?.addEventListener("change", (event) => {
+const groupPhoto = event.target.closest("[data-dashboard-chat-group-photo-input]");
+if (groupPhoto) {
+void prepareDashboardChatGroupPhoto(groupPhoto);
+return;
+}
 const groupParticipantInput = event.target.closest("[data-dashboard-chat-group-create-form] input[name='participantIds']");
 if (groupParticipantInput) {
 syncDashboardChatGroupCreateForm(groupParticipantInput.closest("[data-dashboard-chat-group-create-form]"));

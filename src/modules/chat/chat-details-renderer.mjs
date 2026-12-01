@@ -94,7 +94,7 @@ export function createDashboardChatDetailsRenderer(dependencies = {}) {
               </button>
               <button type="button" data-dashboard-chat-thread-setting="avatar" data-dashboard-chat-thread-setting-thread="${escapeHtml(activeThreadId)}">
                 <span>Group image</span>
-                <small>${escapeHtml(threadSettings.avatarUrl ? "Photo set" : threadSettings.avatarLabel || "Photo or initials")}</small>
+                <small>${escapeHtml(activeThread.avatarUrl || threadSettings.avatarUrl ? "Photo set" : threadSettings.avatarLabel || "Photo or initials")}</small>
               </button>
             ` : ""}
           </div>

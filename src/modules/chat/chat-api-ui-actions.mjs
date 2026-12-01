@@ -57,7 +57,7 @@ export function createDashboardChatApiUiActions(dependencies = {}) {
       action: "setThreadSettings",
       threadId: normalizedThreadId,
       threadType: getThreadType(normalizedThreadId),
-      settings: nextSettings,
+      settings: patch,
     });
     if (result?.ok) {
       applyApiPayload(result.result || {}, { threadId: normalizedThreadId });

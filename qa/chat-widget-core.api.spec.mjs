@@ -1680,7 +1680,8 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   expect(result.html).toContain('aria-label="Close new group dialog"');
   expect(result.html).not.toContain("dashboard-chat-group-create-flow");
   expect(result.html).not.toContain("data-dashboard-chat-group-title-preset");
-  expect(result.html).not.toContain("data-dashboard-chat-group-avatar-input");
+  expect(result.html).toMatch(/type="file" accept="image\/jpeg,image\/png,image\/webp" data-dashboard-chat-group-photo-input hidden/);
+  expect(result.html).toContain("data-dashboard-chat-group-photo-preview hidden");
 });
 
 test("chat creator opens existing DMs and includes recipients beyond the first 18", () => {

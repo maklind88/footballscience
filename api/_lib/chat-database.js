@@ -6,6 +6,7 @@ const {
   buildSupabaseKeyHeaders,
 } = require("./supabase-admin.js");
 const { notifyChatMessageCreated } = require("./chat-push-notifications.js");
+const { validateChatGroupAvatarImage } = require("./chat-group-avatar.js");
 
 const CHAT_DATABASE_MODE_VALUES = new Set(["database", "db", "postgres", "supabase"]);
 const CHAT_LEGACY_MODE_VALUES = new Set(["legacy", "storage", "app-state", "appstate", "local", "off", "false", "0"]);
@@ -1429,6 +1430,7 @@ async function ensureScopedThread(actor, body = {}, scope, options = {}) {
       source: "api.chat.database",
       legacyThreadId: legacyKey,
       announcementOnly: type === "announcement" || body.announcementOnly === true,
+      ...(type === "group" && options.avatarImage ? { avatarImage: options.avatarImage } : {}),
     },
   });
   const thread = threadRows[0] || null;
@@ -2690,6 +2692,8 @@ async function handleDatabaseGet(req, res, actor) {
 
 async function createThread(actor, body) {
   const type = normalizeThreadType(body.type || body.threadType);
+  const avatar = validateChatGroupAvatarImage(body.avatarImage, type);
+  if (!avatar.ok) return avatar;
   const scope = await resolveChatScope(actor, body);
   if (!scope) {
     return { ok: false, status: 403, reason: "You do not have access to this chat organization or team." };
@@ -2701,7 +2705,7 @@ async function createThread(actor, body) {
     return { ok: false, status: 400, reason: "A private or group chat needs at least two valid participants." };
   }
 
-  const thread = await ensureScopedThread(actor, { ...body, type, participantIds }, scope);
+  const thread = await ensureScopedThread(actor, { ...body, type, participantIds }, scope, { avatarImage: avatar.avatarImage });
   if (!thread?.id) {
     return { ok: false, status: 500, reason: "Chat thread could not be created." };
   }
@@ -3422,6 +3426,9 @@ async function setThreadSettings(actor, body) {
   }
   if (hasOwn(requestedPatch, "avatarUrl")) {
     metadata.avatarUrl = requestedPatch.avatarUrl;
+  }
+  if (hasOwn(requestedPatch, "avatarLabel") || hasOwn(requestedPatch, "avatarUrl")) {
+    delete metadata.avatarImage;
   }
 
   const [updatedThread] = await patchRows("chat_threads", `id=eq.${filterValue(thread.id)}`, update);

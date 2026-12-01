@@ -1,5 +1,8 @@
+import { createProfileImageDataUrl } from "../profile/profile-image-helpers.mjs";
+
 // The chat API accepts 80 participants, including the person creating the group.
 export const maxChatGroupInvitees = 79;
+const groupPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export function normalizeDashboardChatGroupNameInput(value = "") {
   return String(value ?? "").trim().replace(/\s+/g, " ");
@@ -14,11 +17,25 @@ export function renderDashboardChatGroupCreateForm({ users, groupNameMinLength, 
   return `
     <form class="dashboard-chat-group-create-form" data-dashboard-chat-group-create-form>
       <div class="dashboard-chat-group-create-fields">
-        <label class="dashboard-chat-group-name">
-          <span>Group name</span>
-          <input name="title" type="text" minlength="${escapeHtml(groupNameMinLength)}" maxlength="80" required autocomplete="off" autocapitalize="words" enterkeyhint="next" data-dashboard-chat-group-name-input>
-          <small id="dashboardChatGroupNameHint" data-dashboard-chat-group-name-hint hidden>Use at least ${escapeHtml(groupNameMinLength)} characters.</small>
-        </label>
+        <div class="dashboard-chat-group-identity">
+          <label class="dashboard-chat-group-name">
+            <span>Group name</span>
+            <input name="title" type="text" minlength="${escapeHtml(groupNameMinLength)}" maxlength="80" required autocomplete="off" autocapitalize="words" enterkeyhint="next" data-dashboard-chat-group-name-input>
+            <small id="dashboardChatGroupNameHint" data-dashboard-chat-group-name-hint hidden>Use at least ${escapeHtml(groupNameMinLength)} characters.</small>
+          </label>
+          <div class="dashboard-chat-group-photo">
+            <span>Group photo</span>
+            <div class="dashboard-chat-group-photo-controls">
+              <button type="button" data-dashboard-chat-group-photo-choose aria-label="Choose group photo" title="Choose group photo">
+                <img alt="Group photo preview" data-dashboard-chat-group-photo-preview hidden>
+                <span aria-hidden="true" data-dashboard-chat-group-photo-placeholder>+</span>
+              </button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" data-dashboard-chat-group-photo-input hidden>
+              <button type="button" data-dashboard-chat-group-photo-remove aria-label="Remove group photo" title="Remove group photo" hidden>&times;</button>
+            </div>
+          </div>
+        </div>
+        <p class="dashboard-chat-group-photo-status" role="status" data-dashboard-chat-group-photo-status hidden></p>
         <label class="dashboard-chat-group-search">
           <span>Add people</span>
           <span class="dashboard-chat-group-search-field">
@@ -53,6 +70,53 @@ export function renderDashboardChatGroupCreateForm({ users, groupNameMinLength, 
     </form>`;
 }
 
+function showGroupPhoto(form, imageUrl) {
+  const preview = form.querySelector("[data-dashboard-chat-group-photo-preview]");
+  if (imageUrl) preview.src = imageUrl;
+  else preview.removeAttribute("src");
+  preview.hidden = !imageUrl;
+  form.querySelector("[data-dashboard-chat-group-photo-placeholder]").hidden = Boolean(imageUrl);
+  form.querySelector("[data-dashboard-chat-group-photo-remove]").hidden = !imageUrl;
+}
+
+function setGroupPhotoStatus(form, message) {
+  const status = form.querySelector("[data-dashboard-chat-group-photo-status]");
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+export function clearDashboardChatGroupPhoto(form) {
+  showGroupPhoto(form, "");
+  setGroupPhotoStatus(form, "");
+  form.querySelector("[data-dashboard-chat-group-photo-choose]").focus();
+}
+
+export async function prepareDashboardChatGroupPhoto(input) {
+  const form = input.form;
+  const file = input.files?.[0];
+  if (!form || !file || form.dataset.busy === "true" || form.dataset.photoPreparing === "true") return;
+  input.value = "";
+  if (!groupPhotoTypes.has(file.type)) {
+    setGroupPhotoStatus(form, "Choose a JPEG, PNG or WebP image.");
+    return;
+  }
+  form.dataset.photoPreparing = "true";
+  setGroupPhotoStatus(form, "Preparing photo…");
+  syncDashboardChatGroupCreateForm(form);
+  try {
+    const photo = await createProfileImageDataUrl(file, { maxUploadDataUrlLength: 8192 });
+    if (form.isConnected) {
+      showGroupPhoto(form, photo);
+      setGroupPhotoStatus(form, "");
+    }
+  } catch {
+    if (form.isConnected) setGroupPhotoStatus(form, "Could not prepare this photo. Choose another image.");
+  } finally {
+    delete form.dataset.photoPreparing;
+    if (form.isConnected) syncDashboardChatGroupCreateForm(form);
+  }
+}
+
 function renderSelectedPeople(container, inputs, busy) {
   const key = JSON.stringify([busy, ...inputs.map((input) => input.value)]);
   if (container.dataset.selectionKey === key) return;
@@ -78,6 +142,7 @@ export function syncDashboardChatGroupCreateForm(form) {
   const inputs = Array.from(form.querySelectorAll("input[name='participantIds']"));
   const selected = inputs.filter((input) => input.checked);
   const busy = form.dataset.busy === "true";
+  const photoPreparing = form.dataset.photoPreparing === "true";
   const full = selected.length >= maxChatGroupInvitees;
   const titleLength = normalizeDashboardChatGroupNameInput(title.value).length;
   const hasTitle = titleLength >= title.minLength;
@@ -89,9 +154,12 @@ export function syncDashboardChatGroupCreateForm(form) {
   const nameHint = form.querySelector("[data-dashboard-chat-group-name-hint]");
 
   for (const input of inputs) input.disabled = busy || (full && !input.checked);
+  for (const control of form.querySelectorAll("[data-dashboard-chat-group-photo-choose], [data-dashboard-chat-group-photo-remove], [data-dashboard-chat-group-photo-input]")) {
+    control.disabled = busy || photoPreparing;
+  }
   title.disabled = search.disabled = cancel.disabled = busy;
   if (close) close.disabled = busy;
-  submit.disabled = busy || !hasTitle || !selected.length || selected.length > maxChatGroupInvitees;
+  submit.disabled = busy || photoPreparing || !hasTitle || !selected.length || selected.length > maxChatGroupInvitees;
   submit.setAttribute("aria-disabled", String(submit.disabled));
   if (!busy) submit.textContent = "Create group";
   nameHint.hidden = !titleLength || hasTitle;

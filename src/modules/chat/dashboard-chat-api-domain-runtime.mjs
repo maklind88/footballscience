@@ -628,7 +628,7 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
       visibility: String(thread.visibility || "members").trim(),
       createdAt: String(thread.created_at || thread.createdAt || "").trim(),
       archivedAt: String(thread.archived_at || thread.archivedAt || "").trim(),
-      avatarUrl: String(thread.avatarUrl || thread.avatar_url || thread.metadata?.avatarUrl || thread.metadata?.imageUrl || "").trim(),
+      avatarUrl: String(thread.avatarUrl || thread.avatar_url || thread.metadata?.avatarUrl || thread.metadata?.imageUrl || thread.metadata?.avatarImage || "").trim(),
       lastMessageAt: String(messageCount || lastMessage ? thread.last_message_at || thread.lastMessageAt || "" : "").trim(),
       messageCount,
       unreadCount: Number(thread.unreadCount || thread.unread_count || 0) || 0,

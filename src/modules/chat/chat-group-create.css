@@ -27,6 +27,72 @@
   padding: .9rem 1rem .6rem;
 }
 
+.dashboard-chat-group-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .85rem;
+}
+
+.dashboard-chat-group-photo {
+  display: grid;
+  gap: .28rem;
+  color: var(--desktop-chat-ink, #18242a);
+  font-size: .81rem;
+  font-weight: 620;
+}
+
+.dashboard-chat-group-photo-controls {
+  display: grid;
+  grid-template-columns: 2.28rem 1.55rem;
+  align-items: center;
+  gap: .25rem;
+  min-height: 2.28rem;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-group-photo-controls button {
+  display: grid !important;
+  place-items: center;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--desktop-chat-line, #e2e8ec) !important;
+  border-radius: 50% !important;
+  background: var(--desktop-chat-control, #edf0f1) !important;
+  color: var(--desktop-chat-muted, #53636b) !important;
+  box-shadow: none !important;
+  font-size: 1.1rem !important;
+  line-height: 1 !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-group-photo-controls button[hidden],
+.dashboard-chat-group-photo-controls [hidden] {
+  display: none !important;
+}
+
+.dashboard-chat-group-photo-controls [data-dashboard-chat-group-photo-choose] {
+  width: 2.28rem;
+  height: 2.28rem;
+  overflow: hidden;
+}
+
+.dashboard-chat-group-photo-controls [data-dashboard-chat-group-photo-remove] {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.dashboard-chat-group-photo-controls img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dashboard-chat-group-photo-status {
+  margin: 0;
+  color: var(--desktop-chat-muted, #53636b);
+  font-size: .75rem;
+}
+
 .dashboard-chat-widget.is-open .is-group-creation :is(.dashboard-chat-group-name, .dashboard-chat-group-search) {
   gap: .28rem !important;
 }

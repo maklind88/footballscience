@@ -14,6 +14,10 @@ const chatApiUiActionsSource = readFileSync(path.join(__dirname, "../src/modules
 const chatApiClientSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-client.mjs"), "utf8");
 const chatApi = require("../api/chat.js");
 const chatDatabase = require("../api/_lib/chat-database.js");
+const { validateChatGroupAvatarImage } = require("../api/_lib/chat-group-avatar.js");
+const groupAvatarPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFUlEQVR4nGNgYPhLIhrVMKph2GoAAISu/QH+5zsIAAAAAElFTkSuQmCC";
+const groupAvatarJpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYwLjMuMTAwAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAcHBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEwAAQEAAAAAAAAAAAAAAAAAAAAHAQEBAAAAAAAAAAAAAAAAAAAFBxABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIABAAEAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AI4Av4t//9k=";
+const groupAvatarWebp = "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoQABAAAgA0JaACdLoAA5gA/vmTb/+QH/+QH/+QH/8gP+IXeyAwAA==";
 const {
   applyChatActionToState,
   applyRetentionPolicy,
@@ -664,4 +668,55 @@ test("legacy custom groups support avatarUrl branding and archiveThread", () => 
     adminAction: true,
     destructive: true,
   });
+});
+
+test("group avatar accepts only bounded and correctly typed raster images", () => {
+  for (const avatarImage of [groupAvatarPng, groupAvatarJpeg, groupAvatarWebp]) {
+    expect(validateChatGroupAvatarImage(avatarImage, "group")).toEqual({ ok: true, avatarImage });
+  }
+
+  const pngBytes = Buffer.from(groupAvatarPng.split(",")[1], "base64");
+  pngBytes.writeUInt32BE(513, 16);
+  for (const avatarImage of [
+    null,
+    "",
+    "https://example.test/group.png",
+    "data:image/svg+xml;base64,PHN2Zy8+",
+    "data:image/png;base64,SGVsbG8=",
+    groupAvatarPng.replace("image/png", "image/jpeg"),
+    groupAvatarWebp.slice(0, -4),
+    `data:image/png;base64,${pngBytes.toString("base64")}`,
+    `data:image/png;base64,${"a".repeat(8192)}`,
+  ]) {
+    expect(validateChatGroupAvatarImage(avatarImage, "group")).toMatchObject({ ok: false, status: 400 });
+  }
+  expect(validateChatGroupAvatarImage(groupAvatarPng, "dm")).toMatchObject({ ok: false, status: 400 });
+});
+
+test("legacy group creation stores a photo and avatar edits replace it without affecting other settings", () => {
+  const threadId = "group:staff-photo";
+  const create = {
+    action: "createThread",
+    threadId,
+    type: "group",
+    title: "Staff room",
+    participantIds: ["analyst-1"],
+  };
+  const rejected = applyChatActionToState({}, staffActor, { ...create, avatarImage: "data:image/png;base64,SGVsbG8=" });
+  expect(rejected).toMatchObject({ ok: false, status: 400 });
+
+  const result = applyChatActionToState({}, staffActor, { ...create, avatarImage: groupAvatarPng });
+  expect(result.thread.metadata.avatarImage).toBe(groupAvatarPng);
+  const repeated = applyChatActionToState(result.state, staffActor, { ...create, avatarImage: groupAvatarJpeg });
+  expect(repeated.thread.metadata.avatarImage).toBe(groupAvatarPng);
+
+  const setThreadSettings = (state, settings, actor = staffActor) =>
+    applyChatActionToState(state, actor, { action: "setThreadSettings", threadId, settings });
+  const renamed = setThreadSettings(repeated.state, { customTitle: "New name", muted: true, pinned: true });
+  expect(renamed.thread.metadata.avatarImage).toBe(groupAvatarPng);
+  const denied = setThreadSettings(renamed.state, { avatarLabel: "NC" }, { id: "analyst-1", role: "analyst" });
+  expect(denied).toMatchObject({ ok: false, status: 403 });
+  const changed = setThreadSettings(renamed.state, { avatarLabel: "NC" });
+  expect(changed.thread.metadata.avatarImage).toBeUndefined();
+  expect(changed.thread.settings).toMatchObject({ customTitle: "New name", muted: true, pinned: true, avatarLabel: "NC" });
 });

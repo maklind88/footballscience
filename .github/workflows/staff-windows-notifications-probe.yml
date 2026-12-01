@@ -16,14 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 8
           persist-credentials: false
       - name: Verify the test uses the deployed production source
         shell: pwsh
         run: |
           $expected = '5f7bb6940cb2f178ea2fba2c5be14d448f36d58c'
-          if ((git rev-parse 'HEAD^') -ne $expected) { throw 'Unexpected QA base' }
+          git merge-base --is-ancestor $expected HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected QA base' }
           $allowed = @('.github/workflows/staff-windows-notifications-probe.yml', 'qa/manual/windows-staff-notification-probe.mjs', 'qa/manual/windows-staff-notification-evidence.py', 'vercel.json')
-          foreach ($file in (git diff --name-only $expected HEAD)) {
+          $files = git diff --name-only $expected HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect QA branch scope' }
+          foreach ($file in $files) {
             if ($file -notin $allowed) { throw "Unexpected test change: $file" }
           }
           git show -s --format='Testing deployed source %h' $expected
@@ -33,7 +37,9 @@ jobs:
           $os = Get-CimInstance Win32_OperatingSystem
           $chrome = Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe'
           $explorer = Get-Process explorer -ErrorAction SilentlyContinue
-          Write-Output "$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE; Chrome $($chrome.VersionInfo.ProductVersion); desktop session $($explorer.SessionId)"
+          $session = (Get-Process -Id $PID).SessionId
+          Write-Output "$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE; Chrome $($chrome.VersionInfo.ProductVersion); runner session $session; desktop session $($explorer.SessionId)"
+          Get-Service 'Wpn*' | Select-Object Name, Status | Format-Table
           node --version
           python --version
       - name: Install locked dependencies

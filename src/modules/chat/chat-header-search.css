@@ -8,7 +8,7 @@
   color: var(--desktop-chat-ink, #18242a) !important;
 }
 
-.dashboard-chat-search-toggle > svg {
+.dashboard-chat-search-icon {
   width: 1.08rem;
   height: 1.08rem;
   fill: none;

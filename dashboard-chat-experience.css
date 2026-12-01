@@ -135,8 +135,7 @@
   align-self: center !important;
 }
 
-.dashboard-chat-inbox-head > input {
-  grid-column: 1 / -1 !important;
+.dashboard-chat-inbox-search > input {
   min-height: 2.35rem !important;
 }
 

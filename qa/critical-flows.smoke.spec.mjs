@@ -1076,6 +1076,12 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(directThread).toBeVisible();
 
   const inboxSearch = panel.locator("[data-dashboard-chat-filter]");
+  const inboxSearchIcon = panel.locator(".dashboard-chat-inbox-search > svg.dashboard-chat-search-icon[aria-hidden='true']");
+  await expect(inboxSearch).toHaveAttribute("placeholder", "Search");
+  await expect(inboxSearchIcon).toBeVisible();
+  const iconRight = await inboxSearchIcon.evaluate((icon) => icon.getBoundingClientRect().right);
+  const textLeft = await inboxSearch.evaluate((field) => field.getBoundingClientRect().left + parseFloat(getComputedStyle(field).paddingLeft));
+  expect(iconRight).toBeLessThan(textLeft);
   await inboxSearch.fill("A new private note");
   await expect(teamThread).toBeHidden();
   await expect(directThread).toBeVisible();

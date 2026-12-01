@@ -4,6 +4,8 @@ import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs"
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 
+const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
+
 function defaultEscapeHtml(value) {
   return String(value ?? "");
 }
@@ -1553,7 +1555,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <div class="dashboard-chat-widget-actions">
                 <button type="button" class="dashboard-chat-search-toggle${messageSearchOpen ? " is-active" : ""}" data-dashboard-chat-search-toggle
                   aria-expanded="${messageSearchOpen}"${messageSearchOpen ? ' aria-controls="dashboardChatConversationSearch"' : ""} aria-label="Search messages" title="Search messages">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>
+                  ${chatSearchIconMarkup}
                 </button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
@@ -1677,13 +1679,16 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <strong>Inbox</strong>
             </div>
             ${newMessageButtonMarkup}
-            <input
-              type="search"
-              data-dashboard-chat-filter
-              autocomplete="off"
-              placeholder="Find a conversation"
-              aria-label="Search chat threads"
-            />
+            <div class="dashboard-chat-inbox-search">
+              ${chatSearchIconMarkup}
+              <input
+                type="search"
+                data-dashboard-chat-filter
+                autocomplete="off"
+                placeholder="Search"
+                aria-label="Search chat threads"
+              />
+            </div>
             ${threadFilterMarkup}
           </div>
           <div class="dashboard-chat-thread-scroll" data-dashboard-chat-thread-list>

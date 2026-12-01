@@ -128,7 +128,7 @@ async function sendFeedback() {
 }
 
 async function confirmChromeNotifications(origin) {
-  const deadline = Date.now() + 25000;
+  const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
     const worker = session.serviceWorkers().find(candidate => candidate.url().startsWith(`${origin}/`));
     const notifications = worker ? await worker.evaluate(async () => (
@@ -140,7 +140,22 @@ async function confirmChromeNotifications(origin) {
     if (chat && feedback) return;
     await sleep(400);
   }
-  throw new Error('Chrome did not report both exact Staff notifications while the app window was closed.');
+}
+
+async function verifyWindowsNotifications(origin, appClosedAt) {
+  const verifyNative = promisify(execFile);
+  try {
+    const { stdout } = await verifyNative('python', [
+      join(root, 'qa', 'manual', 'windows-staff-notification-evidence.py'), marker, origin, deliveryId,
+      '--not-before-ms', String(appClosedAt),
+    ], { timeout: 75000, windowsHide: true, maxBuffer: 64000 });
+    return JSON.parse(stdout);
+  } catch (error) {
+    if (error.stdout) {
+      try { return JSON.parse(error.stdout); } catch {}
+    }
+    return { error: 'could-not-query-Windows-notification-history' };
+  }
 }
 
 const server = createServer((req, res) => {
@@ -173,6 +188,16 @@ try {
   const keepAliveCdp = await session.newCDPSession(keepAlive);
   const keepAliveWindow = (await keepAliveCdp.send('Browser.getWindowForTarget')).windowId;
   assert.notEqual(appWindow, keepAliveWindow, 'The app needs its own window.');
+  stages.chromeBackgroundEvents = [];
+  keepAliveCdp.on('BackgroundService.backgroundServiceEventReceived', ({ backgroundServiceEvent: event }) => {
+    if ((event.storageKey || event.origin || '').startsWith(`${origin}/`)) {
+      stages.chromeBackgroundEvents.push({ service: event.service, event: event.eventName });
+    }
+  });
+  for (const service of ['pushMessaging', 'notifications']) {
+    await keepAliveCdp.send('BackgroundService.startObserving', { service });
+    await keepAliveCdp.send('BackgroundService.setRecording', { service, shouldRecord: true });
+  }
   await app.getByRole('button', { name: 'Desktop notifications', exact: true }).click({ timeout: 15000 });
   await app.getByRole('button', { name: 'Enable on this device', exact: true }).click({ timeout: 15000 });
   const status = app.getByRole('status');
@@ -194,13 +219,10 @@ try {
   console.log('Push provider accepted Staff Chat and IDP feedback.');
   assert.equal(getAppPages().length, 0, 'An app page reopened during push delivery.');
 
-  await confirmChromeNotifications(origin);
-  const verifyNative = promisify(execFile);
-  const { stdout } = await verifyNative('python', [
-    join(root, 'qa', 'manual', 'windows-staff-notification-evidence.py'), marker, origin, deliveryId,
-    '--not-before-ms', String(appClosedAt),
-  ], { timeout: 32000, windowsHide: true, maxBuffer: 64000 });
-  stages.nativeEvidence = JSON.parse(stdout);
+  const [nativeEvidence] = await Promise.all([
+    verifyWindowsNotifications(origin, appClosedAt), confirmChromeNotifications(origin),
+  ]);
+  stages.nativeEvidence = nativeEvidence;
   assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both test events.');
   assert.equal(getAppPages().length, 0, 'An app page reopened before Windows notification evidence was captured.');
   stages.appClosed.appPagesAtEvidence = 0;

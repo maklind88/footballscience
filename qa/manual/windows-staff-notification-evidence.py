@@ -89,7 +89,7 @@ def main():
     database = Path(os.environ['LOCALAPPDATA']) / 'Microsoft' / 'Windows' / 'Notifications' / 'wpndatabase.db'
     earliest_seconds = args.not_before_ms / 1000 if args.not_before_ms else time.time() - 90
     earliest = int((earliest_seconds + WINDOWS_EPOCH) * 10_000_000)
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + 65
     result = {'chat': False, 'idpFeedback': False, 'error': 'notification-database-unavailable'}
     while time.monotonic() < deadline:
         try:

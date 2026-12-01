@@ -81,6 +81,7 @@ def main():
     parser.add_argument('origin')
     parser.add_argument('feedback_id', type=uuid.UUID)
     parser.add_argument('--not-before-ms', type=int)
+    parser.add_argument('--snapshot', action='store_true')
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if not re.fullmatch(r'[a-zA-Z0-9-]{1,64}', args.marker) or origin.scheme != 'http' or origin.hostname != '127.0.0.1' or not origin.port or origin.username or origin.path not in {'', '/'} or origin.query or origin.fragment:
@@ -89,6 +90,13 @@ def main():
     database = Path(os.environ['LOCALAPPDATA']) / 'Microsoft' / 'Windows' / 'Notifications' / 'wpndatabase.db'
     earliest_seconds = args.not_before_ms / 1000 if args.not_before_ms else time.time() - 90
     earliest = int((earliest_seconds + WINDOWS_EPOCH) * 10_000_000)
+    if args.snapshot:
+        try:
+            print(json.dumps(read_evidence(database, earliest, args.marker, args.origin, str(args.feedback_id))))
+        except sqlite3.Error:
+            print(json.dumps({'error': 'notification-database-unavailable'}))
+            return 1
+        return 0
     deadline = time.monotonic() + 65
     result = {'chat': False, 'idpFeedback': False, 'error': 'notification-database-unavailable'}
     while time.monotonic() < deadline:

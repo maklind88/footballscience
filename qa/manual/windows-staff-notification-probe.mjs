@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -22,8 +22,11 @@ const chatBody = `Synthetic Desktop push check ${marker}`;
 const feedbackBody = 'New player feedback is available.';
 const testKey = webPush.generateVAPIDKeys();
 const dbOrigin = 'https://staff-push-fixture.example.test';
-const output = resolve(process.argv[2] || join(tmpdir(), 'fs-windows-staff-notification-result.json'));
+const args = process.argv.slice(2);
+const fullyExited = args.includes('--fully-exited');
+const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-notification-result.json'));
 const stages = { isolated: true, browserMode: 'Chrome app window', marker, os: process.platform, architecture: process.arch };
+const execute = promisify(execFile);
 let device;
 let session;
 
@@ -142,12 +145,12 @@ async function confirmChromeNotifications(origin) {
   }
 }
 
-async function verifyWindowsNotifications(origin, appClosedAt) {
-  const verifyNative = promisify(execFile);
+async function verifyWindowsNotifications(origin, appClosedAt, snapshot = false) {
   try {
-    const { stdout } = await verifyNative('python', [
+    const { stdout } = await execute('python', [
       join(root, 'qa', 'manual', 'windows-staff-notification-evidence.py'), marker, origin, deliveryId,
       '--not-before-ms', String(appClosedAt),
+      ...(snapshot ? ['--snapshot'] : []),
     ], { timeout: 75000, windowsHide: true, maxBuffer: 64000 });
     return JSON.parse(stdout);
   } catch (error) {
@@ -156,6 +159,69 @@ async function verifyWindowsNotifications(origin, appClosedAt) {
     }
     return { error: 'could-not-query-Windows-notification-history' };
   }
+}
+
+async function chromeProcesses() {
+  const command = 'ConvertTo-Json -Compress -InputObject @(Get-Process -Name chrome,chrome_proxy,notification_helper,chrome_crashpad_handler -ErrorAction SilentlyContinue | Select-Object ProcessName,Id)';
+  const { stdout } = await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, timeout: 5000,
+  });
+  const processes = JSON.parse(stdout);
+  assert.ok(Array.isArray(processes), 'Windows did not return a complete process snapshot.');
+  return processes;
+}
+
+async function sendBothNotifications() {
+  stages.chat = await sendChat();
+  assert.equal(stages.chat.sent, 1, 'Staff Chat push provider did not accept the test notification.');
+  if (fullyExited) assert.deepEqual(await chromeProcesses(), [], 'Chrome started during the Chat send.');
+  stages.feedback = await sendFeedback();
+  assert.equal(stages.feedback.sent, 1, 'IDP feedback push provider did not accept the test notification.');
+  console.log('Push provider accepted Staff Chat and IDP feedback.');
+}
+
+function launchChrome(profile, appUrl) {
+  return chromium.launchPersistentContext(profile, {
+    channel: 'chrome', headless: false,
+    args: appUrl ? [`--app=${appUrl}`] : [],
+    ignoreDefaultArgs: ['--disable-background-networking'],
+    timeout: 30000,
+  });
+}
+
+async function probeWhileChromeIsExited(origin, profile) {
+  const running = await chromeProcesses();
+  assert.ok(running.some(process => process.ProcessName === 'chrome'), 'Chrome process monitor did not detect the running browser.');
+  await session.close();
+  session = null;
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome or a Chrome helper remained after browser exit.');
+  const exitedAt = Date.now();
+  console.log('Windows process snapshot confirms Chrome and its helpers have exited.');
+  const beforeSend = await verifyWindowsNotifications(origin, exitedAt, true);
+  assert.ok(beforeSend.source && !beforeSend.chat && !beforeSend.idpFeedback, 'Windows notification baseline unavailable.');
+  await sendBothNotifications();
+  const acceptedAt = Date.now();
+  let processChecks = 0;
+  do {
+    assert.deepEqual(await chromeProcesses(), [], 'Chrome restarted during the closed-browser observation.');
+    processChecks++;
+    await sleep(2000);
+  } while (Date.now() - acceptedAt < 60000);
+  const beforeRelaunch = await verifyWindowsNotifications(origin, exitedAt, true);
+  assert.ok(beforeRelaunch.source, 'Windows notification history could not be read before relaunch.');
+  assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the final closed-browser snapshot.');
+  const relaunchAt = Date.now();
+  stages.fullyExited = { exitedAt: new Date(exitedAt).toISOString(), acceptedAt: new Date(acceptedAt).toISOString(),
+    relaunchAt: new Date(relaunchAt).toISOString(), observationMs: relaunchAt - acceptedAt, processChecks, beforeRelaunch };
+  console.log('Windows notification evidence while Chrome was exited:', JSON.stringify(stages.fullyExited));
+
+  session = await launchChrome(profile);
+  const [nativeEvidence] = await Promise.all([
+    verifyWindowsNotifications(origin, relaunchAt), confirmChromeNotifications(origin),
+  ]);
+  assert.equal(session.pages().filter(page => page.url().startsWith(`${origin}/`)).length, 0, 'Staff app reopened during the restart control.');
+  stages.afterRelaunch = nativeEvidence;
+  assert.ok(nativeEvidence.source, 'Windows notification history could not be read after relaunch.');
 }
 
 const server = createServer((req, res) => {
@@ -169,17 +235,18 @@ try {
     server.listen(0, '127.0.0.1', resolveBinding);
   });
   origin = `http://127.0.0.1:${server.address().port}`;
-  session = await chromium.launchPersistentContext(profile, {
-    channel: 'chrome', headless: false,
-    args: [`--app=${origin}/`],
-    ignoreDefaultArgs: ['--disable-background-networking'],
-    timeout: 30000,
-  });
-  await session.grantPermissions(['notifications'], { origin });
+  if (fullyExited) {
+    const preferences = { profile: { content_settings: { exceptions: { notifications: { [`${origin},*`]: { setting: 1 } } } } } };
+    await mkdir(join(profile, 'Default'));
+    await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(preferences));
+  }
+  session = await launchChrome(profile, `${origin}/`);
+  if (!fullyExited) await session.grantPermissions(['notifications'], { origin });
   const app = session.pages().find(page => page.url().startsWith(`${origin}/`)) || await session.waitForEvent('page', {
     predicate: page => page.url().startsWith(`${origin}/`), timeout: 20000,
   });
   const appCdp = await session.newCDPSession(app);
+  if (fullyExited) assert.equal(await app.evaluate(() => Notification.permission), 'granted', 'The test permission must persist across Chrome restarts.');
   const appWindow = (await appCdp.send('Browser.getWindowForTarget')).windowId;
   stages.browser = (await appCdp.send('Browser.getVersion')).product;
   const keepAliveOpened = session.waitForEvent('page', { timeout: 10000 });
@@ -212,20 +279,19 @@ try {
   const appClosedAt = Date.now();
   stages.appClosed = { windowId: appWindow, keepAliveWindow, appPages: 0, beforeDelivery: new Date(appClosedAt).toISOString() };
   console.log('QA app window closed before sending both pushes.');
-  stages.chat = await sendChat();
-  assert.equal(stages.chat.sent, 1, 'Staff Chat push provider did not accept the test notification.');
-  stages.feedback = await sendFeedback();
-  assert.equal(stages.feedback.sent, 1, 'IDP feedback push provider did not accept the test notification.');
-  console.log('Push provider accepted Staff Chat and IDP feedback.');
-  assert.equal(getAppPages().length, 0, 'An app page reopened during push delivery.');
-
-  const [nativeEvidence] = await Promise.all([
-    verifyWindowsNotifications(origin, appClosedAt), confirmChromeNotifications(origin),
-  ]);
-  stages.nativeEvidence = nativeEvidence;
-  assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both test events.');
-  assert.equal(getAppPages().length, 0, 'An app page reopened before Windows notification evidence was captured.');
-  stages.appClosed.appPagesAtEvidence = 0;
+  if (fullyExited) {
+    await probeWhileChromeIsExited(origin, profile);
+  } else {
+    await sendBothNotifications();
+    assert.equal(getAppPages().length, 0, 'An app page reopened during push delivery.');
+    const [nativeEvidence] = await Promise.all([
+      verifyWindowsNotifications(origin, appClosedAt), confirmChromeNotifications(origin),
+    ]);
+    stages.nativeEvidence = nativeEvidence;
+    assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both test events.');
+    assert.equal(getAppPages().length, 0, 'An app page reopened before Windows notification evidence was captured.');
+    stages.appClosed.appPagesAtEvidence = 0;
+  }
 } catch (error) {
   // For a failed native probe preserve only the verifier's explicit JSON, never Chrome profile data.
   if (error.stdout) {

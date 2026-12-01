@@ -44,5 +44,5 @@ jobs:
           python --version
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Deliver both notifications with the app window closed
-        run: node qa/manual/windows-staff-notification-probe.mjs
+      - name: Test delivery while Chrome is fully exited and after relaunch
+        run: node qa/manual/windows-staff-notification-probe.mjs --fully-exited

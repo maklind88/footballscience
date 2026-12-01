@@ -2,6 +2,7 @@ import { renderDashboardChatDirectCreate } from "./chat-direct-create.mjs";
 import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
+import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "");
@@ -820,6 +821,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const canDeleteForMe = !isPreviewOnly && messageStatus !== "pending" && messageStatus !== "failed" && messageStatus !== "deleted";
     const canEditChat = !isPreviewOnly && isOwn && canDeleteForMe;
     const hasMessageText = Boolean(String(message.text || "").trim());
+    const displayMessageText = getDashboardChatMessageDisplayText(message);
     const canForwardChat = canDeleteForMe && hasMessageText;
     const canCreateTask = canDeleteForMe && hasMessageText;
     const canPinChat = !isPreviewOnly && canPinMessage(currentUser);
@@ -901,8 +903,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         ${workflowBadgeMarkup}
         ${replyMarkup}
         ${forwardedMarkup}
-        <p>${renderMessageText(message, users, { searchQuery })}</p>
-        ${renderMessageLinkPreview(message)}
+        ${displayMessageText ? `<p>${renderMessageText(message, users, { searchQuery })}</p>${renderMessageLinkPreview(message)}` : ""}
         ${renderMessageAttachments(message, users)}
         ${bubbleFooterMarkup || messageStatusFooterMarkup ? `<div class="dashboard-chat-message-footer">${bubbleFooterMarkup}${messageStatusFooterMarkup}</div>` : ""}
         </div>
@@ -1278,18 +1279,17 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       : { replyDraft: null, activeReplyMessage: null };
   }
 
-  function renderHeaderSearch(query, count, activeIndex) {
+  function renderConversationSearch(query, count, activeIndex) {
     const position = count ? activeIndex + 1 : 0;
     return `
-      <div class="dashboard-chat-conversation-search" role="search" aria-label="Current conversation">
+      <div class="dashboard-chat-conversation-search" id="dashboardChatConversationSearch" data-dashboard-chat-search-panel role="search" aria-label="Current conversation">
         <input type="search" data-dashboard-chat-message-search value="${escapeHtml(query)}" maxlength="120"
           placeholder="Search messages" aria-label="Search messages" aria-controls="dashboardChatMessageList" autocomplete="off">
-        ${query.trim() ? `
-          <div class="dashboard-chat-search-nav" role="group" aria-label="Search result navigation">
-            <strong role="status" aria-label="${position} of ${count} matches">${position} / ${count}</strong>
-            <button type="button" data-dashboard-chat-search-step="previous" ${count > 1 ? "" : "disabled"} aria-label="Previous search result" title="Previous search result"><span aria-hidden="true">&#8249;</span></button>
-            <button type="button" data-dashboard-chat-search-step="next" ${count > 1 ? "" : "disabled"} aria-label="Next search result" title="Next search result"><span aria-hidden="true">&#8250;</span></button>
-          </div>` : ""}
+        <div class="dashboard-chat-search-nav" role="group" aria-label="Search result navigation">
+          <strong role="status"${query.trim() ? ` aria-label="${position} of ${count} matches"` : ""}>${query.trim() ? `${position} / ${count}` : ""}</strong>
+          <button type="button" data-dashboard-chat-search-step="previous" ${count > 1 ? "" : "disabled"} aria-label="Previous search result" title="Previous search result"><span aria-hidden="true">&#8249;</span></button>
+          <button type="button" data-dashboard-chat-search-step="next" ${count > 1 ? "" : "disabled"} aria-label="Next search result" title="Next search result"><span aria-hidden="true">&#8250;</span></button>
+        </div>
       </div>`;
   }
 
@@ -1311,6 +1311,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       replyDraft = null,
       priorityDraft = "normal",
       confirmAction = null,
+      messageSearchOpen = false,
       messageSearchQuery = "",
       messageSearchActiveIndex = 0,
       hasOlderMessages = false,
@@ -1333,7 +1334,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       message.threadId === activeThreadId && message.status !== "preview" &&
       !message.previewOnly && !message.metadata?.previewOnly
     );
-    const headerSearchQuery = String(messageSearchQuery || "");
+    const headerSearchQuery = messageSearchOpen ? String(messageSearchQuery || "") : "";
     const normalizedMessageSearch = headerSearchQuery.trim().toLowerCase();
     const searchedMessages = normalizedMessageSearch
       ? hasThreadMessages.filter((message) =>
@@ -1549,8 +1550,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                   ${activeThreadSubLabel ? `<small>${escapeHtml(activeThreadSubLabel)}</small>` : ""}
                 </span>
               </div>
-              ${renderHeaderSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex)}
               <div class="dashboard-chat-widget-actions">
+                <button type="button" class="dashboard-chat-search-toggle${messageSearchOpen ? " is-active" : ""}" data-dashboard-chat-search-toggle
+                  aria-expanded="${messageSearchOpen}"${messageSearchOpen ? ' aria-controls="dashboardChatConversationSearch"' : ""} aria-label="Search messages" title="Search messages">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>
+                </button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
@@ -1706,6 +1710,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <small>${escapeHtml(activeThreadSubLabel)}</small>
             </span>
           </div>
+          ${isOpen && messageSearchOpen ? renderConversationSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex) : ""}
           ${chatStatusOverlayMarkup}
           ${renderPinnedMessages(pinnedMessages, users, currentUser)}
           ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}
@@ -1720,7 +1725,18 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}
           ${attachmentDraftMarkup}
-          <form class="dashboard-chat-form" data-dashboard-chat-form>
+          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft?.status === "uploaded" ? " data-dashboard-chat-attachment-ready" : ""}>
+            <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
+              <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
+                <span aria-hidden="true">+</span>
+              </summary>
+              <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">Attach document</button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">Upload image</button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>Take photo</button>
+              </div>
+            </details>
+            <input type="file" data-dashboard-chat-attachment-input hidden />
             <div class="dashboard-chat-input-shell">
               ${
                 replyState.activeReplyMessage || attachmentDraft || priorityDraft !== "normal"
@@ -1731,17 +1747,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                     </div>`
                   : ""
               }
-              <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
-                <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
-                  <span aria-hidden="true">+</span>
-                </summary>
-                <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
-                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">Attach document</button>
-                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">Upload image</button>
-                  <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>Take photo</button>
-                </div>
-              </details>
-              <input type="file" data-dashboard-chat-attachment-input hidden />
               <textarea
                 name="message"
                 data-dashboard-chat-input
@@ -1752,10 +1757,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 aria-label="${escapeHtml(`Message ${activeThreadLabel}`)}"
               ></textarea>
               ${mentionPickerMarkup}
-              <div class="dashboard-chat-compose-tools" role="group" aria-label="Message tools">
-                ${emojiPickerMarkup}
-              </div>
             </div>
+            ${emojiPickerMarkup}
             <button type="submit" aria-label="Send message"${attachmentDraft && attachmentDraft.status !== "uploaded" ? " disabled" : ""}>
               <span class="dashboard-chat-send-icon" aria-hidden="true">&#8593;</span>
               <span class="dashboard-chat-send-label">Send</span>

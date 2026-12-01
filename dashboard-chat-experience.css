@@ -1,7 +1,9 @@
 @import url("./src/modules/chat/chat-desktop.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-composer.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-inbox.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-overlays.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-attachment-menu.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-document-attachment.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-details-panel.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-message-menu.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-group-create.css") layer(chat-desktop);

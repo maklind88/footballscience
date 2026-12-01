@@ -12,26 +12,6 @@
   text-align: start;
 }
 
-@media (max-width: 820px) {
-  .dashboard-chat-widget.is-open .dashboard-chat-input-shell .dashboard-chat-attachment-menu {
-    position: absolute !important;
-    inset-inline-start: .4rem;
-    inset-block-end: .4rem;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-attachment-menu > summary {
-    width: 1.9rem !important;
-    min-height: 1.9rem !important;
-    padding: 0 !important;
-    font-size: 1.2rem !important;
-    line-height: 1;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-input-shell textarea {
-    padding-inline-start: 2.65rem !important;
-  }
-}
-
 .dashboard-chat-camera-dialog {
   box-sizing: border-box;
   width: min(33rem, calc(100vw - 2rem));

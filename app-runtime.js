@@ -1187,6 +1187,9 @@ let dashboardChatLauncherRuntime = null;
 let dashboardChatGroupCreatorRenderOnOpen = false;
 
 const renderDashboardChatWidget = (...args) => {
+  if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
+    resetDashboardChatMessageSearch();
+  }
   if (dashboardChatGroupCreatorOpen) {
     if (!dashboardChatGroupCreatorRenderOnOpen) {
       dashboardChatGroupCreatorPendingRender = true;
@@ -1230,6 +1233,7 @@ checkedAt: 0,
 let dashboardChatRuntimeMessages = [];
 let dashboardChatHydratedThreadIds = new Set();
 let dashboardChatLocallyHiddenThreadIds = new Set();
+let dashboardChatMessageSearchScope = null;
 let dashboardChatMessageSearchQuery = "";
 let dashboardChatMessageSearchTimer = 0;
 let dashboardChatMessageSearchActiveIndex = 0;
@@ -1428,6 +1432,25 @@ const setDashboardChatMessageSearchQuery = (next = "") => {
   dashboardChatMessageSearchQuery = String(next || "").slice(0, 120);
   dashboardChatMessageSearchActiveIndex = 0;
 };
+function getCurrentDashboardChatMessageSearchScope() {
+  const scope = dashboardChatMessageSearchScope;
+  if (!scope) return null;
+  const state = readDashboardChatWidgetState();
+  return state.isOpen && scope.threadId === state.selectedThreadId && scope.userId === getCurrentPlatformUser()?.id
+    ? scope
+    : null;
+}
+function resetDashboardChatMessageSearch() {
+  dashboardChatMessageSearchScope = null;
+  setDashboardChatMessageSearchQuery("");
+}
+function closeDashboardChatMessageSearch() {
+  if (!getCurrentDashboardChatMessageSearchScope()) return false;
+  resetDashboardChatMessageSearch();
+  renderDashboardChatWidget();
+  ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-search-toggle]")?.focus({ preventScroll: true });
+  return true;
+}
 const setDashboardChatGroupCreatorOpen = (next = false, { render = true, forceRender = false } = {}) => {
   const shouldClose = !Boolean(next) && dashboardChatGroupCreatorOpen;
   dashboardChatGroupCreatorOpen = Boolean(next);
@@ -2387,7 +2410,13 @@ const {
 } = dashboardChatDomainRuntime;
 const normalizeDashboardChatThreadId = runtimeNormalizeDashboardChatThreadId;
 const readDashboardChatWidgetState = (...args) => runtimeReadDashboardChatWidgetState(...args);
-const writeDashboardChatWidgetState = (...args) => runtimeWriteDashboardChatWidgetState(...args);
+const writeDashboardChatWidgetState = (...args) => {
+  const result = runtimeWriteDashboardChatWidgetState(...args);
+  if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
+    resetDashboardChatMessageSearch();
+  }
+  return result;
+};
 const readDashboardChatWidgetNotificationState = (...args) => runtimeReadDashboardChatWidgetNotificationState(...args);
 const writeDashboardChatWidgetNotificationState = (...args) => runtimeWriteDashboardChatWidgetNotificationState(...args);
 const readDashboardChatWidgetNotificationCursor = (...args) => runtimeReadDashboardChatWidgetNotificationCursor(...args);
@@ -3160,6 +3189,7 @@ const {
   setDashboardChatReplyDraft: (draft) => setDashboardChatReplyDraft(draft?.messageId, draft?.threadId),
   getDashboardChatPriorityDraft: () => dashboardChatPriorityDraft,
   getDashboardChatConfirmAction: () => dashboardChatConfirmAction,
+  getDashboardChatMessageSearchScope: () => dashboardChatMessageSearchScope,
   getDashboardChatMessageSearchQuery: () => dashboardChatMessageSearchQuery,
   getDashboardChatMessageSearchActiveIndex: () => dashboardChatMessageSearchActiveIndex,
   getDashboardChatModerationOpen: () => dashboardChatModerationOpen,
@@ -3741,7 +3771,6 @@ function activateDashboardChatThread(threadId) {
   clearDashboardChatTyping();
   setDashboardChatReplyDraft("", "");
   setDashboardChatPriorityDraft("normal");
-  setDashboardChatMessageSearchQuery("");
   dashboardChatDetailsOpen = false;
   dashboardChatDetailsTab = "people";
   setDashboardChatGroupCreatorOpen(false, { render: false });
@@ -3782,7 +3811,6 @@ return false;
 closeChatMenus();
 dashboardChatCamera?.close({ focus: false });
 clearDashboardChatTyping();
-setDashboardChatMessageSearchQuery("");
 setDashboardChatReplyDraft("", "");
 setDashboardChatPriorityDraft("normal");
 setDashboardChatConfirmAction(null);
@@ -4090,6 +4118,7 @@ return;
 }
 const mobileBackButton = event.target.closest("[data-dashboard-chat-mobile-back]");
 if (mobileBackButton) {
+resetDashboardChatMessageSearch();
 dashboardChatMobileConversationOpen = false;
 dashboardChatDetailsOpen = false;
 dashboardChatDetailsTab = "people";
@@ -4635,6 +4664,18 @@ renderDashboardChatWidget();
 }
 });
 ui.dashboardChatWidgetRoot?.addEventListener("click", (event) => {
+const searchToggle = event.target.closest("[data-dashboard-chat-search-toggle]");
+if (searchToggle) {
+  if (closeDashboardChatMessageSearch()) return;
+  const state = readDashboardChatWidgetState();
+  const userId = getCurrentPlatformUser()?.id;
+  if (!state.isOpen || !userId) return;
+  resetDashboardChatMessageSearch();
+  dashboardChatMessageSearchScope = { threadId: state.selectedThreadId, userId };
+  renderDashboardChatWidget();
+  ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-message-search]")?.focus({ preventScroll: true });
+  return;
+}
 const searchStepButton = event.target.closest("[data-dashboard-chat-search-step]");
 if (!searchStepButton) {
 return;
@@ -4665,18 +4706,15 @@ return;
 }
 const messageSearchInput = event.target.closest("[data-dashboard-chat-message-search]");
 if (messageSearchInput) {
+const scope = getCurrentDashboardChatMessageSearchScope();
+if (!scope) return;
 setDashboardChatMessageSearchQuery(messageSearchInput.value);
 const search = dashboardChatMessageSearchQuery.trim();
 if (search.length >= 2) {
-  const threadId = readDashboardChatWidgetState().selectedThreadId;
-  const userId = getCurrentPlatformUser()?.id;
-  const isCurrentSearch = () => {
-    const state = readDashboardChatWidgetState();
-    return state.isOpen && state.selectedThreadId === threadId && getCurrentPlatformUser()?.id === userId && dashboardChatMessageSearchQuery.trim() === search;
-  };
+  const isCurrentSearch = () => getCurrentDashboardChatMessageSearchScope() === scope && dashboardChatMessageSearchQuery.trim() === search;
   dashboardChatMessageSearchTimer = win.setTimeout(() => {
     dashboardChatMessageSearchTimer = 0;
-    if (isCurrentSearch()) void refreshDashboardChatFromApi({ threadId, search, isCurrentSearch });
+    if (isCurrentSearch()) void refreshDashboardChatFromApi({ threadId: scope.threadId, search, isCurrentSearch });
   }, 220);
 }
 renderDashboardChatWidget();
@@ -4737,18 +4775,6 @@ const direction = event.shiftKey ? "previous" : "next";
 ui.dashboardChatWidgetRoot?.querySelector(`[data-dashboard-chat-search-step="${direction}"]:not(:disabled)`)?.click();
 return;
 }
-if (messageSearch && event.key === "Escape") {
-event.preventDefault();
-event.stopPropagation();
-if (messageSearch.value) {
-messageSearch.value = "";
-setDashboardChatMessageSearchQuery("");
-renderDashboardChatWidget();
-} else {
-messageSearch.blur();
-}
-return;
-}
 const chatInput = event.target.closest?.("[data-dashboard-chat-input]");
 const mentionPicker = chatInput?.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-mention-picker]:not([hidden])");
 if (mentionPicker) {
@@ -4793,6 +4819,7 @@ if (dashboardChatDetailsOpen && event.target.closest?.(".dashboard-chat-details-
 closeDashboardChatDetails();
 return;
 }
+if (closeDashboardChatMessageSearch()) return;
 closeDashboardChatWidgetPanel();
 return;
 }

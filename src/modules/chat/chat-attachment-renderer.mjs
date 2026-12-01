@@ -11,8 +11,18 @@ function getAttachmentName(attachment = {}) {
       attachment.fileName ||
       attachment.file_name ||
       attachment.name ||
-      "Attachment"
+      ""
   ).trim();
+}
+
+export function getDashboardChatMessageDisplayText(message = {}) {
+  const text = String(message.text || "");
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  const isAttachmentPlaceholder = attachments.some((attachment) => {
+    const name = getAttachmentName(attachment);
+    return name && text === `Attachment: ${name}`;
+  });
+  return isAttachmentPlaceholder ? "" : text;
 }
 
 function getAttachmentMimeType(attachment = {}) {
@@ -90,13 +100,22 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
     const attachments = Array.isArray(message.attachments) ? message.attachments : [];
     if (!attachments.length) return "";
     return `<div class="dashboard-chat-attachments" aria-label="Message attachments">${attachments.map((attachment) => {
-      const name = getAttachmentName(attachment);
+      const name = getAttachmentName(attachment) || "Attachment";
       const mimeType = getAttachmentMimeType(attachment);
       const kind = getAttachmentKind(attachment);
-      const size = Number(attachment.byte_size || attachment.byteSize || 0);
-      const sizeLabel = size ? `${Math.ceil(size / 1024)} KB` : "Pending";
       const { key, url: signedUrl } = getAttachmentPreviewTarget(attachment);
       if (signedUrl) queueAttachmentTargetUpdate(attachment);
+      const previewAttributes = `data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(signedUrl)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${signedUrl ? "" : "disabled"}`;
+      const loadingClass = signedUrl ? "" : " is-loading";
+      if (kind.key !== "image" && kind.key !== "video") {
+        return `<button type="button" class="dashboard-chat-document-button is-${escapeHtml(kind.key)}${loadingClass}" aria-label="${escapeHtml(`Preview ${name}`)}" ${previewAttributes}>
+          <span class="dashboard-chat-document-icon" aria-hidden="true">${escapeHtml(kind.label)}</span>
+          <span class="dashboard-chat-attachment-filename" aria-hidden="true">${escapeHtml(name)}</span>
+        </button>`;
+      }
+
+      const size = Number(attachment.byte_size || attachment.byteSize || 0);
+      const sizeLabel = size ? `${Math.ceil(size / 1024)} KB` : "Pending";
       const statusLabel = signedUrl ? sizeLabel : `${sizeLabel} · preparing`;
       const content = `
         <span class="dashboard-chat-evidence-icon is-${escapeHtml(kind.key)}" aria-hidden="true">${escapeHtml(kind.label)}</span>
@@ -106,7 +125,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
         </span>
         <span class="dashboard-chat-evidence-action">${signedUrl ? "Open" : "Preparing"}</span>
       `;
-      return `<button type="button" class="dashboard-chat-attachment-pill dashboard-chat-evidence-card is-${escapeHtml(kind.key)}${signedUrl ? "" : " is-loading"}" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(signedUrl)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${signedUrl ? "" : "disabled"}>${content}</button>`;
+      return `<button type="button" class="dashboard-chat-attachment-pill dashboard-chat-evidence-card is-${escapeHtml(kind.key)}${loadingClass}" ${previewAttributes}>${content}</button>`;
     }).join("")}</div>`;
   };
   return { getAttachmentPreviewTarget, queueSignedUrls, renderMessageAttachments };

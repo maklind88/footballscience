@@ -435,37 +435,40 @@ async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } =
       };
     };
     const formStyle = getComputedStyle(composer);
-    const input = composer.querySelector("[data-dashboard-chat-input]");
-    const inputBounds = input.getBoundingClientRect();
-    const inputStyle = getComputedStyle(input);
+    const shell = composer.querySelector(".dashboard-chat-input-shell");
+    const attachmentMenu = composer.querySelector(".dashboard-chat-attachment-menu");
+    const emojiMenu = composer.querySelector(".dashboard-chat-emoji-menu");
+    const send = composer.querySelector('button[type="submit"]');
     return {
-      shell: measure(composer.querySelector(".dashboard-chat-input-shell")),
-      emoji: measure(composer.querySelector(".dashboard-chat-emoji-toggle")),
-      attachment: measure(composer.querySelector(".dashboard-chat-attachment-menu > summary")),
-      send: measure(composer.querySelector('button[type="submit"]')),
-      textLeft: inputBounds.left + parseFloat(inputStyle.paddingLeft),
-      textRight: inputBounds.right - parseFloat(inputStyle.paddingRight),
+      shell: measure(shell),
+      emoji: measure(emojiMenu.querySelector("summary")),
+      attachment: measure(attachmentMenu.querySelector("summary")),
+      send: measure(send),
+      separateControls: [attachmentMenu, emojiMenu, send].every((control) => control.parentElement === composer),
+      containsInput: Boolean(shell.querySelector("[data-dashboard-chat-input]")),
       leftPadding: parseFloat(formStyle.paddingLeft),
       rightPadding: parseFloat(formStyle.paddingRight),
     };
   });
-  const { shell, emoji, attachment, send, textLeft, textRight, leftPadding, rightPadding } = geometry;
+  const { shell, emoji, attachment, send, separateControls, containsInput, leftPadding, rightPadding } = geometry;
+  expect(separateControls).toBe(true);
+  expect(containsInput).toBe(true);
   for (const button of [emoji, attachment, send]) {
-    expect(button.width).toBeCloseTo(32, 0);
+    expect(button.width).toBeCloseTo(36, 0);
     expect(button.height).toBeCloseTo(button.width, 0);
     expect(button.radius).toBeGreaterThanOrEqual(button.width / 2 - 0.5);
   }
-  expect(attachment.left).toBeGreaterThanOrEqual(shell.left);
-  expect(attachment.right).toBeLessThan(textLeft);
-  expect(textRight).toBeLessThanOrEqual(emoji.left + 1);
+  expect(attachment.right).toBeLessThan(shell.left);
+  expect(shell.right).toBeLessThan(emoji.left);
   expect(emoji.right).toBeLessThan(send.left);
-  expect(send.right).toBeLessThanOrEqual(shell.right);
   expect(Math.abs(emoji.centerY - attachment.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(attachment.centerY - send.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(leftPadding - rightPadding)).toBeLessThanOrEqual(1);
   if (singleLine) {
     expect(shell.radius).toBeGreaterThanOrEqual(shell.height / 2 - 1);
     expect(Math.abs(shell.centerY - send.centerY)).toBeLessThanOrEqual(1);
+  } else {
+    expect(send.centerY).toBeGreaterThan(shell.centerY);
   }
   return shell.height;
 }
@@ -774,8 +777,13 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
   expect(launcherRect.bottom).toBeLessThanOrEqual(launcherRect.viewportHeight);
 
   await launcher.click();
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await expect(page.locator("[data-dashboard-chat-list]")).toContainText("QA mobile launcher unread chat");
+  const panel = page.locator(".dashboard-chat-widget.is-open");
+  const searchToggle = panel.locator("[data-dashboard-chat-search-toggle]");
+  await expect(panel).toBeVisible();
+  await expect(searchToggle).toBeHidden();
+  await panel.locator('[data-dashboard-chat-thread="team"]').click();
+  await expect(searchToggle).toBeVisible();
+  await expect(panel.locator("[data-dashboard-chat-list]")).toContainText("QA mobile launcher unread chat");
 });
 
 test("Chat launcher moves without opening and hides during immersive work", async ({ page }) => {
@@ -1092,8 +1100,10 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await page.setViewportSize({ width: 1165, height: 764 });
   const header = panel.locator(".dashboard-chat-widget-header");
   const chatMenu = header.locator('summary[aria-label="Open chat menu"]');
-  const messageSearch = header.getByRole("searchbox", { name: "Search messages" });
-  const searchPosition = header.locator(".dashboard-chat-search-nav strong");
+  const searchToggle = header.getByRole("button", { name: "Search messages", exact: true });
+  const searchPanel = panel.locator("[data-dashboard-chat-search-panel]");
+  const messageSearch = searchPanel.getByRole("searchbox", { name: "Search messages" });
+  const searchPosition = searchPanel.locator(".dashboard-chat-search-nav strong");
   const activeMatch = panel.locator('[data-dashboard-chat-search-active="true"]');
   const details = panel.locator(".dashboard-chat-details-panel");
   const title = header.locator(".dashboard-chat-widget-title");
@@ -1107,9 +1117,13 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await titleText.click();
   await expect(panel.locator("[data-dashboard-chat-list]")).toHaveAttribute("data-dashboard-chat-active-thread", "team");
   await expect(header.locator(".dashboard-chat-more-menu")).not.toHaveAttribute("open", "");
-  await expect(messageSearch).toBeVisible();
+  await expect(searchToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(searchPanel).toHaveCount(0);
   await expect(header.getByRole("button", { name: "Chat info", exact: true })).toHaveCount(0);
   await expect(details).toHaveCount(0);
+  await searchToggle.click();
+  await expect(searchToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(messageSearch).toBeFocused();
   await messageSearch.fill("Recovery");
   await expect(messageSearch).toBeFocused();
   await expect(searchPosition).toHaveText("1 / 2");
@@ -1119,9 +1133,9 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(activeMatch).toHaveAttribute("data-dashboard-chat-message-id", "qa-control-second");
   await messageSearch.press("Shift+Enter");
   await expect(searchPosition).toHaveText("1 / 2");
-  await header.getByRole("button", { name: "Next search result" }).click();
+  await searchPanel.getByRole("button", { name: "Next search result" }).click();
   await expect(searchPosition).toHaveText("2 / 2");
-  await header.getByRole("button", { name: "Previous search result" }).click();
+  await searchPanel.getByRole("button", { name: "Previous search result" }).click();
   await expect(searchPosition).toHaveText("1 / 2");
   await messageSearch.clear();
   await messageSearch.pressSequentially("Recovery plan");
@@ -1132,8 +1146,10 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(searchPosition).toHaveText("0 / 0");
   await expect(activeMatch).toHaveCount(0);
   await messageSearch.press("Escape");
-  await expect(messageSearch).toHaveValue("");
-  await expect(messageSearch).toBeFocused();
+  await expect(searchPanel).toHaveCount(0);
+  await expect(searchToggle).toBeFocused();
+  await expect(searchToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.locator('[data-dashboard-chat-message-id="qa-control-first"]')).toBeVisible();
   await expect(details).toHaveCount(0);
 
   await chatMenu.click();
@@ -1170,6 +1186,8 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   expect(memberBounds.y).toBeGreaterThanOrEqual(contentBounds.y);
   expect(memberBounds.y + memberBounds.height).toBeLessThanOrEqual(contentBounds.y + contentBounds.height);
   expect((await detailsHeader.boundingBox()).y).toBeCloseTo(topOfHeader, 0);
+  await searchToggle.click();
+  await expect(messageSearch).toHaveValue("");
   await messageSearch.fill("Recovery");
   for (const width of [950, 1440]) {
     await page.setViewportSize({ width, height: 850 });
@@ -1179,16 +1197,19 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(850);
     const chatHeader = await header.boundingBox();
+    const conversation = await panel.locator(".dashboard-chat-conversation").boundingBox();
+    const strip = await searchPanel.boundingBox();
     const searchBounds = await messageSearch.boundingBox();
-    const menuBounds = await chatMenu.boundingBox();
-    const navigationBounds = await header.getByRole("group", { name: "Search result navigation" }).boundingBox();
-    expect(searchBounds.x).toBeGreaterThanOrEqual(chatHeader.x);
+    const navigationBounds = await searchPanel.getByRole("group", { name: "Search result navigation" }).boundingBox();
+    expect(strip.x).toBeGreaterThanOrEqual(conversation.x - 1);
+    expect(strip.x + strip.width).toBeLessThanOrEqual(conversation.x + conversation.width + 1);
+    expect(strip.y).toBeGreaterThanOrEqual(chatHeader.y + chatHeader.height - 1);
+    expect(searchBounds.x).toBeGreaterThanOrEqual(strip.x);
     expect(searchBounds.x + searchBounds.width).toBeLessThanOrEqual(navigationBounds.x);
-    expect(navigationBounds.x + navigationBounds.width).toBeLessThanOrEqual(menuBounds.x);
-    expect(searchBounds.y).toBeGreaterThanOrEqual(chatHeader.y);
-    expect(searchBounds.y + searchBounds.height).toBeLessThanOrEqual(chatHeader.y + chatHeader.height);
+    expect(navigationBounds.x + navigationBounds.width).toBeLessThanOrEqual(strip.x + strip.width);
+    expect(searchBounds.y).toBeGreaterThanOrEqual(strip.y);
+    expect(searchBounds.y + searchBounds.height).toBeLessThanOrEqual(strip.y + strip.height);
     if (width === 1440) {
-      const conversation = await panel.locator(".dashboard-chat-conversation").boundingBox();
       expect(bounds.y + 1).toBeGreaterThanOrEqual(chatHeader.y + chatHeader.height);
       expect(bounds.x + 1).toBeGreaterThanOrEqual(conversation.x + conversation.width);
       expect(Math.abs(bounds.y + bounds.height - conversation.y - conversation.height)).toBeLessThanOrEqual(2);
@@ -1199,7 +1220,8 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     }));
     expect(clock.available + 1).toBeGreaterThanOrEqual(clock.required);
   }
-  await messageSearch.clear();
+  await searchToggle.click();
+  await expect(searchPanel).toHaveCount(0);
   await detailsContent.press("Escape");
   await expect(details).toHaveCount(0);
   await expect(chatMenu).toBeFocused();
@@ -1207,7 +1229,8 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await header.getByRole("button", { name: "Shared items", exact: true }).click();
   await expect(detailsHeader.getByText("Shared items", { exact: true })).toBeVisible();
   await expect(details.getByRole("searchbox")).toHaveCount(0);
-  await expect(messageSearch).toBeVisible();
+  await expect(searchToggle).toBeVisible();
+  await expect(searchPanel).toHaveCount(0);
   await expect(details.locator('a[href="https://example.com/recovery"]')).toBeVisible();
   await expect(details.getByText("Tasks", { exact: true })).toBeVisible();
   await expect(details.getByText(savedTask.title, { exact: true })).toBeVisible();
@@ -1272,10 +1295,14 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
     await expect(attachmentMenu).not.toHaveAttribute("open", "");
   }
 
+  await searchToggle.click();
   await messageSearch.fill("Recovery");
   await directThread.click();
   await expect(title.locator(".dashboard-chat-header-desktop-label > small")).toHaveCSS("cursor", "default");
+  await expect(searchPanel).toHaveCount(0);
+  await searchToggle.click();
   await expect(messageSearch).toHaveValue("");
+  await searchToggle.click();
   await expect(activeMatch).toHaveCount(0);
   await chatMenu.click();
   await expect(header.getByRole("button", { name: "People", exact: true })).toHaveCount(0);
@@ -3887,9 +3914,20 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
 
 test("Chat attachment preview opens above chat with toolbar controls", async ({ page }) => {
   const messageId = `qa-chat-attachment-${Date.now()}`;
-  const attachmentName = "qa-preview.svg";
+  const attachmentName = "qa-match-recovery-brief.pdf";
   const nextAttachmentName = "qa-next.svg";
-  const signedUrl = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="18" fill="#0f172a"/><text x="160" y="96" text-anchor="middle" font-family="Arial" font-size="24" fill="#ffffff">QA preview</text></svg>')}`;
+  const pdf = [
+    "%PDF-1.4",
+    "1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj",
+    "2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj",
+    "3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 320 180]>> endobj",
+    "trailer <</Root 1 0 R>>",
+    "%%EOF",
+  ].join("\n");
+  const signedUrls = {
+    [`qa/${attachmentName}`]: `data:application/pdf;base64,${Buffer.from(pdf).toString("base64")}`,
+    [`qa/${nextAttachmentName}`]: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="18" fill="#0f172a"/><text x="160" y="96" text-anchor="middle" font-family="Arial" font-size="24" fill="#ffffff">QA preview</text></svg>')}`,
+  };
   const now = new Date().toISOString();
   const serverMessages = [
     {
@@ -3913,13 +3951,14 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
         bucket: "chat-attachments",
         path: `qa/${fileName}`,
         fileName,
-        mimeType: "image/svg+xml",
+        mimeType: index === 0 ? "application/pdf" : "image/svg+xml",
         byte_size: 2048,
         status: "ready",
       })),
     },
   ];
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   await installQaChatApiAuth(page);
   await page.route("**/api/chat**", async (route) => {
     await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
@@ -3927,13 +3966,13 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
 
   await bootApp(page);
   await page.waitForFunction(() => Boolean(window.platformAuthStore), null, { timeout: 15_000 });
-  await page.evaluate((previewUrl) => {
+  await page.evaluate((previewUrls) => {
     window.platformAuthStore.getAccessToken = async () => "qa-chat-token";
     window.platformAuthStore.refreshAccessToken = async () => "qa-chat-token";
     window.platformAuthStore.getSupabaseClient = () => ({
       storage: {
         from: () => ({
-          createSignedUrl: async () => ({ data: { signedUrl: previewUrl } }),
+          createSignedUrl: async (path) => ({ data: { signedUrl: previewUrls[path] } }),
         }),
       },
       channel: () => ({
@@ -3946,19 +3985,38 @@ test("Chat attachment preview opens above chat with toolbar controls", async ({ 
       }),
       removeChannel: () => {},
     });
-  }, signedUrl);
+  }, signedUrls);
 
   await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
 
-  const attachmentButton = page.locator("[data-dashboard-chat-attachment-preview]").filter({ hasText: attachmentName }).first();
+  const message = page.locator(`[data-dashboard-chat-message-id="${messageId}"]`);
+  const attachmentButton = message.getByRole("button", { name: `Preview ${attachmentName}`, exact: true });
+  const tooltip = attachmentButton.locator(".dashboard-chat-attachment-filename");
   await expect(attachmentButton).toBeEnabled({ timeout: 6_000 });
-  await attachmentButton.click();
+  await expect(message).not.toContainText(`Attachment: ${attachmentName}`);
+  await expect(attachmentButton.getByText("PDF", { exact: true })).toBeVisible();
+  await expect(tooltip).toBeHidden();
+  const attachmentBounds = await attachmentButton.boundingBox();
+  expect(attachmentBounds.width).toBeLessThanOrEqual(64);
+  expect(attachmentBounds.height).toBeLessThanOrEqual(64);
+  await attachmentButton.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(attachmentName);
+  expect((await attachmentButton.boundingBox()).width).toBeCloseTo(attachmentBounds.width, 0);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+  await attachmentButton.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(attachmentButton).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await attachmentButton.press("Enter");
 
   const preview = page.locator(".dashboard-chat-attachment-preview");
   await expect(preview).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-title]")).toContainText(attachmentName);
   await expect(page.locator("[data-chat-attachment-preview-body]")).toBeVisible();
+  await expect(preview.locator(`iframe[title="${attachmentName}"]`)).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-download]")).toBeVisible();
   await expect(page.locator("[data-chat-attachment-preview-save]")).toBeVisible();
   await expect(preview.getByRole("button", { name: "Close attachment preview" })).toBeFocused();

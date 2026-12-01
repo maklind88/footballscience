@@ -7,6 +7,7 @@ import {
   isDashboardChatImmersiveSurfaceActive,
 } from "../src/modules/chat/dashboard-chat-launcher-runtime.mjs";
 import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "../src/modules/chat/chat-widget-renderer.mjs";
+import { createDashboardChatAttachmentRenderer } from "../src/modules/chat/chat-attachment-renderer.mjs";
 import { createDashboardChatDomainRuntime } from "../src/modules/chat/dashboard-chat-domain-runtime.mjs";
 import { normalizeDashboardChatGroupNameInput } from "../src/modules/chat/chat-group-create.mjs";
 
@@ -102,7 +103,7 @@ test("chat header uses the club badge for the team chat", () => {
   expect(header("group-staff") + header("dm:u1:u2")).not.toContain("/club.svg");
 });
 
-test("chat widget highlights searched messages and renders search only in the conversation header", () => {
+test("chat widget highlights searched messages in an on-demand conversation strip", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Medical Lead", status: "active" }];
   const messages = [
@@ -149,7 +150,8 @@ test("chat widget highlights searched messages and renders search only in the co
       settings: { muted: true, pinned: true, customTitle: "Team Chat", avatarLabel: "TC" },
     },
   ];
-  const result = createRenderer(messages).render({
+  const renderer = createRenderer(messages);
+  const renderOptions = {
     currentUser,
     users,
     state: { isOpen: true, selectedThreadId: "team" },
@@ -160,17 +162,26 @@ test("chat widget highlights searched messages and renders search only in the co
     detailsTab: "shared",
     messageSearchQuery: "medical",
     realtimeStatus: { key: "connected", label: "Connected", detail: "Realtime active" },
-  });
+  };
+  const result = renderer.render({ ...renderOptions, messageSearchOpen: true });
+  const closed = renderer.render(renderOptions);
 
   expect(result.html).toContain("dashboard-chat-details-panel");
   const header = result.html.match(/<header class="dashboard-chat-widget-header">[\s\S]*?<\/header>/)?.[0] || "";
-  expect(header).toContain("data-dashboard-chat-message-search");
+  const strip = result.html.slice(result.html.indexOf('id="dashboardChatConversationSearch"'), result.html.indexOf('id="dashboardChatMessageList"'));
+  expect(header).toMatch(/data-dashboard-chat-search-toggle\s+aria-expanded="true"/);
   expect(header).toContain('aria-label="Search messages"');
+  expect(header).not.toContain("data-dashboard-chat-message-search");
+  expect(strip).toContain("data-dashboard-chat-search-panel");
+  expect(strip).toContain("data-dashboard-chat-message-search");
   expect(result.html.match(/data-dashboard-chat-message-search(?:\s|=)/g)).toHaveLength(1);
+  expect(closed.html).toMatch(/data-dashboard-chat-search-toggle\s+aria-expanded="false"/);
+  expect(closed.html).not.toContain("data-dashboard-chat-search-panel");
+  expect(closed.html).not.toContain("dashboard-chat-search-hit");
   expect(result.html).not.toContain("data-dashboard-chat-details-toggle");
   expect(result.html).not.toContain("Chat info");
-  expect(header).toMatch(/<strong[^>]*>1 \/ 1<\/strong>/);
-  expect(header).toContain('data-dashboard-chat-search-step="previous"');
+  expect(strip).toMatch(/<strong[^>]*>1 \/ 1<\/strong>/);
+  expect(strip).toContain('data-dashboard-chat-search-step="previous"');
   expect(result.html).toContain('data-dashboard-chat-search-active="true"');
   expect(result.html).toContain("dashboard-chat-message is-search-match");
   expect(result.html).toContain("data-dashboard-chat-message-card");
@@ -188,6 +199,29 @@ test("chat widget highlights searched messages and renders search only in the co
   expect(header).toContain("data-dashboard-chat-open-shared");
   expect(result.html).not.toContain("data-dashboard-chat-details-tab");
   expect(result.html).not.toContain("dashboard-chat-realtime-pill");
+});
+
+test("chat renders attachment-only PDFs without duplicating generated text and keeps real captions", () => {
+  const currentUser = { id: "u1", name: "Mak" };
+  const renderer = createRenderer();
+  const message = {
+    id: "qa-pdf",
+    userId: currentUser.id,
+    createdAt: "2026-01-01T10:00:00.000Z",
+    attachments: [{
+      id: "qa-pdf-attachment",
+      signedUrl: "https://footballscience.xyz/file.pdf",
+      metadata: { fileName: "brief.pdf", mimeType: "application/pdf" },
+    }],
+  };
+  const attachmentOnly = renderer.renderMessage({ ...message, text: "Attachment: brief.pdf" }, [currentUser], currentUser);
+  const caption = renderer.renderMessage({ ...message, text: "Attachment: brief.pdf for the next meeting." }, [currentUser], currentUser);
+  const documentMarkup = createDashboardChatAttachmentRenderer({ escapeHtml }).renderMessageAttachments(message);
+  expect(attachmentOnly).not.toContain("<p>Attachment: brief.pdf</p>");
+  expect(documentMarkup).toContain("dashboard-chat-document-button is-pdf");
+  expect(documentMarkup).toContain('aria-label="Preview brief.pdf"');
+  expect(documentMarkup).toContain("dashboard-chat-attachment-filename");
+  expect(caption).toContain("<p>Attachment: brief.pdf for the next meeting.</p>");
 });
 
 test("chat widget renders direct message bodies in the active conversation pane", () => {

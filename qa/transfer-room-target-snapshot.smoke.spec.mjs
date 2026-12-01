@@ -633,8 +633,10 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), scoutingDatabaseKey)).toBeNull();
 
   await openWorkspace(page, "admin");
-  const transferRoomAccessForm = page.locator("#adminTransferRoomAccessForm");
-  await expect(transferRoomAccessForm).toContainText("Transfer Room");
+  await page.getByRole("button", { name: "Permissions", exact: true }).click();
+  await page.locator('[data-admin-permission-panel="transfer-room"] > summary').click();
+  const transferRoomAccessForm = page.getByRole("form", { name: "Transfer Room access", exact: true });
+  await expect(transferRoomAccessForm).toBeVisible();
   await expect(transferRoomAccessForm).toContainText("QA Scout");
   const scoutAccess = transferRoomAccessForm.locator('[data-admin-transfer-room-access-user="qa-scout"]');
   await expect(scoutAccess).not.toBeChecked();

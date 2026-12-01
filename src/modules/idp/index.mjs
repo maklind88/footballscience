@@ -31,6 +31,7 @@ import {
 import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
+import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick } from "./idp-staff-player-feedback.mjs";
 
 let runtime = null;
@@ -142,7 +143,10 @@ function queueSyncCheck(activeRuntime = runtime) {
   activeRuntime.lastSyncCheckAt = now;
   activeRuntime.syncInFlight = true;
   Promise.resolve()
-    .then(() => activeRuntime.actions.checkForExternalUpdates())
+    .then(() => Promise.all([
+      activeRuntime.actions.checkForExternalUpdates(),
+      syncIdpShareStatus(activeRuntime, { refresh: true }),
+    ]))
     .catch(() => {})
     .finally(() => {
       activeRuntime.syncInFlight = false;
@@ -236,11 +240,15 @@ function paint(activeRuntime = runtime) {
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
-  if (previous?.root === root && previous.markup === markup) return;
+  if (previous?.root === root && previous.markup === markup) {
+    void syncIdpShareStatus(activeRuntime);
+    return;
+  }
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  void syncIdpShareStatus(activeRuntime);
   restoreSearchFocus(activeRuntime, searchFocus);
   setupIdpClipPreviewPlayback(activeRuntime);
   bindIdpPlayerBoardEvents(activeRuntime);

@@ -37,6 +37,8 @@ export function createIdpApiService(context = {}) {
   return {
     loadStaffPlayerFeedback: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
+    loadPlayerSharingStatuses: (playerId, signal) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId })}`, { signal }),
     loadPlayerSharingItem: (playerId, kind, id) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId, kind, id })}`),
     savePlayerSharingItem: (playerId, body) =>

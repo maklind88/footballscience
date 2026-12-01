@@ -6,7 +6,7 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false, readSharing = () => [] } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
@@ -17,12 +17,16 @@ async function mount(page, { rows = focuses, goals, evidence, canEdit = true, co
   };
   const initial = structuredClone(detail);
   await page.route("**/__idp-overview-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
-  await page.route("**/api/idp**", (route) => {
+  await page.route("**/api/idp**", async (route) => {
     if (route.request().method() !== "GET") {
       writes.push(route.request().postDataJSON());
       return route.fulfill({ status: 500, json: { error: "No writes expected" } });
     }
-    return route.fulfill({ json: new URL(route.request().url()).searchParams.get("action") === "dashboard" ? { players: [{ profile: detail.profile }] } : detail });
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("action") === "player-sharing" && !query.has("kind")) {
+      return route.fulfill({ json: { sharing: { items: await readSharing() } } });
+    }
+    return route.fulfill({ json: query.get("action") === "dashboard" ? { players: [{ profile: detail.profile }] } : detail });
   });
   await page.goto("/__idp-overview-test");
   await page.evaluate(async ({ editable, courage }) => {
@@ -122,6 +126,7 @@ test("all three saved active focuses open their own player-sharing preview", asy
   await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
     expect(route.request().method()).toBe("GET");
     const id = new URL(route.request().url()).searchParams.get("id");
+    if (!id) return route.fallback();
     const focus = rows.find((row) => row.id === id);
     loaded.push(id);
     return route.fulfill({ json: { sharing: { item: {
@@ -147,6 +152,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   const { writes } = await mount(page, { rows: [focus], evidence: [note], goals: [goal], courageCoach: true });
   await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
     expect(route.request().method()).toBe("GET");
+    if (!new URL(route.request().url()).searchParams.has("kind")) return route.fallback();
     return route.fulfill({ json: { sharing: { item: {
       id: note.id, kind: "observation", title: note.evidenceType, description: note.note, revision: 0, sourceVersion: 1,
     } } } });
@@ -159,6 +165,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   await expect(page.getByRole("button", { name: "Share goal with player", exact: true })).toHaveText("Share with player");
 
   const focusTip = focusShare.locator(".idp-share-tooltip");
+  await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");
   await expect(focusTip).toBeHidden();
   await focusShare.hover();
   await expect(focusTip).toBeVisible();
@@ -179,6 +186,54 @@ test("focus and observation share icons have a tooltip and open the existing pre
   await expect(dialog.getByText(note.note)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeEnabled();
   expect(writes).toEqual([]);
+});
+
+test("sharing icons reflect player visibility after a focus is withdrawn", async ({ page }) => {
+  const focus = { ...focuses[0], id: "4765b949-4f59-4303-9d91-1515353b0101" };
+  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", focusId: focus.id, note: "Opened the passing lane", evidenceType: "Coach Note" };
+  let shared = { ...focus, kind: "focus", published: true, visible: true, revision: 1, sourceVersion: 4 };
+  let available = true;
+  const readSharing = () => available ? [shared, { ...note, kind: "observation", published: true, visible: shared.visible }] : null;
+  await page.clock.install();
+  await mount(page, { rows: [focus], evidence: [note], courageCoach: true, readSharing });
+  let confirmWithdraw;
+  const pendingWithdraw = new Promise((resolve) => { confirmWithdraw = resolve; });
+  await page.route("**/api/idp?action=player-sharing&playerId=p1**", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toMatchObject({ id: focus.id, operation: "withdraw", revision: 1 });
+      await pendingWithdraw;
+      shared = { ...shared, published: false, visible: false, revision: 2 };
+    } else if (!new URL(route.request().url()).searchParams.has("kind")) {
+      return route.fallback();
+    }
+    return route.fulfill({ json: { sharing: { item: shared } } });
+  });
+  const focusShare = page.getByRole("button", { name: "Share focus with player", exact: true });
+  const noteShare = page.getByRole("button", { name: "Share observation with player", exact: true });
+  await expect(focusShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
+  await focusShare.click();
+  const dialog = page.getByRole("dialog", { name: "Share focus", exact: true });
+  await dialog.getByRole("button", { name: "Remove from player view" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Removing from player view…");
+  await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  confirmWithdraw();
+  await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");
+  await expect(focusShare).toBeFocused();
+  await expect(noteShare).toHaveAttribute("data-idp-share-status", "hidden");
+  await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared, hidden from player");
+  await expect(noteShare.locator(".idp-share-slash")).toBeVisible();
+
+  shared = { ...shared, published: true, visible: true, revision: 3 };
+  await page.clock.fastForward(30000);
+  await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared with player");
+  available = false;
+  await page.clock.fastForward(30000);
+  await expect(noteShare).toHaveAttribute("data-idp-share-status", "unavailable");
+  await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
 });
 
 test("a Courage coach can publish and withdraw a legacy player focus", async ({ page }) => {
@@ -217,10 +272,10 @@ for (const kind of ["goal", "focus"]) {
     const fixture = isFocus
       ? { rows: [{ ...focuses[0], ...record }] }
       : { goals: [{ ...record, focusId: "main-focus", status: "active" }] };
-    await mount(page, { courageCoach: true, ...fixture });
+    let item = { ...record, kind, visible: false, published: false, revision: 0, sourceVersion: 4, nextStep: "" };
+    await mount(page, { courageCoach: true, ...fixture, readSharing: () => [item] });
     if (isFocus) await page.evaluate(() => document.body.classList.add("is-dark-mode"));
 
-    let item = { ...record, kind, visible: false, published: false, revision: 0, sourceVersion: 4, nextStep: "" };
     const changes = [];
     await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
       if (route.request().method() === "POST") {
@@ -228,6 +283,8 @@ for (const kind of ["goal", "focus"]) {
         changes.push(change);
         const published = change.operation === "publish";
         item = { ...item, visible: published, published, revision: item.revision + 1, nextStep: change.nextStep ?? item.nextStep };
+      } else if (!new URL(route.request().url()).searchParams.has("kind")) {
+        return route.fallback();
       }
       return route.fulfill({ json: { sharing: { item } } });
     });
@@ -247,6 +304,7 @@ for (const kind of ["goal", "focus"]) {
     }
     await confirmedShare.click();
     await expect(dialog.getByRole("status")).toHaveText("Shared with Player One.");
+    if (isFocus) await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
     expect(changes).toEqual([{
       id: record.id, kind, operation: "publish", revision: 0, sourceVersion: 4,
       ...(isFocus ? { nextStep: "Scan both shoulders." } : {}),

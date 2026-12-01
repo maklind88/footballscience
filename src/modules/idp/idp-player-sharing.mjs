@@ -1,3 +1,5 @@
+import { idpShareStatusScope, syncIdpShareStatus } from "./idp-player-share-status.mjs";
+
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
 const goalStatuses = new Set(["active", "paused", "achieved", "at_risk"]);
@@ -8,6 +10,7 @@ const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
   <circle cx="6" cy="12" r="3"></circle>
   <circle cx="18" cy="19" r="3"></circle>
   <path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"></path>
+  <path class="idp-share-slash" d="M3 3 21 21"></path>
 </svg>`;
 
 function escapeHtml(value = "") {
@@ -27,7 +30,7 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
   const iconOnly = kind !== "goal";
-  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player">${iconOnly ? `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>` : "Share with player"}</button>`;
+  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${iconOnly ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>` : "Share with player"}</button>`;
 }
 
 function validItem(item, kind, id) {
@@ -79,6 +82,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
   const profile = getPlayer(runtime);
   const { idpShareKind: kind, idpShareId: id } = trigger.dataset;
   if (!profile || !kindLabels.has(kind) || !savedIdPattern.test(id)) return true;
+  const scope = idpShareStatusScope(runtime);
   event.preventDefault();
 
   const doc = trigger.ownerDocument;
@@ -100,7 +104,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
   const form = dialog.querySelector("form");
   const feedback = dialog.querySelector("[role='status']");
   const reload = dialog.querySelector("[data-idp-share-reload]");
-  const stillCurrent = () => dialog.open && getPlayer(runtime)?.playerId === profile.playerId;
+  const stillCurrent = () => dialog.open && idpShareStatusScope(runtime) === scope;
   let item;
   let saving = false;
   let mustReload = false;
@@ -145,9 +149,12 @@ export function handleIdpPlayerSharingClick(event, runtime) {
     feedback.textContent = operation === "publish" ? "Sharing…" : "Removing from player view…";
     try {
       const result = await runtime.api.savePlayerSharingItem(profile.playerId, change);
-      if (!stillCurrent()) return;
       const next = result.sharing?.item;
       if (!validItem(next, kind, id)) throw new Error("Sharing status could not be confirmed.");
+      if (kind !== "goal" && idpShareStatusScope(runtime) === scope) {
+        void syncIdpShareStatus(runtime, { confirmedItem: next });
+      }
+      if (!stillCurrent()) return;
       item = next;
       form.innerHTML = renderPreview(item);
       reload.hidden = true;

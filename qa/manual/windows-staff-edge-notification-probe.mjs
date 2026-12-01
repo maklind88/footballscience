@@ -29,8 +29,23 @@ const args = process.argv.slice(2);
 const openControl = args.includes('--open-control');
 const installedProfile = args.includes('--installed-profile');
 const observeWorker = args.includes('--observe-worker');
+const verifyBuiltInWnsPolicy = args.includes('--verify-builtin-wns-policy');
 const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
 const stages = { isolated: true, browserMode: 'Edge browser window', stateAtSend: openControl ? 'staff-open' : 'staff-closed', marker, os: process.platform, architecture: process.arch };
+if (verifyBuiltInWnsPolicy) {
+  stages.pushProviderResponses = [];
+  const sendNotification = webPush.sendNotification;
+  webPush.sendNotification = async function(...input) {
+    const result = await sendNotification.apply(this, input);
+    const responses = { statusCode: result.statusCode };
+    for (const key of ['x-wns-status', 'x-wns-notificationstatus', 'x-wns-deviceconnectionstatus']) {
+      const value = result.headers?.[key];
+      if (typeof value === 'string' && /^(received|dropped|channelthrottled|connected|disconnected|tempconnected)$/i.test(value)) responses[key] = value;
+    }
+    stages.pushProviderResponses.push(responses);
+    return result;
+  };
+}
 const execute = promisify(execFile);
 let device;
 let session;
@@ -41,6 +56,7 @@ const pageObservations = [];
 const pageDiagnostics = [];
 const workerObservations = [];
 const originalWorkerFile = '/qa-original-staff-worker.js';
+let originalWorkerSource;
 const workerObserver = `
 const expectedTags = new Map([
   [${JSON.stringify(`footballscience-chat-${threadId}`)}, 'chat'],
@@ -208,10 +224,8 @@ function json(res, status, payload) {
 async function serve(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (observeWorker && (url.pathname === '/footballscience-sw.js' || url.pathname === originalWorkerFile)) {
-    const original = await readFile(join(root, 'footballscience-sw.js'));
-    stages.workerSourceSha256 = createHash('sha256').update(original).digest('hex');
     res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
-    return res.end(url.pathname === originalWorkerFile ? original : workerObserver);
+    return res.end(url.pathname === originalWorkerFile ? originalWorkerSource : workerObserver);
   }
   if (assets.has(url.pathname)) {
     let data = await readFile(join(root, url.pathname.slice(1)));
@@ -507,7 +521,8 @@ async function probeInstalledEdgeProfile() {
   stages.browserMode = 'Edge ordinary profile pending installed identity';
   await installPolicyForSyntheticApp();
   const edgePath = join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
-  const proc = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--force-renderer-accessibility', '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
+  const firstPage = verifyBuiltInWnsPolicy ? 'edge://policy' : 'about:blank';
+  const proc = spawn(edgePath, ['--no-first-run', '--no-default-browser-check', '--force-renderer-accessibility', '--remote-debugging-port=0', firstPage], { stdio: 'ignore' });
   proc.on('error', error => { stages.browserLaunchError = error.code; });
   proc.unref();
 
@@ -529,6 +544,10 @@ async function probeInstalledEdgeProfile() {
   const link = registration?.links.find(candidate => candidate.hasAumid && candidate.startMenuLink);
   stages.installRegistration = { links: registration?.links.map(({ path, aumid, ...safe }) => safe), memberOfElevatedAdministrators: registration?.memberOfElevatedAdministrators };
   assert.ok(link, 'No native Staff QA shortcut with Windows AppUserModelID was registered by Edge.');
+  if (verifyBuiltInWnsPolicy) {
+    stages.builtInWnsPolicy = await runNativeUi('--read-edge-wns-policy').catch(() => ({ observed: false }));
+    console.log(`Edge policy UI reported ${JSON.stringify(stages.builtInWnsPolicy)}.`);
+  }
   await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:STAFF_QA_SHORTCUT'], {
     windowsHide: true, timeout: 10000, env: { ...process.env, STAFF_QA_SHORTCUT: link.path },
   });
@@ -594,7 +613,7 @@ async function probeInstalledEdgeProfile() {
       stages.clicks[name] = { click, openedProperView: Boolean(target), standalone: target?.standalone };
       await runNativeUi('--close-staff');
     } catch (error) {
-      stages.clicks[name] = { clicked: false, diagnostic: error.stderr?.trim().slice(-1000) || error.stdout?.trim().slice(-1000) || error.message.split('\n')[0] };
+      stages.clicks[name] = { clicked: false, diagnostic: error.stdout?.trim().slice(-1000) || error.stderr?.trim().slice(-1000) || error.message.split('\n')[0] };
     }
   }
   stages.chromeProcessCount = (await chromeProcesses()).length;
@@ -625,6 +644,11 @@ const server = createServer((req, res) => {
 const profile = await mkdtemp(join(tmpdir(), 'fs-staff-notification-profile-'));
 let origin;
 try {
+  if (observeWorker) {
+    const { stdout } = await execute('git', ['cat-file', 'blob', 'HEAD:footballscience-sw.js'], { encoding: 'buffer' });
+    originalWorkerSource = stdout;
+    stages.workerSourceSha256 = createHash('sha256').update(originalWorkerSource).digest('hex');
+  }
   await new Promise((resolveBinding, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolveBinding);

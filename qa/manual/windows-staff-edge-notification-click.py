@@ -93,10 +93,30 @@ def edge_click(desktop, label):
     return 1
 
 
+def read_edge_wns_policy(desktop):
+    processes = process_ids({'msedge.exe'})
+    for window in desktop.windows():
+        if window.process_id() not in processes or 'polic' not in window.window_text().lower():
+            continue
+        for control in window.descendants(title='ForceBuiltInPushMessagingClient'):
+            row = control.parent()
+            for _ in range(3):
+                if row.element_info.control_type in {'DataItem', 'Group'}:
+                    values = {item.window_text().strip().lower() for item in row.descendants()}
+                    if values.intersection({'true', 'false'}):
+                        return {'observed': True, 'value': 'true' in values and 'false' not in values, 'ok': 'ok' in values}
+                row = row.parent()
+            return {'observed': True, 'value': None}
+    return {'observed': False}
+
+
 def main():
     label, *extra = sys.argv[1:]
     if label == '--edge-click':
         return edge_click(Desktop(backend='uia'), extra[0])
+    if label == '--read-edge-wns-policy':
+        print(json.dumps(read_edge_wns_policy(Desktop(backend='uia'))))
+        return 0
     if label == '--notification-state':
         state = ctypes.c_int()
         hr = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))

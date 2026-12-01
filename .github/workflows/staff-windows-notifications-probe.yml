@@ -13,10 +13,6 @@ jobs:
     name: Windows 11 Edge native Staff notifications
     runs-on: windows-11-arm
     timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        state: [closed, open-control]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -50,15 +46,30 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install the Windows native click fixture dependency
         run: python -m pip install --disable-pip-version-check pywinauto==0.6.9
-      - name: Observe production worker in installed Edge and Windows Notiscenter
-        env:
-          STAFF_EDGE_PROBE_STATE: ${{ matrix.state }}
+      - name: Test Microsoft Edge's built-in WNS client on the disposable Windows guest
         shell: pwsh
         run: |
-          if ($env:STAFF_EDGE_PROBE_STATE -eq 'open-control') {
-            node qa/manual/windows-staff-edge-notification-probe.mjs --installed-profile --observe-worker --open-control
-          } else {
-            node qa/manual/windows-staff-edge-notification-probe.mjs --installed-profile --observe-worker
+          if ($env:GITHUB_ACTIONS -ne 'true') { throw 'A disposable GitHub-hosted Windows guest is required' }
+          $policy = 'ForceBuiltInPushMessagingClient'
+          $registryPath = 'SOFTWARE\Policies\Microsoft\Edge'
+          foreach ($hive in @('HKCU:', 'HKLM:')) {
+            if ($null -ne (Get-ItemPropertyValue -Path "$hive\$registryPath" -Name $policy -ErrorAction SilentlyContinue)) {
+              throw 'An existing Edge WNS client policy must be preserved'
+            }
+          }
+          $running = @(Get-Process -Name 'msedge','msedge_proxy' -ErrorAction SilentlyContinue)
+          if ($running.Count -ne 0) { throw 'Edge must start after the disposable guest policy is set' }
+          $key = "HKLM:\$registryPath"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name $policy -Value 1 -PropertyType DWord -ErrorAction Stop | Out-Null
+          try {
+            if ((Get-ItemPropertyValue -Path $key -Name $policy) -ne 1) { throw 'Could not verify the temporary Edge WNS client policy' }
+            Write-Output 'Temporary ForceBuiltInPushMessagingClient=1 confirmed before Edge startup'
+            node qa/manual/windows-staff-edge-notification-probe.mjs --installed-profile --observe-worker --verify-builtin-wns-policy
+            if ($LASTEXITCODE -ne 0) { throw "Edge WNS probe exited $LASTEXITCODE" }
+          } finally {
+            Remove-ItemProperty -Path $key -Name $policy -ErrorAction Stop
+            Write-Output 'Temporary Edge WNS policy removed from the disposable guest'
           }
       - name: Record selected browser and Windows shell notification settings
         if: always()

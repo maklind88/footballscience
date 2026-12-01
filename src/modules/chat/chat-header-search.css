@@ -100,6 +100,21 @@
   opacity: .45 !important;
 }
 
+@media (min-width: 821px) {
+  .dashboard-chat-widget.is-open .dashboard-chat-conversation-search {
+    padding-inline: clamp(.9rem, 2.7vw, 2.6rem);
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-conversation-search > input[type="search"] {
+    flex-basis: 0;
+    max-width: none;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-conversation-search .dashboard-chat-search-nav > strong {
+    inline-size: 10ch;
+  }
+}
+
 @media (max-width: 820px) {
   .dashboard-chat-widget.is-open.is-mobile-inbox .dashboard-chat-widget-actions > .dashboard-chat-search-toggle {
     display: none !important;

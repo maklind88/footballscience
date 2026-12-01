@@ -1131,6 +1131,7 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   const searchToggle = header.getByRole("button", { name: "Search messages", exact: true });
   const searchPanel = panel.locator("[data-dashboard-chat-search-panel]");
   const messageSearch = searchPanel.getByRole("searchbox", { name: "Search messages" });
+  const searchNavigation = searchPanel.getByRole("group", { name: "Search result navigation" });
   const searchPosition = searchPanel.locator(".dashboard-chat-search-nav strong");
   const activeMatch = panel.locator('[data-dashboard-chat-search-active="true"]');
   const details = panel.locator(".dashboard-chat-details-panel");
@@ -1152,9 +1153,15 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await searchToggle.click();
   await expect(searchToggle).toHaveAttribute("aria-expanded", "true");
   await expect(messageSearch).toBeFocused();
+  const searchPanelBounds = await searchPanel.boundingBox();
+  const searchInputBounds = await messageSearch.boundingBox();
+  const emptyNavigationBounds = await searchNavigation.boundingBox();
+  expect(searchInputBounds.width).toBeGreaterThan(searchPanelBounds.width * 0.7);
+  expect(searchInputBounds.x + searchInputBounds.width).toBeLessThan(emptyNavigationBounds.x);
   await messageSearch.fill("Recovery");
   await expect(messageSearch).toBeFocused();
   await expect(searchPosition).toHaveText("1 / 2");
+  expect((await searchNavigation.boundingBox()).x).toBeCloseTo(emptyNavigationBounds.x, 0);
   await expect(activeMatch).toHaveAttribute("data-dashboard-chat-message-id", "qa-control-first");
   await messageSearch.press("Enter");
   await expect(searchPosition).toHaveText("2 / 2");

@@ -16,6 +16,11 @@
   const API_ADMIN_USERS = "/api/admin-users";
   const API_AUTH_LOGIN = "/api/client-config";
   const PLAYER_PORTAL_SIGN_IN = "Sign in to Player Portal at player.footballscience.xyz.";
+  const SESSION_SAVE_ERROR = "Could not save your sign-in on this browser. Try again.";
+  const SESSION_RESTORE_ERROR = "Could not verify your saved sign-in. Reload to try again.";
+  const ENDED_SESSION_ERRORS = new Set([
+    "refresh_token_already_used", "refresh_token_not_found", "session_expired", "session_not_found", "user_banned", "user_not_found",
+  ]);
   const API_PROFILE_IMAGE = "/api/profile-image";
   const API_USER_LOOKUP = "/api/user-lookup";
   const API_SEND_RESET = "/api/send-reset";
@@ -282,6 +287,7 @@
   let authRefreshTokenPromise = null;
   let authSessionReadPromise = null;
   let currentUserProfileRefresh = null;
+  let profileReverificationNeeded = false;
   let workspacePreviewOwnerId = "";
   let userCacheRefresh = null;
   let postAuthHydrationTimer = 0;
@@ -633,11 +639,17 @@ async function getActiveAccessToken() {
   if (authState.session?.access_token) {
     return authState.session.access_token;
   }
-  if (!authState.supabase) {
+  if (!authState.supabase || profileReverificationNeeded || authState.isSigningOut) {
     return null;
   }
   try {
     const { data } = await readSupabaseSession();
+    if (profileReverificationNeeded || authState.isSigningOut) {
+      return null;
+    }
+    if (authState.session?.access_token) {
+      return authState.session.access_token;
+    }
     const session = data?.session || null;
     if (!session?.access_token) {
       return null;
@@ -749,9 +761,6 @@ async function getActiveAccessToken() {
     if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
     const payload = await readJsonResponse(response);
     if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
-    if (response.status === 401 && authState.currentUser) {
-      await signOut();
-    }
     return {
       ok: response.ok,
       status: response.status,
@@ -2396,20 +2405,33 @@ async function getActiveAccessToken() {
     const isCurrent = () => currentUserProfileRefresh === refresh && authState.session === session &&
       authState.session?.access_token === token && getCentralReadScope() === scope;
     refresh.promise = (async () => {
-    const response = await apiRequest(`${API_ADMIN_USERS}?me=1`, {
+    const requestProfile = () => apiRequest(`${API_ADMIN_USERS}?me=1`, {
       method: "GET",
       timeoutMs: 8000,
       isCurrent,
     });
+    let response = await requestProfile();
+    // The API also returns 401 when it cannot reach the identity provider.
+    if (response.status === 401 && isCurrent()) response = await requestProfile();
     if (!isCurrent()) return null;
     const meUser = response.payload?.user || response.payload?.payload?.user || null;
-    if (!response.ok || meUser?.id !== normalizedSessionUserId) {
+    const verified = response.ok && meUser?.id === normalizedSessionUserId;
+    if (response.status === 401 || (profileReverificationNeeded && !verified)) {
+      profileReverificationNeeded = true;
+      workspacePreviewOwnerId = "";
+      clearAuthState();
+      showLogin();
+      toFormError(SESSION_RESTORE_ERROR, true);
+      return null;
+    }
+    if (!verified) {
       if (workspacePreviewOwnerId) {
         workspacePreviewOwnerId = "";
         notifyAuthChange(authState.currentUser);
       }
       return null;
     }
+    profileReverificationNeeded = false;
     workspacePreviewOwnerId = response.payload.canPreviewWorkspaces === true ? normalizedSessionUserId : "";
     setCurrentUserFromSession(meUser);
     return authState.currentUser;
@@ -2565,7 +2587,7 @@ async function getActiveAccessToken() {
             await hydrateCurrentUser(directResult.data.session, { waitForCentral: false, waitForProfile: true });
             if (isPlayerPortalSession(directResult.data.session)) return { ok: false, reason: PLAYER_PORTAL_SIGN_IN };
             if (isPausedAccount(authState.currentUser)) { await signOut(); return { ok: false, reason: "This account is paused. Contact an admin." }; }
-            return { ok: true };
+            return authState.currentUser ? { ok: true } : { ok: false, reason: SESSION_RESTORE_ERROR };
           }
         }
         const message = String(loginResponse.payload?.reason || "").toLowerCase();
@@ -2577,17 +2599,18 @@ async function getActiveAccessToken() {
       const session = loginResponse.payload?.session || null;
       if (!session?.access_token || !session?.refresh_token) return { ok: false, reason: "Could not start a session." };
       if (isPlayerPortalSession(session)) return { ok: false, reason: PLAYER_PORTAL_SIGN_IN };
-      authState.session = session;
-      withTimeout(
-        authState.supabase.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}),
-        5000,
-        "Supabase local session save took too long."
-      ).catch((error) => {
-        console.warn("Supabase local session save failed after server login.", error);
-      });
-      await hydrateCurrentUser(session, { waitForCentral: false, waitForProfile: true });
+      const saved = await withTimeout(
+        authState.supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token }),
+        12000,
+        SESSION_SAVE_ERROR,
+      );
+      const savedSession = saved?.data?.session;
+      if (saved?.error || !savedSession?.access_token || !savedSession.user?.id || savedSession.user.id !== session.user?.id) {
+        return { ok: false, reason: SESSION_SAVE_ERROR };
+      }
+      await hydrateCurrentUser(savedSession, { waitForCentral: false, waitForProfile: true });
       if (isPausedAccount(authState.currentUser)) { await signOut(); return { ok: false, reason: "This account is paused. Contact an admin." }; }
-      return { ok: true };
+      return authState.currentUser ? { ok: true } : { ok: false, reason: SESSION_RESTORE_ERROR };
     } catch (error) {
       return { ok: false, reason: error?.message || "Sign in failed." };
     }
@@ -3146,8 +3169,7 @@ async function getActiveAccessToken() {
     try {
       return await withTimeout(authState.supabase.auth.getSession(), 8000, "Session lookup timed out.");
     } catch (error) {
-      console.warn("Supabase session lookup failed; continuing with cached session.", error);
-      return { data: { session: authState.session || null }, error: null };
+      return { data: { session: null }, error };
     } finally {
       authSessionReadPromise = null;
     }
@@ -3155,15 +3177,17 @@ async function getActiveAccessToken() {
     return authSessionReadPromise;
   }
   async function hydrateFromExistingSession() {
-    let sessionResult;
-    try {
+    let sessionResult = await readSupabaseSession();
+    if (sessionResult?.error && !ENDED_SESSION_ERRORS.has(sessionResult.error.code)) {
       sessionResult = await readSupabaseSession();
-    } catch {
-      return;
     }
     const { data, error } = sessionResult || {};
     if (error) {
-      await signOut({ remote: false });
+      if (ENDED_SESSION_ERRORS.has(error.code)) {
+        await signOut({ remote: false });
+      } else {
+        toFormError(SESSION_RESTORE_ERROR, true);
+      }
       return;
     }
     if (data?.session) {
@@ -3199,6 +3223,7 @@ async function getActiveAccessToken() {
     const forgotPasswordToggle = document.getElementById("forgotPasswordToggle");
     const forgotPasswordForm = document.getElementById("forgotPasswordForm");
     const forgotPasswordIdentifier = document.getElementById("forgotPasswordIdentifier");
+    let loginSubmissionPending = false;
     setLoginBusy(true, "Loading...");
     const loginInitSafetyTimer = window.setTimeout(() => {
       if (!authState.isReady && !authState.supabase && !authState.devMode) {
@@ -3285,11 +3310,13 @@ async function getActiveAccessToken() {
     };
     loginForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (loginSubmissionPending) return;
       if (!usernameInput || !passwordInput) {
         toFormError("Login form is not ready yet.");
         return;
       }
       const identifier = usernameInput.value;
+      loginSubmissionPending = true;
       setLoginBusy(true, "Signing in...");
       toFormError("Checking login...");
       try {
@@ -3307,6 +3334,7 @@ async function getActiveAccessToken() {
       } catch (error) {
         toFormError(error?.message || "Login failed.", true);
       } finally {
+        loginSubmissionPending = false;
         setLoginBusy(false);
       }
     });
@@ -3376,6 +3404,9 @@ async function getActiveAccessToken() {
     window.clearTimeout(loginInitSafetyTimer);
     setLoginBusy(false);
     authState.supabase.auth.onAuthStateChange(async (event, session) => {
+      // Supabase waits for this notification before returning from a password sign-in.
+      // The form verifies the profile after the session save has returned.
+      if (event === "SIGNED_IN" && loginSubmissionPending) return;
       if (session) {
         if (authState.session?.access_token === session.access_token && authState.currentUser?.id) {
           queuePostAuthHydration(session);

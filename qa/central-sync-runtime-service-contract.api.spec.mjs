@@ -1952,6 +1952,37 @@ for (const partial of [false, true]) {
       expect(h.autosaveStatuses).toEqual(scopeChange ? [] : [[key, "issue", "Local changes need review"]]);
     });
   }
+
+  test(`a retained Sessions review leaves a newer memory-only save warning visible (partial=${partial})`, async () => {
+    const h = createServiceHarness({ getReadScope: () => "actor-A" });
+    const key = "football-session-planner-v1";
+    const bridge = h.win.footballScienceCentralState;
+    const review = { status: "review", change: { id: "retained" } };
+    let workingCopy = null, startReading, releaseReviews;
+    const reading = new Promise(resolve => { startReading = resolve; });
+    const reviews = new Promise(resolve => { releaseReviews = resolve; });
+    bridge.isKeyHydrated = value => value === key;
+    bridge.getSessionPendingState = async () => null;
+    bridge.getSessionWorkingCopy = () => workingCopy;
+    bridge.getSessionSaveReviews = async () => { startReading(); return reviews; };
+    const before = structuredClone(h.manifest);
+    const retry = () => h.service.retryCentral(() => h.manifest, partial ? { readKeys: [key] } : {});
+
+    const refresh = retry();
+    await reading;
+    workingCopy = { value: "Unsaved edit made while the review was loading" };
+    releaseReviews([review]);
+    await refresh;
+    expect(h.autosaveStatuses).toEqual([]);
+
+    workingCopy = null;
+    await retry();
+    await h.service.flushCentralStateWrites();
+    expect(await bridge.getSessionSaveReviews()).toEqual([review]);
+    expect(h.autosaveStatuses).toEqual([[key, "issue", "Local changes need review"]]);
+    expect(h.syncCalls).toEqual([]);
+    expect(h.manifest).toEqual(before);
+  });
 }
 
 

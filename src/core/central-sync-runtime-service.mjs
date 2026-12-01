@@ -209,7 +209,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const key = sessionPlannerStorageKey;
     if (!scope || !bridge?.isKeyHydrated?.(key) || !bridge.getSessionSaveReviews) return;
     const reviews = await bridge.getSessionSaveReviews();
-    if (reviews.length && scope === bridge.getReadScope?.() && bridge.isKeyHydrated(key)) {
+    // A newer edit may have become memory-only while the review was loading.
+    if (reviews.length && scope === bridge.getReadScope?.() && bridge.isKeyHydrated(key) && !bridge.getSessionWorkingCopy?.()) {
       reportSyncStatus(key, "issue", "Local changes need review");
     }
   }

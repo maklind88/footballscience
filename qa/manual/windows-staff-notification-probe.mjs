@@ -162,13 +162,10 @@ async function verifyWindowsNotifications(origin, appClosedAt, snapshot = false)
 }
 
 async function chromeProcesses() {
-  const command = 'ConvertTo-Json -Compress -InputObject @(Get-Process -Name chrome,chrome_proxy,notification_helper,chrome_crashpad_handler -ErrorAction SilentlyContinue | Select-Object ProcessName,Id)';
-  const { stdout } = await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-    windowsHide: true, timeout: 5000,
-  });
-  const processes = JSON.parse(stdout);
-  assert.ok(Array.isArray(processes), 'Windows did not return a complete process snapshot.');
-  return processes;
+  const { stdout } = await execute('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000 });
+  assert.match(stdout, /^"[^"]+","\d+",/m, 'Windows did not return a complete process snapshot.');
+  const chromeImage = /^"(chrome|chrome_proxy|notification_helper|chrome_crashpad_handler)\.exe","(\d+)",/gim;
+  return Array.from(stdout.matchAll(chromeImage), ([, name, pid]) => ({ name: name.toLowerCase(), pid: Number(pid) }));
 }
 
 async function sendBothNotifications() {
@@ -191,7 +188,7 @@ function launchChrome(profile, appUrl) {
 
 async function probeWhileChromeIsExited(origin, profile) {
   const running = await chromeProcesses();
-  assert.ok(running.some(process => process.ProcessName === 'chrome'), 'Chrome process monitor did not detect the running browser.');
+  assert.ok(running.some(process => process.name === 'chrome'), 'Chrome process monitor did not detect the running browser.');
   await session.close();
   session = null;
   assert.deepEqual(await chromeProcesses(), [], 'Chrome or a Chrome helper remained after browser exit.');

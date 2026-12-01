@@ -148,10 +148,17 @@ const runtime = createDashboardChatNotificationLinkRuntime({
 });
 await runtime.openFromUrl();
 const report = values => fetch('/qa-page-diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(values) });
+if (${verifyBuiltInWnsPolicy}) void report({ beforeOptInPermission: window.Notification?.permission });
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   void report({ action: button.id || button.dataset.staffNotificationAction || '', trusted: event.isTrusted });
+  if (${verifyBuiltInWnsPolicy} && button.dataset.staffNotificationAction === 'enable') {
+    for (const delay of [2000, 7000]) window.setTimeout(() => {
+      const status = document.querySelector('[data-staff-notification-status]');
+      void report({ afterOptInPermission: window.Notification?.permission, status: status?.textContent?.slice(0, 180) });
+    }, delay);
+  }
 });
 const entry = document.querySelector('#staffDesktopNotificationsButton');
 entry.addEventListener('click', () => {
@@ -420,7 +427,25 @@ async function waitForObservation(predicate, timeout = 10000) {
 }
 
 const edgePolicyKey = 'HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge';
+const qaNotificationPolicyKey = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\NotificationsAllowedForUrls';
 let installPolicyWritten = false;
+let qaNotificationPolicyWritten = false;
+
+async function allowNotificationsForSyntheticOrigin() {
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
+  for (const key of [qaNotificationPolicyKey, qaNotificationPolicyKey.replace('HKLM', 'HKCU')]) {
+    const existing = await execute('reg.exe', ['query', key], { windowsHide: true }).then(() => true, error => {
+      if (error.code === 1 && /unable to find|could not find|not found/i.test(error.stderr)) return false;
+      throw error;
+    });
+    assert.ok(!existing, 'A pre-existing site notification policy must be preserved.');
+  }
+  await execute('reg.exe', ['add', qaNotificationPolicyKey, '/v', '1', '/t', 'REG_SZ', '/d', origin, '/f'], { windowsHide: true });
+  qaNotificationPolicyWritten = true;
+  const { stdout } = await execute('reg.exe', ['query', qaNotificationPolicyKey, '/v', '1'], { windowsHide: true });
+  assert.ok(stdout.split(/\s+/).includes(origin), 'The exact loopback site notification permission was not written.');
+  stages.syntheticOriginAllowed = true;
+}
 
 async function installPolicyForSyntheticApp() {
   const key = 'WebAppInstallForceList';
@@ -519,6 +544,7 @@ async function observeNativeHistograms() {
 async function probeInstalledEdgeProfile() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Normal-profile setup is allowed only inside the disposable Windows guest.');
   stages.browserMode = 'Edge ordinary profile pending installed identity';
+  if (verifyBuiltInWnsPolicy) await allowNotificationsForSyntheticOrigin();
   await installPolicyForSyntheticApp();
   const edgePath = join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe');
   const firstPage = verifyBuiltInWnsPolicy ? 'edge://policy' : 'about:blank';
@@ -553,13 +579,17 @@ async function probeInstalledEdgeProfile() {
   });
   assert.ok(await waitForObservation(() => pageObservations.some(event => event.workspace === 'home' && event.standalone), 20000), 'Registered Edge shortcut did not launch a standalone Staff window.');
   stages.browserMode = 'Edge ordinary profile installed PWA via Windows shortcut';
+  if (verifyBuiltInWnsPolicy) {
+    stages.beforeOptInPermission = (await waitForObservation(() => pageDiagnostics.find(event => event.beforeOptInPermission), 6000))?.beforeOptInPermission;
+    assert.equal(stages.beforeOptInPermission, 'granted', 'Edge did not grant notifications for the isolated loopback address.');
+  }
   const getHistograms = await observeNativeHistograms();
   stages.windowsNotificationState = await runNativeUi('--notification-state');
   stages.entryActivation = await runNativeUi('--edge-click', 'Desktop notifications');
   assert.ok(await waitForObservation(() => pageDiagnostics.some(event => event.action === 'staffDesktopNotificationsButton'), 4000),
     'The isolated Staff entry activation never reached the page.');
   stages.optInActivation = await runNativeUi('--edge-click', 'Enable on this device');
-  if (!await waitForObservation(() => device, 2500)) {
+  if (!verifyBuiltInWnsPolicy && !await waitForObservation(() => device, 2500)) {
     try { await runNativeUi('--edge-click', 'Allow'); } catch (error) { stages.permissionPromptIssue = error.stdout?.slice(-400); }
   }
   assert.ok(await waitForObservation(() => device, 22000), 'No installed Edge WNS subscription was registered.');
@@ -752,6 +782,10 @@ try {
 } finally {
   if (installedProfile) stages.pageDiagnostics = pageDiagnostics.slice(-16);
   if (observeWorker) stages.workerObservations = workerObservations;
+  if (qaNotificationPolicyWritten) {
+    stages.syntheticOriginPolicyRemoved = await execute('reg.exe', ['delete', qaNotificationPolicyKey, '/f'], { windowsHide: true }).then(() => true, () => false);
+    if (!stages.syntheticOriginPolicyRemoved) process.exitCode = 1;
+  }
   if (installPolicyWritten) {
     stages.policyRemoved = await execute('reg.exe', ['delete', edgePolicyKey, '/v', 'WebAppInstallForceList', '/f'], { windowsHide: true }).then(() => true, () => false);
   }

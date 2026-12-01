@@ -106,16 +106,21 @@ function renderWellness({ wellness, players, playerId, date }, escape) {
   const byPlayer = new Map(players.map((player) => [player.id, player]));
   const rows = playerId ? wellness : wellness.filter((entry) => entry.date === date);
   const answerCount = playerId ? `${rows.length} days recorded` : `${rows.length} of ${players.length} players recorded`;
-  const average = !playerId && rows.length ? rows.reduce((total, { score }) => total + score, 0) / rows.length : null;
+  const hasPlayerResponses = rows.some(({ source }) => source === "player");
+  const scores = rows.filter(({ source, score }) => source !== "player" && Number.isFinite(score));
+  const average = !playerId && scores.length ? scores.reduce((total, { score }) => total + score, 0) / scores.length : null;
+  const averageLabel = hasPlayerResponses ? "Average of imported scores" : "Squad average";
   return `<section class="pr-checkin-section pr-panel">
     <header class="pr-panel-head"><div><h2>Wellness</h2><p>${answerCount}</p></div>
-      ${average !== null ? `<strong>${format.format(average)} / 100 <small>Squad average</small></strong>` : ""}</header>
+      ${average !== null ? `<strong>${format.format(average)} / 100 <small>${averageLabel}</small></strong>` : ""}</header>
     ${rows.length ? `<div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable Wellness records">
       <table class="pr-table pr-checkin-table"><thead><tr><th scope="col">${playerId ? "Day" : "Player"}</th>
-        ${wellnessFields.map(([, label]) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
+        ${wellnessFields.map(([, label]) => `<th scope="col">${label}</th>`).join("")}
+        ${hasPlayerResponses ? '<th scope="col">Source</th>' : ""}</tr></thead>
       <tbody>${rows.map((row) => `<tr><th scope="row">
         ${playerId ? dateLabel(row.date) : escape(byPlayer.get(row.playerId)?.name ?? "Player")}</th>
-        ${wellnessFields.map(([key]) => `<td>${text(row[key], escape)}</td>`).join("")}</tr>`).join("")}
+        ${wellnessFields.map(([key]) => `<td>${text(row[key], escape)}</td>`).join("")}
+        ${hasPlayerResponses ? `<td>${row.source === "player" ? "Player app" : "Imported"}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : '<p class="pr-placeholder">No Wellness records for this selection.</p>'}
   </section>`;
 }

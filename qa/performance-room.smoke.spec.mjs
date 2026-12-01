@@ -659,6 +659,7 @@ test("Team week compares measured players and Squad units on the same activity",
 test("staff follow up Wellness by Squad profile and open RPE for selected linked players", async ({ page }) => {
   const requests = [];
   const responses = [];
+  const wellness = [{ playerId: "qa-player-a", date: day, score: 82.5, sleepQuality: "Normal" }];
   const backend = {
     canEdit: true, records: [], writes: [],
     checkins(request, params, entries) {
@@ -677,7 +678,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
         linkedPlayerIds: ["qa-player-a"],
         players: entries[squadKey].players,
         activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
-        wellness: [{ playerId: "qa-player-a", date: day, score: 82.5, sleepQuality: "Normal" }],
+        wellness,
         rpe: responses,
       };
     },
@@ -687,6 +688,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   expect(requests).toEqual([null]);
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
+  await expect(room.getByText("Squad average", { exact: true })).toBeVisible();
   expect(requests).toEqual([null]);
   await expect(room.getByRole("link", { name: /Player Profile/ })).toHaveAttribute("href", "https://player.footballscience.xyz/");
   await expect(room.getByRole("cell", { name: "Account not linked" })).toHaveCount(2);
@@ -695,8 +697,17 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await expect(room.getByText("Awaiting response")).toBeVisible();
   expect(requests.at(-1)).toMatchObject({ action: "open-rpe", activityId: "qa-training", playerIds: ["qa-player-a"] });
   responses[0].rating = 0;
+  wellness.push({ playerId: "qa-player-b", date: day, source: "player", score: null,
+    sleepQuality: "5 / 5", stress: "2 / 5", fatigue: "3 / 5", soreness: "1 / 5" });
   await room.getByRole("button", { name: "Refresh responses" }).click();
   await expect(room.getByRole("row", { name: /Alex Example/ }).filter({ hasText: "0 / 10" })).toBeVisible();
+  await expect(room.getByText("2 of 3 players recorded")).toBeVisible();
+  await expect(room.getByText("Average of imported scores", { exact: true }).locator("..")).toContainText("82.5 / 100");
+  const records = room.getByRole("region", { name: "Scrollable Wellness records" });
+  const playerResponse = records.getByRole("row").filter({ hasText: "Blair Example" });
+  await expect(playerResponse.getByRole("cell", { name: "5 / 5", exact: true })).toBeVisible();
+  await expect(playerResponse.getByRole("cell", { name: "Player app", exact: true })).toBeVisible();
+  await expect(records.getByRole("cell", { name: "Imported", exact: true })).toBeVisible();
 
   await room.getByRole("button", { name: "Players", exact: true }).click();
   await room.getByRole("button", { name: /Alex Example/ }).click();

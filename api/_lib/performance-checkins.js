@@ -1,6 +1,8 @@
 const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 
-const wellFields = ["sleepDuration", "sleepQuality", "stress", "fatigue", "soreness"];
+const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
+const playerWellnessRatings = new Set(["1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"]);
+const wellFields = ["sleepDuration", ...playerWellnessFields];
 const adminRoles = new Set(["admin", "club-admin", "team-admin"]);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const playerKey = (id) => `player:${id}`;
@@ -36,12 +38,20 @@ function getSquadPlayers(sources) {
   }));
 }
 
-function projectWellness(rows, playerIds, dates) {
-  return rows.filter(({ playerId, date, score }) => playerIds.has(playerId) && dates.has(date)
-    && Number.isFinite(score) && score >= 0 && score <= 100).map((row) => ({
-    playerId: row.playerId, date: row.date, score: row.score,
-    ...Object.fromEntries(wellFields.filter((key) => typeof row[key] === "string").map((key) => [key, row[key].slice(0, 40)])),
-  }));
+function projectWellness(rows, playerIds, dates, { includePlayerResponses = false } = {}) {
+  return rows.flatMap((row) => {
+    const { playerId, date, score, source } = row;
+    if (!playerIds.has(playerId) || !dates.has(date)) return [];
+    if (source === "player") {
+      if (!includePlayerResponses || score !== null
+        || !playerWellnessFields.every((key) => playerWellnessRatings.has(row[key]))) return [];
+      return [{ playerId, date, score, source,
+        ...Object.fromEntries(playerWellnessFields.map((key) => [key, row[key]])) }];
+    }
+    if (!Number.isFinite(score) || score < 0 || score > 100) return [];
+    return [{ playerId, date, score,
+      ...Object.fromEntries(wellFields.filter((key) => typeof row[key] === "string").map((key) => [key, row[key].slice(0, 40)])) }];
+  });
 }
 
 function projectRpe(rows, playerIds, activities) {
@@ -132,7 +142,8 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
     if (!["wellness", "rpe", "linkedPlayerIds"].every((key) => Array.isArray(payload?.[key]))) throw new Error("Check-ins unavailable.");
     return result(200, { ok: true, week, canManageAccounts: adminRoles.has(scope.actor.role),
       linkedPlayerIds: payload.linkedPlayerIds.filter((id) => selected.has(id)), players, activities: [...activities.values()],
-      wellness: projectWellness(payload.wellness, selected, dates), rpe: projectRpe(payload.rpe, selected, activities),
+      wellness: projectWellness(payload.wellness, selected, dates, { includePlayerResponses: true }),
+      rpe: projectRpe(payload.rpe, selected, activities),
     });
   } catch (error) {
     return error?.code === "42501" ? fail(403, "Your Performance access has changed.")

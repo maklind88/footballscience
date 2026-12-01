@@ -7,11 +7,12 @@ const productionRef = "bustidorxevacosqhkcz";
 const stagingRef = "pokrksgempkuraueglpu";
 const unavailable = "Player services are temporarily unavailable. Try again.";
 
+const playerDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+}).format;
+
 function playerWeek(date = new Date()) {
-  const localDate = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(date);
-  const monday = new Date(`${localDate}T00:00:00Z`);
+  const monday = new Date(`${playerDay(date)}T00:00:00Z`);
   monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
   return monday.toISOString().slice(0, 10);
 }
@@ -58,7 +59,7 @@ async function readBoundPlayer(auth, { readActor = getCurrentActor, rpc = callCh
   });
   if (!binding || typeof binding.playerId !== "string" || !binding.playerId) return { status: 403 };
   if (binding.demo === true && binding.playerId !== `performance-qa-${actor.id}`) return { status: 403 };
-  return { actor, demo: binding.demo === true };
+  return { actor, playerId: binding.playerId, demo: binding.demo === true };
 }
 
 function rejectPlayer(res, status = 403) {
@@ -89,4 +90,4 @@ async function saveOwnAuthUser(config, auth, body) {
   return { ok: true, user: { id: user.id, firstName, lastName, profileImageUrl } };
 }
 
-module.exports = { authorizationHeader, playerConfig, playerRoute, readBoundPlayer, rejectPlayer, saveOwnAuthUser };
+module.exports = { authorizationHeader, playerConfig, playerDay, playerRoute, readBoundPlayer, rejectPlayer, saveOwnAuthUser };

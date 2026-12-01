@@ -112,16 +112,26 @@ test("the player profile projects only published development and unambiguous GPS
 
 test("staff can review Wellness and open RPE for a completed Schedule pass while account links require an admin", async () => {
   const calls = [];
+  const playerWellness = { playerId: players[0].id, date: future.date, source: "player", score: null,
+    sleepQuality: "5 / 5", stress: "2 / 5", fatigue: "3 / 5", soreness: "1 / 5" };
   const opts = { now, rpc: async (name, fields) => {
     calls.push({ name, fields });
     if (name === "open_performance_rpe") return [players[0].id, "unrequested-player"];
     if (name === "manage_performance_player_account") return "linked";
-    return { linkedPlayerIds: players.map(({ id }) => id), rpe: [],
-      wellness: players.map(({ id }) => ({ ...validWellness, playerId: id })) };
+    return { linkedPlayerIds: players.map(({ id }) => id), rpe: [], wellness: [
+      ...players.map(({ id }) => ({ ...validWellness, playerId: id })),
+      { ...playerWellness, sleepDuration: "7-8", privateNotes: "exclude" },
+      { ...playerWellness, playerId: players[1].id },
+      { ...playerWellness, date: "2026-11-19" },
+      { ...playerWellness, date: "2026-11-26", soreness: "6 / 5" },
+      { ...playerWellness, date: "2026-11-27", score: 80 },
+    ] };
   } };
   const base = { scope, week, sources };
   const read = await staffContracts.handleStaffCheckins({ ...base, playerId: players[0].id }, opts);
-  expect(read.payload.wellness).toEqual([{ playerId: players[0].id, date: session.date, score: 82, sleepDuration: "7-8" }]);
+  expect(read.payload.wellness).toEqual([
+    { playerId: players[0].id, date: session.date, score: 82, sleepDuration: "7-8" }, playerWellness,
+  ]);
   expect(read.payload.linkedPlayerIds).toEqual([players[0].id]);
   expect(read.payload.canManageAccounts).toBe(false);
   expect(calls.at(-1).fields.p_player_ids).toEqual([players[0].id]);

@@ -13,6 +13,7 @@ const operations = new Map([
   ["account-invite-activation", { methods: ["POST"], handler: createInvitationActivationHandler() }],
   ["account-setup", { methods: ["PATCH"], handler: require("../apps/player/server/account-setup.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
+  ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
 ]);

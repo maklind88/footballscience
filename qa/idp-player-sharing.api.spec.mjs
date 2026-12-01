@@ -99,8 +99,8 @@ test("all published focuses keep their own linked cards and the first focus rema
   const publishedAt = "2026-12-01T16:00:00Z";
   const focuses = [
     { id, title: "Main cue", focusLevel: "main" },
-    { id: supporting, title: "Supporting cue", focusLevel: "secondary" },
-    { id: personal, title: "Personal cue", focusLevel: "personal" },
+    { id: supporting, title: "Supporting cue", focusLevel: "secondary", isLeadership: "true" },
+    { id: personal, title: "Personal cue", focusLevel: "personal", isLeadership: true },
   ].map((focus) => ({ ...focus, publishedAt, staffOnly: "Internal" }));
   const input = {
     focuses,
@@ -113,6 +113,8 @@ test("all published focuses keep their own linked cards and the first focus rema
     .toEqual(focuses.map(({ id, focusLevel }) => ({ id, focusLevel })));
   expect(shared.focus.id).toBe(id);
   expect(shared.focus).not.toHaveProperty("focusLevel");
+  expect(shared.focus).not.toHaveProperty("isLeadership");
+  expect(shared.focuses.map(({ isLeadership }) => isLeadership)).toEqual([false, false, true]);
   expect(shared.focuses[0]).not.toHaveProperty("staffOnly");
   expect(shared.goals).toHaveLength(1);
   expect(shared.observations).toEqual([]);

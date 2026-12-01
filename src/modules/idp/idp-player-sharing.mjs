@@ -46,7 +46,7 @@ function getPlayer(runtime) {
 
 function observationPlacement(item) {
   if (item.kind !== "observation" || !item.focusId) return "";
-  return `<label class="idp-share-placement"><input type="checkbox" name="standalone" ${item.standalone ? "checked" : ""}> Show separately under Feedback</label>`;
+  return `<label class="idp-share-placement"><input type="checkbox" name="standalone" ${item.standalone ? "checked" : ""}> Share separately from the focus</label>`;
 }
 
 function renderPreview(item) {

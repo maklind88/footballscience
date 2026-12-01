@@ -96,6 +96,7 @@ function projectIdpPlayerSharing(value) {
     return [{
       ...card,
       nextStep: boundedText(item.nextStep, 800),
+      isLeadership: item.isLeadership === true,
       ...(focusLevels.has(item.focusLevel) ? { focusLevel: item.focusLevel } : {}),
     }];
   });

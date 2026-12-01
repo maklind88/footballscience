@@ -17,6 +17,7 @@ const migrations = [
   "20261130032004_player_account_onboarding.sql",
   "20261130223819_idp_player_sharing.sql",
   "20261201040015_idp_player_goal_leadership.sql",
+  "20261201163617_idp_share_all_focuses.sql",
 ];
 
 const focus = { main: id(710), supporting: id(711), personal: id(712), archived: id(713) };
@@ -42,8 +43,8 @@ test("player sharing keeps each active IDP focus and its linked records independ
       add column deleted_at timestamptz, add column banned_until timestamptz,
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
-  const changes = readdirSync(migrationDirectory).filter((name) => name.endsWith("_idp_share_all_focuses.sql"));
-  assert.equal(changes.length, 1, "expected one migration for independently sharing IDP focuses");
+  const changes = readdirSync(migrationDirectory).filter((name) => name.endsWith("_idp_player_leadership_focus.sql"));
+  assert.equal(changes.length, 1, "expected one migration for leadership focus placement");
   for (const migration of [...migrations, changes[0]]) {
     try {
       await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
@@ -83,6 +84,7 @@ test("player sharing keeps each active IDP focus and its linked records independ
   for (const role of ["anon", "authenticated"]) {
     const caller = { role, jwt: { sub: id(4) } };
     assert.equal(await statementOutcome(db, playerRead(), caller), "42501");
+    assert.equal(await statementOutcome(db, `select app_private.read_idp_player_sharing('${id(101)}', '${id(301)}', 'player-one')`, caller), "42501");
     assert.equal(await statementOutcome(db, staffSharing("publish", "focus", focus.main), caller), "42501");
     assert.equal(await statementOutcome(db, "select * from public.idp_player_shared_items", caller), "42501");
   }
@@ -113,12 +115,13 @@ test("player sharing keeps each active IDP focus and its linked records independ
     assert.equal(published.item.visible, true);
   }
   const all = await readSharing();
-  assert.deepEqual(all.focuses.map((item) => [item.id, item.focusLevel, item.nextStep]), [
-    [focus.main, "main", "Review next session"],
-    [focus.supporting, "secondary", "Review next session"],
-    [focus.personal, "personal", "Review next session"],
+  assert.deepEqual(all.focuses.map((item) => [item.id, item.focusLevel, item.isLeadership, item.nextStep]), [
+    [focus.main, "main", false, "Review next session"],
+    [focus.supporting, "secondary", false, "Review next session"],
+    [focus.personal, "personal", true, "Review next session"],
   ]);
   assert.equal(all.focus.id, focus.main);
+  assert.equal(Object.hasOwn(all.focus, "isLeadership"), false);
   assert.equal(all.useLegacyFocus, false);
   assert.deepEqual(all.goals.map((item) => [item.id, item.focusId, item.isLeadership]).sort(), [
     [goal.linked, focus.supporting, true], [goal.main, focus.main, false], [goal.leadership, null, true],

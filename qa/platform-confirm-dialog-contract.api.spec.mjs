@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+const dangerBackground = /^rgb\(185, 28, 28\)$/;
+
 test("platform confirmation dialog resolves cancel and confirm actions", async ({ page }) => {
   await page.goto("/");
 
@@ -37,8 +39,9 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
     /north-carolina-courage\.svg/
   );
   await expect(page.locator(".platform-confirm-mark-dot, .platform-confirm-mark-stem")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
   await page.locator("body").evaluate((body) => body.classList.add("is-dark-mode"));
-  await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", "rgb(185, 28, 28)");
+  await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => page.evaluate(() => window.__platformConfirmResult)).toBe(false);
   await expect(page.locator(".platform-confirm-dialog")).toHaveCount(0);
@@ -62,6 +65,29 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
   await expect(page.locator(".platform-confirm-dialog")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
   await expect.poll(() => page.evaluate(() => window.__platformConfirmResult)).toBe(true);
+});
+
+test("platform confirmation uses the shared action color in both themes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.locator("#hubShell")).toBeVisible();
+  const body = page.locator("body");
+  await expect(body).toHaveAttribute("data-app-ready", "true");
+  await expect(body).toHaveAttribute("data-theme-mode", "light");
+  await page.evaluate(async () => {
+    const { confirmPlatformAction } = await import("/src/core/platform-confirm-dialog.mjs");
+    void confirmPlatformAction({ title: "Continue?", win: window });
+  });
+
+  const button = page.getByRole("button", { name: "Confirm", exact: true });
+  await expect(button).toHaveCSS("background-color", /^rgb\(0, 102, 204\)$/);
+  await expect(button).toHaveCSS("color", /^rgb\(255, 255, 255\)$/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(body).toHaveAttribute("data-theme-mode", "dark");
+  await expect(button).toHaveCSS("background-color", /^rgb\(120, 181, 255\)$/);
+  await expect(button).toHaveCSS("color", /^rgb\(16, 17, 18\)$/);
+  await page.keyboard.press("Escape");
+  await expect(button).toHaveCount(0);
 });
 
 test("platform confirmation dialog falls back to club initials when its logo fails", async ({ page }) => {

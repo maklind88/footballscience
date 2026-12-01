@@ -176,20 +176,20 @@
   transform: translateY(-1px);
 }
 
-.platform-confirm-button:focus-visible,
-.platform-confirm-close:focus-visible {
-  outline: 3px solid rgba(37, 99, 235, 0.28);
+.platform-confirm-dialog :is(.platform-confirm-button, .platform-confirm-close):focus-visible {
+  outline: 2px solid var(--fs-control-action, Highlight) !important;
   outline-offset: 3px;
+  box-shadow: none !important;
 }
 
-.platform-confirm-button.is-secondary {
-  background: rgba(226, 232, 240, 0.74);
-  color: #0f172a;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.76) inset;
+.platform-confirm-dialog .platform-confirm-button.is-secondary {
+  background: var(--fs-button-bg, ButtonFace) !important;
+  color: var(--fs-text, ButtonText) !important;
+  border: 1px solid var(--fs-border-strong, ButtonBorder);
 }
 
-.platform-confirm-button.is-secondary:hover {
-  background: rgba(203, 213, 225, 0.86);
+.platform-confirm-dialog .platform-confirm-button.is-secondary:hover {
+  background: var(--fs-button-bg-hover, ButtonFace) !important;
 }
 
 .platform-confirm-button.is-primary {
@@ -201,6 +201,16 @@
 .platform-confirm-button.is-primary:hover {
   background: #14243a;
   box-shadow: 0 15px 34px rgba(15, 27, 45, 0.28);
+}
+
+.platform-confirm-dialog[data-platform-confirm-tone="default"] .platform-confirm-button.is-primary {
+  background: var(--fs-control-action, Highlight) !important;
+  color: var(--fs-control-action-text, HighlightText) !important;
+  box-shadow: none;
+}
+
+.platform-confirm-dialog[data-platform-confirm-tone="default"] .platform-confirm-button.is-primary:hover {
+  background: var(--fs-control-action-hover, Highlight) !important;
 }
 
 .platform-confirm-dialog[data-platform-confirm-tone="danger"] .platform-confirm-button.is-primary {
@@ -230,8 +240,7 @@ body.is-dark-mode .platform-confirm-dialog {
     0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
 
-body.is-dark-mode .platform-confirm-copy h2,
-body.is-dark-mode .platform-confirm-button.is-secondary {
+body.is-dark-mode .platform-confirm-copy h2 {
   color: #f8fafc;
 }
 
@@ -243,8 +252,7 @@ body.is-dark-mode .platform-confirm-eyebrow {
   color: #94a3b8;
 }
 
-body.is-dark-mode .platform-confirm-close,
-body.is-dark-mode .platform-confirm-button.is-secondary {
+body.is-dark-mode .platform-confirm-close {
   background: rgba(30, 41, 59, 0.86);
 }
 

@@ -25,6 +25,14 @@ function contrastRatio(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+async function expectColor(locator, property, rgb, pseudoElement = null) {
+  await expect.poll(async () => {
+    const color = await locator.evaluate((element, { property, pseudoElement }) =>
+      getComputedStyle(element, pseudoElement).getPropertyValue(property), { property, pseudoElement });
+    return parseRgb(color);
+  }, { message: `${locator} ${property}` }).toEqual({ rgb, alpha: 1 });
+}
+
 async function waitForPlatformShell(page) {
   await page.waitForFunction(
     () => {
@@ -195,3 +203,66 @@ test("dark mode foundation keeps all major workspaces visually consistent and re
 
   expect(pageErrors).toEqual([]);
 });
+
+for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 }]) {
+  test(`blue shell stays in sync with common controls at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date("2026-08-24T16:00:00Z"));
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/?workspace=home");
+    await waitForPlatformShell(page);
+
+    const sidebar = page.locator(".platform-sidebar");
+    const profile = sidebar.locator("#profileMenuButton");
+    const select = sidebar.getByLabel("Theme mode");
+    const schedule = sidebar.locator('.platform-nav-item[data-open-workspace="schedule"]');
+    const legend = page.locator("#dashboardSchedulePreview .dashboard-schedule-legend");
+    const railBlue = [21, 34, 53];
+    const indicator = [120, 181, 255];
+
+    await profile.click();
+    for (const [mode, focusColor, panel] of [
+      ["light", [0, 102, 204], [255, 255, 255]],
+      ["dark", indicator, [36, 39, 45]],
+    ]) {
+      await select.selectOption(mode);
+      await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
+      await expectColor(sidebar, "background-color", railBlue);
+      await expectColor(sidebar.locator("#profileMenu"), "background-color", panel);
+      await select.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(select).toBeFocused();
+      await expectColor(select, "outline-color", focusColor);
+      await expect(select).toHaveCSS("outline-style", "solid");
+
+      for (const [category, color] of [
+        ["match", [255, 59, 48]],
+        ["training", [10, 132, 255]],
+        ["travel", [255, 159, 10]],
+        ["recovery", [50, 173, 190]],
+      ]) {
+        await expectColor(legend.locator(`.is-${category} i`), "background-color", color);
+      }
+    }
+
+    await select.selectOption("auto");
+    await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
+    await profile.click();
+
+    if (viewport.width > 820) {
+      await schedule.hover();
+      const tooltip = page.getByRole("tooltip");
+      await expect(tooltip).toHaveText("Schedule");
+      await expect(tooltip).toHaveCSS("opacity", "1");
+      await expectColor(tooltip, "background-color", railBlue);
+    }
+
+    await schedule.click();
+    await expect(schedule).toHaveAttribute("aria-current", "page");
+    await expectColor(schedule, "background-color", [38, 62, 91]);
+    await expectColor(schedule, "background-color", indicator, "::before");
+  });
+}

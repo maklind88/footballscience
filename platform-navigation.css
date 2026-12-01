@@ -1,6 +1,6 @@
 .coach-platform {
   grid-template-columns: 5.45rem minmax(0, 1fr);
-  background: linear-gradient(180deg, #f7f8fb 0, #eceff4 100%);
+  background: var(--fs-page-bg);
 }
 
 .coach-platform.is-sidebar-collapsed {
@@ -28,13 +28,11 @@
 }
 
 .platform-sidebar {
-  --rail-surface: #f6f7f9;
-  --rail-popover: #ffffff;
-  --rail-foreground: #34404e;
-  --rail-hover: #e9edf3;
-  --rail-current: #e4edfb;
-  --rail-current-text: #184f92;
-  --rail-border: #dce1e8;
+  --rail-text: var(--fs-nav-text);
+  --rail-hover: var(--fs-nav-hover);
+  --rail-current: var(--fs-nav-selected-bg);
+  --rail-current-text: var(--fs-nav-selected-text);
+  --rail-focus: var(--fs-nav-indicator);
   position: sticky;
   top: 0;
   z-index: 140;
@@ -46,9 +44,9 @@
   justify-items: center;
   gap: 1.05rem;
   padding: .9rem .68rem;
-  color: var(--rail-foreground);
-  background: var(--rail-surface);
-  border-right: 1px solid var(--rail-border);
+  color: var(--rail-text);
+  background: var(--fs-nav-bg);
+  border-right: 1px solid var(--fs-nav-border);
   box-shadow: none;
   backdrop-filter: none;
 }
@@ -57,7 +55,7 @@
   opacity: 1;
   overflow: visible;
   padding: .9rem .68rem;
-  border-right: 1px solid var(--rail-border);
+  border-right: 1px solid var(--fs-nav-border);
 }
 
 .platform-brand,
@@ -70,7 +68,7 @@
 .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile) {
   border: 1px solid transparent;
   background: var(--rail-item-background, transparent);
-  color: var(--rail-item-foreground, var(--rail-foreground));
+  color: var(--rail-item-foreground, var(--rail-text));
   box-shadow: none;
   transform: none;
 }
@@ -89,9 +87,28 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
 }
 
 .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile):focus-visible {
-  outline: 2px solid var(--fs-accent, #0071e3);
-  outline-offset: 2px;
+  outline: 2px solid var(--rail-focus) !important;
+  outline-offset: -2px;
   transform: none;
+}
+
+.platform-sidebar :is(.platform-brand-home, .platform-sidebar-profile) {
+  position: relative;
+}
+
+.platform-sidebar .platform-nav-item.is-active::before,
+body[data-active-workspace="home"] .platform-brand-home::before,
+body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 50%;
+  width: 2px;
+  height: 1rem;
+  border-radius: 1px;
+  background: var(--rail-focus);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .platform-brand-home {
@@ -220,7 +237,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
     justify-content: center;
     padding: 0;
     border-radius: 14px;
-    color: #dbe7dfd9;
+    color: var(--fs-nav-text);
     background: transparent;
     border-color: transparent;
     box-shadow: none;
@@ -236,11 +253,15 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
 
   body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-launcher:hover,
   body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-launcher:focus-visible {
-    color: #ffffff;
-    background: #ffffff17;
-    border-color: #ffffff1f;
-    box-shadow: 0 12px 26px #06120f2e;
-    outline: 0;
+    color: var(--fs-nav-selected-text);
+    background: var(--fs-nav-hover);
+    border-color: var(--fs-nav-border);
+    box-shadow: none;
+  }
+
+  body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-launcher:focus-visible {
+    outline: 2px solid var(--fs-nav-indicator) !important;
+    outline-offset: -2px;
   }
 
   body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-launcher-icon {
@@ -276,7 +297,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
     width: 0.54rem;
     height: 0.54rem;
     background: #2f8f6b;
-    box-shadow: 0 0 0 0.16rem #101716;
+    box-shadow: 0 0 0 0.16rem var(--fs-nav-bg);
   }
 
   body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-header-badge {
@@ -293,7 +314,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
     border-radius: 999px;
     background: #ff3b30;
     color: #ffffff;
-    box-shadow: 0 0 0 0.13rem #101716;
+    box-shadow: 0 0 0 0.13rem var(--fs-nav-bg);
     font-size: 0.58rem;
     font-weight: 900;
     line-height: 1;
@@ -310,6 +331,11 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
 }
 
 .platform-nav-more-menu {
+  --rail-text: var(--fs-text);
+  --rail-hover: var(--fs-button-bg-hover);
+  --rail-current: var(--fs-control-selection);
+  --rail-current-text: var(--fs-control-selection-text);
+  --rail-focus: var(--fs-control-action);
   position: absolute;
   left: calc(100% + .8rem);
   bottom: 0;
@@ -320,10 +346,10 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
   overflow-y: auto;
   gap: .12rem;
   padding: .35rem;
-  border: 1px solid var(--rail-border);
+  border: 1px solid var(--fs-border-strong);
   border-radius: 12px;
-  background: var(--rail-popover);
-  box-shadow: 0 8px 26px #0f172a1c;
+  background: var(--fs-panel-bg-strong);
+  box-shadow: var(--fs-shadow-soft);
 }
 
 .platform-nav-more-menu .platform-nav-more-item {
@@ -352,7 +378,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
 .platform-sidebar-foot {
   align-self: end;
   padding-top: .45rem;
-  border-top: 1px solid var(--rail-border);
+  border-top: 1px solid var(--fs-nav-border);
 }
 
 .platform-sidebar-account-menu {
@@ -378,11 +404,11 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
   width: min(20rem, calc(100vw - 7.5rem));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
-  color: var(--rail-foreground);
-  background: var(--rail-popover);
-  border: 1px solid var(--rail-border);
+  color: var(--fs-text);
+  background: var(--fs-panel-bg-strong);
+  border: 1px solid var(--fs-border-strong);
   border-radius: 12px;
-  box-shadow: 0 8px 26px #0f172a1c;
+  box-shadow: var(--fs-shadow-soft);
   backdrop-filter: none;
 }
 
@@ -399,7 +425,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
   overflow: hidden;
   border: 0;
   border-radius: 50%;
-  color: var(--rail-foreground);
+  color: var(--rail-text);
   background: var(--rail-hover);
   box-shadow: none;
   font-size: .7rem;
@@ -542,34 +568,39 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
   outline: 0;
 }
 
-.top-icon-menu-floating-label {
+.top-icon-menu-floating-label,
+body.is-dark-mode .top-icon-menu-floating-label {
   z-index: 420;
+  color: var(--fs-nav-selected-text) !important;
+  background: var(--fs-nav-bg) !important;
+  box-shadow: var(--fs-shadow-soft) !important;
 }
 
-body.is-dark-mode .coach-platform {
-  background: linear-gradient(180deg, #0f172a 0, #111827 100%);
+.platform-profile-menu .platform-theme-select {
+  appearance: auto;
+  color: var(--fs-text);
+  background: var(--fs-input-bg);
+  border-color: var(--fs-input-border);
 }
 
-body.is-dark-mode .platform-topbar {
-  background: #0f172acc;
-  border-bottom-color: #94a3b82e;
+.platform-profile-menu .platform-theme-select:hover {
+  background: var(--fs-button-bg-hover) !important;
+}
+
+.platform-profile-menu :is(.platform-theme-select, button):focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
 }
 
 body.is-dark-mode .platform-sidebar {
-  --rail-surface: #1b1e23;
-  --rail-popover: #242830;
-  --rail-foreground: #e2e6ed;
-  --rail-hover: #303641;
-  --rail-current: #223c5b;
-  --rail-current-text: #d2e8ff;
-  --rail-border: #373d47;
-  background: var(--rail-surface) !important;
-  border-color: var(--rail-border) !important;
+  background: var(--fs-nav-bg) !important;
+  border-color: var(--fs-nav-border) !important;
   box-shadow: none !important;
 }
 
 body.is-dark-mode .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile) {
-  color: var(--rail-item-foreground, var(--rail-foreground)) !important;
+  color: var(--rail-item-foreground, var(--rail-text)) !important;
   background: var(--rail-item-background, transparent) !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -579,8 +610,13 @@ body.is-dark-mode .platform-sidebar :is(.platform-nav-text strong, .platform-sid
   color: inherit !important;
 }
 
+body.is-dark-mode .platform-sidebar .platform-mark {
+  background: transparent !important;
+}
+
 body.is-dark-mode .platform-sidebar .platform-profile-menu {
-  background: var(--rail-popover) !important;
+  background: var(--fs-panel-bg-strong) !important;
+  border-color: var(--fs-border-strong) !important;
 }
 
 @media (min-width: 1080px) {
@@ -702,7 +738,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 0.45rem 0.7rem calc(0.45rem + env(safe-area-inset-bottom));
     border-right: 0;
-    border-top: 1px solid var(--rail-border);
+    border-top: 1px solid var(--fs-nav-border);
   }
 
   .platform-sidebar:has(.platform-nav-more[open], .platform-sidebar-profile[aria-expanded="true"]) {

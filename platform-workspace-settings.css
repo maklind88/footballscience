@@ -26,13 +26,14 @@
 }
 
 .workspace-settings-nav button:is([aria-current="page"], [aria-pressed="true"]) {
-  background: var(--fs-button-selected-bg);
-  color: var(--fs-text-strong);
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
 }
 
 .workspace-settings-nav button:focus-visible {
-  outline: 2px solid var(--fs-accent);
+  outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 3px;
+  box-shadow: none !important;
 }
 
 body.is-dark-mode .workspace-settings-nav button:not(:is([aria-current], [aria-pressed="true"])):not(:hover) {
@@ -41,7 +42,6 @@ body.is-dark-mode .workspace-settings-nav button:not(:is([aria-current], [aria-p
 }
 
 body.is-dark-mode .workspace-settings-nav button:is([aria-current="page"], [aria-pressed="true"]) {
-  background: var(--fs-button-selected-bg) !important;
-  color: var(--fs-text-strong) !important;
-  box-shadow: inset 0 0 0 1px var(--fs-button-selected-border) !important;
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
 }

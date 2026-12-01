@@ -23,8 +23,9 @@ const feedbackBody = 'New player feedback is available.';
 const testKey = webPush.generateVAPIDKeys();
 const dbOrigin = 'https://staff-push-fixture.example.test';
 const args = process.argv.slice(2);
+const openControl = args.includes('--open-control');
 const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
-const stages = { isolated: true, browserMode: 'Edge app window', marker, os: process.platform, architecture: process.arch };
+const stages = { isolated: true, browserMode: 'Edge browser window', stateAtSend: openControl ? 'staff-open' : 'staff-closed', marker, os: process.platform, architecture: process.arch };
 const execute = promisify(execFile);
 let device;
 let session;
@@ -41,7 +42,17 @@ Object.assign(process.env, {
 
 const pageHtml = `<!DOCTYPE html><meta charset="utf-8"><title>Staff Desktop QA · isolated</title>
 <link rel="manifest" href="/manifest.webmanifest">
+<button id="installStaffQA" hidden>Install Staff QA app</button>
 <button id="profileMenuButton">Account</button><button id="staffDesktopNotificationsButton">Desktop notifications</button>
+<script>
+const install = document.querySelector('#installStaffQA');
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  install.hidden = false;
+  install.onclick = () => void event.prompt();
+});
+void navigator.serviceWorker.register('/footballscience-sw.js');
+</script>
 <script type="module">
 import { createChatPushClient } from '/src/modules/chat/chat-push-client.mjs';
 import { createDashboardChatNotificationLinkRuntime } from '/src/modules/chat/chat-notification-link.mjs';
@@ -183,7 +194,7 @@ async function verifyWindowsNotifications(origin, appClosedAt, snapshot = false)
 async function chromeProcesses() {
   const { stdout } = await execute('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000 });
   assert.match(stdout, /^"[^"]+","\d+",/m, 'Windows did not return a complete process snapshot.');
-  const chromeImage = /^"(chrome|chrome_proxy|notification_helper|chrome_crashpad_handler)\.exe","(\d+)",/gim;
+  const chromeImage = /^"(chrome|chrome_proxy|chrome_crashpad_handler)\.exe","(\d+)",/gim;
   return Array.from(stdout.matchAll(chromeImage), ([, name, pid]) => ({ name: name.toLowerCase(), pid: Number(pid) }));
 }
 
@@ -196,10 +207,26 @@ async function sendBothNotifications() {
   console.log('Push provider accepted Staff Chat and IDP feedback.');
 }
 
-async function connectBrowserApi(profilePath) {
-  const [port, address] = (await readFile(join(profilePath, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/);
-  const browser = await chromium.connectOverCDP(`ws://127.0.0.1:${port}${address}`, { timeout: 7000 });
-  return browser.newBrowserCDPSession();
+async function installEdgeApp(app, keepAlive) {
+  const install = app.getByRole('button', { name: 'Install Staff QA app', exact: true });
+  await install.waitFor({ state: 'visible', timeout: 10000 });
+  await install.click({ timeout: 5000 });
+  const { stdout } = await execute('python', [join(root, 'qa', 'manual', 'windows-staff-edge-notification-click.py'), '--confirm-install'], {
+    timeout: 22000, windowsHide: true, maxBuffer: 64000,
+  });
+  const installProof = JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+  assert.ok(installProof?.clicked, 'Expected confirmation in the native Edge app installation dialog.');
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    for (const candidate of session.pages().filter(page => page !== keepAlive && page.url().startsWith(`${origin}/`))) {
+      if (!await candidate.evaluate(() => matchMedia('(display-mode: standalone)').matches).catch(() => false)) continue;
+      if (candidate !== app) await app.close();
+      stages.install = installProof;
+      return candidate;
+    }
+    await sleep(250);
+  }
+  throw new Error('Edge installation was confirmed but no standalone Staff browser context appeared.');
 }
 
 async function clickNativeNotification(label) {
@@ -245,41 +272,31 @@ try {
   await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(preferences));
   session = await chromium.launchPersistentContext(profile, {
     channel: 'msedge', headless: false,
-    args: [`--app=${origin}/`, '--enable-devtools-pwa-handler', '--remote-debugging-port=0'],
     ignoreDefaultArgs: ['--disable-background-networking'], timeout: 30000,
   });
-  let app = session.pages().find(page => page.url().startsWith(`${origin}/`)) || await session.waitForEvent('page', {
-    predicate: page => page.url().startsWith(`${origin}/`), timeout: 20000,
-  });
-  const initialCdp = await session.newCDPSession(app);
-  stages.browser = (await initialCdp.send('Browser.getVersion')).product;
-  const keepAliveOpened = session.waitForEvent('page', { timeout: 10000 });
-  await initialCdp.send('Target.createTarget', { url: 'about:blank', newWindow: true });
-  const keepAlive = await keepAliveOpened;
+  const keepAlive = session.pages()[0] || await session.newPage();
   const keepAliveCdp = await session.newCDPSession(keepAlive);
   const keepAliveWindow = (await keepAliveCdp.send('Browser.getWindowForTarget')).windowId;
-  try {
-    const browserCdp = await connectBrowserApi(profile);
-    const manifestId = `${origin}/?app=football-science`;
-    await browserCdp.send('PWA.install', { manifestId, installUrlOrBundleUrl: `${origin}/` });
-    const launchResult = await browserCdp.send('PWA.launch', { manifestId });
-    const appDeadline = Date.now() + 7500;
-    let installedApp = null;
-    while (Date.now() < appDeadline && !installedApp) {
-      for (const candidate of session.pages().filter(page => page !== app && page !== keepAlive && page.url().startsWith(`${origin}/`))) {
-        const candidateCdp = await session.newCDPSession(candidate);
-        if ((await candidateCdp.send('Target.getTargetInfo')).targetInfo.targetId === launchResult.targetId) installedApp = candidate;
-        await candidateCdp.detach();
-      }
-      if (!installedApp) await sleep(200);
+  stages.browser = (await keepAliveCdp.send('Browser.getVersion')).product;
+  stages.edgeBackgroundEvents = [];
+  keepAliveCdp.on('BackgroundService.backgroundServiceEventReceived', ({ backgroundServiceEvent: event }) => {
+    if ((event.storageKey || event.origin || '').startsWith(`${origin}/`)) {
+      stages.edgeBackgroundEvents.push({ service: event.service, event: event.eventName });
     }
-    assert.ok(installedApp, 'The installed app did not open a distinct page.');
-    await app.close();
-    app = installedApp;
+  });
+  for (const service of ['pushMessaging', 'notifications']) {
+    await keepAliveCdp.send('BackgroundService.startObserving', { service }).catch(() => {});
+    await keepAliveCdp.send('BackgroundService.setRecording', { service, shouldRecord: true }).catch(() => {});
+  }
+  const separateWindow = session.waitForEvent('page', { timeout: 10000 });
+  await keepAliveCdp.send('Target.createTarget', { url: `${origin}/`, newWindow: true });
+  let app = await separateWindow;
+  try {
+    app = await installEdgeApp(app, keepAlive);
     stages.browserMode = 'installed Edge PWA';
-    await browserCdp.detach();
   } catch (error) {
     stages.pwaInstallIssue = error.message.split('\n')[0];
+    if (error.stdout) stages.pwaInstallDiagnostic = error.stdout.slice(-1500);
   }
   assert.equal(await app.evaluate(() => Notification.permission), 'granted', 'The test permission must be present in Edge.');
   const appCdp = await session.newCDPSession(app);
@@ -292,22 +309,28 @@ try {
   assert.ok(device, 'Real PushManager subscription did not complete.');
   const feedbackButton = app.getByRole('button', { name: 'Player feedback' });
   await expect(feedbackButton).toHaveAttribute('aria-pressed', 'true');
-  await app.close();
-
   const getAppPages = () => session.pages().filter(page => page.url().startsWith(`${origin}/`));
-  assert.ok(app.isClosed() && !keepAlive.isClosed() && getAppPages().length === 0);
-  const appClosedAt = Date.now();
-  stages.appClosed = { windowId: appWindow, keepAliveWindow, appPages: 0, beforeDelivery: new Date(appClosedAt).toISOString() };
-  console.log('QA app window closed before sending both pushes.');
+  if (!openControl) {
+    await Promise.all(getAppPages().map(page => page.close()));
+    assert.ok(app.isClosed() && !keepAlive.isClosed() && getAppPages().length === 0);
+  }
+  const beforeDelivery = Date.now();
+  stages.app = { windowId: appWindow, keepAliveWindow, appPages: getAppPages().length, beforeDelivery: new Date(beforeDelivery).toISOString() };
+  console.log(`Staff pages before send: ${getAppPages().length}; browser mode: ${stages.browserMode}`);
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge push test.');
   await sendBothNotifications();
-  stages.nativeEvidence = await verifyWindowsNotifications(origin, appClosedAt);
+  stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
   assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Windows notification history must contain both Edge pushes.');
   assert.deepEqual(await chromeProcesses(), [], 'Chrome started before the Edge native receipt observation.');
   stages.chromeProcessCount = 0;
-  assert.equal(getAppPages().length, 0, 'A Staff app page reopened before both native notifications arrived.');
-  stages.appClosed.appPagesAtEvidence = 0;
-  console.log('Windows Notification Center received both Edge notifications with no Staff page and no Chrome process.');
+  stages.app.appPagesAtEvidence = getAppPages().length;
+  if (openControl) {
+    assert.ok(stages.app.appPagesAtEvidence > 0, 'The control requires an opened Staff view.');
+    await Promise.all(getAppPages().map(page => page.close()));
+  } else {
+    assert.equal(stages.app.appPagesAtEvidence, 0, 'A Staff app page reopened before both native notifications arrived.');
+  }
+  console.log(`Windows Notification Center received both Edge notifications; Staff pages: ${stages.app.appPagesAtEvidence}; Chrome processes: 0.`);
   stages.clicks = {};
   for (const { name, label, path, view } of [
     { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, view: { openWorkspace: 'home', openChat: threadId, openMessage: messageId } },

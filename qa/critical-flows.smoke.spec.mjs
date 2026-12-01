@@ -3643,6 +3643,129 @@ test("Chat delete message does not resurrect after reload", async ({ page }) => 
   await expect(page.locator("[data-dashboard-chat-list]")).not.toContainText(messageText);
 });
 
+test("Chat clears only the confirmed thread and reports a failed attempt", async ({ page }) => {
+  const colleague = { id: "qa-chat-ceri", firstName: "Ceri", lastName: "Bowley", role: "coach", status: "active" };
+  const directThreadId = `dm:${qaChatCurrentUserId}:${colleague.id}`;
+  const threadOptions = {
+    team: { id: "11111111-1111-4111-8111-111111111111", permissions: { canManage: true } },
+    [directThreadId]: {
+      id: "22222222-2222-4222-8222-222222222222",
+      title: "Ceri Bowley",
+      participants: [{ userId: qaChatCurrentUserId }, { userId: colleague.id }],
+    },
+  };
+  const chatOptions = { threadIds: ["team", directThreadId], threadOptions };
+  const serverMessages = [
+    { id: "qa-clear-team-first", threadId: "team", text: "First team message to clear" },
+    { id: "qa-clear-team-latest", threadId: "team", text: "Latest team message to clear" },
+    { id: "qa-clear-direct", threadId: directThreadId, text: "Other conversation stays", userId: colleague.id, author: colleague },
+  ].map((message, index) => ({
+    ...message,
+    userId: message.userId || qaChatCurrentUserId,
+    createdAt: new Date(Date.now() - (3 - index) * 60_000).toISOString(),
+    readBy: [qaChatCurrentUserId],
+  }));
+  const clearActions = [];
+
+  await installQaChatApiAuth(page);
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const requestedThreadId = new URL(request.url()).searchParams.get("threadId");
+      if (chatOptions.threadIds.includes(requestedThreadId)) {
+        const threadMessages = serverMessages.filter((message) => message.threadId === requestedThreadId);
+        const summary = createQaChatPayload(threadMessages, { ...chatOptions, threadIds: [requestedThreadId] });
+        const thread = { ...summary.threads[0], historyComplete: true };
+        await route.fulfill({ json: { ...summary, thread, threads: [thread], nextCursor: "" } });
+      } else {
+        const summaries = createQaChatPayload(serverMessages, chatOptions);
+        await route.fulfill({ json: { ...summaries, messages: [] } });
+      }
+      return;
+    }
+    const payload = request.postDataJSON();
+    if (payload.action !== "clearThread") {
+      await fulfillQaChatPayload(route, serverMessages, chatOptions);
+      return;
+    }
+
+    clearActions.push(payload);
+    if (payload.threadId !== "team" || payload.threadType !== "team") {
+      await route.fulfill({ status: 404, json: { ok: false, reason: "QA thread not found" } });
+      return;
+    }
+    if (clearActions.length === 1) {
+      await route.fulfill({ status: 409, json: { ok: false, reason: "QA temporary clear failure" } });
+      return;
+    }
+    serverMessages.splice(0, serverMessages.length, ...serverMessages.filter((message) => message.threadId !== "team"));
+    await route.fulfill({
+      json: { ok: true, action: "clearThread", clearedAt: new Date().toISOString(), auditId: "qa-clear-audit" },
+    });
+  });
+
+  await bootApp(page);
+  await page.evaluate(({ userId, colleague }) => {
+    const auth = window.platformAuthStore;
+    const currentUser = auth.getCurrentUser();
+    auth.writeUsers([
+      { ...currentUser, id: userId, role: "admin", status: "active" },
+      { ...colleague, team: currentUser.team },
+    ]);
+    auth.setCurrentUser(userId);
+  }, { userId: qaChatCurrentUserId, colleague });
+
+  await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
+  const widget = page.locator(".dashboard-chat-widget.is-open");
+  const history = widget.locator("[data-dashboard-chat-list]");
+  const inbox = widget.locator("[data-dashboard-chat-thread-list]");
+  const team = inbox.locator('[data-dashboard-chat-thread="team"]');
+  const direct = inbox.locator(`[data-dashboard-chat-thread="${directThreadId}"]`);
+  await team.click();
+  await expect(history.getByText("First team message to clear")).toBeVisible();
+  await expect(history.getByText("Latest team message to clear")).toBeVisible();
+  await expect(direct).toContainText("Other conversation stays");
+
+  const more = widget.locator('summary[aria-label="Open chat menu"]');
+  const clearButton = widget.locator("[data-dashboard-clear-thread]");
+  const confirmation = widget.locator(".dashboard-chat-confirm-card");
+  const openConfirmation = async () => {
+    await more.click();
+    await clearButton.click();
+    await expect(confirmation).toBeVisible();
+  };
+  await openConfirmation();
+  expect(clearActions).toHaveLength(0);
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(history.getByText("Latest team message to clear")).toBeVisible();
+  expect(clearActions).toHaveLength(0);
+
+  await openConfirmation();
+  await confirmation.locator("[data-dashboard-chat-confirm-apply]").click();
+  await expect(confirmation).toBeHidden();
+  await expect(page.getByText("Could not clear this conversation. Try again.", { exact: true })).toBeVisible();
+  await expect(history.getByText("First team message to clear")).toBeVisible();
+  await expect(history.getByText("Latest team message to clear")).toBeVisible();
+  expect(clearActions).toHaveLength(1);
+
+  await openConfirmation();
+  await confirmation.locator("[data-dashboard-chat-confirm-apply]").click();
+  await expect(page.getByText("Conversation cleared.", { exact: true })).toBeVisible();
+  await expect(history.getByText("No messages yet")).toBeVisible();
+  await expect(history.locator("[data-dashboard-chat-message-id]")).toHaveCount(0);
+  await expect(team).not.toContainText("Latest team message to clear");
+  const expectedAction = expect.objectContaining({ action: "clearThread", threadId: "team", threadType: "team" });
+  expect(clearActions).toEqual([expectedAction, expectedAction]);
+
+  await direct.click();
+  await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", directThreadId);
+  await expect(history.getByText("Other conversation stays")).toBeVisible();
+  await team.click();
+  await expect(history.getByText("No messages yet")).toBeVisible();
+  await expect(history.locator("[data-dashboard-chat-message-id]")).toHaveCount(0);
+});
+
 test("Chat compose send clears input and keeps sent message after reload", async ({ page }) => {
   const messageText = `QA compose send ${Date.now()}`;
   const chatActions = [];

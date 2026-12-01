@@ -743,10 +743,10 @@ async function insertRows(table, rows) {
   return Array.isArray(result.payload) ? result.payload : [];
 }
 
-async function patchRows(table, query, patch) {
+async function patchRows(table, query, patch, { returning = "representation" } = {}) {
   const result = await dbRequest(`/${table}?${query}`, {
     method: "PATCH",
-    headers: { Prefer: "return=representation" },
+    headers: { Prefer: `return=${returning}` },
     body: patch,
   });
   if (!result.ok) {
@@ -1229,7 +1229,7 @@ function withDetailResponseMessageCount(thread = {}, options = {}) {
   };
 }
 
-async function readAccessibleLogicalThreads(actor, scope, thread, requestedThreadId = "") {
+async function readAccessibleLogicalThreads(actor, scope, thread, requestedThreadId = "", { strict = false } = {}) {
   if (!thread?.id) {
     return [];
   }
@@ -1237,15 +1237,17 @@ async function readAccessibleLogicalThreads(actor, scope, thread, requestedThrea
     return [thread];
   }
 
-  const candidates = await readThreadsByLegacyKey(scope, toLegacyThreadId(thread), normalizeThreadType(thread.type)).catch(() => []);
+  const lookup = readThreadsByLegacyKey(scope, toLegacyThreadId(thread), normalizeThreadType(thread.type));
+  const candidates = await (strict ? lookup : lookup.catch(() => []));
   const accessibleThreads = [];
   for (const candidateThread of candidates.length ? candidates : [thread]) {
-    const access = await ensureThreadAccess(actor, candidateThread).catch(() => ({ ok: false }));
+    const checkAccess = ensureThreadAccess(actor, candidateThread, { strict });
+    const access = await (strict ? checkAccess : checkAccess.catch(() => ({ ok: false })));
     if (access.ok && candidateThread?.id) {
       accessibleThreads.push(candidateThread);
     }
   }
-  return accessibleThreads.length ? accessibleThreads : [thread];
+  return accessibleThreads.length || strict ? accessibleThreads : [thread];
 }
 
 function getParticipantIdsFromLegacyKey(legacyKey, type = "team") {
@@ -1488,15 +1490,16 @@ async function isThreadParticipant(actor, threadId) {
   return Boolean(await readActorThreadParticipant(actor, threadId));
 }
 
-async function readActorThreadParticipant(actor, threadId) {
+async function readActorThreadParticipant(actor, threadId, { strict = false } = {}) {
   if (!actor?.id || !threadId) {
     return null;
   }
 
-  return selectOne(
+  const lookup = selectOne(
     "chat_thread_participants",
     `select=thread_id,user_id,participant_role,notification_level,left_at,metadata&thread_id=eq.${filterValue(threadId)}&user_id=eq.${filterValue(actor.id)}&left_at=is.null`
-  ).catch(() => null);
+  );
+  return strict ? lookup : lookup.catch(() => null);
 }
 
 async function ensureActorThreadParticipant(actor, thread) {
@@ -1531,7 +1534,7 @@ async function ensureThreadAccess(actor, thread, options = {}) {
 
   const type = normalizeThreadType(thread.type);
   const membership = await readMembership(actor, thread.organization_id, thread.team_id);
-  const actorParticipant = await readActorThreadParticipant(actor, thread.id);
+  const actorParticipant = await readActorThreadParticipant(actor, thread.id, { strict: options.strict });
 
   if (threadRequiresParticipantAccess(thread)) {
     if (!actorParticipant) {
@@ -3562,33 +3565,46 @@ async function clearThread(actor, body) {
     return { ok: false, status: 400, reason: "threadId is required." };
   }
 
-  const thread = await readThread(threadId);
-  const access = await ensureThreadAccess(actor, thread, { manager: true });
-  if (!access.ok) {
-    return access;
-  }
-
   if (actorRole(actor) !== "admin") {
     return { ok: false, status: 403, reason: "Admin chat access required." };
   }
 
-  await patchRows("chat_messages", `thread_id=eq.${filterValue(thread.id)}&deleted_at=is.null`, {
+  const thread = await resolveThreadForAction(actor, body, { createIfMissing: false });
+  const access = await ensureThreadAccess(actor, thread, { manager: true, strict: true });
+  if (!access.ok) {
+    return access;
+  }
+
+  const targetThreads = await readAccessibleLogicalThreads(actor, {
+    organizationId: thread.organization_id,
+    teamId: thread.team_id,
+  }, thread, threadId, { strict: true });
+  if (!targetThreads.length) {
+    return { ok: false, status: 403, reason: "You do not have access to this chat thread." };
+  }
+
+  const targetIds = targetThreads.map((target) => target.id);
+  const clearedAt = new Date().toISOString();
+  const filters = [
+    `thread_id=${inFilter(targetIds)}`,
+    "deleted_at=is.null",
+    `created_at=lte.${filterValue(clearedAt)}`,
+  ];
+  await patchRows("chat_messages", filters.join("&"), {
     body: "",
-    deleted_at: new Date().toISOString(),
+    deleted_at: clearedAt,
     deleted_by: actor.id || null,
-  });
-  await patchRows("chat_threads", `id=eq.${filterValue(thread.id)}`, {
-    last_message_id: null,
-    last_message_at: null,
-    message_count: 0,
-  });
+  }, { returning: "minimal" });
   const audit = await insertAudit(actor, "clearThread", {
     organization_id: thread.organization_id,
     team_id: thread.team_id,
     thread_id: thread.id,
+  }, {
+    targetThreadIds: targetIds,
+    clearedAt,
   });
 
-  return { ok: true, action: "clearThread", thread, auditId: audit?.id || "" };
+  return { ok: true, action: "clearThread", clearedAt, auditId: audit?.id || "" };
 }
 
 async function archiveThread(actor, body) {

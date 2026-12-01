@@ -280,6 +280,18 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
     const existingMessages = readDashboardMessages();
     const existingThreadMessages = replaceThreadId ? existingMessages.filter((message) => message.threadId === replaceThreadId) : [];
     const keepThread = Boolean(options.keepThread);
+    const threadStillHasServerActivity = [
+      messageThread?.lastMessage,
+      messageThread?.last_message,
+      messageThread?.lastMessageId,
+      messageThread?.last_message_id,
+      messageThread?.lastMessageAt,
+      messageThread?.last_message_at,
+      Number(messageThread?.messageCount || messageThread?.message_count || 0) > 0,
+    ].some(Boolean);
+    const serverConfirmedEmpty = !messages.length && !keepThread && !threadStillHasServerActivity &&
+      (messageThread?.historyComplete === true || messageThread?.history_complete === true) &&
+      Number(messageThread.messageCount ?? messageThread.message_count) === 0;
 
     const incomingApiMessages = messages.map((sourceMessage) => {
       const message = normalizeDashboardApiMessage(sourceMessage, messageThread);
@@ -330,6 +342,9 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
       if (message.status === "pending" || message.status === "failed") {
         return true;
       }
+      if (serverConfirmedEmpty) {
+        return false;
+      }
       if (getDashboardMessageIdentityKeys(message).some((key) => incomingIdentityKeys.has(key))) {
         return false;
       }
@@ -349,16 +364,7 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
             (Number.isFinite(createdAtMs) && createdAtMs >= recentLocalMessageCutoff)
           );
         });
-        const threadStillHasServerActivity = [
-          messageThread?.lastMessage,
-          messageThread?.last_message,
-          messageThread?.last_message_id,
-          messageThread?.lastMessageAt,
-          messageThread?.last_message_at,
-          Number(messageThread?.messageCount || messageThread?.message_count || 0) > 0,
-        ].some(Boolean);
-
-        if (hasRecentLocalThreadMessages || threadStillHasServerActivity) {
+        if (!serverConfirmedEmpty && (hasRecentLocalThreadMessages || threadStillHasServerActivity)) {
           return existingMessages;
         }
         writeDashboardMessages(current, { skipCentralSync: true });

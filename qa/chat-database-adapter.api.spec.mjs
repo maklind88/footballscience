@@ -1,8 +1,115 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
+import { Readable } from "node:stream";
 
 const require = createRequire(import.meta.url);
 const chatDatabase = require("../api/_lib/chat-database.js");
+
+function clearThreadFixtureId(suffix) {
+  return `00000000-0000-4000-8000-${String(suffix).padStart(12, "0")}`;
+}
+
+function matchesClearThreadFixtureFilter(filter, id) {
+  if (!filter) return true;
+  return filter === `eq.${id}` || (
+    filter.startsWith("in.(") && filter.slice(4, -1).replaceAll('"', "").split(",").includes(id)
+  );
+}
+
+async function withClearThreadDatabaseFixture(run, { failDuplicateParticipantLookup = false } = {}) {
+  const databaseUrl = "https://chat-clear-fixture.invalid";
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousSecretKey = process.env.SUPABASE_SECRET_KEY;
+  const previousFetch = globalThis.fetch;
+  process.env.SUPABASE_URL = databaseUrl;
+  process.env.SUPABASE_SECRET_KEY = "qa-fixture-key";
+
+  const organizationId = clearThreadFixtureId(1);
+  const teamId = clearThreadFixtureId(2);
+  const actorId = clearThreadFixtureId(3);
+  const recipientId = clearThreadFixtureId(4);
+  const auditId = clearThreadFixtureId(5);
+  const primaryThreadId = clearThreadFixtureId(6);
+  const duplicateThreadId = clearThreadFixtureId(7);
+  const inaccessibleThreadId = clearThreadFixtureId(8);
+  const unrelatedThreadId = clearThreadFixtureId(9);
+  const otherOrganizationId = clearThreadFixtureId(10);
+  const otherOrganizationThreadId = clearThreadFixtureId(11);
+  const legacyThreadId = `dm:${actorId}:${recipientId}`;
+  const directThread = (id, legacyKey = legacyThreadId, orgId = organizationId) => ({
+    id,
+    organization_id: orgId,
+    team_id: null,
+    type: "dm",
+    title: "Fixture direct conversation",
+    visibility: "private",
+    metadata: { legacyThreadId: legacyKey },
+  });
+  const directThreads = [
+    directThread(primaryThreadId),
+    directThread(duplicateThreadId),
+    directThread(inaccessibleThreadId),
+    directThread(unrelatedThreadId, `dm:${actorId}:${clearThreadFixtureId(12)}`),
+    directThread(otherOrganizationThreadId, legacyThreadId, otherOrganizationId),
+  ];
+  const authorizedIds = [primaryThreadId, duplicateThreadId, unrelatedThreadId, otherOrganizationThreadId];
+  const writes = [];
+  let actorRole;
+
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    expect(url.origin).toBe(databaseUrl);
+    const table = url.pathname.split("/").at(-1);
+    const params = url.searchParams;
+    const method = options.method || "GET";
+    if (method !== "GET") {
+      writes.push({ table, method, params, body: JSON.parse(options.body) });
+      return Response.json(table === "chat_audit_events" ? [{ id: auditId }] : []);
+    }
+
+    if (failDuplicateParticipantLookup && table === "chat_thread_participants" && params.get("thread_id") === `eq.${duplicateThreadId}`) {
+      return Response.json({ message: "Duplicate thread participant lookup unavailable." }, { status: 503 });
+    }
+
+    const membership = { organization_id: organizationId, team_id: teamId, user_id: actorId, status: "active", role: actorRole };
+    const rows = {
+      chat_organizations: [{ id: organizationId }],
+      chat_teams: [{ id: teamId, organization_id: organizationId }],
+      chat_team_memberships: [membership],
+      chat_threads: directThreads,
+      chat_thread_participants: authorizedIds.map((threadId) => ({
+        thread_id: threadId,
+        user_id: actorId,
+        participant_role: "owner",
+        left_at: null,
+      })),
+    }[table] || [];
+    return Response.json(rows.filter((row) => ["id", "organization_id", "team_id", "user_id", "thread_id", "type"].every(
+      (key) => matchesClearThreadFixtureFilter(params.get(key), row[key])
+    )));
+  };
+
+  async function requestClear(threadId, role = "admin") {
+    actorRole = role;
+    const req = Readable.from([JSON.stringify({ action: "clearThread", threadId, type: "dm" })]);
+    req.method = "POST";
+    req.headers = { "content-type": "application/json" };
+    let payload;
+    const res = { setHeader() {}, end: (body) => { payload = JSON.parse(body); } };
+    await chatDatabase.handleDatabaseChatRequest(req, res, { id: actorId, role });
+    return { status: res.statusCode, payload };
+  }
+
+  try {
+    await run({ requestClear, writes, legacyThreadId, primaryThreadId, duplicateThreadId, inaccessibleThreadId, actorId, organizationId, auditId });
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousSecretKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = previousSecretKey;
+  }
+}
 
 test("chat database adapter is database-first and requires an explicit emergency legacy flag", () => {
   const previous = process.env.CHAT_STORAGE_MODE;
@@ -38,6 +145,58 @@ test("chat database adapter keeps staff-only baseline", () => {
   expect(chatDatabase._private.canUseChat({ role: "player" })).toBe(false);
   expect(chatDatabase._private.canUseChat({ role: "coach" })).toBe(true);
   expect(chatDatabase._private.canUseChat({ role: "medical" })).toBe(true);
+});
+
+test("chat database clearThread clears only accessible backing rows of the logical conversation", async () => {
+  await withClearThreadDatabaseFixture(async (fixture) => {
+    const { status, payload } = await fixture.requestClear(fixture.legacyThreadId);
+    expect(status).toBe(200);
+    expect(payload).toMatchObject({ ok: true, action: "clearThread", auditId: fixture.auditId });
+    expect(new Date(payload.clearedAt).toISOString()).toBe(payload.clearedAt);
+    expect(fixture.writes.map(({ table, method }) => ({ table, method }))).toEqual([
+      { table: "chat_messages", method: "PATCH" },
+      { table: "chat_audit_events", method: "POST" },
+    ]);
+    const [clear, audit] = fixture.writes;
+    expect(clear.params.get("thread_id")).toBe(`in.("${fixture.primaryThreadId}","${fixture.duplicateThreadId}")`);
+    expect(clear.params.get("deleted_at")).toBe("is.null");
+    expect(clear.params.get("created_at")).toBe(`lte.${payload.clearedAt}`);
+    expect(clear.body).toMatchObject({ body: "", deleted_by: fixture.actorId, deleted_at: payload.clearedAt });
+    expect(audit.body).toMatchObject([{
+      action: "chat.clearThread",
+      actor_id: fixture.actorId,
+      organization_id: fixture.organizationId,
+      thread_id: fixture.primaryThreadId,
+      admin_action: true,
+      destructive: true,
+    }]);
+  });
+});
+
+test("chat database clearThread requires both admin role and private-thread access", async () => {
+  await withClearThreadDatabaseFixture(async (fixture) => {
+    const deniedCoach = await fixture.requestClear(fixture.legacyThreadId, "coach");
+    expect(deniedCoach).toMatchObject({ status: 403, payload: { ok: false } });
+    const deniedAdmin = await fixture.requestClear(fixture.inaccessibleThreadId);
+    expect(deniedAdmin).toMatchObject({ status: 403, payload: { ok: false } });
+    expect(fixture.writes).toEqual([]);
+  });
+});
+
+test("chat database clearThread leaves the logical thread unchanged if a backing access check fails", async () => {
+  await withClearThreadDatabaseFixture(async (fixture) => {
+    await expect(fixture.requestClear(fixture.legacyThreadId)).rejects.toMatchObject({
+      status: 503,
+      message: "Duplicate thread participant lookup unavailable.",
+    });
+    expect(fixture.writes).toEqual([]);
+
+    const exact = await fixture.requestClear(fixture.primaryThreadId);
+    expect(exact).toMatchObject({ status: 200, payload: { ok: true } });
+    const patches = fixture.writes.filter(({ table, method }) => table === "chat_messages" && method === "PATCH");
+    expect(patches).toHaveLength(1);
+    expect(patches[0].params.get("thread_id")).toBe(`in.("${fixture.primaryThreadId}")`);
+  }, { failDuplicateParticipantLookup: true });
 });
 
 test("chat database adapter normalizes message constraints", () => {

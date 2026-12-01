@@ -2715,6 +2715,7 @@ const dashboardChatMessageActionsRuntime = createDashboardChatMessageActionsRunt
   getDashboardChatThreadTypeForApi,
   getDashboardChatParticipantIdsForApi,
   getDashboardMentionUserIds,
+  getDashboardMessageCreatedAtMs,
   getPlatformUsers,
   getDashboardChatThreads: () => dashboardChatApiThreads,
   setDashboardChatThreads: (nextThreads) => {
@@ -2731,6 +2732,7 @@ const dashboardChatMessageActionsRuntime = createDashboardChatMessageActionsRunt
   getDashboardChatReactionOptions: () => dashboardChatReactionOptions,
   queueDashboardChatThreadSummaryRefresh,
   readDashboardMessages,
+  refreshDashboardChatFromApi,
   rememberDashboardDeletedMessageId,
   renderDashboardChatWidget,
   sendDashboardChatApiAction,
@@ -4255,6 +4257,7 @@ if (confirmApplyButton) {
 const confirmAction = dashboardChatConfirmAction;
 setDashboardChatConfirmAction(null);
 if (confirmAction?.type === "clearThread") {
+renderDashboardChatWidget();
 await clearDashboardMessagesForThreadWithApi(confirmAction.threadId);
 } else if (confirmAction?.type === "archiveThread") {
 await dashboardChatApiUiActions.archiveThreadWithApi(confirmAction.threadId);
@@ -4601,7 +4604,7 @@ setDashboardChatConfirmAction({
 type: "clearThread",
 threadId,
 title: "Clear this thread?",
-message: "This removes all visible messages from the selected chat thread. The action is audited.",
+message: "This removes the messages in this conversation for everyone. The action is logged.",
 confirmLabel: "Clear thread",
 });
 renderDashboardChatWidget();

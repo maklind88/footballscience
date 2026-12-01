@@ -12,6 +12,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     getDashboardChatThreadTypeForApi = () => "team",
     getDashboardChatParticipantIdsForApi = () => [],
     getDashboardMentionUserIds = () => [],
+    getDashboardMessageCreatedAtMs = (message) => Date.parse(message.createdAt),
     getPlatformUsers = () => [],
     getDashboardChatThreads = () => [],
     setDashboardChatThreads = () => {},
@@ -27,6 +28,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     normalizeDashboardReactions = () => ({}),
     queueDashboardChatThreadSummaryRefresh = () => {},
     readDashboardMessages = () => [],
+    refreshDashboardChatFromApi = async () => {},
     rememberDashboardDeletedMessageId = () => {},
     renderDashboardChatWidget = () => {},
     sanitizeDashboardMessageText = (text) => String(text || "").trim(),
@@ -492,29 +494,47 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
 
   function clearDashboardMessagesForThread(threadId, options = {}) {
     const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    writeDashboardMessages(readDashboardMessages().filter((message) => message.threadId !== normalizedThreadId), {
+    const clearedAtMs = Date.parse(options.clearedAt);
+    const remainingMessages = readDashboardMessages().filter((message) =>
+      message.threadId !== normalizedThreadId ||
+      (Number.isFinite(clearedAtMs) && (message.status === "pending" || getDashboardMessageCreatedAtMs(message) > clearedAtMs))
+    );
+    writeDashboardMessages(remainingMessages, {
       skipCentralSync: Boolean(options.skipCentralSync),
     });
   }
 
-  function clearDashboardMessagesForThreadWithApi(threadId) {
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
+  async function clearDashboardMessagesForThreadWithApi(threadId) {
+    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, "");
     if (!normalizedThreadId) {
-      return Promise.resolve(false);
+      return false;
     }
-    return commitDashboardChatApiAction(
-      {
-        action: "clearThread",
-        threadId: normalizedThreadId,
-      },
-      (apiResult) => {
-        if (apiResult?.ok || canFallbackDashboardChatApiResult(apiResult)) {
-          clearDashboardMessagesForThread(normalizedThreadId, { skipCentralSync: Boolean(apiResult?.ok) });
-          return true;
-        }
-        return false;
-      }
-    );
+
+    showDashboardChatWidgetToast("Clearing conversation…", normalizedThreadId);
+    const result = await sendDashboardChatApiAction({
+      action: "clearThread",
+      threadId: normalizedThreadId,
+      threadType: getDashboardChatThreadTypeForApi(normalizedThreadId),
+    });
+    if (!result.ok && !canFallbackDashboardChatApiResult(result)) {
+      logDashboardChatApiFailure("clearThread", result);
+      const reason = result.status === 403
+        ? "You do not have permission to clear this conversation."
+        : "Could not clear this conversation. Try again.";
+      showDashboardChatWidgetToast(reason, normalizedThreadId);
+      return false;
+    }
+
+    const payload = result.result || {};
+    const clearedAt = payload.clearedAt || payload.thread?.clearedAt || new Date().toISOString();
+    clearDashboardMessagesForThread(normalizedThreadId, { skipCentralSync: result.ok, clearedAt });
+    applyDashboardChatApiPayload({ ...payload, nextCursor: "" }, { threadId: normalizedThreadId, clearedAt });
+    if (result.ok) {
+      void refreshDashboardChatFromApi({ threadId: normalizedThreadId, forceNetwork: true });
+      queueDashboardChatThreadSummaryRefresh({ immediate: true, forceNetwork: true });
+    }
+    showDashboardChatWidgetToast("Conversation cleared.", normalizedThreadId);
+    return true;
   }
 
   function setDashboardChatReplyDraftAction(messageId, threadId) {

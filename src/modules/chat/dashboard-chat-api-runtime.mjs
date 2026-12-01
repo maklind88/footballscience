@@ -499,7 +499,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
           ...existingThread,
           ...thread,
           createdAt: thread.createdAt || existingThread.createdAt || "",
-          lastMessageAt: thread.lastMessageAt || existingThread.lastMessageAt || "",
+          lastMessageAt: thread.lastMessageAt || (thread.historyComplete && !thread.messageCount ? "" : existingThread.lastMessageAt) || "",
           lastReadAt: thread.lastReadAt || existingThread.lastReadAt || "",
           participants: Array.isArray(thread.participants) && thread.participants.length
             ? thread.participants
@@ -519,6 +519,28 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       }
     });
     setApiThreads(Array.from(byId.values()).filter((thread) => !isArchivedApiThread(thread)));
+  }
+
+  function clearDashboardChatCachedThreadSummary(threadId, clearedAt) {
+    const clearedAtMs = Date.parse(clearedAt);
+    if (!threadId || !Number.isFinite(clearedAtMs)) {
+      return;
+    }
+    setApiThreads(getApiThreads().map((thread) => {
+      if (thread.threadId !== threadId || Date.parse(thread.lastMessageAt || thread.lastMessage?.createdAt) > clearedAtMs) {
+        return thread;
+      }
+      return {
+        ...thread,
+        lastMessage: null,
+        lastMessageId: "",
+        lastMessageAt: "",
+        lastMessagePreview: "",
+        messageCount: 0,
+        unreadCount: 0,
+        historyComplete: true,
+      };
+    }));
   }
 
   function applyDashboardChatApiPayload(payload = {}, options = {}) {
@@ -541,6 +563,9 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
       updateDashboardChatApiThreads(payloadThreads, { replace: Boolean(options.replaceThreadList) });
     } else if (payload.thread) {
       updateDashboardChatApiThreads([payload.thread]);
+    }
+    if (options.clearedAt) {
+      clearDashboardChatCachedThreadSummary(options.threadId, options.clearedAt);
     }
 
     if (!options.preserveCursor && (payload.nextCursor !== undefined || options.nextCursorFallback !== undefined)) {

@@ -2233,6 +2233,59 @@ test("chat API runtime keeps verified exhausted history count over stale summari
   expect(apiThreads[0].historyComplete).toBe(true);
 });
 
+test("chat API runtime replaces cached history when the thread detail confirms it is empty", async () => {
+  const createdAt = new Date(Date.now() - 60_000).toISOString();
+  const lastMessage = { id: "cleared-message", threadId: "team", text: "Previously cached", userId: coachActor.id, createdAt };
+  const unrelatedMessage = { ...lastMessage, id: "private-message", threadId: "dm:coach-qa:teammate-qa", text: "Unaffected" };
+  let runtimeMessages = [lastMessage, unrelatedMessage];
+  let apiThreads = [{
+    threadId: "team",
+    type: "team",
+    messageCount: 1,
+    lastMessage,
+    lastMessageId: lastMessage.id,
+    lastMessageAt: createdAt,
+    historyComplete: true,
+  }];
+  const messageRuntime = createDashboardChatMessageRuntime({
+    readMessagesFromStorage: false,
+    persistMessagesToStorage: false,
+    getDashboardMessageIdentityKeys: (message) => [message.id],
+    getDashboardMessageCreatedAtMs: (message) => Date.parse(message.createdAt) || 0,
+    getDashboardChatRuntimeMessages: () => runtimeMessages,
+    setDashboardChatRuntimeMessages: (messages) => { runtimeMessages = messages; },
+  });
+  const apiRuntime = createDashboardChatApiRuntime({
+    getDashboardChatCurrentViewState: () => ({ isOpen: true, selectedThreadId: "team" }),
+    getDashboardMessages: messageRuntime.readDashboardMessages,
+    mergeDashboardChatApiMessages: messageRuntime.mergeDashboardChatApiMessages,
+    getDashboardApiThreads: () => apiThreads,
+    setDashboardApiThreads: (threads) => { apiThreads = threads; },
+    fetchDashboardChatApi: async () => ({
+      ok: true,
+      status: 200,
+      result: {
+        thread: { threadId: "team", type: "team", historyComplete: true, messageCount: 0, lastMessage: null, lastMessageId: "", lastMessageAt: "" },
+        messages: [],
+        nextCursor: "",
+      },
+    }),
+  });
+
+  const result = await apiRuntime.refreshDashboardChatFromApi({ threadId: "team" });
+
+  expect(result.ok).toBe(true);
+  expect(runtimeMessages).toEqual([unrelatedMessage]);
+  expect(apiThreads).toEqual([expect.objectContaining({
+    threadId: "team",
+    historyComplete: true,
+    messageCount: 0,
+    lastMessage: null,
+    lastMessageId: "",
+    lastMessageAt: "",
+  })]);
+});
+
 test("chat summary keeps the inbox preview separate from conversation history", () => {
   const merged = [];
   let storedThreads = [];

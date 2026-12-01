@@ -1128,12 +1128,20 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await expect(directThread).toBeVisible();
   await inboxSearch.clear();
 
+  await page.setViewportSize({ width: 1165, height: 764 });
   const filter = (key) => panel.locator(`[data-dashboard-chat-thread-filter="${key}"]`);
   const filterMenu = panel.locator('.dashboard-chat-thread-filter-more > summary');
   await filter("unread").click();
   await expect(teamThread).toHaveCount(0);
   await expect(directThread).toBeVisible();
   await filterMenu.click();
+  const toolbarBounds = await panel.getByRole("toolbar", { name: "Filter chat conversations" }).boundingBox();
+  const triggerBounds = await filterMenu.boundingBox();
+  const menuBounds = await panel.getByRole("menu", { name: "More conversation filters" }).boundingBox();
+  const triggerRight = triggerBounds.x + triggerBounds.width;
+  expect(Math.abs(toolbarBounds.x + toolbarBounds.width - triggerRight)).toBeLessThanOrEqual(4);
+  expect(Math.abs(menuBounds.x + menuBounds.width - triggerRight)).toBeLessThanOrEqual(1);
+  expect(menuBounds.x).toBeGreaterThanOrEqual(toolbarBounds.x);
   await filter("mentions").click();
   await expect(filter("mentions")).toHaveAttribute("aria-pressed", "true");
   await expect(directThread).toBeVisible();
@@ -1144,7 +1152,6 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await filter("all").click();
   await expect(directThread).toBeVisible();
 
-  await page.setViewportSize({ width: 1165, height: 764 });
   const header = panel.locator(".dashboard-chat-widget-header");
   const chatMenu = header.locator('summary[aria-label="Open chat menu"]');
   const searchToggle = header.getByRole("button", { name: "Search messages", exact: true });

@@ -86,6 +86,11 @@
     background: var(--desktop-chat-control) !important;
   }
 
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-filter-more {
+    grid-column: -2 / -1;
+    justify-self: end;
+  }
+
   .dashboard-chat-widget.is-open .dashboard-chat-thread-filters > button,
   .dashboard-chat-widget.is-open .dashboard-chat-thread-filters > details > summary {
     display: inline-flex !important;

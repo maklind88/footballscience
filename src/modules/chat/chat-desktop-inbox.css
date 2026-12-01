@@ -181,6 +181,7 @@
 
   .dashboard-chat-widget.is-open .dashboard-chat-thread-avatar {
     width: 2.15rem !important;
+    min-width: 2.15rem !important;
     height: 2.15rem !important;
     border-color: var(--desktop-chat-paper) !important;
     background: var(--desktop-chat-control) !important;

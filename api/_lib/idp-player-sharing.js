@@ -5,6 +5,7 @@ const { resolvePlatformActorScope } = require("./platform-identity.js");
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const kinds = new Set(["focus", "goal", "observation"]);
+const focusLevels = new Set(["main", "secondary", "personal"]);
 const publicationFields = new Set(["operation", "kind", "id", "sourceVersion", "revision", "nextStep", "standalone"]);
 const unavailable = "Player sharing is temporarily unavailable.";
 const accessRequired = "Coaching access is required to share with players.";
@@ -55,7 +56,7 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
     if (payload?.state === "not-found") return fail(404, "This IDP record is unavailable for player sharing.");
     if (payload?.state === "source-conflict") return fail(409, "The IDP record changed. Preview it again before sharing.");
     if (payload?.state === "conflict") return fail(409, "Sharing changed. Reload the player preview and try again.");
-    if (payload?.state === "focus-not-shared") return fail(409, "Share the linked main focus first.");
+    if (payload?.state === "focus-not-shared") return fail(409, "Share the linked focus first.");
     if (payload?.state !== "ready") return fail(503, unavailable);
     if (fields.id && payload.item) return result(200, { ok: true, sharing: { item: payload.item } });
     if (!fields.id && Array.isArray(payload.items)) return result(200, { ok: true, sharing: { items: payload.items } });
@@ -75,11 +76,11 @@ function projectSharingCard(value) {
   } : null;
 }
 
-function projectSharingRecords(value, focusId, kind) {
+function projectSharingRecords(value, focusIds, kind) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 48).flatMap(item => {
     const card = projectSharingCard(item);
-    if (!card || (item.focusId !== null && (!focusId || item.focusId !== focusId))) return [];
+    if (!card || (item.focusId !== null && !focusIds.has(item.focusId))) return [];
     const details = kind === "goal"
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
       : { observedAt: boundedText(item.observedAt, 40) };
@@ -88,15 +89,27 @@ function projectSharingRecords(value, focusId, kind) {
 }
 
 function projectIdpPlayerSharing(value) {
-  const card = projectSharingCard(value?.focus);
-  const focus = card ? { ...card, nextStep: boundedText(value.focus.nextStep, 800) } : null;
+  const sharedFocuses = Array.isArray(value?.focuses) ? value.focuses : [value?.focus];
+  const focuses = sharedFocuses.slice(0, 3).flatMap((item) => {
+    const card = projectSharingCard(item);
+    if (!card) return [];
+    return [{
+      ...card,
+      nextStep: boundedText(item.nextStep, 800),
+      ...(focusLevels.has(item.focusLevel) ? { focusLevel: item.focusLevel } : {}),
+    }];
+  });
+  const focusIds = new Set(focuses.map(({ id }) => id));
+  const primary = focuses[0];
+  const focus = primary ? { ...projectSharingCard(primary), nextStep: primary.nextStep } : null;
   const coachName = boundedText(value?.coach?.name, 180);
   return {
     useLegacyFocus: value?.useLegacyFocus === true && !focus,
     coach: coachName && !coachName.includes("@") ? { name: coachName } : null,
     focus,
-    goals: projectSharingRecords(value?.goals, focus?.id, "goal"),
-    observations: projectSharingRecords(value?.observations, focus?.id, "observation"),
+    focuses,
+    goals: projectSharingRecords(value?.goals, focusIds, "goal"),
+    observations: projectSharingRecords(value?.observations, focusIds, "observation"),
   };
 }
 

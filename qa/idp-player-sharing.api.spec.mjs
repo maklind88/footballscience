@@ -91,3 +91,32 @@ test("only allowlisted fields and visible focus relationships reach the player",
   expect(badData.developmentSharing.focus).toBeNull();
   expect(profile.projectPlayerModules(data, "different-player", new Map())).toBeNull();
 });
+
+test("all published focuses keep their own linked cards and the first focus remains compatible", () => {
+  const personal = "4765b949-4f59-4303-9d91-1515353b0107";
+  const supporting = "4765b949-4f59-4303-9d91-1515353b0108";
+  const hiddenFocus = "4765b949-4f59-4303-9d91-1515353b0109";
+  const publishedAt = "2026-12-01T16:00:00Z";
+  const focuses = [
+    { id, title: "Main cue", focusLevel: "main" },
+    { id: supporting, title: "Supporting cue", focusLevel: "secondary" },
+    { id: personal, title: "Personal cue", focusLevel: "personal" },
+  ].map((focus) => ({ ...focus, publishedAt, staffOnly: "Internal" }));
+  const input = {
+    focuses,
+    focus: { id: hiddenFocus, title: "Old primary", publishedAt },
+    goals: [{ id: goal, focusId: supporting, title: "Supporting goal", publishedAt }],
+    observations: [{ id: observation, focusId: hiddenFocus, title: "Hidden link", publishedAt }],
+  };
+  const shared = sharing.projectIdpPlayerSharing(input);
+  expect(shared.focuses.map(({ id, focusLevel }) => ({ id, focusLevel })))
+    .toEqual(focuses.map(({ id, focusLevel }) => ({ id, focusLevel })));
+  expect(shared.focus.id).toBe(id);
+  expect(shared.focus).not.toHaveProperty("focusLevel");
+  expect(shared.focuses[0]).not.toHaveProperty("staffOnly");
+  expect(shared.goals).toHaveLength(1);
+  expect(shared.observations).toEqual([]);
+  const withdrawn = sharing.projectIdpPlayerSharing({ ...input, focuses: [focuses[0], focuses[2]] });
+  expect(withdrawn.focuses.map(({ id }) => id)).toEqual([id, personal]);
+  expect(withdrawn.goals).toEqual([]);
+});

@@ -113,6 +113,33 @@ test("draft focus stays visible rather than being treated as history", async ({ 
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);
 });
 
+test("all three saved active focuses open their own player-sharing preview", async ({ page }) => {
+  const rows = focuses.map((focus, index) => ({
+    ...focus, id: `4765b949-4f59-4303-9d91-1515353b010${index + 1}`,
+  }));
+  await mount(page, { courageCoach: true, rows });
+  const loaded = [];
+  await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
+    expect(route.request().method()).toBe("GET");
+    const id = new URL(route.request().url()).searchParams.get("id");
+    const focus = rows.find((row) => row.id === id);
+    loaded.push(id);
+    return route.fulfill({ json: { sharing: { item: {
+      ...focus, kind: "focus", revision: 0, sourceVersion: focus.rowVersion,
+    } } } });
+  });
+  const triggers = page.getByRole("button", { name: "Share focus with player", exact: true });
+  await expect(triggers).toHaveCount(rows.length);
+  for (const focus of rows) {
+    await page.locator(`[data-idp-share-kind="focus"][data-idp-share-id="${focus.id}"]`).click();
+    const dialog = page.getByRole("dialog", { name: "Share focus", exact: true });
+    await expect(dialog.getByText(focus.title, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  }
+  expect(loaded).toEqual(rows.map(({ id }) => id));
+});
+
 test("a Courage coach can publish and withdraw a legacy player focus", async ({ page }) => {
   await mount(page, { courageCoach: true });
   let publication = null;

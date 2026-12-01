@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { asActor, id, statementOutcome, syntheticPostgres } from "./helpers/relations-permissions-postgres.mjs";
+
+const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
+const migrations = [
+  "20260613000100_video_analysis_metadata_foundation.sql",
+  "20260614163504_idp_player_development_system.sql",
+  "20260621230015_add_idp_development_interventions.sql",
+  "20260627030412_idp_development_goals.sql",
+  "20260825181453_leaderboard_foundation.sql",
+  "20261125223000_performance_gps_weeks.sql",
+  "20261126224301_performance_player_checkins.sql",
+  "20261127025506_courage_player_profile.sql",
+  "20261129211251_player_account_requests.sql",
+  "20261130032004_player_account_onboarding.sql",
+  "20261130223819_idp_player_sharing.sql",
+  "20261201040015_idp_player_goal_leadership.sql",
+];
+
+const focus = { main: id(710), supporting: id(711), personal: id(712), archived: id(713) };
+const goal = { linked: id(720), private: id(721), foreign: id(722), main: id(723) };
+const service = { role: "service_role", jwt: {} };
+const playerRead = (user = 4) => `select public.read_courage_player_profile_modules('${id(user)}', '2026-11-30')`;
+function staffSharing(operation, kind, sourceId, { actor = 1, revision = 0, version = 1 } = {}) {
+  return `select public.manage_idp_player_sharing(
+    '${id(actor)}', '${id(101)}', '${id(301)}', 'player-one', '${operation}', '${kind}',
+    '${sourceId}', ${version}, ${revision}, ${kind === "focus" ? "'Review next session'" : "null"}, false)`;
+}
+
+test("player sharing keeps each active IDP focus and its linked records independent", async (t) => {
+  const db = await syntheticPostgres();
+  t.after(() => db.close());
+  const sql = (query) => db.pg.sql(db.source, query);
+  const read = async (query) => JSON.parse(await asActor(db, query, service) || "null");
+  const write = async (query) => JSON.parse(await sql(`set role service_role; ${query};`));
+  const readSharing = async (user) => (await read(playerRead(user))).developmentSharing;
+
+  await sql(`
+    alter table auth.users add column email text, add column email_confirmed_at timestamptz,
+      add column deleted_at timestamptz, add column banned_until timestamptz,
+      add column raw_app_meta_data jsonb, add column is_sso_user boolean;
+  `);
+  const changes = readdirSync(migrationDirectory).filter((name) => name.endsWith("_idp_share_all_focuses.sql"));
+  assert.equal(changes.length, 1, "expected one migration for independently sharing IDP focuses");
+  for (const migration of [...migrations, changes[0]]) {
+    try {
+      await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
+    } catch (error) {
+      throw new Error(`IDP sharing migration failed: ${migration}`, { cause: error });
+    }
+  }
+  await sql(`
+    grant select on public.platform_organizations to service_role;
+    update public.platform_organizations set metadata = '{"legacyOrganization":"football-science-live"}'
+    where id = '${id(101)}';
+    update public.platform_teams set metadata = '{"legacyTeamId":"team-north-carolina-courage"}'
+    where id = '${id(301)}';
+    insert into auth.users (id, email_confirmed_at, raw_app_meta_data) values
+      ('${id(4)}', now(), '{"role":"guest"}'), ('${id(5)}', now(), '{"role":"guest"}');
+    insert into public.performance_player_accounts (organization_id, team_id, player_id, user_id, linked_by)
+    values ('${id(101)}', '${id(301)}', 'player-one', '${id(4)}', '${id(1)}'),
+      ('${id(101)}', '${id(301)}', 'player-two', '${id(5)}', '${id(1)}');
+
+    insert into public.idp_profiles (id, organization_id, team_id, player_id) values
+      ('${id(700)}', 'club-ncc', 'team-ncc-first', 'player-one'),
+      ('${id(701)}', 'foreign-club', 'foreign-team', 'player-one');
+    insert into public.idp_focuses (id, organization_id, team_id, profile_id, player_id, title, category, focus_level, status) values
+      ('${focus.main}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', 'Main focus', 'Tactical', 'main', 'Active'),
+      ('${focus.supporting}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', 'Supporting focus', 'Technical', 'secondary', 'Active'),
+      ('${focus.personal}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', 'Personal focus', 'Leadership', 'personal', 'Active'),
+      ('${focus.archived}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', 'Archived focus', 'Technical', 'personal', 'Archived');
+    insert into public.idp_development_goals
+      (id, organization_id, team_id, profile_id, player_id, focus_id, category, title, metric_label, goal_role) values
+      ('${goal.linked}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Leadership', 'Shared supporting goal', 'Observations', 'leadership'),
+      ('${goal.private}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Technical', 'Private goal', 'Observations', 'supporting'),
+      ('${goal.main}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.main}', 'Tactical', 'Shared main goal', 'Observations', 'supporting'),
+      ('${goal.foreign}', 'foreign-club', 'foreign-team', '${id(701)}', 'player-one', null, 'Technical', 'Foreign goal', 'Observations', 'supporting');
+  `);
+
+  for (const role of ["anon", "authenticated"]) {
+    const caller = { role, jwt: { sub: id(4) } };
+    assert.equal(await statementOutcome(db, playerRead(), caller), "42501");
+    assert.equal(await statementOutcome(db, staffSharing("publish", "focus", focus.main), caller), "42501");
+    assert.equal(await statementOutcome(db, "select * from public.idp_player_shared_items", caller), "42501");
+  }
+  assert.equal(await statementOutcome(db, staffSharing("publish", "focus", focus.main, { actor: 2 }), service), "42501");
+  assert.deepEqual(await write(staffSharing("publish", "focus", focus.archived)), { state: "not-found" });
+  assert.deepEqual(await write(staffSharing("publish", "goal", goal.foreign)), { state: "not-found" });
+  assert.deepEqual(await write(staffSharing("publish", "goal", goal.linked)), { state: "focus-not-shared" });
+
+  for (const sourceId of [focus.supporting, focus.main, focus.personal]) {
+    const published = await write(staffSharing("publish", "focus", sourceId));
+    assert.equal(published.state, "ready");
+    assert.equal(published.item.id, sourceId);
+    assert.equal(published.item.revision, 1);
+    assert.equal(published.item.visible, true);
+  }
+  for (const sourceId of [goal.linked, goal.main]) {
+    const published = await write(staffSharing("publish", "goal", sourceId));
+    assert.equal(published.state, "ready");
+    assert.equal(published.item.visible, true);
+  }
+  const all = await readSharing();
+  assert.deepEqual(all.focuses.map((item) => [item.id, item.focusLevel, item.nextStep]), [
+    [focus.main, "main", "Review next session"],
+    [focus.supporting, "secondary", "Review next session"],
+    [focus.personal, "personal", "Review next session"],
+  ]);
+  assert.equal(all.focus.id, focus.main);
+  assert.equal(all.useLegacyFocus, false);
+  assert.deepEqual(all.goals.map((item) => [item.id, item.focusId, item.isLeadership]).sort(), [
+    [goal.linked, focus.supporting, true], [goal.main, focus.main, false],
+  ]);
+  const otherPlayer = await readSharing(5);
+  assert.deepEqual(otherPlayer.focuses, []);
+  assert.deepEqual(otherPlayer.goals, []);
+
+  const withdrawn = await write(staffSharing("withdraw", "focus", focus.supporting, { revision: 1 }));
+  assert.equal(withdrawn.state, "ready");
+  assert.equal(withdrawn.item.visible, false);
+  assert.equal(withdrawn.item.revision, 2);
+  const remaining = await readSharing();
+  assert.deepEqual(remaining.focuses.map((item) => item.id), [focus.main, focus.personal]);
+  assert.equal(remaining.focus.id, focus.main);
+  assert.deepEqual(remaining.goals.map((item) => item.id), [goal.main]);
+});

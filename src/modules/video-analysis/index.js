@@ -320,6 +320,7 @@ function timelineClipEditor(context = {}) {
       getContext: () => run.context || context,
       getState: () => run.store.getState(),
       getRoot: () => getRoot(run.context || context),
+      playerClipRepository: run.mediaProduction,
       subscribe: listener => run.store.subscribe(listener),
       savePlaylist: draft => run.timelineWorkspaceRuntime.savePlaylist(draft),
       pause: () => {

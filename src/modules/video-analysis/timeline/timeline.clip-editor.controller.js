@@ -10,6 +10,8 @@ import { timelineReviewSelection } from "./timeline.selection.js";
 import { createPlayerPairCache, createPlayerPairController } from "./timeline.player-pair.controller.js";
 import { clipSourceDuration, createClipReviewSources } from "./timeline.clip-source.js";
 import { createClipDrawing } from "./timeline.clip-drawing.controller.js";
+import { openPlayerClipShare } from "../controllers/playerClipShareController.js";
+import { playerClipRecipients, playerClipSourceId } from "../services/playerClipDeliveryService.js";
 
 export function preserveTimelineViewport(root) {
   const ancestors = [];
@@ -31,7 +33,7 @@ export function preserveTimelineViewport(root) {
   };
 }
 
-export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, pause, subscribe }) {
+export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, playerClipRepository, pause, subscribe }) {
   let dialog = null;
   let activeClip = null;
   let pending = false;
@@ -179,7 +181,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     principlesDialog()?.close();
     activeClip = structuredClone(clip);
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
-    dialog.innerHTML = renderClipEditor(clip, { laneMode: getState().timeline?.laneMode, canEdit: getState().canEdit, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
+    const state = getState();
+    const canShare = state.canEdit && playerClipRepository && playerClipRecipients(clip, state.players).length > 0;
+    dialog.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
     baseline = readClipEditorDraft(dialog);
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
     bindClipPrincipleSearch(dialog);
@@ -365,6 +369,26 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     setEditingOpen(false, true, principles);
   }
 
+  function shareClipWithPlayer(trigger) {
+    const state = getState();
+    const recipients = playerClipRecipients(activeClip, state.players);
+    if (!state.canEdit || !playerClipRepository || !recipients.length) return;
+    // Use the verified original source, also when the preview shows an alternate angle.
+    const videoRef = reviewSources?.playbackState(state, activeClip, true).videoRef;
+    const sourceId = playerClipSourceId(state, activeClip, videoRef);
+    const video = dialog.querySelector("[data-video-analysis-clip-preview]");
+    const sourceDurationMs = videoRef?.objectUrl === video?.currentSrc && Number.isFinite(video?.duration)
+      ? Math.floor(video.duration * 1000) : clipSourceDuration(state, activeClip);
+    preview?.pause();
+    openPlayerClipShare({
+      clip: activeClip, recipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
+      onShared: (name) => {
+        const notice = dialog?.querySelector("[data-clip-review-notice]");
+        if (notice) notice.textContent = `Shared with ${name}.`;
+      },
+    });
+  }
+
   function open(clip, trigger, rowClips = null, savedPlaylist = null) {
     if (!clip?.id || dialog) return false;
     restoreViewport = preserveTimelineViewport(getRoot());
@@ -423,6 +447,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.addEventListener("click", async event => {
       if (event.target.closest("[data-video-analysis-timeline-edit-cancel]")) { requestClose(); return; }
       if (pending) return;
+      const shareTrigger = event.target.closest("[data-player-clip-share]");
+      if (shareTrigger) { shareClipWithPlayer(shareTrigger); return; }
       if (event.target.closest("[data-playlist-present]")) { setPresenting(true); return; }
       if (event.target.closest("[data-playlist-end-presentation]")) { setPresenting(false); return; }
       if (event.target.closest("[data-clip-review-save-close]")) {

@@ -8,7 +8,9 @@ for (const width of [1450, 390]) {
     let syncReads = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper" };
+    const dateOnProfile = width === 1450 ? "2000-01-15" : "";
+    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", nextReviewOn: dateOnProfile };
+    const dashboardRow = { profile, focus: { title: "Receive under pressure", reviewDate: "2099-02-20" }, nextAction: "Review clip bank" };
     await page.route("**/__idp-refresh-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
@@ -16,7 +18,7 @@ for (const width of [1450, 390]) {
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       if (action === "sync") syncReads += 1;
-      const payload = action === "dashboard" ? { players: [{ profile }] }
+      const payload = action === "dashboard" ? { players: [dashboardRow] }
         : action === "player" ? { profile, evidence, focuses: [] } : {};
       return route.fulfill({ json: { ...payload, sync: { revision } } });
     });
@@ -31,7 +33,17 @@ for (const width of [1450, 390]) {
       window.idpTest = { module, context, root };
       module.render(context);
     });
-    await page.locator('[data-idp-player="p1"]').click();
+    const row = page.locator('[data-idp-player="p1"]');
+    const nextAction = row.locator(".idp-overview-action");
+    const reviewDate = nextAction.locator(".idp-overview-review-date");
+    await expect(nextAction.locator("strong")).toHaveText("Review clip bank");
+    await expect(reviewDate).toHaveText(dateOnProfile ? "Review overdue · 2000-01-15" : "Review 2099-02-20");
+    await expect(reviewDate).toBeVisible();
+    expect(await nextAction.evaluate((cell) => {
+      const [action, review] = cell.children;
+      return review.getBoundingClientRect().top >= action.getBoundingClientRect().bottom;
+    })).toBe(true);
+    await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
     await page.evaluate(() => {

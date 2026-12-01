@@ -431,13 +431,16 @@ function reviewUrgencyLabel(profile = {}, focus = null) {
   return `Review ${formatShortDate(date)}`;
 }
 
-function getReviewLabel(entry = {}) {
-  const profile = entry.profile || {};
-  const focus = entry.focus || {};
-  const nextReview = profile.nextReviewOn || focus.reviewDate || "";
-  const lastReview = profile.lastReviewOn || "";
-  if (lastReview && nextReview) return `${lastReview} -> ${nextReview}`;
-  return nextReview ? `Next ${nextReview}` : lastReview ? `Last ${lastReview}` : "No date";
+function getOverviewReviewLabel(profile, focus, paused) {
+  const lastReview = profile.lastReviewOn;
+  const history = lastReview ? ` · Last ${lastReview}` : "";
+  if (paused) return `Review paused${history}`;
+  const nextReview = profile.nextReviewOn || focus.reviewDate;
+  if (!nextReview) return lastReview ? `Last review ${lastReview}` : "No review date";
+  const remaining = daysUntil(nextReview);
+  if (remaining < 0) return `Review overdue · ${nextReview}${history}`;
+  if (remaining === 0) return `Review today · ${nextReview}${history}`;
+  return `Review ${nextReview}${history}`;
 }
 
 function overviewStatusFilters(selected = "All") {
@@ -500,7 +503,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
     const ownerId = primaryOwnerId(profile, focus);
     const idpInactive = isInactiveIdpProfile(profile);
     const tone = statusTone(entry.overallStatus);
-    const reviewLabel = idpInactive ? "Paused" : reviewUrgencyLabel(profile, focus);
     const nextAction = idpInactive ? "Monitor availability" : coachLabel(entry.nextAction || "Add evidence");
     return `
       <button type="button" class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" data-idp-player="${escapeHtml(profile.playerId)}">
@@ -525,14 +527,9 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           <span class="idp-overview-metric"><strong>${escapeHtml(String(entry.newClipCount || 0))}</strong><small>Clips</small></span>
           <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
         </span>
-        <span class="idp-overview-review">
-          <small>Review</small>
-          <strong>${escapeHtml(reviewLabel)}</strong>
-          <em>${escapeHtml(getReviewLabel(entry))}</em>
-        </span>
         <span class="idp-overview-action">
-          <small>Next Action</small>
           <strong>${escapeHtml(nextAction)}</strong>
+          <span class="idp-overview-review-date">${escapeHtml(getOverviewReviewLabel(profile, focus, idpInactive))}</span>
         </span>
       </button>
     `;
@@ -1466,7 +1463,6 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
           <span>Player</span>
           <span>Current Focus</span>
           <span>Observations</span>
-          <span>Review / IDP Coach</span>
           <span>Next Action</span>
         </div>
         <div class="idp-overview-rows">

@@ -1375,7 +1375,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("Current Focus");
   expect(overviewHtml).toContain("Next Action");
   expect(overviewHtml).toContain("Observations");
-  expect(overviewHtml).not.toMatch(/>Profile<\/span>/);
+  expect(overviewHtml).not.toMatch(/>(Profile|Review \/ IDP Coach)<\/span>/);
   expect(overviewHtml).not.toContain("data-idp-action=\"focus\"");
   expect(overviewHtml).not.toContain("Development Timeline");
 

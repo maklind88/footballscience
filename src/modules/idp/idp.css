@@ -908,7 +908,7 @@
   display: grid;
   font: inherit;
   gap: 12px;
-  grid-template-columns: 38px minmax(190px, .95fr) minmax(260px, 1.28fr) minmax(250px, .95fr) minmax(160px, .68fr) minmax(170px, .72fr);
+  grid-template-columns: 38px minmax(190px, .95fr) minmax(260px, 1.28fr) minmax(250px, .95fr) minmax(220px, .95fr);
   min-height: 82px;
   overflow: hidden;
   padding: 12px;
@@ -995,7 +995,6 @@
 
 .idp-overview-player strong,
 .idp-overview-focus strong,
-.idp-overview-review strong,
 .idp-overview-action strong {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1004,8 +1003,6 @@
 
 .idp-overview-player small,
 .idp-overview-focus small,
-.idp-overview-review small,
-.idp-overview-action small,
 .idp-overview-metric small {
   color: var(--idp-muted);
   font-size: .73rem;
@@ -1035,8 +1032,7 @@
   align-items: start;
 }
 
-.idp-overview-focus em,
-.idp-overview-review em {
+.idp-overview-focus em {
   color: var(--idp-muted);
   font-size: .76rem;
   font-style: normal;
@@ -1068,7 +1064,6 @@
   line-height: 1;
 }
 
-.idp-overview-review,
 .idp-overview-action {
   display: grid;
   gap: 3px;
@@ -1079,6 +1074,13 @@
   color: var(--idp-ink);
   font-size: .84rem;
   font-weight: 800;
+}
+
+.idp-overview-review-date {
+  color: var(--idp-muted);
+  font-size: .72rem;
+  font-weight: 760;
+  line-height: 1.25;
 }
 
 .idp-status-pill {
@@ -2024,21 +2026,8 @@ body.is-dark-mode .idp-team-mark.has-logo {
 
   .idp-overview-metrics,
   .idp-overview-focus,
-  .idp-overview-review,
   .idp-overview-action {
     grid-column: 1 / -1;
-  }
-
-  .idp-overview-review,
-  .idp-overview-action {
-    align-items: center;
-    display: flex;
-    gap: 10px;
-    justify-content: space-between;
-  }
-
-  .idp-overview-review em {
-    display: none;
   }
 
   .idp-profile-hero {
@@ -3423,7 +3412,7 @@ body.is-dark-mode .idp-player-voice-card {
   border-color: rgba(23, 32, 51, .08);
   box-shadow: 0 5px 18px rgba(16, 24, 40, .045);
   gap: 10px;
-  grid-template-columns: 34px minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .78fr) minmax(0, .56fr) minmax(0, .62fr);
+  grid-template-columns: 34px minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .78fr) minmax(0, .95fr);
   min-height: 66px;
   padding: 8px 10px;
 }
@@ -3469,7 +3458,6 @@ body.is-dark-mode .idp-player-voice-card {
 
 .idp-overview-player strong,
 .idp-overview-focus strong,
-.idp-overview-review strong,
 .idp-overview-action strong {
   font-size: .9rem;
   font-weight: 820;
@@ -3477,8 +3465,6 @@ body.is-dark-mode .idp-player-voice-card {
 
 .idp-overview-player small,
 .idp-overview-focus small,
-.idp-overview-review small,
-.idp-overview-action small,
 .idp-overview-metric small {
   color: #667085;
   font-size: .65rem;
@@ -3488,8 +3474,7 @@ body.is-dark-mode .idp-player-voice-card {
   gap: 2px;
 }
 
-.idp-overview-focus em,
-.idp-overview-review em {
+.idp-overview-focus em {
   color: #667085;
   font-size: .72rem;
 }
@@ -3577,11 +3562,8 @@ body.is-dark-mode .idp-filter-option small {
 
 body.is-dark-mode .idp-overview-player small,
 body.is-dark-mode .idp-overview-focus small,
-body.is-dark-mode .idp-overview-review small,
-body.is-dark-mode .idp-overview-action small,
 body.is-dark-mode .idp-overview-metric small,
 body.is-dark-mode .idp-overview-focus em,
-body.is-dark-mode .idp-overview-review em,
 body.is-dark-mode .idp-overview-insight small,
 body.is-dark-mode .idp-overview-insight span,
 body.is-dark-mode .idp-overview-head p,
@@ -3622,18 +3604,14 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   }
 
   .idp-overview-focus,
-  .idp-overview-review,
   .idp-overview-action {
     grid-column: 1 / -1;
   }
 
-  .idp-overview-focus small,
-  .idp-overview-review small,
-  .idp-overview-action small {
+  .idp-overview-focus small {
     display: none;
   }
 
-  .idp-overview-review,
   .idp-overview-action {
     background: rgba(245, 247, 250, .7);
     border-radius: 7px;
@@ -3759,22 +3737,9 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     grid-column: 2 / -1;
   }
 
-  .idp-overview-review {
-    display: none;
-  }
-
   .idp-overview-action {
     background: transparent;
     padding: 0;
-  }
-
-  .idp-overview-action {
-    align-items: start;
-    display: grid;
-  }
-
-  .idp-overview-review {
-    display: none;
   }
 }
 

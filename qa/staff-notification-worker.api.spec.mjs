@@ -1,0 +1,156 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { expect, test } from "@playwright/test";
+
+const origin = "https://footballscience.test";
+const homeUrl = `${origin}/?workspace=home`;
+const idpUrl = `${origin}/?workspace=idp`;
+const chatPath = "/?workspace=home&chatThread=dm%3Astaff-a%3Astaff-b&message=message-1";
+const chatUrl = `${origin}${chatPath}`;
+const source = readFileSync(new URL("../footballscience-sw.js", import.meta.url), "utf8");
+
+function createWorkerHarness(windows = []) {
+  const listeners = new Map();
+  const calls = [];
+  const imports = [];
+  const self = {
+    location: { origin },
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    registration: { showNotification: async (title, options) => calls.push(["show", title, options]) },
+    clients: {
+      matchAll: async options => {
+        calls.push(["match", options]);
+        return windows;
+      },
+      openWindow: async url => calls.push(["open", url]),
+    },
+  };
+  vm.runInNewContext(source, { self, URL, importScripts: (...paths) => imports.push(...paths) });
+
+  async function dispatch(type, details) {
+    const pending = [];
+    listeners.get(type)({ ...details, waitUntil: promise => pending.push(promise) });
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending);
+  }
+
+  return { calls, imports, dispatch };
+}
+
+function pushPayload(payload) {
+  return { data: { json: () => payload } };
+}
+
+function clickedNotification(url, calls) {
+  return { notification: { data: { url }, close: () => calls.push(["close"]) } };
+}
+
+test("Staff feedback produces a private desktop notification without open windows", async () => {
+  const worker = createWorkerHarness();
+  await worker.dispatch("push", pushPayload({
+    schema: "footballscience-staff-push-v1",
+    kind: "player-feedback",
+    tag: "footballscience-staff-feedback-123",
+    title: "Player A",
+    body: "Private reflection text",
+    url: "https://example.test/",
+    playerId: "player-123",
+  }));
+
+  expect(worker.imports).toEqual(["/src/core/sessions-offline-code-worker.js"]);
+  expect(worker.calls).toEqual([["show", "Football Science", {
+    body: "New player feedback is available.",
+    tag: "footballscience-staff-feedback-123",
+    renotify: false,
+    icon: "/assets/football-science-mark.png",
+    badge: "/assets/football-science-mark.png",
+    data: { url: idpUrl },
+  }]]);
+  await worker.dispatch("notificationclick", clickedNotification(worker.calls[0][2].data.url, worker.calls));
+  expect(worker.calls.slice(1)).toEqual([
+    ["close"],
+    ["match", { type: "window", includeUncontrolled: true }],
+    ["open", idpUrl],
+  ]);
+});
+
+test("Staff worker preserves the existing Chat notification and exact message link", async () => {
+  const worker = createWorkerHarness();
+  await worker.dispatch("push", pushPayload({
+    schema: "footballscience-chat-push-v1",
+    title: "New message from Staff A",
+    body: "Staff Chat",
+    tag: "footballscience-chat-thread-1",
+    threadId: "dm:staff-a:staff-b",
+    messageId: "message-1",
+    url: chatPath,
+  }));
+
+  expect(worker.calls[0]).toEqual(["show", "New message from Staff A", expect.objectContaining({
+    body: "Staff Chat",
+    tag: "footballscience-chat-thread-1",
+    data: { url: chatUrl, threadId: "dm:staff-a:staff-b", messageId: "message-1" },
+  })]);
+});
+
+test("notification clicks focus the exact destination without navigating any open editor", async () => {
+  const calls = [];
+  const editingTab = {
+    url: `${origin}/?workspace=session-planner`,
+    focus: async () => calls.push("focus editor"),
+    navigate: async () => calls.push("navigate editor"),
+  };
+  const oldChatMessage = {
+    url: `${chatUrl}-old`,
+    focus: async () => calls.push("focus wrong Chat message"),
+    navigate: async () => calls.push("navigate wrong Chat message"),
+  };
+  const exactTab = {
+    url: chatUrl,
+    focus: async () => calls.push("focus exact Chat message"),
+    navigate: async () => calls.push("navigate exact Chat message"),
+  };
+  const worker = createWorkerHarness([editingTab, oldChatMessage, exactTab]);
+
+  await worker.dispatch("notificationclick", clickedNotification(chatUrl, worker.calls));
+  expect(calls).toEqual(["focus exact Chat message"]);
+  expect(worker.calls.some(([action]) => action === "open")).toBe(false);
+
+  await worker.dispatch("notificationclick", clickedNotification(idpUrl, worker.calls));
+  expect(calls).toEqual(["focus exact Chat message"]);
+  expect(worker.calls.at(-1)).toEqual(["open", idpUrl]);
+});
+
+test("a destination that closes before focus can still open in a new window", async () => {
+  const worker = createWorkerHarness([{
+    url: idpUrl,
+    focus: async () => { throw new Error("Window already closed"); },
+  }]);
+  await worker.dispatch("notificationclick", clickedNotification(idpUrl, worker.calls));
+  expect(worker.calls.at(-1)).toEqual(["open", idpUrl]);
+});
+
+test("unknown payloads and unsafe click destinations fall back to Staff Home", async () => {
+  const worker = createWorkerHarness();
+  for (const push of [{}, pushPayload(null), pushPayload({ title: "Private", url: chatUrl }), {
+    data: { json: () => { throw new SyntaxError("Malformed push"); } },
+  }]) {
+    await worker.dispatch("push", push);
+    expect(worker.calls.at(-1)).toEqual(["show", "Football Science", expect.objectContaining({
+      body: "New activity is available.",
+      tag: "footballscience-staff",
+      data: { url: homeUrl },
+    })]);
+  }
+
+  for (const unsafeUrl of [
+    `${origin}/player/?workspace=idp`,
+    `${origin}/api/idp`,
+    "https://elsewhere.test/?workspace=idp",
+    "https://user@footballscience.test/?workspace=idp",
+    "javascript:alert(1)",
+  ]) {
+    await worker.dispatch("notificationclick", clickedNotification(unsafeUrl, worker.calls));
+    expect(worker.calls.at(-1)).toEqual(["open", homeUrl]);
+  }
+});

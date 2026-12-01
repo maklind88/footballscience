@@ -58,7 +58,7 @@ test("chat push service worker handles closed-app notifications and clicks", () 
   expect(serviceWorker).toContain("self.registration.showNotification");
   expect(serviceWorker).toContain('self.addEventListener("notificationclick"');
   expect(serviceWorker).toContain("self.clients.openWindow");
-  expect(serviceWorker).toContain("sameOriginWindow.navigate");
+  expect(serviceWorker).not.toContain(".navigate(");
   expect(serviceWorker).toContain("target.origin === self.location.origin");
 });
 
@@ -90,7 +90,7 @@ test("chat push client subscribes through PushManager and secure API route", () 
   expect(client).toContain('"/api/push-subscriptions"');
   expect(client).toContain("notificationLevel");
   expect(client).toContain("async function sendTest");
-  expect(client).toContain('action: "test"');
+  expect(client).toContain('action: "test-device"');
   expect(appRuntime).toContain("createChatPushClient");
   expect(appRuntime).toContain("dashboardChatPushClient.toggleFromNotificationLevel");
   expect(appRuntime).toContain("dashboardChatPushClient.sendTest");
@@ -231,6 +231,48 @@ test("chat push test delivery fails clearly without a registered device", () => 
   expect(renderer).toContain("data-dashboard-chat-widget-refresh-push-status");
   expect(renderer).toContain("Notification health");
   expect(renderer).toContain("Test push");
+});
+
+test("Staff test delivery picks the endpoint owned by this signed-in account", async () => {
+  const webPush = require("web-push");
+  const { publicKey, privateKey } = webPush.generateVAPIDKeys();
+  const actor = { id: "11111111-1111-4111-8111-111111111111" };
+  const endpoint = "https://fcm.googleapis.com/fcm/send/test-device";
+  const foreign = "https://fcm.googleapis.com/fcm/send/other-account";
+  const signals = [];
+  const previousFetch = globalThis.fetch;
+  const previousSend = webPush.sendNotification;
+  const vars = { SUPABASE_URL: "https://staff-push.example.test", SUPABASE_SERVICE_ROLE_KEY: "synthetic-key", CHAT_PUSH_VAPID_PUBLIC_KEY: publicKey, CHAT_PUSH_VAPID_PRIVATE_KEY: privateKey };
+  const previousEnv = Object.fromEntries(Object.keys(vars).map(key => [key, process.env[key]]));
+  Object.assign(process.env, vars);
+  globalThis.fetch = async (raw, options) => {
+    const url = new URL(raw);
+    expect(url.origin).toBe(vars.SUPABASE_URL);
+    if (options.method !== "GET") return Response.json([]);
+    expect(url.searchParams.get("user_id")).toBe(`eq.${actor.id}`);
+    if (!url.searchParams.has("endpoint_hash")) return Response.json([]);
+    if (url.searchParams.get("endpoint_hash") !== `eq.${pushModule._private.hashEndpoint(endpoint)}`) return Response.json([]);
+    expect(url.searchParams.get("limit")).toBe("1");
+    return Response.json([{ id: "this-device", endpoint, p256dh_key: "synthetic", auth_key: "synthetic" }]);
+  };
+  webPush.sendNotification = async (device, rawPayload) => {
+    signals.push({ endpoint: device.endpoint, payload: JSON.parse(rawPayload) });
+    return { statusCode: 201 };
+  };
+  try {
+    const send = body => pushModule.sendChatPushTest(actor, body, { deviceOnly: true });
+    expect(await send({})).toMatchObject({ ok: false, status: 400 });
+    expect(await send({ endpoint: foreign })).toMatchObject({ ok: false, status: 409 });
+    expect(await send({ endpoint, body: "Do not use custom test content" })).toMatchObject({ ok: true, sent: 1 });
+    expect(signals).toEqual([{ endpoint, payload: expect.objectContaining({ body: "This device can receive Staff notifications." }) }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    webPush.sendNotification = previousSend;
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("chat sendMessage queues push after the database message exists", () => {

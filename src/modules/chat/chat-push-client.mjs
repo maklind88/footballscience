@@ -3,6 +3,11 @@ const pushSubscriptionEndpoint = "/api/push-subscriptions";
 const defaultStatusCacheMs = 60 * 1000;
 const defaultStatusErrorBackoffMs = 2 * 60 * 1000;
 const defaultSubscriptionRefreshCooldownMs = 5 * 60 * 1000;
+const pushRequestTimeoutMs = 12_000;
+
+function pushRequestSignal() {
+  return globalThis.AbortSignal?.timeout?.(pushRequestTimeoutMs);
+}
 
 function normalizeString(value, maxLength = 240) {
   return String(value || "").trim().slice(0, maxLength);
@@ -46,6 +51,7 @@ export function createChatPushClient(options = {}) {
   const win = options.win || (typeof window !== "undefined" ? window : null);
   const fetchImpl = options.fetchImpl || win?.fetch?.bind(win);
   const getAuthStore = options.getAuthStore || (() => win?.platformAuthStore || null);
+  const getCurrentActorId = options.getCurrentActorId || (() => getAuthStore()?.getCurrentUser?.()?.id || "");
   const getChatScope = options.getChatScope || (() => ({}));
   const getAssetVersion = options.getAssetVersion || (() => win?.__assetVersion || Date.now());
   const showToast = options.showToast || (() => {});
@@ -61,6 +67,7 @@ export function createChatPushClient(options = {}) {
   let cachedConfig = null;
   let refreshInFlight = null;
   let statusInFlight = null;
+  let statusActorId = "";
   let cachedStatus = null;
   let cachedStatusAt = 0;
   let lastStatusErrorAt = 0;
@@ -91,6 +98,7 @@ export function createChatPushClient(options = {}) {
     const response = await fetchImpl(`${clientConfigEndpoint}?push=${Date.now()}`, {
       cache: "no-store",
       credentials: "omit",
+      signal: pushRequestSignal(),
     });
     const payload = await parseJsonResponse(response);
     cachedConfig = payload?.chatPush || { enabled: false, publicKey: "" };
@@ -149,8 +157,9 @@ export function createChatPushClient(options = {}) {
     return nowMs() - lastStatusErrorAt < statusErrorBackoffMs;
   }
 
-  async function apiRequest(method, body = null) {
+  async function apiRequest(method, body = null, actorId = getCurrentActorId()) {
     const token = await getAccessToken();
+    if (actorId !== getCurrentActorId()) throw new Error("The signed-in account changed. Try again.");
     if (!token) {
       throw new Error("You must be signed in to manage push notifications.");
     }
@@ -161,6 +170,7 @@ export function createChatPushClient(options = {}) {
         Authorization: `Bearer ${token}`,
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal: pushRequestSignal(),
     });
     const payload = await parseJsonResponse(response);
     if (!response.ok || payload?.ok === false) {
@@ -188,16 +198,18 @@ export function createChatPushClient(options = {}) {
     if (!supported()) {
       return { ok: false, reason: "This browser does not support Web Push notifications.", hint: platformHint() };
     }
-    const config = await readConfig({ force: true });
-    if (!config?.enabled || !config?.publicKey) {
-      return { ok: false, reason: "Push notifications are not configured on the server.", hint: platformHint() };
-    }
-    const permission = await win.Notification.requestPermission();
+    const actorId = getCurrentActorId();
+    const permission = win.Notification.permission === "default"
+      ? await win.Notification.requestPermission() : win.Notification.permission;
     if (permission !== "granted") {
       const reason = permission === "denied"
         ? "Notifications are blocked in this browser. Allow notifications for footballscience.xyz in browser settings, then test again."
-        : "Notifications were not allowed. Allow notifications to receive chat push outside the platform.";
+        : "Notifications were not allowed. Allow notifications to receive them outside the platform.";
       return { ok: false, reason, permission, hint: platformHint() };
+    }
+    const config = await readConfig({ force: true });
+    if (!config?.enabled || !config?.publicKey) {
+      return { ok: false, reason: "Push notifications are not configured on the server.", hint: platformHint() };
     }
     const registration = await registerServiceWorker();
     const existing = await registration.pushManager.getSubscription();
@@ -215,7 +227,7 @@ export function createChatPushClient(options = {}) {
       swScope: registration.scope,
       organizationId: scope.organizationId || scope.organization_id || "",
       teamId: scope.teamId || scope.team_id || "",
-    });
+    }, actorId);
     clearStatusCache();
     return { ok: true, permission, hint: platformHint() };
   }
@@ -225,14 +237,38 @@ export function createChatPushClient(options = {}) {
     if (!subscribeResult?.ok) {
       return subscribeResult;
     }
-    const payload = await apiRequest("POST", {
-      action: "test",
-      body: "Test notification from Football Science.",
-    });
+    return sendDeviceTest();
+  }
+
+  async function sendDeviceTest() {
+    const actorId = getCurrentActorId();
+    const subscription = await currentSubscription();
+    if (!subscription) return { ok: false, reason: "Enable notifications on this device first." };
+    const payload = await apiRequest("POST", { action: "test-device", endpoint: subscription.endpoint }, actorId);
     return {
       ...payload,
       hint: platformHint(),
     };
+  }
+
+  async function disableThisDevice() {
+    const actorId = getCurrentActorId();
+    const subscription = await currentSubscription();
+    if (!subscription) return { ok: true };
+    await apiRequest("POST", { action: "unsubscribe", endpoint: subscription.endpoint }, actorId);
+    if (!await subscription.unsubscribe() && await currentSubscription()) {
+      throw new Error("The browser could not remove this device. Try again or turn off notifications in browser settings.");
+    }
+    clearStatusCache();
+    return { ok: true };
+  }
+
+  async function isRegisteredDevice(subscription, registrations) {
+    if (!subscription?.endpoint || !win.crypto?.subtle) return false;
+    const bytes = new TextEncoder().encode(subscription.endpoint);
+    const digest = new Uint8Array(await win.crypto.subtle.digest("SHA-256", bytes));
+    const hash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+    return registrations.some(device => device.endpoint_hash === hash);
   }
 
   async function unsubscribe() {
@@ -248,23 +284,31 @@ export function createChatPushClient(options = {}) {
   }
 
   async function status({ force = false } = {}) {
+    const actorId = getCurrentActorId();
+    if (statusActorId !== actorId) {
+      clearStatusCache();
+      statusInFlight = null;
+      statusActorId = actorId;
+    }
     if (shouldUseCachedStatus(force) || shouldBackoffStatus(force)) {
       return cloneStatusResult(cachedStatus);
     }
     if (statusInFlight) {
       return statusInFlight;
     }
-    statusInFlight = (async () => {
+    const check = (async () => {
       const subscription = await currentSubscription().catch(() => null);
       let serverStatus = null;
       let statusError = null;
       try {
-        serverStatus = await apiRequest("GET");
-        lastStatusErrorAt = 0;
+        serverStatus = await apiRequest("GET", null, actorId);
       } catch (error) {
         statusError = error;
-        lastStatusErrorAt = nowMs();
       }
+      const serverSubscriptions = Array.isArray(serverStatus?.subscriptions) ? serverStatus.subscriptions : [];
+      const registeredHere = await isRegisteredDevice(subscription, serverSubscriptions).catch(() => false);
+      if (actorId !== getCurrentActorId()) return { ok: false, reason: "The signed-in account changed. Try again." };
+      lastStatusErrorAt = statusError ? nowMs() : 0;
       return rememberStatusResult({
         ok: !statusError,
         status: statusError ? "error" : "ok",
@@ -273,13 +317,15 @@ export function createChatPushClient(options = {}) {
         permission: win?.Notification?.permission || "unsupported",
         subscribed: Boolean(subscription),
         serverConfigured: Boolean(serverStatus?.configured),
-        serverSubscriptions: Array.isArray(serverStatus?.subscriptions) ? serverStatus.subscriptions : [],
+        serverSubscriptions,
+        registeredHere,
         hint: platformHint(),
       });
     })().finally(() => {
-      statusInFlight = null;
+      if (statusInFlight === check) statusInFlight = null;
     });
-    return statusInFlight;
+    statusInFlight = check;
+    return check;
   }
 
   async function refreshExistingSubscription(notificationLevel = "all", { force = false } = {}) {
@@ -345,7 +391,9 @@ export function createChatPushClient(options = {}) {
   }
 
   return {
+    disableThisDevice,
     refreshExistingSubscription,
+    sendDeviceTest,
     sendTest,
     status,
     subscribe,

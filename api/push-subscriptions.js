@@ -63,8 +63,8 @@ module.exports = async (req, res) => {
 
     const body = await parseJsonBody(req);
     const action = actionFromBody(body);
-    const result = action === "test"
-      ? await sendChatPushTest(actor, body)
+    const result = action === "test" || action === "test-device"
+      ? await sendChatPushTest(actor, body, { deviceOnly: action === "test-device" })
       : action === "unsubscribe" || action === "revoke"
         ? await revokeChatPushSubscription(actor, body)
         : await upsertChatPushSubscription(actor, body, req);

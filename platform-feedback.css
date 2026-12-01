@@ -1,3 +1,44 @@
+.staff-desktop-notifications {
+  width: min(28rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: 1.25rem;
+  color: var(--ink, #17191d);
+  background: var(--panel, #fff);
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 1rem;
+}
+
+.staff-desktop-notifications::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+
+.staff-desktop-notifications header,
+.staff-desktop-notification-actions {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+
+.staff-desktop-notifications header {
+  justify-content: space-between;
+}
+
+.staff-desktop-notifications h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.staff-desktop-notifications button {
+  font: inherit;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+}
+
+.staff-desktop-notifications button[hidden] {
+  display: none;
+}
+
 @keyframes platformToastLifecycle {
   0% {
     opacity: 0;

@@ -25,6 +25,7 @@ import { createDashboardChatPresenceRuntime } from "./src/modules/chat/dashboard
 import { createDashboardChatTypingRuntime } from "./src/modules/chat/dashboard-chat-typing-runtime.mjs";
 import { createDashboardChatNotificationLinkRuntime } from "./src/modules/chat/chat-notification-link.mjs";
 import { createChatPushClient } from "./src/modules/chat/chat-push-client.mjs";
+import { bindStaffDesktopNotifications } from "./src/core/staff-desktop-notifications.mjs";
 import { uploadDashboardChatAttachmentFile as uploadDashboardChatAttachmentFileWithClient } from "./src/modules/chat/chat-attachment-storage.mjs";
 import {
   createDashboardHomeCardsRenderer,
@@ -1282,6 +1283,18 @@ const dashboardChatPushClient = createChatPushClient({
   getChatScope: () => dashboardChatApiScope || {},
   getAssetVersion: () => window.__assetVersion || Date.now(),
   showToast: (message) => showDashboardChatWidgetToast(message, readDashboardChatWidgetState().selectedThreadId || dashboardChatTeamThreadId),
+});
+
+bindStaffDesktopNotifications({
+  documentRef: document,
+  win,
+  push: dashboardChatPushClient,
+  getStaffUserId: () => {
+    const user = getPlatformAuthStore()?.getCurrentUser?.();
+    return isPlatformStaffUser(user) && user.playerOnly !== true && user.staffIdentityUnknown !== true ? user.id : "";
+  },
+  closeAccountMenu: () => setProfileMenuOpen(false),
+  getChatLevel: () => readDashboardChatWidgetNotificationState().level || "all",
 });
 
 function getDashboardChatPushDeviceLabel(count = 0) {

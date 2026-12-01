@@ -174,7 +174,7 @@ async function readChatPushSubscriptionStatus(actor = {}) {
   const rows = await selectMany(
     "chat_push_subscriptions",
     [
-      "select=id,organization_id,team_id,device_label,platform,last_seen_at,last_success_at,last_failure_at,enabled,revoked_at",
+      "select=id,organization_id,team_id,endpoint_hash,device_label,platform,last_seen_at,last_success_at,last_failure_at,enabled,revoked_at",
       `user_id=eq.${filterValue(actor.id)}`,
       "enabled=is.true",
       "revoked_at=is.null",
@@ -401,7 +401,9 @@ async function notifyChatMessageCreated(actor = {}, context = {}) {
   };
 }
 
-async function sendChatPushTest(actor = {}, body = {}) {
+async function sendChatPushTest(actor = {}, body = {}, { deviceOnly = false } = {}) {
+  const endpoint = normalizeString(body.endpoint, 2048);
+  if (deviceOnly && !endpoint) return { ok: false, status: 400, reason: "A device endpoint is required." };
   const status = await readChatPushSubscriptionStatus(actor);
   if (!status.ok) return status;
   if (!configureWebPush()) {
@@ -412,10 +414,11 @@ async function sendChatPushTest(actor = {}, body = {}) {
     [
       "select=id,user_id,endpoint,p256dh_key,auth_key,organization_id,team_id",
       `user_id=eq.${filterValue(actor.id)}`,
+      deviceOnly ? `endpoint_hash=eq.${filterValue(hashEndpoint(endpoint))}` : "",
       "enabled=is.true",
       "revoked_at=is.null",
-      "limit=20",
-    ].join("&")
+      deviceOnly ? "limit=1" : "limit=20",
+    ].filter(Boolean).join("&")
   );
   if (!subscriptions.length) {
     return {
@@ -429,7 +432,8 @@ async function sendChatPushTest(actor = {}, body = {}) {
   const payload = {
     schema: "footballscience-chat-push-v1",
     title: "Football Science notifications",
-    body: normalizeString(body.body || "Push notifications are enabled.", 120),
+    body: deviceOnly ? "This device can receive Staff notifications."
+      : normalizeString(body.body || "Push notifications are enabled.", 120),
     tag: "footballscience-chat-push-test",
     url: "/?workspace=home",
     test: true,

@@ -10,60 +10,69 @@ self.addEventListener("activate", (event) => {
 
 function parsePushPayload(event) {
   try {
-    return event.data ? event.data.json() : {};
+    const payload = event.data?.json();
+    return payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
   } catch {
     return {};
   }
 }
 
-function notificationUrl(payload = {}) {
-  const rawUrl = String(payload.url || "/?workspace=home").trim() || "/?workspace=home";
+function notificationUrl(rawUrl) {
+  const homeUrl = `${self.location.origin}/?workspace=home`;
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return homeUrl;
   try {
     const target = new URL(rawUrl, self.location.origin);
-    return target.origin === self.location.origin ? target.href : `${self.location.origin}/?workspace=home`;
-  } catch {
-    return `${self.location.origin}/?workspace=home`;
-  }
+    if (target.origin === self.location.origin && target.pathname === "/" && !target.username && !target.password) {
+      return target.href;
+    }
+  } catch {}
+  return homeUrl;
 }
 
-self.addEventListener("push", (event) => {
-  const payload = parsePushPayload(event);
-  const title = String(payload.title || "Football Science chat").trim();
-  const body = String(payload.body || "New chat activity").trim();
-  const url = notificationUrl(payload);
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
+function describeNotification(payload) {
+  if (payload.schema === "footballscience-chat-push-v1") {
+    return {
+      title: String(payload.title || "Football Science chat").trim(),
+      body: String(payload.body || "New chat activity").trim(),
       tag: String(payload.tag || payload.threadId || "footballscience-chat"),
-      renotify: false,
-      icon: "/assets/football-science-mark.png",
-      badge: "/assets/football-science-mark.png",
       data: {
-        url,
+        url: notificationUrl(payload.url),
         threadId: payload.threadId || "",
         messageId: payload.messageId || "",
       },
+    };
+  }
+  const isPlayerFeedback = payload.schema === "footballscience-staff-push-v1" && payload.kind === "player-feedback";
+  return {
+    title: "Football Science",
+    body: isPlayerFeedback ? "New player feedback is available." : "New activity is available.",
+    tag: isPlayerFeedback ? String(payload.tag || "footballscience-staff-player-feedback") : "footballscience-staff",
+    data: { url: notificationUrl(isPlayerFeedback ? "/?workspace=idp" : "/?workspace=home") },
+  };
+}
+
+self.addEventListener("push", (event) => {
+  const { title, ...notification } = describeNotification(parsePushPayload(event));
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      ...notification,
+      renotify: false,
+      icon: "/assets/football-science-mark.png",
+      badge: "/assets/football-science-mark.png",
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = notificationUrl(event.notification.data || {});
+  const targetUrl = notificationUrl(event.notification.data?.url);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const sameOriginWindow = windows.find((client) => {
+    const destinationWindow = windows.find((client) => client.url === targetUrl);
+    if (destinationWindow) {
       try {
-        return new URL(client.url).origin === self.location.origin;
-      } catch {
-        return false;
-      }
-    });
-    if (sameOriginWindow) {
-      if (typeof sameOriginWindow.navigate === "function") {
-        await sameOriginWindow.navigate(targetUrl);
-      }
-      return sameOriginWindow.focus();
+        return await destinationWindow.focus();
+      } catch {}
     }
     return self.clients.openWindow(targetUrl);
   })());

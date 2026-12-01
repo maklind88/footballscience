@@ -1298,7 +1298,7 @@ test("idp development goals are IDP-owned, measurable and server-versioned", () 
 
 test("idp renderer separates the overview from the player development profile", () => {
   const state = {
-    ui: { statusFilter: "All", categoryFilter: "All", searchQuery: "" },
+    ui: { statusFilter: "All", categoryFilter: "Technical", searchQuery: "" },
     dashboardPlayers: [
       {
         profile: { playerId: "p1", playerName: "Player One", squadNumber: "19", position: "FW", role: "9" },
@@ -1365,6 +1365,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("Squad number 19");
   expect(overviewHtml).toContain("data-idp-filter=\"status\"");
   expect(overviewHtml).toContain("data-idp-filter=\"owner\"");
+  expect(overviewHtml).not.toContain("data-idp-filter=\"category\"");
   expect(overviewHtml).toContain("All IDP Coaches");
   expect(overviewHtml).toContain("Mak Lind");
   expect(overviewHtml).not.toContain("Video Analyst");

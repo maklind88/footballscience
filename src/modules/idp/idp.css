@@ -291,7 +291,7 @@
 .idp-toolbar {
   display: grid;
   gap: 8px;
-  grid-template-columns: minmax(360px, 1.45fr) minmax(190px, .68fr) minmax(210px, .72fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(190px, .68fr);
   min-width: 0;
 }
 

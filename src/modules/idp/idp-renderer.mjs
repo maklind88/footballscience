@@ -23,7 +23,6 @@ const defaultUiState = Object.freeze({
   selectedPlayerId: "",
   statusFilter: "All",
   ownerFilter: "All",
-  categoryFilter: "All",
   openFilterMenu: "",
   searchQuery: "",
   profileView: "development",
@@ -183,13 +182,6 @@ function ownerFilterItems(options = {}) {
       const id = getUserId(user);
       return { value: id, label: formatStaffName(id, options), meta: "Coach" };
     }),
-  ];
-}
-
-function categoryFilterItems() {
-  return [
-    { value: "All", label: "All", meta: "Every lens" },
-    ...idpDevelopmentCategories.map((category) => ({ value: category, label: category, meta: "Development lens" })),
   ];
 }
 
@@ -382,7 +374,7 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
 }
 
 function filterDashboardRows(state = {}, options = {}) {
-  const { selectedPlayerId, statusFilter, ownerFilter, categoryFilter, searchQuery } = { ...defaultUiState, ...(state.ui || {}) };
+  const { selectedPlayerId, statusFilter, ownerFilter, searchQuery } = { ...defaultUiState, ...(state.ui || {}) };
   const query = String(searchQuery || "").trim().toLowerCase();
   const rows = (state.dashboardPlayers || []).filter((entry) => {
     const focus = entry.focus || {};
@@ -394,7 +386,6 @@ function filterDashboardRows(state = {}, options = {}) {
     if (statusFilter !== "All" && entry.overallStatus !== statusFilter) return false;
     if (ownerFilter === "__unassigned" && ownerId) return false;
     if (ownerFilter !== "All" && ownerFilter !== "__unassigned" && ownerId !== ownerFilter) return false;
-    if (categoryFilter !== "All" && focus.category !== categoryFilter) return false;
     return true;
   });
   return { rows, selectedPlayerId };
@@ -489,8 +480,8 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
   if (!rows.length) {
     return `
       <div class="idp-empty-row">
-        <strong>No players match this cockpit view.</strong>
-        <span>Clear the search or switch the status lens to see the full squad.</span>
+        <strong>No players match your filters.</strong>
+        <span>Clear the search or change the coach filter.</span>
       </div>
     `;
   }
@@ -1413,14 +1404,11 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
 
 function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
   const ownerItems = ownerFilterItems(options);
-  const categoryItems = categoryFilterItems();
   const ownerValues = new Set(ownerItems.map((item) => item.value));
-  const categoryValues = new Set(categoryItems.map((item) => item.value));
   const normalizedUi = {
     ...defaultUiState,
     ...ui,
     ownerFilter: ownerValues.has(ui.ownerFilter) ? ui.ownerFilter : "All",
-    categoryFilter: categoryValues.has(ui.categoryFilter) ? ui.categoryFilter : "All",
   };
   const dashboard = filterDashboardRows({ ...state, ui: normalizedUi }, options);
   return `
@@ -1446,14 +1434,6 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
             items: ownerItems,
             openFilterMenu: normalizedUi.openFilterMenu,
             ariaLabel: "Filter by IDP Coach",
-          })}
-          ${renderFilterDropdown({
-            filter: "category",
-            label: "Development lens",
-            selected: normalizedUi.categoryFilter,
-            items: categoryItems,
-            openFilterMenu: normalizedUi.openFilterMenu,
-            ariaLabel: "Filter by category",
           })}
         </div>
       </div>

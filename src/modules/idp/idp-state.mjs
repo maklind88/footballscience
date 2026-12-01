@@ -4,7 +4,6 @@ export const idpInitialUiState = Object.freeze({
   selectedPlayerId: "",
   statusFilter: "All",
   ownerFilter: "All",
-  categoryFilter: "All",
   openFilterMenu: "",
   searchQuery: "",
   profileView: "development",

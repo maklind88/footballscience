@@ -428,7 +428,6 @@ export function handleChange(event) {
   const filter = target?.dataset?.idpFilter || "";
   if (!filter) return;
   if (filter === "status") runtime?.store.setState({ ui: { statusFilter: target.value || "All" } });
-  if (filter === "category") runtime?.store.setState({ ui: { categoryFilter: target.value || "All" } });
   if (filter === "owner") runtime?.store.setState({ ui: { ownerFilter: target.value || "All" } });
 }
 
@@ -489,8 +488,7 @@ export function handleClick(event) {
     const filter = filterOption.dataset.idpFilterOption || "";
     const value = filterOption.dataset.idpFilterValue || "All";
     const uiPatch = { openFilterMenu: "" };
-    if (filter === "category") uiPatch.categoryFilter = value || "All";
-    if (filter === "owner") uiPatch.ownerFilter = value || "All";
+    if (filter === "owner") uiPatch.ownerFilter = value;
     runtime?.store.setState({ ui: uiPatch });
     return;
   }

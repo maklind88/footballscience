@@ -228,8 +228,8 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
   html body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-launcher .dashboard-chat-header-badge.is-unread {
     position: static !important;
     min-width: 1.25rem !important;
-    min-height: 1.25rem !important;
-    height: 1.25rem !important;
+    min-height: 1.125rem !important;
+    height: 1.125rem !important;
     padding: 0 0.26rem !important;
     border: 0 !important;
     background: #b43831 !important;

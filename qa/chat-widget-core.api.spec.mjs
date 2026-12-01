@@ -178,10 +178,11 @@ test("chat widget highlights searched messages in an on-demand conversation stri
 
   expect(result.html).toContain("dashboard-chat-details-panel");
   const header = result.html.match(/<header class="dashboard-chat-widget-header">[\s\S]*?<\/header>/)?.[0] || "";
-  const strip = result.html.slice(result.html.indexOf('id="dashboardChatConversationSearch"'), result.html.indexOf('id="dashboardChatMessageList"'));
-  expect(header).toMatch(/data-dashboard-chat-search-toggle\s+aria-expanded="true"/);
-  expect(header).toContain('aria-label="Search messages"');
+  const strip = result.html.slice(result.html.indexOf('class="dashboard-chat-conversation-search"'), result.html.indexOf('id="dashboardChatMessageList"'));
+  expect(header).not.toContain("data-dashboard-chat-search-toggle");
   expect(header).not.toContain("data-dashboard-chat-message-search");
+  expect(strip).toMatch(/data-dashboard-chat-search-toggle\s+aria-expanded="true"/);
+  expect(strip).toContain('aria-controls="dashboardChatConversationSearch"');
   expect(strip).toContain("data-dashboard-chat-search-panel");
   expect(strip).toContain("data-dashboard-chat-message-search");
   expect(result.html.match(/data-dashboard-chat-message-search(?:\s|=)/g)).toHaveLength(1);

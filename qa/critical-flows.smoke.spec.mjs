@@ -819,6 +819,8 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
   await expect(searchToggle).toBeHidden();
   await panel.locator('[data-dashboard-chat-thread="team"]').click();
   await expect(searchToggle).toBeVisible();
+  await searchToggle.click();
+  await expect(panel.getByRole("searchbox", { name: "Search messages", exact: true })).toBeFocused();
   await expect(panel.locator("[data-dashboard-chat-list]")).toContainText("QA mobile launcher unread chat");
 });
 
@@ -1154,7 +1156,8 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
 
   const header = panel.locator(".dashboard-chat-widget-header");
   const chatMenu = header.locator('summary[aria-label="Open chat menu"]');
-  const searchToggle = header.getByRole("button", { name: "Search messages", exact: true });
+  const searchStrip = panel.getByRole("search", { name: "Current conversation" });
+  const searchToggle = searchStrip.getByRole("button", { name: "Search messages", exact: true });
   const searchPanel = panel.locator("[data-dashboard-chat-search-panel]");
   const messageSearch = searchPanel.getByRole("searchbox", { name: "Search messages" });
   const searchNavigation = searchPanel.getByRole("group", { name: "Search result navigation" });
@@ -1172,16 +1175,25 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await titleText.click();
   await expect(panel.locator("[data-dashboard-chat-list]")).toHaveAttribute("data-dashboard-chat-active-thread", "team");
   await expect(header.locator(".dashboard-chat-more-menu")).not.toHaveAttribute("open", "");
+  await expect(header.getByRole("button", { name: "Search messages", exact: true })).toHaveCount(0);
   await expect(searchToggle).toHaveAttribute("aria-expanded", "false");
   await expect(searchPanel).toHaveCount(0);
   await expect(header.getByRole("button", { name: "Chat info", exact: true })).toHaveCount(0);
   await expect(details).toHaveCount(0);
+  const collapsedStripBounds = await searchStrip.boundingBox();
+  const headerBounds = await header.boundingBox();
+  const collapsedToggleBounds = await searchToggle.boundingBox();
+  expect(Math.abs(collapsedStripBounds.y - headerBounds.y - headerBounds.height)).toBeLessThanOrEqual(1);
+  expect(collapsedToggleBounds.x - collapsedStripBounds.x).toBeLessThan(44);
   await searchToggle.click();
   await expect(searchToggle).toHaveAttribute("aria-expanded", "true");
   await expect(messageSearch).toBeFocused();
+  expect((await searchStrip.boundingBox()).height).toBeCloseTo(collapsedStripBounds.height, 0);
+  expect((await searchToggle.boundingBox()).x).toBeCloseTo(collapsedToggleBounds.x, 0);
   const searchPanelBounds = await searchPanel.boundingBox();
   const searchInputBounds = await messageSearch.boundingBox();
   const emptyNavigationBounds = await searchNavigation.boundingBox();
+  expect(searchInputBounds.x).toBeGreaterThanOrEqual(collapsedToggleBounds.x + collapsedToggleBounds.width);
   expect(searchInputBounds.width).toBeGreaterThan(searchPanelBounds.width * 0.7);
   expect(searchInputBounds.x + searchInputBounds.width).toBeLessThan(emptyNavigationBounds.x);
   await messageSearch.fill("Recovery");

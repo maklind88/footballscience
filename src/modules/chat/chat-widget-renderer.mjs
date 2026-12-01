@@ -1301,17 +1301,24 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       : { replyDraft: null, activeReplyMessage: null };
   }
 
-  function renderConversationSearch(query, count, activeIndex) {
+  function renderConversationSearch(query, count, activeIndex, isOpen) {
     const position = count ? activeIndex + 1 : 0;
     return `
-      <div class="dashboard-chat-conversation-search" id="dashboardChatConversationSearch" data-dashboard-chat-search-panel role="search" aria-label="Current conversation">
-        <input type="search" data-dashboard-chat-message-search value="${escapeHtml(query)}" maxlength="120"
-          placeholder="Search messages" aria-label="Search messages" aria-controls="dashboardChatMessageList" autocomplete="off">
-        <div class="dashboard-chat-search-nav" role="group" aria-label="Search result navigation">
-          <strong role="status"${query.trim() ? ` aria-label="${position} of ${count} matches"` : ""}>${query.trim() ? `${position} / ${count}` : ""}</strong>
-          <button type="button" data-dashboard-chat-search-step="previous" ${count > 1 ? "" : "disabled"} aria-label="Previous search result" title="Previous search result"><span aria-hidden="true">&#8249;</span></button>
-          <button type="button" data-dashboard-chat-search-step="next" ${count > 1 ? "" : "disabled"} aria-label="Next search result" title="Next search result"><span aria-hidden="true">&#8250;</span></button>
-        </div>
+      <div class="dashboard-chat-conversation-search" role="search" aria-label="Current conversation">
+        <button type="button" class="dashboard-chat-search-toggle${isOpen ? " is-active" : ""}" data-dashboard-chat-search-toggle
+          aria-expanded="${isOpen}"${isOpen ? ' aria-controls="dashboardChatConversationSearch"' : ""} aria-label="Search messages" title="Search messages">
+          ${chatSearchIconMarkup}
+        </button>
+        ${isOpen ? `
+          <div id="dashboardChatConversationSearch" data-dashboard-chat-search-panel>
+            <input type="search" data-dashboard-chat-message-search value="${escapeHtml(query)}" maxlength="120"
+              placeholder="Search messages" aria-label="Search messages" aria-controls="dashboardChatMessageList" autocomplete="off">
+            <div class="dashboard-chat-search-nav" role="group" aria-label="Search result navigation">
+              <strong role="status"${query.trim() ? ` aria-label="${position} of ${count} matches"` : ""}>${query.trim() ? `${position} / ${count}` : ""}</strong>
+              <button type="button" data-dashboard-chat-search-step="previous" ${count > 1 ? "" : "disabled"} aria-label="Previous search result" title="Previous search result"><span aria-hidden="true">&#8249;</span></button>
+              <button type="button" data-dashboard-chat-search-step="next" ${count > 1 ? "" : "disabled"} aria-label="Next search result" title="Next search result"><span aria-hidden="true">&#8250;</span></button>
+            </div>
+          </div>` : ""}
       </div>`;
   }
 
@@ -1586,10 +1593,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 </span>
               </div>
               <div class="dashboard-chat-widget-actions">
-                <button type="button" class="dashboard-chat-search-toggle${messageSearchOpen ? " is-active" : ""}" data-dashboard-chat-search-toggle
-                  aria-expanded="${messageSearchOpen}"${messageSearchOpen ? ' aria-controls="dashboardChatConversationSearch"' : ""} aria-label="Search messages" title="Search messages">
-                  ${chatSearchIconMarkup}
-                </button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
@@ -1750,7 +1753,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <small>${escapeHtml(activeThreadSubLabel)}</small>
             </span>
           </div>
-          ${isOpen && messageSearchOpen ? renderConversationSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex) : ""}
+          ${isOpen ? renderConversationSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex, messageSearchOpen) : ""}
           ${chatStatusOverlayMarkup}
           ${renderPinnedMessages(pinnedMessages, users, currentUser)}
           ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}

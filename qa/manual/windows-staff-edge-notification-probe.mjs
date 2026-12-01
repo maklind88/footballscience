@@ -17,6 +17,7 @@ const webPush = require('web-push');
 const { notifyChatMessageCreated, sendStaffPlayerFeedbackPush } = require('./api/_lib/chat-push-notifications.js');
 const { dispatchStaffPlayerFeedback } = require('./api/_lib/staff-player-feedback-notifications.js');
 const [staffId, senderId, orgId, teamId, subscriptionId, deliveryId, threadId, messageId] = Array.from({ length: 8 }, randomUUID);
+const localControlThread = randomUUID();
 const marker = randomUUID().slice(0, 12);
 const chatBody = `Synthetic Desktop push check ${marker}`;
 const feedbackBody = 'New player feedback is available.';
@@ -27,6 +28,7 @@ const dbOrigin = 'https://staff-push-fixture.example.test';
 const args = process.argv.slice(2);
 const openControl = args.includes('--open-control');
 const installedProfile = args.includes('--installed-profile');
+const observeWorker = args.includes('--observe-worker');
 const output = resolve(args.find(arg => !arg.startsWith('--')) || join(tmpdir(), 'fs-windows-staff-edge-notification-result.json'));
 const stages = { isolated: true, browserMode: 'Edge browser window', stateAtSend: openControl ? 'staff-open' : 'staff-closed', marker, os: process.platform, architecture: process.arch };
 const execute = promisify(execFile);
@@ -37,6 +39,44 @@ let localControlArmed = false;
 const navigations = [];
 const pageObservations = [];
 const pageDiagnostics = [];
+const workerObservations = [];
+const originalWorkerFile = '/qa-original-staff-worker.js';
+const workerObserver = `
+const expectedTags = new Map([
+  [${JSON.stringify(`footballscience-chat-${threadId}`)}, 'chat'],
+  [${JSON.stringify(`footballscience-staff-feedback-${deliveryId}`)}, 'idp'],
+]);
+function reportWorker(kind, phase, error = '') {
+  return fetch('/qa-worker-diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ kind, phase, error }) }).catch(() => {});
+}
+self.addEventListener('activate', event => event.waitUntil(reportWorker('observer', 'ready')));
+self.addEventListener('push', event => {
+  let kind;
+  try {
+    const payload = event.data?.json();
+    kind = expectedTags.get(payload?.tag);
+  } catch {}
+  if (kind) event.waitUntil(reportWorker(kind, 'push'));
+});
+const originalShowNotification = ServiceWorkerRegistration.prototype.showNotification;
+ServiceWorkerRegistration.prototype.showNotification = function(title, options) {
+  const kind = expectedTags.get(options?.tag);
+  if (!kind) return originalShowNotification.call(this, title, options);
+  const show = reportWorker(kind, 'show-called');
+  return (async () => {
+    try {
+      const result = await originalShowNotification.call(this, title, options);
+      await Promise.all([show, reportWorker(kind, 'show-resolved')]);
+      return result;
+    } catch (error) {
+      await Promise.all([show, reportWorker(kind, 'show-rejected', error?.name)]);
+      throw error;
+    }
+  })();
+};
+importScripts(${JSON.stringify(originalWorkerFile)});
+`;
 
 // These values are used only by this isolated process and can never reach a real database.
 Object.assign(process.env, {
@@ -120,7 +160,7 @@ const runLocalControl = async () => {
     const url = new URL('/?workspace=home&chatThread=' + expectedThread + '&message=' + expectedMessage, location.origin).href;
     await registration.showNotification(${JSON.stringify(localControlTitle)} + ' staff-options', {
       body: 'Synthetic local Edge control.',
-      tag: 'footballscience-chat-' + expectedThread,
+      tag: ${JSON.stringify(`footballscience-chat-${localControlThread}`)},
       icon,
       badge: icon,
       data: { url, threadId: expectedThread, messageId: expectedMessage },
@@ -167,6 +207,12 @@ function json(res, status, payload) {
 
 async function serve(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (observeWorker && (url.pathname === '/footballscience-sw.js' || url.pathname === originalWorkerFile)) {
+    const original = await readFile(join(root, 'footballscience-sw.js'));
+    stages.workerSourceSha256 = createHash('sha256').update(original).digest('hex');
+    res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
+    return res.end(url.pathname === originalWorkerFile ? original : workerObserver);
+  }
   if (assets.has(url.pathname)) {
     let data = await readFile(join(root, url.pathname.slice(1)));
     if (installedProfile && url.pathname === '/manifest.webmanifest') {
@@ -192,6 +238,17 @@ async function serve(req, res) {
     const parts = [];
     for await (const part of req) parts.push(part);
     pageDiagnostics.push(JSON.parse(Buffer.concat(parts).toString()));
+    return json(res, 200, { ok: true });
+  }
+  if (observeWorker && url.pathname === '/qa-worker-diagnostic' && req.method === 'POST') {
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    const { kind, phase, error } = JSON.parse(Buffer.concat(parts).toString());
+    if (['observer', 'chat', 'idp'].includes(kind) && ['ready', 'push', 'show-called', 'show-resolved', 'show-rejected'].includes(phase)) {
+      const errorName = /^[A-Za-z]*Error$/.test(error) ? error : '';
+      workerObservations.push({ kind, phase, ...(errorName ? { error: errorName } : {}), at: new Date().toISOString() });
+      if (kind !== 'observer') console.log(`Observed Staff worker: ${kind} ${phase}${errorName ? ` ${errorName}` : ''}`);
+    }
     return json(res, 200, { ok: true });
   }
   if (url.pathname === '/api/push-subscriptions') {
@@ -487,6 +544,7 @@ async function probeInstalledEdgeProfile() {
     try { await runNativeUi('--edge-click', 'Allow'); } catch (error) { stages.permissionPromptIssue = error.stdout?.slice(-400); }
   }
   assert.ok(await waitForObservation(() => device, 22000), 'No installed Edge WNS subscription was registered.');
+  if (observeWorker) assert.ok(await waitForObservation(() => workerObservations.some(event => event.kind === 'observer' && event.phase === 'ready'), 6000), 'Worker telemetry did not observe activation.');
 
   stages.windowsStateAtLocalControl = await runNativeUi('--notification-state');
   const localControlStarted = Date.now();
@@ -501,11 +559,15 @@ async function probeInstalledEdgeProfile() {
   keepAlive.on('error', error => { stages.keepAliveLaunchIssue = error.code; });
   keepAlive.unref();
   await sleep(1250);
-  const closed = await runNativeUi('--close-staff');
-  assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in normal Edge.');
-  stages.app = closed;
+  if (!openControl) {
+    const closed = await runNativeUi('--close-staff');
+    assert.ok(closed.closed && closed.staffWindowCount === 0, 'Expected every Staff window to close in normal Edge.');
+    stages.app = closed;
+  }
   stages.edgeRegularWindowBeforeSend = await runNativeUi('--edge-regular-state');
   assert.ok(stages.edgeRegularWindowBeforeSend.regularWindows > 0, 'Independent blank Edge browser window must stay open.');
+  assert.ok(openControl ? stages.edgeRegularWindowBeforeSend.staffWindows > 0 : stages.edgeRegularWindowBeforeSend.staffWindows === 0,
+    'Installed Staff Windows state did not match the selected test cell.');
   stages.windowsStateAtRemote = await runNativeUi('--notification-state');
   const beforeDelivery = Date.now();
   pageObservations.length = 0;
@@ -513,8 +575,12 @@ async function probeInstalledEdgeProfile() {
   await sendBothNotifications();
   stages.nativeEvidence = await verifyWindowsNotifications(origin, beforeDelivery);
   stages.edgeRegularWindowAtObservation = await runNativeUi('--edge-regular-state');
-  assert.equal(pageObservations.length, 0, 'A Staff window reopened before the Windows native click.');
+  if (!openControl) assert.equal(pageObservations.length, 0, 'A Staff window reopened before the Windows native click.');
   stages.nativeHistogramsAfterRemote = await getHistograms().catch(() => []);
+  if (openControl) {
+    assert.ok(stages.nativeEvidence.chat && stages.nativeEvidence.idpFeedback, 'Open Staff control did not produce both real Windows toasts.');
+    return;
+  }
   stages.clicks = {};
   for (const { name, label, path, isView } of [
     { name: 'chat', label: chatBody, path: `/?workspace=home&chatThread=${threadId}&message=${messageId}`, isView: event => event.workspace === 'home' && event.thread === threadId && event.message === messageId },
@@ -661,6 +727,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (installedProfile) stages.pageDiagnostics = pageDiagnostics.slice(-16);
+  if (observeWorker) stages.workerObservations = workerObservations;
   if (installPolicyWritten) {
     stages.policyRemoved = await execute('reg.exe', ['delete', edgePolicyKey, '/v', 'WebAppInstallForceList', '/f'], { windowsHide: true }).then(() => true, () => false);
   }

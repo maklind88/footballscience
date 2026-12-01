@@ -1,5 +1,6 @@
 const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
+const { normalizePainAreas, wellnessPainAreaLabels } = require("./wellness-pain-areas.cjs");
 
 const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
 const playerWellnessRatings = new Set(["1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"]);
@@ -52,6 +53,24 @@ function projectWellness(rows, playerIds, dates, { includePlayerResponses = fals
     if (!Number.isFinite(score) || score < 0 || score > 100) return [];
     return [{ playerId, date, score,
       ...Object.fromEntries(wellFields.filter((key) => typeof row[key] === "string").map((key) => [key, row[key].slice(0, 40)])) }];
+  });
+}
+
+async function withReportedPainAreas(wellness, scope, week, playerId, dates, rpc) {
+  if (!playerId || !wellness.some(({ source }) => source === "player")) return wellness;
+  const reports = await rpc("read_performance_player_checkin_pain_areas", {
+    ...scopeFields(scope), p_week: week, p_player_id: playerId,
+  });
+  if (!Array.isArray(reports)) throw new Error("Reported pain areas unavailable.");
+  const labelsByDate = new Map();
+  for (const report of reports) {
+    if (!dates.has(report?.date)) continue;
+    const areas = normalizePainAreas(report.painAreas);
+    if (areas) labelsByDate.set(report.date, areas.map((area) => wellnessPainAreaLabels[area]));
+  }
+  return wellness.map((entry) => {
+    const painAreaLabels = labelsByDate.get(entry.date);
+    return entry.source === "player" && painAreaLabels ? { ...entry, painAreaLabels } : entry;
   });
 }
 
@@ -145,9 +164,10 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
       ...scopeFields(scope), p_week: week, p_player_ids: [...selected], p_activity_ids: [...activities.keys()],
     });
     if (!["wellness", "rpe", "linkedPlayerIds"].every((key) => Array.isArray(payload?.[key]))) throw new Error("Check-ins unavailable.");
+    const wellness = projectWellness(payload.wellness, selected, dates, { includePlayerResponses: true });
     return result(200, { ok: true, week, canManageAccounts: adminRoles.has(scope.actor.role),
       linkedPlayerIds: payload.linkedPlayerIds.filter((id) => selected.has(id)), players, activities: [...activities.values()],
-      wellness: projectWellness(payload.wellness, selected, dates, { includePlayerResponses: true }),
+      wellness: await withReportedPainAreas(wellness, scope, week, playerId, dates, rpc),
       rpe: projectRpe(payload.rpe, selected, activities),
     });
   } catch (error) {

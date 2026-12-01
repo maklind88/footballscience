@@ -196,6 +196,7 @@ test("staff can review Wellness and open RPE for a completed Schedule pass while
     calls.push({ name, fields });
     if (name === "open_performance_rpe") return [players[0].id, "unrequested-player"];
     if (name === "manage_performance_player_account") return "linked";
+    if (name === "read_performance_player_checkin_pain_areas") return [];
     return { linkedPlayerIds: players.map(({ id }) => id), rpe: [], wellness: [
       ...players.map(({ id }) => ({ ...validWellness, playerId: id })),
       { ...playerWellness, sleepDuration: "7-8", privateNotes: "exclude" },
@@ -212,7 +213,7 @@ test("staff can review Wellness and open RPE for a completed Schedule pass while
   ]);
   expect(read.payload.linkedPlayerIds).toEqual([players[0].id]);
   expect(read.payload.canManageAccounts).toBe(false);
-  expect(calls.at(-1).fields.p_player_ids).toEqual([players[0].id]);
+  expect(calls[0].fields.p_player_ids).toEqual([players[0].id]);
   const open = { action: "open-rpe", activityId: session.id, playerIds: [players[0].id] };
   const write = (body, staff = scope) => staffContracts.handleStaffCheckins({ ...base, write: true, body, scope: staff }, opts);
   expect((await write({ ...open, activityId: future.id })).status).toBe(400);
@@ -223,6 +224,42 @@ test("staff can review Wellness and open RPE for a completed Schedule pass while
   expect((await write(link)).status).toBe(403);
   expect((await write(link, { ...scope, actor: { id: user, role: "team-admin" } })).payload.linked).toBe(true);
   expect(calls.at(-1).fields.p_email).toBe("player@example.test");
+});
+
+test("Staff loads pain locations only for the selected player and joins only validated areas to that day's player report", async () => {
+  const submitted = { playerId: players[0].id, date: future.date, source: "player", score: null,
+    sleepQuality: "5 / 5", stress: "2 / 5", fatigue: "3 / 5", soreness: "1 / 5" };
+  const calls = [];
+  const options = { now, rpc: async (name, fields) => {
+    calls.push({ name, fields });
+    if (name === "read_performance_player_checkin_pain_areas") return [
+      { date: submitted.date, painAreas: ["left-knee", "right-calf"] },
+      { date: session.date, painAreas: ["right-knee"] },
+      { date: "2026-11-27", painAreas: ["invented-code"] },
+    ];
+    return { wellness: [
+      { ...submitted, painAreaLabels: ["Do not pass raw values through"] },
+      { ...submitted, date: "2026-11-27" },
+      { ...validWellness, playerId: players[0].id },
+    ], linkedPlayerIds: [], rpe: [] };
+  } };
+  const request = { scope, week, sources };
+  const team = await staffContracts.handleStaffCheckins(request, options);
+  expect(team.status).toBe(200);
+  expect(team.payload.wellness.every(({ painAreaLabels }) => painAreaLabels === undefined)).toBe(true);
+  expect(calls.map(({ name }) => name)).toEqual(["read_performance_player_checkins"]);
+  expect((await staffContracts.handleStaffCheckins({ ...request, playerId: "unavailable" }, options)).status).toBe(404);
+  expect((await staffContracts.handleStaffCheckins({ ...request, playerId: players[0].id,
+    scope: { ...scope, canEdit: false } }, options)).status).toBe(403);
+  expect(calls).toHaveLength(1);
+  const detail = await staffContracts.handleStaffCheckins({ ...request, playerId: players[0].id }, options);
+  expect(detail.status).toBe(200);
+  expect(calls.at(-1)).toEqual({ name: "read_performance_player_checkin_pain_areas", fields: {
+    p_actor_id: user, p_organization_id: "org", p_team_id: "team", p_week: week, p_player_id: players[0].id,
+  } });
+  expect(detail.payload.wellness.filter((entry) => entry.painAreaLabels)).toEqual([
+    { ...submitted, painAreaLabels: ["Left knee", "Right calf"] },
+  ]);
 });
 
 test("the expiring practice account can answer its fixture without accessing live Squad data", async () => {

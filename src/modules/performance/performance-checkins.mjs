@@ -102,9 +102,17 @@ export function createPerformanceCheckins(api, render) {
   return { getView, reset, selectActivity, save };
 }
 
+function renderPainAreas(labels, escape) {
+  if (!Array.isArray(labels) || !labels.length) return "";
+  return `<div class="pr-checkin-pain-areas">
+    <span>Reported pain areas</span>
+    <ul aria-label="Reported pain areas" role="list">${labels.map((label) => `<li>${escape(label)}</li>`).join("")}</ul>
+  </div>`;
+}
+
 function renderWellness({ wellness, players, playerId, date }, escape) {
   const byPlayer = new Map(players.map((player) => [player.id, player]));
-  const rows = playerId ? wellness : wellness.filter((entry) => entry.date === date);
+  const rows = wellness.filter((entry) => playerId ? entry.playerId === playerId : entry.date === date);
   const answerCount = playerId ? `${rows.length} days recorded` : `${rows.length} of ${players.length} players recorded`;
   const hasPlayerResponses = rows.some(({ source }) => source === "player");
   const scores = rows.filter(({ source, score }) => source !== "player" && Number.isFinite(score));
@@ -118,7 +126,8 @@ function renderWellness({ wellness, players, playerId, date }, escape) {
         ${wellnessFields.map(([, label]) => `<th scope="col">${label}</th>`).join("")}
         ${hasPlayerResponses ? '<th scope="col">Source</th>' : ""}</tr></thead>
       <tbody>${rows.map((row) => `<tr><th scope="row">
-        ${playerId ? dateLabel(row.date) : escape(byPlayer.get(row.playerId)?.name ?? "Player")}</th>
+        ${playerId ? dateLabel(row.date) : escape(byPlayer.get(row.playerId)?.name ?? "Player")}
+        ${playerId && row.source === "player" ? renderPainAreas(row.painAreaLabels, escape) : ""}</th>
         ${wellnessFields.map(([key]) => `<td>${text(row[key], escape)}</td>`).join("")}
         ${hasPlayerResponses ? `<td>${row.source === "player" ? "Player app" : "Imported"}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : '<p class="pr-placeholder">No Wellness records for this selection.</p>'}

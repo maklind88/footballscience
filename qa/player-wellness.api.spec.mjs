@@ -1,6 +1,8 @@
 import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import wellness from "../apps/player/server/wellness.cjs";
+import painAreaTaxonomy from "../api/_lib/wellness-pain-areas.cjs";
+import platformSecurity from "../api/_lib/platform-security.js";
 
 const actor = { id: "a6fab77f-66aa-4dd0-84d7-b6de00107bcc", role: "guest", status: "active", playerOnly: true };
 const playerId = "current-player";
@@ -8,6 +10,8 @@ const date = "2026-11-30";
 const inputs = { sleepQuality: 4, fatigue: 3, soreness: 2, stress: 5 };
 const submittedAt = "2026-12-01T02:45:00Z";
 const binding = { actor, playerId };
+
+test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
 
 async function request(method, options = {}) {
   const calls = [];
@@ -41,7 +45,7 @@ test("Wellness reads and saves only the bound active player and projects no priv
   const read = await request("GET");
   expect(read.body).toEqual({ ok: true, date, entry: null });
   expect(read.calls).toEqual([{
-    name: "access_player_daily_wellness", fields: { p_user_id: actor.id, p_player_id: playerId },
+    name: "access_player_daily_wellness_with_pain", fields: { p_user_id: actor.id, p_player_id: playerId },
   }]);
 
   const saved = await request("POST", {
@@ -50,11 +54,60 @@ test("Wellness reads and saves only the bound active player and projects no priv
   expect(saved.status).toBe(200);
   expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt } });
   expect(saved.calls).toEqual([{
-    name: "access_player_daily_wellness", fields: {
+    name: "access_player_daily_wellness_with_pain", fields: {
       p_user_id: actor.id, p_player_id: playerId, p_expected_day: date,
       p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5,
     },
   }]);
+});
+
+test("Wellness accepts named regions in a new check-in or as a separate same-day supplement", async () => {
+  const painAreas = ["right-calf", "left-knee"];
+  const normalized = ["left-knee", "right-calf"];
+  const entry = { ...inputs, submittedAt, painAreas };
+  const supplemented = await request("POST", { body: { date, painAreas }, rpc: () => ({ date, entry }) });
+  expect(supplemented).toEqual({
+    status: 200,
+    body: { ok: true, date, entry: { ...entry, painAreas: normalized } },
+    calls: [{
+      name: "access_player_daily_wellness_with_pain",
+      fields: { p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_pain_areas: normalized },
+    }],
+  });
+
+  const allAreas = Object.keys(painAreaTaxonomy.wellnessPainAreaLabels);
+  const payload = { date, ...inputs, painAreas: allAreas };
+  expect(allAreas).toHaveLength(42);
+  expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(1024);
+  const saved = await request("POST", {
+    body: payload,
+    rpc: () => ({ date, entry: { ...entry, painAreas: allAreas, internalNotes: "private" } }),
+  });
+  const allNormalized = [...allAreas].sort();
+  expect(saved).toMatchObject({ status: 200, body: { entry: { ...entry, painAreas: allNormalized } } });
+  expect(saved.body.entry).not.toHaveProperty("internalNotes");
+  expect(saved.calls[0].fields).toMatchObject({ p_sleep_quality: 4, p_pain_areas: allNormalized });
+  expect(await request("GET", { rpc: () => ({ date, entry }) }))
+    .toMatchObject({ status: 200, body: supplemented.body });
+});
+
+test("rejects malformed pain areas, partial ratings and unconfirmed pain area receipts", async () => {
+  for (const overrides of [{ painAreas: [] }, { painAreas: ["left-knee", "left-knee"] },
+    { painAreas: ["unknown"] }, { painAreas: ["constructor"] }, { painAreas: ["LEFT-KNEE"] },
+    { painAreas: [null] }, { painAreas: null }, { painAreas: "left-knee" },
+    { painAreas: ["left-knee"], stress: 3 }]) {
+    expect(await request("POST", { body: { date, ...overrides } })).toMatchObject({ status: 400, calls: [] });
+  }
+  for (const rpcResult of [{ state: "checkin-required" }, { state: "pain-areas-answered" }]) {
+    expect(await request("POST", { body: { date, painAreas: ["left-knee"] }, rpc: () => rpcResult }))
+      .toMatchObject({ status: 409 });
+  }
+  for (const painAreas of [undefined, ["unknown"], ["right-calf"]]) {
+    expect(await request("POST", {
+      body: { date, ...inputs, painAreas: ["left-knee"] },
+      rpc: () => ({ date, entry: { ...inputs, submittedAt, painAreas } }),
+    })).toMatchObject({ status: 503 });
+  }
 });
 
 test("only complete 1–5 answers with a valid displayed date reach the database", async () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { asActor, id, statementOutcome, syntheticPostgres } from "./helpers/relations-permissions-postgres.mjs";
+import painAreaTaxonomy from "../api/_lib/wellness-pain-areas.cjs";
 
 const migrations = [
   "20260825181453_leaderboard_foundation.sql",
@@ -9,15 +10,21 @@ const migrations = [
   "20261129211251_player_account_requests.sql",
   "20261130032004_player_account_onboarding.sql",
   "20261201045212_player_daily_wellness.sql",
+  "20261201201601_player_daily_wellness_pain_areas.sql",
 ];
 const service = { role: "service_role", jwt: {} };
 const access = (user, player, fields = "") =>
   `select public.access_player_daily_wellness('${id(user)}', '${player}'${fields})`;
+const painAccess = (user, player, fields = "") =>
+  `select public.access_player_daily_wellness_with_pain('${id(user)}', '${player}'${fields})`;
 const responseFields = (day, answers = [1, 2, 4, 5]) =>
   `, ${day}, ${answers.map((answer) => `${answer}::smallint`).join(", ")}`;
 const staffRead = (actor, org, team, week) =>
   `select public.read_performance_player_checkins('${id(actor)}', '${id(org)}', '${id(team)}',
     '${week}', array['player-one', 'player-two'], array['session-a'])`;
+const staffReadPain = (actor, org, team, week, player) =>
+  `select public.read_performance_player_checkin_pain_areas('${id(actor)}', '${id(org)}', '${id(team)}',
+    '${week}', '${player}')`;
 const localDay = "(statement_timestamp() at time zone 'America/New_York')::date";
 
 test("Daily player Wellness is write-once, scoped and visible to Performance staff", async (t) => {
@@ -48,7 +55,7 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       case when banned then now() + interval '1 day' end
     from (values ('${id(4)}'::uuid, true, false), ('${id(5)}', true, false),
       ('${id(6)}', true, true), ('${id(7)}', true, false), ('${id(8)}', true, false),
-      ('${id(9)}', false, false)) identities(user_id, confirmed, banned);
+      ('${id(9)}', false, false), ('${id(10)}', true, false)) identities(user_id, confirmed, banned);
 
     insert into public.performance_player_accounts (organization_id, team_id, player_id, user_id, linked_by, demo_until)
     values ('${id(101)}', '${id(301)}', 'player-one', '${id(4)}', '${id(1)}', null),
@@ -56,7 +63,8 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       ('${id(101)}', '${id(301)}', 'banned', '${id(6)}', '${id(1)}', null),
       ('${id(101)}', '${id(301)}', 'performance-qa-${id(7)}', '${id(7)}', '${id(1)}', now() + interval '1 day'),
       ('${id(101)}', '${id(303)}', 'inactive', '${id(8)}', '${id(1)}', null),
-      ('${id(101)}', '${id(301)}', 'unverified', '${id(9)}', '${id(1)}', null);
+      ('${id(101)}', '${id(301)}', 'unverified', '${id(9)}', '${id(1)}', null),
+      ('${id(101)}', '${id(301)}', 'player-three', '${id(10)}', '${id(1)}', null);
   `);
   const today = (await sql(`select ${localDay};`)).trim();
   const yesterday = (await sql(`select ${localDay} - 1;`)).trim();
@@ -152,6 +160,61 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
     assert.equal(portal.wellness.find((entry) => entry.date === today)?.sleepDuration, "7-8");
   });
 
+  await t.test("records all named regions atomically with a new check-in", async () => {
+    const allAreas = Object.keys(painAreaTaxonomy.wellnessPainAreaLabels).sort();
+    const array = `array[${allAreas.map((area) => `'${area}'`).join(", ")}]`;
+    const unsubmitted = painAccess(10, "player-three");
+    const withAnswers = responseFields(`'${today}'`);
+    const invalidAreas = ["array[]::text[]", "array['left-knee', 'left-knee']", "array['unknown']",
+      "array[null, 'right-calf']::text[]", "array[['left-knee', 'right-calf']]"];
+    for (const invalid of invalidAreas) {
+      const invalidWrite = painAccess(10, "player-three", `${withAnswers}, ${invalid}`);
+      assert.deepEqual(await save(invalidWrite), { state: "invalid" });
+    }
+    assert.deepEqual(await readService(unsubmitted), { date: today, entry: null });
+    assert.deepEqual(await save(painAccess(10, "player-three",
+      `, p_expected_day => '${today}', p_pain_areas => array['left-knee']`)), { state: "checkin-required" });
+    assert.deepEqual(await readService(unsubmitted, { sub: id(4) }), { state: "unavailable" });
+    assert.deepEqual(await readService(painAccess(4, "player-three")), { state: "unavailable" });
+
+    const saved = await save(painAccess(10, "player-three", `${withAnswers}, ${array}`));
+    assert.deepEqual(saved, { date: today, entry: { sleepQuality: 1, fatigue: 2, soreness: 4, stress: 5,
+      submittedAt: saved.entry.submittedAt, painAreas: allAreas } });
+    assert.deepEqual(await readService(unsubmitted), saved);
+    assert.deepEqual(await readService(staffReadPain(1, 101, 301, week, "player-three")),
+      [{ date: today, painAreas: allAreas }]);
+  });
+
+  await t.test("supplements a saved check-in once and exposes regions only on a scoped selected-player read", async () => {
+    const original = await readService(access(4, "player-one"));
+    const supplement = (day, codes) => painAccess(4, "player-one", `, p_expected_day => '${day}', p_pain_areas => ${codes}`);
+    const first = supplement(today, "array['right-calf', 'left-knee']");
+    const reordered = supplement(today, "array['left-knee', 'right-calf']");
+    const race = await Promise.all([save(first), save(reordered)]);
+    const painAreas = ["left-knee", "right-calf"];
+    for (const answer of race) assert.deepEqual(answer, { date: today, entry: { ...original.entry, painAreas } });
+    assert.deepEqual(await save(supplement(today, "array['right-hand']")), { state: "pain-areas-answered" });
+    assert.deepEqual(await save(supplement(yesterday, "array['right-hand']")), { state: "day-changed" });
+    assert.deepEqual(await readService(access(4, "player-one")), original);
+    assert.deepEqual(await readService(staffReadPain(1, 101, 301, week, "player-one")), [{ date: today, painAreas }]);
+    assert.deepEqual(await readService(staffReadPain(2, 102, 302, week, "player-one")), []);
+    assert.deepEqual(await readService(staffReadPain(1, 101, 301, week, "player-two")), []);
+    assert.equal(await statementOutcome(db, staffReadPain(2, 101, 301, week, "player-one"), service), "42501");
+    assert.equal(await statementOutcome(db, staffReadPain(3, 101, 301, week, "player-one"), service), "42501");
+    assert.equal(await statementOutcome(db, staffReadPain(1, 101, 301, week, "player-one"),
+      { ...service, jwt: { sub: id(3) } }), "42501");
+    for (const role of ["anon", "authenticated"]) {
+      const caller = { role, jwt: { sub: id(1) } };
+      assert.equal(await statementOutcome(db, staffReadPain(1, 101, 301, week, "player-one"), caller), "42501");
+      assert.equal(await statementOutcome(db, painAccess(4, "player-one"), caller), "42501");
+    }
+    assert.equal(await statementOutcome(db, "update public.performance_player_daily_wellness set pain_areas = array['head']",
+      service), "42501");
+    assert.equal((await readService(staffRead(1, 101, 301, week))).wellness.some((entry) => entry.painAreas), false);
+    assert.equal((await readService(`select public.read_performance_player_portal('${id(4)}', '${week}')`))
+      .wellness.some((entry) => entry.painAreas), false);
+  });
+
   await t.test("revoked bindings cannot read or save while Staff history is retained", async () => {
     const { promise: locked, resolve: announceLock, reject: rejectLock } = Promise.withResolvers();
     const revoke = db.pg.start("psql", ["-X", "-qAt", "-w", "-v", "ON_ERROR_STOP=1"], {
@@ -173,6 +236,7 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       await revoke.done.catch(() => {});
     }
     assert.deepEqual(await readService(access(4, "player-one")), { state: "unavailable" });
+    assert.deepEqual(await readService(painAccess(4, "player-one")), { state: "unavailable" });
     assert.deepEqual(await save(access(4, "player-one", responseFields(`'${today}'`))), { state: "unavailable" });
     const history = await readService(staffRead(1, 101, 301, week));
     assert.deepEqual(history.linkedPlayerIds, []);

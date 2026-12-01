@@ -679,7 +679,8 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
         linkedPlayerIds: ["qa-player-a"],
         players: entries[squadKey].players,
         activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
-        wellness,
+        wellness: wellness.map((entry) => player === "qa-player-b" && entry.playerId === player
+          ? { ...entry, painAreaLabels: ["Left knee", "Right calf"] } : entry),
         rpe: responses,
       };
     },
@@ -709,12 +710,24 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await expect(playerResponse.getByRole("cell", { name: "5 / 5", exact: true })).toBeVisible();
   await expect(playerResponse.getByRole("cell", { name: "Player app", exact: true })).toBeVisible();
   await expect(records.getByRole("cell", { name: "Imported", exact: true })).toBeVisible();
+  await expect(records.getByRole("list", { name: "Reported pain areas" })).toHaveCount(0);
+
+  const checkinPlayer = room.getByRole("combobox", { name: "Player" });
+  await checkinPlayer.selectOption("qa-player-b");
+  const reportedAreas = records.getByRole("list", { name: "Reported pain areas" });
+  await expect(reportedAreas.getByRole("listitem")).toHaveText(["Left knee", "Right calf"]);
+  expect(requests.at(-1)).toBe("qa-player-b");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(reportedAreas).toBeVisible();
+  expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await room.getByRole("button", { name: "Players", exact: true }).click();
   await room.getByRole("button", { name: /Alex Example/ }).click();
   await room.getByRole("button", { name: /Wellness & RPE/ }).last().click();
   await expect(room.getByRole("combobox", { name: "Player" })).toHaveValue("qa-player-a");
   await expect(room.getByText("Linked to this Squad profile")).toBeVisible();
+  await expect(reportedAreas).toHaveCount(0);
   expect(requests.at(-1)).toBe("qa-player-a");
 });
 

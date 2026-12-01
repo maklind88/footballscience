@@ -14,6 +14,7 @@ from pywinauto.uia_defines import NoPatternInterfaceError
 
 
 SHELL_PROCESSES = {'shellexperiencehost.exe', 'shellhost.exe', 'explorer.exe', 'startmenuexperiencehost.exe'}
+NOTIFICATION_TASKBAR_IDS = {'systemtray.datetimeicon', 'systemtray.notificationcenterbutton', 'datetimeicon', 'notificationcenterbutton', 'clockbutton'}
 
 
 def process_ids(images):
@@ -34,6 +35,24 @@ def matching_notification(desktop, processes, label):
             if rect.width() > 0 and rect.height() > 0:
                 matches.append((name != label, rect.width() * rect.height(), item))
     return min(matches, key=lambda entry: entry[:2])[2] if matches else None
+
+
+def open_notification_center(desktop, processes):
+    for taskbar in desktop.windows(class_name='Shell_TrayWnd'):
+        if taskbar.process_id() not in processes:
+            continue
+        for button in taskbar.descendants(control_type='Button'):
+            name = button.window_text().strip().lower()
+            clock = (button.element_info.automation_id or '').lower() in NOTIFICATION_TASKBAR_IDS
+            named_control = re.match(r'^(date and time|time and date|notification center)\b', name)
+            if (clock or named_control) and button.is_visible() and button.is_enabled():
+                try:
+                    button.click_input()
+                    return 'Windows taskbar clock or notification bell'
+                except (COMError, RuntimeError, OSError):
+                    break
+    send_keys('{VK_LWIN down}n{VK_LWIN up}', vk_packet=False)
+    return 'Windows+N'
 
 
 def staff_windows(desktop):
@@ -173,7 +192,7 @@ def main():
     if not processes:
         raise SystemExit('Windows notification shell not found.')
     desktop = Desktop(backend='uia')
-    send_keys('{VK_LWIN down}n{VK_LWIN up}', vk_packet=False)
+    opening_action = open_notification_center(desktop, processes)
     deadline = time.monotonic() + 17
     while time.monotonic() < deadline:
         try:
@@ -181,7 +200,7 @@ def main():
             if item is not None:
                 control = item.element_info.control_type
                 item.click_input()
-                print(json.dumps({'clicked': True, 'control': control, 'surface': 'Windows Notification Center'}))
+                print(json.dumps({'clicked': True, 'control': control, 'surface': 'Windows Notification Center', 'openingAction': opening_action}))
                 return 0
         except (RuntimeError, OSError):
             pass
@@ -196,6 +215,7 @@ def main():
     print(json.dumps({
         'clicked': False,
         'surface': 'Windows Notification Center',
+        'openingAction': opening_action,
         'visibleNotificationWindows': notification_ui,
         'reason': 'synthetic notification not found in Windows shell UI',
     }))

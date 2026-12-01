@@ -32,7 +32,6 @@ async function download(page) {
 for (const source of ['legacy', 'standalone', 'pooled']) test(`real admin prepares and reopens ${source} recovery without current-state or server writes`, async ({ page }, info) => {
   const { server } = await installStorageHealthAppFixture(page);
   await page.goto('/?workspace=session-planner'); await waitForStorageHealthApp(page);
-  await expect.poll(() => server.writes.some(w => w.key === 'football-transfer-room-v1')).toBe(true);
   const row = await seed(page, source), writes = server.writes.length;
   const before = await page.evaluate(() => ({ value: localStorage.getItem('football-session-planner-v3'),
     entries: JSON.parse(localStorage.getItem('football-data-safety-v1')).entries }));
@@ -51,6 +50,7 @@ for (const source of ['legacy', 'standalone', 'pooled']) test(`real admin prepar
   await panel(page).getByRole('button', { name: /Open Sessions draft/ }).click();
   expect(await download(page)).toEqual(copied);
   await panel(page).locator('summary').first().click(); await expect(panel(page)).toContainText('Historical pending objective');
+  expect(server.writes.some(write => write.key === 'football-transfer-room-v1')).toBe(false);
   if (source === 'legacy') await page.screenshot({ path: info.outputPath('sessions-recovery-draft.png') });
 });
 

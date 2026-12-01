@@ -36,7 +36,6 @@ async function isolated(page, mode = 'pooled', count = 1) {
 for (const mode of ['standalone', 'pooled']) test(`actual app admin reviews and downloads ${mode} history without new server writes`, async ({ page }) => {
   const { server } = await installStorageHealthAppFixture(page);
   await page.goto('/?workspace=medical-team'); await waitForStorageHealthApp(page);
-  await expect.poll(() => server.writes.some(write => write.key === 'football-transfer-room-v1')).toBe(true);
   const row = await page.evaluate(async ({ mode, key }) => {
     const { seedCompactHistory, historyRow } = await import('/qa/helpers/compact-history-fixture.mjs');
     const scope = window.footballScienceCentralState.getReadScope(), row = historyRow('compact-admin', scope, key, 'Exact pending compact work');
@@ -56,6 +55,7 @@ for (const mode of ['standalone', 'pooled']) test(`actual app admin reviews and 
   const downloaded = JSON.parse(await readFile(await (await promised).path(), 'utf8'));
   expect(downloaded.versions[0]).toEqual(row); expect(downloaded.purpose).toBe('review-only');
   expect(server.writes.length).toBe(writes);
+  expect(server.writes.some(write => write.key === 'football-transfer-room-v1')).toBe(false);
   // Change actual auth state while fresh compact decoding is awaiting a digest.
   await page.evaluate(() => {
     window.leakedDownloads = 0;

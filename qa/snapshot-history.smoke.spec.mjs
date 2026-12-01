@@ -33,9 +33,6 @@ for(const role of ['admin','coach','medical','club-admin','guest'])test(`real ap
       storage:{[key]:'synthetic saved work'},recoveryCopies:{},recoveryState:{},recoverySeparations:[],
       saveContext:{scope,entries:{[key]:{principalScope:scope,pendingCentralSync:false,serverRevision:10}}}});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
   },setPiecesKey);
-  // This full-app fixture schedules a Transfer Room initialization write at
-  // startup. Establish the no-new-writes baseline after that known write.
-  if(role==='admin')await expect.poll(()=>server.writes.some(write=>write.key==='football-transfer-room-v1')).toBe(true);
   const writes=server.writes.length;
   await page.locator('#profileMenuButton').click();await page.getByRole('menuitem',{name:'Storage health',exact:true}).click();
   const health=page.getByRole('dialog',{name:'Storage health',exact:true});
@@ -53,6 +50,7 @@ for(const role of ['admin','coach','medical','club-admin','guest'])test(`real ap
   expect(content.schema).toBe('football-science-snapshot-review-v1');expect(content.versions[0].storage[setPiecesKey]).toBe('synthetic saved work');
   expect(content).not.toHaveProperty('storage');expect(content).not.toHaveProperty('keys');
   expect(server.writes.length).toBe(writes);
+  expect(server.writes.some(write=>write.key==='football-transfer-room-v1')).toBe(false);
   await page.evaluate(()=>window.platformAuthStore.clearCurrentUser());
   await expect(dialog).toContainText('Account or access changed');await expect(dialog).not.toContainText('synthetic saved work');
 });

@@ -1429,6 +1429,7 @@ test("Chat launcher sync overlay does not shift the open message list", async ({
 
 test("Chat launcher desktop filters, details, and composer controls remain reachable", async ({ page }) => {
   test.setTimeout(90_000);
+  const notificationRequests = [];
   const colleague = {
     id: "qa-colleague",
     firstName: "QA",
@@ -1475,6 +1476,38 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   };
 
   await installQaChatApiAuth(page);
+  await page.addInitScript(() => {
+    window.Notification = class SyntheticNotification {
+      static permission = "granted";
+      static async requestPermission() { return "granted"; }
+    };
+    let currentSubscription = null;
+    const endpoint = "https://push.qa.invalid/device-1";
+    const subscription = {
+      endpoint,
+      toJSON: () => ({ endpoint, keys: { p256dh: "qa-public-key", auth: "qa-auth-key" } }),
+      async unsubscribe() { currentSubscription = null; return true; },
+    };
+    const registration = {
+      scope: `${location.origin}/`,
+      pushManager: {
+        getSubscription: async () => currentSubscription,
+        async subscribe() { currentSubscription = subscription; return subscription; },
+      },
+    };
+    Object.defineProperties(navigator.serviceWorker, {
+      getRegistration: { configurable: true, value: async () => registration },
+      register: { configurable: true, value: async () => registration },
+      ready: { configurable: true, value: Promise.resolve(registration) },
+    });
+  });
+  await page.route((url) => url.pathname === "/api/client-config" && url.searchParams.has("push"), (route) =>
+    route.fulfill({ json: { ok: true, chatPush: { enabled: true, publicKey: "AQ" } } })
+  );
+  await page.route("**/api/push-subscriptions**", async (route) => {
+    if (route.request().method() === "POST") notificationRequests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true, configured: true, subscriptions: [] } });
+  });
   await page.route("**/api/chat**", async (route) => {
     if (route.request().method() === "POST") {
       const { action, threadId, settings, actionItemId, status } = route.request().postDataJSON();
@@ -1736,11 +1769,39 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await panel.locator("[data-dashboard-chat-open-settings]").click();
   await expect(detailsHeader.getByText("Conversation settings", { exact: true })).toBeVisible();
   await expect(details.getByRole("tab")).toHaveCount(0);
-  const mute = details.locator('[data-dashboard-chat-thread-setting="toggle-mute"]');
-  await mute.click();
-  await expect(mute).toContainText("Muted");
-  await mute.click();
-  await expect(mute).toContainText("Pause this chat");
+  await expect(details.getByText("This conversation", { exact: true })).toBeVisible();
+  await expect(details.getByText("This browser", { exact: true })).toBeVisible();
+  const mute = details.getByRole("switch", { name: "Mute alerts", exact: true });
+  const pin = details.getByRole("switch", { name: "Pin conversation", exact: true });
+  await expect(mute).toHaveAttribute("aria-checked", "false");
+  await mute.press("Space");
+  await expect(mute).toHaveAttribute("aria-checked", "true");
+  await expect(mute).toBeFocused();
+  await mute.press("Enter");
+  await expect(mute).toHaveAttribute("aria-checked", "false");
+  await expect(pin).toHaveAttribute("aria-checked", "true");
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-checked", "false");
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-checked", "true");
+  const browserChoice = (name) => details.getByRole("button", { name, exact: true });
+  await expect(browserChoice("All")).toHaveAttribute("aria-pressed", "true");
+  await browserChoice("Off").click();
+  await expect(browserChoice("Off")).toHaveAttribute("aria-pressed", "true");
+  await expect(browserChoice("All")).toHaveAttribute("aria-pressed", "false");
+  await browserChoice("Mentions").press("Enter");
+  await expect(browserChoice("Mentions")).toHaveAttribute("aria-pressed", "true");
+  await expect(browserChoice("Mentions")).toBeFocused();
+  await expect(browserChoice("Off")).toHaveAttribute("aria-pressed", "false");
+  expect(notificationRequests).toContainEqual(expect.objectContaining({ action: "subscribe", notificationLevel: "mentions" }));
+  const diagnostics = details.locator("[data-dashboard-chat-notification-diagnostics]");
+  await expect(diagnostics).not.toHaveAttribute("open", "");
+  await expect(diagnostics.getByRole("button", { name: "Check status" })).toBeHidden();
+  const diagnosticsToggle = diagnostics.getByText("Troubleshoot notifications", { exact: true });
+  await diagnosticsToggle.click();
+  await expect(diagnostics.getByRole("button", { name: "Check status", exact: true })).toBeVisible();
+  await expect(diagnostics.getByRole("button", { name: "Send test notification", exact: true })).toBeVisible();
+  await diagnosticsToggle.click();
   await mute.press("Escape");
   await expect(details).toHaveCount(0);
   await expect(chatMenu).toBeFocused();
@@ -1808,6 +1869,12 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
   await panel.locator("[data-dashboard-chat-open-settings]").click();
   await expect(detailsHeader.getByText("Conversation settings", { exact: true })).toBeVisible();
   await expect(details.getByRole("button", { name: "Edit people" })).toHaveCount(0);
+  await expect(details.getByRole("button", { name: "Rename group", exact: true })).toHaveCount(0);
+  await expect(details.getByRole("button", { name: "Group image", exact: true })).toHaveCount(0);
+  await expect(browserChoice("Mentions")).toHaveAttribute("aria-pressed", "true");
+  await browserChoice("All").click();
+  await expect(browserChoice("All")).toHaveAttribute("aria-pressed", "true");
+  expect(notificationRequests).toContainEqual(expect.objectContaining({ action: "subscribe", notificationLevel: "all" }));
   await details.getByRole("button", { name: "Close conversation details" }).click();
 
   await expect(filter("unread")).toHaveText("Unread");
@@ -3574,7 +3641,8 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await chatMenu.click();
   await page.locator("[data-dashboard-chat-open-settings]").click();
   await expect(details.locator(":scope > header")).toContainText("Conversation settings");
-  await page.locator('[data-dashboard-chat-thread-setting="rename"]').click();
+  await expect(details.getByText("Group", { exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Rename group", exact: true }).click();
   const settingsDialog = page.locator(".dashboard-chat-settings-dialog");
   await expect(settingsDialog).toBeVisible();
   await settingsDialog.locator("[data-dashboard-chat-settings-input]").fill(renamedTitle);
@@ -3583,12 +3651,13 @@ test("Chat group settings can rename, set avatar, and delete a group", async ({ 
   await expect(page.locator("header .dashboard-chat-widget-title")).toContainText(renamedTitle);
   await expect(inbox.locator("[data-dashboard-chat-thread]").filter({ hasText: renamedTitle })).toBeVisible();
 
-  await page.locator('[data-dashboard-chat-thread-setting="avatar"]').click();
+  const groupImageSetting = details.getByRole("button", { name: "Group image", exact: true });
+  await groupImageSetting.click();
   await expect(settingsDialog).toBeVisible();
   await settingsDialog.locator("[data-dashboard-chat-settings-input]").fill(avatarInitials);
   await settingsDialog.locator("button[type='submit']").click();
   await expect(settingsDialog).toHaveCount(0);
-  await expect(page.locator('[data-dashboard-chat-thread-setting="avatar"] small')).toContainText(avatarInitials);
+  await expect(groupImageSetting).toContainText(avatarInitials);
 
   await expect(details.getByRole("button", { name: "Delete group", exact: true })).toHaveCount(0);
   await chatMenu.click();

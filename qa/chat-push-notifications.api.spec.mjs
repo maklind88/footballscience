@@ -222,15 +222,16 @@ test("chat push client backs off failed automatic subscription refreshes", async
 
 test("chat push test delivery fails clearly without a registered device", () => {
   const pushService = readSource("api/_lib/chat-push-notifications.js");
-  const renderer = readSource("src/modules/chat/chat-widget-renderer.mjs");
+  const renderer = readSource("src/modules/chat/chat-details-renderer.mjs");
 
   expect(pushService).toContain("No push-enabled device is registered for this account.");
   expect(pushService).toContain("ok: sent > 0");
   expect(pushService).toContain("markSubscriptionFailure(subscription.id, error)");
   expect(renderer).toContain("data-dashboard-chat-widget-test-push");
   expect(renderer).toContain("data-dashboard-chat-widget-refresh-push-status");
-  expect(renderer).toContain("Notification health");
-  expect(renderer).toContain("Test push");
+  expect(renderer).toContain("Troubleshoot notifications");
+  expect(renderer).toContain("Check status");
+  expect(renderer).toContain("Send test notification");
 });
 
 test("Staff test delivery picks the endpoint owned by this signed-in account", async () => {

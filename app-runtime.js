@@ -3671,12 +3671,14 @@ reactionButton.dataset.dashboardReactionKey
 );
 renderDashboardChatWidget();
 }
-async function runDashboardChatNotificationToggleAction() {
+async function runDashboardChatNotificationToggleAction(requestedLevel) {
 if (dashboardChatPushActionInFlight) return;
 dashboardChatPushActionInFlight = true;
 try {
 const notifications = readDashboardChatWidgetNotificationState();
-const nextLevel = notifications.level === "all" ? "mentions" : notifications.level === "mentions" ? "muted" : "all";
+const nextLevel = ["all", "mentions", "muted"].includes(requestedLevel)
+  ? requestedLevel
+  : (notifications.level === "all" ? "mentions" : notifications.level === "mentions" ? "muted" : "all");
 const pushResult = await dashboardChatPushClient.toggleFromNotificationLevel(nextLevel).catch((error) => ({
 ok: false,
 reason: error?.message || "Push notifications could not be updated.",
@@ -3728,6 +3730,10 @@ const actionButton = pushButton || notificationButton || statusButton;
 if (!isDashboardChatActionTarget(actionButton)) {
 return;
 }
+const notificationLevel = notificationButton?.dataset.dashboardChatWidgetToggleNotifications;
+if (notificationLevel && event.type !== "click") {
+return;
+}
 event.preventDefault();
 event.stopPropagation();
 event.stopImmediatePropagation?.();
@@ -3736,7 +3742,7 @@ void runDashboardChatPushTestAction();
 } else if (statusButton) {
 void refreshDashboardChatPushDiagnostics({ render: true, showToast: true, force: true });
 } else {
-void runDashboardChatNotificationToggleAction();
+void runDashboardChatNotificationToggleAction(notificationLevel);
 }
 }
 document.addEventListener("pointerdown", handleDashboardChatPushActionEvent, true);
@@ -4598,7 +4604,7 @@ return;
 }
 const toggleNotifications = event.target.closest("[data-dashboard-chat-widget-toggle-notifications]");
 if (toggleNotifications) {
-await runDashboardChatNotificationToggleAction();
+await runDashboardChatNotificationToggleAction(toggleNotifications.dataset.dashboardChatWidgetToggleNotifications);
 return;
 }
 const testPushNotifications = event.target.closest("[data-dashboard-chat-widget-test-push]");

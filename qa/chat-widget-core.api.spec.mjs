@@ -362,7 +362,7 @@ test("chat widget keeps push diagnostics out of the user menu", () => {
   const users = [currentUser, { id: "u2", name: "Medical Lead", status: "active" }];
   const renderer = createRenderer([]);
 
-  const result = renderer.render({
+  const renderOptions = {
     currentUser,
     users,
     state: { isOpen: true, selectedThreadId: "team" },
@@ -383,14 +383,25 @@ test("chat widget keeps push diagnostics out of the user menu", () => {
       label: "Ready - 1 device",
       detail: "This account has an active push device registration.",
     },
-  });
+  };
+  const result = renderer.render(renderOptions);
 
   expect(result.html).toContain("Shared items");
   expect(result.html).toContain("Conversation settings");
-  expect(result.html).not.toContain("Notification health");
+  expect(result.html).not.toContain("Troubleshoot notifications");
   expect(result.html).not.toContain("Ready - 1 device");
   expect(result.html).not.toContain("data-dashboard-chat-widget-refresh-push-status");
   expect(result.html).not.toContain("Send system notification");
+
+  const settings = renderer.render({ ...renderOptions, detailsOpen: true, detailsTab: "settings" });
+  expect(settings.html).toContain("This conversation");
+  expect(settings.html).toContain("This browser");
+  expect(settings.html).toContain('role="switch"');
+  expect(settings.html).toMatch(/<details\b[^>]*data-dashboard-chat-notification-diagnostics[^>]*>/);
+  expect(settings.html).not.toMatch(/<details\b(?=[^>]*data-dashboard-chat-notification-diagnostics)(?=[^>]*\bopen\b)/);
+  expect(settings.html).toContain("Troubleshoot notifications");
+  expect(settings.html).toContain("Check status");
+  expect(settings.html).toContain("Send test notification");
 });
 
 test("chat widget surfaces API sync failures with a real retry action", () => {

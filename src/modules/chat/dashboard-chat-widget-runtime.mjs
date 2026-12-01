@@ -1023,6 +1023,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const previousDetails = root.querySelector("[data-dashboard-chat-details-view]");
     const previousDetailsView = previousDetails?.dataset.dashboardChatDetailsView;
     const previousDetailsScrollTop = previousDetails?.scrollTop ?? 0;
+    const focusedSetting = previousDetails?.contains(activeElement) ? activeElement?.dataset.dashboardChatSettingsFocus : "";
     const wereDiagnosticsOpen = root.querySelector("[data-dashboard-chat-notification-diagnostics]")?.open;
     const previousDialogDrafts = readDashboardChatDialogDrafts(root);
 
@@ -1045,6 +1046,11 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       if (wereDiagnosticsOpen) root.querySelector("[data-dashboard-chat-notification-diagnostics]")?.setAttribute("open", "");
       if (nextDetails && nextDetails.dataset.dashboardChatDetailsView === previousDetailsView) {
         nextDetails.scrollTop = previousDetailsScrollTop;
+        if (focusedSetting && documentRef?.activeElement === documentRef?.body) {
+          const nextSetting = [...nextDetails.querySelectorAll("[data-dashboard-chat-settings-focus]")]
+            .find((element) => element.dataset.dashboardChatSettingsFocus === focusedSetting);
+          focusDashboardChatElement(nextSetting);
+        }
       }
     }
     if (shouldClearSubmittedComposerDraft) {

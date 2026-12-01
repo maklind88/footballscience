@@ -369,12 +369,14 @@ async function installPolicyForSyntheticApp() {
 
 async function readInstalledAppRegistration() {
   const command = String.raw`
-    $known = @(Get-StartApps | Where-Object { $_.Name -eq $env:STAFF_QA_APP_NAME });
-    $shortcutTool = New-Object -ComObject WScript.Shell;
-    $shell = New-Object -ComObject Shell.Application;
-    $dirs = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'));
+    $programsPath = [Environment]::GetFolderPath('Programs');
+    $dirs = @($programsPath, [Environment]::GetFolderPath('Desktop'));
     $links = @(Get-ChildItem -Path $dirs -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $env:STAFF_QA_APP_NAME });
     $result = @();
+    if ($links.Count) {
+      $shortcutTool = New-Object -ComObject WScript.Shell;
+      $shell = New-Object -ComObject Shell.Application;
+    }
     foreach ($link in $links) {
       $spec = $shortcutTool.CreateShortcut($link.FullName);
       if ($spec.Arguments -notmatch '--app-id[= ]([a-p]{32})') { continue; }
@@ -383,17 +385,22 @@ async function readInstalledAppRegistration() {
       $item = $dir.ParseName($link.Name);
       $aumid = $item.ExtendedProperty('System.AppUserModel.ID');
       $activator = $item.ExtendedProperty('System.AppUserModel.ToastActivatorCLSID');
-      if (-not $aumid -and $known.Count -eq 1) { $aumid = $known[0].AppID; }
+      $known = @();
+      if (-not $aumid) {
+        $known = @(Get-StartApps | Where-Object { $_.Name -eq $env:STAFF_QA_APP_NAME });
+        if ($known.Count -eq 1) { $aumid = $known[0].AppID; }
+      }
       $classActivation = $false;
       if ($activator) { $classActivation = Test-Path "Registry::HKEY_CLASSES_ROOT\CLSID\$activator\LocalServer32"; }
-      $result += [pscustomobject]@{ path = $link.FullName; appId = $appId; aumid = [string]$aumid; hasAumid = [bool]$aumid; startRegistered = ($known.Count -gt 0); shortcutActivator = [bool]$activator; classActivation = $classActivation; proxy = [IO.Path]::GetFileName($spec.TargetPath) };
+      $startMenuLink = $link.FullName.StartsWith($programsPath + '\', [StringComparison]::OrdinalIgnoreCase);
+      $result += [pscustomobject]@{ path = $link.FullName; appId = $appId; aumid = [string]$aumid; hasAumid = [bool]$aumid; startMenuLink = $startMenuLink; shortcutActivator = [bool]$activator; classActivation = $classActivation; proxy = [IO.Path]::GetFileName($spec.TargetPath) };
     }
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent();
     $principal = [Security.Principal.WindowsPrincipal]::new($identity);
     [pscustomobject]@{ links = $result; memberOfElevatedAdministrators = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } | ConvertTo-Json -Compress -Depth 5;
   `;
   const { stdout } = await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-    windowsHide: true, timeout: 16000, env: { ...process.env, STAFF_QA_APP_NAME: installedName },
+    windowsHide: true, timeout: 28000, env: { ...process.env, STAFF_QA_APP_NAME: installedName },
   });
   return JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
 }
@@ -447,15 +454,23 @@ async function probeInstalledEdgeProfile() {
   proc.on('error', error => { stages.browserLaunchError = error.code; });
   proc.unref();
 
-  const registrationDeadline = Date.now() + 45000;
+  const registrationDeadline = Date.now() + 65000;
   let registration;
+  stages.installLookupFailures = [];
   do {
-    registration = await readInstalledAppRegistration();
-    if (registration.links.some(link => link.hasAumid)) break;
+    const lookupStarted = Date.now();
+    try {
+      registration = await readInstalledAppRegistration();
+      if (registration.links.some(link => link.hasAumid && link.startMenuLink)) break;
+    } catch (error) {
+      stages.installLookupFailures.push({ elapsedMs: Date.now() - lookupStarted, exitCode: error.code, signal: error.signal, killed: error.killed,
+        stderr: error.stderr?.trim().slice(-1000) || '' });
+      if (stages.installLookupFailures.length === 2) throw error;
+    }
     await sleep(700);
   } while (Date.now() < registrationDeadline);
-  const link = registration.links.find(candidate => candidate.hasAumid);
-  stages.installRegistration = { links: registration.links.map(({ path, aumid, ...safe }) => safe), memberOfElevatedAdministrators: registration.memberOfElevatedAdministrators };
+  const link = registration?.links.find(candidate => candidate.hasAumid && candidate.startMenuLink);
+  stages.installRegistration = { links: registration?.links.map(({ path, aumid, ...safe }) => safe), memberOfElevatedAdministrators: registration?.memberOfElevatedAdministrators };
   assert.ok(link, 'No native Staff QA shortcut with Windows AppUserModelID was registered by Edge.');
   await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:STAFF_QA_SHORTCUT'], {
     windowsHide: true, timeout: 10000, env: { ...process.env, STAFF_QA_SHORTCUT: link.path },

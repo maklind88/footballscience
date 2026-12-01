@@ -929,13 +929,6 @@ function renderLatestGoalPanel(detail = {}, canEdit = false, options = {}) {
   const goal = latestAddedGoal(detail);
   return `
     <article class="idp-latest-goal-panel">
-      <div class="idp-section-head">
-        <div>
-          <span>Latest Goal</span>
-          <strong>${escapeHtml(goal ? "Most recently added" : "No active goal")}</strong>
-        </div>
-        <button type="button" data-idp-profile-view="goals">Goals</button>
-      </div>
       <div class="idp-latest-goal-body">
         ${goal ? renderGoalCard(goal, detail, canEdit, options) : renderGoalEmpty(canEdit, { singleCreateAction: true })}
       </div>

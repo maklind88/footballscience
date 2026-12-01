@@ -2646,27 +2646,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
   min-height: 120px;
 }
 
-.idp-latest-goal-panel .idp-section-head button {
-  appearance: none;
-  background: rgba(16, 24, 40, .06);
-  border: 1px solid rgba(16, 24, 40, .08);
-  border-radius: 999px;
-  color: #101828;
-  cursor: pointer;
-  font: inherit;
-  font-size: .72rem;
-  font-weight: 900;
-  min-height: 30px;
-  padding: 0 12px;
-}
-
-.idp-latest-goal-panel .idp-section-head button:hover,
-.idp-latest-goal-panel .idp-section-head button:focus-visible {
-  background: #101828;
-  color: #fff;
-  outline: none;
-}
-
 .idp-section-head {
   align-items: center;
   display: flex;
@@ -5139,7 +5118,6 @@ body.is-dark-mode .idp-stage-tags > span:not(.idp-status-pill),
 body.is-dark-mode .idp-stage-actions-menu button,
 body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button,
 body.is-dark-mode .idp-goal-card,
-body.is-dark-mode .idp-latest-goal-panel .idp-section-head button,
 body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-metrics > div,
 body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-spider-layout > p,
 body.is-dark-mode .idp-goals-empty {
@@ -5454,6 +5432,10 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   height: 100%;
   min-height: clamp(220px, 18vw, 280px);
   min-width: 0;
+}
+
+.idp-player-profile .idp-workflow-board > .idp-latest-goal-panel {
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .idp-player-profile .idp-workflow-board .idp-section-head {

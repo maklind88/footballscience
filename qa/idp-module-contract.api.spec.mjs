@@ -1455,18 +1455,17 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).not.toContain("idp-criteria-track");
   expect(profileHtml).not.toContain("idp-goals-snapshot");
   expect(profileHtml).toContain("idp-latest-goal-panel");
-  expect(profileHtml).toContain("Latest Goal");
-  expect(profileHtml).toContain("No active goal");
   expect(profileHtml).toContain("No development goals yet");
   const latestGoalPanelStart = profileHtml.indexOf("idp-latest-goal-panel");
   const latestGoalPanelHtml = profileHtml.slice(
     latestGoalPanelStart,
     profileHtml.indexOf("</article>", latestGoalPanelStart) + "</article>".length,
   );
+  expect(latestGoalPanelHtml).not.toContain("idp-section-head");
+  expect(latestGoalPanelHtml).not.toContain('data-idp-profile-view="goals"');
   expect(latestGoalPanelHtml).toContain(">Create Goal<");
   expect((latestGoalPanelHtml.match(/data-idp-action=/g) || []).length).toBe(1);
   expect(latestGoalPanelHtml).not.toContain(">Leadership goal<");
-  expect(profileHtml).not.toContain("Most recently added");
   expect(profileHtml).not.toContain("Own the next on-pitch action");
   expect(profileHtml).not.toContain("Make receive under pressure visible");
   expect(profileHtml).not.toContain("data-idp-edit-goal");

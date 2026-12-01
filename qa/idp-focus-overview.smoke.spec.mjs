@@ -82,6 +82,11 @@ for (const width of [1450, 768, 390]) {
     await page.locator("[data-idp-close-action]").first().click();
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
+    const latestGoal = page.locator(".idp-latest-goal-panel");
+    await expect(latestGoal.locator(":scope > .idp-section-head")).toHaveCount(0);
+    await expect(latestGoal.locator(".idp-goal-card")).toContainText("Three controlled receptions");
+    await page.locator(".idp-profile-menu").getByRole("button", { name: "Goals", exact: true }).click();
+    await expect(page.locator(".idp-profile-goals-page .idp-goal-card")).toContainText("Three controlled receptions");
     expect(writes).toEqual([]);
     expect(detail).toEqual(initial);
   });

@@ -62,6 +62,11 @@
   font-size: 0.7rem !important;
 }
 
+.dashboard-chat-widget.is-open .dashboard-chat-thread-item > .dashboard-chat-avatar-stack {
+  grid-area: avatar;
+  justify-self: center;
+}
+
 .dashboard-chat-avatar-stack .dashboard-chat-stack-avatar.is-club-logo {
   box-sizing: border-box;
   padding: .125rem;

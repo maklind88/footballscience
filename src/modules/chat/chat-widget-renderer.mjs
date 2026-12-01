@@ -492,6 +492,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return type === "dm" || threadId.startsWith("dm:");
   }
 
+  function isTeamConversation(thread, threadId = thread?.threadId) {
+    return Boolean(thread?.isTeamThread || threadId === teamThreadId);
+  }
+
   function shouldShowThreadInInbox(thread = {}) {
     if (!thread?.threadId) {
       return false;
@@ -944,7 +948,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       .join("");
   }
 
-  function renderThreadItem(thread, currentUser, users, isSelected, isUnread) {
+  function renderThreadItem(thread, currentUser, users, isSelected, isUnread, teamChatLogoUrl = "") {
     const threadLabel = thread.isTeamThread ? thread.label || "Team Room" : thread.label;
     const preview = getThreadPreview(thread, users, currentUser);
     const threadStatus = getThreadStatus(thread, users);
@@ -962,13 +966,18 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       thread.mentionCount ? `<span class="dashboard-chat-thread-mention-badge" aria-label="Mentioned">@</span>` : "",
       unreadCount ? `<span class="dashboard-chat-thread-unread" aria-label="${escapeHtml(`${unreadLabel} unread message${unreadCount === 1 ? "" : "s"}`)}">${escapeHtml(unreadLabel)}</span>` : "",
     ].filter(Boolean).join("");
-    const avatarLabel = threadSettings.avatarLabel || (thread.isTeamThread ? "T" : (threadLabel[0] || "C"));
-    const avatarUrl = threadSettings.avatarUrl || thread.avatarUrl || "";
-    const avatarMarkup = thread.participant
-      ? renderPresenceAvatar(thread.participant, "dashboard-chat-thread-avatar")
-      : avatarUrl
+    let avatarMarkup;
+    if (isTeamConversation(thread)) {
+      avatarMarkup = renderThreadAvatarStack(thread, [], teamChatLogoUrl);
+    } else if (thread.participant) {
+      avatarMarkup = renderPresenceAvatar(thread.participant, "dashboard-chat-thread-avatar");
+    } else {
+      const avatarLabel = threadSettings.avatarLabel || threadLabel[0] || "C";
+      const avatarUrl = threadSettings.avatarUrl || thread.avatarUrl || "";
+      avatarMarkup = avatarUrl
         ? `<span class="dashboard-chat-thread-avatar is-team has-photo" aria-hidden="true"><img src="${escapeHtml(avatarUrl)}" alt=""></span>`
         : `<span class="dashboard-chat-thread-avatar is-team" aria-hidden="true">${escapeHtml(avatarLabel)}</span>`;
+    }
     const threadTimeSource = thread.lastActivityAt || thread.lastMessage?.createdAt || thread.apiThread?.lastMessageAt || thread.apiThread?.last_message_at || "";
     const threadFullTime = threadTimeSource ? formatTime(threadTimeSource) : "";
     const threadTime = escapeHtml(getThreadTimeLabel(threadTimeSource, threadFullTime));
@@ -1393,7 +1402,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       ? activeThreadStatus
       : "No messages";
     const headerParticipants = [activeThread?.participant].filter(Boolean);
-    const headerClubLogoUrl = activeThread?.isTeamThread || activeThreadId === teamThreadId ? teamChatLogoUrl : "";
+    const headerClubLogoUrl = isTeamConversation(activeThread, activeThreadId) ? teamChatLogoUrl : "";
     const launcherThread = activeThread || latestThread;
     const launcherLabel = launcherThread?.label || teamChatTitle;
     const launcherUnreadDisplay = unreadCount > 99 ? "99+" : String(unreadCount);
@@ -1719,7 +1728,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                       currentUser,
                       users,
                       thread.threadId === activeThreadId,
-                      thread.unreadCount
+                      thread.unreadCount,
+                      teamChatLogoUrl
                     )
                   )
                   .join("")

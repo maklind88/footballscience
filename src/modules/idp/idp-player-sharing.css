@@ -5,6 +5,7 @@
 }
 
 .idp-focus-card-actions .idp-share-record-button,
+.idp-signal-stream-panel [data-idp-staff-player-feedback],
 .idp-stream-item .idp-share-record-button,
 .idp-share-dialog .idp-share-record-button {
   justify-self: start;
@@ -69,3 +70,14 @@ body.is-dark-mode .idp-share-dialog {
   border-color: #3f4a48;
   background: #202728;
 }
+.idp-staff-feedback-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.idp-staff-feedback-list[hidden] { display: none; }
+
+.idp-staff-feedback-list time { font-size: .8125rem; }

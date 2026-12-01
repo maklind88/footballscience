@@ -1706,6 +1706,7 @@ function renderProfileSignalStream(detail = {}, canEdit = false, canShare = fals
           <span>Observations</span>
           <strong>${escapeHtml(String(evidence.length))} captured signals</strong>
         </div>
+        ${canShare ? '<button type="button" class="idp-share-record-button" data-idp-staff-player-feedback>Player feedback</button>' : ""}
       </div>
       <div class="idp-signal-stream">
         ${evidence.length

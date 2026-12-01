@@ -31,6 +31,7 @@ import {
 import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
+import { handleIdpStaffPlayerFeedbackClick } from "./idp-staff-player-feedback.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -432,7 +433,9 @@ export function handleChange(event) {
 }
 
 export function handleClick(event) {
-  if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context) && handleIdpPlayerSharingClick(event, runtime)) return;
+  if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context)) {
+    if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)) return;
+  }
   const publicationButton = event?.target?.closest?.("[data-idp-publication-load]");
   if (publicationButton && runtime && canEdit(runtime.context)) {
     void loadPlayerPublication(publicationButton, runtime.api);

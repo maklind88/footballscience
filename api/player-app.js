@@ -14,6 +14,7 @@ const operations = new Map([
   ["account-setup", { methods: ["PATCH"], handler: require("../apps/player/server/account-setup.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
+  ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
 ]);

@@ -136,3 +136,32 @@ test("a Courage coach can publish and withdraw a legacy player focus", async ({ 
   await expect(page.getByText("Legacy focus withdrawn.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toBeHidden();
 });
+
+test("a Courage coach reads only the selected player’s submitted feedback and can retry", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { writes } = await mount(page, { courageCoach: true });
+  let reads = 0;
+  await page.route("**/api/idp?action=player-feedback&playerId=p1", (route) => {
+    expect(route.request().method()).toBe("GET");
+    reads += 1;
+    if (reads === 1) return route.fulfill({ status: 503, json: { ok: false } });
+    return route.fulfill({ json: { ok: true, feedback: [{
+      id: "4765b949-4f59-4303-9d91-1515353b0107", message: "Saw space <after the first touch>.", createdAt: "2026-12-01T14:30:00Z",
+    }] } });
+  });
+  const trigger = page.getByRole("button", { name: "Player feedback", exact: true });
+  await expect(trigger).toBeVisible();
+  expect(reads).toBe(0);
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Player feedback" });
+  await expect(dialog.getByText("Player One")).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText("Could not load player feedback.");
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.getByText("Saw space <after the first touch>.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1 Dec 2026")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(reads).toBe(2);
+  expect(writes).toEqual([]);
+});

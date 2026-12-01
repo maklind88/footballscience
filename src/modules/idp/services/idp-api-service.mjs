@@ -22,6 +22,7 @@ export function createIdpApiService(context = {}) {
       method: options.method || "GET",
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
     });
     const payload = await parseJson(response);
     if (!response.ok) {
@@ -34,6 +35,8 @@ export function createIdpApiService(context = {}) {
   }
 
   return {
+    loadStaffPlayerFeedback: (playerId, signal) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
     loadPlayerSharingItem: (playerId, kind, id) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId, kind, id })}`),
     savePlayerSharingItem: (playerId, body) =>

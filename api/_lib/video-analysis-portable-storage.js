@@ -1,6 +1,7 @@
 const { readConfig, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 const {
   MAX_PORTABLE_MEDIA_BYTES,
+  MAX_PLAYER_CLIP_BYTES,
   PORTABLE_MEDIA_BUCKET,
 } = require("./video-analysis-portable-contracts.js");
 
@@ -75,6 +76,35 @@ async function ensurePortableMediaBucket() {
   return created.ok || created.status === 409 ? { ok: true } : created;
 }
 
+async function ensurePlayerClipBucket(sizeBytes, request = storageRequest) {
+  const bucketPath = `/bucket/${encodeURIComponent(PORTABLE_MEDIA_BUCKET)}`;
+  let existing = await request(bucketPath);
+  if (!existing.ok && existing.status === 404) {
+    const created = await request("/bucket", {
+      method: "POST",
+      body: {
+        id: PORTABLE_MEDIA_BUCKET,
+        name: PORTABLE_MEDIA_BUCKET,
+        public: false,
+        file_size_limit: MAX_PLAYER_CLIP_BYTES,
+        allowed_mime_types: ["video/mp4"],
+      },
+    });
+    if (!created.ok && created.status !== 409) return created;
+    existing = await request(bucketPath);
+  }
+  if (!existing.ok) return existing;
+  const { public: isPublic, allowed_mime_types: types, file_size_limit: limit } = existing.payload || {};
+  if (isPublic !== false || (types != null && (!Array.isArray(types) ||
+    !types.some((type) => type === "video/mp4" || type === "video/*")))) {
+    return { ok: false, status: 503, reason: "Private player video storage is unavailable." };
+  }
+  if (Number(limit) > 0 && Number(limit) < sizeBytes) {
+    return { ok: false, status: 413, reason: "The clip is too large for private video storage." };
+  }
+  return { ok: true };
+}
+
 async function createPortableUpload(path) {
   const result = await storageRequest(`/object/upload/sign/${objectPath(PORTABLE_MEDIA_BUCKET, path)}`, {
     method: "POST",
@@ -109,7 +139,7 @@ async function createPortablePlaybackUrl(path, expiresIn = 15 * 60, download = f
   return {
     ok: true,
     payload: {
-      url: new URL(signedUrl, `${url}/storage/v1`).toString(),
+      url: new URL(signedUrl.startsWith("/object/") ? `/storage/v1${signedUrl}` : signedUrl, `${url}/storage/v1/`).toString(),
       expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
     },
   };
@@ -125,6 +155,7 @@ async function removePortableObject(path) {
 module.exports = {
   createPortablePlaybackUrl,
   createPortableUpload,
+  ensurePlayerClipBucket,
   ensurePortableMediaBucket,
   portableObjectInfo,
   removePortableObject,

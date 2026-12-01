@@ -2,6 +2,10 @@ const {
   buildTeamParams,
   selectRows,
 } = require("./video-analysis-database-core.js");
+const { PLAYER_CLIP_DELIVERY } = require("./video-analysis-portable-contracts.js");
+const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
+const { resolvePlatformActorScope } = require("./platform-identity.js");
+const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 
 const MAX_OWNER_ACTIVE_ASSETS = 120;
 const MAX_OWNER_ACTIVE_BYTES = 250 * 1024 * 1024 * 1024;
@@ -14,61 +18,104 @@ function rowResult(result = {}) {
   return rowList(result)[0] || null;
 }
 
-async function scopedReference(table, id, scope) {
+async function scopedReference(table, id, scope, readRows = selectRows) {
   if (!id) return null;
   const params = buildTeamParams(scope);
   params.set("id", `eq.${id}`);
   params.set("select", "*");
   params.set("limit", "1");
-  const result = await selectRows(table, params);
+  const result = await readRows(table, params);
   return result.ok ? rowResult(result) : null;
 }
 
-async function validateReservationReferences(input) {
-  const match = await scopedReference("video_matches", input.matchId, input.scope);
+async function validatePlayerClipRecipient(input, actor, { readRows, readScope, resolveTeam, readRoster }) {
+  const platform = await readScope(actor);
+  if (!platform.ok) return { ok: false, status: platform.status >= 500 ? 503 : 403, reason: "Active team access is required." };
+  const nativeScope = await resolveTeam(platform, "read");
+  if (!nativeScope || !hasModulePermission(nativeScope.actor, "video-analysis", "write")) {
+    return { ok: false, status: 403, reason: "Active team access is required." };
+  }
+  const playerId = input.targets[0].targetId;
+  const params = buildTeamParams(input.scope);
+  params.set("clip_instance_id", `eq.${input.clipId}`);
+  params.set("player_id", `eq.${playerId}`);
+  params.set("archived_at", "is.null");
+  params.set("select", "id,player_id");
+  params.set("limit", "1");
+  const [tags, roster] = await Promise.all([readRows("video_clip_players", params), readRoster()]);
+  if (!tags.ok) return { ok: false, status: 503, reason: "The tagged player could not be verified." };
+  return rowList(tags).some((tag) => tag.player_id === playerId) && roster.some((player) => player.id === playerId)
+    ? { ok: true }
+    : { ok: false, status: 400, reason: "Choose a player who is tagged in the clip and on the active roster." };
+}
+
+function matchesPlayerClipExport(input, clip, exported) {
+  const { source, range } = input.manifest;
+  return clip?.status === "active" && !clip.archived_at && clip.video_id === source.videoId &&
+    exported.status === "completed" && !exported.archived_at && exported.rendered_by === input.scope.actorId &&
+    exported.clip_id === input.clipId && exported.video_id === source.videoId && exported.source_id === source.sourceId &&
+    Number(exported.start_ms) === range.startMs && Number(exported.end_ms) === range.endMs &&
+    Number(exported.output_size_bytes) === input.sizeBytes &&
+    range.startMs < Number(clip.end_ms) && range.endMs > Number(clip.start_ms);
+}
+
+async function validateReservationReferences(input, actor = {}, {
+  readRows = selectRows, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
+  readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
+} = {}) {
+  const playerClip = input.manifest.delivery === PLAYER_CLIP_DELIVERY;
+  if (playerClip) {
+    const recipient = await validatePlayerClipRecipient(input, actor, { readRows, readScope, resolveTeam, readRoster });
+    if (!recipient.ok) return recipient;
+  }
+  const match = await scopedReference("video_matches", input.matchId, input.scope, readRows);
   if (!match) return { ok: false, status: 404, reason: "The selected match is outside this team or no longer exists." };
   const source = input.manifest.source || {};
   if (source.videoId) {
-    const video = await scopedReference("video_videos", source.videoId, input.scope);
+    const video = await scopedReference("video_videos", source.videoId, input.scope, readRows);
     if (!video || video.match_id !== input.matchId) {
       return { ok: false, status: 400, reason: "The portable review video does not belong to this team and match." };
     }
   }
   if (source.sourceId) {
-    const videoSource = await scopedReference("video_sources", source.sourceId, input.scope);
+    const videoSource = await scopedReference("video_sources", source.sourceId, input.scope, readRows);
     if (!videoSource || videoSource.match_id !== input.matchId || (source.videoId && videoSource.video_id !== source.videoId)) {
       return { ok: false, status: 400, reason: "The portable review source does not match its team, match and video." };
     }
   }
   if (source.angleId) {
-    const angle = await scopedReference("video_media_angles", source.angleId, input.scope);
+    const angle = await scopedReference("video_media_angles", source.angleId, input.scope, readRows);
     if (!angle || angle.match_id !== input.matchId || (source.sourceId && angle.source_id !== source.sourceId)) {
       return { ok: false, status: 400, reason: "The portable review angle does not match its source." };
     }
   }
   if (input.presentationId) {
-    const presentation = await scopedReference("video_presentations", input.presentationId, input.scope);
+    const presentation = await scopedReference("video_presentations", input.presentationId, input.scope, readRows);
     if (!presentation) return { ok: false, status: 400, reason: "The selected presentation does not belong to this team." };
   }
+  let clip;
   if (input.clipId) {
-    const clip = await scopedReference("video_clip_instances", input.clipId, input.scope);
+    clip = await scopedReference("video_clip_instances", input.clipId, input.scope, readRows);
     if (!clip || clip.match_id !== input.matchId) {
       return { ok: false, status: 400, reason: "The selected clip does not belong to this team and match." };
     }
   }
   const presentationItemId = input.manifest.analysis?.presentationItemId;
   if (presentationItemId) {
-    const item = await scopedReference("video_presentation_items", presentationItemId, input.scope);
+    const item = await scopedReference("video_presentation_items", presentationItemId, input.scope, readRows);
     if (!item || (input.presentationId && item.presentation_id !== input.presentationId)
       || (input.clipId && item.clip_instance_id !== input.clipId)) {
       return { ok: false, status: 400, reason: "The presentation item does not match this portable review." };
     }
   }
   if (input.exportManifestId) {
-    const exported = await scopedReference("video_export_manifests", input.exportManifestId, input.scope);
+    const exported = await scopedReference("video_export_manifests", input.exportManifestId, input.scope, readRows);
     if (!exported || exported.match_id !== input.matchId || exported.output_sha256 !== input.sha256
       || exported.manifest_sha256 !== input.sourceManifestSha256) {
       return { ok: false, status: 400, reason: "The central export manifest does not match this rendered review." };
+    }
+    if (playerClip && !matchesPlayerClipExport(input, clip, exported)) {
+      return { ok: false, status: 400, reason: "Render the selected 20–30 second clip again before sharing." };
     }
   }
   return { ok: true };

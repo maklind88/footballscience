@@ -58,3 +58,4 @@ function createSessionRelayHandler({ config, fetchAuth = fetch,
 
 module.exports = createSessionRelayHandler();
 module.exports.createSessionRelayHandler = createSessionRelayHandler;
+module.exports.relayAuth = relayAuth;

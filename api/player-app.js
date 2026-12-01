@@ -3,6 +3,8 @@ const { sendJson } = require("./_lib/supabase-admin.js");
 const { createInvitationRegistrationHandler, createInvitationActivationHandler } =
   require("../apps/player/server/invitation.cjs");
 
+const { listPlayerVideos, openPlayerVideo } = require("../apps/player/server/video.cjs");
+
 const route = "/api/player-app";
 const operations = new Map([
   ["session", { methods: ["POST"], handler: require("../apps/player/server/session.cjs") }],
@@ -15,6 +17,8 @@ const operations = new Map([
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
+  ["videos", { methods: ["GET"], handler: listPlayerVideos }],
+  ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
 ]);
@@ -35,7 +39,8 @@ module.exports = async function playerApp(req, res) {
   }
   if (!guardApiRequest(req, res, { route }).ok) return;
 
-  const allowedParams = operation === "checkins" ? ["operation", "view", "week"] : ["operation"];
+  const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
+    : operation === "video-playback" ? ["operation", "id"] : ["operation"];
   const keys = [...params.keys()];
   if (keys.some((key) => !allowedParams.includes(key)) || keys.length !== new Set(keys).size ||
       (params.has("view") && params.get("view") !== "profile")) {

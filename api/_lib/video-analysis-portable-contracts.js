@@ -7,6 +7,10 @@ const {
 } = require("./video-analysis-database-core.js");
 
 const PORTABLE_MEDIA_BUCKET = "football-science-video-reviews";
+const PLAYER_CLIP_DELIVERY = "player-clip";
+const MAX_PLAYER_CLIP_BYTES = 32 * 1024 * 1024;
+// Video Analysis uses legacy keys for the native Courage team verified by the portal.
+const PLAYER_CLIP_SCOPE = Object.freeze({ organizationId: "club-ncc", teamId: "team-ncc-first" });
 const MAX_PORTABLE_MEDIA_BYTES = 20 * 1024 * 1024 * 1024;
 const SHARE_TARGET_TYPES = new Set(["team", "role", "group", "player", "user"]);
 const ACCESS_LEVELS = new Set(["view", "download"]);
@@ -98,6 +102,13 @@ function normalizedManifest(value = {}, identifiers = {}) {
   };
 }
 
+function playerClipDurationMs(range) {
+  const { startMs, endMs } = range || {};
+  if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0) return 0;
+  const duration = endMs - startMs;
+  return duration >= 20_000 && duration <= 30_000 ? duration : 0;
+}
+
 function normalizePortableReservation(payload = {}, actor = {}) {
   rejectForbiddenPayload(payload);
   const scope = actorScope(actor);
@@ -131,12 +142,34 @@ function normalizePortableReservation(payload = {}, actor = {}) {
   const visibility = uniqueTargets.some((target) => target.targetType === "team" && target.targetId === scope.teamId)
     ? "team"
     : uniqueTargets.length ? "targets" : "private";
+  const exportManifestId = normalizeUuid(payload.exportManifestId);
+  if (payload.delivery === PLAYER_CLIP_DELIVERY) {
+    if (scope.organizationId !== PLAYER_CLIP_SCOPE.organizationId || scope.teamId !== PLAYER_CLIP_SCOPE.teamId) {
+      const error = new Error("Player video sharing is unavailable for this team.");
+      error.status = 403;
+      throw error;
+    }
+    const target = uniqueTargets[0];
+    if (!Number.isSafeInteger(payload.sizeBytes) || sizeBytes > MAX_PLAYER_CLIP_BYTES) {
+      const error = new Error("Render the player clip under 32 MB before sharing.");
+      error.status = 413;
+      throw error;
+    }
+    if (!clipId || !exportManifestId || !manifest.source.videoId || !manifest.source.sourceId ||
+      !playerClipDurationMs(payload.manifest?.range) || !playerClipDurationMs(manifest.range) ||
+      requestedTargets.length !== 1 || target?.targetType !== "player" || target?.accessLevel !== "view") {
+      const error = new Error("Choose one tagged player and render a 20–30 second clip before sharing.");
+      error.status = 400;
+      throw error;
+    }
+    manifest.delivery = PLAYER_CLIP_DELIVERY;
+  }
   return {
     scope,
     matchId,
     presentationId,
     clipId,
-    exportManifestId: normalizeUuid(payload.exportManifestId),
+    exportManifestId,
     title: manifest.title,
     fileName: safeFileName(payload.fileName || payload.title || manifest.title),
     sizeBytes,
@@ -216,7 +249,11 @@ function portableAssetClient(row = {}, targets = [], actor = {}) {
 
 module.exports = {
   MAX_PORTABLE_MEDIA_BYTES,
+  MAX_PLAYER_CLIP_BYTES,
   PORTABLE_MEDIA_BUCKET,
+  PLAYER_CLIP_DELIVERY,
+  PLAYER_CLIP_SCOPE,
+  playerClipDurationMs,
   canActorAccessPortableAsset,
   normalizePortableReservation,
   normalizeShareTarget,

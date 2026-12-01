@@ -10,6 +10,7 @@ const {
 } = require("./video-analysis-database-core.js");
 const {
   PORTABLE_MEDIA_BUCKET,
+  PLAYER_CLIP_DELIVERY,
   canActorAccessPortableAsset,
   normalizePortableReservation,
   portableAssetClient,
@@ -24,6 +25,7 @@ const {
 const {
   createPortablePlaybackUrl,
   createPortableUpload,
+  ensurePlayerClipBucket,
   ensurePortableMediaBucket,
   portableObjectInfo,
   removePortableObject,
@@ -99,6 +101,20 @@ async function insertTargets(asset, targets = [], actor = {}) {
   return { ok: true, targets: saved };
 }
 
+async function readyPlayerClip(input, actor, assetId) {
+  const match = await findAsset(assetId, actor);
+  if (!match.ok) return match;
+  const asset = match.asset;
+  const target = input.targets[0];
+  if (asset.status !== "ready" || asset.visibility !== "targets" || asset.manifest?.delivery !== PLAYER_CLIP_DELIVERY ||
+    asset.clip_id !== input.clipId) return null;
+  const recipients = await targetsForAssets([asset.id], input.scope);
+  if (!recipients.ok) return recipients;
+  if (recipients.targets.length !== 1 || !recipients.targets.some((row) =>
+    row.target_type === "player" && row.target_id === target.targetId && row.access_level === "view")) return null;
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, asset: portableAssetClient(asset, recipients.targets, actor), upload: null } };
+}
+
 async function reservePortableMedia(payload = {}, actor = {}) {
   let input;
   try {
@@ -106,16 +122,27 @@ async function reservePortableMedia(payload = {}, actor = {}) {
   } catch (error) {
     return { ok: false, status: error.status || 400, reason: error.message };
   }
-  const references = await validateReservationReferences(input);
+  const references = await validateReservationReferences(input, actor);
   if (!references.ok) return references;
-  const quota = await portableOwnerQuota(input);
-  if (!quota.ok) return quota;
+  const playerClip = input.manifest.delivery === PLAYER_CLIP_DELIVERY;
+  if (!playerClip) {
+    const quota = await portableOwnerQuota(input);
+    if (!quota.ok) return quota;
+  }
   const duplicate = await readyDuplicate(input);
   if (!duplicate.ok) return duplicate;
   if (duplicate.row) {
+    if (playerClip) {
+      const ready = await readyPlayerClip(input, actor, duplicate.row.id);
+      if (ready) return ready;
+    }
     return { ok: false, status: 409, reason: "This exact rendered review is already published." };
   }
-  const bucket = await ensurePortableMediaBucket();
+  if (playerClip) {
+    const quota = await portableOwnerQuota(input);
+    if (!quota.ok) return quota;
+  }
+  const bucket = playerClip ? await ensurePlayerClipBucket(input.sizeBytes) : await ensurePortableMediaBucket();
   if (!bucket.ok) return { ok: false, status: bucket.status || 503, reason: bucket.reason || "Portable media storage is unavailable." };
   const id = randomUUID();
   const storagePath = portableStoragePath(input.scope, id);
@@ -180,7 +207,7 @@ function objectSize(value = {}) {
 }
 
 function objectMime(value = {}) {
-  return normalizeText(value.mimetype || value.mimeType || value.metadata?.mimetype || value.metadata?.contentType, 120).toLowerCase();
+  return normalizeText(value.mimetype || value.mimeType || value.contentType || value.metadata?.mimetype || value.metadata?.contentType, 120).toLowerCase();
 }
 
 async function completePortableMedia(payload = {}, actor = {}) {
@@ -196,7 +223,8 @@ async function completePortableMedia(payload = {}, actor = {}) {
   const info = await portableObjectInfo(asset.storage_path);
   const actualBytes = info.ok ? objectSize(info.payload) : 0;
   const mimeType = info.ok ? objectMime(info.payload) : "";
-  if (!info.ok || actualBytes !== Number(asset.size_bytes) || (mimeType && mimeType !== "video/mp4")) {
+  const expectedMime = asset.manifest?.delivery === PLAYER_CLIP_DELIVERY || mimeType;
+  if (!info.ok || actualBytes !== Number(asset.size_bytes) || (expectedMime && mimeType !== "video/mp4")) {
     await removePortableObject(asset.storage_path).catch(() => {});
     await markAsset(asset, "failed", { failureStage: "object-verification" });
     return { ok: false, status: 409, reason: "The uploaded review failed its storage verification." };

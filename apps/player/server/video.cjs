@@ -1,0 +1,99 @@
+const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
+const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
+const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
+const { sendJson } = require("../../../api/_lib/supabase-admin.js");
+const { buildTeamParams, selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
+const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, playerClipDurationMs, portableStoragePath } =
+  require("../../../api/_lib/video-analysis-portable-contracts.js");
+const { createPortablePlaybackUrl } = require("../../../api/_lib/video-analysis-portable-storage.js");
+const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
+const { relayAuth } = require("./session-relay.cjs");
+
+const unavailable = "Player videos are temporarily unavailable. Try again.";
+const assetTable = "video_portable_media_assets";
+const targetTable = "video_portable_media_share_targets";
+
+function videoParams(playerId, id) {
+  const query = buildTeamParams(PLAYER_CLIP_SCOPE);
+  const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level";
+  const columns = ["id", "organization_id", "team_id", "clip_id", "export_manifest_id", "title", "published_at",
+    "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
+  if (id) columns.push("storage_bucket", "storage_path");
+  query.set("select", columns.join(","));
+  query.set("status", "eq.ready");
+  query.set("visibility", "eq.targets");
+  query.set("clip_id", "not.is.null");
+  query.set("export_manifest_id", "not.is.null");
+  query.set("manifest->>delivery", `eq.${PLAYER_CLIP_DELIVERY}`);
+  query.set("recipient.organization_id", `eq.${PLAYER_CLIP_SCOPE.organizationId}`);
+  query.set("recipient.team_id", `eq.${PLAYER_CLIP_SCOPE.teamId}`);
+  query.set("recipient.target_type", "eq.player");
+  query.set("recipient.target_id", `eq.${playerId}`);
+  query.set("recipient.status", "eq.active");
+  query.set("recipient.access_level", "eq.view");
+  query.set("limit", id ? "1" : "60");
+  if (id) query.set("id", `eq.${id}`);
+  else query.set("order", "published_at.desc,id.desc");
+  return query;
+}
+
+function isPlayerClip(row, playerId) {
+  return row?.organization_id === PLAYER_CLIP_SCOPE.organizationId && row.team_id === PLAYER_CLIP_SCOPE.teamId &&
+    isUuid(row.id) && isUuid(row.clip_id) && isUuid(row.export_manifest_id) && row.status === "ready" &&
+    row.visibility === "targets" && row.manifest?.delivery === PLAYER_CLIP_DELIVERY &&
+    playerClipDurationMs(row.manifest.range) > 0 && typeof row.title === "string" && row.title.trim() &&
+    typeof row.published_at === "string" && Number.isFinite(Date.parse(row.published_at)) &&
+    Array.isArray(row.recipient) && row.recipient.some((target) => target?.asset_id === row.id &&
+      target.organization_id === row.organization_id && target.team_id === row.team_id && target.target_type === "player" &&
+      target.target_id === playerId && target.status === "active" && target.access_level === "view");
+}
+
+function playbackUrl(value, path, config) {
+  const signed = new URL(value);
+  const query = [...signed.searchParams.keys()];
+  if (signed.origin !== config.url || signed.pathname !== `/storage/v1/object/sign/${PORTABLE_MEDIA_BUCKET}/${path}` ||
+    signed.username || signed.password || signed.hash || query.length !== 1 || query[0] !== "token" ||
+    !/^[A-Za-z0-9._~-]+$/.test(signed.searchParams.get("token") || "")) throw new Error("Invalid player playback URL.");
+  return signed.toString();
+}
+
+function createVideoHandler({ playback = false, config, bind = readBoundPlayer, queryRows = selectRows,
+  readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }), sign = createPortablePlaybackUrl,
+  secret = () => process.env.PLAYER_SESSION_RELAY_SECRET } = {}) {
+  return playerRoute(["GET"], async (req, res, target) => {
+    const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
+    const url = new URL(req.url, "http://localhost");
+    const id = playback ? url.searchParams.get("id") : null;
+    if (playback) {
+      if (!relayAuth(req.headers?.["x-football-science-session-relay"], secret())) return fail(403, unavailable);
+      if (!isUuid(id) || url.searchParams.getAll("id").length !== 1) return fail(400, "Choose a valid video.");
+    }
+    const { actor, playerId, demo, status } = await bind(authorizationHeader(req));
+    if (!actor) return rejectPlayer(res, status);
+    if (!guardApiRequest(req, res, { route: "/api/performance-rpe", actor, enforcePermission: false }).ok) return;
+    const notFound = () => fail(404, "This video is unavailable.");
+    if (demo) return playback ? notFound() : sendJson(res, 200, { ok: true, videos: [] });
+    if (!(await readRoster()).some((player) => player.id === playerId)) return rejectPlayer(res);
+    const read = await queryRows(assetTable, videoParams(playerId, id));
+    if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
+    const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
+    if (!playback) return sendJson(res, 200, { ok: true, videos: eligible.map((row) => ({
+      id: row.id,
+      title: row.title.trim().slice(0, 180),
+      sharedAt: new Date(row.published_at).toISOString(),
+      durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
+    })) });
+    const row = eligible.find((video) => video.id === id);
+    const path = row && portableStoragePath(PLAYER_CLIP_SCOPE, row.id);
+    if (!row || row.storage_bucket !== PORTABLE_MEDIA_BUCKET || row.storage_path !== path) return notFound();
+    const signed = await sign(path, 60, false);
+    if (!signed.ok) return fail(503, unavailable);
+    return sendJson(res, 200, { ok: true, url: playbackUrl(signed.payload?.url, path, target) });
+  }, { config });
+}
+
+module.exports = {
+  createVideoHandler,
+  listPlayerVideos: createVideoHandler(),
+  openPlayerVideo: createVideoHandler({ playback: true }),
+};

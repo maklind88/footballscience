@@ -1234,7 +1234,8 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal") {
   const isLeadership = mode === "leadership-goal" || goal?.goalRole === "leadership" || goal?.category === "Leadership";
   const selectedRole = goal?.goalRole || (isLeadership ? "leadership" : "supporting");
   const selectedCategory = goal?.category || (isLeadership ? "Leadership" : focus?.category || "Tactical");
-  const focusId = goal ? goal.focusId || "" : (focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "");
+  const defaultFocusId = !isLeadership && focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
+  const focusId = goal ? goal.focusId || "" : defaultFocusId;
   return `
     <form class="idp-action-form" data-idp-save-goal>
       <input type="hidden" name="goalId" value="${escapeHtml(goalId)}">

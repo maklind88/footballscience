@@ -24,7 +24,7 @@ for (const width of [1450, 390]) {
         return route.fulfill({ json: { focus } });
       }
       if (body.action === "create-goal") {
-        const goal = { ...body.goal, id: "goal-1", rowVersion: 1 };
+        const goal = { ...body.goal, id: `goal-${goals.length + 1}`, rowVersion: 1 };
         goals.push(goal);
         return route.fulfill({ json: { goal } });
       }
@@ -80,11 +80,20 @@ for (const width of [1450, 390]) {
     await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
     await page.locator('.idp-profile-goals-page [data-idp-action="goal"]').first().click();
     const goalForm = page.locator("[data-idp-save-goal]");
+    await expect(goalForm.locator('[name="focusId"]')).toHaveValue("main-focus");
     await goalForm.locator('[name="focusId"]').selectOption("secondary-focus");
     await goalForm.locator('[name="title"]').fill("Scan before three receptions");
     await goalForm.locator('button[type="submit"]').click();
     await expect(page.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
     expect(goals[0].focusId).toBe("secondary-focus");
+
+    await page.getByRole("button", { name: "Create leadership goal", exact: true }).click();
+    await expect(goalForm.locator('[name="focusId"]')).toHaveValue("");
+    await expect(goalForm.locator('[name="focusId"] option[value="main-focus"]')).toHaveCount(1);
+    await goalForm.locator('[name="title"]').fill("Call the trigger for the press");
+    await goalForm.locator('button[type="submit"]').click();
+    await expect(page.locator(".idp-goal-card.is-leadership")).toContainText("Call the trigger for the press");
+    expect(goals[1]).toMatchObject({ focusId: "", goalRole: "leadership", category: "Leadership" });
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
     await page.locator("[data-idp-board-new]").click();

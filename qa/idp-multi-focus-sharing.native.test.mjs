@@ -20,7 +20,7 @@ const migrations = [
 ];
 
 const focus = { main: id(710), supporting: id(711), personal: id(712), archived: id(713) };
-const goal = { linked: id(720), private: id(721), foreign: id(722), main: id(723) };
+const goal = { linked: id(720), private: id(721), foreign: id(722), main: id(723), leadership: id(724) };
 const service = { role: "service_role", jwt: {} };
 const playerRead = (user = 4) => `select public.read_courage_player_profile_modules('${id(user)}', '2026-11-30')`;
 function staffSharing(operation, kind, sourceId, { actor = 1, revision = 0, version = 1 } = {}) {
@@ -76,7 +76,8 @@ test("player sharing keeps each active IDP focus and its linked records independ
       ('${goal.linked}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Leadership', 'Shared supporting goal', 'Observations', 'leadership'),
       ('${goal.private}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.supporting}', 'Technical', 'Private goal', 'Observations', 'supporting'),
       ('${goal.main}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', '${focus.main}', 'Tactical', 'Shared main goal', 'Observations', 'supporting'),
-      ('${goal.foreign}', 'foreign-club', 'foreign-team', '${id(701)}', 'player-one', null, 'Technical', 'Foreign goal', 'Observations', 'supporting');
+      ('${goal.foreign}', 'foreign-club', 'foreign-team', '${id(701)}', 'player-one', null, 'Technical', 'Foreign goal', 'Observations', 'supporting'),
+      ('${goal.leadership}', 'club-ncc', 'team-ncc-first', '${id(700)}', 'player-one', null, 'Leadership', 'Call the trigger for the press', 'Leadership moments', 'leadership');
   `);
 
   for (const role of ["anon", "authenticated"]) {
@@ -89,6 +90,15 @@ test("player sharing keeps each active IDP focus and its linked records independ
   assert.deepEqual(await write(staffSharing("publish", "focus", focus.archived)), { state: "not-found" });
   assert.deepEqual(await write(staffSharing("publish", "goal", goal.foreign)), { state: "not-found" });
   assert.deepEqual(await write(staffSharing("publish", "goal", goal.linked)), { state: "focus-not-shared" });
+
+  assert.deepEqual((await readSharing()).goals, []);
+  const leadership = await write(staffSharing("publish", "goal", goal.leadership));
+  assert.equal(leadership.state, "ready");
+  const leadershipSharing = await readSharing();
+  assert.deepEqual(leadershipSharing.focuses, []);
+  assert.deepEqual(leadershipSharing.goals.map((item) => [item.id, item.focusId, item.isLeadership]), [
+    [goal.leadership, null, true],
+  ]);
 
   for (const sourceId of [focus.supporting, focus.main, focus.personal]) {
     const published = await write(staffSharing("publish", "focus", sourceId));
@@ -111,7 +121,7 @@ test("player sharing keeps each active IDP focus and its linked records independ
   assert.equal(all.focus.id, focus.main);
   assert.equal(all.useLegacyFocus, false);
   assert.deepEqual(all.goals.map((item) => [item.id, item.focusId, item.isLeadership]).sort(), [
-    [goal.linked, focus.supporting, true], [goal.main, focus.main, false],
+    [goal.linked, focus.supporting, true], [goal.main, focus.main, false], [goal.leadership, null, true],
   ]);
   const otherPlayer = await readSharing(5);
   assert.deepEqual(otherPlayer.focuses, []);
@@ -124,5 +134,5 @@ test("player sharing keeps each active IDP focus and its linked records independ
   const remaining = await readSharing();
   assert.deepEqual(remaining.focuses.map((item) => item.id), [focus.main, focus.personal]);
   assert.equal(remaining.focus.id, focus.main);
-  assert.deepEqual(remaining.goals.map((item) => item.id), [goal.main]);
+  assert.deepEqual(remaining.goals.map((item) => item.id).sort(), [goal.main, goal.leadership]);
 });

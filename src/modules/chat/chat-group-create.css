@@ -45,6 +45,25 @@
   font-weight: 450 !important;
 }
 
+.dashboard-chat-group-search-field {
+  position: relative;
+  display: block;
+}
+
+.dashboard-chat-group-search-field > .dashboard-chat-search-icon {
+  position: absolute;
+  inset-inline-start: .58rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--desktop-chat-muted, #53636b);
+  pointer-events: none;
+}
+
+.dashboard-chat-widget.is-open .is-group-creation .dashboard-chat-group-search-field > input[type="search"] {
+  width: 100%;
+  padding-inline-start: 2rem !important;
+}
+
 .dashboard-chat-widget.is-open .is-group-creation .dashboard-chat-group-create-status {
   margin: 0 !important;
   color: var(--desktop-chat-muted, #53636b) !important;

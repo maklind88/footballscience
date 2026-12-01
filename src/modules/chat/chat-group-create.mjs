@@ -5,7 +5,7 @@ export function normalizeDashboardChatGroupNameInput(value = "") {
   return String(value ?? "").trim().replace(/\s+/g, " ");
 }
 
-export function renderDashboardChatGroupCreateForm({ users, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar }) {
+export function renderDashboardChatGroupCreateForm({ users, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar, searchIconMarkup }) {
   if (!users.length) return '<p class="dashboard-chat-group-create-empty">No teammates to add.</p>';
 
   const people = users.map((user) => ({ user, name: formatUserName(user) }))
@@ -21,7 +21,10 @@ export function renderDashboardChatGroupCreateForm({ users, groupNameMinLength, 
         </label>
         <label class="dashboard-chat-group-search">
           <span>Add people</span>
-          <input type="search" placeholder="Search teammates" autocomplete="off" data-dashboard-chat-group-user-filter>
+          <span class="dashboard-chat-group-search-field">
+            ${searchIconMarkup}
+            <input type="search" placeholder="Search" autocomplete="off" data-dashboard-chat-group-user-filter>
+          </span>
         </label>
         <div class="dashboard-chat-group-create-status" data-dashboard-chat-group-filter-status role="status">0 selected</div>
         <div class="dashboard-chat-group-selected-people" data-dashboard-chat-group-selected-list role="group" aria-label="Selected people" hidden></div>

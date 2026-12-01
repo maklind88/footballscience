@@ -1452,7 +1452,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               </header>
               ${normalizedChatCreatorMode === "dm"
                 ? renderDashboardChatDirectCreate({ users: directCreateUsers, escapeHtml, formatUserName, renderPresenceAvatar, findExistingThread: (user) => getDirectThreadForUser(user, threads, currentUser) })
-                : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar })}
+                : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar, searchIconMarkup: chatSearchIconMarkup })}
             </section>
           </div>
         `

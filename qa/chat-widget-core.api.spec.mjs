@@ -1666,7 +1666,7 @@ test("group creator overlay exposes a labelled dialog contract", () => {
   expect(result.html).toContain('id="dashboardChatGroupCreateTitle">New group</strong>');
   expect(result.html).toContain('minlength="2" maxlength="80"');
   expect(result.html).toContain("data-dashboard-chat-group-name-input");
-  expect(result.html).toContain('placeholder="Search teammates"');
+  expect(result.html).toMatch(/class="dashboard-chat-group-search-field"[^>]*>\s*<svg class="dashboard-chat-search-icon"[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>\s*<input type="search" placeholder="Search"/);
   expect(result.html).toContain("data-dashboard-chat-group-user-filter");
   expect(result.html).toContain('data-dashboard-chat-group-filter-status role="status">0 selected');
   expect(result.html).toContain("data-dashboard-chat-group-selected-list");

@@ -2273,6 +2273,12 @@ test("Chat group creator creates a focused group from New message", async ({ pag
   await expect(overlay).toBeVisible();
   const groupName = overlay.getByRole("textbox", { name: "Group name" });
   const search = overlay.getByRole("searchbox", { name: "Add people" });
+  const searchIcon = overlay.locator(".dashboard-chat-group-search-field .dashboard-chat-search-icon");
+  await expect(search).toHaveAttribute("placeholder", "Search");
+  await expect(searchIcon).toBeVisible();
+  const searchIconRight = await searchIcon.evaluate((icon) => icon.getBoundingClientRect().right);
+  const searchTextLeft = await search.evaluate((input) => input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft));
+  expect(searchIconRight).toBeLessThan(searchTextLeft);
   const rows = overlay.locator("[data-dashboard-chat-group-user-search]");
   const ceri = rows.filter({ hasText: "Ceri Bowley" });
   const zoe = rows.filter({ hasText: "Zoe Zimmer" });

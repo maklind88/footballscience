@@ -8,6 +8,7 @@ const {
 const { notifyChatMessageCreated } = require("./chat-push-notifications.js");
 const { validateChatGroupAvatarImage } = require("./chat-group-avatar.js");
 const { broadcastChatTyping } = require("./chat-typing.js");
+const { parseChatNotificationQuery } = require("./chat-notification-link.js");
 
 const CHAT_DATABASE_MODE_VALUES = new Set(["database", "db", "postgres", "supabase"]);
 const CHAT_LEGACY_MODE_VALUES = new Set(["legacy", "storage", "app-state", "appstate", "local", "off", "false", "0"]);
@@ -1100,7 +1101,7 @@ async function readThreadByLegacyKey(scope, legacyKey, type = "team") {
   return threads[0] || null;
 }
 
-async function readThreadsByLegacyKey(scope, legacyKey, type = "team") {
+async function readThreadsByLegacyKey(scope, legacyKey, type = "team", { exact = false } = {}) {
   if (!scope?.organizationId || !legacyKey) {
     return [];
   }
@@ -1118,8 +1119,12 @@ async function readThreadsByLegacyKey(scope, legacyKey, type = "team") {
     filters.push(`team_id=eq.${filterValue(scope.teamId)}`);
   }
 
+  if (exact && type !== "team") {
+    filters.push(`metadata->>legacyThreadId=eq.${filterValue(legacyKey)}`);
+  }
+
   const threads = await selectMany("chat_threads", filters.join("&"));
-  return threads.filter((thread) => thread?.metadata?.legacyThreadId === legacyKey);
+  return threads.filter((thread) => (exact ? toLegacyThreadId(thread) : thread?.metadata?.legacyThreadId) === legacyKey);
 }
 
 function logicalThreadSummaryKey(thread = {}) {
@@ -1802,15 +1807,16 @@ async function readThreadParticipantRows(threadIds = []) {
   ).catch(() => []);
 }
 
-async function readActorThreadParticipantRows(actor, threadIds = []) {
+async function readActorThreadParticipantRows(actor, threadIds = [], { strict = false } = {}) {
   const ids = Array.from(new Set(threadIds.filter(Boolean)));
   if (!actor?.id || !ids.length) {
     return [];
   }
-  return selectMany(
+  const lookup = selectMany(
     "chat_thread_participants",
     `select=thread_id,user_id,participant_role,notification_level,joined_at,left_at,metadata&thread_id=${inFilter(ids)}&user_id=eq.${filterValue(actor.id)}`
-  ).catch(() => []);
+  );
+  return strict ? lookup : lookup.catch(() => []);
 }
 
 function isAfterIso(value = "", threshold = "") {
@@ -1844,25 +1850,26 @@ async function filterThreadsForActorAccess(actor, threads = []) {
   return accessResults.filter(Boolean);
 }
 
-async function readHiddenMessageStateRows(actor, messageIds = []) {
+async function readHiddenMessageStateRows(actor, messageIds = [], { strict = false } = {}) {
   const ids = Array.from(new Set(messageIds.filter(Boolean)));
   if (!actor?.id || !ids.length) {
     return [];
   }
-  return selectMany(
+  const lookup = selectMany(
     "chat_message_user_states",
     `select=message_id,hidden_at,thread_id,user_id&message_id=${inFilter(ids)}&user_id=eq.${filterValue(actor.id)}&hidden_at=not.is.null`
-  ).catch(() => []);
+  );
+  return strict ? lookup : lookup.catch(() => []);
 }
 
-async function filterMessagesForActor(actor, messages = [], thread = null) {
+async function filterMessagesForActor(actor, messages = [], thread = null, options = {}) {
   const sourceMessages = Array.isArray(messages) ? messages : [];
   if (!sourceMessages.length) {
     return [];
   }
-  const actorParticipant = thread?.id ? await readActorThreadParticipant(actor, thread.id) : null;
+  const actorParticipant = thread?.id ? await readActorThreadParticipant(actor, thread.id, options) : null;
   const userState = participantUserStateFromMetadata(actorParticipant?.metadata);
-  const hiddenRows = await readHiddenMessageStateRows(actor, sourceMessages.map((message) => message.id));
+  const hiddenRows = await readHiddenMessageStateRows(actor, sourceMessages.map((message) => message.id), options);
   const hiddenIds = new Set(hiddenRows.map((row) => row.message_id).filter(Boolean));
   return sourceMessages.filter((message) => {
     if (hiddenIds.has(message.id)) {
@@ -1875,7 +1882,7 @@ async function filterMessagesForActor(actor, messages = [], thread = null) {
   });
 }
 
-async function filterMessagesForActorByThread(actor, messages = [], threadsById = new Map()) {
+async function filterMessagesForActorByThread(actor, messages = [], threadsById = new Map(), options = {}) {
   const sourceMessages = Array.isArray(messages) ? messages : [];
   if (!sourceMessages.length) {
     return [];
@@ -1887,7 +1894,7 @@ async function filterMessagesForActorByThread(actor, messages = [], threadsById 
   }, new Map());
   const filteredGroups = await Promise.all(
     Array.from(grouped.entries()).map(async ([threadId, groupedMessages]) =>
-      filterMessagesForActor(actor, groupedMessages, threadsById.get(threadId) || { id: threadId })
+      filterMessagesForActor(actor, groupedMessages, threadsById.get(threadId) || { id: threadId }, options)
     )
   );
   const visibleIds = new Set(filteredGroups.flat().map((message) => message.id).filter(Boolean));
@@ -2132,7 +2139,7 @@ async function enrichMessages(messages = [], thread = null, options = {}) {
   return sourceMessages.map((message) => mapEnrichedMessage(message, threadsById?.get(message.thread_id) || thread, enrichment));
 }
 
-async function enrichThreadSummaries(actor, threads = []) {
+async function enrichThreadSummaries(actor, threads = [], options = {}) {
   if (!Array.isArray(threads) || !threads.length) {
     return [];
   }
@@ -2159,8 +2166,8 @@ async function enrichThreadSummaries(actor, threads = []) {
       : Promise.resolve([]),
   ]);
   const [actorParticipantRows, hiddenLastMessageRows] = await Promise.all([
-    readActorThreadParticipantRows(actor, threadIds),
-    readHiddenMessageStateRows(actor, lastMessageIds),
+    readActorThreadParticipantRows(actor, threadIds, options),
+    readHiddenMessageStateRows(actor, lastMessageIds, options),
   ]);
   const hiddenLastMessageIds = new Set(hiddenLastMessageRows.map((row) => row.message_id).filter(Boolean));
   const readModelReactionRows = threadReadModelRows.flatMap((row) => readModelJsonRows(row, "last_message_reactions"));
@@ -2346,6 +2353,158 @@ async function readActionItemsForThreads(threadIds = [], options = {}) {
   }
 }
 
+async function readVisibleNotificationMessage(actor, requestedMessageId, threadFilter, threadsById, recentMessages) {
+  if (isUuid(requestedMessageId)) {
+    const recent = recentMessages.find((message) => message.id === requestedMessageId);
+    if (recent) return recent;
+  }
+
+  const idColumn = isUuid(requestedMessageId) ? "id" : "client_message_id";
+  const candidates = await selectMany("chat_messages", [
+    `select=${MESSAGE_SELECT}`,
+    threadFilter,
+    `${idColumn}=eq.${filterValue(requestedMessageId)}`,
+    "deleted_at=is.null",
+    "limit=2",
+  ].join("&"));
+  if (candidates.length !== 1) return null;
+  const [visible] = await filterMessagesForActorByThread(actor, candidates, threadsById, { strict: true });
+  return visible || null;
+}
+
+async function sendDatabaseThreadDetail(res, actor, scope, thread, activeThreads, {
+  limit,
+  cursor = "",
+  notification = false,
+  requestedMessageId = "",
+}) {
+  const logicalThreadIds = Array.from(new Set(activeThreads.map((candidateThread) => candidateThread.id).filter(Boolean)));
+  const threadFilter = logicalThreadIds.length === 1
+    ? `thread_id=eq.${filterValue(logicalThreadIds[0])}`
+    : `thread_id=${inFilter(logicalThreadIds)}`;
+
+  const filters = [
+    `select=${MESSAGE_SELECT}`,
+    threadFilter,
+    "deleted_at=is.null",
+    "order=created_at.desc",
+    `limit=${limit}`,
+  ];
+
+  if (cursor) {
+    filters.push(`created_at=lt.${filterValue(cursor)}`);
+  }
+
+  const messages = await selectMany("chat_messages", filters.join("&"));
+  const threadsById = new Map(activeThreads.map((candidateThread) => [candidateThread.id, candidateThread]));
+  const filteredMessages = await filterMessagesForActorByThread(actor, messages, threadsById, { strict: notification });
+  const target = requestedMessageId
+    ? await readVisibleNotificationMessage(actor, requestedMessageId, threadFilter, threadsById, filteredMessages)
+    : null;
+  const nextCursor = messages.length === limit ? messages[messages.length - 1]?.created_at || "" : "";
+  const selectedMessages = [...filteredMessages].reverse();
+  if (target && !selectedMessages.some((message) => message.id === target.id)) {
+    selectedMessages.unshift(target);
+  }
+  const enrichedMessages = await enrichMessages(selectedMessages, null, {
+    threadIds: logicalThreadIds,
+    threadsById,
+  });
+  const threadSummaries = combineLogicalThreadSummaries(
+    (await enrichThreadSummaries(actor, activeThreads, { strict: notification })).filter(shouldShowThreadForActor)
+  );
+  if (notification && !threadSummaries.length) {
+    return sendJson(res, 404, { ok: false, reason: "This chat is unavailable." });
+  }
+  const responseThread = withDetailResponseMessageCount(
+    threadSummaries[0] || (await enrichThreadSummaries(actor, [thread]))[0] || thread,
+    {
+      requestedLimit: limit,
+      rawMessageCount: messages.length,
+      visibleMessageCount: filteredMessages.length,
+      nextCursor,
+    }
+  );
+  const actionItems = await readActionItemsForThreads(logicalThreadIds);
+  responseThread.actionItems = actionItems;
+  responseThread.action_items = actionItems;
+  const responseThreads = threadSummaries.length
+    ? [responseThread, ...threadSummaries.slice(1)]
+    : [responseThread];
+  return sendJson(res, 200, {
+    ok: true,
+    schema: "footballscience-chat-database-v1",
+    mode: "database",
+    scope,
+    thread: responseThread,
+    threads: responseThreads,
+    messages: enrichedMessages,
+    ...(notification && { targetMessageId: target?.id || "" }),
+    actionItems,
+    nextCursor,
+  });
+}
+
+async function readNotificationAliasThread(intent) {
+  if (!intent.type || !isUuid(intent.messageId)) return null;
+  const message = await selectOne("chat_messages", `select=thread_id&id=eq.${filterValue(intent.messageId)}`);
+  if (!isUuid(message?.thread_id)) return null;
+  const thread = await readThread(message.thread_id);
+  return thread?.type === intent.type && toLegacyThreadId(thread) === intent.id ? thread : null;
+}
+
+async function handleDatabaseNotificationGet(res, actor, query, limit) {
+  res.setHeader("Cache-Control", "no-store");
+  const intent = parseChatNotificationQuery(query);
+  if (!intent) {
+    return sendJson(res, 400, { ok: false, reason: "The chat link is invalid." });
+  }
+  if (actor.playerOnly || (actor.status && actor.status !== "active")) {
+    return sendJson(res, 403, { ok: false, reason: "Chat access requires an active staff account." });
+  }
+
+  const [pinnedThread, membership] = await Promise.all([
+    readNotificationAliasThread(intent),
+    readFirstMembership(actor),
+  ]);
+  const aliasScope = membership ? { organizationId: membership.organization_id, teamId: membership.team_id } : null;
+  const candidates = pinnedThread || !intent.type
+    ? [pinnedThread || await readThread(intent.id)]
+    : await readThreadsByLegacyKey(aliasScope, intent.id, intent.type, { exact: true });
+  const visibleThreads = [];
+  let scopeMembership = membership;
+  for (const thread of candidates) {
+    if (!thread?.id || thread.archived_at) continue;
+    // The widget sends and caches logical aliases within its active scope.
+    if (aliasScope && (thread.organization_id !== aliasScope.organizationId
+      || (thread.team_id && thread.team_id !== aliasScope.teamId))) continue;
+    const access = await ensureThreadAccess(actor, thread, { strict: true });
+    if (!access.ok || (thread.visibility === "private" && !access.participant)
+      || (thread.visibility === "medical" && !MEDICAL_THREAD_ROLES.has(actorRole(access.membership || {})))) continue;
+    const userState = participantUserStateFromMetadata(access.participant?.metadata);
+    if (shouldShowThreadForActor({ ...thread, userState })) {
+      visibleThreads.push(thread);
+      scopeMembership ||= access.membership;
+    }
+  }
+  const [thread] = visibleThreads;
+  if (!thread) {
+    return sendJson(res, 404, { ok: false, reason: "This chat is unavailable." });
+  }
+
+  const scope = await hydrateScopeLabels(actor, {
+    organizationId: thread.organization_id,
+    teamId: thread.team_id || scopeMembership?.team_id || "",
+    membership: scopeMembership,
+    bootstrapped: false,
+  });
+  return sendDatabaseThreadDetail(res, actor, scope, thread, visibleThreads, {
+    limit: Math.floor(limit),
+    notification: true,
+    requestedMessageId: intent.messageId,
+  });
+}
+
 async function handleDatabaseGet(req, res, actor) {
   const query = new URL(req.url, "http://localhost").searchParams;
   const view = normalizeString(query.get("view"), 40).toLowerCase();
@@ -2355,6 +2514,9 @@ async function handleDatabaseGet(req, res, actor) {
   const threadId = normalizeId(query.get("threadId"));
   const cursor = normalizeString(query.get("cursor"), 80);
   const limit = Math.max(1, Math.min(PAGE_SIZE_MAX, Number(query.get("limit")) || PAGE_SIZE_DEFAULT));
+  if (view === "notification") {
+    return handleDatabaseNotificationGet(res, actor, query, limit);
+  }
   const auditAction = normalizeString(query.get("action"), 80).toLowerCase();
   const auditUserId = normalizeId(query.get("userId") || query.get("user"));
   const auditThreadId = normalizeId(query.get("auditThreadId") || query.get("thread"));
@@ -2570,60 +2732,7 @@ async function handleDatabaseGet(req, res, actor) {
     }
 
     const activeThreads = await readAccessibleLogicalThreads(actor, scope, thread, requestedThreadId);
-    const logicalThreadIds = Array.from(new Set(activeThreads.map((candidateThread) => candidateThread.id).filter(Boolean)));
-    const threadFilter = logicalThreadIds.length === 1
-      ? `thread_id=eq.${filterValue(logicalThreadIds[0])}`
-      : `thread_id=${inFilter(logicalThreadIds)}`;
-
-    const filters = [
-      `select=${MESSAGE_SELECT}`,
-      threadFilter,
-      "deleted_at=is.null",
-      "order=created_at.desc",
-      `limit=${limit}`,
-    ];
-
-    if (cursor) {
-      filters.push(`created_at=lt.${filterValue(cursor)}`);
-    }
-
-    const messages = await selectMany("chat_messages", filters.join("&"));
-    const threadsById = new Map(activeThreads.map((candidateThread) => [candidateThread.id, candidateThread]));
-    const filteredMessages = await filterMessagesForActorByThread(actor, messages, threadsById);
-    const nextCursor = messages.length === limit ? messages[messages.length - 1]?.created_at || "" : "";
-    const enrichedMessages = await enrichMessages([...filteredMessages].reverse(), null, {
-      threadIds: logicalThreadIds,
-      threadsById,
-    });
-    const threadSummaries = combineLogicalThreadSummaries(
-      (await enrichThreadSummaries(actor, activeThreads)).filter(shouldShowThreadForActor)
-    );
-    const responseThread = withDetailResponseMessageCount(
-      threadSummaries[0] || (await enrichThreadSummaries(actor, [thread]))[0] || thread,
-      {
-        requestedLimit: limit,
-        rawMessageCount: messages.length,
-        visibleMessageCount: enrichedMessages.length,
-        nextCursor,
-      }
-    );
-    const actionItems = await readActionItemsForThreads(logicalThreadIds);
-    responseThread.actionItems = actionItems;
-    responseThread.action_items = actionItems;
-    const responseThreads = threadSummaries.length
-      ? [responseThread, ...threadSummaries.slice(1)]
-      : [responseThread];
-    return sendJson(res, 200, {
-      ok: true,
-      schema: "footballscience-chat-database-v1",
-      mode: "database",
-      scope,
-      thread: responseThread,
-      threads: responseThreads,
-      messages: enrichedMessages,
-      actionItems,
-      nextCursor,
-    });
+    return sendDatabaseThreadDetail(res, actor, scope, thread, activeThreads, { limit, cursor });
   }
 
   const threadFilters = [

@@ -474,6 +474,7 @@ module.exports = {
     mentionsRecipient,
     messageMentionedUserIds,
     normalizePushSubscription,
+    pushPayload,
     shouldSkipRecipient,
   },
 };

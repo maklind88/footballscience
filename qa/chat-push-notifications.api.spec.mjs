@@ -69,7 +69,9 @@ test("chat push deep links open the exact message in the app", () => {
 
   expect(pushService).toContain("chatThread=");
   expect(pushService).toContain("&message=");
-  expect(appRuntime).toContain('params.get("message")');
+  const notificationLink = readSource("src/modules/chat/chat-notification-link.mjs");
+  expect(notificationLink).toContain('params.get("message")');
+  expect(appRuntime).toContain("dashboardChatNotificationLinkRuntime.openFromUrl()");
   expect(appRuntime).toContain("scrollDashboardChatDeepLinkMessage");
   expect(appRuntime).toContain("is-deep-link-target");
   expect(appRuntime).toContain("is-active-search-match");

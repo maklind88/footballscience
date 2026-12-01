@@ -358,6 +358,7 @@ test("chat unread badges keep API unread when local history cache is stale", () 
 
 test("chat history pagination keeps older loaded API pages in the runtime cache", () => {
   let runtimeMessages = [];
+  let notificationTargetId = "";
   const persistedWrites = [];
   const normalizeThreadId = (threadId, fallback = "team") => String(threadId || fallback || "team").trim();
   const normalizeMessage = (message = {}) => ({
@@ -384,6 +385,7 @@ test("chat history pagination keeps older loaded API pages in the runtime cache"
   });
   const runtime = createDashboardChatMessageRuntime({
     getDashboardChatRuntimeMessages: () => runtimeMessages,
+    getDashboardChatNotificationTargetId: (threadId) => threadId === "team" ? notificationTargetId : "",
     setDashboardChatRuntimeMessages: (nextMessages) => {
       runtimeMessages = nextMessages;
     },
@@ -414,6 +416,17 @@ test("chat history pagination keeps older loaded API pages in the runtime cache"
   expect(runtimeMessages.map((message) => message.id)).toContain("history-000");
   expect(runtimeMessages.map((message) => message.id)).toContain("history-119");
   expect(persistedWrites.at(-1).value.map((message) => message.id)).toContain("history-000");
+
+  const newestPage = Array.from({ length: 40 }, (_, index) => makeMessage(index + 80));
+  const refresh = () => runtime.mergeDashboardChatApiMessages(newestPage, {
+    thread: { threadId: "team" }, replaceThreadId: "team", render: false,
+  }).map((message) => message.id);
+  notificationTargetId = "history-000";
+  const refreshedIds = refresh();
+  expect(refreshedIds).toContain(notificationTargetId);
+  expect(refreshedIds).not.toContain("history-001");
+  notificationTargetId = "";
+  expect(refresh()).not.toContain("history-000");
 });
 
 test("server-first chat runtime ignores legacy local history and does not persist API history", () => {

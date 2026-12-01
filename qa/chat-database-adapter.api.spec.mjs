@@ -5,6 +5,164 @@ import { Readable } from "node:stream";
 const require = createRequire(import.meta.url);
 const chatDatabase = require("../api/_lib/chat-database.js");
 
+test("notification detail resolves only visible existing threads and includes an exact older message", async () => {
+  const databaseUrl = "https://chat-notification-fixture.invalid";
+  const uuid = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [actorId, organizationId, teamId, threadId, otherThreadId, oldId, latestId, foreignId, deletedId] = Array.from({ length: 9 }, (_, i) => uuid(i + 1));
+  const [defaultTeamThreadId, originatingTeamId, originatingThreadId, defaultTeamMessageId, originatingMessageId] = Array.from({ length: 5 }, (_, i) => uuid(i + 10));
+  const legacyThreadId = "group-1750144471234-abcdef";
+  const newestAt = "2026-12-01T16:09:00Z";
+  const oldAt = "2026-12-01T08:00:00Z";
+  const thread = { id: threadId, organization_id: organizationId, team_id: teamId, type: "group", title: "Saved group", visibility: "members", last_message_id: latestId, last_message_at: newestAt, message_count: 2, metadata: { legacyThreadId } };
+  const defaultTeamThread = { ...thread, id: defaultTeamThreadId, type: "team", last_message_id: defaultTeamMessageId, metadata: { legacyThreadId: "team" } };
+  const originatingThread = { ...defaultTeamThread, id: originatingThreadId, team_id: originatingTeamId, last_message_id: originatingMessageId };
+  const originatingMessage = { id: originatingMessageId, thread_id: originatingThreadId, organization_id: organizationId, created_at: newestAt, body: "Team that sent the notification", deleted_at: null };
+  const rows = [
+    { id: oldId, thread_id: threadId, organization_id: organizationId, client_message_id: "message-old-fixture", created_at: oldAt, body: "Exact older message", deleted_at: null },
+    { id: latestId, thread_id: threadId, organization_id: organizationId, created_at: newestAt, body: "Latest message", deleted_at: null },
+    { id: foreignId, thread_id: otherThreadId, organization_id: organizationId, created_at: oldAt, body: "Other chat", deleted_at: null },
+    { id: deletedId, thread_id: threadId, organization_id: organizationId, created_at: oldAt, body: "Deleted message", deleted_at: newestAt },
+    { id: defaultTeamMessageId, thread_id: defaultTeamThreadId, organization_id: organizationId, created_at: newestAt, body: "Default team message", deleted_at: null },
+    originatingMessage,
+  ];
+  const membership = { user_id: actorId, team_id: teamId, organization_id: organizationId, role: "coach", status: "active" };
+  const oldUrl = process.env.SUPABASE_URL;
+  const oldKey = process.env.SUPABASE_SECRET_KEY;
+  const oldFetch = globalThis.fetch;
+  process.env.SUPABASE_URL = databaseUrl;
+  process.env.SUPABASE_SECRET_KEY = "qa-fixture-key";
+  const requests = [];
+  let participant = { thread_id: threadId, user_id: actorId, left_at: null, metadata: {} };
+  let hideOld = false;
+  let failHiddenReads = false;
+  let allowOriginatingTeam = true;
+  let activeTeamId = teamId;
+
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    const table = url.pathname.split("/").at(-1);
+    const params = url.searchParams;
+    requests.push({ table, method: options.method || "GET", select: params.get("select"), id: params.get("id"), limit: params.get("limit") });
+    expect(url.origin).toBe(databaseUrl);
+    if (table === "chat_team_memberships") {
+      if (params.get("limit") === "1") return Response.json([{ ...membership, team_id: activeTeamId }]);
+      return Response.json(params.get("team_id") === `eq.${originatingTeamId}`
+        ? allowOriginatingTeam ? [{ ...membership, team_id: originatingTeamId }] : []
+        : [membership]);
+    }
+    if (table === "chat_threads") {
+      return Response.json([thread, defaultTeamThread, originatingThread].filter((row) =>
+        matchesClearThreadFixtureFilter(params.get("id"), row.id)
+        && matchesClearThreadFixtureFilter(params.get("type"), row.type)
+        && matchesClearThreadFixtureFilter(params.get("team_id"), row.team_id)
+        && matchesClearThreadFixtureFilter(params.get("metadata->>legacyThreadId"), row.metadata.legacyThreadId)
+        && (params.get("archived_at") !== "is.null" || !row.archived_at)
+      ));
+    }
+    if (table === "chat_thread_participants") {
+      return Response.json([participant].filter((row) =>
+        matchesClearThreadFixtureFilter(params.get("thread_id"), row.thread_id)
+        && (params.get("left_at") !== "is.null" || !row.left_at)
+      ));
+    }
+    if (table === "chat_message_user_states") {
+      if (failHiddenReads) return Response.json({ message: "Visibility query failed" }, { status: 503 });
+      return Response.json(hideOld ? [{ message_id: oldId, hidden_at: newestAt }] : []);
+    }
+    if (table === "chat_messages") {
+      const result = rows.filter((row) =>
+        matchesClearThreadFixtureFilter(params.get("id"), row.id)
+        && matchesClearThreadFixtureFilter(params.get("thread_id"), row.thread_id)
+        && matchesClearThreadFixtureFilter(params.get("client_message_id"), row.client_message_id)
+        && (params.get("deleted_at") !== "is.null" || !row.deleted_at)
+      );
+      result.sort((first, second) => Date.parse(second.created_at) - Date.parse(first.created_at));
+      const page = params.has("limit") ? result.slice(0, Number(params.get("limit"))) : result;
+      return Response.json(params.get("select") === "thread_id" ? page.map(({ thread_id }) => ({ thread_id })) : page);
+    }
+    return Response.json([]);
+  };
+
+  async function read(parameters, { activeRead = true, role = "coach" } = {}) {
+    const query = new URLSearchParams({ view: "notification", limit: "1", ...parameters });
+    const req = { method: "GET", url: `/api/chat?${query}`, headers: activeRead ? { "x-footballscience-chat-active": "1" } : {} };
+    let payload;
+    const res = { setHeader() {}, end: (body) => { payload = JSON.parse(body); } };
+    await chatDatabase.handleDatabaseChatRequest(req, res, { id: actorId, role, status: "active" });
+    return { status: res.statusCode, payload };
+  }
+
+  try {
+    expect((await read({ threadId }, { activeRead: false })).status).toBe(429);
+    expect((await read({ threadId: "broken:group" })).status).toBe(400);
+    expect((await read({ messageId: oldId })).status).toBe(400);
+    expect((await read({ threadId }, { role: "guest" })).status).toBe(403);
+    expect(requests).toEqual([]);
+
+    const direct = await read({ threadId, messageId: oldId });
+    expect(direct.status).toBe(200);
+    expect(direct.payload).toMatchObject({ targetMessageId: oldId, thread: { id: threadId }, scope: { organizationId, teamId, bootstrapped: false }, nextCursor: newestAt });
+    expect(direct.payload.messages.map((message) => message.id)).toEqual([oldId, latestId]);
+    const alias = await read({ threadId: legacyThreadId, messageId: "message-old-fixture" });
+    expect(alias.payload.targetMessageId).toBe(oldId);
+
+    const beforeTeamRequest = requests.length;
+    expect((await read({ threadId: "team", messageId: originatingMessageId })).status).toBe(404);
+    expect(requests.slice(beforeTeamRequest)).toContainEqual(expect.objectContaining({
+      table: "chat_messages", method: "GET", select: "thread_id", id: `eq.${originatingMessageId}`,
+    }));
+    expect((await read({ threadId: "team" })).payload.thread.id).toBe(defaultTeamThreadId);
+    activeTeamId = originatingTeamId;
+    const oldMultiTeamLink = await read({ threadId: "team", messageId: originatingMessageId });
+    expect(oldMultiTeamLink.payload).toMatchObject({ targetMessageId: originatingMessageId, thread: { id: originatingThreadId }, scope: { teamId: originatingTeamId } });
+    activeTeamId = teamId;
+    const wrongAlias = await read({ threadId: legacyThreadId, messageId: originatingMessageId });
+    expect(wrongAlias.payload).toMatchObject({ targetMessageId: "", thread: { id: threadId } });
+
+    activeTeamId = originatingTeamId;
+    allowOriginatingTeam = false;
+    expect((await read({ threadId: "team", messageId: originatingMessageId })).status).toBe(404);
+    allowOriginatingTeam = true;
+    originatingThread.archived_at = newestAt;
+    expect((await read({ threadId: "team", messageId: originatingMessageId })).status).toBe(404);
+    originatingThread.archived_at = null;
+    originatingMessage.deleted_at = newestAt;
+    expect((await read({ threadId: "team", messageId: originatingMessageId })).payload).toMatchObject({ targetMessageId: "", thread: { id: originatingThreadId }, messages: [] });
+    originatingMessage.deleted_at = null;
+    activeTeamId = teamId;
+
+    for (const messageId of [foreignId, deletedId, uuid(50)]) {
+      const unavailable = await read({ threadId, messageId });
+      expect(unavailable.payload.targetMessageId).toBe("");
+      expect(unavailable.payload.messages.map((message) => message.id)).toEqual([latestId]);
+    }
+    hideOld = true;
+    expect((await read({ threadId, messageId: oldId })).payload.targetMessageId).toBe("");
+    hideOld = false;
+    participant.metadata = { deletedForUserAt: "2026-12-01T09:00:00Z" };
+    expect((await read({ threadId, messageId: oldId })).payload.targetMessageId).toBe("");
+    participant.metadata = { blockedAt: newestAt };
+    expect((await read({ threadId, messageId: oldId })).status).toBe(404);
+    participant.metadata = {};
+    participant.left_at = newestAt;
+    expect((await read({ threadId }, { role: "admin" })).status).toBe(404);
+    participant.left_at = null;
+    thread.archived_at = newestAt;
+    expect((await read({ threadId })).status).toBe(404);
+    thread.archived_at = null;
+    expect((await read({ threadId: uuid(51) })).status).toBe(404);
+    failHiddenReads = true;
+    await expect(read({ threadId, messageId: oldId })).rejects.toMatchObject({ status: 503 });
+    expect(requests.every(({ method }) => method === "GET")).toBe(true);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = oldKey;
+  }
+});
+
 function clearThreadFixtureId(suffix) {
   return `00000000-0000-4000-8000-${String(suffix).padStart(12, "0")}`;
 }

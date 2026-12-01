@@ -23,6 +23,7 @@ import { createDashboardChatComposerRuntime } from "./src/modules/chat/dashboard
 import { createDashboardChatThreadRuntime } from "./src/modules/chat/dashboard-chat-thread-runtime.mjs";
 import { createDashboardChatPresenceRuntime } from "./src/modules/chat/dashboard-chat-presence-runtime.mjs";
 import { createDashboardChatTypingRuntime } from "./src/modules/chat/dashboard-chat-typing-runtime.mjs";
+import { createDashboardChatNotificationLinkRuntime } from "./src/modules/chat/chat-notification-link.mjs";
 import { createChatPushClient } from "./src/modules/chat/chat-push-client.mjs";
 import { uploadDashboardChatAttachmentFile as uploadDashboardChatAttachmentFileWithClient } from "./src/modules/chat/chat-attachment-storage.mjs";
 import {
@@ -1214,6 +1215,7 @@ const focusDashboardChatWidgetComposer = (...args) => dashboardChatWidgetRuntime
 const scrollDashboardChatFirstUnread = (...args) => dashboardChatWidgetRuntimeFunctions.scrollDashboardChatFirstUnread(...args);
 const requestDashboardChatScrollToLatest = (...args) => dashboardChatWidgetRuntimeFunctions.requestDashboardChatScrollToLatest(...args);
 const scrollDashboardChatActiveThreadToLatest = (...args) => dashboardChatWidgetRuntimeFunctions.scrollDashboardChatActiveThreadToLatest(...args);
+let dashboardChatNotificationTarget = null;
 let dashboardChatReplyDraft = null;
 let dashboardChatPriorityDraft = "normal";
 let dashboardChatConfirmAction = null;
@@ -2413,8 +2415,11 @@ const {
 } = dashboardChatDomainRuntime;
 const normalizeDashboardChatThreadId = runtimeNormalizeDashboardChatThreadId;
 const readDashboardChatWidgetState = (...args) => runtimeReadDashboardChatWidgetState(...args);
-const writeDashboardChatWidgetState = (...args) => {
-  const result = runtimeWriteDashboardChatWidgetState(...args);
+const writeDashboardChatWidgetState = (nextState) => {
+  const result = runtimeWriteDashboardChatWidgetState(nextState);
+  if (!nextState?.isOpen || nextState.selectedThreadId !== dashboardChatNotificationTarget?.threadId) {
+    dashboardChatNotificationTarget = null;
+  }
   if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
     resetDashboardChatMessageSearch();
   }
@@ -2672,6 +2677,10 @@ function setDashboardChatThreadSettingsWithApi(threadId = dashboardChatTeamThrea
   return dashboardChatApiUiActions.setThreadSettingsWithApi(threadId, patch);
 }
 const dashboardChatMessageRuntime = createDashboardChatMessageRuntime({
+  getDashboardChatNotificationTargetId: (threadId) => {
+    const target = dashboardChatNotificationTarget;
+    return target?.threadId === threadId && target.userId === getCurrentPlatformUser()?.id ? target.messageId : "";
+  },
   dashboardChatTeamThreadId,
   dashboardChatStorageKey,
   dashboardChatDeletedMessageIdsStorageKey,
@@ -3065,12 +3074,7 @@ renotify: false,
 });
 browserNotification.onclick = () => {
 win.focus?.();
-writeDashboardChatWidgetState({
-...readDashboardChatWidgetState(),
-isOpen: true,
-selectedThreadId: normalizeDashboardChatThreadId(notification.threadId, dashboardChatTeamThreadId),
-});
-renderDashboardChatWidget();
+void dashboardChatNotificationLinkRuntime.openFromNotification(notification).catch(() => {});
 };
 return true;
 } catch {
@@ -3078,31 +3082,31 @@ return false;
 }
 }
 
-function applyDashboardChatDeepLinkFromUrl() {
-try {
-const params = new URLSearchParams(win.location.search || "");
-const rawThreadId = params.get("chatThread") || params.get("threadId") || "";
-const threadId = normalizeDashboardChatThreadId(rawThreadId, "");
-if (!threadId) {
-return false;
-}
-const workspaceId = getSafeWorkspaceId(params.get("workspace") || "home");
-if (workspaceId) {
-setActiveWorkspace(workspaceId);
-}
-writeDashboardChatWidgetState({
-...readDashboardChatWidgetState(),
-isOpen: true,
-selectedThreadId: threadId,
+const dashboardChatNotificationLinkRuntime = createDashboardChatNotificationLinkRuntime({
+  namedThreads: new Set([dashboardChatTeamThreadId, ...dashboardChatAdvancedThreadTemplates.map(({ key }) => key)]),
+  readLocation: () => win.location,
+  waitForAuth: () => win.platformAuthReadyPromise,
+  getUser: getCurrentPlatformUser,
+  isStaff: isPlatformStaffUser,
+  readChatState: readDashboardChatWidgetState,
+  fetchChat: fetchDashboardChatApi,
+  applyThread: (payload) => {
+    const { threadId, archivedAt } = normalizeDashboardApiThread(payload.thread);
+    if (!threadId || archivedAt) return false;
+    applyDashboardChatApiPayload(payload, { keepThread: true });
+    dashboardChatHydratedThreadIds.add(threadId);
+    writeDashboardChatWidgetState({ isOpen: true, selectedThreadId: threadId });
+    dashboardChatNotificationTarget = {
+      threadId,
+      messageId: payload.targetMessageId,
+      userId: getCurrentPlatformUser()?.id,
+    };
+    dashboardChatMobileConversationOpen = true;
+    renderDashboardChatWidget();
+    scrollDashboardChatDeepLinkMessage(payload.targetMessageId);
+    return true;
+  },
 });
-dashboardChatMobileConversationOpen = true;
-renderDashboardChatWidget();
-scrollDashboardChatDeepLinkMessage(params.get("message"));
-return true;
-} catch {
-return false;
-}
-}
 
 function getDashboardChatSelectorValue(value = "") {
 const normalizedValue = String(value || "");
@@ -3581,7 +3585,7 @@ ui,
 win,
 writeWorkspaceHubState,
 });
-applyDashboardChatDeepLinkFromUrl();
+void dashboardChatNotificationLinkRuntime.openFromUrl().catch(() => {});
 ui.workspaceSearch?.addEventListener("input", () => {
 renderWorkspaceChrome();
 });

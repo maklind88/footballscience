@@ -11,6 +11,7 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
     getDashboardMessageCreatedAtMs = () => 0,
     compareDashboardChatMessages = () => 0,
     getDashboardChatRuntimeMessages = () => [],
+    getDashboardChatNotificationTargetId = () => "",
     setDashboardChatRuntimeMessages = () => {},
     dashboardChatRuntimeThreadMessageLimit = 500,
     dashboardChatRuntimeGlobalMessageLimit = 2000,
@@ -334,6 +335,7 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
       incomingMaxCreatedAtMs = Math.max(incomingMaxCreatedAtMs, getDashboardMessageCreatedAtMs(message));
     });
 
+    const notificationTargetId = replaceThreadId ? getDashboardChatNotificationTargetId(replaceThreadId) : "";
     const recentLocalMessageCutoff = Date.now() - 5 * 60 * 1000;
     const shouldKeepExistingThreadMessage = (message) => {
       if (!replaceThreadId || message.threadId !== replaceThreadId) {
@@ -348,6 +350,7 @@ export function createDashboardChatMessageRuntime(dependencies = {}) {
       if (getDashboardMessageIdentityKeys(message).some((key) => incomingIdentityKeys.has(key))) {
         return false;
       }
+      if (notificationTargetId && message.id === notificationTargetId) return true;
       const createdAtMs = getDashboardMessageCreatedAtMs(message);
       return Boolean(createdAtMs && (createdAtMs >= incomingMaxCreatedAtMs || createdAtMs >= recentLocalMessageCutoff));
     };

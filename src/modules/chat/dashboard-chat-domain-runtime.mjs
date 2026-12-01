@@ -1,3 +1,4 @@
+import { isDashboardChatDatabaseId } from "./chat-notification-link.mjs";
 import { createChatWidgetState } from "./chat-widget-state.mjs";
 import {
   isGenericDashboardChatIdentity,
@@ -51,6 +52,9 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
     const threadId = String(rawThreadId || fallbackThreadId || "").trim();
     if (!threadId || threadId === dashboardChatTeamThreadId) {
       return dashboardChatTeamThreadId;
+    }
+    if (isDashboardChatDatabaseId(threadId)) {
+      return threadId.toLowerCase();
     }
     const templates = getDashboardChatAdvancedThreadTemplates();
     if (templates.some((template) => template.key === threadId)) {

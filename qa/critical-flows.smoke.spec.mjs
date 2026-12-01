@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import chatPushNotifications from "../api/_lib/chat-push-notifications.js";
+import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 
 const scheduleKey = "football-schedule-v1";
 const periodizationKey = "football-periodization-v2";
@@ -904,6 +906,208 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
 });
+
+test("Chat stays closed on ordinary workspace links and unverified notification targets", async ({ page }) => {
+  const notificationRequests = [];
+  const mutations = [];
+  const sentinel = {
+    key: "qa-chat-deep-link-saved-state",
+    value: JSON.stringify({ saved: { text: "Synthetic saved entry" }, pending: { text: "Synthetic local draft" } }),
+  };
+  let releaseUnknownThread;
+  const unknownThreadResponse = new Promise((resolve) => { releaseUnknownThread = resolve; });
+  await installQaChatApiAuth(page);
+  await page.addInitScript(({ key, value }) => {
+    if (localStorage.getItem(`${key}-seeded`) === null) {
+      localStorage.setItem(key, value);
+      localStorage.setItem(`${key}-seeded`, "true");
+    }
+    localStorage.setItem("football-dashboard-chat-widget-state-v1", JSON.stringify({
+      isOpen: true,
+      selectedThreadId: "group-stale-viewer",
+    }));
+  }, sentinel);
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    if (request.method() !== "GET") {
+      mutations.push(request.postDataJSON());
+      await route.fulfill({ status: 405, json: { ok: false } });
+      return;
+    }
+    if (query.get("view") === "notification") {
+      notificationRequests.push({
+        threadId: query.get("threadId"),
+        messageId: query.get("messageId"),
+        activeRead: request.headers()["x-footballscience-chat-active"],
+      });
+      await unknownThreadResponse;
+      await route.fulfill({ status: 404, json: { ok: false, reason: "Thread not found." } });
+      return;
+    }
+    await fulfillQaChatPayload(route, [], { threadIds: ["team"] });
+  });
+
+  const panel = page.locator(".dashboard-chat-widget.is-open");
+  const launcher = page.locator(".dashboard-chat-launcher");
+  const schedule = page.locator('[data-workspace-view="schedule"].is-active');
+  const expectSavedState = async () =>
+    expect(await page.evaluate((key) => localStorage.getItem(key), sentinel.key)).toBe(sentinel.value);
+  try {
+    await bootApp(page, { path: "/?workspace=schedule" });
+    await expect(schedule).toBeVisible();
+    await expect(launcher).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    await expectSavedState();
+
+    for (const query of [
+      "&threadId=group-some-workspace-item",
+      "&chatThread=invalid-chat-key",
+      "&chatThread=%20%20",
+      "&message=workspace-message-only",
+    ]) {
+      await page.goto(`/?workspace=schedule${query}`);
+      await waitForPlatformShell(page);
+      await dismissDashboardModal(page);
+      await expect(schedule).toBeVisible();
+      await expect(launcher).toBeVisible();
+      await expect(panel).toHaveCount(0);
+      expect(notificationRequests).toEqual([]);
+      await expectSavedState();
+    }
+
+    await page.goto("/?workspace=schedule&chatThread=group-unknown-chat&message=unknown-chat-message");
+    await waitForPlatformShell(page);
+    await expect.poll(() => notificationRequests).toEqual([
+      { threadId: "group-unknown-chat", messageId: "unknown-chat-message", activeRead: "1" },
+    ]);
+    await expect(schedule).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    const didReject = page.waitForResponse((response) =>
+      new URL(response.url()).searchParams.get("view") === "notification" && response.status() === 404
+    );
+    releaseUnknownThread();
+    await didReject;
+    await expect(launcher).toBeVisible();
+    await expect(schedule).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    expect(mutations).toEqual([]);
+    await expectSavedState();
+  } finally {
+    releaseUnknownThread();
+  }
+});
+
+test("Chat notification intent stays closed for a guest opening Storage health", async ({ page }) => {
+  const fixture = await installStorageHealthAppFixture(page);
+  fixture.server.actor.app_metadata.role = "guest";
+  const notificationRequests = [];
+  const mutations = [];
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    if (new URL(request.url()).searchParams.get("view") === "notification") notificationRequests.push(request.url());
+    if (request.method() !== "GET") mutations.push(request.method());
+    await fulfillQaChatPayload(route, [], { threadIds: ["team"] });
+  });
+  const { url } = chatPushNotifications._private.pushPayload(
+    {},
+    { id: "11111111-1111-4111-8111-111111111111", metadata: { legacyThreadId: "team" } },
+    { id: "22222222-2222-4222-8222-222222222222" },
+  );
+  await page.goto(url);
+  await waitForStorageHealthApp(page);
+  expect(await page.evaluate(() => window.platformAuthStore.getCurrentUser().role)).toBe("guest");
+  const panel = page.locator(".dashboard-chat-widget.is-open");
+  await expect(panel).toHaveCount(0);
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Storage health", exact: true });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close storage health" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  expect(notificationRequests).toEqual([]);
+  expect(mutations).toEqual([]);
+});
+
+for (const legacyKey of ["group-qa-notification", ""]) {
+  test(`Chat notification opens the authorized ${legacyKey ? "legacy-key" : "UUID-only"} conversation at the exact message`, async ({ page }) => {
+    const databaseThreadId = "10e80af7-9328-444f-9118-57386f893fbf";
+    const threadId = legacyKey || databaseThreadId;
+    const sender = { id: "52851774-15a4-4ef2-9090-fb344ba564c0", firstName: "QA", lastName: "Sender" };
+    const target = {
+      id: "0f798889-e63d-466c-a4b5-a450825f2ee4",
+      threadId,
+      userId: sender.id,
+      text: "The exact message in the notification",
+      createdAt: new Date(Date.now() - 6000).toISOString(),
+      readBy: [sender.id, qaChatCurrentUserId],
+    };
+    const newer = {
+      ...target,
+      id: "f622c230-e6ed-4383-b10a-24cfc723fcfb",
+      text: "A newer message in the same conversation",
+      createdAt: new Date().toISOString(),
+    };
+    const messages = [target, newer];
+    const thread = createQaChatThread(threadId, messages, {
+      id: databaseThreadId,
+      type: "group",
+      title: "QA Notification Group",
+      participants: [sender, { id: qaChatCurrentUserId, firstName: "QA", lastName: "Viewer" }],
+    });
+    if (!legacyKey) thread.metadata = {};
+    const { url } = chatPushNotifications._private.pushPayload(sender, thread, target);
+    const payload = createQaChatPayload(messages, { threads: [thread] });
+    const notificationRequests = [];
+    const writes = [];
+    let authorizeNotification;
+    const authorization = new Promise((resolve) => { authorizeNotification = resolve; });
+
+    await installQaChatApiAuth(page);
+    await page.route("**/api/chat**", async (route) => {
+      const request = route.request();
+      const query = new URL(request.url()).searchParams;
+      if (request.method() !== "GET") {
+        writes.push(request.postDataJSON());
+        await route.fulfill({ json: { ok: true } });
+        return;
+      }
+      if (query.get("view") === "notification") {
+        notificationRequests.push({
+          threadId: query.get("threadId"),
+          messageId: query.get("messageId"),
+          limit: query.get("limit"),
+          activeRead: request.headers()["x-footballscience-chat-active"],
+        });
+        await authorization;
+        await route.fulfill({ json: { ...payload, thread, nextCursor: "", targetMessageId: target.id } });
+        return;
+      }
+      await route.fulfill({ json: payload });
+    });
+
+    const panel = page.locator(".dashboard-chat-widget.is-open");
+    try {
+      await bootApp(page, { path: url });
+      await expect.poll(() => notificationRequests).toEqual([
+        { threadId, messageId: target.id, limit: "40", activeRead: "1" },
+      ]);
+      await expect(panel).toHaveCount(0);
+      expect(writes).toEqual([]);
+      authorizeNotification();
+
+      const history = panel.locator("[data-dashboard-chat-list]");
+      await expect(history).toHaveAttribute("data-dashboard-chat-active-thread", threadId);
+      await expect(history.locator(".is-deep-link-target")).toHaveAttribute("data-dashboard-chat-message-id", target.id);
+      await expect(history.getByText(target.text, { exact: true })).toBeVisible();
+      await expect(history.getByText(newer.text, { exact: true })).toBeVisible();
+      expect(writes.filter(({ action }) => action !== "markThreadRead")).toEqual([]);
+    } finally {
+      authorizeNotification();
+    }
+  });
+}
 
 test("Chat launcher mobile stays inside the viewport and opens chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

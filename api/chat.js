@@ -9,6 +9,7 @@ const {
 } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { validateChatGroupAvatarImage } = require("./_lib/chat-group-avatar.js");
+const { parseChatNotificationQuery } = require("./_lib/chat-notification-link.js");
 const {
   handleDatabaseChatRequest,
   isDatabaseChatEnabled,
@@ -554,6 +555,43 @@ function getThreadById(state, threadId) {
 
 function getMessageById(state, messageId) {
   return state.messages.find((message) => normalizeId(message?.id || message?.messageId, "") === messageId) || null;
+}
+
+async function handleLegacyNotificationGet(res, actor, query) {
+  res.setHeader("Cache-Control", "no-store");
+  const intent = parseChatNotificationQuery(query);
+  if (!intent) {
+    return sendJson(res, 400, { ok: false, reason: "The chat link is invalid." });
+  }
+  if (actor.playerOnly || (actor.status && actor.status !== "active")) {
+    return sendJson(res, 403, { ok: false, reason: "Chat access requires an active staff account." });
+  }
+  const state = filterChatStateForActor(await readChatState(), actor);
+  const thread = state.threads.find((candidate) => (candidate.id || candidate.threadId) === intent.id);
+  if (!thread || thread.archivedAt || thread.archived_at || (thread.type !== "team" && !threadParticipantValues(thread).length)) {
+    return sendJson(res, 404, { ok: false, reason: "This chat is unavailable." });
+  }
+
+  const visible = state.messages.filter((message) =>
+    (message.threadId || message.channelId) === intent.id
+    && !message.isDeleted && !message.deletedAt && !message.deleted_at && message.status !== "deleted"
+  ).sort((first, second) => timestampMs(first.createdAt) - timestampMs(second.createdAt));
+  const target = intent.messageId ? visible.find((message) => (message.id || message.messageId) === intent.messageId) : null;
+  const limit = Math.max(1, Math.min(100, Math.floor(Number(query.get("limit")) || 40)));
+  const recent = visible.slice(-limit);
+  const messages = target && !recent.includes(target) ? [target, ...recent] : recent;
+  const detail = { ...thread, legacyThreadId: intent.id };
+  return sendJson(res, 200, {
+    ok: true,
+    schema: CHAT_API_SCHEMA,
+    mode: "legacy",
+    scope: null,
+    thread: detail,
+    threads: [detail],
+    messages,
+    targetMessageId: target?.id || target?.messageId || "",
+    nextCursor: "",
+  });
 }
 
 function upsertThread(state, actor, body = {}, now = new Date().toISOString(), { avatarImage = "" } = {}) {
@@ -1806,6 +1844,10 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === "GET") {
+      const query = new URL(req.url || "/", "http://localhost").searchParams;
+      if (query.get("view")?.toLowerCase() === "notification") {
+        return await handleLegacyNotificationGet(res, actor, query);
+      }
       const state = await readChatState();
       return sendJson(res, 200, {
         ok: true,

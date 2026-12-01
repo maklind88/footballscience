@@ -240,6 +240,67 @@ test("presence strips historical typing fields and ignores typing supplied by ol
   }
 });
 
+test("legacy notification lookup applies stored thread access and message visibility without writing", async () => {
+  const apiUrl = "https://chat-legacy-link-fixture.invalid";
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const threadId = "group-legacy-fixture";
+  const excludedThreadId = "group-another-fixture";
+  const createdAt = new Date().toISOString();
+  const previousFetch = globalThis.fetch;
+  const env = {
+    SUPABASE_URL: apiUrl,
+    SUPABASE_ANON_KEY: "legacy-query-anon-fixture",
+    SUPABASE_SECRET_KEY: "legacy-query-secret-fixture",
+    CHAT_STORAGE_MODE: "legacy",
+    CHAT_ALLOW_LEGACY_STORAGE_FALLBACK: "1",
+  };
+  const previousEnv = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  const requests = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    requests.push(options.method || "GET");
+    expect(url.origin).toBe(apiUrl);
+    if (url.pathname === "/auth/v1/user") return Response.json({ id: userId, app_metadata: { role: "coach" } });
+    expect(url.pathname).toBe("/storage/v1/object/footballscience-app-state/global/football-dashboard-chat-v1.json");
+    return Response.json({ value: JSON.stringify({
+      threads: [{ id: threadId, type: "group", participantIds: [userId] }, { id: excludedThreadId, type: "group", participantIds: ["elsewhere"] }],
+      messages: [
+        { id: "message-visible", threadId, createdAt, text: "Hello" },
+        { id: "message-hidden", threadId, createdAt, text: "Hidden", hiddenForUserIds: [userId] },
+        { id: "message-deleted", threadId, createdAt, deletedAt: createdAt },
+        { id: "message-foreign", threadId: excludedThreadId, createdAt, text: "Foreign" },
+      ],
+    }) });
+  };
+
+  async function read(thread, messageId) {
+    const query = new URLSearchParams({ view: "notification", threadId: thread, messageId });
+    const req = { method: "GET", url: `/api/chat?${query}`, headers: { authorization: "Bearer legacy-chat-notification-fixture", "x-footballscience-chat-active": "1" } };
+    let payload;
+    const res = { setHeader() {}, end: (body) => { payload = JSON.parse(body); } };
+    await chatApi(req, res);
+    return { status: res.statusCode, payload };
+  }
+
+  try {
+    const visible = await read(threadId, "message-visible");
+    expect(visible).toMatchObject({ status: 200, payload: { mode: "legacy", thread: { id: threadId }, targetMessageId: "message-visible" } });
+    expect(visible.payload.messages.map((message) => message.id)).toEqual(["message-visible"]);
+    for (const id of ["message-hidden", "message-deleted", "message-foreign"]) {
+      expect((await read(threadId, id)).payload.targetMessageId).toBe("");
+    }
+    expect((await read(excludedThreadId, "message-foreign")).status).toBe(404);
+    expect(requests.every((method) => method === "GET")).toBe(true);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test("sendMessage normalizes length and redacts body text from audit", () => {
   const result = applyChatActionToState(
     {},
@@ -778,11 +839,11 @@ test("database chat coalesces duplicate legacy threads for logical conversation 
   expect(chatDatabaseSource).toContain("function combineLogicalThreadSummaries");
   expect(chatDatabaseSource).toContain("async function readAccessibleLogicalThreads");
   expect(chatDatabaseSource).toContain("thread_id=${inFilter(logicalThreadIds)}");
-  expect(chatDatabaseSource).toContain("filterMessagesForActorByThread(actor, messages, threadsById)");
+  expect(chatDatabaseSource).toContain("filterMessagesForActorByThread(actor, messages, threadsById, { strict: notification })");
   expect(chatDatabaseSource).toContain("logicalThreadSourceIds");
   expect(chatDatabaseSource).toContain("function withDetailResponseMessageCount");
   expect(chatDatabaseSource).toContain("rawMessageCount: messages.length");
-  expect(chatDatabaseSource).toContain("visibleMessageCount: enrichedMessages.length");
+  expect(chatDatabaseSource).toContain("visibleMessageCount: filteredMessages.length");
   expect(chatDatabaseSource).toContain("threads: responseThreads");
   expect(chatDatabaseSource).toContain("historyComplete: exhaustedInitialPage");
   expect(chatDomainSource).toContain("historyComplete: Boolean");

@@ -1,3 +1,5 @@
+import { canShareMedicalParticipation, renderMedicalParticipationSharing } from "./medical-player-participation.mjs";
+
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -230,6 +232,9 @@ ${renderMedicalActualPresets(formActual, canRecommend)}
 <button type="button" class="secondary medical-secondary-button" data-medical-close-modal>Close</button>
 </div>
 </form>
+${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
+  player, date: getSelectedDate(), record, escapeHtml,
+}) : ""}
 </article>
 `;
   };
@@ -403,6 +408,9 @@ ${renderMedicalActualParticipationOptions(record?.actualParticipation)}
 </label>
 <button type="submit" ${canEdit ? "" : "disabled"}>Save status</button>
 </form>
+${canEdit && canShareMedicalParticipation() ? renderMedicalParticipationSharing({
+  player, date: selectedDate, record, escapeHtml,
+}) : ""}
 </article>
 <article class="medical-side-card">
 <div class="medical-card-headline">

@@ -350,6 +350,15 @@
   font-weight: 600;
 }
 
+#medicalTeamWorkspace .medical-player-participation p {
+  margin: 0;
+  font-size: var(--medical-text-label);
+}
+
+#medicalTeamWorkspace .medical-player-participation p:empty {
+  display: none;
+}
+
 #medicalTeamWorkspace .medical-form-actions button[type="submit"],
 #medicalTeamWorkspace .medical-profile-form > button[type="submit"],
 #medicalTeamWorkspace .medical-modal-body button[type="submit"] {

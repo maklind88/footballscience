@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { parseJsonBody, readConfig, sendJson, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 const { appendAuditLog } = require("./audit-log.js");
+const { handleMedicalParticipationShare } = require("./medical-player-participation.js");
 
 const MEDICAL_DATABASE_SCHEMA = "footballscience-medical-database-v1";
 const MEDICAL_SYNC_TABLE = "medical_state_sync_events";
@@ -430,6 +431,7 @@ async function handleMedicalPost(req, res, actor) {
 
   const body = await parseJsonBody(req);
   const action = normalizeString(body?.action || "recordSyncEvent", 60);
+  if (action === "playerParticipationShare") return handleMedicalParticipationShare(res, actor, body);
   if (!["recordSyncEvent", "syncState"].includes(action)) {
     return sendJson(res, 400, { ok: false, reason: "Unsupported medical action." });
   }

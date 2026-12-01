@@ -1,5 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { bindMedicalDialogFocus } from "./medical-dialog-focus.mjs";
+import { shareMedicalParticipation } from "./medical-player-participation.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
 import { MEDICAL_RTP_LIBRARY_PAGE_SIZE } from "./medical-rtp-library-renderer.mjs";
@@ -814,6 +815,11 @@ ${renderRtpExerciseCards(profile, 3)}
   };
 
   const onClick = async (event) => {
+    const participationAction = event.target.closest("[data-medical-participation-action]");
+    if (participationAction) {
+      if (canEdit()) await shareMedicalParticipation(participationAction, win);
+      return;
+    }
     const closeModalButton = event.target.closest("[data-medical-close-modal]");
     if (closeModalButton) {
       callOptional(actions.closeMedicalPlayerModal);

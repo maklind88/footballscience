@@ -251,6 +251,7 @@ export function createPlatformRuntimeServices(deps = {}) {
     platformModuleLoader,
     getAssetVersion: () => platformAssetVersion,
     escapeHtml,
+    rawDataSafetySetItem,
     suppressCentralWrites,
     unsuppressCentralWrites,
     setActiveWorkspace,

@@ -104,9 +104,12 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     try {
       const raw = win.localStorage.getItem(deps.periodizationStorageKey);
       const state = raw ? call("clonePeriodizationState", JSON.parse(raw)) : call("clonePeriodizationState", deps.defaultPeriodizationState);
-      const normalizedValue = JSON.stringify(state);
-      if (raw !== normalizedValue) {
-        setPeriodizationStateStorageValue(state, { syncCentral: false });
+      try {
+        if (raw !== JSON.stringify(state)) {
+          setPeriodizationStateStorageValue(state, { syncCentral: false });
+        }
+      } catch {
+        call("logEvent", "Periodization data loaded; the browser cache could not be updated.");
       }
       return state;
     } catch {
@@ -301,9 +304,12 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       const raw = win.localStorage.getItem(deps.scoutingStorageKey);
       const state = raw ? call("cloneScoutingState", JSON.parse(raw)) : call("cloneScoutingState", deps.defaultScoutingState);
       const nextState = call("getActiveWorkspaceId") === "scouting" ? call("preserveScoutingTransientUiState", state, getScoutingState()) : state;
-      const normalizedValue = JSON.stringify(nextState);
-      if (raw !== normalizedValue) {
-        setScoutingStateStorageValue(nextState, { syncCentral: false });
+      try {
+        if (raw !== JSON.stringify(nextState)) {
+          setScoutingStateStorageValue(nextState, { syncCentral: false });
+        }
+      } catch {
+        call("logEvent", "Scouting data loaded; the browser cache could not be updated.");
       }
       return nextState;
     } catch {

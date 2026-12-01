@@ -87,15 +87,19 @@ export function createTransferRoomRuntime(deps = {}) {
     try {
       const raw = window.localStorage.getItem(storageKey);
       const state = cloneState(raw ? JSON.parse(raw) : {});
-      const normalizedValue = JSON.stringify(state);
-      if (raw !== normalizedValue) {
-        setStorageValue(state, { syncCentral: false });
+      try {
+        const normalizedValue = JSON.stringify(state);
+        if (raw !== normalizedValue) {
+          deps.rawDataSafetySetItem?.(storageKey, normalizedValue);
+        }
+      } catch {
+        deps.logEvent?.("Transfer Room data loaded; the browser cache could not be updated.");
       }
       return state;
     } catch {
       const state = cloneState({});
       try {
-        setStorageValue(state, { syncCentral: false });
+        deps.rawDataSafetySetItem?.(storageKey, JSON.stringify(state));
       } catch {}
       return state;
     }

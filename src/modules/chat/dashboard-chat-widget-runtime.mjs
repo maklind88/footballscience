@@ -1,4 +1,5 @@
 import { filterDashboardChatDirectCreateUsers } from "./chat-direct-create.mjs";
+import { syncDashboardChatComposerAction } from "./chat-composer-actions.mjs";
 import { syncDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 
 export function filterDashboardChatInbox(root, value = "") {
@@ -1111,6 +1112,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         ? previousComposerDraft
         : dashboardChatComposerDraftsByThread.get(renderedWidget.activeThreadId) || "";
       nextComposer.value = nextComposerDraft;
+      syncDashboardChatComposerAction(nextComposer);
       nextComposer.style.height = "auto";
       nextComposer.style.height = `${Math.min(Math.max(nextComposer.scrollHeight || 0, 41), 136)}px`;
       nextComposer.style.overflowY = (nextComposer.scrollHeight || 0) > 136 ? "auto" : "hidden";

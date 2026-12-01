@@ -1,0 +1,108 @@
+.dashboard-chat-voice-dialog {
+  box-sizing: border-box;
+  width: min(25rem, calc(100vw - 2rem));
+  padding: 1.125rem;
+  border: 1px solid var(--desktop-chat-line, var(--fs-border, #d6dedf));
+  border-radius: 16px;
+  background: var(--desktop-chat-paper, var(--fs-surface-strong, #fff));
+  color: var(--desktop-chat-ink, var(--fs-text, #18242a));
+  box-shadow: var(--desktop-chat-shadow, 0 22px 64px rgb(26 40 49 / 18%));
+  font: normal 0.875rem var(--desktop-chat-font, system-ui);
+}
+
+.dashboard-chat-voice-dialog::backdrop {
+  background: rgb(24 36 42 / 35%);
+}
+
+.dashboard-chat-voice-dialog [hidden] {
+  display: none !important;
+}
+
+.dashboard-chat-voice-dialog h2 {
+  margin: 0 0 .85rem;
+  font-size: 1.075rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.dashboard-chat-voice-content {
+  display: grid;
+  justify-items: start;
+  gap: .65rem;
+  min-height: 5rem;
+  padding: .8rem;
+  border-radius: 10px;
+  background: var(--desktop-chat-panel, var(--fs-surface-muted, #f6f7f8));
+}
+
+.dashboard-chat-voice-content p {
+  margin: 0;
+  color: var(--desktop-chat-muted, var(--fs-text-muted, #53636b));
+}
+
+.dashboard-chat-voice-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-chat-voice-timer::before {
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: #c53645;
+  content: "";
+}
+
+.dashboard-chat-voice-content audio {
+  width: 100%;
+  max-width: 100%;
+}
+
+.dashboard-chat-voice-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.dashboard-chat-voice-dialog button {
+  min-height: 2.25rem;
+  padding: .42rem .8rem !important;
+  border: 1px solid var(--desktop-chat-line, var(--fs-border, #d6dedf)) !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  font: inherit !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.dashboard-chat-voice-dialog button:not(:disabled):hover {
+  background: var(--desktop-chat-control, var(--fs-surface-muted, #f0f2f3)) !important;
+}
+
+.dashboard-chat-voice-dialog :is(button, audio):focus-visible {
+  outline: 2px solid var(--desktop-chat-accent, var(--fs-brand-2, #176b58));
+  outline-offset: 2px;
+}
+
+.dashboard-chat-voice-dialog button[data-dashboard-chat-voice-add]:not(:disabled) {
+  border-color: transparent !important;
+  background: var(--desktop-chat-accent, var(--fs-brand, #176b58)) !important;
+  color: var(--desktop-chat-on-accent, var(--fs-brand-contrast, #fff)) !important;
+}
+
+.dashboard-chat-voice-dialog button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-voice-timer::before {
+  background: #f4848e;
+}

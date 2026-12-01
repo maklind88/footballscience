@@ -32,6 +32,7 @@ function getAttachmentMimeType(attachment = {}) {
 function getAttachmentKind(attachment = {}) {
   const mimeType = getAttachmentMimeType(attachment);
   const name = getAttachmentName(attachment).toLowerCase();
+  if (mimeType.startsWith("audio/")) return { key: "audio", label: "Voice message" };
   if (mimeType.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/.test(name)) return { key: "video", label: "Clip" };
   if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/.test(name)) return { key: "image", label: "Image" };
   if (mimeType.includes("pdf") || /\.pdf$/.test(name)) return { key: "pdf", label: "PDF" };
@@ -107,6 +108,14 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       if (signedUrl) queueAttachmentTargetUpdate(attachment);
       const previewAttributes = `data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(signedUrl)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${signedUrl ? "" : "disabled"}`;
       const loadingClass = signedUrl ? "" : " is-loading";
+      if (kind.key === "audio") {
+        return `<button type="button" class="dashboard-chat-voice-attachment${loadingClass}" aria-label="Play voice message" title="${escapeHtml(name)}" ${previewAttributes}>
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.6a.8.8 0 0 0-1.2.7v9.4a.8.8 0 0 0 1.2.7l7.3-4.7a.8.8 0 0 0 0-1.4z" />
+          </svg>
+          <span>${kind.label}</span>
+        </button>`;
+      }
       if (kind.key !== "image" && kind.key !== "video") {
         return `<button type="button" class="dashboard-chat-document-button is-${escapeHtml(kind.key)}${loadingClass}" aria-label="${escapeHtml(`Preview ${name}`)}" ${previewAttributes}>
           <span class="dashboard-chat-document-icon" aria-hidden="true">${escapeHtml(kind.label)}</span>

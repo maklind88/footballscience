@@ -30,10 +30,11 @@ function extensionForName(name = "") {
 function getPreviewKind(mimeType = "", name = "") {
   const type = safeText(mimeType).toLowerCase();
   const extension = extensionForName(name);
+  if (type.startsWith("audio/")) return "audio";
   if (type.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif"].includes(extension)) return "image";
   if (type.includes("pdf") || extension === "pdf") return "pdf";
   if (type.startsWith("video/") || ["mp4", "mov", "m4v", "webm"].includes(extension)) return "video";
-  if (type.startsWith("audio/") || ["mp3", "wav", "m4a", "ogg"].includes(extension)) return "audio";
+  if (["mp3", "wav", "m4a", "ogg"].includes(extension)) return "audio";
   if (type.startsWith("text/") || ["txt", "csv", "md", "json"].includes(extension)) return "text";
   return "file";
 }
@@ -195,7 +196,7 @@ export function createDashboardChatAttachmentPreview() {
       return;
     }
     if (kind === "audio") {
-      renderPreview(`<div class="dashboard-chat-attachment-preview-empty"><span aria-hidden="true">AUDIO</span><strong>${html(name)}</strong><audio controls src="${html(url)}"></audio></div>`);
+      renderPreview(`<div class="dashboard-chat-attachment-preview-empty"><audio controls preload="metadata" src="${html(url)}" aria-label="${html(name)}"></audio></div>`);
       return;
     }
     if (kind === "text") {
@@ -223,7 +224,7 @@ export function createDashboardChatAttachmentPreview() {
       if (!response.ok) throw new Error("Preview request failed.");
       const blob = await response.blob();
       if (loadToken !== previewLoadToken) return;
-      const mimeType = blob.type || item.mimeType;
+      const mimeType = item.mimeType?.startsWith("audio/") ? item.mimeType : blob.type || item.mimeType;
       if (getPreviewKind(mimeType, item.name) === "pdf" || getPreviewKind(item.mimeType, item.name) === "pdf") {
         previewObjectUrl = URL.createObjectURL(blob.slice(0, blob.size, "application/pdf"));
         const bodyNode = previewRoot.querySelector("[data-chat-attachment-preview-body]");
@@ -238,12 +239,12 @@ export function createDashboardChatAttachmentPreview() {
         });
         return;
       }
-      previewObjectUrl = URL.createObjectURL(blob);
+      previewObjectUrl = URL.createObjectURL(mimeType && mimeType !== blob.type ? blob.slice(0, blob.size, mimeType) : blob);
       renderFilePreview(previewObjectUrl, item.name, mimeType);
     } catch {
       if (loadToken !== previewLoadToken) return;
       const kind = getPreviewKind(item.mimeType, item.name);
-      if (kind === "image" || kind === "video" || kind === "audio") {
+      if (kind === "image" || kind === "video") {
         renderFilePreview(item.url, item.name, item.mimeType);
         return;
       }

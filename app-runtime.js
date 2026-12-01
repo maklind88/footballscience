@@ -4,6 +4,8 @@ import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
 import { createDashboardChatAttachmentPreview } from "./src/modules/chat/chat-attachment-preview.mjs";
 import { createDashboardChatCamera } from "./src/modules/chat/chat-camera.mjs";
+import { syncDashboardChatComposerAction } from "./src/modules/chat/chat-composer-actions.mjs";
+import { createDashboardChatVoiceRecorder } from "./src/modules/chat/chat-voice-recorder.mjs";
 import { createDashboardChatApiUiActions } from "./src/modules/chat/chat-api-ui-actions.mjs";
 import { createDashboardChatApiDomainRuntime } from "./src/modules/chat/dashboard-chat-api-domain-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
 import { createDashboardChatApiRuntime } from "./src/modules/chat/dashboard-chat-api-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
@@ -799,6 +801,7 @@ getSupabaseClient: getDashboardSupabaseClient,
 });
 const dashboardChatAttachmentPreview = createDashboardChatAttachmentPreview();
 const dashboardChatWidgetRenderer = createDashboardChatWidgetRenderer({
+isVoiceRecordingSupported: () => Boolean(dashboardChatVoiceRecorder?.isSupported()),
 teamThreadId: dashboardChatTeamThreadId,
 messageLimit: dashboardChatWidgetMessageLimit,
 conversationMessageLimit: dashboardChatWidgetConversationMessageLimit,
@@ -1183,10 +1186,12 @@ let dashboardChatWidgetRuntimeFunctions = {
 };
 let dashboardChatWidgetRuntime = null;
 let dashboardChatCamera = null;
+let dashboardChatVoiceRecorder = null;
 let dashboardChatLauncherRuntime = null;
 let dashboardChatGroupCreatorRenderOnOpen = false;
 
 const renderDashboardChatWidget = (...args) => {
+  dashboardChatVoiceRecorder?.sync();
   if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
     resetDashboardChatMessageSearch();
   }
@@ -2862,6 +2867,17 @@ dashboardChatCamera = createDashboardChatCamera({
   chooseImage: () => openDashboardChatAttachmentChooser("image"),
   restoreFocus: () => focusDashboardChatDetailsControl(".dashboard-chat-attachment-menu > summary"),
 });
+dashboardChatVoiceRecorder = createDashboardChatVoiceRecorder({
+  win,
+  documentRef: document,
+  isContextCurrent: isCurrentDashboardChatAttachmentContext,
+  onFile: (file, context) => {
+    if (!getDashboardChatComposerAttachmentDraft(context.threadId)) {
+      void createDashboardChatAttachmentIntent(file, context.threadId);
+    }
+  },
+  onUnavailable: (message) => showDashboardChatWidgetToast(message),
+});
 
 function openDashboardChatAttachmentChooser(kind) {
   const input = ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-attachment-input]");
@@ -3769,7 +3785,10 @@ return true;
 function activateDashboardChatThread(threadId) {
   const currentThreadId = normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
   const isThreadSwitch = threadId !== currentThreadId;
-  if (isThreadSwitch) dashboardChatCamera?.close({ focus: false });
+  if (isThreadSwitch) {
+    dashboardChatCamera?.close({ focus: false });
+    dashboardChatVoiceRecorder?.close({ focus: false });
+  }
   clearDashboardChatTyping();
   setDashboardChatReplyDraft("", "");
   setDashboardChatPriorityDraft("normal");
@@ -3812,6 +3831,7 @@ return false;
 }
 closeChatMenus();
 dashboardChatCamera?.close({ focus: false });
+dashboardChatVoiceRecorder?.close({ focus: false });
 clearDashboardChatTyping();
 setDashboardChatReplyDraft("", "");
 setDashboardChatPriorityDraft("normal");
@@ -4508,6 +4528,15 @@ event.preventDefault();
 void dashboardChatCamera.open(getDashboardChatAttachmentContext());
 return;
 }
+const recordVoiceButton = event.target.closest("[data-dashboard-chat-record-voice]");
+if (recordVoiceButton) {
+event.preventDefault();
+const context = getDashboardChatAttachmentContext();
+if (!recordVoiceButton.hidden && isCurrentDashboardChatAttachmentContext(context)) {
+void dashboardChatVoiceRecorder.open(context);
+}
+return;
+}
 const emojiButton = event.target.closest("[data-dashboard-chat-emoji]");
 if (emojiButton) {
 event.preventDefault();
@@ -4700,6 +4729,7 @@ const chatInput = event.target.closest("[data-dashboard-chat-input]");
 if (chatInput) {
 markDashboardPresenceActivity();
 resizeDashboardChatComposer(chatInput);
+syncDashboardChatComposerAction(chatInput);
 refreshDashboardChatMentionPicker(chatInput);
 const countElement = chatInput.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-character-count]");
 if (countElement) {
@@ -4925,22 +4955,20 @@ const submitButton = chatForm.querySelector('button[type="submit"]');
 if (submitButton?.disabled) {
 return;
 }
-if (submitButton) {
-submitButton.disabled = true;
-}
 requestDashboardChatScrollToLatest(threadId);
 dashboardChatSubmittedComposerDrafts.set(threadId, messageText);
 if (input) {
 input.value = "";
 }
+chatForm.setAttribute("data-dashboard-chat-sending", "");
+syncDashboardChatComposerAction(input);
 clearDashboardChatTyping();
 let message = null;
 try {
 message = await createDashboardMessageWithApi(messageText, threadId);
 } finally {
-if (submitButton) {
-submitButton.disabled = false;
-}
+chatForm.removeAttribute("data-dashboard-chat-sending");
+syncDashboardChatComposerAction(input);
 }
 if (!message) {
 dashboardChatSubmittedComposerDrafts.delete(threadId);

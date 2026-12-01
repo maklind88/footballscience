@@ -101,3 +101,34 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-document-button
 .dashboard-chat-document-button:is(:hover, :focus-visible) > .dashboard-chat-attachment-filename {
   visibility: visible;
 }
+.dashboard-chat-widget.is-open .dashboard-chat-voice-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  max-width: 100%;
+  padding: .4rem .7rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--desktop-chat-paper, #fff);
+  color: var(--desktop-chat-ink, #18242a);
+  font-size: .79rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-voice-attachment svg {
+  flex: none;
+  color: var(--desktop-chat-accent, #176b58);
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-voice-attachment:hover:not(:disabled) {
+  background: var(--desktop-chat-control, #edf0f1);
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-voice-attachment:disabled {
+  opacity: .65;
+}
+
+.dashboard-chat-attachment-preview-body > .dashboard-chat-attachment-preview-empty:has(> audio) {
+  inline-size: min(30rem, 100%);
+}

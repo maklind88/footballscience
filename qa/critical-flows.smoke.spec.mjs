@@ -453,37 +453,37 @@ async function expectQaDesktopChatComposerGeometry(form, { singleLine = true } =
     const shell = composer.querySelector(".dashboard-chat-input-shell");
     const attachmentMenu = composer.querySelector(".dashboard-chat-attachment-menu");
     const emojiMenu = composer.querySelector(".dashboard-chat-emoji-menu");
-    const send = composer.querySelector('button[type="submit"]');
+    const primary = [...composer.querySelectorAll(":scope > button")].find((button) => button.getClientRects().length);
     return {
       shell: measure(shell),
       emoji: measure(emojiMenu.querySelector("summary")),
       attachment: measure(attachmentMenu.querySelector("summary")),
-      send: measure(send),
-      separateControls: [attachmentMenu, emojiMenu, send].every((control) => control.parentElement === composer),
+      primary: measure(primary),
+      separateControls: [attachmentMenu, emojiMenu, primary].every((control) => control.parentElement === composer),
       containsInput: Boolean(shell.querySelector("[data-dashboard-chat-input]")),
       leftPadding: parseFloat(formStyle.paddingLeft),
       rightPadding: parseFloat(formStyle.paddingRight),
     };
   });
-  const { shell, emoji, attachment, send, separateControls, containsInput, leftPadding, rightPadding } = geometry;
+  const { shell, emoji, attachment, primary, separateControls, containsInput, leftPadding, rightPadding } = geometry;
   expect(separateControls).toBe(true);
   expect(containsInput).toBe(true);
-  for (const button of [emoji, attachment, send]) {
+  for (const button of [emoji, attachment, primary]) {
     expect(button.width).toBeCloseTo(36, 0);
     expect(button.height).toBeCloseTo(button.width, 0);
     expect(button.radius).toBeGreaterThanOrEqual(button.width / 2 - 0.5);
   }
   expect(attachment.right).toBeLessThan(shell.left);
   expect(shell.right).toBeLessThan(emoji.left);
-  expect(emoji.right).toBeLessThan(send.left);
+  expect(emoji.right).toBeLessThan(primary.left);
   expect(Math.abs(emoji.centerY - attachment.centerY)).toBeLessThanOrEqual(1);
-  expect(Math.abs(attachment.centerY - send.centerY)).toBeLessThanOrEqual(1);
+  expect(Math.abs(attachment.centerY - primary.centerY)).toBeLessThanOrEqual(1);
   expect(Math.abs(leftPadding - rightPadding)).toBeLessThanOrEqual(1);
   if (singleLine) {
     expect(shell.radius).toBeGreaterThanOrEqual(shell.height / 2 - 1);
-    expect(Math.abs(shell.centerY - send.centerY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shell.centerY - primary.centerY)).toBeLessThanOrEqual(1);
   } else {
-    expect(send.centerY).toBeGreaterThan(shell.centerY);
+    expect(primary.centerY).toBeGreaterThan(shell.centerY);
   }
   return shell.height;
 }
@@ -4100,6 +4100,187 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     text: draftText,
     attachmentIds: [attachmentId],
   });
+});
+
+test("Chat compose send records, stages and explicitly sends a voice message", async ({ page }) => {
+  const attachmentId = "qa-voice-attachment";
+  const sentMessageId = "qa-voice-message";
+  // A short silent WebM/Opus sample for both the simulated recorder and playback.
+  const recordedBytes = Buffer.from([
+    "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAEGEU2bdLhNu4tTq4QVSalmU6yBbk27i1OrhBZUrmtTrIGTTbuLU6uEH0O2dVOsgddNu4tTq4QcU7trU6yB9Oyv",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBEiYQ/gAAATYCGQ2hyb21lV0GGQ2hyb21lFlSua7+uvdeBAXPFh+a2WQQ/DZyDgQKGhkFfT1BVU2Oik09wdXNIZWFk",
+    "AQIAAIC7AAAAAADhjbWERzuAAJ+BAmJkgSAfQ7Z1AQAAAAAAABHngQCjjIEAAID/A//+//7//hxTu2uNu4uzgQC3hveBAfGB1w==",
+  ].join(""), "base64");
+  const audioPath = "/qa/chat-voice-message.webm";
+  const chatActions = [];
+  const serverMessages = [];
+  const uploads = [];
+  let attachment;
+  let releaseUpload;
+  const heldUpload = new Promise((resolve) => { releaseUpload = resolve; });
+  await page.setViewportSize({ width: 1165, height: 764 });
+  await installQaChatApiAuth(page);
+  await page.addInitScript((bytes) => {
+    const microphone = { allowed: false, requests: [], tracks: [] };
+    window.qaChatMicrophone = microphone;
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async (constraints) => {
+        microphone.requests.push(constraints);
+        if (!microphone.allowed) throw new DOMException("Test microphone permission denied", "NotAllowedError");
+        const track = { stopped: false, stop() { this.stopped = true; } };
+        microphone.tracks.push(track);
+        return { getTracks: () => [track] };
+      },
+    });
+
+    window.MediaRecorder = class SimulatedMediaRecorder extends EventTarget {
+      static isTypeSupported(mimeType) { return mimeType === "audio/webm"; }
+      mimeType = "audio/webm;codecs=opus";
+      state = "inactive";
+
+      start() { this.state = "recording"; }
+
+      stop() {
+        this.state = "inactive";
+        queueMicrotask(() => {
+          const data = new Blob([Uint8Array.from(bytes)], { type: this.mimeType });
+          this.dispatchEvent(new BlobEvent("dataavailable", { data }));
+          this.dispatchEvent(new Event("stop"));
+        });
+      }
+    };
+  }, [...recordedBytes]);
+  await page.route(`**${audioPath}`, (route) => route.fulfill({ contentType: "audio/webm", body: recordedBytes }));
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") {
+      await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
+      return;
+    }
+    if (request.headers()["content-type"]?.startsWith("multipart/form-data")) {
+      uploads.push(request.postDataBuffer());
+      await heldUpload;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
+    const payload = request.postDataJSON();
+    chatActions.push(payload);
+    if (payload.action === "createAttachmentIntent") {
+      const { fileName, mimeType, byteSize } = payload;
+      attachment = { id: attachmentId, metadata: { fileName, mimeType, byteSize } };
+      await route.fulfill({ json: { ok: true, attachment } });
+      return;
+    }
+    if (payload.action === "sendMessage") {
+      const message = {
+        id: sentMessageId,
+        clientMessageId: payload.clientMessageId,
+        threadId: payload.threadId,
+        userId: qaChatCurrentUserId,
+        text: payload.text,
+        createdAt: new Date().toISOString(),
+        readBy: [qaChatCurrentUserId],
+        attachments: [{ ...attachment, bucket: "chat-attachments", path: "qa/chat-voice-message.webm", status: "ready" }],
+      };
+      serverMessages.push(message);
+      const response = createQaChatPayload(serverMessages, { threadIds: ["team"] });
+      await route.fulfill({ json: { ...response, thread: response.threads[0], message } });
+      return;
+    }
+    await route.fulfill({ json: { ok: true } });
+  });
+
+  await bootApp(page);
+  await page.evaluate((path) => {
+    window.platformAuthStore.getSupabaseClient = () => ({
+      storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: path } }) }) },
+    });
+  }, audioPath);
+  await page.locator(".dashboard-chat-launcher").click();
+  const chat = page.locator(".dashboard-chat-widget.is-open");
+  const form = chat.locator("[data-dashboard-chat-form]");
+  const composer = form.locator("[data-dashboard-chat-input]");
+  const draftAttachment = chat.locator(".dashboard-chat-attachment-draft");
+  const record = form.getByRole("button", { name: "Record voice message", exact: true });
+  const send = form.getByRole("button", { name: "Send message", exact: true });
+  await expect(record).toBeVisible();
+  await expectQaDesktopChatComposerGeometry(form);
+  await composer.fill("  ");
+  await expect(record).toBeVisible();
+  await expect(send).toBeHidden();
+  await composer.fill("Text to send");
+  await expect(send).toBeVisible();
+  await expect(record).toBeHidden();
+  await expectQaDesktopChatComposerGeometry(form);
+  await composer.clear();
+
+  const dialog = page.getByRole("dialog", { name: "Voice message", exact: true });
+  const status = dialog.getByRole("status");
+  const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+  const stop = dialog.getByRole("button", { name: "Stop recording", exact: true });
+  const add = dialog.getByRole("button", { name: "Add recording", exact: true });
+  const trackStates = () => page.evaluate(() => window.qaChatMicrophone.tracks.map(({ stopped }) => stopped));
+  await record.click();
+  await expect(page.getByText("Microphone access was denied. Check your browser settings and try again.", { exact: true })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.evaluate(() => { window.qaChatMicrophone.allowed = true; });
+  await record.click();
+  await expect(status).toHaveText("Recording…");
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(record).toBeFocused();
+  await expect.poll(trackStates).toEqual([true]);
+  expect(chatActions.filter(({ action }) => action === "createAttachmentIntent")).toHaveLength(0);
+
+  await record.click();
+  await stop.click();
+  await expect(status).toHaveText("Listen to your recording.");
+  const recording = dialog.locator('audio[aria-label="Recorded voice message"]');
+  await expect(recording).toBeVisible();
+  await expect(recording).toHaveJSProperty("controls", true);
+  await expect(recording).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => recording.evaluate((audio) => audio.readyState)).toBeGreaterThanOrEqual(1);
+  await expect.poll(trackStates).toEqual([true, true]);
+  const requests = await page.evaluate(() => window.qaChatMicrophone.requests);
+  expect(requests).toEqual(Array.from({ length: 3 }, () => ({ audio: true, video: false })));
+
+  try {
+    await add.click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => uploads.length).toBe(1);
+    await expect(form.locator('button[type="submit"]:enabled:visible')).toHaveCount(0);
+    await composer.press("Enter");
+  } finally {
+    releaseUpload();
+  }
+  await expect(send).toBeEnabled();
+  await expect(draftAttachment).toBeVisible();
+  expect(chatActions.filter(({ action }) => action === "createAttachmentIntent")).toEqual([
+    expect.objectContaining({ threadId: "team", fileName: "Voice message.webm", mimeType: "audio/webm", byteSize: recordedBytes.length }),
+  ]);
+  expect(uploads[0].includes(recordedBytes)).toBe(true);
+  expect(uploads[0].includes(Buffer.from(attachmentId))).toBe(true);
+  expect(uploads[0].includes(Buffer.from("Content-Type: audio/webm"))).toBe(true);
+  expect(chatActions.filter(({ action }) => action === "sendMessage")).toHaveLength(0);
+
+  await send.click();
+  const message = chat.locator(`[data-dashboard-chat-message-id="${sentMessageId}"]`);
+  const play = message.getByRole("button", { name: "Play voice message", exact: true });
+  await expect(play).toBeEnabled();
+  await expect(message).not.toContainText("Attachment:");
+  await expect(record).toBeVisible();
+  await expect(draftAttachment).toHaveCount(0);
+  expect(chatActions.filter(({ action }) => action === "sendMessage")).toEqual([
+    expect.objectContaining({ threadId: "team", attachmentIds: [attachmentId] }),
+  ]);
+  await play.click();
+  const attachmentPreview = page.locator(".dashboard-chat-attachment-preview");
+  const audio = attachmentPreview.locator("audio");
+  await expect(attachmentPreview).toBeVisible();
+  await expect(audio).toBeVisible();
+  await expect(audio).toHaveJSProperty("controls", true);
+  await expect.poll(() => audio.evaluate((element) => element.readyState)).toBeGreaterThanOrEqual(2);
 });
 
 test("Chat attachment preview renders PDF pages under the production CSP", async ({ page }) => {

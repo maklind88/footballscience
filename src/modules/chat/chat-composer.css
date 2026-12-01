@@ -44,11 +44,11 @@
   line-height: 1.25rem !important;
 }
 
-.dashboard-chat-widget.is-open .dashboard-chat-form > :is(details, button[type="submit"]) {
+.dashboard-chat-widget.is-open .dashboard-chat-form > :is(details, .dashboard-chat-record-voice, button[type="submit"]) {
   margin: 0 0 var(--chat-composer-control-offset) !important;
 }
 
-.dashboard-chat-widget.is-open .dashboard-chat-form :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle, button[type="submit"]) {
+.dashboard-chat-widget.is-open .dashboard-chat-form :is(.dashboard-chat-attachment-button, .dashboard-chat-emoji-toggle, .dashboard-chat-record-voice, button[type="submit"]) {
   display: grid !important;
   place-items: center !important;
   width: var(--chat-composer-control) !important;
@@ -70,15 +70,28 @@
   color: var(--desktop-chat-ink, #18242a) !important;
 }
 
-.dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"] {
+.dashboard-chat-widget.is-open .dashboard-chat-form > :is(.dashboard-chat-record-voice, button[type="submit"]) {
   background: var(--desktop-chat-accent, #176b58) !important;
   color: var(--desktop-chat-on-accent, #fff) !important;
 }
 
-.dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"]:disabled,
-.dashboard-chat-widget.is-open .dashboard-chat-form:has(textarea:placeholder-shown):not([data-dashboard-chat-attachment-ready]) > button[type="submit"] {
+.dashboard-chat-widget.is-open .dashboard-chat-form > :is(.dashboard-chat-record-voice, button[type="submit"]):not(:disabled):hover {
+  filter: brightness(.92);
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-form > :is(.dashboard-chat-record-voice, button[type="submit"]):focus-visible {
+  outline: 2px solid var(--desktop-chat-accent, #176b58);
+  outline-offset: 3px;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-form > :is(.dashboard-chat-record-voice, button[type="submit"])[hidden] {
+  display: none !important;
+}
+
+.dashboard-chat-widget.is-open .dashboard-chat-form > button[type="submit"]:disabled {
   background: var(--desktop-chat-control, #edf0f1) !important;
   color: var(--desktop-chat-muted, #53636b) !important;
+  cursor: default;
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-form :is(.dashboard-chat-send-icon, .dashboard-chat-attachment-button > span, .dashboard-chat-emoji-toggle > span) {

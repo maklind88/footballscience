@@ -452,6 +452,19 @@ test("chat database adapter allows video attachments through API and storage con
   expect(source).toContain('"mp4", "mov", "m4v", "webm"');
 });
 
+test("chat database adapter and private storage accept recorded voice attachment formats", () => {
+  const { readFileSync } = require("node:fs");
+  const migrationPath = new URL("../supabase/migrations/20261201145502_chat_voice_attachment_mime_types.sql", import.meta.url);
+  const migration = readFileSync(migrationPath, "utf8");
+  for (const [mimeType, extension] of [["audio/webm", "webm"], ["audio/mp4", "m4a"], ["audio/ogg", "ogg"]]) {
+    expect(chatDatabase._private.isAllowedAttachmentMimeType(mimeType)).toBe(true);
+    expect(chatDatabase._private.safeFileExtension(`voice-note.${extension}`)).toBe(extension);
+    expect(migration).toContain(`'${mimeType}'`);
+  }
+  expect(migration).toContain("bucket.id = 'footballscience-chat-attachments'");
+  expect(migration).toContain("bucket.public is false");
+});
+
 test("chat moderation endpoint supports admin filters", () => {
   const { readFileSync } = require("node:fs");
   const path = require("node:path");

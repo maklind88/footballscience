@@ -29,6 +29,9 @@ const DEFAULT_ATTACHMENT_MIME_TYPES = [
   "video/quicktime",
   "video/webm",
   "video/x-m4v",
+  "audio/webm",
+  "audio/mp4",
+  "audio/ogg",
   "application/pdf",
   "text/plain",
   "text/csv",
@@ -36,7 +39,7 @@ const DEFAULT_ATTACHMENT_MIME_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ];
-const DEFAULT_ATTACHMENT_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "m4v", "webm", "pdf", "txt", "csv", "docx", "xlsx", "pptx"]);
+const DEFAULT_ATTACHMENT_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "m4v", "webm", "m4a", "ogg", "pdf", "txt", "csv", "docx", "xlsx", "pptx"]);
 const PAGE_SIZE_DEFAULT = 40;
 const PAGE_SIZE_MAX = 100;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -4189,6 +4192,7 @@ module.exports = {
     checkRateLimit,
     getDatabaseChatReadAction,
     hasActiveChatReadIntent,
+    isAllowedAttachmentMimeType,
     isUuid,
     messageMentionedUserIds,
     normalizeActionItemPriority,
@@ -4202,6 +4206,7 @@ module.exports = {
     participantClientPayload,
     participantMetadataForThreadRow,
     mapEnrichedMessage,
+    safeFileExtension,
     buildMessageDeliveryState,
     threadRequiresParticipantAccess,
     toLegacyThreadId,

@@ -379,6 +379,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     messageLimit = 50,
     conversationMessageLimit = 500,
     maxMessageLength = 1600,
+    isVoiceRecordingSupported = () => false,
     groupNameMinLength = 2,
     priorityOptions = [],
     escapeHtml = defaultEscapeHtml,
@@ -1350,6 +1351,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       detailsTab = "people",
     } = options;
     const isOpen = Boolean(state.isOpen);
+    const showVoiceRecording = isOpen && isVoiceRecordingSupported();
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId);
     const hasThreadMessages = messages.filter((message) =>
       message.threadId === activeThreadId && message.status !== "preview" &&
@@ -1747,7 +1749,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${renderTypingIndicator(activeThreadId, users, currentUser)}
           ${replyComposerMarkup}
           ${attachmentDraftMarkup}
-          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft?.status === "uploaded" ? " data-dashboard-chat-attachment-ready" : ""}>
+          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentDraft?.status === "uploaded" ? " data-dashboard-chat-attachment-ready" : ""}>
             <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
               <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
                 <span aria-hidden="true">+</span>
@@ -1781,7 +1783,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               ${mentionPickerMarkup}
             </div>
             ${emojiPickerMarkup}
-            <button type="submit" aria-label="Send message"${attachmentDraft && attachmentDraft.status !== "uploaded" ? " disabled" : ""}>
+            ${showVoiceRecording ? `<button type="button" class="dashboard-chat-record-voice" data-dashboard-chat-record-voice aria-label="Record voice message" title="Record voice message"${attachmentDraft ? " hidden" : ""}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M5.5 11.5v.5a6.5 6.5 0 0 0 13 0v-.5M12 18.5V22" />
+              </svg>
+            </button>` : ""}
+            <button type="submit" aria-label="Send message" title="Send message"${showVoiceRecording && !attachmentDraft ? " hidden" : ""}${attachmentDraft?.status !== "uploaded" ? " disabled" : ""}>
               <span class="dashboard-chat-send-icon" aria-hidden="true">&#8593;</span>
               <span class="dashboard-chat-send-label">Send</span>
             </button>

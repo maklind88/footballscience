@@ -5,6 +5,27 @@
   color: var(--fs-text);
 }
 
+#sessionPlannerWorkspace .session-planner-grid {
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+#sessionPlannerWorkspace :is(.session-tools-card, .session-tool-panel, .session-media-drop) {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace .session-player-board-panel-heading {
+  flex-wrap: wrap;
+}
+
+#sessionPlannerWorkspace .session-media-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
+}
+
+#sessionPlannerWorkspace .session-block-row[draggable="true"] .session-block-button {
+  padding-inline-end: 5.35rem;
+}
+
 #sessionPlannerWorkspace :is(.session-planner-hero, .session-card, .session-library-modal, .session-add-menu, .session-multiselect-menu) {
   border-color: var(--fs-border) !important;
   border-radius: 8px;
@@ -221,13 +242,40 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   background: transparent !important;
 }
 
+@media (min-width: 1181px) and (max-width: 1360px) {
+  #sessionPlannerWorkspace .session-builder-head {
+    flex-wrap: wrap;
+  }
+
+  #sessionPlannerWorkspace .session-builder-head > div:first-child {
+    flex-basis: 100%;
+  }
+
+  #sessionPlannerWorkspace .session-builder-side-actions {
+    justify-items: start;
+  }
+}
+
+@media (max-width: 1180px) {
+  #sessionPlannerWorkspace .session-planner-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 190px) {
+  #sessionPlannerWorkspace .session-blocks-card .session-card-head > div:first-child > span {
+    grid-column: 1 / -1;
+  }
+
+  #sessionPlannerWorkspace .session-blocks-card .session-card-actions {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
+
 @media (max-width: 820px) {
   #sessionPlannerWorkspace .session-planner-hero h1 {
     font-size: 1.65rem;
-  }
-
-  #sessionPlannerWorkspace .session-planner-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   #sessionPlannerWorkspace .session-date-controls {
@@ -253,20 +301,5 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 
   #sessionPlannerWorkspace :is(.session-builder-action-row, .session-post-notes-card > summary) {
     flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 480px) {
-  #sessionPlannerWorkspace :is(.session-tools-card, .session-tool-panel, .session-media-drop) {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-
-  #sessionPlannerWorkspace .session-player-board-panel-heading {
-    flex-wrap: wrap;
-  }
-
-  #sessionPlannerWorkspace .session-media-actions {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
   }
 }

@@ -48,7 +48,10 @@ async function expectFlatControls(root) {
   expect(withShadows).toEqual([]);
 }
 
-for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+for (const viewport of [
+  { width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 1100, height: 800 },
+  { width: 390, height: 844 }, { width: 320, height: 740 },
+]) {
   test(`Sessions is readable and fits both themes at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -90,6 +93,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
       await expect(root.locator(".session-block-button.is-active")).toHaveCSS("background-color", selectedBackground);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      const blockTitle = await root.locator(".session-block-button.is-active strong").boundingBox();
+      const blockControls = await root.locator(".session-block-row.is-active .session-block-order-controls").boundingBox();
+      expect(blockTitle.x + blockTitle.width).toBeLessThanOrEqual(blockControls.x + 1);
 
       for (const selector of [
         "h1", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
@@ -135,6 +141,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       if (dark) await expectFlatControls(dialog);
       await dialog.getByRole("button", { name: "Close print preview" }).click();
       await expect(dialog).toHaveCount(0);
+
+      await root.locator('[data-session-date="2026-12-02"]').click();
+      await expect(root.locator(".session-builder-title-input")).toHaveCount(0);
+      await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await root.locator(`[data-session-date="${date}"]`).click();
+      await expect(title).toHaveValue("Passing under pressure");
     }
   });
 }

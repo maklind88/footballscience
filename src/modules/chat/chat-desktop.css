@@ -236,10 +236,6 @@
     line-height: 1.2 !important;
   }
 
-  .dashboard-chat-widget.is-open .dashboard-chat-status.is-read .dashboard-chat-check {
-    color: var(--desktop-chat-accent) !important;
-  }
-
   .dashboard-chat-widget.is-open .dashboard-chat-empty-state strong {
     color: var(--desktop-chat-muted) !important;
     font-size: .84rem !important;

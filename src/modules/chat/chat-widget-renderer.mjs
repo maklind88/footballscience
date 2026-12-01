@@ -237,6 +237,15 @@ export function createDashboardChatMessageTextRenderer({ escapeHtml = defaultEsc
   };
 }
 
+function hasDashboardChatRecipientDelivery(message = {}) {
+  const source = String(message.delivery?.source || "").trim().toLowerCase();
+  // These sources only establish server storage or a read receipt.
+  if (source === "chat_read_receipts" || source === "derived") return false;
+  return [message.delivery?.status, message.status].some(
+    (status) => String(status || "").trim().toLowerCase() === "delivered"
+  );
+}
+
 export function renderDashboardChatMessageStatus(message = {}, currentUser = {}, escapeHtml = defaultEscapeHtml) {
   if (message.userId !== currentUser?.id) {
     return "";
@@ -254,18 +263,17 @@ export function renderDashboardChatMessageStatus(message = {}, currentUser = {},
     ? status
     : readCount || deliveryStatus === "read" || status === "read"
       ? "read"
-      : deliveryStatus === "delivered" || status === "delivered"
+      : hasDashboardChatRecipientDelivery(message)
         ? "delivered"
         : "sent";
   const statusIcon = statusKey === "pending" ? "..." : statusKey === "failed" ? "!" : "";
-  const checkCount = statusKey === "sent" ? 1 : statusKey === "delivered" || statusKey === "read" ? 2 : 0;
-  const statusMarkup = checkCount
-    ? `<span class="dashboard-chat-check-cluster ${statusKey === "read" ? "is-read" : "is-checkmark"}">
-      ${Array.from({ length: checkCount })
-        .map(() => `<span class="dashboard-chat-check" aria-hidden="true">✓</span>`)
-        .join("")}
-    </span>`
-    : `<span class="dashboard-chat-check-label" aria-hidden="true">${statusIcon}</span>`;
+  const hasTwoChecks = statusKey === "delivered" || statusKey === "read";
+  const statusMarkup = statusIcon
+    ? `<span class="dashboard-chat-check-label" aria-hidden="true">${statusIcon}</span>`
+    : `<svg class="dashboard-chat-check-cluster ${statusKey === "read" ? "is-read" : "is-checkmark"}" viewBox="0 0 ${hasTwoChecks ? 18 : 13} 11" aria-hidden="true" focusable="false">
+      <path class="dashboard-chat-check" d="M1.25 5.35 2.4 4.25 5.15 7 11.15 1 12.25 2.12 5.15 9.22Z"/>
+      ${hasTwoChecks ? '<path class="dashboard-chat-check" d="M7.5 7.05 8.62 5.93 9.68 7 15.7 1 16.8 2.12 9.68 9.22Z"/>' : ""}
+    </svg>`;
   const statusLabel =
     statusKey === "pending" ? "Sending" : statusKey === "failed" ? "Not sent" : statusKey === "read" ? (readCount ? `Read by ${readCount}` : "Read") : statusKey === "delivered" ? "Delivered" : "Sent";
   return `<div class="dashboard-chat-status is-${statusKey}" data-dashboard-chat-message-delivery-status="${escapeHtml(statusKey)}" title="${escapeHtml(statusLabel)}" aria-label="${escapeHtml(statusLabel)}">
@@ -612,8 +620,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     if (latestOwnDeliveryStatus === "read") {
       return { key: "read", label: "Read", detail: "Latest message has been read.", retryMessageId: "" };
     }
-    if (latestOwnDeliveryStatus === "delivered" || latestOwnStatus === "delivered") {
-      return { key: "delivered", label: "Delivered", detail: "Latest message reached the conversation.", retryMessageId: "" };
+    if (latestOwnMessage && hasDashboardChatRecipientDelivery(latestOwnMessage)) {
+      return { key: "delivered", label: "Delivered", detail: "Latest message reached a recipient.", retryMessageId: "" };
     }
     return latestOwnMessage
       ? { key: "sent", label: "Sent", detail: "Latest message is safely stored.", retryMessageId: "" }

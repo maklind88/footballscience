@@ -677,6 +677,16 @@ test("chat API domain keeps explicit delivery payloads after normalization", asy
     source: "chat_read_receipts",
   });
   expect(message.readBy).toEqual(["u1", "u2"]);
+  const unconfirmed = runtime.normalizeDashboardApiMessage({
+    id: "m-unconfirmed",
+    threadId: "team",
+    userId: "u1",
+    text: "Stored without a recipient receipt",
+    status: "sent",
+  });
+  expect(renderDashboardChatMessageStatus(unconfirmed, getCurrentPlatformUser(), escapeHtml)).toContain(
+    'data-dashboard-chat-message-delivery-status="sent"'
+  );
 });
 
 test("chat delivery status labels are explicit on own message footers", () => {
@@ -689,19 +699,31 @@ test("chat delivery status labels are explicit on own message footers", () => {
 
   expect(sent).toContain('data-dashboard-chat-message-delivery-status="sent"');
   expect(sent).toContain("Sent");
-  expect(sent.match(/class="dashboard-chat-check"/g)).toHaveLength(1);
+  expect(sent).toMatch(/<svg\b[^>]*aria-hidden="true"/);
+  expect(sent.match(/<path\b/g)).toHaveLength(1);
   expect(pending).toContain('data-dashboard-chat-message-delivery-status="pending"');
   expect(pending).toContain("Sending");
+  expect(pending).not.toContain("<svg");
   expect(failed).toContain('data-dashboard-chat-message-delivery-status="failed"');
   expect(failed).toContain("Not sent");
+  expect(failed).not.toContain("<svg");
   expect(read).toContain('data-dashboard-chat-message-delivery-status="read"');
   expect(read).toContain("Read by 1");
-  expect(read).toContain("dashboard-chat-check-cluster is-read");
-  expect(read.match(/class="dashboard-chat-check"/g)).toHaveLength(2);
+  expect(read.match(/<svg\b/g)).toHaveLength(1);
+  expect(read.match(/<path\b/g)).toHaveLength(2);
   expect(delivered).toContain('data-dashboard-chat-message-delivery-status="delivered"');
   expect(delivered).toContain("Delivered");
-  expect(delivered).toContain("dashboard-chat-check-cluster is-checkmark");
-  expect(delivered.match(/class="dashboard-chat-check"/g)).toHaveLength(2);
+  expect(delivered.match(/<svg\b/g)).toHaveLength(1);
+  expect(delivered.match(/<path\b/g)).toHaveLength(2);
+  const inferred = renderDashboardChatMessageStatus({
+    id: "m6",
+    userId: "u1",
+    status: "sent",
+    readBy: ["u1"],
+    delivery: { status: "delivered", source: "chat_read_receipts" },
+  }, currentUser, escapeHtml);
+  expect(inferred).toContain('data-dashboard-chat-message-delivery-status="sent"');
+  expect(inferred.match(/<path\b/g)).toHaveLength(1);
 });
 
 test("chat widget preserves open dialog drafts across sync rerenders", () => {

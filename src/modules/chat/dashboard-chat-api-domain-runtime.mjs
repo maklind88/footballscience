@@ -579,9 +579,7 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
         ? "read"
         : ["pending", "failed", "deleted"].includes(fallbackStatus)
           ? fallbackStatus
-          : String(message.id || message.messageId || "").trim()
-            ? "delivered"
-            : "sent";
+          : "sent";
 
     return {
       status,

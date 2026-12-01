@@ -97,23 +97,33 @@
 }
 
 .dashboard-chat-widget .dashboard-chat-check-cluster {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 1.5px !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
+  display: block !important;
+  width: 1.125rem;
+  height: .6875rem;
+  color: var(--desktop-chat-muted, #64748b) !important;
+}
+
+.dashboard-chat-widget .dashboard-chat-status.is-sent .dashboard-chat-check-cluster {
+  width: .8125rem;
 }
 
 .dashboard-chat-widget .dashboard-chat-check {
-  display: inline-block !important;
-  color: var(--desktop-chat-muted, #64748b) !important;
-  font-size: 0.72rem !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
+  color: inherit !important;
+  fill: currentColor;
 }
 
-.dashboard-chat-widget .dashboard-chat-status.is-read .dashboard-chat-check {
-  color: #53bdeb !important;
+.dashboard-chat-widget .dashboard-chat-check-cluster.is-read {
+  color: #175cd3 !important;
+}
+
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget .dashboard-chat-check-cluster.is-read {
+  color: #8bc6ff !important;
+}
+
+.dashboard-chat-widget .dashboard-chat-check-cluster.is-read .dashboard-chat-check {
+  stroke: currentColor;
+  stroke-width: .5px;
+  stroke-linejoin: round;
 }
 
 .dashboard-chat-widget .dashboard-chat-widget-toast[hidden] {

@@ -1450,22 +1450,37 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
   await expect(status).toHaveAttribute("aria-label", "Read by 1");
   await expect(delivered).toHaveAttribute("aria-label", "Delivered");
   await expect(sent).toHaveAttribute("aria-label", "Sent");
-  await expect(sent.locator(".dashboard-chat-check")).toHaveCount(1);
-  for (const receipt of [status, delivered]) {
-    const ticks = receipt.locator(".dashboard-chat-check");
-    await expect(ticks).toHaveCount(2);
-    const [first, second] = await ticks.evaluateAll((checks) => checks.map((check) => {
-      const { left, right, width } = check.getBoundingClientRect();
-      return { left, right, width, color: getComputedStyle(check).color };
-    }));
+  const sentSvg = sent.locator("svg.dashboard-chat-check-cluster");
+  const deliveredSvg = delivered.locator("svg.dashboard-chat-check-cluster");
+  const readSvg = status.locator("svg.dashboard-chat-check-cluster");
+  await expect(sentSvg.locator("path.dashboard-chat-check")).toHaveCount(1);
+  const measureReceipt = (icon) => icon.evaluate((svg) => ({
+    width: svg.getBoundingClientRect().width,
+    ticks: Array.from(svg.querySelectorAll("path.dashboard-chat-check"), (path) => {
+      const { left, right, width } = path.getBoundingClientRect();
+      const style = getComputedStyle(path);
+      return { left, right, width, fill: style.fill, stroke: style.stroke, strokeWidth: parseFloat(style.strokeWidth) };
+    }),
+  }));
+  const sentIcon = await measureReceipt(sentSvg);
+  const deliveredIcon = await measureReceipt(deliveredSvg);
+  const readIcon = await measureReceipt(readSvg);
+  for (const icon of [deliveredIcon, readIcon]) {
+    expect(icon.ticks).toHaveLength(2);
+    expect(icon.width).toBeLessThan(sentIcon.width * 1.6);
+    const [first, second] = icon.ticks;
     expect(first.width).toBeGreaterThan(0);
     expect(second.width).toBeGreaterThan(0);
-    expect(second.left - first.right).toBeGreaterThanOrEqual(1);
-    expect(second.left - first.right).toBeLessThanOrEqual(3);
-    expect(second.color).toBe(first.color);
+    expect(second.left).toBeGreaterThan(first.left);
+    expect(second.left).toBeLessThan(first.right);
+    expect(second.fill).toBe(first.fill);
   }
-  const tickColor = (receipt) => receipt.locator(".dashboard-chat-check").first().evaluate((tick) => getComputedStyle(tick).color);
-  expect(await tickColor(status)).not.toBe(await tickColor(delivered));
+  expect(deliveredIcon.ticks[0].fill).toBe(sentIcon.ticks[0].fill);
+  expect(deliveredIcon.ticks.every(({ stroke }) => stroke === "none")).toBe(true);
+  expect(readIcon.ticks.every(({ fill, stroke, strokeWidth }) => strokeWidth > 0 && stroke === fill)).toBe(true);
+  const [red, green, blue] = readIcon.ticks[0].fill.match(/\d+/g).map(Number);
+  expect(blue - red).toBeGreaterThan(45);
+  expect(blue - green).toBeGreaterThan(25);
 
   const statusGeometry = await message.evaluate((node) => {
     const bubble = node.querySelector(".dashboard-chat-message-content");
@@ -1485,7 +1500,7 @@ test("Chat delivery checks stay legible inside the bubble and emoji enters the c
     };
     const bubbleColor = getComputedStyle(bubble).backgroundColor;
     const timeColor = getComputedStyle(time).color;
-    const checkColor = getComputedStyle(check).color;
+    const checkColor = getComputedStyle(check).fill;
     const contrastOnBubble = (color) => {
       const foreground = luminance(color);
       const background = luminance(bubbleColor);

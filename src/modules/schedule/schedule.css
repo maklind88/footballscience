@@ -423,13 +423,7 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
 .schedule-planner-note-overlay footer button[type=submit]{background:#1d1d1f;color:#fff}
 .schedule-planner-note-overlay footer button:disabled{cursor:default;opacity:.38}
 @keyframes schedulePlannerNoteIn{from{opacity:0;transform:translateY(.36rem) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-body.is-dark-mode .platform-schedule-view .schedule-planner-month{background:var(--dark-surface-soft)!important;border-color:var(--dark-line)!important;box-shadow:0 16px 40px #0000003d!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-month h3{color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-day,body.is-dark-mode .platform-schedule-view .schedule-planner-day.has-events{background:#ffffff12!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-day.is-selected{border-color:#81d29f66!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-date,body.is-dark-mode .platform-schedule-view .schedule-planner-empty{background:#ffffff14!important;border-color:var(--dark-line)!important;color:inherit!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-date span{color:var(--dark-muted)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-date strong{color:var(--dark-text)!important;background:#94a3b82e!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-day.is-today .schedule-planner-date strong{color:#fff!important;background:var(--schedule-event-solid,#60a5fa)!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip{background:#ffffff14!important;border-color:var(--dark-line)!important;color:var(--schedule-event-text,var(--dark-text))!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-training{background:#458bce3d!important;color:#eff6ff!important}
@@ -438,26 +432,122 @@ body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-meetin
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-travel{background:#be7d2342!important;color:#fef3c7!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-recovery{background:#2691963d!important;color:#ccfbf1!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-off{background:#94a3b824!important;color:#d5e3ec!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-selected{border-color:#f8fafcbf!important;box-shadow:inset 0 0 0 2px #f8fafcd1,0 2px 6px #0006!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-add input,body.is-dark-mode .platform-schedule-view .schedule-planner-edit input{background:#060c12d6!important;border-color:var(--dark-line-strong)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-add input:focus,body.is-dark-mode .platform-schedule-view .schedule-planner-edit input:focus{border-color:#60a5fa73!important;box-shadow:0 0 0 3px #60a5fa2e!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-selected {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 body.is-dark-mode .platform-schedule-view .schedule-planner-note-indicator{background:#0f172af0!important;border-color:var(--dark-line-strong)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-context-menu{background:var(--dark-surface-soft)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-context-menu.is-anchored::before{background:var(--dark-surface-soft)!important;border-color:var(--dark-line)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-context-menu h3{color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-context-menu p{color:var(--dark-muted)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-menu-button,body.is-dark-mode .platform-schedule-view .schedule-planner-context-menu footer button{background:#ffffff14!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-feedback{background:#e2e8f0!important;color:#0f172a!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button{background:#0f172a18!important;color:#0f172a!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button[data-schedule-undo]{background:#0f172a!important;color:#fff!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay{background:var(--dark-surface-soft)!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay.is-anchored::before{background:var(--dark-surface-soft)!important;border-color:var(--dark-line)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay h3,body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay header button{color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay p{color:var(--dark-muted)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay header button,body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay footer button{background:#ffffff18!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay footer button[type=submit]{background:#e2e8f0!important;color:#0f172a!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-overlay textarea{background:#060c12d6!important;border-color:var(--dark-line-strong)!important;color:var(--dark-text)!important}
 @media (max-width:1180px){.schedule-planner-grid{grid-template-columns:repeat(var(--schedule-planner-months,3),minmax(0,1fr))}}
 @media (max-width:980px){.schedule-planner-grid{grid-template-columns:repeat(var(--schedule-planner-months,2),minmax(0,1fr))}}
 @media (max-width:760px){.schedule-planner-grid{grid-template-columns:1fr}}
 @media (max-width:760px){.schedule-planner-month{padding:.62rem;border-radius:16px}.schedule-planner-month>header{align-items:flex-start;flex-direction:column}.schedule-planner-day{grid-template-columns:3.25rem minmax(0,1fr);gap:.24rem}.schedule-planner-events{align-items:stretch}.schedule-planner-event-chip,.schedule-planner-add,.schedule-planner-edit{width:100%;flex-basis:100%}.schedule-planner-event-chip{border-radius:10px}.schedule-planner-add input,.schedule-planner-edit input{border-radius:10px}.schedule-planner-context-menu{width:min(18rem,calc(100vw - 1.2rem))}.schedule-planner-feedback{width:calc(100% - 1rem);border-radius:14px;flex-wrap:wrap}}
+
+/* Theme the planner chrome without overriding event tones or status indicators. */
+.platform-content:has(> .platform-schedule-view.is-active),
+body .platform-schedule-view.is-active {
+  background: var(--fs-page-bg) !important;
+}
+
+.platform-schedule-view .schedule-workspace {
+  background: transparent !important;
+  color: var(--fs-text) !important;
+}
+
+.platform-schedule-view :is(.schedule-hero-card, .schedule-board-card, .schedule-planner-month, .schedule-planner-context-menu, .schedule-planner-note-overlay) {
+  background: var(--fs-panel-bg-strong) !important;
+  border-color: var(--fs-border) !important;
+  color: var(--fs-text) !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+
+.platform-schedule-view :is(.schedule-planner-context-menu, .schedule-planner-note-overlay).is-anchored::before {
+  background: var(--fs-panel-bg-strong);
+  border-color: var(--fs-border);
+  box-shadow: none;
+}
+
+.platform-schedule-view :is(.schedule-toolbar, .schedule-planner-day) {
+  background: var(--fs-control-muted) !important;
+}
+
+.platform-schedule-view :is(.schedule-toolbar, .schedule-planner-day:not(.is-selected, .is-drop-target)) {
+  border-color: var(--fs-border) !important;
+}
+
+.platform-schedule-view :is(.schedule-title, .schedule-planner-month h3, .schedule-planner-context-menu h3, .schedule-planner-note-overlay h3) {
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-schedule-view :is(.schedule-hero-card .placeholder-tag, .schedule-planner-date span, .schedule-planner-context-menu p, .schedule-planner-note-overlay p) {
+  color: var(--fs-text-muted) !important;
+}
+
+.platform-schedule-view .schedule-planner-date {
+  background: transparent !important;
+}
+
+.platform-schedule-view .schedule-planner-day:not(.is-today) .schedule-planner-date strong {
+  background: var(--fs-surface-muted);
+  color: var(--fs-text-strong);
+}
+
+.platform-schedule-view :is(.schedule-nav-button, .schedule-today-button, .schedule-planner-context-menu button, .schedule-planner-note-overlay button) {
+  background: var(--fs-button-bg) !important;
+  border-color: var(--fs-border) !important;
+  color: var(--fs-text-strong) !important;
+}
+
+.platform-schedule-view :is(.schedule-nav-button, .schedule-today-button, .schedule-planner-context-menu button, .schedule-planner-note-overlay button):hover:not(:disabled) {
+  background: var(--fs-button-bg-hover) !important;
+  border-color: var(--fs-border-strong) !important;
+}
+
+.platform-schedule-view .schedule-planner-note-overlay button[type=submit] {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+.platform-schedule-view .schedule-planner-note-overlay button[type=submit]:hover:not(:disabled) {
+  background: var(--fs-control-action-hover) !important;
+}
+
+.platform-schedule-view :is(.schedule-planner-add input, .schedule-planner-edit input, .schedule-planner-note-overlay textarea) {
+  background: var(--fs-input-bg) !important;
+  border-color: var(--fs-input-border) !important;
+  color: var(--fs-text) !important;
+}
+
+.platform-schedule-view .schedule-planner-add input::placeholder {
+  color: var(--fs-text-muted);
+}
+
+body.is-dark-mode .platform-schedule-view,
+body.is-dark-mode .platform-schedule-view :is(button, [role="button"], input, textarea, .schedule-planner-day),
+body.is-dark-mode .schedule-planner-feedback button,
+body.is-dark-mode[data-active-workspace="schedule"] .platform-confirm-dialog button,
+body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="schedule"] :is(
+  .dashboard-chat-widget-root, .dashboard-chat-widget, .dashboard-chat-launcher
+) {
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+body.is-dark-mode .platform-schedule-view :is(button, [role="button"], input, textarea):focus-visible,
+body.is-dark-mode .schedule-planner-feedback button:focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 1px;
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-planner-day.is-today:not(.is-selected, .is-drop-target) {
+  outline: 2px solid var(--schedule-event-solid, var(--fs-control-action));
+  outline-offset: -2px;
+}
+
+.platform-schedule-view .schedule-planner-day.is-drop-target {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
+}

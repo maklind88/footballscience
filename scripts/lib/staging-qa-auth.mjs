@@ -5,6 +5,10 @@ const productionBackend = "https://bustidorxevacosqhkcz.supabase.co";
 
 const protectionHeader = "x-vercel-trusted-oidc-idp-token";
 
+export function isCanonicalStagingBaseUrl(input) {
+  return input === canonicalStagingOrigin || input === `${canonicalStagingOrigin}/`;
+}
+
 export function isCanonicalStagingOrigin(input) {
   try {
     const url = new URL(input);

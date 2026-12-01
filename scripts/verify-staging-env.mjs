@@ -1,4 +1,5 @@
 import process from "node:process";
+import { canonicalStagingOrigin, isCanonicalStagingBaseUrl } from "./lib/staging-qa-auth.mjs";
 
 const required = process.argv.includes("--required");
 const failures = [];
@@ -33,9 +34,9 @@ if (stagingSupabaseRef && productionSupabaseRef && stagingSupabaseRef === produc
   failures.push("STAGING_SUPABASE_PROJECT_REF must not equal SUPABASE_PROJECT_REF.");
 }
 
-if (stagingBaseUrl) {
-  if (!stagingHost) {
-    failures.push("STAGING_QA_BASE_URL must be a valid URL.");
+if (required || stagingBaseUrl) {
+  if (!isCanonicalStagingBaseUrl(stagingBaseUrl)) {
+    failures.push(`STAGING_QA_BASE_URL must be ${canonicalStagingOrigin}.`);
   }
   if (stagingHost && productionHost && stagingHost === productionHost) {
     failures.push("STAGING_QA_BASE_URL must not point at the production host.");

@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
 import { createInterface } from "node:readline";
-import { isCanonicalStagingOrigin, verifyStagingQaBackend } from "./lib/staging-qa-auth.mjs";
+import { canonicalStagingOrigin, isCanonicalStagingBaseUrl, verifyStagingQaBackend } from "./lib/staging-qa-auth.mjs";
 import { readVercelProjectLink, verifyCanonicalVercelProjectLink } from "./lib/vercel-project-link.mjs";
 import { verifyStagingWriteTarget } from "./verify-staging-write-target.mjs";
 
@@ -12,6 +12,11 @@ const stagingBaseUrl = String(process.env.STAGING_QA_BASE_URL || "").trim();
 const stagingUsername = String(process.env.STAGING_QA_USERNAME || "").trim();
 const stagingPassword = String(process.env.STAGING_QA_PASSWORD || "").trim();
 const missing = [];
+
+if (stagingBaseUrl && !isCanonicalStagingBaseUrl(stagingBaseUrl)) {
+  console.error(`STAGING_QA_BASE_URL must be ${canonicalStagingOrigin}.`);
+  process.exit(1);
+}
 
 if (!stagingBaseUrl) {
   missing.push("STAGING_QA_BASE_URL");
@@ -34,7 +39,6 @@ if (missing.length) {
 }
 
 function getStagingOidcToken() {
-  if (!isCanonicalStagingOrigin(stagingBaseUrl)) return "";
   if (process.env.VERCEL_OIDC_TOKEN) return process.env.VERCEL_OIDC_TOKEN;
   const rootDir = process.cwd();
   verifyCanonicalVercelProjectLink({ rootDir, repairFromFallback: false });
@@ -67,7 +71,7 @@ if (verifyAlias) {
   console.log(`Staging alias and isolated backend verified for ${proof.buildId}.`);
   process.exit(0);
 }
-if (!releaseFixtures && isCanonicalStagingOrigin(stagingBaseUrl)) await verifyStagingQaBackend();
+if (!releaseFixtures) await verifyStagingQaBackend();
 
 const testEnv = {
   ...process.env,

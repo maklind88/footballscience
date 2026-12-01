@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import {
   canonicalStagingBackend, canonicalStagingOrigin, fetchStagingQaRoute, stagingQaHeaders, verifyStagingQaBackend,
@@ -10,6 +12,24 @@ const env = { VERCEL_OIDC_TOKEN: "synthetic-staging-oidc" };
 const stageUrl = canonicalStagingOrigin + "/api/client-config";
 const production = "https://footballscience.xyz";
 const productionBackend = "https://bustidorxevacosqhkcz.supabase.co";
+
+test("staging entry points reject an alternate address before launching browser QA", () => {
+  const cwd = fileURLToPath(new URL("../", import.meta.url));
+  for (const baseUrl of [production, "https://alternate-preview.example.test", canonicalStagingOrigin + "/?preview=1"]) {
+    for (const script of ["verify-staging-env.mjs", "run-staging-live-qa.mjs"]) {
+      const result = spawnSync(process.execPath, [`scripts/${script}`, "--required"], {
+        cwd, encoding: "utf8", timeout: 5_000,
+        env: {
+          PATH: "/nonexistent", STAGING_QA_BASE_URL: baseUrl, STAGING_SUPABASE_PROJECT_REF: "synthetic-stage",
+          STAGING_QA_USERNAME: "synthetic-user", STAGING_QA_PASSWORD: "synthetic-password",
+        },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`STAGING_QA_BASE_URL must be ${canonicalStagingOrigin}.`);
+      expect(result.stderr).not.toContain("Could not start Playwright staging QA.");
+    }
+  }
+});
 
 test("short-lived QA authentication attaches only to canonical staging requests", () => {
   const original = { Authorization: "synthetic-staff-session", [header.toUpperCase()]: "supplied" };

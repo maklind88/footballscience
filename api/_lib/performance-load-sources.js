@@ -69,23 +69,30 @@ function uniqueById(items) {
   return items.filter((item) => typeof item?.id === "string" && item.id.trim() && counts.get(item.id) === 1);
 }
 
-async function readPerformanceRoster(readState = readSnapshot, { squadOnly = false } = {}) {
+async function readRosterState(readState) {
   const squadEntry = await readState(squadKey);
   const squad = squadEntry && !squadEntry.removed ? JSON.parse(squadEntry.value) : null;
   if (!Array.isArray(squad?.players)) throw new Error("Central Performance sources are incomplete.");
+  return squad;
+}
 
-  const { selectActivePerformanceProfiles, selectPerformanceSquadPlayers } =
-    await import("../../src/modules/performance/performance-squad-roster.mjs");
+async function readPerformanceRoster(readState = readSnapshot, { squadOnly = false } = {}) {
+  const [squad, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
+    readRosterState(readState), import("../../src/modules/performance/performance-squad-roster.mjs"),
+  ]);
   return (squadOnly ? selectPerformanceSquadPlayers : selectActivePerformanceProfiles)(squad);
 }
 
 async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true } = {}) {
-  const [players, scheduleEntry] = await Promise.all([
-    readPerformanceRoster(readState, { squadOnly }), readState(scheduleKey),
+  const [squad, scheduleEntry, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
+    readRosterState(readState), readState(scheduleKey), import("../../src/modules/performance/performance-squad-roster.mjs"),
   ]);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
   if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
 
+  const squadPlayers = selectPerformanceSquadPlayers(squad);
+  const players = squadOnly ? squadPlayers : selectActivePerformanceProfiles(squad);
+  const squadPlayerIds = new Set(squadPlayers.map(({ id }) => id));
   const playerKeys = players.map(({ id }) => `player:${id}`);
   const roleKeys = players.map(({ position, roleGroup }) => position || roleGroup)
     .filter((role) => typeof role === "string" && role.trim() && role.length <= 195)
@@ -97,7 +104,7 @@ async function readPerformanceSources(week, end, readState = readSnapshot, { squ
     );
   const activityIds = activities.map(({ id }) => id);
 
-  return { players, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
+  return { players, squadPlayerIds, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
 }
 
 function readPlayerPortalSources(week, end) {

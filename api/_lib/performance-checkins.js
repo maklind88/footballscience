@@ -1,4 +1,5 @@
 const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
+const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
 
 const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
 const playerWellnessRatings = new Set(["1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"]);
@@ -93,7 +94,9 @@ async function openRpe(scope, week, sources, body, rpc, now) {
       playerIds.some((id) => typeof id !== "string" || !sources.subjectKeys.has(playerKey(id)))) {
     return fail(400, "Choose a saved activity and eligible Squad players.");
   }
-  if (!currentCourageActivity(activity, now())) return fail(400, "Wait until the activity has taken place.");
+  const currentTime = now();
+  if (!currentCourageActivity(activity, currentTime)) return fail(400, "Wait until the activity has taken place.");
+  if (canRateScheduledActivity(activity, currentTime)) return fail(409, "RPE is already available in the player app.");
   const opened = await rpc("open_performance_rpe", {
     ...scopeFields(scope), p_activity_id: activity.id, p_activity_date: activity.date, p_player_ids: playerIds,
   });
@@ -132,7 +135,9 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
     const activities = new Map(sources.activities.map((activity) => {
       const { id, date, title } = activity;
       return [id, { id, date, title: typeof title === "string" ? title.slice(0, 160) : "Activity",
-        canOpen: currentCourageActivity(activity, currentTime) }];
+        canOpen: currentCourageActivity(activity, currentTime),
+        ...(canRateScheduledActivity(activity, currentTime) ? { autoRpe: true } : {}),
+      }];
     }));
     const dates = new Set(Array.from({ length: 7 }, (_, index) =>
       nextDay(week, index)));

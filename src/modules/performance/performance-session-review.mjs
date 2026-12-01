@@ -107,13 +107,14 @@ function sessionRpe(view, activityId, players) {
     .map(({ playerId, rating }) => [playerId, rating]));
 }
 
-function renderSessionRpe(view, ratings) {
+function renderSessionRpe(view, ratings, automatic) {
   if (!view) return "";
   const answered = ratings ? [...ratings.values()].filter(Number.isInteger) : [];
   const average = answered.length ? answered.reduce((sum, rating) => sum + rating, 0) / answered.length : null;
   const status = view.phase === "loading" ? "Loading responses…"
     : view.phase === "error" ? "Responses are temporarily unavailable."
-      : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded` : "RPE has not been opened for this activity.";
+      : automatic ? `${answered.length} ${answered.length === 1 ? "response" : "responses"} · Available in the player app`
+        : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded` : "RPE has not been opened for this activity.";
   return `<div class="pr-review-rpe" aria-label="Session RPE">
     <strong>Session RPE</strong>
     ${average === null ? "" : `<b>${timeFormat.format(average)} / 10 average</b>`}
@@ -164,6 +165,7 @@ export function renderSessionReview(context, renderEditor) {
   const metric = loadMetrics.find(({ key }) => key === reviewMetric);
   const comparison = createSessionComparison(players, activity.id, metric, context.draft.getTargets, context.gps);
   const ratings = sessionRpe(reviewCheckins, activity.id, players);
+  const automaticRpe = reviewCheckins?.activities?.some(({ id, autoRpe }) => id === activity.id && autoRpe === true);
   return `<section class="pr-session-review" aria-label="Session review">
     ${strip}
     ${sessionHeading(context)}
@@ -173,7 +175,7 @@ export function renderSessionReview(context, renderEditor) {
     </div>
     ${analysis({ ...context, players }, metric, comparison)}
     ${renderDayPlan(day, activity, context.escape)}
-    ${renderSessionRpe(reviewCheckins, ratings)}
+    ${renderSessionRpe(reviewCheckins, ratings, automaticRpe)}
     ${match ? '<p class="pr-review-minute-note">Match GPS time is the recorded device session. Official playing minutes are unavailable.</p>' : ""}
     ${reviewEditing
       ? renderEditor({ ...context, showGps: true, reviewMode: true })

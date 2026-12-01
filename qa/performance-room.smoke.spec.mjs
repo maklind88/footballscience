@@ -480,7 +480,8 @@ test("Session review leads from match to training and saves only intentional pla
         canManageAccounts: true,
         linkedPlayerIds: ["qa-player-a", "qa-player-b"],
         players: entries[squadKey].players,
-        activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
+        activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting")
+          .map((activity) => activity.id === "qa-first" ? { ...activity, autoRpe: true } : activity),
         wellness: [],
         rpe: [
           { playerId: "qa-player-a", activityId: "qa-training", date: day, rating: 7 },
@@ -527,7 +528,7 @@ test("Session review leads from match to training and saves only intentional pla
   await review.getByRole("button", { name: "First match", exact: true }).click();
   await expect(review.getByRole("heading", { name: "First match" })).toBeVisible();
   await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("9 / 10");
-  await expect(review.getByText("1 of 1 assigned players responded")).toBeVisible();
+  await expect(review.getByText("1 response · Available in the player app")).toBeVisible();
   await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("94.2 min");
   await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("32 min");
   await expect(review.getByText(/Official playing minutes are unavailable/)).toBeVisible();

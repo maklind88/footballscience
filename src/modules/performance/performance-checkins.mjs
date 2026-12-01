@@ -144,31 +144,35 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
   const ratings = [...responses.values()].map(({ rating }) => rating).filter(Number.isInteger);
   const average = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
   const linked = new Set(linkedPlayerIds);
-  const selectable = (id) => activity?.canOpen !== false && linked.has(id) && !responses.has(id);
+  const automatic = activity?.autoRpe === true;
+  const selectable = (id) => !automatic && activity?.canOpen !== false && linked.has(id) && !responses.has(id);
+  const count = automatic ? `${ratings.length} ${ratings.length === 1 ? "response" : "responses"}`
+    : `${ratings.length} / ${responses.size} assigned players answered`;
   return `<section class="pr-checkin-section pr-panel">
     <header class="pr-panel-head">
-      <div><h2>Session RPE</h2><p>${ratings.length} / ${responses.size} assigned players answered</p></div>
+      <div><h2>Session RPE</h2><p>${count}</p></div>
       ${average !== null ? `<strong>${format.format(average)} / 10 <small>Average response</small></strong>` : ""}
     </header>
     ${activity ? `<label class="pr-plan-select"><span>Activity</span>
       <select data-pr-checkin-activity data-pr-focus="checkin-activity"${saving ? " disabled" : ""}>
       ${activities.map(({ id, date, title }) => `<option value="${escape(id)}"${activity.id === id ? " selected" : ""}>${dateLabel(date)} · ${escape(title)}</option>`).join("")}</select></label>
-      <form data-pr-rpe-form data-pr-rpe-activity="${escape(activity.id)}">
+      ${automatic ? '<p class="pr-footnote">Available automatically in the player app.</p>'
+        : `<form data-pr-rpe-form data-pr-rpe-activity="${escape(activity.id)}">`}
         <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable RPE responses">
           <table class="pr-table pr-checkin-table"><thead><tr><th scope="col">Player</th><th scope="col">Response</th>
-            <th scope="col"><label><input type="checkbox" data-pr-rpe-all${saving || !players.some(({ id }) => selectable(id)) ? " disabled" : ""}> Select all eligible</label></th></tr></thead>
+            ${automatic ? "" : `<th scope="col"><label><input type="checkbox" data-pr-rpe-all${saving || !players.some(({ id }) => selectable(id)) ? " disabled" : ""}> Select all eligible</label></th>`}</tr></thead>
           <tbody>${players.map(({ id, name }) => {
             const response = responses.get(id);
             const answered = Number.isInteger(response?.rating);
-            const state = !linked.has(id) ? "Account not linked" : response ? "Awaiting response" : "Not opened";
+            const state = !linked.has(id) ? "Account not linked" : automatic || response ? "Awaiting response" : "Not opened";
             return `<tr><th scope="row">${escape(name)}</th>
               <td>${answered ? `<strong>${response.rating} / 10</strong>` : state}</td>
-              <td>${!selectable(id) ? "—" : `<input type="checkbox" name="playerId" value="${escape(id)}" aria-label="Open RPE for ${escape(name)}"${saving ? " disabled" : ""}>`}</td></tr>`;
+              ${automatic ? "" : `<td>${!selectable(id) ? "—" : `<input type="checkbox" name="playerId" value="${escape(id)}" aria-label="Open RPE for ${escape(name)}"${saving ? " disabled" : ""}>`}</td>`}</tr>`;
           }).join("")}</tbody></table>
         </div>
-        ${activity.canOpen === false ? '<p class="pr-footnote">RPE opens after the activity.</p>' : ""}
+        ${automatic ? "" : `${activity.canOpen === false ? '<p class="pr-footnote">RPE opens after the activity.</p>' : ""}
         <button class="pr-plan-primary" type="submit" data-pr-focus="open-rpe"${saving || !players.some(({ id }) => selectable(id)) ? " disabled" : ""}>Open RPE for completed session</button>
-      </form>`
+      </form>`}`
       : '<p class="pr-placeholder">No saved training, recovery or match activity this week.</p>'}
   </section>`;
 }

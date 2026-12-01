@@ -82,6 +82,84 @@ test("RPE accepts 1 to 10 and uses only the server's player and activity binding
   expect((await send(playerFixture({ status: "answered" }).handler, "POST", submit)).status).toBe(409);
 });
 
+const scheduledTraining = { id: "morning-training", date: "2026-11-25", title: "Morning training", time: "09:00", type: "training" };
+const scheduledMatch = { id: "afternoon-match", date: scheduledTraining.date, title: "Courage match", time: "14:00", type: "match" };
+const scheduledRecovery = { id: "recovery", date: scheduledTraining.date, title: "Recovery", time: "09:00", type: "recovery" };
+const scheduledLate = { ...scheduledMatch, id: "still-playing", time: "17:00" };
+
+function scheduledFixture({ squad = true, stored = [], status = "saved", calls = [] } = {}) {
+  const activities = [scheduledTraining, scheduledMatch, scheduledRecovery, scheduledLate];
+  const handler = playerEndpoint.createRpeResponseHandler({
+    standalone: true,
+    now,
+    readActor: async () => ({ id: user, role: "guest", status: "active", playerOnly: true }),
+    readSources: async () => ({ ...sources, activities, squadPlayerIds: new Set(squad ? [players[0].id] : []) }),
+    rpc: async (name, fields) => {
+      calls.push({ name, fields });
+      if (name === "read_performance_player_portal") return { playerId: players[0].id, wellness: [], rpe: [
+        { activityId: scheduledRecovery.id, date: scheduledRecovery.date, rating: null },
+      ] };
+      if (name === "read_courage_player_profile_modules") return { playerId: players[0].id, development: null, gps: [] };
+      if (name === "read_performance_scheduled_rpe") {
+        if (stored instanceof Error) throw stored;
+        return stored;
+      }
+      return status;
+    },
+  });
+  return { handler, calls };
+}
+
+test("the app derives completed training and matches independently without writing assignments on read", async () => {
+  const { handler, calls } = scheduledFixture();
+  const response = await send(handler, "GET");
+  expect(response.status).toBe(200);
+  expect(response.body.rpe).toEqual([
+    { activityId: scheduledRecovery.id, date: scheduledRecovery.date, title: scheduledRecovery.title, type: "recovery", rating: null },
+    { activityId: scheduledTraining.id, date: scheduledTraining.date, title: scheduledTraining.title, type: "training", rating: null },
+    { activityId: scheduledMatch.id, date: scheduledMatch.date, title: scheduledMatch.title, type: "match", rating: null },
+  ]);
+  expect(calls).toContainEqual({ name: "read_performance_scheduled_rpe", fields: {
+    p_user_id: user, p_player_id: players[0].id, p_week: week,
+    p_activity_ids: [scheduledTraining.id, scheduledMatch.id],
+  } });
+  expect(calls.every(({ name }) => name.startsWith("read_"))).toBe(true);
+  const restricted = scheduledFixture({ squad: false });
+  expect((await send(restricted.handler, "GET")).body.rpe.map(({ activityId }) => activityId)).toEqual([scheduledRecovery.id]);
+  expect(restricted.calls.some(({ name }) => name === "read_performance_scheduled_rpe")).toBe(false);
+});
+
+test("a completed schedule pass saves once under the active binding and rejects stale or early answers", async () => {
+  const { handler, calls } = scheduledFixture();
+  const body = { week, activityId: scheduledTraining.id, activityDate: scheduledTraining.date, rating: 7,
+    playerId: players[1].id, activityType: "recovery", activityTitle: "Forged" };
+  expect((await send(handler, "POST", { ...body, activityDate: "2026-11-24" })).status).toBe(409);
+  expect((await send(handler, "POST", { ...body, activityDate: undefined })).status).toBe(409);
+  expect((await send(handler, "POST", { ...body, activityId: scheduledLate.id })).status).toBe(404);
+  expect(calls.every(({ name }) => name.startsWith("read_"))).toBe(true);
+  expect((await send(handler, "POST", body)).body).toEqual({ ok: true, rating: 7 });
+  expect(calls.at(-1)).toEqual({ name: "submit_performance_scheduled_rpe", fields: {
+    p_user_id: user, p_player_id: players[0].id, p_activity_id: scheduledTraining.id,
+    p_activity_date: scheduledTraining.date, p_rating: 7, p_activity_type: "training", p_activity_title: scheduledTraining.title,
+  } });
+  expect((await send(scheduledFixture({ squad: false }).handler, "POST", body)).status).toBe(404);
+  expect((await send(scheduledFixture({ status: "answered" }).handler, "POST", body)).status).toBe(409);
+  expect((await send(handler, "POST", { ...body, activityId: scheduledRecovery.id })).status).toBe(200);
+  expect(calls.at(-1).name).toBe("submit_performance_rpe");
+});
+
+test("an answered session stays in its original history after a schedule change, and missing automatic data is recoverable", async () => {
+  const history = { activityId: "removed", date: "2026-11-24", rating: 8, type: "training", title: "Originally saved session" };
+  const answerInOtherWeek = { activityId: scheduledMatch.id, date: "2026-11-21", rating: 9, type: "match", title: "Previously rated match" };
+  const rpe = (await send(scheduledFixture({ stored: [history, answerInOtherWeek] }).handler, "GET")).body.rpe;
+  expect(rpe).toContainEqual(history);
+  expect(rpe.some(({ activityId }) => activityId === scheduledMatch.id)).toBe(false);
+  const temporary = await send(scheduledFixture({ stored: new Error("RPC unavailable") }).handler, "GET");
+  expect(temporary.status).toBe(200);
+  expect(temporary.body).toMatchObject({ rpeUnavailable: true, profile: { id: user }, rpe: [{ activityId: scheduledRecovery.id }] });
+  expect((await send(scheduledFixture({ stored: null }).handler, "GET")).status).toBe(403);
+});
+
 test("the player profile projects only published development and unambiguous GPS from the current binding", async () => {
   const modules = {
     playerId: players[0].id,

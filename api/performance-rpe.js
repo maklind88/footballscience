@@ -1,7 +1,8 @@
 const { getCurrentActor, parseJsonBody, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
-const { callCheckinRpc, checkinWeekEnd, currentCourageActivity, projectWellness } = require("./_lib/performance-checkins.js");
+const { callCheckinRpc, checkinWeekEnd, projectWellness } = require("./_lib/performance-checkins.js");
+const { activityTitle, assignedRpeEntries, mergeScheduledRpeEntries, scheduledRpeActivities } = require("./_lib/performance-player-rpe.js");
 const { readPlayerPortalSources } = require("./_lib/performance-load-sources.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
 
@@ -40,6 +41,7 @@ function createRpeResponseHandler({
       const demo = portal.demo === true;
       let activities;
       let player;
+      let canUseSchedule = false;
       if (demo) {
         if (portal.playerId !== `performance-qa-${actor.id}`) return fail(403, unavailable);
         const fixture = portal.rpe.find(({ activityId, date }) => activityId === demoActivityId && date >= week && date < end);
@@ -50,23 +52,23 @@ function createRpeResponseHandler({
         const sources = await readSources(week, end);
         if (!sources.subjectKeys.has(`player:${portal.playerId}`)) return fail(403, unavailable);
         player = sources.players.find(({ id }) => id === portal.playerId);
+        canUseSchedule = standalone && actor.playerOnly === true && sources.squadPlayerIds?.has(portal.playerId);
         activities = new Map(sources.activities.map((activity) => [activity.id, activity]));
       }
       const currentTime = now();
-      const rpe = portal.rpe.flatMap((entry) => {
-        const activity = activities.get(entry.activityId);
-        if (activity?.date !== entry.date || !currentCourageActivity(activity, currentTime)) return [];
-        const rating = Number.isInteger(entry.rating) && entry.rating >= 0 && entry.rating <= 10 ? entry.rating : null;
-        return [{ activityId: activity.id, date: activity.date,
-          title: typeof activity.title === "string" ? activity.title.slice(0, 160) : "Activity", rating }];
-      });
+      const assigned = assignedRpeEntries(portal.rpe, activities, currentTime);
+      const scheduled = canUseSchedule ? scheduledRpeActivities(activities, currentTime) : new Map();
+      const binding = { p_user_id: actor.id, p_player_id: portal.playerId };
       if (!write) {
         const dates = new Set(Array.from({ length: 7 }, (_, offset) =>
           new Date(Date.parse(`${week}T00:00:00Z`) + offset * 86400000).toISOString().slice(0, 10)));
         const playerIds = new Set([portal.playerId]);
         const wellness = projectWellness(portal.wellness.map((row) => ({ ...row, playerId: portal.playerId })), playerIds, dates)
           .map(({ playerId, ...row }) => row);
-        const result = { ok: true, week, rpe, wellness: demo ? [] : wellness, ...(demo ? { demo: true } : {}) };
+        const storedRpe = canUseSchedule ? rpc("read_performance_scheduled_rpe", {
+          ...binding, p_week: week, p_activity_ids: [...scheduled.keys()],
+        }).catch(() => undefined) : Promise.resolve([]);
+        const result = { ok: true, week, rpe: assigned, wellness: demo ? [] : wellness, ...(demo ? { demo: true } : {}) };
         if (!includeProfile) return sendJson(res, 200, result);
         const fields = { p_user_id: actor.id, p_week: week };
         const profile = projectPlayerProfile(actor, player);
@@ -76,19 +78,30 @@ function createRpeResponseHandler({
           }
           return sendJson(res, 200, { ...result, profile, development: null, gps: [] });
         }
-        const modules = await rpc("read_courage_player_profile_modules", fields).catch(() => undefined);
+        const [modules, history] = await Promise.all([rpc("read_courage_player_profile_modules", fields).catch(() => undefined), storedRpe]);
         if (modules === null) return fail(403, unavailable);
+        if (history === null) return fail(403, unavailable);
+        if (canUseSchedule && Array.isArray(history)) result.rpe = mergeScheduledRpeEntries(assigned, history, scheduled, week, end);
+        if (canUseSchedule && !Array.isArray(history)) result.rpeUnavailable = true;
         if (modules === undefined && !standalone) return sendJson(res, 200, { ...result, profile, modulesUnavailable: true });
         const projection = projectPlayerModules(modules, portal.playerId, activities);
         if (!projection) return fail(503, "Your profile is temporarily unavailable. Try again.");
         return sendJson(res, 200, { ...result, profile, ...projection });
       }
 
-      const assignment = rpe.find(({ activityId }) => activityId === body.activityId);
-      if (!assignment) return fail(404, "No open RPE check-in for that activity.");
-      const state = await rpc("submit_performance_rpe", {
-        p_user_id: actor.id, p_activity_id: assignment.activityId, p_activity_date: assignment.date, p_rating: body.rating,
-      });
+      const activity = scheduled.get(body.activityId);
+      const assignment = assigned.find(({ activityId }) => activityId === body.activityId);
+      const date = activity?.date ?? assignment?.date;
+      const checksDate = body.activityDate !== undefined || (activity && !assignment);
+      if (checksDate && body.activityDate !== activities.get(body.activityId)?.date) {
+        return fail(409, "This session changed. Refresh your check-ins.");
+      }
+      if (!date) return fail(404, "No open RPE check-in for that activity.");
+      const fields = { p_activity_id: body.activityId, p_activity_date: date, p_rating: body.rating };
+      const state = activity
+        ? await rpc("submit_performance_scheduled_rpe", { ...binding, ...fields,
+          p_activity_type: activity.type, p_activity_title: activityTitle(activity.title) })
+        : await rpc("submit_performance_rpe", { p_user_id: actor.id, ...fields });
       if (state === "saved") return sendJson(res, 200, { ok: true, rating: body.rating });
       if (state === "answered") return fail(409, "A response has already been submitted.");
       return fail(404, "No open RPE check-in for that activity.");

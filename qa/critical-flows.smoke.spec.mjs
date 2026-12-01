@@ -4249,6 +4249,7 @@ test("Chat delete message does not resurrect after reload", async ({ page }) => 
 });
 
 test("Chat clears only the confirmed thread and reports a failed attempt", async ({ page }) => {
+  await page.setViewportSize({ width: 1165, height: 764 });
   const colleague = { id: "qa-chat-ceri", firstName: "Ceri", lastName: "Bowley", role: "coach", status: "active" };
   const directThreadId = `dm:${qaChatCurrentUserId}:${colleague.id}`;
   const threadOptions = {
@@ -4332,14 +4333,28 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   await expect(direct).toContainText("Other conversation stays");
 
   const more = widget.locator('summary[aria-label="Open chat menu"]');
-  const clearButton = widget.locator("[data-dashboard-clear-thread]");
-  const confirmation = widget.locator(".dashboard-chat-confirm-card");
+  const deleteChat = widget.getByRole("button", { name: "Delete Chat", exact: true });
+  const confirmation = widget.getByRole("dialog", { name: "Delete chat history?", exact: true });
+  const confirmDelete = confirmation.getByRole("button", { name: "Delete Chat", exact: true });
   const openConfirmation = async () => {
     await more.click();
-    await clearButton.click();
+    await deleteChat.click();
     await expect(confirmation).toBeVisible();
   };
-  await openConfirmation();
+  await more.click();
+  await expect(deleteChat).toHaveAttribute("data-dashboard-chat-clear-thread", "team");
+  await expect(deleteChat).toHaveAccessibleDescription("Delete messages for everyone");
+  await expect(deleteChat.locator('svg[aria-hidden="true"]')).toBeVisible();
+  const redEmphasis = await deleteChat.evaluate((button) => {
+    const [red, green, blue] = getComputedStyle(button).color.match(/[\d.]+/g).map(Number);
+    return red - Math.max(green, blue);
+  });
+  expect(redEmphasis).toBeGreaterThan(30);
+  await deleteChat.click();
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toHaveAccessibleDescription(/(?:deletes.*messages|messages.*deleted).*for everyone/i);
+  await expect(confirmation).toHaveAccessibleDescription(/conversation.*(?:remains|stays) available/i);
+  await expect(confirmDelete).toBeVisible();
   expect(clearActions).toHaveLength(0);
   await confirmation.getByRole("button", { name: "Cancel" }).click();
   await expect(confirmation).toBeHidden();
@@ -4347,7 +4362,7 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   expect(clearActions).toHaveLength(0);
 
   await openConfirmation();
-  await confirmation.locator("[data-dashboard-chat-confirm-apply]").click();
+  await confirmDelete.click();
   await expect(confirmation).toBeHidden();
   await expect(page.getByText("Could not clear this conversation. Try again.", { exact: true })).toBeVisible();
   await expect(history.getByText("First team message to clear")).toBeVisible();
@@ -4355,9 +4370,20 @@ test("Chat clears only the confirmed thread and reports a failed attempt", async
   expect(clearActions).toHaveLength(1);
 
   await openConfirmation();
-  await confirmation.locator("[data-dashboard-chat-confirm-apply]").click();
+  const refreshedClearedHistory = page.waitForResponse(async (response) => {
+    const url = new URL(response.url());
+    if (url.pathname !== "/api/chat" || url.searchParams.get("threadId") !== "team" ||
+        response.request().method() !== "GET" || !response.ok()) {
+      return false;
+    }
+    const payload = await response.json();
+    return payload.thread?.historyComplete === true && payload.messages?.length === 0;
+  });
+  await confirmDelete.click();
   await expect(page.getByText("Conversation cleared.", { exact: true })).toBeVisible();
+  await refreshedClearedHistory;
   await expect(history.getByText("No messages yet")).toBeVisible();
+  await expect(history).not.toHaveAttribute("aria-busy", "true");
   await expect(history.locator("[data-dashboard-chat-message-id]")).toHaveCount(0);
   await expect(team).not.toContainText("Latest team message to clear");
   const expectedAction = expect.objectContaining({ action: "clearThread", threadId: "team", threadType: "team" });

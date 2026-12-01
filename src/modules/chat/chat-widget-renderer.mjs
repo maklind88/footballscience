@@ -6,6 +6,11 @@ import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.m
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
+const chatTrashIconMarkup = `
+  <svg class="dashboard-chat-delete-history-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6m4-6v6"></path>
+  </svg>
+`;
 const chatNavIconMarkup = `
   <svg viewBox="0 0 24 24" focusable="false">
     <path d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"></path>
@@ -1593,12 +1598,17 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                         ? `
                           <button
                             type="button"
-                            class="dashboard-chat-more-action is-danger"
+                            class="dashboard-chat-more-action is-danger dashboard-chat-delete-history-action"
                             data-dashboard-clear-thread
                             data-dashboard-chat-clear-thread="${escapeHtml(activeThreadId)}"
+                            aria-labelledby="dashboardChatDeleteHistoryLabel"
+                            aria-describedby="dashboardChatDeleteHistoryDescription"
                           >
-                            Clear chat
-                            <small>Delete for everyone</small>
+                            ${chatTrashIconMarkup}
+                            <span class="dashboard-chat-delete-history-copy">
+                              <span id="dashboardChatDeleteHistoryLabel">Delete Chat</span>
+                              <small id="dashboardChatDeleteHistoryDescription">Delete messages for everyone</small>
+                            </span>
                           </button>
                         `
                         : ""

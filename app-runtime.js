@@ -4646,9 +4646,9 @@ return;
 setDashboardChatConfirmAction({
 type: "clearThread",
 threadId,
-title: "Clear this thread?",
-message: "This removes the messages in this conversation for everyone. The action is logged.",
-confirmLabel: "Clear thread",
+title: "Delete chat history?",
+message: "This deletes the messages in this chat for everyone. The conversation stays available for new messages. This action is logged.",
+confirmLabel: "Delete Chat",
 });
 renderDashboardChatWidget();
 return;

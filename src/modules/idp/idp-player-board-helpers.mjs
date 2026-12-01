@@ -240,7 +240,7 @@ export function buildIdpPlayerBoardBlock(detail = {}, options = {}) {
   const forceDraft = Boolean(options.forceDraft) || selectedInterventionId === IDP_PLAYER_BOARD_NEW_EXERCISE_ID;
   const intervention = forceDraft ? null : options.intervention || findIdpPlayerBoardIntervention(detail, { selectedInterventionId });
   const hasPersistedInterventionId = isPersistedIdpPlayerBoardInterventionId(intervention?.id);
-  const boardState = normalizeIdpPlayerBoardState(intervention?.boardState || {}, profile);
+  const boardState = normalizeIdpPlayerBoardState(intervention ? intervention.boardState : { tacticalPitchMode: "full-wide" }, profile);
   const fallbackTitle = `Individual exercise ${listIdpPlayerBoardInterventions(detail).filter((item) => isPersistedIdpPlayerBoardInterventionId(item.id)).length + 1}`;
   return {
     id: intervention?.id || "draft-idp-player-board",

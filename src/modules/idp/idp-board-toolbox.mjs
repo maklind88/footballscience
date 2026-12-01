@@ -1,10 +1,12 @@
+import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
+
 const groups = [
   ["players", "Players", ["blue-player", "red-player", "neutral-player", "ball", "coach"]],
   ["equipment", "Equipment", ["cone", "mini-goal", "big-goal", "mannequin", "pole", "gate"]],
-  ["draw", "Draw", ["arrow", "pass", "run", "line", "dashed-line", "curve", "freehand", "text", "zone", "dashed-zone", "ellipse"]],
+  ["draw", "Draw", ["arrow", "pass", "run", "line", "dashed-line", "curve", "freehand", "text", "zone", "dashed-zone", "ellipse", "remove"]],
 ];
-const strokeTools = new Set(groups[2][2].filter((tool) => tool !== "text"));
-const labels = { "mini-goal": "Small goal", "big-goal": "Full-size goal", mannequin: "Mannequin", freehand: "Freehand", "dashed-zone": "Dashed zone", ellipse: "Ellipse" };
+const strokeTools = new Set(groups[2][2].filter((tool) => tool !== "text" && tool !== "remove"));
+const labels = { "mini-goal": "Mini goal", "big-goal": "Full-size goal", mannequin: "Mannequin", freehand: "Freehand", "dashed-zone": "Dashed zone", ellipse: "Ellipse" };
 
 function element(doc, tag, className = "", text = "") {
   const node = doc.createElement(tag);
@@ -50,10 +52,6 @@ export function mountIdpBoardToolbox(root, state = {}) {
     if (!symbol) button.append(buttons.get("remove").querySelector("svg").cloneNode(true));
     actions.append(button);
   }
-  const erase = buttons.get("remove");
-  erase.classList.add("idp-board-icon-button");
-  erase.textContent = "\u232b";
-  actions.append(erase);
   const tabs = element(doc, "div", "idp-board-tool-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Tool categories");
@@ -73,6 +71,8 @@ export function mountIdpBoardToolbox(root, state = {}) {
     panel.setAttribute("aria-labelledby", tab.id);
     for (const tool of tools) {
       const button = buttons.get(tool);
+      const equipmentIcon = renderIdpBoardEquipmentIcon(tool);
+      if (equipmentIcon) button.querySelector(".session-tactical-tool-icon").innerHTML = equipmentIcon;
       if (labels[tool]) {
         button.querySelector(".session-tactical-tool-label").textContent = labels[tool];
         button.title = labels[tool];
@@ -83,7 +83,31 @@ export function mountIdpBoardToolbox(root, state = {}) {
     panels.append(panel);
   }
   toolbox.replaceChildren(actions, tabs, panels);
+  mountIdpBoardSettings(modal, toolbox);
+  modal.append(modal.querySelector(".session-tactical-playback"));
+  setIdpBoardToolGroup(root, state.idpPlayerBoardToolGroup || groupForTool(state.idpPlayerBoardTool));
+}
+
+function mountIdpBoardSettings(modal, toolbox) {
+  const doc = modal.ownerDocument;
   const inspector = modal.querySelector(".session-tacticalboard-inspector");
+  const view = element(doc, "div", "idp-board-view-actions");
+  const pitch = inspector.querySelector("[data-session-tactical-pitch-mode]").closest("label");
+  pitch.classList.add("idp-board-pitch-view");
+  const settings = element(doc, "details", "idp-board-settings-menu");
+  const toggle = element(doc, "summary", "", "Tool settings");
+  settings.append(toggle, inspector);
+  view.append(pitch, settings);
+  toolbox.append(view);
+  modal.addEventListener("pointerdown", (event) => {
+    if (settings.open && !settings.contains(event.target)) settings.open = false;
+  });
+  settings.addEventListener("keydown", (event) => {
+    if (!settings.open || event.key !== "Escape") return;
+    event.stopPropagation();
+    settings.open = false;
+    toggle.focus();
+  });
   const heading = element(doc, "h3", "idp-board-inspector-title");
   inspector.prepend(heading);
   const number = element(doc, "label", "idp-board-player-number");
@@ -100,7 +124,6 @@ export function mountIdpBoardToolbox(root, state = {}) {
   more.append(element(doc, "summary", "", "More actions"));
   more.append(modal.querySelector(".session-tacticalboard-upload"), modal.querySelector(".session-tacticalboard-actions"));
   inspector.append(more);
-  setIdpBoardToolGroup(root, state.idpPlayerBoardToolGroup || groupForTool(state.idpPlayerBoardTool));
 }
 
 function groupForTool(tool) {

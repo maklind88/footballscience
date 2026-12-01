@@ -117,7 +117,10 @@ for (const width of [1450, 390]) {
     await expect(page.locator(".session-tacticalboard-modal .session-tactical-cone")).toHaveCount(1);
     await page.getByRole("tab", { name: "Draw", exact: true }).click();
     await page.locator('[data-session-tactical-tool="line"]').click();
+    const toolSettings = page.locator(".idp-board-settings-menu > summary");
+    await toolSettings.click();
     await expect(page.locator('[data-session-tactical-width]')).toBeVisible();
+    await toolSettings.click();
     await page.locator('[data-idp-board-select-tool]').click();
     await canvas.dblclick({ position: { x: 120, y: 150 } });
     await expect(page.locator(".session-tacticalboard-modal .session-tactical-cone")).toHaveCount(1);

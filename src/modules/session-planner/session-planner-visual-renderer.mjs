@@ -248,7 +248,7 @@ return renderTacticalBoardSvgElement(element, arrowId, {
     : getSessionPlannerTacticalElementAccessibilityAttributes(candidate),
 });
 }
-function renderSessionPlannerTacticalHtmlElement(element) {
+function renderSessionPlannerTacticalHtmlElement(element, { editor = false } = {}) {
 const x = Number.isFinite(Number(element.x)) ? Number(element.x) : 50;
 const y = Number.isFinite(Number(element.y)) ? Number(element.y) : 50;
 const color = normalizeTacticalColor(element.color, getDefaultTacticalColor(element.type));
@@ -257,6 +257,18 @@ const style = `left: ${x}%; top: ${y}%; --session-tactical-color: ${escapeHtml(c
 const dataAttribute = `data-session-tactical-element-id="${escapeHtml(element.id)}"`;
 const accessibilityAttributes = getSessionPlannerTacticalElementAccessibilityAttributes(element);
 const selectedClass = isSessionPlannerTacticalElementSelected(element.id) ? " is-selected" : "";
+const equipmentIcon = editor ? options.renderEditorEquipmentIcon?.(element.type) : "";
+if (equipmentIcon) {
+return `
+      <span
+        class="session-tactical-marker session-tactical-${escapeHtml(element.type)} idp-board-equipment-marker${selectedClass}"
+        data-idp-equipment-type="${escapeHtml(element.type)}"
+        ${dataAttribute}
+        ${accessibilityAttributes}
+        style="${style}"
+      >${equipmentIcon}</span>
+    `;
+}
 if (element.type === "text") {
 return `
       <span
@@ -659,7 +671,7 @@ return `
           ${options.editor ? renderSelectionBox() : ""}
         </svg>
         <div class="session-tactical-html-layer">
-          ${elements.map(renderSessionPlannerTacticalHtmlElement).join("")}
+          ${elements.map((element) => renderSessionPlannerTacticalHtmlElement(element, options)).join("")}
           ${options.editor ? renderSessionPlannerTacticalMeasurementLabels([selectedElement, draftLineElement]) : ""}
           ${selectedElement ? renderSessionPlannerTacticalSelectionHandles(selectedElement) : ""}
           ${selectedElement ? renderSessionPlannerTacticalRotationHandle(selectedElement) : ""}

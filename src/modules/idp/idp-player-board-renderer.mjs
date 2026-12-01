@@ -1,4 +1,5 @@
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
+import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
 import {
   activeIdpFocus,
@@ -55,6 +56,7 @@ function getRendererState(ui = {}) {
 export function createIdpPlayerBoardVisualRenderer(block = {}, ui = {}) {
   return createSessionPlannerVisualRenderer({
     escapeHtml,
+    renderEditorEquipmentIcon: renderIdpBoardEquipmentIcon,
     getState: () => getRendererState(ui),
     getPitchModeOptions: () => idpPlayerBoardPitchModeOptions,
     normalizeTacticalPitchMode: idpPlayerBoardHelpers.normalizeTacticalPitchMode,

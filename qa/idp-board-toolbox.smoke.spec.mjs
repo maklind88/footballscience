@@ -33,21 +33,66 @@ for (const width of [1450, 390]) {
     const modal = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
     const canvas = modal.locator("[data-session-tactical-canvas]");
     await expect(modal).toBeVisible();
+    const pitchView = modal.locator("[data-session-tactical-pitch-mode]");
+    await expect(pitchView).toBeVisible();
+    await expect(pitchView).toHaveValue("full-wide");
+    const settingsMenu = modal.locator("details.idp-board-settings-menu");
+    const settingsToggle = settingsMenu.locator(":scope > summary");
+    const widthSetting = settingsMenu.locator("label:has([data-session-tactical-width])");
+    await expect(settingsToggle).toHaveText("Tool settings");
+    await expect(settingsMenu).toHaveJSProperty("open", false);
+    await settingsToggle.click();
+    await expect(settingsMenu.locator("[data-session-tactical-color]")).toBeVisible();
+    await expect(widthSetting).toBeHidden();
+    await settingsToggle.click();
+    for (const [mode, ratio] of [["full", 65 / 105], ["full-wide", 105 / 65]]) {
+      await pitchView.selectOption(mode);
+      const fit = await canvas.evaluate((surface) => {
+        const pitch = surface.getBoundingClientRect();
+        const stage = surface.closest("[data-session-tactical-canvas-wrap]").getBoundingClientRect();
+        const modal = surface.closest(".idp-board-editor");
+        const toolbar = modal.querySelector(".session-tacticalboard-toolbox").getBoundingClientRect();
+        return {
+          ratio: pitch.width / pitch.height,
+          width: pitch.width,
+          pitchTop: pitch.top,
+          toolbarBottom: toolbar.bottom,
+          stageWidth: stage.width,
+          modalWidth: modal.getBoundingClientRect().width,
+          fitsStage: pitch.left >= stage.left - 1 && pitch.right <= stage.right + 1
+            && pitch.top >= stage.top - 1 && pitch.bottom <= stage.bottom + 1,
+        };
+      });
+      expect(fit.ratio).toBeCloseTo(ratio, 1);
+      expect(fit.fitsStage).toBe(true);
+      expect(fit.toolbarBottom).toBeLessThanOrEqual(fit.pitchTop + 1);
+      expect(fit.stageWidth).toBeGreaterThan(fit.modalWidth * .9);
+      if (mode === "full-wide" && width === 390) expect(fit.width).toBeGreaterThan(fit.modalWidth * .8);
+    }
     await modal.getByRole("tab", { name: "Players", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toBeFocused();
     await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(modal.getByRole("tabpanel", { name: "Equipment", exact: true }).getByRole("button", { name: "Mini goal", exact: true })).toBeVisible();
     await modal.locator("[data-idp-board-title]").fill("Material and movements");
     let count = 0;
     const place = async (tool, group) => {
       await modal.getByRole("tab", { name: group, exact: true }).click();
-      await modal.locator(`[data-session-tactical-tool="${tool}"]`).click();
+      const button = modal.locator(`[data-session-tactical-tool="${tool}"]`);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      if (group === "Equipment") {
+        await expect(button.locator(`[data-idp-equipment-icon="${tool}"]`)).toBeVisible();
+      }
       await canvas.scrollIntoViewIfNeeded();
       const box = await canvas.boundingBox();
       await canvas.dblclick({ position: { x: box.width * (.15 + (count % 4) * .2), y: box.height * (.15 + Math.floor(count / 4) * .2) } });
       count++;
       await expect(modal.locator("[data-idp-board-rendered-object-count]")).toHaveAttribute("data-idp-board-rendered-object-count", String(count));
-      await expect(modal.locator("[data-session-tactical-width]")).toBeHidden();
+      if (group === "Equipment") {
+        await expect(canvas.locator(`.session-tactical-marker [data-idp-equipment-icon="${tool}"]`)).toBeVisible();
+      }
+      await expect(widthSetting).toHaveJSProperty("hidden", true);
     };
     for (const tool of ["blue-player", "red-player", "neutral-player", "ball", "coach"]) await place(tool, "Players");
     for (const tool of ["cone", "mini-goal", "big-goal", "mannequin", "pole", "gate"]) await place(tool, "Equipment");
@@ -58,7 +103,12 @@ for (const width of [1450, 390]) {
     await modal.getByRole("tab", { name: "Draw", exact: true }).click();
     for (const tool of ["arrow", "pass", "run", "line", "dashed-line", "curve", "freehand", "zone", "dashed-zone", "ellipse"]) {
       await modal.locator(`[data-session-tactical-tool="${tool}"]`).click();
-      await expect(modal.locator("[data-session-tactical-width]")).toBeVisible();
+      await expect(widthSetting).toHaveJSProperty("hidden", false);
+      if (tool === "arrow") {
+        await settingsToggle.click();
+        await expect(modal.locator("[data-session-tactical-width]")).toBeVisible();
+        await settingsToggle.click();
+      }
       await canvas.scrollIntoViewIfNeeded();
       const box = await canvas.boundingBox();
       await page.mouse.move(box.x + box.width * .15, box.y + box.height * .85);
@@ -83,10 +133,12 @@ for (const width of [1450, 390]) {
     await modal.locator("[data-idp-board-select-tool]").click();
     const player = modal.locator(".session-tactical-blue-player");
     await player.click();
+    await settingsToggle.click();
     await expect(modal.locator("[data-idp-board-player-number]")).toBeVisible();
     await modal.locator("[data-idp-board-player-number]").fill("14");
     await modal.locator("[data-idp-board-player-number]").press("Tab");
     await expect(player).toContainText("14");
+    await settingsToggle.click();
     await canvas.scrollIntoViewIfNeeded();
     const before = await player.boundingBox();
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
@@ -96,26 +148,21 @@ for (const width of [1450, 390]) {
     await expect.poll(async () => (await player.boundingBox()).x).toBeGreaterThan(before.x + 5);
     await modal.getByRole("tab", { name: "Equipment", exact: true }).click();
     await modal.locator(".session-tacticalboard-toolbox").scrollIntoViewIfNeeded();
-    const layout = await modal.evaluate((node) => {
-      const box = (selector) => { const r = node.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
-      return { toolbox: box(".session-tacticalboard-toolbox"), canvas: box(".session-tacticalboard-canvas-wrap"), inspector: box(".session-tacticalboard-inspector"), board: box(".session-visual-board-editor") };
-    });
-    if (width < 1120) {
-      expect(layout.canvas.top).toBeGreaterThanOrEqual(layout.toolbox.bottom);
-      expect(layout.inspector.top).toBeGreaterThanOrEqual(layout.canvas.bottom);
-    } else {
-      expect(layout.board.bottom).toBeLessThanOrEqual(layout.canvas.bottom + 1);
-      expect(layout.toolbox.right).toBeLessThan(layout.canvas.left);
-    }
     await page.screenshot({ path: testInfo.outputPath(`toolbox-final-${width}.png`) });
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await expect(modal.locator('[data-session-tactical-tool="cone"]')).toHaveCSS("background-color", "rgb(36, 43, 40)");
     await page.screenshot({ path: testInfo.outputPath(`toolbox-dark-${width}.png`) });
+    await pitchView.selectOption("full");
     await modal.locator("[data-idp-board-save]").click();
     await expect(page.locator('[data-idp-board-select="exercise-1"]')).toContainText("Material and movements");
     expect(interventions[0].boardState.tacticalElements).toHaveLength(11);
+    expect(interventions[0].boardState.tacticalPitchMode).toBe("full");
+    const cone = interventions[0].boardState.tacticalElements.find((item) => item.type === "cone");
+    expect(cone.x).toBeCloseTo(35, 0);
+    expect(cone.y).toBeCloseTo(35, 0);
     expect(interventions[0].focusId).toBe("");
     await page.locator("[data-idp-board-open]").click();
+    await expect(pitchView).toHaveValue("full");
     await expect(page.locator(".session-tactical-cone").last()).toBeVisible();
     expect(errors).toEqual([]);
   });

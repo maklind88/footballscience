@@ -1396,7 +1396,7 @@ test("chat settings use in-widget dialogs for names, images, and people", () => 
 });
 
 
-test("closed chat launcher keeps unread badge visible in compact sidebar mode", () => {
+test("closed chat launcher renders a desktop label and preserves unread semantics", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Coach A", status: "active" }];
   const messages = [
@@ -1446,6 +1446,7 @@ test("closed chat launcher keeps unread badge visible in compact sidebar mode", 
   expect(result.html).toContain("dashboard-chat-header-badge is-unread");
   expect(result.html).not.toContain("dashboard-chat-launcher-dot");
   expect(result.html).toContain('<span class="dashboard-chat-launcher-icon" aria-hidden="true">');
+  expect(result.html).toContain('<span class="dashboard-chat-launcher-label" aria-hidden="true">Chat</span>');
   expect(result.html).not.toContain("dashboard-chat-launcher-copy");
   expect(result.html).toContain('<svg viewBox="0 0 24 24" focusable="false">');
   expect(result.html).toContain('d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"');
@@ -1515,6 +1516,19 @@ test("closed chat launcher keeps unread badge visible in compact sidebar mode", 
   expect(busyResult.html).toContain('aria-label="Open Team Chat, 2 unread chat messages"');
   expect(busyResult.html).toContain('title="Open Team Chat, 2 unread chat messages"');
   expect(busyResult.html).toContain('<span class="dashboard-chat-header-badge is-unread" aria-hidden="true">2</span>');
+
+  const directResult = createRenderer(messages).render({
+    currentUser,
+    users,
+    state: { isOpen: false, selectedThreadId: "dm:u1:u2" },
+    messages,
+    threads: [...threads, { threadId: "dm:u1:u2", type: "dm", label: "Coach A", participant: users[1] }],
+    activeThreadId: "dm:u1:u2",
+    unreadCount: 1,
+  });
+
+  expect(directResult.html).toContain('aria-label="Open chat with Coach A, 1 unread chat message"');
+  expect(directResult.html).toContain('title="Open chat with Coach A, 1 unread chat message"');
 
   const openResult = createRenderer(messages).render({
     currentUser,

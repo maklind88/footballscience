@@ -641,6 +641,7 @@ test("Profile updates sync to the account menu and local dev keeps Mak signed in
 });
 
 test("Chat launcher shows unread chat until the thread is opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1165, height: 764 });
   const messageId = `qa-chat-unread-${Date.now()}`;
   const now = new Date().toISOString();
   const chatActions = [];
@@ -688,11 +689,28 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
 
   await expect(page.locator('#workspaceList > .platform-nav-item[data-open-workspace="set-pieces-room"]')).toBeVisible();
   await expect(page.locator('.platform-nav-more-menu [data-open-workspace="set-pieces-room"]')).toHaveCount(0);
-  await expect(page.locator(".dashboard-chat-launcher .dashboard-chat-header-badge")).toContainText("1", { timeout: 8_000 });
+  const launcher = page.locator(".dashboard-chat-launcher");
+  const label = launcher.locator(".dashboard-chat-launcher-label");
+  const badge = launcher.locator(".dashboard-chat-header-badge");
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText("Chat");
+  await expect(badge).toHaveText("1", { timeout: 8_000 });
+  await expect(badge).toBeVisible();
+  const launcherLayout = await launcher.evaluate((element) => {
+    const button = element.getBoundingClientRect();
+    const icon = element.querySelector(".dashboard-chat-launcher-icon").getBoundingClientRect();
+    const label = element.querySelector(".dashboard-chat-launcher-label").getBoundingClientRect();
+    const badge = element.querySelector(".dashboard-chat-header-badge").getBoundingClientRect();
+    return {
+      inline: button.left <= icon.left && icon.right < label.left && label.right < badge.left && badge.right <= button.right,
+      badgeContained: button.top <= badge.top && badge.bottom <= button.bottom,
+    };
+  });
+  expect(launcherLayout).toEqual({ inline: true, badgeContained: true });
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(false);
 
-  await page.locator("[data-dashboard-chat-widget-toggle]").first().click();
+  await launcher.press("Enter");
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
   const railToggle = page.locator(".dashboard-chat-rail-toggle");
   await expect(railToggle).toHaveCount(0);
@@ -700,16 +718,16 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
     .poll(() => serverMessages[0].readBy.includes(qaChatCurrentUserId), { timeout: 5_000 })
     .toBe(true);
   expect(chatActions.some((payload) => payload.action === "markThreadRead" && payload.threadId === "team")).toBe(true);
-  await expect(page.locator(".dashboard-chat-launcher .dashboard-chat-header-badge")).toHaveCount(0);
+  await expect(badge).toHaveCount(0);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
 
   await page.locator(".dashboard-chat-widget-close").click();
   await expect(page.locator(".dashboard-chat-widget.is-open")).toHaveCount(0);
-  await expect(page.locator(".dashboard-chat-launcher")).toBeVisible();
+  await expect(launcher).toBeFocused();
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForPlatformShell(page);
   await dismissDashboardModal(page);
-  await expect(page.locator(".dashboard-chat-launcher .dashboard-chat-header-badge")).toHaveCount(0);
+  await expect(badge).toHaveCount(0);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
 });
@@ -756,6 +774,9 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
   await bootApp(page);
   const launcher = page.locator("[data-dashboard-chat-widget-toggle]").first();
   await expect(launcher).toBeVisible();
+  const label = launcher.locator(".dashboard-chat-launcher-label");
+  await expect(label).toHaveCount(1);
+  await expect(label).toBeHidden();
   const launcherRect = await launcher.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return {

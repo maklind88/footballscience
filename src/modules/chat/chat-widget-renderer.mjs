@@ -1490,6 +1490,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         `
       : "";
     const trimmedLauncherLabel = launcherLabel.trim() || teamChatTitle;
+    const launcherActionLabel = /\bchat\b/i.test(trimmedLauncherLabel)
+      ? `Open ${trimmedLauncherLabel}${launcherUnreadLabel}`
+      : `Open chat with ${trimmedLauncherLabel}${launcherUnreadLabel}`;
     const widgetDialogLabel = /\bchat$/i.test(trimmedLauncherLabel)
       ? `${trimmedLauncherLabel} panel`
       : `${trimmedLauncherLabel} chat panel`;
@@ -1656,10 +1659,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             </header>
           `
           : `
-            <button type="button" class="dashboard-chat-launcher" data-dashboard-chat-widget-toggle aria-expanded="false" aria-controls="dashboardChatWidgetRoot" aria-haspopup="dialog" aria-label="${escapeHtml(`Open ${launcherLabel}${launcherUnreadLabel}`)}" title="${escapeHtml(`Open ${launcherLabel}${launcherUnreadLabel}`)}">
+            <button type="button" class="dashboard-chat-launcher" data-dashboard-chat-widget-toggle aria-expanded="false" aria-controls="dashboardChatWidgetRoot" aria-haspopup="dialog" aria-label="${escapeHtml(launcherActionLabel)}" title="${escapeHtml(launcherActionLabel)}">
               <span class="dashboard-chat-launcher-icon" aria-hidden="true">
                 ${chatNavIconMarkup}
               </span>
+              <span class="dashboard-chat-launcher-label" aria-hidden="true">Chat</span>
               ${unreadCount ? `<span class="dashboard-chat-header-badge is-unread" aria-hidden="true">${escapeHtml(launcherUnreadDisplay)}</span>` : ""}
             </button>
           `

@@ -1,6 +1,6 @@
 .dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-direct-create-form {
   display: grid !important;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch !important;
   gap: 0 !important;
   min-height: 0 !important;
@@ -104,19 +104,6 @@
 .dashboard-chat-direct-create-feedback {
   margin: .5rem 0 0;
   font-size: .79rem;
-}
-
-.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-new-message-rooms {
-  margin: 0;
-  padding: .55rem 1rem;
-  border: 0;
-  border-top: 1px solid var(--desktop-chat-line, #e2e8ec);
-  border-radius: 0;
-}
-
-.dashboard-chat-widget.is-open .is-direct-creation .dashboard-chat-new-message-room-list {
-  max-height: min(10rem, 24dvh);
-  overflow-y: auto;
 }
 
 .dashboard-chat-widget.is-open .dashboard-chat-group-create-card.is-direct-creation > header .dashboard-chat-create-group-link {

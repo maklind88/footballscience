@@ -121,7 +121,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   function readDashboardChatDialogDrafts(root = null) {
     const groupForm = root?.querySelector("[data-dashboard-chat-group-create-form]");
     const directForm = root?.querySelector("[data-dashboard-chat-direct-create-form]");
-    const directRooms = directForm?.querySelector("[data-dashboard-chat-new-message-rooms]");
     const activeElement = documentRef?.activeElement;
     const settingsForm = root?.querySelector("[data-dashboard-chat-settings-form]");
     return {
@@ -139,8 +138,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
             filter: readInputDraft(directForm.querySelector("[data-dashboard-chat-direct-user-filter]")),
             focusedRecipientId: directForm.contains(activeElement) ? activeElement.dataset.dashboardChatDirectRecipient : "",
             scrollTop: directForm.querySelector("[data-dashboard-chat-direct-results]")?.scrollTop || 0,
-            roomsOpen: Boolean(directRooms?.open),
-            focusedRoomId: directRooms?.contains(activeElement) ? activeElement.dataset.dashboardChatThread || "" : null,
           }
         : null,
       settings: settingsForm
@@ -187,15 +184,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         const recipient = Array.from(directForm.querySelectorAll("[data-dashboard-chat-direct-user-search]:not([hidden]) > button"))
           .find((button) => button.dataset.dashboardChatDirectRecipient === drafts.direct.focusedRecipientId);
         focusDashboardChatElement(recipient || directForm.querySelector("[data-dashboard-chat-direct-user-filter]"));
-      }
-      const directRooms = directForm.querySelector("[data-dashboard-chat-new-message-rooms]");
-      if (directRooms) {
-        directRooms.open = drafts.direct.roomsOpen;
-        if (drafts.direct.focusedRoomId !== null) {
-          const room = Array.from(directRooms.querySelectorAll("[data-dashboard-chat-thread]"))
-            .find((button) => button.dataset.dashboardChatThread === drafts.direct.focusedRoomId);
-          focusDashboardChatElement(room || directRooms.querySelector("summary"));
-        }
       }
     }
 

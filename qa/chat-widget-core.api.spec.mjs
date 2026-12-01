@@ -1113,12 +1113,16 @@ test("chat inbox keeps empty conversations in New message and shows active conve
   expect(pinned.html).not.toContain('data-dashboard-chat-thread="group:staff"');
 
   const picker = renderer.render({ ...renderOptions, groupCreatorOpen: true, chatCreatorMode: "dm" });
-  const rooms = picker.html.match(/<details[^>]*data-dashboard-chat-new-message-rooms[\s\S]*?<\/details>/)?.[0];
-  expect(rooms).toContain("Rooms and groups");
+  expect(picker.html).not.toContain("Rooms and groups");
+  expect(picker.html).not.toContain('data-dashboard-chat-thread="group:staff"');
+  expect(picker.html).toContain("data-dashboard-chat-direct-user-filter");
+
+  const rooms = renderer.render({ ...renderOptions, threadFilter: "rooms" }).html;
+  expect(rooms).toMatch(/data-dashboard-chat-thread-filter="rooms"\s+aria-pressed="true"/);
   expect(rooms).toContain('data-dashboard-chat-thread="medical"');
   expect(rooms).toContain('data-dashboard-chat-thread="group:staff"');
-  expect(rooms).not.toContain('data-dashboard-chat-thread="group:coaches"');
-  expect(rooms).not.toContain(`data-dashboard-chat-thread="${emptyDirectThreadId}"`);
+  expect(rooms).toContain('data-dashboard-chat-thread="group:coaches"');
+  expect(rooms).not.toContain('data-dashboard-chat-thread="dm:u3"');
 });
 
 test("chat composer stays focused on emoji, attachment, and send while preserving bubble footers", () => {

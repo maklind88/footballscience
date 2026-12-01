@@ -21,7 +21,7 @@ function renderRecipient({ user, name }, { escapeHtml, findExistingThread, rende
     </li>`;
 }
 
-export function renderDashboardChatDirectCreate({ users, rooms, formatUserName, ...options }) {
+export function renderDashboardChatDirectCreate({ users, formatUserName, ...options }) {
   const { escapeHtml } = options;
   const recipients = users.map((user) => ({ user, name: formatUserName(user) }))
     .sort((first, second) => first.name.localeCompare(second.name, undefined, { sensitivity: "base" }));
@@ -40,13 +40,6 @@ export function renderDashboardChatDirectCreate({ users, rooms, formatUserName, 
           ? '<p class="dashboard-chat-direct-empty" role="status" data-dashboard-chat-direct-no-matches hidden>No teammates match your search.</p>'
           : '<p class="dashboard-chat-direct-empty">No teammates to message.</p>'}
       </div>
-      ${rooms.length ? `
-        <details class="dashboard-chat-new-message-rooms" data-dashboard-chat-new-message-rooms>
-          <summary>Rooms and groups</summary>
-          <div class="dashboard-chat-new-message-room-list">
-            ${rooms.map((room) => `<button type="button" data-dashboard-chat-thread="${escapeHtml(room.threadId)}">${escapeHtml(room.label || room.title || "Room")}</button>`).join("")}
-          </div>
-        </details>` : ""}
     </div>`;
 }
 
@@ -74,8 +67,6 @@ export function setDashboardChatDirectCreateBusy(picker, recipient, busy) {
     picker.removeAttribute("aria-busy");
   }
   for (const control of dialog.querySelectorAll("button, input")) control.disabled = busy;
-  const rooms = picker.querySelector("[data-dashboard-chat-new-message-rooms]");
-  if (rooms) rooms.inert = busy;
   const status = picker.querySelector("[data-dashboard-chat-direct-opening]");
   status.hidden = !busy;
   status.textContent = busy ? `Opening chat with ${recipient.getAttribute("aria-label")}…` : "";

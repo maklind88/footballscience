@@ -536,7 +536,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
 
   function getNormalizedThreadFilter(value = "") {
     const filter = String(value || "all").trim().toLowerCase();
-    return ["all", "unread", "mentions", "pinned"].includes(filter) ? filter : "all";
+    return ["all", "unread", "mentions", "pinned", "rooms"].includes(filter) ? filter : "all";
   }
 
   function doesThreadMatchFilter(thread = {}, filter = "all") {
@@ -681,9 +681,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     `;
   }
 
-  function renderThreadFilters(activeFilter = "all", threads = []) {
+  function renderThreadFilters(activeFilter = "all", threads = [], roomCount = 0) {
     const normalizedFilter = getNormalizedThreadFilter(activeFilter);
-    const counts = getThreadFilterCounts(threads);
+    const counts = { ...getThreadFilterCounts(threads), rooms: roomCount };
     const primaryFilters = [
       { key: "all", label: "All" },
       { key: "unread", label: "Unread" },
@@ -691,6 +691,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const secondaryFilters = [
       { key: "mentions", label: "Mentions" },
       { key: "pinned", label: "Pinned" },
+      { key: "rooms", label: "Rooms" },
     ];
 
     const renderFilterButton = (filter, className = "") => {
@@ -727,6 +728,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       unread: "No unread conversations",
       mentions: "No mentions right now",
       pinned: "No pinned conversations",
+      rooms: "No rooms yet",
       all: "No conversations yet",
     };
     const filter = getNormalizedThreadFilter(activeFilter);
@@ -1428,9 +1430,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const normalizedChatCreatorMode = chatCreatorMode === "dm" ? "dm" : "group";
     const normalizedThreadFilter = getNormalizedThreadFilter(threadFilter);
     const inboxThreads = threads.filter(shouldShowThreadInInbox);
-    const emptyRooms = threads.filter((thread) => thread?.threadId && !isDirectConversation(thread) && !shouldShowThreadInInbox(thread));
-    const filteredThreads = inboxThreads.filter((thread) => doesThreadMatchFilter(thread, normalizedThreadFilter));
-    const threadFilterMarkup = renderThreadFilters(normalizedThreadFilter, inboxThreads);
+    const rooms = threads.filter((thread) => thread?.threadId && !isDirectConversation(thread));
+    const filteredThreads = normalizedThreadFilter === "rooms"
+      ? rooms
+      : inboxThreads.filter((thread) => doesThreadMatchFilter(thread, normalizedThreadFilter));
+    const threadFilterMarkup = renderThreadFilters(normalizedThreadFilter, inboxThreads, rooms.length);
     const conversationTrustMarkup = renderConversationTrustStrip({ status: normalizedApiStatus, activeThread, messages: hasThreadMessages, currentUser, users });
     const chatStatusOverlayMarkup = apiStatusBannerMarkup || conversationTrustMarkup
       ? `<div class="dashboard-chat-status-overlay" data-dashboard-chat-status-overlay>${apiStatusBannerMarkup}${conversationTrustMarkup}</div>`
@@ -1447,13 +1451,13 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 <button type="button" class="dashboard-chat-group-create-close" aria-controls="dashboardChatGroupCreateDialog" aria-label="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" title="${normalizedChatCreatorMode === "dm" ? "Close new chat dialog" : "Close new group dialog"}" data-dashboard-chat-group-create-close>×</button>
               </header>
               ${normalizedChatCreatorMode === "dm"
-                ? renderDashboardChatDirectCreate({ users: directCreateUsers, rooms: emptyRooms, escapeHtml, formatUserName, renderPresenceAvatar, findExistingThread: (user) => getDirectThreadForUser(user, threads, currentUser) })
+                ? renderDashboardChatDirectCreate({ users: directCreateUsers, escapeHtml, formatUserName, renderPresenceAvatar, findExistingThread: (user) => getDirectThreadForUser(user, threads, currentUser) })
                 : renderDashboardChatGroupCreateForm({ users: directCreateUsers, groupNameMinLength, escapeHtml, formatUserName, renderPresenceAvatar })}
             </section>
           </div>
         `
       : "";
-    const newMessageButtonMarkup = directCreateUsers.length || emptyRooms.length
+    const newMessageButtonMarkup = directCreateUsers.length
       ? `
           <button type="button" class="dashboard-chat-new-message" data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
             <span aria-hidden="true">+</span> New message

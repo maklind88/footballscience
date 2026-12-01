@@ -291,7 +291,7 @@
     background: var(--desktop-chat-accent-soft) !important;
   }
 
-  .dashboard-chat-widget.is-open :is(.dashboard-chat-group-create-flow > span, .dashboard-chat-direct-user-action, .dashboard-chat-new-message-room-list > button) {
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-group-create-flow > span, .dashboard-chat-direct-user-action) {
     border-color: var(--desktop-chat-line) !important;
     border-radius: 7px !important;
     background: var(--desktop-chat-control) !important;
@@ -305,19 +305,6 @@
 
   .dashboard-chat-widget.is-open .dashboard-chat-direct-user.is-starting .dashboard-chat-direct-user-action::before {
     color: var(--desktop-chat-ink) !important;
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-new-message-rooms {
-    border-color: var(--desktop-chat-line);
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-new-message-rooms > summary {
-    color: var(--desktop-chat-muted);
-  }
-
-  .dashboard-chat-widget.is-open .dashboard-chat-new-message-room-list > button:hover {
-    background: var(--desktop-chat-accent-soft) !important;
-    color: var(--desktop-chat-accent) !important;
   }
 
   .dashboard-chat-widget.is-open :is(.dashboard-chat-confirm-secondary, .dashboard-chat-settings-secondary, .dashboard-chat-settings-primary, .dashboard-chat-confirm-danger) {

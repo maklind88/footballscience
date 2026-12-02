@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const [width, expectedColumns, overallStatus] of [
   [1450, 4, "On Track"],
+  [1000, 4, "New Clips To Review"],
   [850, 2, "Review Due"],
   [390, 2, "New Clips To Review"],
 ]) {

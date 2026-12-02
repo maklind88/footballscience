@@ -714,7 +714,7 @@
 }
 
 .idp-overview-board {
-  --idp-overview-columns: minmax(0, 1fr) minmax(132px, .7fr) minmax(0, 1.65fr) minmax(150px, .8fr);
+  --idp-overview-columns: minmax(168px, .82fr) minmax(132px, .64fr) minmax(0, 1.89fr) minmax(150px, .8fr);
   --idp-overview-column-gap: 10px;
   --idp-overview-inline-padding: 10px;
   display: grid;

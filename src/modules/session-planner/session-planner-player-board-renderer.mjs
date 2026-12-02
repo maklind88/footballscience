@@ -539,32 +539,36 @@ return `<button type="button" class="session-player-board-color-button" data-ses
 .join("");
 return `
     <div class="session-player-board-tools" data-session-player-board-tools>
-	      <form class="session-player-board-team-tools" data-session-player-board-auto-form>
-	        <label><span>Teams</span><select data-session-player-board-team-count aria-label="Number of teams">${teamOptions}</select></label>
-	        <label><span>Auto</span><select data-session-player-board-auto-mode aria-label="Auto select mode">${autoModeOptions}</select></label>
-	        <button type="submit" class="session-player-board-tool-button is-auto" data-session-player-board-auto-select ${autoTargetCount ? "" : "disabled"}>Auto Select</button>
-	      </form>
-	      <button type="button" class="session-player-board-tool-button is-assistant" data-session-selection-assistant-open ${playersDisabled}>Assistant</button>
-	      <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
-	        <label class="session-player-board-formation-field">
-          <span class="session-player-board-formation-label">Formation</span>
-          <small data-session-player-board-selected-count>${selectedCount} selected</small>
+      <section class="session-player-board-tool-group" aria-label="Teams">
+        <h3>Teams</h3>
+        <div class="session-player-board-tool-row">
+          <form class="session-player-board-team-tools" data-session-player-board-auto-form>
+            <select data-session-player-board-team-count aria-label="Number of teams" title="Number of teams">${teamOptions}</select>
+            <select data-session-player-board-auto-mode aria-label="Auto select mode" title="Auto select mode">${autoModeOptions}</select>
+            <button type="submit" class="session-player-board-tool-button is-auto" data-session-player-board-auto-select ${autoTargetCount ? "" : "disabled"}>Auto Select</button>
+          </form>
+          <button type="button" class="session-player-board-tool-button is-assistant" data-session-selection-assistant-open ${playersDisabled}>Assistant</button>
+        </div>
+      </section>
+      <section class="session-player-board-tool-group" aria-label="Formation">
+        <h3>Formation</h3>
+        <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
           <input type="text" inputmode="numeric" autocomplete="off" value="${escapeHtml(getState().formationInput)}" placeholder="Set formation" aria-label="Set formation, for example 3-3-1" data-session-player-board-formation-input />
-        </label>
-        <button type="submit" class="session-player-board-tool-button" data-session-player-board-apply-formation ${selectedDisabled}>Place</button>
-        <button type="button" class="session-player-board-tool-button is-priority" data-session-player-board-prioritize ${selectedDisabled}>Prioritize</button>
-      </form>
-      <button type="button" class="session-player-board-tool-button" data-session-player-board-reset-positions ${playersDisabled}>Reset</button>
-      <button type="button" class="session-player-board-tool-button" data-session-undo-board="player" ${playersDisabled}>Undo</button>
-      <button type="button" class="session-player-board-tool-button" data-session-redo-board="player" ${playersDisabled}>Redo</button>
-      <div class="session-player-board-color-tools" aria-label="Player board colours">
-        <span>Colour</span>
-        ${colorButtons}
-        <button type="button" class="session-player-board-tool-button" data-session-player-board-clear-colors ${selectedDisabled}>Clear</button>
-      </div>
+          <button type="submit" class="session-player-board-tool-button" data-session-player-board-apply-formation ${selectedDisabled}>Place</button>
+          <button type="button" class="session-player-board-tool-button is-priority" data-session-player-board-prioritize ${selectedDisabled}>Prioritize</button>
+        </form>
+      </section>
+      <section class="session-player-board-tool-group" aria-label="Player board colours">
+        <h3>Colour</h3>
+        <div class="session-player-board-color-tools">
+          ${colorButtons}
+          <button type="button" class="session-player-board-tool-button" data-session-player-board-clear-colors ${selectedDisabled}>Clear</button>
+        </div>
+      </section>
     </div>
   `;
 }
+
 function renderPlayerBoardAvailableCount(boardPlayers, block) {
   const players = boardPlayers.filter((item) =>
     !item.player?.playerBoardCustom || getPlayerBoardCustomPerson(block, item.player.id)?.kind !== "staff"
@@ -694,53 +698,54 @@ return `
           <div class="session-player-board-modal-title">
             <span>Player Board</span>
             <h2>${escapeHtml(block.title || block.label || "Exercise players")}</h2>
-            <small class="session-player-board-modal-count">
-              ${escapeHtml(rule.label)} · ${escapeHtml(rule.valueLabel)} · ${renderPlayerBoardAvailableCount(boardPlayers, block)}
-            </small>
-          </div>
-          <div class="session-player-board-modal-actions">
-            ${renderSessionPlannerPlayerBoardTools()}
-            <div class="session-player-board-header-buttons">
-              ${awardAction}
-              <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
+            <div class="session-player-board-modal-count">
+              <span>${escapeHtml(rule.label)}</span>
+              <span title="Availability threshold">${escapeHtml(rule.valueLabel)}</span>
+              ${renderPlayerBoardAvailableCount(boardPlayers, block)}
             </div>
           </div>
-	        </header>
-	        <div class="session-player-board-modal-layout">
-	          <div class="session-player-board-stage${warnings.hasWarnings ? " has-warnings" : ""}">
-	            <div class="session-player-board-boardbar${warnings.hasWarnings ? " has-warnings" : ""}">
-	              <div class="session-player-board-boardbar-warning session-player-board-boardbar-left">
-	                ${renderSessionPlannerPlayerBoardAlignButton()}
-	              </div>
-	              <div class="session-player-board-boardbar-actions">
-	                ${renderSessionPlannerPlayerBoardCopyTools(block)}
-	              </div>
-	            </div>
-	            <div class="session-player-board" data-session-player-board>
-	              ${renderSessionPlannerPlayerBoardLines()}
-              ${renderSessionPlannerPlayerBoardPositionLabels()}
-              <div class="session-player-board-selection-box" data-session-player-board-selection-box></div>
-              ${
-                boardPlayers.length
-                  ? boardPlayers
-                      .map((item, index) =>
-                        renderSessionPlannerPlayerBoardToken(
-                          item,
-                          index,
-                          block,
-                          boardPlayers.length,
-                          labelMap,
-                          selectedIds,
-                          boardPlayers
-                        )
+          <div class="session-player-board-header-buttons">
+            ${awardAction}
+            <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
+          </div>
+        </header>
+        <div class="session-player-board-modal-layout">
+          ${renderSessionPlannerPlayerBoardTools()}
+          <div class="session-player-board-boardbar">
+            <div class="session-player-board-boardbar-left">
+              <small data-session-player-board-selected-count>${selectedIds.size} selected</small>
+              ${renderSessionPlannerPlayerBoardAlignButton()}
+              <div class="session-player-board-history" role="group" aria-label="Board history">
+                <button type="button" class="session-player-board-tool-button" data-session-undo-board="player" ${boardPlayers.length ? "" : "disabled"}>Undo</button>
+                <button type="button" class="session-player-board-tool-button" data-session-redo-board="player" ${boardPlayers.length ? "" : "disabled"}>Redo</button>
+                <button type="button" class="session-player-board-tool-button" data-session-player-board-reset-positions ${boardPlayers.length ? "" : "disabled"}>Reset</button>
+              </div>
+            </div>
+            <div class="session-player-board-boardbar-actions">
+              ${renderSessionPlannerPlayerBoardCopyTools(block)}
+            </div>
+          </div>
+          <div class="session-player-board" data-session-player-board>
+            ${renderSessionPlannerPlayerBoardLines()}
+            ${renderSessionPlannerPlayerBoardPositionLabels()}
+            <div class="session-player-board-selection-box" data-session-player-board-selection-box></div>
+            ${
+              boardPlayers.length
+                ? boardPlayers
+                    .map((item, index) =>
+                      renderSessionPlannerPlayerBoardToken(
+                        item, index, block, boardPlayers.length, labelMap, selectedIds, boardPlayers
                       )
-                      .join("")
-                  : `<p class="session-player-board-empty">No medically available players logged for this block.</p>`
-              }
-              ${renderSessionPlannerPlayerBoardCustomPersonEditor(block)}
-            </div>
-            ${warnings.hasWarnings ? renderSessionPlannerPlayerBoardWarnings(block) : ""}
+                    )
+                    .join("")
+                : `<div class="session-player-board-empty">
+                    <strong>No players available for this block</strong>
+                    <p>Check who meets this block’s ${escapeHtml(rule.valueLabel)} availability threshold.</p>
+                  </div>`
+            }
+            ${renderSessionPlannerPlayerBoardCustomPersonEditor(block)}
           </div>
+          ${warnings.hasWarnings ? renderSessionPlannerPlayerBoardWarnings(block) : ""}
         </div>
         ${renderSessionPlannerSelectionAssistantOverlay(block, boardPlayers)}
         ${renderSessionPlannerPlayerBoardProfileOverlay(selectedItem, block, rule, boardPlayers.length)}

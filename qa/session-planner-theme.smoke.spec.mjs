@@ -72,6 +72,80 @@ async function expectDateHeaderFits(root, expectedDates) {
   })).toEqual({ separateLockup: true, visibleDates: expectedDates, fullyVisibleDates: expectedDates, selectedFits: true });
 }
 
+async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitle, screenshotPath }) {
+  await root.getByRole("button", { name: "Open Player Board", exact: true }).click();
+  const dialog = root.getByRole("dialog", { name: "Player Board", exact: true });
+  const close = dialog.getByRole("button", { name: "Close Player Board" });
+  const tools = dialog.locator("[data-session-player-board-tools]");
+  const pitch = dialog.locator("[data-session-player-board]");
+  const tokens = pitch.locator("[data-session-player-board-token]");
+  const auto = tools.locator("[data-session-player-board-auto-select]");
+  const warnings = dialog.locator(".session-player-board-warnings");
+  await expectReadable(dialog.getByRole("heading", { name: exerciseTitle, exact: true }));
+  await expect(close).toBeInViewport();
+  await expect(pitch).toBeVisible();
+  await expect(warnings.locator(".is-out", { hasText: /Players? out/ })).toBeVisible();
+  const warningRows = warnings.locator(".session-player-board-warning-row");
+  const warningFills = await warningRows.evaluateAll((rows) => rows.map((row) => getComputedStyle(row).backgroundColor));
+  expect(new Set(warningFills).size).toBe(3);
+  for (const label of await warningRows.locator(":scope > span").all()) await expectReadable(label);
+  expect(await dialog.evaluate((board) => {
+    const modal = board.getBoundingClientRect();
+    const header = board.querySelector(".session-library-modal-head").getBoundingClientRect();
+    const toolGroups = [...board.querySelector("[data-session-player-board-tools]").children]
+      .map((group) => group.getBoundingClientRect());
+    const boardbar = board.querySelector(".session-player-board-boardbar").getBoundingClientRect();
+    const pitch = board.querySelector("[data-session-player-board]").getBoundingClientRect();
+    const warnings = board.querySelector(".session-player-board-warnings").getBoundingClientRect();
+    const controls = [...board.querySelectorAll("button, select, input")]
+      .filter((control) => control.getClientRects().length)
+      .map((control) => control.getBoundingClientRect());
+    return {
+      withinViewport: modal.left >= 0 && modal.right <= innerWidth + 1,
+      controlsFit: controls.every((control) => control.left >= modal.left - 1 && control.right <= modal.right + 1),
+      toolsBelowHeader: toolGroups.every((group) => group.top >= header.bottom - 1),
+      actionsBelowTools: toolGroups.every((group) => boardbar.top >= group.bottom - 1),
+      pitchBelowActions: pitch.top >= boardbar.bottom - 1,
+      warningsBelowPitch: warnings.top >= pitch.bottom - 1,
+    };
+  })).toEqual({
+    withinViewport: true,
+    controlsFit: true,
+    toolsBelowHeader: true,
+    actionsBelowTools: true,
+    pitchBelowActions: true,
+    warningsBelowPitch: true,
+  });
+
+  const empty = pitch.getByText("No players available for this block", { exact: true });
+  if (compact) {
+    await expect(tokens.first()).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    await expect(auto).toBeEnabled();
+  } else {
+    await expect(pitch).toBeInViewport();
+    await expect(warnings).toBeInViewport();
+    await expect(tokens).toHaveCount(0);
+    await expect(auto).toBeDisabled();
+    await expectReadable(empty);
+    await expect(pitch.getByText(/\d+%/)).toBeVisible();
+    const stage = await pitch.boundingBox();
+    const message = await empty.boundingBox();
+    const messageX = (message.x + message.width / 2 - stage.x) / stage.width;
+    const messageY = (message.y + message.height / 2 - stage.y) / stage.height;
+    expect(messageX).toBeCloseTo(0.5, 1);
+    expect(messageY).toBeGreaterThan(0.28);
+    expect(messageY).toBeLessThan(0.72);
+  }
+  await page.screenshot({ path: screenshotPath(`${mode}-player-board.png`), animations: "disabled" });
+  if (compact) {
+    await tokens.first().click();
+    await expect(dialog.locator("[data-session-player-board-selected-count]")).toHaveText("1 selected");
+  }
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+}
+
 for (const viewport of [
   { width: 1418, height: 767 }, { width: 1280, height: 800 }, { width: 1100, height: 800 },
   { width: 540, height: 844 }, { width: 390, height: 844 }, { width: 320, height: 740 },
@@ -425,6 +499,15 @@ for (const viewport of [
       if (dark) await expectFlatControls(dialog);
       await dialog.getByRole("button", { name: "Close print preview" }).click();
       await expect(dialog).toHaveCount(0);
+
+      if ([1418, 390].includes(viewport.width)) {
+        await expectPlayerBoardLayout(page, root, {
+          compact: viewport.width === 390,
+          mode,
+          exerciseTitle,
+          screenshotPath: (name) => testInfo.outputPath(name),
+        });
+      }
 
       await restDate.click();
       await expect(restDate).toHaveCSS("background-color", selectedBackground);

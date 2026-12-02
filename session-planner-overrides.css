@@ -1,6 +1,7 @@
 @import url("./src/modules/session-planner/session-save-review.css");
 
 @import url("./src/modules/session-planner/session-planner-theme.css");
+@import url("./src/modules/session-planner/session-planner-player-board.css");
 @import url("./src/modules/session-planner/session-planner-post-notes.css");
 @import url("./src/modules/exercise-library/exercise-library-folders.css");
 @import url("./src/modules/exercise-library/exercise-library-filters.css");
@@ -22,58 +23,6 @@
 
 #sessionPlannerWorkspace .session-player-board-profile-overlay {
   z-index: 660;
-}
-
-#sessionPlannerWorkspace .session-player-board-boardbar {
-  grid-template-columns: minmax(10rem, 1fr) minmax(15rem, 30rem);
-}
-
-#sessionPlannerWorkspace .session-player-board-boardbar-left,
-#sessionPlannerWorkspace .session-player-board-boardbar-actions {
-  gap: 0.42rem;
-  align-items: center;
-}
-
-#sessionPlannerWorkspace .session-player-board-boardbar-left {
-  display: flex;
-  justify-content: flex-start;
-  min-width: 0;
-}
-
-#sessionPlannerWorkspace .session-player-board-boardbar-actions {
-  display: flex;
-}
-
-#sessionPlannerWorkspace .session-player-board-boardbar-actions .session-player-board-copy-tools {
-  min-width: min(19rem, 100%);
-}
-
-#sessionPlannerWorkspace .session-player-board-tool-button.is-tidy {
-  flex: 0 0 auto;
-  min-height: 2rem;
-  padding: 0 0.82rem;
-  color: #0d4f86;
-  background: rgba(10, 132, 255, 0.12);
-  border: 1px solid rgba(10, 132, 255, 0.18);
-  white-space: nowrap;
-}
-
-#sessionPlannerWorkspace .session-player-board-tool-button.is-tidy:disabled {
-  color: rgba(29, 29, 31, 0.34);
-  background: rgba(29, 29, 31, 0.06);
-  border-color: rgba(29, 29, 31, 0.08);
-}
-
-body.is-dark-mode #sessionPlannerWorkspace .session-player-board-tool-button.is-tidy {
-  color: #bfdbfe;
-  background: rgba(59, 130, 246, 0.18);
-  border-color: rgba(96, 165, 250, 0.26);
-}
-
-@media (max-width: 900px) {
-  #sessionPlannerWorkspace .session-player-board-boardbar {
-    grid-template-columns: 1fr;
-  }
 }
 
 /*
@@ -167,8 +116,4 @@ body.is-dark-mode #sessionPlannerWorkspace .session-player-board-tool-button.is-
 .session-player-board-panel-heading .session-leaderboard-award-button {
   max-width: 55%;
   margin-left: auto;
-}
-
-.session-player-board-stage.has-warnings {
-  grid-template-rows: auto minmax(0, 1fr) auto;
 }

@@ -1,0 +1,360 @@
+#sessionPlannerWorkspace .session-player-board-modal {
+  width: min(calc(100% - 1rem), 100rem);
+  height: calc(100dvh - 1rem);
+  max-height: none;
+  padding: 0;
+  gap: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  --board-surface: color-mix(in srgb, var(--fs-control-bg) 95%, #4a9d77);
+  --board-marking: color-mix(in srgb, var(--fs-text) 16%, transparent);
+}
+
+#sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1.25rem;
+  min-height: 0;
+  padding: .8rem clamp(.65rem, 1.6vw, 1.3rem);
+  border: 0;
+  border-bottom: 1px solid var(--fs-border);
+  border-radius: 0;
+  background: var(--fs-control-bg);
+}
+
+.session-player-board-modal .session-player-board-modal-title {
+  flex: 0 1 auto;
+  gap: .25rem;
+  overflow-wrap: anywhere;
+}
+
+.session-player-board-modal .session-player-board-modal-title > span {
+  color: var(--fs-text-muted);
+  font-size: .69rem;
+}
+
+.session-player-board-modal .session-library-modal-head h2 {
+  color: var(--fs-text-strong);
+  font-size: clamp(1.2rem, 1.8vw, 1.65rem);
+  line-height: 1.12;
+  letter-spacing: -.02em;
+}
+
+.session-player-board-modal .session-player-board-modal-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+
+.session-player-board-modal .session-player-board-modal-count > span {
+  padding: .22rem .43rem;
+  border-radius: 4px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: .72rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.session-player-board-modal .session-player-board-modal-count > .session-player-board-available-count {
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+}
+
+.session-player-board-modal .session-player-board-modal-layout {
+  grid-template-rows: max-content max-content minmax(17rem, 1fr) max-content;
+  gap: .55rem;
+  padding: .6rem clamp(.6rem, 1.6vw, 1.3rem);
+  overflow: auto;
+}
+
+.session-player-board-modal .session-player-board-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  grid-area: auto;
+  gap: .65rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.session-player-board-tool-group {
+  display: grid;
+  align-content: start;
+  gap: .38rem;
+  min-width: 0;
+  padding: .58rem .65rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 7px;
+  background: var(--fs-control-bg);
+}
+
+.session-player-board-tool-group h3 {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .72rem;
+  font-weight: 720;
+}
+
+.session-player-board-modal :is(
+  .session-player-board-tool-row,
+  .session-player-board-team-tools,
+  .session-player-board-formation-tools,
+  .session-player-board-color-tools,
+  .session-player-board-history
+) {
+  display: flex;
+  flex: initial;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .32rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.session-player-board-modal :is(.session-player-board-team-tools select, .session-player-board-formation-tools input) {
+  min-height: 2rem;
+  border-radius: 6px;
+  border-color: var(--fs-input-border);
+  background: var(--fs-control-bg);
+  color: var(--fs-text);
+  font-weight: 650;
+  text-align: left;
+}
+
+.session-player-board-modal .session-player-board-team-tools select {
+  width: auto;
+  max-width: 100%;
+  appearance: auto;
+}
+
+.session-player-board-modal .session-player-board-formation-tools input {
+  width: min(7.25rem, 100%);
+  flex: 0 1 auto;
+}
+
+.session-player-board-modal .session-player-board-tool-button {
+  min-height: 2rem;
+  padding: .24rem .55rem;
+  border: 1px solid var(--fs-input-border);
+  border-radius: 6px;
+  background: var(--fs-control-bg);
+  color: var(--fs-text);
+  font-weight: 680;
+}
+
+.session-player-board-modal .session-player-board-tool-button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+}
+
+.session-player-board-modal .session-player-board-tool-button.is-auto:not(:disabled) {
+  background: var(--fs-control-action);
+  border-color: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+}
+
+.session-player-board-modal .session-player-board-tool-button.is-auto:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--fs-control-action-hover);
+  border-color: var(--fs-control-action-hover);
+}
+
+.session-player-board-modal :is(.session-player-board-color-button, .session-player-board-tool-button):disabled {
+  opacity: .46;
+}
+
+.session-player-board-modal .session-player-board-color-button {
+  border-color: var(--fs-border-strong);
+  border-radius: 6px;
+}
+
+.session-player-board-modal .session-player-board-boardbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem 1rem;
+}
+
+.session-player-board-modal :is(.session-player-board-boardbar-left, .session-player-board-boardbar-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.session-player-board-modal [data-session-player-board-selected-count] {
+  padding: .3rem .48rem;
+  border-radius: 5px;
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+  font-size: .73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.session-player-board-modal .session-player-board-boardbar-actions {
+  width: auto;
+  flex: 1 1 16rem;
+}
+
+.session-player-board-modal .session-player-board-boardbar-actions .session-player-board-copy-tools {
+  flex: 0 1 26rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.session-player-board-modal .session-player-board-copy-tools span {
+  color: var(--fs-text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: .73rem;
+}
+
+.session-player-board-modal .session-player-board-copy-tools select {
+  min-width: 0;
+  min-height: 2rem;
+  border-radius: 6px;
+  background: var(--fs-control-bg);
+  border-color: var(--fs-input-border);
+  color: var(--fs-text);
+  font-weight: 650;
+}
+
+.session-player-board-modal .session-player-board {
+  border-radius: 9px;
+  background: var(--board-surface);
+  border-color: var(--fs-border);
+  box-shadow: none;
+}
+
+.session-player-board-modal .session-player-board::before {
+  border-radius: 6px;
+  border-color: var(--board-marking);
+}
+
+.session-player-board-modal .session-player-board::after,
+.session-player-board-modal .session-player-board-lines span:nth-child(n+2) {
+  background: var(--board-marking);
+}
+
+.session-player-board-modal .session-player-board-lines span:first-child {
+  border-color: var(--board-marking);
+}
+
+.session-player-board-modal .session-player-board-position-labels span {
+  top: .12rem;
+  padding: .22rem .34rem;
+  border-radius: 4px;
+  color: var(--fs-text-muted);
+  background: var(--board-surface);
+}
+
+.session-player-board-modal .session-player-board-position-labels strong {
+  font-size: .66rem;
+}
+
+.session-player-board-modal .session-player-board-position-labels small {
+  font-size: .53rem;
+}
+
+.session-player-board-modal .session-player-board-empty {
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(23rem, calc(100% - 2.1rem));
+  box-sizing: border-box;
+  padding: .9rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-bg);
+  color: var(--fs-text-strong);
+  text-align: center;
+  pointer-events: none;
+}
+
+.session-player-board-modal .session-player-board-empty strong {
+  font-size: .99rem;
+}
+
+.session-player-board-modal .session-player-board-empty p {
+  margin: .3rem 0 0;
+  color: var(--fs-text-muted);
+  font-size: .79rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.session-player-board-modal .session-player-board-warnings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.session-player-board-modal .session-player-board-warning-row {
+  border-radius: 7px;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-warnings {
+  background: transparent !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-warning-row {
+  --board-status-color: var(--fs-border);
+  background: color-mix(in srgb, var(--board-status-color) 10%, var(--fs-control-bg)) !important;
+  border-color: color-mix(in srgb, var(--board-status-color) 38%, var(--fs-border)) !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-warning-row.is-below {
+  --board-status-color: var(--fs-warning);
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-warning-row.is-out {
+  --board-status-color: var(--fs-danger);
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-warning-row :is(span, small) {
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-color-button {
+  background: var(--session-player-board-color) !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-tool-button:disabled {
+  background: var(--fs-control-bg) !important;
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-tool-button.is-auto:not(:disabled) {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+body.is-dark-mode .session-player-board-modal .session-player-board-tool-button.is-auto:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--fs-control-action-hover) !important;
+}
+
+@media (max-width: 600px) {
+  #sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
+    align-items: flex-start;
+  }
+
+  .session-player-board-modal .session-player-board-header-buttons > button {
+    min-height: 2.1rem;
+    padding-inline: .55rem;
+    font-size: .74rem;
+  }
+
+  .session-player-board-modal .session-player-board-tool-group {
+    padding: .45rem .55rem;
+  }
+}

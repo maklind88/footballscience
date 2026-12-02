@@ -43,7 +43,21 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
   await page.locator("body").evaluate((body) => body.classList.add("is-dark-mode"));
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  const close = page.getByRole("button", { name: "Close confirmation" });
+  await close.hover();
+  await expect.poll(() => close.evaluate((button) => {
+    const bounds = button.getBoundingClientRect();
+    const icon = button.firstElementChild.getBoundingClientRect();
+    const dialog = button.closest(".platform-confirm-dialog").getBoundingClientRect();
+    const closeInsets = [bounds.top - dialog.top, dialog.right - bounds.right];
+    const iconInsets = [icon.top - bounds.top, bounds.bottom - icon.bottom, icon.left - bounds.left, bounds.right - icon.right];
+    return {
+      square: Math.abs(bounds.width - bounds.height) < 1,
+      equalCornerGaps: Math.abs(closeInsets[0] - closeInsets[1]) < 1,
+      centeredIcon: Math.abs(iconInsets[0] - iconInsets[1]) < 1 && Math.abs(iconInsets[2] - iconInsets[3]) < 1,
+    };
+  })).toEqual({ square: true, equalCornerGaps: true, centeredIcon: true });
+  await close.click();
   await expect.poll(() => page.evaluate(() => window.__platformConfirmResult)).toBe(false);
   await expect(page.locator(".platform-confirm-dialog")).toHaveCount(0);
 

@@ -250,7 +250,16 @@ for (const viewport of [
         await expect(action.locator('svg[aria-hidden="true"]')).toBeVisible();
       }
       if (viewport.width === 1418) {
-        await builderActions.getByRole("button", { name: "Delete", exact: true }).click();
+        const deleteExercise = builderActions.getByRole("button", { name: "Delete", exact: true });
+        await page.mouse.move(0, 0);
+        const idleBackground = await deleteExercise.evaluate((button) => getComputedStyle(button).backgroundColor);
+        await deleteExercise.hover();
+        await expect(deleteExercise).toHaveCSS("background-color", color(217, 45, 32));
+        await expect(deleteExercise).toHaveCSS("color", color(255, 255, 255));
+        await expectReadable(deleteExercise);
+        await page.mouse.move(0, 0);
+        await expect(deleteExercise).toHaveCSS("background-color", idleBackground);
+        await deleteExercise.click();
         const confirmation = page.getByRole("alertdialog", { name: "Delete exercise?" });
         const confirmationLogo = confirmation.locator("[data-platform-confirm-logo]");
         await expect(confirmationLogo).toHaveAttribute("src", logoUrl);

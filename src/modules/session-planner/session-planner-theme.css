@@ -254,9 +254,15 @@
   color: color-mix(in srgb, var(--fs-danger) 75%, var(--fs-text-strong)) !important;
 }
 
-#sessionPlannerWorkspace :is(.session-builder-action-button-danger, .session-block-delete-button):not(:disabled, [aria-disabled="true"]):hover {
+#sessionPlannerWorkspace .session-block-delete-button:not(:disabled, [aria-disabled="true"]):hover {
   border-color: var(--fs-danger) !important;
   background: var(--fs-danger-soft) !important;
+}
+
+#sessionPlannerWorkspace .session-builder-action-row .session-builder-action-button-danger:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
+  border-color: #d92d20 !important;
+  background: #d92d20 !important;
+  color: #fff !important;
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-total-time-chip {

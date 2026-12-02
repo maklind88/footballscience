@@ -1,9 +1,36 @@
-.session-visual-preview-overlay .session-visual-modal.has-readonly-playback {
-  height: min(92dvh, 960px);
-  max-height: 92dvh;
+#sessionPlannerWorkspace .session-visual-preview-overlay {
+  --preview-gutter: clamp(.375rem, 1vw, .625rem);
+  padding: var(--preview-gutter);
+}
+
+#sessionPlannerWorkspace .session-visual-modal.has-readonly-playback {
+  width: min(100%, 84rem);
+  height: calc(100dvh - 2 * var(--preview-gutter));
+  max-height: none;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  gap: .4rem;
+  padding: .55rem;
   overflow: hidden;
+}
+
+#sessionPlannerWorkspace .session-visual-modal.has-readonly-playback:has(.session-readonly-source .session-visual-board-mode-full) {
+  width: min(100%, clamp(32rem, 79dvh, 56rem));
+}
+
+#sessionPlannerWorkspace .session-visual-modal.has-readonly-playback .session-library-modal-head {
+  min-width: 0;
+  align-items: center;
+  gap: .65rem;
+  padding-inline: .15rem;
+}
+
+#sessionPlannerWorkspace .session-visual-modal.has-readonly-playback .session-library-modal-head h2 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .session-readonly-playback {

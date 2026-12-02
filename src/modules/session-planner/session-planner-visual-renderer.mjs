@@ -748,7 +748,7 @@ return `
       <section class="session-library-modal session-visual-modal${readOnlyPlayback ? " has-readonly-playback" : ""}" role="dialog" aria-modal="true" aria-label="Exercise visual preview">
         <header class="session-library-modal-head">
           <div>
-            <span>Preview</span>
+            ${readOnlyPlayback ? "" : "<span>Preview</span>"}
             <h2>${escapeHtml(block.title || "Exercise Visual")}</h2>
           </div>
           <button type="button" class="session-library-close-button" data-session-close-visual-preview aria-label="Close preview">Close</button>

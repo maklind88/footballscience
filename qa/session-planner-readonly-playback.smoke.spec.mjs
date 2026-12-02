@@ -261,6 +261,26 @@ test("Preview retains paused playback through refresh but resets for changed sou
   expect(await storage(page)).toBe(before);
 });
 
+test("Static full-pitch preview uses the available desktop height", async ({ page }, testInfo) => {
+  const viewport = { width: 1418, height: 763 };
+  await page.setViewportSize(viewport);
+  const { view } = await boot(page, { pitchMode: "full", frames: false });
+  const dialog = page.getByRole("dialog", { name: "Exercise visual preview" });
+  await expect(dialog.getByRole("heading", { name: "Passing sequence" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close preview" })).toBeInViewport();
+  await expect(view.locator(".session-readonly-controls")).toHaveCount(0);
+
+  const board = await view.locator(".session-readonly-source .session-visual-board").boundingBox();
+  expect(board.height).toBeGreaterThanOrEqual(viewport.height * .86);
+  expect(board.width / board.height).toBeCloseTo(65 / 105, 2);
+  expect(board.x).toBeGreaterThanOrEqual(0);
+  expect(board.y).toBeGreaterThanOrEqual(0);
+  expect(board.x + board.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(board.y + board.height).toBeLessThanOrEqual(viewport.height + 1);
+  await assertFit(view, viewport);
+  await dialog.screenshot({ path: testInfo.outputPath("preview-expanded-full-pitch.png") });
+});
+
 for (const viewport of [{ width: 1470, height: 649 }, { width: 390, height: 844 }]) {
   for (const presentation of [false, true]) {
     test(`${presentation ? "Presentation" : "Preview"} fits controls outside the pitch at ${viewport.width}px`, async ({ page }, testInfo) => {

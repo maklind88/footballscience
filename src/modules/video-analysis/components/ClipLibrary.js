@@ -3,7 +3,6 @@ import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import {
   buildClipLibraryGroups,
-  buildClipLibraryStats,
   clipLibraryGroupModes,
   playerEntries,
 } from "../services/clipLibraryService.js";
@@ -40,15 +39,6 @@ function clipDescriptorSummary(clip = {}) {
     .filter(Boolean)
     .slice(0, 3)
     .join(" · ");
-}
-
-function renderStat(label = "", value = "") {
-  return `
-    <span class="video-analysis-clip-library-stat">
-      <strong>${escapeHtml(value)}</strong>
-      <small>${escapeHtml(label)}</small>
-    </span>
-  `;
 }
 
 function renderFilters(state = {}) {
@@ -259,24 +249,9 @@ export function renderClipLibrary(state = {}) {
   const clips = Array.isArray(state.clips) ? state.clips : [];
   const previewClips = Array.isArray(state.allClips) ? state.allClips : clips;
   const groupBy = state.clipLibrary?.groupBy || "subPhase";
-  const stats = buildClipLibraryStats(clips);
   const groups = buildClipLibraryGroups(clips, groupBy);
-  const title = state.match?.title || state.videoRef?.displayName || "All tagged clips";
   return `
-    <section class="video-analysis-clip-library" data-video-analysis-clip-library>
-      <header class="video-analysis-clip-library-hero">
-        <div>
-          <p class="video-analysis-kicker">Clip Library</p>
-          <h2>${escapeHtml(title)}</h2>
-        </div>
-        <div class="video-analysis-clip-library-stats" aria-label="Clip library summary">
-          ${renderStat("Clips", String(stats.clips))}
-          ${renderStat("Duration", formatVideoTime(stats.durationMs))}
-          ${renderStat("Sub-phases", String(stats.subPhases))}
-          ${renderStat("Players", String(stats.players))}
-          ${renderStat("Principles", String(stats.principles))}
-        </div>
-      </header>
+    <section class="video-analysis-clip-library" aria-label="Clip library" data-video-analysis-clip-library>
       ${renderFilters(state)}
       <section class="video-analysis-clip-library-controls">
         <div class="video-analysis-mode-toggle" role="group" aria-label="Group clips by">

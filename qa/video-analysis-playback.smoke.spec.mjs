@@ -718,7 +718,9 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
 
   await expect(page.locator("[data-video-analysis-clip-library]")).toBeVisible();
   await expect(page.locator(".analysis-room-tab.is-active")).toContainText("Clip Library");
-  await expect(page.locator(".video-analysis-clip-library-hero")).toContainText("Match #11 @ Angel City");
+  const library = page.getByRole("region", { name: "Clip library", exact: true });
+  await expect(library.locator(":scope > :first-child")).toHaveAttribute("aria-label", "Clip library filters");
+  await expect(library.locator(".video-analysis-clip-library-hero")).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);
   await expect(page.locator('[data-video-analysis-clip-library-select="clip-build-third"]')).toBeVisible();

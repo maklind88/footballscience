@@ -119,7 +119,6 @@
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
   .analysis-room-header h2, .video-analysis-library__header h2, .video-analysis-calendar-overview__header h2,
-  .video-analysis-clip-library-hero h2, .video-analysis-clip-library-stat strong,
   .video-analysis-clip-library-organizer strong, .video-analysis-clip-library-group h3,
   .video-analysis-clip-library-card strong, .video-analysis-playlist-library h2,
   .video-analysis-playlist-library__title strong
@@ -132,7 +131,7 @@
   .video-analysis-calendar-day__number, .video-analysis-calendar-more, .video-analysis-player-time span,
   .video-analysis-timeline-tick, .video-analysis-timeline-view-select > span, .video-analysis-code-group__header,
   .video-analysis-intelligence-status small, .video-analysis-intelligence-matrix-controls label > span,
-  .video-analysis-clip-library-stat small, .video-analysis-playlist-library h2 small,
+  .video-analysis-playlist-library h2 small,
   .video-analysis-playlist-library__title span, .video-analysis-playlist-library__count,
   .video-analysis-playlist-library__date, .video-analysis-playlist-library__empty
 ) {
@@ -151,7 +150,7 @@
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-calendar-more, .video-analysis-calendar-day.is-empty,
-  .video-analysis-library-search > span, .video-analysis-clip-library-stat,
+  .video-analysis-library-search > span,
   .video-analysis-clip-library-group header, .video-analysis-clip-library-organizer
 ) {
   border-color: var(--fs-border);
@@ -429,12 +428,12 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
   }
 
   .platform-analysis-room-view #analysisRoomWorkspace :is(
-    .video-analysis-clip-library-hero, .video-analysis-clip-library-controls, .video-analysis-clip-library-organizer
+    .video-analysis-clip-library-controls, .video-analysis-clip-library-organizer
   ) {
     flex-wrap: wrap;
   }
 
-  .platform-analysis-room-view #analysisRoomWorkspace :is(.video-analysis-clip-library-stats, .video-analysis-clip-library-saved) {
+  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library-saved {
     justify-content: flex-start;
     min-width: 0;
   }

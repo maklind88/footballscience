@@ -112,7 +112,6 @@
 #analysisRoomWorkspace .video-analysis-fs-player-deck,
 #analysisRoomWorkspace .video-analysis-fs-player-timeline,
 #analysisRoomWorkspace .video-analysis-template-builder,
-#analysisRoomWorkspace .video-analysis-clip-library-hero,
 #analysisRoomWorkspace .video-analysis-clip-library-toolbar,
 #analysisRoomWorkspace .video-analysis-clip-library-controls,
 #analysisRoomWorkspace .video-analysis-clip-library-group,
@@ -125,7 +124,6 @@
   box-shadow: var(--fs-apple-shadow);
 }
 
-#analysisRoomWorkspace .video-analysis-clip-library-stat,
 #analysisRoomWorkspace .video-analysis-clip-library-card,
 #analysisRoomWorkspace .video-analysis-clip-library-toolbar input,
 #analysisRoomWorkspace .video-analysis-clip-library-toolbar select,

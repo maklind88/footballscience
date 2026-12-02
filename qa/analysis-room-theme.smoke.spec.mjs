@@ -43,7 +43,7 @@ const views = [
   ["Overview", ".video-analysis-calendar-overview", ".video-analysis-calendar-overview__header h2"],
   ["FS Player", ".video-analysis-player__bar", ".video-analysis-player__bar h2"],
   ["Playlists", ".video-analysis-playlist-library", ".video-analysis-playlist-library h2"],
-  ["Clip Library", ".video-analysis-clip-library-hero", ".video-analysis-clip-library-hero h2"],
+  ["Clip Library", ".video-analysis-clip-library-toolbar", ".video-analysis-intelligence-header h3"],
 ];
 
 for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
@@ -115,7 +115,6 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         if (name === "Clip Library") {
           await expectContrast(room.getByRole("searchbox", { name: "Search clips", exact: false }), "::placeholder");
           await expectContrast(room.getByRole("searchbox", { name: "Natural language clip query" }), "::placeholder");
-          await expectContrast(room.locator(".video-analysis-intelligence-header h3"));
         }
         if (name === "FS Player") {
           await expectContrast(room.locator(".video-analysis-timeline-view-select > span"));

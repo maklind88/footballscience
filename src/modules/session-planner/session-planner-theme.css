@@ -121,25 +121,36 @@
 }
 
 #sessionPlannerWorkspace .session-date-controls {
-  --session-visible-dates: 7;
-  --session-date-width: 3.125rem;
-  --session-date-gap: .25rem;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 23.375rem) 44px 3.5rem;
+  grid-template-areas: "previous days next today";
   justify-content: flex-start;
   gap: .5rem;
   background: transparent !important;
 }
 
+#sessionPlannerWorkspace [data-session-scroll-dates="-1"] {
+  grid-area: previous;
+}
+
+#sessionPlannerWorkspace [data-session-scroll-dates="1"] {
+  grid-area: next;
+}
+
+#sessionPlannerWorkspace .session-date-today-button {
+  grid-area: today;
+}
+
 #sessionPlannerWorkspace .session-date-strip {
-  /* A centered snap lands on whole dates when the viewport fits an odd number of tiles. */
-  flex: 0 1 auto;
-  width: calc(var(--session-date-width) * var(--session-visible-dates) + var(--session-date-gap) * (var(--session-visible-dates) - 1));
+  grid-area: days;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   min-width: 0;
   max-width: none;
   height: 3.5rem;
-  gap: var(--session-date-gap);
+  gap: .25rem;
   padding: 0;
-  scroll-padding-inline: 0;
-  overflow-y: hidden;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   background: transparent !important;
@@ -161,16 +172,16 @@
 }
 
 #sessionPlannerWorkspace :is(
-  .session-date-nav-button, .session-date-today-button, .session-date-pill, .session-print-open-button,
+  .session-date-nav-button, .session-date-today-button, .session-print-open-button,
   .session-block-button, .session-builder-action-button, .session-multiselect-trigger, .session-add-menu button,
   .session-media-actions button, .session-media-upload-button, .session-history-toggle
-):not(:disabled, [aria-disabled="true"]):hover {
+):not(:disabled, [aria-disabled="true"]):hover,
+#sessionPlannerWorkspace .session-date-pill:not(.is-active):hover {
   background: var(--fs-button-bg-hover) !important;
   transform: none;
 }
 
 #sessionPlannerWorkspace .session-date-pill {
-  flex: 0 0 var(--session-date-width);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -787,28 +798,18 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
-@container session-header (max-width: 36rem) {
+@container session-header (max-width: 31rem) {
   #sessionPlannerWorkspace .session-date-controls {
-    --session-visible-dates: 5;
-  }
-}
-
-@container session-header (max-width: 28rem) {
-  #sessionPlannerWorkspace .session-date-controls {
-    --session-visible-dates: 3;
-    --session-date-width: 2.75rem;
-    gap: .375rem;
-  }
-}
-
-@container session-header (max-width: 19rem) {
-  #sessionPlannerWorkspace .session-date-controls {
-    --session-date-width: 2.125rem;
-    gap: .25rem;
+    width: 100%;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "days days days"
+      "previous today next";
+    gap: .4rem;
   }
 
   #sessionPlannerWorkspace .session-date-today-button {
-    width: 3.25rem;
+    justify-self: center;
   }
 }
 

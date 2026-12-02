@@ -124,7 +124,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   const dateStrip = renderer.renderDateStrip({
     selectedDate: "2026-05-31",
     sessions: { "2026-05-30": { blocks: [{ id: "b1" }] } },
-    hasScheduledSession: (dateValue) => dateValue === "2026-06-01",
+    hasScheduledSession: (dateValue) => dateValue === "2026-05-29",
   });
   expect(dateStrip).toContain('data-session-date="2026-05-31"');
   expect(dateStrip).toContain("session-date-pill is-active");
@@ -147,17 +147,20 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   expect(renderer.renderMedicalAvailability({ unconfirmed: [{}] })).not.toContain("session-medical-summary");
 });
 
-for (const [startDate, endDate] of [["2028-02-20", "2028-03-18"], ["2026-12-20", "2027-01-16"], ["2026-03-01", "2026-03-28"]]) {
-  test(`Session Planner appended dates remain consecutive from ${startDate}`, () => {
-    const renderer = createSessionPlannerWorkspaceRenderer({
-      parseDateValue: (value) => new Date(`${value}T12:00:00`),
-      formatDateValue: (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
-    });
-    const html = renderer.renderDateStrip({ selectedDate: startDate, startDate, dayCount: 28 });
+for (const [weekDate, monday, sunday] of [
+  ["2026-10-01", "2026-09-28", "2026-10-04"],
+  ["2028-02-29", "2028-02-28", "2028-03-05"],
+  ["2027-01-01", "2026-12-28", "2027-01-03"],
+  ["2026-03-08", "2026-03-02", "2026-03-08"],
+]) {
+  test(`Session Planner renders the Monday–Sunday week containing ${weekDate}`, () => {
+    const renderer = createSessionPlannerWorkspaceRenderer();
+    const html = renderer.renderDateStrip({ selectedDate: weekDate });
     const values = [...html.matchAll(/data-session-date="([^"]+)"/g)].map((match) => match[1]);
-    expect(values).toHaveLength(28);
-    expect(new Set(values).size).toBe(28);
-    expect(values[0]).toBe(startDate);
-    expect(values.at(-1)).toBe(endDate);
+    expect(values).toHaveLength(7);
+    expect(new Set(values).size).toBe(7);
+    expect(values[0]).toBe(monday);
+    expect(values.at(-1)).toBe(sunday);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
 }

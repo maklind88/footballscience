@@ -1,3 +1,5 @@
+import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
+import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
@@ -16,14 +18,6 @@ const defaultEscapeHtml = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
-
-function defaultParseDateValue(dateValue) {
-  return new Date(dateValue);
-}
-
-function defaultFormatDateValue(date) {
-  return new Date(date).toISOString().slice(0, 10);
-}
 
 const warmUpFlame = '<path d="M12 3c1 5-4.5 6.7-4.5 10 0-1.3-.9-2.5-2-3C4.5 11.5 4 13.1 4 15a8 8 0 0 0 16 0c0-4.2-2.9-7.9-8-12Z"/>';
 const addMenuIconPaths = {
@@ -78,9 +72,9 @@ export function refreshSessionPlannerWarmUpOverview(workspace, session, block) {
 
 export function createSessionPlannerWorkspaceRenderer({
   escapeHtml = defaultEscapeHtml,
-  formatDateValue = defaultFormatDateValue,
+  formatDateValue = formatScheduleDateValue,
   getTeamIdentity = () => null,
-  parseDateValue = defaultParseDateValue,
+  parseDateValue = parseScheduleDateValue,
   periodizationOptionLibrary = {},
   renderSessionPlannerActionIcon,
   renderSessionPlannerBlockList,
@@ -104,13 +98,8 @@ export function createSessionPlannerWorkspaceRenderer({
     return new Intl.DateTimeFormat("en-GB", options).format(parseDateValue(dateValue));
   }
 
-  function renderDateStrip({ selectedDate = "", startDate: rangeStart = "", dayCount = 21, sessions = {}, hasScheduledSession = () => false } = {}) {
-    const selectedDateObject = parseDateValue(selectedDate);
-    const startDate = rangeStart ? parseDateValue(rangeStart) : new Date(selectedDateObject);
-    if (!rangeStart) startDate.setDate(selectedDateObject.getDate() - 10);
-    return Array.from({ length: Math.max(1, Math.min(77, Math.trunc(dayCount) || 21)) }, (_, index) => {
-      const date = new Date(startDate);
-      date.setDate(startDate.getDate() + index);
+  function renderDateStrip({ selectedDate = "", weekDate = selectedDate, sessions = {}, hasScheduledSession = () => false } = {}) {
+    return getSessionPlannerWeekDates(parseDateValue(weekDate)).map((date) => {
       const dateValue = formatDateValue(date);
       const isSelected = dateValue === selectedDate;
       const hasSession = Boolean(sessions?.[dateValue]?.blocks?.length) || Boolean(hasScheduledSession(dateValue));
@@ -119,6 +108,7 @@ export function createSessionPlannerWorkspaceRenderer({
         type="button"
         class="session-date-pill${isSelected ? " is-active" : ""}${hasSession ? " has-session" : ""}"
         data-session-date="${escapeHtml(dateValue)}"
+        aria-pressed="${isSelected}"
       >
         <span>${escapeHtml(getDateLabel(dateValue, { weekday: "short" }))}</span>
         <strong>${escapeHtml(getDateLabel(dateValue, { day: "numeric" }))}</strong>
@@ -415,12 +405,12 @@ export function createSessionPlannerWorkspaceRenderer({
 
     return `
     ${renderWorkspaceHeader(`
-      <div class="session-date-controls" data-session-selected-date="${escapeHtml(selectedDate)}" aria-label="Session date navigation">
-        <button type="button" class="session-date-nav-button" data-session-scroll-dates="-1" aria-label="Previous dates">&larr;</button>
-        <div class="session-date-strip" aria-label="Session date selector">
+      <div class="session-date-controls" data-session-selected-date="${escapeHtml(selectedDate)}" role="group" aria-label="Session date navigation">
+        <button type="button" class="session-date-nav-button" data-session-scroll-dates="-1" aria-label="Previous week">&larr;</button>
+        <div class="session-date-strip" role="group" aria-label="Session date selector">
           ${renderSessionPlannerDateStrip()}
         </div>
-        <button type="button" class="session-date-nav-button" data-session-scroll-dates="1" aria-label="Next dates">&rarr;</button>
+        <button type="button" class="session-date-nav-button" data-session-scroll-dates="1" aria-label="Next week">&rarr;</button>
         <button type="button" class="session-date-today-button" data-session-today>Today</button>
       </div>
     `, getTeamIdentity())}

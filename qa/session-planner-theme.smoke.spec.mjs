@@ -244,7 +244,7 @@ for (const viewport of [
 
       await expect(root.locator(".session-planner-hero")).toHaveCSS("background-color", dark ? color(36, 39, 45) : color(255, 255, 255));
       await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
-      await expectDateHeaderFits(root, viewport.width >= 1100 ? 7 : viewport.width === 540 ? 5 : 3);
+      await expectDateHeaderFits(root, 7);
       const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
       const restDate = root.locator('[data-session-date="2026-12-02"]');

@@ -1782,6 +1782,7 @@ const hasSession =
 Boolean(local.sessionPlannerState.sessions?.[dateValue]?.blocks?.length) ||
 Boolean(getScheduleSessionEventForDate(dateValue));
 dateButton.classList.toggle("is-active", isSelected);
+dateButton.setAttribute("aria-pressed", String(isSelected));
 dateButton.classList.toggle("has-session", hasSession);
 });
 }
@@ -1816,18 +1817,14 @@ ui.sessionPlannerWorkspace
 }
 const dateNavigation = createSessionPlannerDateNavigation({
 getStrip: () => ui.sessionPlannerWorkspace?.querySelector(".session-date-strip"),
-renderRange: (startDate, dayCount) => sessionPlannerWorkspaceRenderer.renderDateStrip({
-startDate, dayCount,
+renderWeek: (weekDate) => sessionPlannerWorkspaceRenderer.renderDateStrip({
+weekDate,
 selectedDate: local.sessionPlannerState?.selectedDate,
 sessions: local.sessionPlannerState?.sessions,
 hasScheduledSession: getScheduleSessionEventForDate,
 }),
-shiftDate: (dateValue, days) => {
-const date = parseScheduleDateValue(dateValue);
-date.setDate(date.getDate() + days);
-return formatScheduleDateValue(date);
-},
-win,
+parseDate: parseScheduleDateValue,
+formatDate: formatScheduleDateValue,
 });
 function scrollSessionPlannerDateStrip(direction) {
 dateNavigation.scroll(direction);
@@ -2852,11 +2849,8 @@ const previousDateControls = ui.sessionPlannerWorkspace.querySelector(".session-
 const previousRenderedSelectedDate =
 previousDateControls?.dataset.sessionSelectedDate ??
 previousDateControls?.querySelector(".session-date-pill.is-active")?.dataset.sessionDate ?? "";
-const previousDateStripScrollLeft = previousDateControls?.querySelector(".session-date-strip")?.scrollLeft ?? 0;
-const preserveDateStripScroll = options.preserveDateStripScroll ?? false;
 const canReuseDateControls =
 !options.resetDateStrip && Boolean(previousDateControls) && previousRenderedSelectedDate === local.sessionPlannerState?.selectedDate;
-const alignSelectedDate = options.alignSelectedDate ?? !canReuseDateControls;
 ensurePeriodizationState();
 const session = getSessionPlannerSelectedSession();
 const block = getSessionPlannerSelectedBlock();
@@ -2929,24 +2923,9 @@ if (canReuseDateControls) {
 const nextDateControls = ui.sessionPlannerWorkspace.querySelector(".session-date-controls");
 nextDateControls?.replaceWith(previousDateControls);
 syncSessionPlannerDateStripState(previousDateControls);
-const dateStrip = previousDateControls.querySelector(".session-date-strip");
-if (dateStrip) {
-dateStrip.scrollLeft = previousDateStripScrollLeft;
 }
-}
-dateNavigation.mount();
 win.requestAnimationFrame(resizeSessionPlannerTextareas);
 renderSessionPlannerToast();
-if (preserveDateStripScroll && !canReuseDateControls) {
-win.requestAnimationFrame(() => {
-const dateStrip = ui.sessionPlannerWorkspace?.querySelector(".session-date-strip");
-if (dateStrip) {
-dateStrip.scrollLeft = previousDateStripScrollLeft;
-}
-});
-} else if (alignSelectedDate && !canReuseDateControls) {
-win.requestAnimationFrame(() => scrollSessionPlannerSelectedDateIntoView({ behavior: "auto" }));
-}
 }
 let profileWorkspaceFlashMessage = "";
 let profileWorkspaceFlashTimer = null;

@@ -345,6 +345,8 @@ for (const viewport of [
       await expect(playerBoardHeading).toHaveText("Player Board");
       const reviewLocal = root.locator(".session-tools-card").getByRole("button", { name: "Review local saves", exact: true });
       await expectReadable(reviewLocal);
+      await expect(reviewLocal).toHaveCSS("background-color", color(0, 0, 0, 0));
+      await expect(reviewLocal).toHaveCSS("border-color", color(0, 0, 0, 0));
       expect(await reviewLocal.evaluate((button) => button.offsetWidth < button.parentElement.clientWidth)).toBe(true);
       await expectReadable(root.locator(".session-builder-focus-input"), "::placeholder");
       const builderActions = root.locator(".session-builder-action-row");

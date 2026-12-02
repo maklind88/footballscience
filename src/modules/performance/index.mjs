@@ -6,6 +6,7 @@ import { createLoadPlanController } from "./performance-load-plan-controller.mjs
 import { updateTeamWeekTotals } from "./performance-team-week-matrix.mjs";
 import { createPerformanceCheckins } from "./performance-checkins.mjs";
 import { createGpsHistory } from "./performance-gps-history.mjs";
+import { createGpsRange } from "./performance-gps-range.mjs";
 import { updateGpsDelta } from "./performance-week-gps.mjs";
 
 export function createPerformanceSurface(context) {
@@ -16,6 +17,7 @@ export function createPerformanceSurface(context) {
     ? createLoadPlanController(context.loadPlanSeed, context.isSampleLoadPlan, persistence, render)
     : null;
   const gpsHistory = persistence ? createGpsHistory(persistence.readGpsHistory, render) : null;
+  const gpsRange = persistence ? createGpsRange(persistence.readGpsRange, render) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
   let checkinPlayer = "";
@@ -31,6 +33,7 @@ export function createPerformanceSurface(context) {
   function render() {
     if (!isActive()) {
       gpsHistory?.reset();
+      gpsRange?.reset();
       checkins?.reset();
       return;
     }
@@ -51,6 +54,7 @@ export function createPerformanceSurface(context) {
       focusKey = "";
       loadPlan?.reset();
       gpsHistory?.reset();
+      gpsRange?.reset();
       checkins?.reset();
       if (view === "load-plan" && profileId) loadPlan.openPlayer(profileId);
     }
@@ -61,6 +65,7 @@ export function createPerformanceSurface(context) {
     const sources = adapter.read(date, { includeDrills: view === "drills" });
     const overview = createPerformanceOverview({ date, ...sources });
     const summary = view === "season" ? summarizePlannedRange({ date, range, ...sources }) : null;
+    const measuredRange = summary ? gpsRange?.getRange(summary) : null;
     const team = getTeam();
     const planning = view === "load-plan" ? loadPlan?.getView(overview, sources) : null;
     const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0]) : null;
@@ -81,7 +86,7 @@ export function createPerformanceSurface(context) {
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, date, today: getToday(), view, metric, range, playerId, availabilityFilter,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
@@ -130,9 +135,21 @@ export function createPerformanceSurface(context) {
         if (!canOpenCheckins() || !["checkins", "load-plan"].includes(view)) return;
         checkins.reset({ keepActivity: true });
         break;
+      case "session-checkins":
+        if (view !== "load-plan" || !canOpenCheckins() || !isValidDate(prDate) || !checkins.selectActivity(prValue)) return;
+        date = prDate;
+        checkinPlayer = "";
+        view = "checkins";
+        focusKey = "checkin-activity";
+        render();
+        return;
       case "gps-history-retry":
         if (view !== "gps-history") return;
         gpsHistory.reset();
+        break;
+      case "gps-range-retry":
+        if (view !== "season") return;
+        gpsRange?.reset();
         break;
       case "day":
         if (!isValidDate(prValue)) return;
@@ -149,6 +166,7 @@ export function createPerformanceSurface(context) {
         metric = prValue;
         break;
       case "range":
+        if (!["7", "14", "28", "season"].includes(prValue)) return;
         range = prValue;
         break;
       case "player":
@@ -215,6 +233,7 @@ export function createPerformanceSurface(context) {
         return;
     }
     focusKey = control.dataset.prFocus;
+    if (view !== "season") gpsRange?.reset();
     if (view !== "checkins" && view !== "load-plan") checkins?.reset();
     if (["availability", "player", "plan-mode"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";

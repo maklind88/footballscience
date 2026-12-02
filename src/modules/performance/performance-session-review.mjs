@@ -100,25 +100,34 @@ function renderDayPlan(day, activity, escape) {
   </details>`;
 }
 
-function sessionRpe(view, activityId, players) {
+function sessionRpe(view, activityId, players, automatic) {
   if (!view || view.phase !== "ready") return null;
   const playerIds = new Set(players.map(({ id }) => id));
-  return new Map(view.rpe.filter((row) => row.activityId === activityId && playerIds.has(row.playerId))
+  const ratings = new Map(view.rpe.filter((row) => row.activityId === activityId && playerIds.has(row.playerId))
     .map(({ playerId, rating }) => [playerId, rating]));
+  if (automatic) {
+    for (const id of view.linkedPlayerIds) {
+      if (playerIds.has(id) && !ratings.has(id)) ratings.set(id, null);
+    }
+  }
+  return ratings;
 }
 
-function renderSessionRpe(view, ratings, automatic) {
+function renderSessionRpe(view, ratings, activity, escape) {
   if (!view) return "";
   const answered = ratings ? [...ratings.values()].filter(Number.isInteger) : [];
   const average = answered.length ? answered.reduce((sum, rating) => sum + rating, 0) / answered.length : null;
   const status = view.phase === "loading" ? "Loading responses…"
     : view.phase === "error" ? "Responses are temporarily unavailable."
-      : automatic ? `${answered.length} ${answered.length === 1 ? "response" : "responses"} · Available in the player app`
-        : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded` : "RPE has not been opened for this activity.";
+      : activity?.autoRpe ? `Available in the player app · ${answered.length} of ${ratings.size} eligible players responded`
+        : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded`
+          : activity?.canOpen === false ? "RPE opens after the activity." : "RPE has not been opened for this activity.";
   return `<div class="pr-review-rpe" aria-label="Session RPE">
     <strong>Session RPE</strong>
     ${average === null ? "" : `<b>${timeFormat.format(average)} / 10 average</b>`}
     <span role="status">${status}</span>
+    ${activity ? `<button type="button" class="pr-plan-reference-link" data-pr-action="session-checkins"
+      data-pr-value="${escape(activity.id)}" data-pr-date="${escape(activity.date)}">Manage session RPE</button>` : ""}
     ${view.phase === "loading" ? "" : `<button type="button" class="pr-plan-reference-link" data-pr-action="checkins-refresh"
       data-pr-focus="review-rpe-refresh">Refresh RPE</button>`}
   </div>`;
@@ -164,8 +173,8 @@ export function renderSessionReview(context, renderEditor) {
   if (!activity) return `${strip}<p class="pr-review-empty">${dateLabel(day.date)} · No training or match scheduled.</p>`;
   const metric = loadMetrics.find(({ key }) => key === reviewMetric);
   const comparison = createSessionComparison(players, activity.id, metric, context.draft.getTargets, context.gps);
-  const ratings = sessionRpe(reviewCheckins, activity.id, players);
-  const automaticRpe = reviewCheckins?.activities?.some(({ id, autoRpe }) => id === activity.id && autoRpe === true);
+  const rpeActivity = reviewCheckins?.activities?.find(({ id }) => id === activity.id);
+  const ratings = sessionRpe(reviewCheckins, activity.id, players, rpeActivity?.autoRpe);
   return `<section class="pr-session-review" aria-label="Session review">
     ${strip}
     ${sessionHeading(context)}
@@ -175,7 +184,7 @@ export function renderSessionReview(context, renderEditor) {
     </div>
     ${analysis({ ...context, players }, metric, comparison)}
     ${renderDayPlan(day, activity, context.escape)}
-    ${renderSessionRpe(reviewCheckins, ratings, automaticRpe)}
+    ${renderSessionRpe(reviewCheckins, ratings, rpeActivity, context.escape)}
     ${match ? '<p class="pr-review-minute-note">Match GPS time is the recorded device session. Official playing minutes are unavailable.</p>' : ""}
     ${reviewEditing
       ? renderEditor({ ...context, showGps: true, reviewMode: true })

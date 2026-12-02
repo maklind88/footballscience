@@ -144,7 +144,7 @@ test("Staff sees actual RPE responses with automatic opening and preserves manua
   expect(automatic.autoRpe).toBe(true);
   expect(manual.autoRpe).toBeUndefined();
   const display = (activity) => renderPerformanceCheckins({ ...response.payload, date: training.date, activity, phase: "ready" }, String);
-  expect(display(automatic)).toContain("1 response</p>");
+  expect(display(automatic)).toContain("1 response · 2 of 3 player accounts linked");
   expect(display(automatic)).toContain("7 / 10");
   expect(display(automatic)).toContain("Available automatically in the player app.");
   expect(display(automatic)).toContain("Account not linked");

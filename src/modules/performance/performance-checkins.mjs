@@ -88,7 +88,7 @@ export function createPerformanceCheckins(api, render) {
         const existing = new Set(state.rpe.filter((row) => row.activityId === activityId).map(({ playerId }) => playerId));
         state.rpe.push(...data.opened.filter((id) => !existing.has(id)).map((playerId) =>
           ({ playerId, activityId, date, rating: null })));
-        state.message = data.opened.length ? `${data.opened.length} players can open RPE in My Performance.`
+        state.message = data.opened.length ? `RPE is available to ${data.opened.length} selected players under Development in the Player Portal.`
           : "No check-ins were opened. Refresh to check account links.";
       }
     } catch (error) {
@@ -159,12 +159,13 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
     : `${ratings.length} / ${responses.size} assigned players answered`;
   return `<section class="pr-checkin-section pr-panel">
     <header class="pr-panel-head">
-      <div><h2>Session RPE</h2><p>${count}</p></div>
+      <div><h2>Session RPE</h2><p>${count} · ${players.filter(({ id }) => linked.has(id)).length} of ${players.length} player accounts linked</p></div>
       ${average !== null ? `<strong>${format.format(average)} / 10 <small>Average response</small></strong>` : ""}
     </header>
     ${activity ? `<label class="pr-plan-select"><span>Activity</span>
       <select data-pr-checkin-activity data-pr-focus="checkin-activity"${saving ? " disabled" : ""}>
       ${activities.map(({ id, date, title }) => `<option value="${escape(id)}"${activity.id === id ? " selected" : ""}>${dateLabel(date)} · ${escape(title)}</option>`).join("")}</select></label>
+      <p class="pr-footnote">Linked players answer under Development in the Player Portal.</p>
       ${automatic ? '<p class="pr-footnote">Available automatically in the player app.</p>'
         : `<form data-pr-rpe-form data-pr-rpe-activity="${escape(activity.id)}">`}
         <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable RPE responses">

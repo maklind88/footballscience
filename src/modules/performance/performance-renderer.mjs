@@ -2,6 +2,7 @@ import { scheduleEventTypes } from "../schedule/events.mjs";
 import { availabilityLabels, dateLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
+import { renderGpsRange } from "./performance-gps-range.mjs";
 import { renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
 
 export const performanceViews = Object.freeze({
@@ -207,14 +208,14 @@ function positionGroups(ctx) {
 }
 
 function seasonMonitoring(ctx) {
-  const { escape, summary, range } = ctx;
-  return panel("Season Monitoring", `<dl class="pr-paired">
+  const { escape, summary, measuredRange, range } = ctx;
+  return panel("Season Monitoring", `${renderGpsRange(measuredRange, summary)}<h3>Planned activity</h3><dl class="pr-paired">
     <div><dt>Planned block time</dt><dd>${minutes(summary.minutes)}</dd></div>
     <div><dt>Trainings scheduled</dt><dd>${summary.trainings}</dd></div><div><dt>Matches scheduled</dt><dd>${summary.matches}</dd></div>
     </dl><ul class="pr-season-list">${summary.plans.map(({ date, plan }) => `<li>${action(escape, "day", date,
       `<span>${dateLabel(date)}</span><strong>${minutes(plan.minutes)}</strong><span aria-hidden="true">›</span>`)}</li>`).join("")}</ul>
     ${summary.plans.length ? "" : placeholder("No session plans in this range.")}`,
-  { subtitle: `${dateLabel(summary.from)} – ${dateLabel(summary.through)} · Timed blocks only`,
+  { subtitle: `${dateLabel(summary.from)} – ${dateLabel(summary.through)}${range === "season" ? " · Calendar year" : ""}`,
     control: `<div class="pr-segment" aria-label="Date range">${["7", "14", "28", "season"].map((value) =>
       action(escape, "range", value, value === "season" ? "Season" : `${value} days`, ` aria-pressed="${range === value}"`)).join("")}</div>` });
 }

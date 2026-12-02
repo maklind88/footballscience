@@ -130,6 +130,10 @@
 .pr-tone-unknown { color: var(--pr-muted); }
 .pr-panel-head { display: flex; gap: 7px 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 11px; }
 .pr-panel-head p { margin-top: 2px; }
+.pr-gps-range { margin-bottom: 18px; }
+.pr-gps-range h3 { margin: 0 0 6px; }
+.pr-gps-range td small { color: var(--pr-muted); white-space: nowrap; }
+.pr-gps-range .pr-table-wrap { margin-block: 8px; }
 .pr-placeholder { color: var(--pr-muted); padding: 10px 0; }
 .pr-panel .pr-footnote { margin: 8px 0 0; }
 

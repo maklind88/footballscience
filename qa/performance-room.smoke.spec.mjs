@@ -96,6 +96,12 @@ async function attachLoadPlanRoutes(page, entries, backend) {
         backend.historyReads?.push(week);
         return route.fulfill({ json: { ok: true, week, history: { status: "ready", rows: backend.history?.[week] ?? [] } } });
       }
+      if (params.get("view") === "gps-range") {
+        const from = params.get("from");
+        const through = params.get("through");
+        backend.rangeReads?.push([from, through]);
+        return route.fulfill({ json: { ok: true, from, through, gpsRange: backend.gpsRange } });
+      }
       const planningSources = {
         playerIds: entries[squadKey].players.map(({ id }) => id),
         activityIds: entries[scheduleKey].events.filter(({ type }) => type !== "meeting").map(({ id }) => id),
@@ -528,10 +534,15 @@ test("Session review leads from match to training and saves only intentional pla
   await review.getByRole("button", { name: "First match", exact: true }).click();
   await expect(review.getByRole("heading", { name: "First match" })).toBeVisible();
   await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("9 / 10");
-  await expect(review.getByText("1 response · Available in the player app")).toBeVisible();
+  await expect(review.getByText("Available in the player app · 1 of 2 eligible players responded")).toBeVisible();
   await expect(compare.getByRole("row", { name: /Alex Example/ })).toContainText("94.2 min");
   await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("32 min");
   await expect(review.getByText(/Official playing minutes are unavailable/)).toBeVisible();
+  await expect(compare.getByRole("row", { name: /Blair Example/ })).toContainText("Pending");
+  await review.getByRole("button", { name: "Manage session RPE" }).click();
+  await expect(room.getByRole("combobox", { name: "Activity" })).toHaveValue("qa-first");
+  await expect(room.getByText("Available automatically in the player app.")).toBeVisible();
+  await room.getByRole("button", { name: "Open Team week" }).click();
   await review.getByRole("button", { name: "Midweek training", exact: true }).click();
   await review.getByRole("button", { name: "HSR", exact: true }).click();
   await expect(summary).toContainText("0 of 3 players comparable");
@@ -655,6 +666,33 @@ test("Team week compares measured players and Squad units on the same activity",
   await expect(comparison.getByText("1 of 3 players with linked GPS", { exact: false })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Season Monitoring loads only the selected GPS range and shows per-player averages and weeks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rangeReads = [];
+  const training = { activities: 1, players: 2, metrics: { distance: { average: 6120, players: 2 }, sprint: { average: 0, players: 1 } } };
+  const room = await boot(page, { backend: {
+    records: [], writes: [], canEdit: false, rangeReads,
+    gpsRange: { status: "ready", rosterSize: 3, scheduled: 2, all: training, training,
+      matches: { activities: 0, players: 0, metrics: {} }, weeks: [{ week: "2026-11-23", ...training }] },
+  } });
+  expect(rangeReads).toEqual([]);
+  await room.getByRole("button", { name: "Season Monitoring" }).click();
+  const gps = room.getByRole("table", { name: "GPS averages per measured player" });
+  await expect(gps.getByRole("row", { name: /^Distance/ })).toContainText("6.12 km");
+  await expect(gps.getByRole("row", { name: /^Sprint distance/ })).toContainText("0 m");
+  await expect(room.getByText(/1 of 2 scheduled activities measured/)).toBeVisible();
+  expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+  for (const label of ["14 days", "28 days", "Season"]) {
+    await room.getByRole("button", { name: label, exact: true }).click();
+    await expect(gps).toBeVisible();
+  }
+  expect(rangeReads).toEqual([
+    ["2026-11-19", day], ["2026-11-12", day], ["2026-10-29", day], ["2026-01-01", "2026-12-31"],
+  ]);
+  await room.getByText(/Weekly breakdown/).click();
+  await expect(room.getByRole("table", { name: "Weekly GPS averages" })).toContainText("23 Nov");
 });
 
 test("staff follow up Wellness by Squad profile and open RPE for selected linked players", async ({ page }) => {

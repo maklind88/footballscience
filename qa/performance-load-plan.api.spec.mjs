@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import endpoint from "../api/performance-load-plan.js";
 import sourceContracts from "../api/_lib/performance-load-sources.js";
+import rangeContracts from "../api/_lib/performance-gps-range.js";
 
 const { createPerformanceLoadPlanHandler } = endpoint;
 const { resolvePerformanceTeam, readPerformanceSources } = sourceContracts;
@@ -25,10 +26,10 @@ function platformFixture(roles = ["performance"]) {
   };
 }
 
-async function send(handler, method, body, signedIn = true, requestedWeek = week, view = "") {
+async function send(handler, method, body, signedIn = true, requestedWeek = week, view = "", query = {}) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
   req.method = method;
-  req.url = `/api/performance-load-plan?week=${requestedWeek}&view=${view}`;
+  req.url = `/api/performance-load-plan?${new URLSearchParams({ week: requestedWeek, view, ...query })}`;
   req.headers = signedIn ? { authorization: "Bearer example" } : {};
   const headers = {};
   const res = {
@@ -39,10 +40,10 @@ async function send(handler, method, body, signedIn = true, requestedWeek = week
   return { status: res.statusCode, body: res.body, headers };
 }
 
-function fixture({ roles, tenantMatch = true, conflict = false, readActuals } = {}) {
+function fixture({ roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources } = {}) {
   const calls = [];
   const handler = createPerformanceLoadPlanHandler({
-    readActuals,
+    readActuals, readGpsSnapshots,
     readActor: async (auth) => auth ? { id: actorId, role: "admin" } : null,
     readScope: async () => platformFixture(roles),
     resolveTeam: (platform, action) => resolvePerformanceTeam(platform, action, async (table, query) => {
@@ -54,6 +55,7 @@ function fixture({ roles, tenantMatch = true, conflict = false, readActuals } = 
     }),
     readSources: async (start, end) => {
       calls.push({ sourceWeek: [start, end] });
+      if (rangeSources) return rangeSources;
       return { subjectKeys: new Set([subjectKey, secondSubjectKey, "role:Midfielder", "team"]), activityIds: new Set([activityId]) };
     },
     rpc: async (operation, scope, fields) => {
@@ -139,6 +141,65 @@ test("the owner projection uses saved identities and activities within the reque
   expect([...sources.subjectKeys]).toEqual(["team", subjectKey, "player:legacy-member", "role:Midfielder"]);
   expect(sources.players.map(({ id }) => id)).toEqual(["squad-athlete", "legacy-member"]);
   expect([...sources.activityIds]).toEqual([activityId, "fixture"]);
+});
+
+test("GPS ranges use published weeks and average each Squad player's subtotal without archive rows or duplicates", async () => {
+  const rangeSources = {
+    players: [{ id: "a" }, { id: "b" }, { id: "c" }],
+    activities: [
+      { id: "training", date: "2026-11-17", type: "training" },
+      { id: "match", date: "2026-11-23", type: "match" },
+      { id: "recovery", date: "2026-11-25", type: "recovery" },
+    ],
+  };
+  const row = (playerId, activityId, metrics, comparable = [], sessionDurationMinutes) =>
+    ({ playerId, activityId, metrics, comparable, sessionDurationMinutes });
+  const snapshotRows = [
+    { week_start: "2026-11-16", observations: [
+      row("a", "training", { distance: 4000, hsr: 900, hml: 600, maxSpeed: 27 }, [], 60),
+      row("b", "training", { distance: 0, hsr: 0 }, ["hsr"], 0),
+      row("c", "training", { distance: 8000 }),
+      row("c", "training", { distance: 9000 }),
+      row("former-player", "training", { distance: 9700 }),
+      row("b", "match", { distance: 20000 }),
+    ] },
+    { week_start: "2026-11-23", observations: [
+      row("a", "match", { distance: 8000, hsr: 400, hml: 1000, maxSpeed: 33 }, ["hsr"], 90),
+      row("b", "unmatched", { distance: 6000 }),
+    ] },
+  ];
+  const tables = [];
+  const readGpsSnapshots = (scope, bounds) => rangeContracts.readPublishedGpsSnapshots(scope, bounds, async (table, query) => {
+    tables.push(table);
+    expect(query).toMatchObject({ organization_id: `eq.${organizationId}`, team_id: `eq.${teamId}` });
+    if (table === "performance_gps_imports") {
+      expect(query.is_current).toBe("eq.true");
+      return { ok: true, rows: [{ dataset_sha256: "a".repeat(64) }] };
+    }
+    expect(query).toMatchObject({ dataset_sha256: `eq.${"a".repeat(64)}`, select: "week_start,observations",
+      and: "(week_start.gte.2026-11-16,week_start.lte.2026-11-23)" });
+    return { ok: true, rows: snapshotRows };
+  });
+  const { handler, calls } = fixture({ rangeSources, readGpsSnapshots });
+  const dates = { from: "2026-11-17", through: "2026-11-25" };
+  expect((await send(handler, "GET", undefined, false, "", "gps-range", dates)).status).toBe(401);
+  expect((await send(handler, "GET", undefined, true, "", "gps-range", { ...dates, from: "2025-11-24" })).status).toBe(400);
+  const response = await send(handler, "GET", undefined, true, "", "gps-range", dates);
+  expect(response.status).toBe(200);
+  expect(response.headers["cache-control"]).toBe("private, no-store");
+  expect(tables).toEqual(["performance_gps_imports", "performance_gps_week_snapshots"]);
+  expect(calls).toEqual([{ sourceWeek: ["2026-11-17", "2026-11-26"] }]);
+  expect(response.body.gpsRange).toMatchObject({
+    status: "ready", rosterSize: 3, scheduled: 3,
+    all: { players: 2, activities: 2, metrics: {
+      distance: { average: 6000, players: 2 }, hml: { average: 1600, players: 1 },
+      hsr: { average: 200, players: 2 }, gpsMinutes: { average: 75, players: 2 }, maxSpeed: { average: 33, players: 1 },
+    } },
+    training: { metrics: { distance: { average: 2000, players: 2 }, hsr: { average: 0, players: 1 } } },
+    matches: { metrics: { distance: { average: 8000, players: 1 } } },
+    weeks: [{ week: "2026-11-16", activities: 1 }, { week: "2026-11-23", activities: 1 }],
+  });
+  expect(response.body.gpsRange.all.metrics.sprint).toBeUndefined();
 });
 
 test("Team week saves multiple player targets together and restricts team goals to the requested week", async () => {

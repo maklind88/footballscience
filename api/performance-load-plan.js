@@ -2,6 +2,7 @@ const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sen
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
+const { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange } = require("./_lib/performance-gps-range.js");
 const { resolvePerformanceTeam, readPerformanceSources } = require("./_lib/performance-load-sources.js");
 
 const { handleStaffCheckins } = require("./_lib/performance-checkins.js");
@@ -70,7 +71,8 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
-  readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, checkins = handleStaffCheckins,
+  readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
+  checkins = handleStaffCheckins,
 } = {}) {
   return async function performanceLoadPlan(req, res) {
     sendCorsHeaders(res);
@@ -88,7 +90,9 @@ function createPerformanceLoadPlanHandler({
       const params = new URL(req.url, "http://localhost").searchParams;
       const week = write ? body?.week : params.get("week");
       const end = weekEnd(week);
-      if (!end) return fail(400, "Choose the Monday of the plan week.");
+      const gpsRange = !write && params.get("view") === "gps-range";
+      const bounds = gpsRange ? gpsRangeBounds(params.get("from"), params.get("through")) : null;
+      if (gpsRange ? !bounds : !end) return fail(400, gpsRange ? "Choose a GPS range of up to 366 days." : "Choose the Monday of the plan week.");
 
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
@@ -97,6 +101,13 @@ function createPerformanceLoadPlanHandler({
       if (!scope) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
       if (checkinsView && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
+
+      if (bounds) {
+        const [snapshots, sources] = await Promise.all([
+          readGpsSnapshots(scope, bounds), readSources(bounds.from, bounds.end),
+        ]);
+        return reply(200, { ok: true, from: bounds.from, through: bounds.through, gpsRange: summarizeGpsRange(snapshots, sources) });
+      }
 
       if (!write && params.get("view") === "gps-history") {
         const history = await readGpsHistory(readActuals, scope, week, end);

@@ -38,6 +38,20 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     return data.history;
   }
 
+  async function readGpsRange(from, through, signal) {
+    const token = await getAuthToken();
+    if (!token) throw new Error("Sign in to open GPS monitoring.");
+    const params = new URLSearchParams({ view: "gps-range", from, through });
+    const response = await fetchImpl(`/api/performance-load-plan?${params}`, {
+      headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.ok || data.from !== from || data.through !== through ||
+        !["ready", "not-connected"].includes(data.gpsRange?.status)) throw new Error("GPS monitoring is unavailable.");
+    return data.gpsRange;
+  }
+
   async function requestCheckins(week, playerId, body, signal) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open player check-ins.");
@@ -59,7 +73,7 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
   }
 
   return {
-    read: request, save: (week, records) => request(week, records), readGpsHistory,
+    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsRange,
     readCheckins: (week, playerId, signal) => requestCheckins(week, playerId, null, signal),
     openRpe: (week, activityId, playerIds) => requestCheckins(week, "", { action: "open-rpe", activityId, playerIds }),
     manageAccount: (week, playerId, email) => requestCheckins(week, "", {

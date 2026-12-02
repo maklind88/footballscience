@@ -16,6 +16,7 @@
 @import url("./video-analysis.room-theme.css");
 @import url("./video-analysis.fs-player-workstation.css");
 @import url("./video-analysis.fs-player-code-mode.css");
+@import url("./timeline/timeline.surface.css");
 @import url("./video-analysis.library-search.css");
 @import url("./video-analysis.tag-panel-editor.css");
 
@@ -1808,7 +1809,7 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-timeline-toolbar {
   min-height: 34px;
-  padding: 3px 8px 3px 0;
+  padding: 3px 0;
 }
 
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-timeline-scroll {

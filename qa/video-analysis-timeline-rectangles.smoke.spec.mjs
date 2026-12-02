@@ -34,7 +34,16 @@ async function openTimeline(page, clips = null) {
 async function expectSelectedContrast(category) {
   await expect(category).toHaveAttribute("aria-pressed", "true");
   const contrast = await category.evaluate(element => {
-    const rgba = value => value.match(/[\d.]+/g).map(Number);
+    const pixel = document.createElement("canvas");
+    pixel.width = pixel.height = 1;
+    const ctx = pixel.getContext("2d", { willReadFrequently: true });
+    const rgba = value => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const [red, green, blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+      return [red, green, blue, alpha / 255];
+    };
     const background = rgba(getComputedStyle(element).backgroundColor);
     const luminance = rgb => rgb.map(value => value / 255)
       .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
@@ -60,6 +69,26 @@ async function centerTimelineClip(button) {
   await button.evaluate(element => element.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" }));
 }
 
+test("a crowded match timeline keeps the end time legible without moving tick marks", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1418, height: 763 });
+  const clips = Array.from({ length: 76 }, (_, index) => ({
+    id: `dense-${index}`,
+    start_ms: index === 75 ? 615000 : 8000 + index * 6700,
+    end_ms: index === 75 ? 625000 : 23000 + index * 6700,
+    players: [{ player_label: `Fixture player ${(index % 16) + 1}`, player_id: `fixture-${index % 16}` }],
+  }));
+  await openTimeline(page, clips);
+  const timeline = page.locator("[data-video-analysis-timeline-module]");
+  await expect(timeline.locator("[data-video-analysis-timeline-lane-select]")).toHaveValue("all");
+  await expect(timeline).toHaveAttribute("data-video-analysis-timeline-clip-count", "76");
+  const ticks = timeline.locator(".video-analysis-timeline-tick");
+  await expect(ticks.last()).toHaveText("0:10:25");
+  await expect(ticks.last().locator("b")).toHaveCSS("opacity", "1");
+  await expect(ticks.nth(-2).locator("b")).toHaveCSS("opacity", "0");
+  await expect(ticks.nth(-3).locator("b")).toHaveCSS("opacity", "1");
+  await timeline.screenshot({ path: testInfo.outputPath("timeline-dense.png") });
+});
+
 for (const width of [1470, 390]) {
   test(`timeline uses compact names and full-height proportional rectangles at ${width}px`, async ({ page }, testInfo) => {
     const errors = [];
@@ -83,10 +112,20 @@ for (const width of [1470, 390]) {
 
     async function geometry() {
       return lane.evaluate(element => {
+        const timeline = element.closest("[data-video-analysis-timeline-module]");
         const track = element.querySelector("[data-video-analysis-timeline-track]");
         const trackRect = track.getBoundingClientRect();
+        const ruler = timeline.querySelector("[data-video-analysis-timeline-ruler]");
+        const rulerRect = ruler.getBoundingClientRect();
+        const scrubRect = timeline.querySelector("[data-video-analysis-timeline-scrub-surface]").getBoundingClientRect();
         return {
           width: track.clientWidth, height: track.clientHeight,
+          alignment: {
+            rulerStart: rulerRect.left - trackRect.left, rulerEnd: rulerRect.right - trackRect.right,
+            scrubStart: scrubRect.left - trackRect.left, scrubEnd: scrubRect.right - trackRect.right,
+            guideStep: getComputedStyle(track).getPropertyValue("--fs-timeline-guide-step").trim(),
+            tickStep: ruler.querySelectorAll(".video-analysis-timeline-tick")[1].style.left,
+          },
           blocks: [...track.querySelectorAll(".video-analysis-clip-block")].map(block => {
             const rect = block.getBoundingClientRect();
             const css = getComputedStyle(block);
@@ -100,7 +139,13 @@ for (const width of [1470, 390]) {
       });
     }
 
+    function expectAligned({ alignment: { guideStep, tickStep, ...edges } }) {
+      expect(guideStep).toBe(tickStep);
+      for (const delta of Object.values(edges)) expect(delta).toBeCloseTo(0, 1);
+    }
+
     const result = await geometry();
+    expectAligned(result);
     const byId = Object.fromEntries(result.blocks.map(block => [block.id, block]));
     for (const block of result.blocks) {
       expect(block.y).toBe(0);
@@ -139,6 +184,7 @@ for (const width of [1470, 390]) {
     await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
     await expect.poll(async () => (await geometry()).blocks.every(block => Number.isFinite(block.markerWidth))).toBe(true);
     const code = await geometry();
+    expectAligned(code);
     for (const block of code.blocks) {
       expect(block.height).toBe(code.height);
       expect(block.markerWidth).toBeCloseTo(Math.max(6, block.width), 1);

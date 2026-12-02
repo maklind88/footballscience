@@ -109,9 +109,11 @@ function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts 
 function renderTimelineRuler(ticks = [], window = {}) {
   const durationMs = Math.max(1, Number(window.durationMs || 1));
   const startMs = Math.max(0, Number(window.startMs || 0));
+  const endLabelGap = ticks.length > 2 ? ticks.at(-1).left - ticks.at(-2).left : 100;
   return `
     <div
       class="video-analysis-timeline-ruler"
+      style="--fs-timeline-end-label-gap:${endLabelGap}cqi"
       data-video-analysis-timeline-ruler
       data-video-analysis-timeline-duration-ms="${escapeHtml(durationMs)}"
       data-video-analysis-timeline-window-start-ms="${escapeHtml(startMs)}"
@@ -317,6 +319,8 @@ export function renderTimeline(state = {}) {
   const selectedClipIds = new Set(timelineSelectedClipIds(state));
   const timelineWindow = getTimelineWindow(totalMs);
   const ticks = buildTimelineWindowTicks(timelineWindow, { zoom });
+  // The interior ticks share a step; the match end can land between steps.
+  const guideStep = ticks[1]?.left < 100 ? `--fs-timeline-guide-step:${ticks[1].left}%;` : "";
   return `
     <section
       class="video-analysis-timeline video-analysis-timeline-module${density.isDense ? " is-dense" : ""}"
@@ -328,7 +332,7 @@ export function renderTimeline(state = {}) {
       data-video-analysis-timeline-clip-count="${escapeHtml(density.clipCount)}"
     >
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
-        <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}">
+        <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">
             ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}
             ${renderTimelineRuler(ticks, timelineWindow)}

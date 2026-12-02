@@ -181,7 +181,7 @@
 }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline :is(
-  .video-analysis-timeline-module, .video-analysis-timeline-scroll, .video-analysis-timeline-toolbar, .video-analysis-timeline-view-select
+  .video-analysis-timeline-module, .video-analysis-timeline-scroll
 ) {
   border-color: var(--fs-code-line);
   background: var(--fs-code-panel);
@@ -194,13 +194,6 @@
   color: var(--fs-code-muted) !important;
 }
 
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(.video-analysis-timeline-view-select select, .video-analysis-lane:not(.is-selected) .video-analysis-lane__label) {
-  border-color: var(--fs-code-line);
-  color: var(--fs-code-text);
-  background: var(--fs-code-control);
-  box-shadow: none;
-}
-
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
   .video-analysis-timeline-view-select select, .video-analysis-player-rate-select
 ) {
@@ -208,22 +201,6 @@
   --fs-input-bg: var(--fs-code-control);
   --fs-text: var(--fs-code-text);
 }
-
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-lane.is-selected .video-analysis-lane__label {
-  border-color: var(--fs-code-accent);
-  color: var(--fs-code-text);
-  background: var(--fs-code-selection);
-}
-
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-lane__label span,
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-row-grip { color: inherit; }
-
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline :is(.video-analysis-timeline-ruler, .video-analysis-lane__track) {
-  border-color: var(--fs-code-line);
-  background: var(--fs-code-canvas);
-}
-
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-timeline-tick i { background: #647582; }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
   .video-analysis-player-controls button, .video-analysis-player-view-button, .video-analysis-player-controls select,

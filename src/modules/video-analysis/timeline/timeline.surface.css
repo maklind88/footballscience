@@ -1,0 +1,160 @@
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline {
+  --fs-timeline-paper: var(--fs-code-panel, var(--fs-panel-bg-strong, #fff));
+  --fs-timeline-ink: var(--fs-code-text, var(--fs-text-strong, #101828));
+  --fs-timeline-muted: var(--fs-code-muted, var(--fs-text-muted, #505c6c));
+  --fs-timeline-line: var(--fs-code-line, var(--fs-border, #d9dfe6));
+  --fs-timeline-grid: color-mix(in srgb, var(--fs-timeline-line) 78%, transparent);
+  --fs-timeline-alt: color-mix(in srgb, var(--fs-timeline-ink) 3%, var(--fs-timeline-paper));
+  --fs-timeline-header: color-mix(in srgb, var(--fs-timeline-ink) 5%, var(--fs-timeline-paper));
+  --fs-timeline-hover: color-mix(in srgb, var(--fs-timeline-ink) 8%, var(--fs-timeline-paper));
+  --fs-timeline-accent: var(--fs-code-accent, var(--fs-control-action, #005cbd));
+  --fs-timeline-selection: var(--fs-code-selection, color-mix(in srgb, var(--fs-timeline-accent) 12%, var(--fs-timeline-paper)));
+  background: var(--fs-timeline-paper);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-canvas {
+  --video-analysis-timeline-lane-gap: 1px;
+  background: var(--fs-timeline-line);
+  padding-block-end: 0;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] .video-analysis-timeline-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding-inline: 0;
+  border-color: var(--fs-timeline-line);
+  background: var(--fs-timeline-header);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] .video-analysis-timeline-view-select {
+  align-self: stretch;
+  align-content: center;
+  gap: 3px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  background: var(--fs-timeline-header);
+  box-shadow: 1px 0 var(--fs-timeline-line);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-select select {
+  min-height: 25px;
+  padding: 0 5px 0 7px;
+  border: 1px solid var(--fs-timeline-line);
+  border-radius: 4px;
+  color: var(--fs-timeline-ink);
+  background: var(--fs-timeline-paper);
+  box-shadow: none;
+  appearance: auto;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] .video-analysis-timeline-ruler {
+  border: 0;
+  background: var(--fs-timeline-header);
+  container-type: inline-size;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-tick {
+  transform: none;
+  color: var(--fs-timeline-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-tick:not(:first-child, :last-child) b {
+  left: 0;
+  transform: translateX(-50%);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-tick:last-child b {
+  left: -4px;
+}
+
+/* Retain the end time even when its label would cover the preceding one. */
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-tick:nth-last-child(2):not(:first-child) b {
+  opacity: max(0, sign(calc(var(--fs-timeline-end-label-gap, 100cqi) - 64px)));
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-tick i {
+  background: var(--fs-timeline-line);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane-stack {
+  gap: 0;
+  padding: 0;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane {
+  --fs-timeline-row: var(--fs-timeline-paper);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane:nth-child(even) {
+  --fs-timeline-row: var(--fs-timeline-alt);
+}
+
+@media (hover: hover) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane:has(.video-analysis-lane__label:not(div):hover) {
+    --fs-timeline-row: var(--fs-timeline-hover);
+  }
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane.is-selected {
+  --fs-timeline-row: var(--fs-timeline-selection);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] :is(.video-analysis-lane__label, .video-analysis-lane__track) {
+  border: 0;
+  border-bottom: 1px solid var(--fs-timeline-line);
+  border-radius: 0;
+  color: var(--fs-timeline-ink);
+  background: var(--fs-timeline-row);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label {
+  padding-right: 9px;
+  box-shadow: 1px 0 var(--fs-timeline-line);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane.is-selected .video-analysis-lane__label {
+  box-shadow: inset 2px 0 var(--fs-timeline-accent), 1px 0 var(--fs-timeline-line);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label strong {
+  justify-content: space-between;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label .video-analysis-lane__name {
+  color: var(--fs-timeline-ink);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label .video-analysis-lane__count,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label > span:not(.video-analysis-row-grip) {
+  color: var(--fs-timeline-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane.is-selected .video-analysis-lane__label .video-analysis-lane__count {
+  color: var(--fs-timeline-ink);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] .video-analysis-lane__track {
+  background-image: repeating-linear-gradient(to right,
+    transparent 0 calc(var(--fs-timeline-guide-step, 100%) - 1px),
+    var(--fs-timeline-grid) calc(var(--fs-timeline-guide-step, 100%) - 1px) var(--fs-timeline-guide-step, 100%));
+}
+
+/* Ruler, clip tracks and scrubbing share exactly the same horizontal bounds. */
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-playhead-rail {
+  right: 0;
+  bottom: 0;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-playhead::after {
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-playhead::before {
+  filter: none;
+}

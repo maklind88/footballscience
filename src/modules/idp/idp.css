@@ -911,7 +911,7 @@
   display: grid;
   font: inherit;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(132px, .7fr) minmax(0, 1.65fr) minmax(150px, .8fr);
   min-height: 82px;
   overflow: hidden;
   padding: 12px;
@@ -961,7 +961,8 @@
   display: none;
 }
 
-.idp-overview-coach-heading {
+.idp-overview-coach-heading,
+.idp-overview-status-heading {
   text-align: center;
 }
 
@@ -971,16 +972,15 @@
   width: 38px;
 }
 
-.idp-overview-player,
-.idp-overview-focus {
+.idp-overview-player {
   align-items: center;
   display: flex;
   gap: 10px;
   min-width: 0;
 }
 
-.idp-overview-player > span:last-child,
 .idp-overview-focus {
+  align-items: start;
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -991,10 +991,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.idp-overview-focus {
-  align-items: start;
 }
 
 .idp-overview-focus em {
@@ -1041,13 +1037,21 @@
   white-space: nowrap;
 }
 
-.idp-overview-player .idp-status-pill {
-  justify-self: start;
+.idp-overview-status {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.idp-overview-status .idp-status-pill {
+  box-sizing: border-box;
   line-height: 1.25;
   max-width: 100%;
   min-height: 24px;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 2px 8px;
+  text-align: center;
   white-space: normal;
 }
 
@@ -1957,10 +1961,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
 
   .idp-overview-row.is-header {
     display: none;
-  }
-
-  .idp-overview-focus {
-    grid-column: 1 / -1;
   }
 
   .idp-profile-hero {
@@ -3420,7 +3420,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   }
 
   .idp-overview-row {
-    grid-template-columns: minmax(0, 1fr) min(150px, 35%);
+    grid-template-columns: minmax(0, 1fr) min(150px, 38%);
     min-height: 0;
     padding: 9px;
   }
@@ -3430,18 +3430,25 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     grid-row: 1;
   }
 
-  .idp-overview-coach {
+  .idp-overview-status {
     grid-column: 2;
     grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .idp-overview-focus {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .idp-overview-coach {
+    grid-column: 2;
+    grid-row: 2;
     text-align: right;
   }
 
   .idp-overview-coach small {
     display: block;
-  }
-
-  .idp-overview-focus {
-    grid-column: 1 / -1;
   }
 }
 

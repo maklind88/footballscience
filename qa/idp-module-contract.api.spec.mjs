@@ -1376,14 +1376,14 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("North Carolina Courage");
   expect(overviewHtml).toContain('class="idp-player-avatar has-photo"');
   expect(overviewHtml).toContain("data:image/png;base64,overview123");
-  expect(overviewHtml).toMatch(/class="idp-overview-row is-header" role="row">\s*<span>Player<\/span>\s*<span>Current Focus<\/span>\s*<span class="idp-overview-coach-heading">IDP Coach<\/span>\s*<\/div>/);
+  expect(overviewHtml).toMatch(/class="idp-overview-row is-header" role="row">\s*<span>Player<\/span>\s*<span class="idp-overview-status-heading">Status<\/span>\s*<span>Current Focus<\/span>\s*<span class="idp-overview-coach-heading">IDP Coach<\/span>\s*<\/div>/);
   expect(overviewHtml).not.toContain("<small>Current Focus</small>");
   expect(overviewHtml).toMatch(/class="idp-overview-focus">\s*<strong>Receive under pressure<\/strong>\s*<em>Tactical<\/em>/);
   expect(overviewHtml).not.toContain("Next Action");
   expect(overviewHtml).not.toContain("Review clip bank");
   expect(overviewHtml).not.toContain("<small>Observations</small>");
   expect(overviewHtml).not.toContain("<small>Clips</small>");
-  expect(overviewHtml).toMatch(/<strong>Player One<\/strong>\s*<span class="idp-status-pill is-info">New Clips To Review<\/span>/);
+  expect(overviewHtml).toMatch(/<strong>Player One<\/strong>\s*<\/span>\s*<span class="idp-overview-status">\s*<span class="idp-status-pill is-info">New Clips To Review<\/span>/);
   expect(overviewHtml).toMatch(/class="idp-overview-coach">\s*<small>IDP Coach<\/small>\s*<strong>Mak Lind<\/strong>/);
   expect(overviewHtml).not.toContain("FW / 9");
   expect(overviewHtml).not.toMatch(/>(#|Profile|Review \/ IDP Coach)<\/span>/);

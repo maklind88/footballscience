@@ -485,10 +485,10 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
       <button type="button" class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" data-idp-player="${escapeHtml(profile.playerId)}">
         <span class="idp-overview-player">
           ${renderOverviewPlayerAvatar(profile)}
-          <span>
-            <strong>${escapeHtml(playerName)}</strong>
-            <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
-          </span>
+          <strong>${escapeHtml(playerName)}</strong>
+        </span>
+        <span class="idp-overview-status">
+          <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
         </span>
         <span class="idp-overview-focus">
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>
@@ -1457,6 +1457,7 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
       <div class="idp-overview-table" role="table" aria-label="Player development overview">
         <div class="idp-overview-row is-header" role="row">
           <span>Player</span>
+          <span class="idp-overview-status-heading">Status</span>
           <span>Current Focus</span>
           <span class="idp-overview-coach-heading">IDP Coach</span>
         </div>

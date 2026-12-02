@@ -150,7 +150,6 @@
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-calendar-more, .video-analysis-calendar-day.is-empty,
-  .video-analysis-library-search > span,
   .video-analysis-clip-library-group header, .video-analysis-clip-library-organizer
 ) {
   border-color: var(--fs-border);
@@ -183,8 +182,6 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search {
-  grid-template-columns: minmax(12rem, 26rem) auto 1fr;
-  justify-content: start;
   padding: .625rem .875rem;
 }
 
@@ -349,12 +346,6 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
   background: transparent !important;
 }
 
-@media (max-width: 900px) {
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 760px) {
   .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tabs {
     display: grid;
@@ -375,6 +366,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
   .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+    justify-self: stretch;
     gap: .375rem;
   }
 

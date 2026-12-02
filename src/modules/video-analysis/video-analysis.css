@@ -111,17 +111,6 @@
   outline-offset: 2px;
 }
 
-.video-analysis-library-search > span {
-  flex: 0 0 auto;
-  border-radius: 999px;
-  padding: 5px 8px;
-  color: #405049;
-  background: #eef3ef;
-  font-size: 11px;
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
 .video-analysis-calendar-weekdays,
 .video-analysis-calendar-month {
   display: grid;
@@ -264,7 +253,7 @@
 
 .video-analysis-library-search {
   display: grid;
-  grid-template-columns: minmax(220px, 420px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   border: 1px solid #d8ded7;
@@ -296,6 +285,7 @@
 .video-analysis-library-search__filters {
   display: flex;
   flex-wrap: nowrap;
+  justify-self: end;
   gap: 8px;
   min-width: 0;
 }
@@ -303,6 +293,7 @@
 .video-analysis-library-search__filters input,
 .video-analysis-library-search__filters select {
   flex: 0 0 auto;
+  box-sizing: border-box;
   min-height: 34px;
   border: 1px solid #cfd8d1;
   border-radius: 7px;
@@ -338,6 +329,12 @@
 .video-analysis-library-search__filters button:hover {
   border-color: #9dab9f;
   background: #eef3ef;
+}
+
+@media (max-width: 900px) {
+  .video-analysis-library-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .video-analysis-overview-hero {
@@ -7276,7 +7273,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   .video-analysis-overview-hero,
   .video-analysis-overview-grid,
   .video-analysis-work-queue,
-  .video-analysis-library-search,
   .video-analysis-library__toolbar,
   .video-analysis-library-row__main,
   .video-analysis-library-row__controls,
@@ -7359,10 +7355,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   .video-analysis-library__header {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .video-analysis-library-search > span {
-    justify-self: start;
   }
 
   .video-analysis-library-row__status {
@@ -7476,7 +7468,8 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
   .video-analysis-library-search__filters {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: stretch;
   }
 
   .video-analysis-library-search__filters input,

@@ -188,9 +188,9 @@ function renderCalendarOverview(allItems = [], visibleItems = [], filters = {}) 
   `;
 }
 
-function renderLibrarySearch(library = {}, visibleCount = 0, isActive = false) {
+function renderLibrarySearch(library = {}) {
   return `
-    <section class="video-analysis-library-search${isActive ? " is-active" : ""}" aria-label="Search videos and match days">
+    <section class="video-analysis-library-search" aria-label="Search videos and match days">
       <input
         type="search"
         placeholder="Search day, video, match, team or date"
@@ -212,7 +212,6 @@ function renderLibrarySearch(library = {}, visibleCount = 0, isActive = false) {
         </select>
         <button type="button" data-video-analysis-library-refresh>Refresh</button>
       </div>
-      ${isActive ? `<span>${escapeHtml(`${visibleCount} results`)}</span>` : ""}
     </section>
   `;
 }
@@ -256,7 +255,7 @@ export function renderVideoLibrary(state = {}) {
   const archiveItems = visibleItems.slice(0, 8);
   return `
     <section class="video-analysis-library" data-video-analysis-library>
-      ${renderLibrarySearch(library, visibleItems.length, searchIsActive)}
+      ${renderLibrarySearch(library)}
       ${renderCalendarOverview(allItems, visibleItems, library.filters || {})}
       ${searchIsActive ? `
         <section class="video-analysis-library-archive" aria-label="Search results">

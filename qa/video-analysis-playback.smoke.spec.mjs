@@ -345,6 +345,44 @@ test("Video Analysis tries native H264 MP4 playback before offering bridge prepa
   await expect(page.locator(".video-analysis-error[role='alert'] [data-video-analysis-prepare-playback]")).toBeVisible();
 });
 
+test("Overview keeps search results below the calendar and filters at the right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 766 });
+  await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
+  const bar = page.getByRole("region", { name: "Search videos and match days" });
+  const query = bar.getByRole("searchbox");
+  const date = bar.getByLabel("Filter by date");
+  const type = bar.getByRole("combobox", { name: "Filter by type" });
+  const refresh = bar.getByRole("button", { name: "Refresh" });
+  await query.fill("zz-no-such-video-zz");
+  await expect(page.getByRole("region", { name: "Search results" })).toContainText("0 of 0");
+  await expect(bar.getByText(/\d+ results/i)).toHaveCount(0);
+  const layout = () => bar.evaluate(el => {
+    const [search, filters] = el.children;
+    const left = search.getBoundingClientRect();
+    const right = filters.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const edge = el.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    return {
+      gap: right.left - left.right,
+      centerOffset: (right.top + right.bottom - left.top - left.bottom) / 2,
+      stacked: right.top >= left.bottom,
+      inset: edge - right.right,
+      overflow: el.scrollWidth > el.clientWidth,
+    };
+  });
+  const desktop = await layout();
+  expect(desktop.gap).toBeGreaterThan(0);
+  expect(desktop.centerOffset).toBeCloseTo(0, 0);
+  expect(desktop.inset).toBeCloseTo(0, 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const control of [query, date, type, refresh]) await expect(control).toBeVisible();
+  const mobile = await layout();
+  expect(mobile.stacked).toBe(true);
+  expect(mobile.inset).toBeCloseTo(0, 0);
+  expect(mobile.overflow).toBe(false);
+});
+
 test("Video Analysis shows a schedule-aware library and autosaves day links", async ({ page }) => {
   await installFixedDate(page);
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1", { waitUntil: "domcontentloaded" });

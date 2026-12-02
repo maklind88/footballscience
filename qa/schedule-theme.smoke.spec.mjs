@@ -116,6 +116,17 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
         await expect(chip).toHaveCSS("color", cssColor(tones[mode][1]));
       }
 
+      if (!dark) {
+        const selectedDay = board.locator(".schedule-planner-day.is-selected");
+        const emptyDay = board.locator(".schedule-planner-day:not(.has-events, .is-selected, .is-today)").first();
+        const populatedDay = board.locator(".schedule-planner-day.has-events").first();
+        for (const day of [selectedDay, emptyDay, populatedDay]) {
+          await expect(day).toHaveCSS("background-color", panelColor);
+        }
+        await expect(selectedDay).toHaveCSS("border-top-color", cssColor([10, 132, 255, .27]));
+        await expect(selectedDay).toHaveCSS("box-shadow", "none");
+      }
+
       await expect(board.locator(".schedule-planner-date span").first()).toHaveCSS("font-size", "10px");
       await expect(board.locator(".schedule-planner-event-chip strong").first()).toHaveCSS("font-size", "12px");
       if (width <= 540) {

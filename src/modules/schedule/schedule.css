@@ -477,6 +477,19 @@ body .platform-schedule-view.is-active {
   border-color: var(--fs-border) !important;
 }
 
+body:not(.is-dark-mode) .platform-schedule-view .schedule-planner-day {
+  background: var(--fs-panel-bg-strong) !important;
+}
+
+body:not(.is-dark-mode) .platform-schedule-view .schedule-planner-day:not(.is-selected, .is-drop-target) {
+  border-color: color-mix(in srgb, var(--fs-border) 55%, transparent) !important;
+}
+
+body:not(.is-dark-mode) .platform-schedule-view .schedule-planner-day.is-selected:not(.is-drop-target) {
+  border-color: var(--fs-button-selected-border) !important;
+  box-shadow: none;
+}
+
 /* Keep the calendar readable at the compact multi-month density. */
 .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-day {
   grid-template-columns: 3.35rem minmax(0, 1fr);

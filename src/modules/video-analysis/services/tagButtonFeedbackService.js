@@ -1,42 +1,51 @@
-export const TAG_BUTTON_FEEDBACK_MS = 700;
+import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+
+export const TAG_BUTTON_FEEDBACK_MS = 1400;
 
 const now = () => performance.now();
 const mediaKey = (state) => `${state.match?.id || ""}:${state.video?.id || ""}`;
+const buttonFeedback = (state) => state.codingSession?.tagButtonFeedback || {};
 
-// Keep success feedback separate from the draft and historical coding context.
+function withButtonFeedback(state, tagButtonFeedback) {
+  return { ...state, codingSession: { ...state.codingSession, tagButtonFeedback } };
+}
+
 export async function runTagButtonAction(store, key, action, clock = now) {
-  const scope = mediaKey(store.getState());
-  if (store.getState().codingSession?.tagButtonFeedback?.[key]) {
-    store.update((current) => {
-      const feedback = { ...current.codingSession.tagButtonFeedback };
-      delete feedback[key];
-      return { ...current, codingSession: { ...current.codingSession, tagButtonFeedback: feedback } };
-    });
+  const initial = store.getState();
+  const scope = mediaKey(initial);
+  const prior = buttonFeedback(initial)[key];
+  if (prior?.pending && prior.scope === scope) return false;
+  const pending = { pending: true, scope };
+  store.update((state) => withButtonFeedback(state, { ...buttonFeedback(state), [key]: pending }));
+
+  let result;
+  try {
+    result = await action();
+    return result;
+  } finally {
+    const state = store.getState();
+    const feedback = buttonFeedback(state);
+    // A response from a previous video must not clear a newer action.
+    if (feedback[key] === pending) {
+      const currentScope = mediaKey(state);
+      const at = clock();
+      const next = Object.fromEntries(Object.entries(feedback)
+        .filter(([id, entry]) => id !== key && entry.scope === currentScope
+          && (entry.pending || at - entry.at < TAG_BUTTON_FEEDBACK_MS)));
+      const completed = result && !state.error && state.status === "ready" && currentScope === scope
+        && key !== `code:${state.codingSession?.openTag?.buttonId}`;
+      if (completed) next[key] = { at, scope };
+      store.update((current) => withButtonFeedback(current, next));
+    }
   }
-  const result = await action();
-  const state = store.getState();
-  if (!result || state.error || state.status !== "ready" || mediaKey(state) !== scope) return result;
-  if (key === `code:${state.codingSession?.openTag?.buttonId}`) return result;
-  const at = clock();
-  store.update((current) => ({
-    ...current,
-    codingSession: {
-      ...(current.codingSession || {}),
-      tagButtonFeedback: {
-        ...Object.fromEntries(Object.entries(current.codingSession?.tagButtonFeedback || {})
-          .filter(([, feedback]) => feedback.scope === scope && at - feedback.at < TAG_BUTTON_FEEDBACK_MS)),
-        [key]: { at, scope },
-      },
-    },
-  }));
-  return result;
 }
 
 export function renderTagButtonFeedback(state, key, at = now()) {
-  const feedback = state.codingSession?.tagButtonFeedback?.[key];
+  const feedback = buttonFeedback(state)[key];
   if (!feedback || feedback.scope !== mediaKey(state)) return "";
+  if (feedback.pending) return `<span class="video-analysis-tag-feedback" data-feedback-state="pending" aria-hidden="true">${playerHeaderIcon("clock")}</span>`;
   const elapsed = at - feedback.at;
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= TAG_BUTTON_FEEDBACK_MS) return "";
   // A repaint resumes the original pulse instead of restarting it.
-  return `<span class="video-analysis-tag-feedback" aria-hidden="true" style="animation-duration:${TAG_BUTTON_FEEDBACK_MS}ms;animation-delay:-${Math.floor(elapsed)}ms"></span>`;
+  return `<span class="video-analysis-tag-feedback" data-feedback-state="confirmed" aria-hidden="true" style="animation-duration:${TAG_BUTTON_FEEDBACK_MS}ms;animation-delay:-${Math.floor(elapsed)}ms">${playerHeaderIcon("check")}</span>`;
 }

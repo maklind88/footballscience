@@ -4,24 +4,39 @@
 
 .video-analysis-template-builder .video-analysis-tag-feedback {
   position: absolute;
+  z-index: 1;
   inset: 0;
-  border: 2px solid var(--video-analysis-button-color, #143522);
+  display: grid;
+  place-items: center;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--video-analysis-button-color, #143522) 20%, transparent);
+  color: #fff;
   pointer-events: none;
-  opacity: 0;
+}
+
+.video-analysis-template-builder .video-analysis-tag-feedback svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+.video-analysis-tag-feedback[data-feedback-state="pending"] {
+  background: #234568;
+}
+
+.video-analysis-tag-feedback[data-feedback-state="confirmed"] {
+  background: #176146;
   animation-name: video-analysis-tag-confirmed;
   animation-timing-function: ease-out;
   animation-fill-mode: both;
 }
 
 @keyframes video-analysis-tag-confirmed {
-  0%, 45% { opacity: 1; }
+  0%, 82% { opacity: 1; }
   100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .video-analysis-template-builder .video-analysis-tag-feedback {
+  .video-analysis-tag-feedback[data-feedback-state="confirmed"] {
     animation-timing-function: step-end;
   }
 }

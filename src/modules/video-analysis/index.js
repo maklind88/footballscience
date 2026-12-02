@@ -6203,7 +6203,7 @@ export function handleKeydown(event, context = {}) {
     if (firstId) {
       event.preventDefault?.();
       event.stopPropagation?.();
-      toggleMiniGamePrincipleForActiveClip(firstId, context);
+      runTagButtonAction(run.store, "mg", () => toggleMiniGamePrincipleForActiveClip(firstId, context));
       return true;
     }
   }

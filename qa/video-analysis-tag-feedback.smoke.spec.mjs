@@ -28,12 +28,46 @@ async function openPlayer(page) {
 
 async function expectConfirmedThenNeutral(page, selector) {
   const button = page.locator(selector);
-  const feedback = button.locator(".video-analysis-tag-feedback");
+  const feedback = button.locator('.video-analysis-tag-feedback[data-feedback-state="confirmed"]');
   await expect(feedback).toHaveCount(1);
   await expect.poll(() => feedback.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
   await expect.poll(async () => (await feedback.count()) ? feedback.evaluate(el => Number(getComputedStyle(el).opacity)) : 0).toBe(0);
   await expect(button).not.toHaveClass(/is-active/);
 }
+
+test("a slow save marks the button immediately, ignores another activation and confirms once", async ({ page }, testInfo) => {
+  await openPlayer(page);
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const gate = new Promise(resolve => { window.__finishTagSave = resolve; });
+    window.__slowTagSaveAttempts = 0;
+    window.fetch = async (...args) => {
+      if (String(args[0]).includes("action=save-tag")) {
+        window.__slowTagSaveAttempts++;
+        await gate;
+      }
+      return original(...args);
+    };
+  });
+  const button = page.locator(buildUp);
+  const pending = button.locator('[data-feedback-state="pending"]');
+  const confirmed = button.locator('[data-feedback-state="confirmed"]');
+  await button.click();
+  await expect(pending).toBeVisible();
+  await expect(confirmed).toHaveCount(0);
+  await page.locator(panel).screenshot({ path: testInfo.outputPath("tag-pending.png") });
+  await button.click();
+  await expect(pending).toBeVisible();
+  expect(await page.evaluate(() => window.__slowTagSaveAttempts)).toBe(1);
+  expect(await writes(page)).toHaveLength(0);
+  await page.evaluate(() => window.__finishTagSave());
+  await expect(confirmed).toBeVisible();
+  await page.locator(panel).screenshot({ path: testInfo.outputPath("tag-confirmed.png") });
+  await expectConfirmedThenNeutral(page, buildUp);
+  await expect(pending).toHaveCount(0);
+  expect(await writes(page)).toHaveLength(1);
+  expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
+});
 
 for (const width of [1470, 390]) {
   test(`tag panel is unselected before and after a saved tag at ${width}px`, async ({ page }, testInfo) => {

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { renderCodingTemplateBuilder } from "../src/modules/video-analysis/components/CodingTemplateBuilder.js";
 import { renderUnitPicker } from "../src/modules/video-analysis/components/UnitOutcomeTags.js";
 import { renderMiniGamePrinciplePicker } from "../src/modules/video-analysis/components/MiniGamePrinciplePicker.js";
-import { renderTagButtonFeedback, runTagButtonAction } from "../src/modules/video-analysis/services/tagButtonFeedbackService.js";
+import { renderTagButtonFeedback, runTagButtonAction, TAG_BUTTON_FEEDBACK_MS } from "../src/modules/video-analysis/services/tagButtonFeedbackService.js";
 import { codingHotkeyFromEvent, formatCodingHotkey } from "../src/modules/video-analysis/services/codingHotkeys.js";
 import { findButtonByHotkey, templateHotkeyIssues } from "../src/modules/video-analysis/services/codingTemplateService.js";
 import { handleVideoAnalysisShortcut } from "../src/modules/video-analysis/services/keyboardShortcutService.js";
@@ -97,7 +97,7 @@ test("success feedback expires across repaints without modifying coding data", a
   expect(await runTagButtonAction(store, "code:build-up", async () => true, () => 100)).toBe(true);
   expect(renderTagButtonFeedback(store.getState(), "code:build-up", 100)).toContain("animation-delay:-0ms");
   expect(renderTagButtonFeedback(store.getState(), "code:build-up", 650)).toContain("animation-delay:-550ms");
-  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 800)).toBe("");
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 100 + TAG_BUTTON_FEEDBACK_MS)).toBe("");
   expect(renderTagButtonFeedback(store.getState(), "code:build-up", 90)).toBe("");
   expect(store.getState().draft).toEqual(draft);
 });
@@ -109,8 +109,43 @@ test("quick tags have independent feedback and repeat tagging restarts only its 
   await runTagButtonAction(store, "player:p1", async () => true, () => 500);
   expect(renderTagButtonFeedback(store.getState(), "player:p1", 600)).toContain("animation-delay:-100ms");
   expect(renderTagButtonFeedback(store.getState(), "outcome", 600)).toContain("animation-delay:-400ms");
-  await runTagButtonAction(store, "unit", async () => true, () => 1300);
+  await runTagButtonAction(store, "unit", async () => true, () => 500 + TAG_BUTTON_FEEDBACK_MS);
   expect(Object.keys(store.getState().codingSession.tagButtonFeedback)).toEqual(["unit"]);
+});
+
+test("pending feedback blocks only the same button until the action settles", async () => {
+  const store = createStore();
+  let finish;
+  const save = new Promise(resolve => { finish = resolve; });
+  let attempts = 0;
+  const action = () => { attempts++; return save; };
+  const first = runTagButtonAction(store, "code:build-up", action, () => 200);
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 100)).toContain('data-feedback-state="pending"');
+  expect(await runTagButtonAction(store, "code:build-up", action, () => 150)).toBe(false);
+  expect(await runTagButtonAction(store, "player:p1", async () => true, () => 150)).toBe(true);
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 150)).toContain('data-feedback-state="pending"');
+  finish(true);
+  expect(await first).toBe(true);
+  expect(attempts).toBe(1);
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 200)).toContain('data-feedback-state="confirmed"');
+});
+
+test("a late result from the previous video cannot clear a pending action in the new video", async () => {
+  const store = createStore();
+  let finishPrevious;
+  let finishCurrent;
+  const previous = new Promise(resolve => { finishPrevious = resolve; });
+  const current = new Promise(resolve => { finishCurrent = resolve; });
+  const first = runTagButtonAction(store, "code:build-up", () => previous, () => 150);
+  store.update(state => ({ ...state, video: { id: "other" } }));
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 100)).toBe("");
+  const second = runTagButtonAction(store, "code:build-up", () => current, () => 200);
+  finishPrevious(true);
+  await first;
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 150)).toContain('data-feedback-state="pending"');
+  finishCurrent(true);
+  await second;
+  expect(renderTagButtonFeedback(store.getState(), "code:build-up", 200)).toContain('data-feedback-state="confirmed"');
 });
 
 test("failed actions and actions completed in another video never show success", async () => {
@@ -133,4 +168,11 @@ test("retrying a button clears previous success feedback even when the retry fai
   expect(renderTagButtonFeedback(store.getState(), "player:p1", 150)).not.toBe("");
   await runTagButtonAction(store, "player:p1", async () => false, () => 200);
   expect(renderTagButtonFeedback(store.getState(), "player:p1", 250)).toBe("");
+});
+
+test("unexpected errors also clear pending feedback so the coach can retry", async () => {
+  const store = createStore();
+  await expect(runTagButtonAction(store, "player:p1", () => { throw new Error("Test error"); })).rejects.toThrow("Test error");
+  expect(renderTagButtonFeedback(store.getState(), "player:p1")).toBe("");
+  expect(await runTagButtonAction(store, "player:p1", async () => true)).toBe(true);
 });

@@ -212,6 +212,14 @@ for (const viewport of [
         await expectReadable(root.locator(selector).first());
       }
       await expectReadable(root.locator(".session-builder-focus-input"), "::placeholder");
+      const builderActions = root.locator(".session-builder-action-row");
+      await expect(builderActions.getByRole("button", { name: "Save", exact: true })).toHaveText("Save");
+      for (const name of ["Library", "Delete"]) {
+        const action = builderActions.getByRole("button", { name, exact: true });
+        await expect(action).toHaveText("");
+        await expect(action).toHaveAttribute("title", name === "Delete" ? "Delete exercise" : name);
+        await expect(action.locator('svg[aria-hidden="true"]')).toBeVisible();
+      }
       const buckets = overview.locator(".session-medical-bucket");
       const levels = [...new Set(participation)];
       await expect(buckets.locator("strong")).toHaveText(levels.map((level) => `${level}%`));

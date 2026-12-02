@@ -1,3 +1,4 @@
+import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 
@@ -389,12 +390,16 @@ ${
       ${isAdmin ? `
         <div class="session-builder-action-row">
           <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-exercise>Save</button>
-          <button type="button" class="session-builder-action-button" data-session-open-library>Library</button>
+          <button type="button" class="session-builder-action-button session-builder-action-icon" data-session-open-library aria-label="Library" title="Library">
+            ${renderSetPieceToolIcon("library")}
+          </button>
           <button
             type="button"
-            class="session-builder-action-button session-builder-action-button-danger"
+            class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
             data-session-delete-block="${escapeHtml(block.id)}"
-          >Delete</button>
+            aria-label="Delete"
+            title="Delete exercise"
+          >${renderSetPieceToolIcon("trash")}</button>
         </div>
       ` : ""}
     </div>

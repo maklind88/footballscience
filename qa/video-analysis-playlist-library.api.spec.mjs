@@ -61,6 +61,17 @@ test("saved titles and metadata cannot inject markup into the library", () => {
   expect(html).toContain("&lt;img");
 });
 
+test("empty playlist libraries are distinct from searches with no matches", () => {
+  expect(renderPresentationOverview()).toContain("No playlists yet");
+  const state = initial();
+  state.presentation.librarySearch = "missing";
+  expect(renderPresentationOverview(state)).toContain("No matching playlists");
+  state.playlistLibrary = { status: "loading" };
+  const loading = renderPresentationOverview(state);
+  expect(loading).toContain("Loading playlists...");
+  expect(loading).not.toContain("No matching playlists");
+});
+
 function harness(overrides = {}) {
   let state = initial();
   const calls = [];

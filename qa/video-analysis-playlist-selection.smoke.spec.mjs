@@ -335,11 +335,11 @@ test("save and close retains failed work and closes only after verified persiste
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => ["save-clip", "archive-clip", "delete-clip"].includes(request.action)))).toEqual([]);
 });
 
-for (const width of [1470, 390]) test(`Playlists preserves old lists, search, sorting and pagination at ${width}px`, async ({ page }, testInfo) => {
+for (const width of [1418, 390, 320]) test(`Playlists preserves old lists, search, sorting and pagination at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: 844 });
   await page.addInitScript(({ matchId, clipId }) => {
     window.__videoAnalysisSmokeTimelines = [{
-      id: "9a4e615e-f3e7-4fc7-bb70-a02db63c9152", matchId, title: "Match timeline", revision: 8,
+      id: "9a4e615e-f3e7-4fc7-bb70-a02db63c9152", matchId, title: "Match timeline", revision: 8, updatedAt: "2026-11-12T12:00:00Z",
       rows: Array.from({ length: 75 }, (_, index) => ({
         id: `saved-${index}`, label: `Saved meeting ${String(index).padStart(2, "0")}`, kind: "manual", hidden: index === 74,
         clipIds: [clipId], query: { source: "fs-player-playlist", playlistKey: `key-${index}`, clipEdits: { [clipId]: { note: `Retained ${index}` } } },
@@ -349,6 +349,9 @@ for (const width of [1470, 390]) test(`Playlists preserves old lists, search, so
   await setup(page);
   await expect(page.locator("[data-video-analysis-playlist-row]")).toHaveCount(0);
   await openLibrary(page);
+  const library = page.getByRole("region", { name: "Playlist library" });
+  await expect(library.getByText("76 playlists", { exact: true })).toBeVisible();
+  await expect(library.getByRole("button", { name: "New playlist", exact: true })).toBeEnabled();
   await expect(page.locator("[data-playlist-library-item]")).toHaveCount(50);
   await page.getByRole("combobox", { name: "Sort playlists" }).focus();
   await page.getByRole("combobox", { name: "Sort playlists" }).selectOption("name");
@@ -356,8 +359,18 @@ for (const width of [1470, 390]) test(`Playlists preserves old lists, search, so
   await expect(page.locator(".video-analysis-playlist-library__title").first()).toContainText("Football Science Review");
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page.locator("[data-playlist-library-item]")).toHaveCount(26);
-  await page.getByRole("searchbox", { name: "Search playlists" }).fill("Saved meeting 74");
+  await expect(library.getByRole("navigation", { name: "Playlist pages" })).toContainText("51\u201376 of 76");
+  const search = library.getByRole("searchbox", { name: "Search playlists" });
+  await search.fill("No such saved meeting");
+  await expect(library.getByText("No matching playlists", { exact: true })).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.fill("Saved meeting 74");
   await expect(page.locator("[data-playlist-library-item]")).toHaveCount(1);
+  await expect(library.getByText("1 of 76 playlists", { exact: true })).toBeVisible();
+  const item = library.locator("[data-playlist-library-item]");
+  await expect(item.getByText("1 clip", { exact: true })).toBeVisible();
+  await expect(item.getByText(/Nov.*2026/)).toBeVisible();
+  await expect(item.getByRole("button", { name: "Play Saved meeting 74", exact: true })).toBeVisible();
   await savedList(page, "Saved meeting 74").click();
   await expect(popup(page)).toBeVisible();
   await expect(field(page, "note")).toHaveValue("Retained 74");
@@ -366,7 +379,6 @@ for (const width of [1470, 390]) test(`Playlists preserves old lists, search, so
   await expect(savedList(page, "Saved meeting 74")).toBeFocused();
   await page.getByRole("searchbox", { name: "Search playlists" }).fill("");
   await expect(page.locator("[data-playlist-library-item]")).toHaveCount(50);
-  const library = page.locator(".video-analysis-playlist-library");
   expect(await library.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`playlist-library-${width}.png`), fullPage: true });
   expect(await writes(page)).toEqual([]);

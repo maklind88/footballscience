@@ -231,11 +231,7 @@ export function createSessionPlannerWorkspaceRenderer({
     }
     return `
     <aside class="session-card session-tools-card">
-      <section class="session-tool-panel">
-        <div class="session-tool-panel-head">
-          <span>Board</span>
-          <strong>Exercise visual</strong>
-        </div>
+      <section class="session-tool-panel" aria-label="Exercise visual">
         <div class="session-media-drop">
           <div class="session-media-preview">
             ${renderSessionPlannerExerciseVisual(getReadonlyTacticalView(block))}

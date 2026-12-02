@@ -156,6 +156,15 @@ for (const width of [1418, 1170, 390]) {
     const toolboxBounds = await toolbox.boundingBox();
     const eraseBounds = await erase.boundingBox();
     expect(eraseBounds.x + eraseBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
+    const inspector = modal.locator(".session-tacticalboard-inspector");
+    expect(await inspector.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
+    const palette = inspector.getByRole("group", { name: "Quick colours", exact: true });
+    const colours = palette.locator("button, input");
+    await expect(colours).toHaveCount(8);
+    const paletteBounds = await palette.boundingBox();
+    const lastColour = await colours.last().boundingBox();
+    expect(lastColour.width).toBeGreaterThanOrEqual(20);
+    expect(lastColour.x + lastColour.width).toBeLessThanOrEqual(paletteBounds.x + paletteBounds.width + 1);
     const boardActions = modal.getByRole("region", { name: "Board actions", exact: true });
     for (const name of ["Undo", "Redo", "Copy selected", "Paste", "Delete selected", "Delete all"]) {
       const button = boardActions.getByRole("button", { name, exact: true });
@@ -170,8 +179,10 @@ for (const width of [1418, 1170, 390]) {
     await expect(upload).toHaveAttribute("accept", "image/*");
     if (width === 1418) {
       expect(eraseBounds.y + eraseBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
-      const inspector = modal.locator(".session-tacticalboard-inspector");
       const inspectorBounds = await inspector.boundingBox();
+      const editorBounds = await modal.locator(".session-visual-board-editor").boundingBox();
+      expect(inspectorBounds.width).toBeLessThanOrEqual(248.5);
+      expect(editorBounds.width).toBeGreaterThan(736);
       const clearBounds = await inspector.getByRole("button", { name: "Delete all", exact: true }).boundingBox();
       expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(inspectorBounds.y + inspectorBounds.height - 2);
       await boardActions.getByRole("button", { name: "Delete selected", exact: true }).focus();

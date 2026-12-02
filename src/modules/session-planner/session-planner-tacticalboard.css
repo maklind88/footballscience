@@ -78,7 +78,7 @@
   transform-origin: center;
   transition: none;
 }
-.session-tactical-playback-surface .session-visual-board-surface { inset: 0; }
+.session-tactical-playback-surface .has-uploaded-image .session-visual-board-surface { inset: 0; }
 .session-tactical-playback-surface .is-selected { outline: none; }
 .is-previewing-animation .session-visual-board-editor { display: none; }
 .is-previewing-animation .session-tacticalboard-toolbox,
@@ -123,7 +123,7 @@
 }
 
 .session-tacticalboard-layout {
-  grid-template-columns: minmax(11rem, 17rem) minmax(36rem, 1fr) minmax(15rem, 18rem);
+  grid-template-columns: minmax(11rem, 17rem) minmax(36rem, 1fr) minmax(13.5rem, 15.5rem);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   gap: .74rem;
@@ -158,6 +158,12 @@
   max-width: 100%;
   max-height: none;
   min-height: 0;
+}
+
+@media (width > 1120px) {
+  .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+    width: min(100%, 48.5rem);
+  }
 }
 
 .session-visual-board-surface:has(> .session-pitch-diagram > .session-pitch-goal-photo) {

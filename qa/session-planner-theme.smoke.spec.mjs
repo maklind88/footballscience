@@ -112,6 +112,20 @@ for (const viewport of [
         teams: [{ id: "team-riverside-first", clubId: "club-riverside", name: clubName, shortName: "RFC", logoUrl, status: "active" }],
         memberships: [],
       }));
+      localStorage.setItem("football-periodization-v2", JSON.stringify({
+        selectedDate: date,
+        importVersion: "ncc-2026-periodization-v1",
+        days: {
+          [date]: {
+            sessionType: "Training",
+            preTrainingVideo: "Breaking the first line and creating options behind it",
+            matchPhases: ["In Possession"],
+            subPhases: ["Build Up", "Creating Phase"],
+            physicalLoad: "Moderate",
+            pitchSize: "BSG",
+          },
+        },
+      }));
       localStorage.setItem("football-schedule-v1", JSON.stringify({
         events: [{ id: "theme-scheduled-training", date: "2026-11-30", type: "training", title: "Training" }],
       }));
@@ -138,6 +152,7 @@ for (const viewport of [
     const title = root.locator(".session-builder-title-input");
     const overview = root.locator(".session-blocks-card");
     const exercises = overview.getByRole("region", { name: "Exercises" });
+    const periodization = overview.getByRole("button", { name: /Open periodization for/ });
     await expect(title).toHaveValue(exerciseTitle);
     const club = root.locator(".session-planner-hero");
     await expect(club.locator(".session-planner-club-name")).toHaveText(clubName);
@@ -174,6 +189,19 @@ for (const viewport of [
       await expect(exercises.locator(".session-block-button")).toHaveCount(2);
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
       await expect(overview).toHaveCSS("box-shadow", "none");
+      const periodizationDetails = periodization.locator(".periodization-day-detail:not(.is-empty)");
+      await expect(periodizationDetails.locator("small")).toHaveText(["Video", "Phase", "Load", "Pitch"]);
+      await expect(periodizationDetails.locator("strong")).toHaveText([
+        "Breaking the first line and creating options behind it",
+        "In Possession · Build Up, Creating Phase",
+        "Moderate",
+        "BSG",
+      ]);
+      expect(await periodizationDetails.evaluateAll((details) => details.every((detail) => {
+        const label = detail.querySelector("small").getBoundingClientRect();
+        const value = detail.querySelector("strong");
+        return label.right < value.getBoundingClientRect().left && value.scrollWidth <= value.clientWidth + 1;
+      }))).toBe(true);
       await expect(overview.locator(".session-medical-availability")).toHaveCSS("background-color", color(0, 0, 0, 0));
       expect(await overview.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
@@ -295,7 +323,7 @@ for (const viewport of [
       }
       for (const option of await menuOptions.all()) await option.click({ trial: true });
       await add.click();
-      await overview.getByRole("button", { name: /Open periodization for/ }).click();
+      await periodization.click();
       const plan = root.locator("[data-session-periodization-overlay]");
       await expect(plan).toBeVisible();
       await plan.locator("[data-periodization-close]").click();

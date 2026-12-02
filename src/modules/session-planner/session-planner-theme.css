@@ -301,7 +301,7 @@
   outline-offset: -2px;
 }
 
-#sessionPlannerWorkspace .session-blocks-card > :is(.session-periodization-card, .session-medical-availability, .session-exercise-list) {
+#sessionPlannerWorkspace .session-blocks-card > :is(.session-medical-availability, .session-exercise-list) {
   min-width: 0;
   margin: 0;
   padding: .65rem 0;
@@ -314,20 +314,37 @@
 
 #sessionPlannerWorkspace .session-blocks-card > .session-periodization-card {
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: .35rem .65rem;
+  grid-template-rows: auto auto;
   align-items: center;
+  gap: .55rem .5rem;
+  min-width: 0;
   min-height: 44px;
-  padding-inline: .25rem;
+  margin: 0;
+  padding: .7rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-muted) !important;
+  box-shadow: none;
   text-align: start;
   transform: none;
 }
 
 #sessionPlannerWorkspace .session-blocks-card > .session-periodization-card:hover {
-  background: var(--fs-button-bg-hover);
+  border-color: var(--fs-control-action);
+  background: var(--fs-button-bg-hover) !important;
+}
+
+#sessionPlannerWorkspace .session-blocks-card > .session-periodization-card::before {
+  content: "Periodization";
+  grid-area: 1 / 1;
+  color: var(--fs-text-strong);
+  font-size: .875rem;
+  font-weight: 650;
 }
 
 #sessionPlannerWorkspace .session-blocks-card > .session-periodization-card::after {
   content: "";
+  grid-area: 1 / 2;
   width: .42rem;
   height: .42rem;
   margin-inline-end: .2rem;
@@ -337,33 +354,62 @@
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-details {
+  grid-column: 1 / -1;
   grid-template-rows: none;
+  gap: .45rem;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:not(.is-empty) {
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: center;
+  gap: .5rem;
+  height: auto;
   min-height: 0;
   padding: 0;
   background: transparent;
   box-shadow: none;
 }
 
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail.is-empty {
+#sessionPlannerWorkspace .session-periodization-card :is(
+  .periodization-day-detail.is-empty,
+  .periodization-day-details:not(:has(.periodization-day-detail:not(.is-empty)))
+) {
   display: none;
 }
 
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-details:not(:has(.periodization-day-detail:not(.is-empty)))::before {
-  content: "Periodization";
-  color: var(--fs-text);
-  font-size: .8125rem;
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail small {
+  font-size: .6875rem;
   font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail strong {
+  display: block;
+  overflow: visible;
   color: var(--fs-text-strong);
+  font-size: .78125rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch) strong {
+  display: flex;
+  min-height: 0;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-load-meter {
+  height: auto;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-label {
   color: color-mix(in srgb, var(--load-color) 58%, var(--fs-text-strong));
+  font-weight: 700;
+  white-space: normal;
+  text-overflow: clip;
 }
 
 #sessionPlannerWorkspace .session-blocks-card :is(.session-medical-availability header span, .session-exercise-list h3) {

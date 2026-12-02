@@ -75,6 +75,14 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(coachFilter).toBeVisible();
     const searchBox = await search.boundingBox();
     const filterBox = await coachFilter.boundingBox();
+    const searchInput = search.getByRole("textbox", { name: "Search by player, focus or coach" });
+    const searchIcon = search.locator(".idp-search-icon");
+    const filterButton = coachFilter.getByRole("button", { name: "Filter by IDP Coach" });
+    await expect(search).toHaveText("");
+    await expect(coachFilter).toHaveText("All IDP Coaches");
+    const iconBox = await searchIcon.boundingBox();
+    const inputBox = await searchInput.boundingBox();
+    expect(iconBox.x + iconBox.width).toBeLessThan(inputBox.x);
     expect(badgeBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
     expect(badgeBox.y).toBeLessThan(nameBox.y + nameBox.height);
     expect(nameBox.y).toBeLessThan(badgeBox.y + badgeBox.height);
@@ -103,6 +111,18 @@ for (const [width, expectedColumns, overallStatus] of [
     } else {
       expect(filterBox.y).toBeCloseTo(searchBox.y);
     }
+    await search.click({ position: { x: 4, y: searchBox.height / 2 } });
+    await expect(searchInput).toBeFocused();
+    await searchInput.fill("No matching player");
+    await expect(row).toHaveCount(0);
+    await searchInput.fill("");
+    await expect(row).toBeVisible();
+    await filterButton.click();
+    await page.getByRole("option", { name: /Unassigned/ }).click();
+    await expect(row).toHaveCount(0);
+    await filterButton.click();
+    await page.getByRole("option", { name: /All IDP Coaches/ }).click();
+    await expect(row).toBeVisible();
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);

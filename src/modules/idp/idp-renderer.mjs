@@ -188,7 +188,6 @@ function ownerFilterItems(options = {}) {
 
 function renderFilterDropdown({
   filter = "",
-  label = "",
   selected = "All",
   items = [],
   openFilterMenu = "",
@@ -198,8 +197,7 @@ function renderFilterDropdown({
   const isOpen = openFilterMenu === filter;
   return `
     <div class="idp-control-select idp-filter-dropdown ${isOpen ? "is-open" : ""}" data-idp-filter-shell="${escapeHtml(filter)}">
-      <span>${escapeHtml(label)}</span>
-      <button type="button" class="idp-filter-button" data-idp-filter="${escapeHtml(filter)}" data-idp-filter-toggle="${escapeHtml(filter)}" aria-haspopup="listbox" aria-expanded="${isOpen ? "true" : "false"}" aria-label="${escapeHtml(ariaLabel || label)}">
+      <button type="button" class="idp-filter-button" data-idp-filter="${escapeHtml(filter)}" data-idp-filter-toggle="${escapeHtml(filter)}" aria-haspopup="listbox" aria-expanded="${isOpen ? "true" : "false"}" aria-label="${escapeHtml(ariaLabel)}">
         <strong>${escapeHtml(selectedItem.label)}</strong>
         <i aria-hidden="true"></i>
       </button>
@@ -1436,17 +1434,11 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
             ${optionList(["All", "On Track", "Needs Evidence", "Review Due", "No Active Focus", "No Active IDP", "New Clips To Review"], normalizedUi.statusFilter, coachLabel)}
           </select>
           <label class="idp-search-box">
-            <span>Search</span>
-            <span class="idp-search-control">
-              <input data-idp-search value="${escapeHtml(normalizedUi.searchQuery)}" placeholder="Player, focus or coach" aria-label="Search player or focus">
-              <button type="button" class="idp-search-button" data-idp-search-submit aria-label="Search players">
-                <span class="idp-search-icon" aria-hidden="true"></span>
-              </button>
-            </span>
+            <span class="idp-search-icon" aria-hidden="true"></span>
+            <input data-idp-search value="${escapeHtml(normalizedUi.searchQuery)}" placeholder="Player, focus or coach" aria-label="Search by player, focus or coach">
           </label>
           ${renderFilterDropdown({
             filter: "owner",
-            label: "IDP Coach",
             selected: normalizedUi.ownerFilter,
             items: ownerItems,
             openFilterMenu: normalizedUi.openFilterMenu,

@@ -184,6 +184,10 @@ for (const width of [1470, 820, 390, 320]) {
       );
       await expect(room.locator(".medical-hero")).toHaveCSS("background-color", panelColor(dark));
       await expect(room.locator(".medical-roster-panel")).toHaveCSS("background-color", panelColor(dark));
+      await expect(room.locator(".medical-position-group-head").first()).toHaveCSS(
+        "background-color", dark ? cssColor(27, 29, 33) : cssColor(238, 241, 244)
+      );
+      await expect(room.locator(".medical-roster-list-head").first()).toHaveCSS("background-color", panelColor(dark));
       await expect(room.locator('.medical-ops-tabs button.is-active')).toHaveCSS(
         "color", dark ? cssColor(120, 181, 255) : cssColor(0, 102, 204)
       );

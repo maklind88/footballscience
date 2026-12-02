@@ -90,6 +90,10 @@
   background: var(--medical-surface-muted);
 }
 
+body:not(.is-dark-mode) #medicalTeamWorkspace .medical-position-group-head {
+  background: var(--fs-surface-muted);
+}
+
 #medicalTeamWorkspace .medical-position-group-head > div {
   display: flex;
   flex-wrap: wrap;

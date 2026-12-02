@@ -1,5 +1,6 @@
 @import url("./session-planner-readonly-playback.css");
 @import url("./session-planner-tactical-roster.css");
+@import url("./session-planner-tactical-inspector.css");
 
 .session-tacticalboard-overlay {
   padding: clamp(.5rem, 1.25vw, 1rem);
@@ -336,11 +337,6 @@
   line-height: 1.25;
 }
 
-.session-tacticalboard-panel-head span,
-.session-tacticalboard-settings label > span {
-  letter-spacing: 0;
-}
-
 .session-tacticalboard-tool-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .28rem;
@@ -451,10 +447,7 @@ body.is-dark-mode .session-tactical-tool-icon .session-tactical-football {
   color: #1d1d1f;
 }
 
-body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-side,
-body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-settings,
-body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-arrange,
-body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-settings label {
+body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-side {
   color: #f0f3f5;
   background: #222629;
   border-color: #444c52;
@@ -490,60 +483,8 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
   --fs-border: #0071e3;
 }
 
-.session-tacticalboard-settings {
-  gap: .62rem;
-}
-
-.session-tacticalboard-settings label {
-  padding: .62rem;
-  border-radius: 16px;
-  background: #ffffffa8;
-  border: 1px solid #1d1d1f10;
-}
-
-.session-tacticalboard-colour-row {
-  display: grid;
-  gap: .46rem;
-}
-
-.session-tacticalboard-colour-row input[type="color"] {
-  width: 100%;
-  height: 2.25rem;
-  padding: .14rem;
-  border-radius: 12px;
-}
-
-.session-tacticalboard-colour-swatches {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: .28rem;
-}
-
-.session-tactical-colour-swatch {
-  width: 100%;
-  aspect-ratio: 1;
-  min-height: 1.72rem;
-  border-radius: 999px;
-  border: 1px solid #1d1d1f24;
-  background: var(--session-tactical-swatch);
-  box-shadow: inset 0 0 0 2px #ffffffb8, 0 6px 14px #1d1d1f12;
-}
-
-.session-tactical-colour-swatch.is-active {
-  outline: 3px solid #0d4f8630;
-  border-color: #0d4f86;
-}
-
-.session-tacticalboard-frame-actions,
-.session-tacticalboard-arrange-grid,
-.session-tacticalboard-actions {
-  gap: .38rem;
-}
-
-.session-tacticalboard-hint {
-  border-radius: 16px;
-  background: #eef5f8;
-  border-color: #1d1d1f12;
+.session-tacticalboard-frame-actions {
+  gap: .34rem;
 }
 
 .session-tactical-edit-handle,
@@ -652,9 +593,8 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
   }
 
   .session-tacticalboard-toolbox .session-tactical-tool-button,
-  .session-tacticalboard-actions button,
-  .session-tacticalboard-frame-actions button,
-  .session-tacticalboard-arrange-grid button {
+  .session-tacticalboard-inspector :is(.session-tacticalboard-actions button, .session-tacticalboard-arrange-grid button, .session-tacticalboard-upload),
+  .session-tacticalboard-frame-actions button {
     min-height: 2.75rem;
   }
 }

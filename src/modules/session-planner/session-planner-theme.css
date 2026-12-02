@@ -412,17 +412,136 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   background: transparent !important;
 }
 
-@media (min-width: 1181px) and (max-width: 1360px) {
-  #sessionPlannerWorkspace .session-builder-head {
-    flex-wrap: wrap;
-  }
+#sessionPlannerWorkspace .session-builder-card {
+  container: session-builder / inline-size;
+  min-width: 0;
+}
 
-  #sessionPlannerWorkspace .session-builder-head > div:first-child {
-    flex-basis: 100%;
-  }
+#sessionPlannerWorkspace .session-builder-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--fs-border);
+}
 
+#sessionPlannerWorkspace .session-builder-toolbar,
+#sessionPlannerWorkspace .session-builder-side-actions,
+#sessionPlannerWorkspace .session-builder-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .5rem;
+}
+
+#sessionPlannerWorkspace .session-builder-toolbar {
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+
+#sessionPlannerWorkspace .session-builder-block-label {
+  color: var(--fs-text-muted);
+  letter-spacing: .05em;
+}
+
+#sessionPlannerWorkspace .session-builder-side-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+#sessionPlannerWorkspace .session-builder-metrics {
+  display: flex;
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace .session-builder-metrics :is(.session-builder-field, .session-field-readonly) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.platform-session-view #sessionPlannerWorkspace .session-builder-metrics .session-field-readonly {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+
+#sessionPlannerWorkspace .session-builder-metrics .session-builder-field input {
+  width: 3.7rem;
+  min-height: 2.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#sessionPlannerWorkspace .session-builder-identity {
+  display: grid;
+  gap: .25rem;
+}
+
+#sessionPlannerWorkspace .session-builder-identity :is(.session-builder-title-input, h2) {
+  width: 100%;
+  margin: 0;
+  font-size: clamp(1.3rem, 5.5cqi, 1.85rem);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+#sessionPlannerWorkspace .session-builder-identity :is(.session-builder-focus-input, p) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  font-weight: 550;
+}
+
+.platform-session-view #sessionPlannerWorkspace .session-builder-identity .session-builder-header-field:not(:hover, :focus) {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+#sessionPlannerWorkspace .session-builder-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: .8rem .65rem;
+}
+
+#sessionPlannerWorkspace .session-builder-fields .session-builder-field > span {
+  font-weight: 700;
+  letter-spacing: .035em;
+}
+
+#sessionPlannerWorkspace .session-builder-fields .session-builder-field textarea {
+  min-height: 4rem;
+  padding: .6rem .7rem;
+  font-weight: 550;
+}
+
+.platform-session-view #sessionPlannerWorkspace .session-builder-fields .session-field-readonly {
+  padding: .25rem 0 .55rem;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent !important;
+}
+
+#sessionPlannerWorkspace .session-builder-fields .session-field-readonly p {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+@container session-builder (max-width: 23rem) {
   #sessionPlannerWorkspace .session-builder-side-actions {
-    justify-items: start;
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  #sessionPlannerWorkspace :is(.session-builder-side-actions, .session-builder-action-row) {
+    justify-content: flex-start;
+  }
+}
+
+@container session-builder (max-width: 18rem) {
+  #sessionPlannerWorkspace .session-builder-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

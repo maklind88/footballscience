@@ -1,0 +1,161 @@
+.session-tacticalboard-inspector {
+  align-content: start;
+  gap: .58rem;
+  padding: .65rem;
+  background: var(--fs-panel-bg-soft);
+  scrollbar-gutter: stable;
+}
+
+.session-tacticalboard-inspector :is(
+  .session-tacticalboard-settings, .session-tacticalboard-arrange, .session-tacticalboard-command-section
+) {
+  display: grid;
+  gap: .42rem;
+  padding: .5rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--fs-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-panel-head {
+  gap: .35rem;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-panel-head > span {
+  color: var(--fs-text-strong);
+  font-size: .79rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-panel-head > small {
+  color: var(--fs-text-muted);
+  font-size: .69rem;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-inspector-field,
+.session-tacticalboard-colour-row {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .25rem;
+}
+
+.session-tacticalboard-inspector :is(.session-tacticalboard-inspector-field, .session-tacticalboard-colour-row) > span {
+  color: var(--fs-text-muted);
+  font-size: .69rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-pitch-setting > span {
+  color: var(--fs-text-strong);
+  font-size: .79rem;
+  font-weight: 800;
+}
+
+.session-tacticalboard-inspector select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.1rem;
+  padding-inline: .5rem;
+  border-radius: 7px;
+  font-size: .75rem;
+}
+
+.session-tacticalboard-stroke-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: .6rem;
+}
+
+.session-tacticalboard-stroke-settings input[type="range"] {
+  width: 100%;
+  height: 2.1rem;
+  margin: 0;
+}
+
+.session-tacticalboard-colour-swatches {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1.85rem));
+  align-items: center;
+  gap: .28rem;
+}
+
+.session-tacticalboard-inspector .session-tactical-colour-swatch,
+.session-tacticalboard-inspector .session-tacticalboard-colour-swatches input[type="color"] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 50%;
+}
+
+.session-tactical-colour-swatch {
+  background: var(--session-tactical-swatch);
+  box-shadow: inset 0 0 0 2px #ffffffb8;
+}
+
+.session-tactical-colour-swatch.is-active {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 1px;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-colour-swatches input[type="color"] {
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--fs-control-bg);
+  cursor: pointer;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-arrange-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.session-tacticalboard-inspector :is(.session-tacticalboard-arrange-grid, .session-tacticalboard-actions) {
+  gap: .34rem;
+}
+
+.session-tacticalboard-inspector :is(.session-tacticalboard-arrange-grid button, .session-tacticalboard-actions button, .session-tacticalboard-upload) {
+  min-height: 1.95rem;
+  padding: .24rem .35rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 7px;
+  background: var(--fs-control-bg);
+  color: var(--fs-text);
+  font-size: .7rem;
+  font-weight: 750;
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+.session-tacticalboard-inspector :is(.session-tacticalboard-arrange-grid button, .session-tacticalboard-actions button, .session-tacticalboard-upload):not(:disabled):hover {
+  background: var(--fs-button-bg-hover);
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-arrange-grid button:disabled {
+  color: var(--fs-text-muted);
+  background: var(--fs-control-muted);
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-actions .session-tacticalboard-clear {
+  color: var(--fs-danger);
+  background: var(--fs-danger-soft);
+  border-color: transparent;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-upload {
+  justify-content: center;
+  gap: .3rem;
+  white-space: normal;
+}
+
+.session-tacticalboard-inspector .session-tacticalboard-upload svg {
+  width: .85rem;
+  height: .85rem;
+  flex: 0 0 auto;
+}

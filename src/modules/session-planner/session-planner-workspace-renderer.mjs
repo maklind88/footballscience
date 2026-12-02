@@ -364,47 +364,41 @@ ${
         ${
           block
             ? `
-<div class="session-builder-head">
-<div>
-<span>${escapeHtml(block.label)}</span>
-${renderSessionPlannerHeaderField(block, "title", "New Exercise", {
-  tag: "textarea",
-  className: "session-builder-title-input",
-})}
-${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
-  tag: "textarea",
-  className: "session-builder-focus-input",
-})}
-</div>
-<div class="session-builder-side-actions">
-<div class="session-builder-metrics">
-${renderSessionPlannerEditableField(block, "minutes", "Minutes", { long: false, type: "number" })}
-</div>
-${
-  isAdmin
-    ? `
-                        <div class="session-builder-action-row">
-                          <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-exercise>Save</button>
-                          <button type="button" class="session-builder-action-button" data-session-open-library>Library</button>
-                          <button
-                            type="button"
-                            class="session-builder-action-button session-builder-action-button-danger"
-                            data-session-delete-block="${escapeHtml(block.id)}"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      `
-    : ""
-}
-</div>
-</div>
+<header class="session-builder-head">
+  <div class="session-builder-toolbar">
+    <span class="session-builder-block-label">${escapeHtml(block.label)}</span>
+    <div class="session-builder-side-actions">
+      <div class="session-builder-metrics">
+        ${renderSessionPlannerEditableField(block, "minutes", "Minutes", { long: false, type: "number" })}
+      </div>
+      ${isAdmin ? `
+        <div class="session-builder-action-row">
+          <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-exercise>Save</button>
+          <button type="button" class="session-builder-action-button" data-session-open-library>Library</button>
+          <button
+            type="button"
+            class="session-builder-action-button session-builder-action-button-danger"
+            data-session-delete-block="${escapeHtml(block.id)}"
+          >Delete</button>
+        </div>
+      ` : ""}
+    </div>
+  </div>
+  <div class="session-builder-identity">
+    ${renderSessionPlannerHeaderField(block, "title", "New Exercise", {
+      tag: "textarea",
+      className: "session-builder-title-input",
+    })}
+    ${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
+      tag: "textarea",
+      className: "session-builder-focus-input",
+    })}
+  </div>
+</header>
 <section class="session-builder-main">
-<article class="session-detail-card session-detail-card-full">
-<div class="session-builder-fields">
-${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary)}
-</div>
-</article>
+  <div class="session-builder-fields">
+    ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary)}
+  </div>
 ${renderSessionPlannerPostSessionNotesCard(block)}
 </section>
 `

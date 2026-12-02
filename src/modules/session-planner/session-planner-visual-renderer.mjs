@@ -905,30 +905,35 @@ ${group.tools
           </div>
           <aside class="session-tacticalboard-side session-tacticalboard-inspector">
             <div data-session-tactical-roster-panel hidden></div>
-            <div class="session-tacticalboard-settings" aria-label="Drawing settings">
-              <label>
-                <span>Pitch view</span>
-                <select data-session-tactical-pitch-mode>${pitchModeOptions}</select>
-              </label>
-              <label>
+            <label class="session-tacticalboard-inspector-field session-tacticalboard-pitch-setting">
+              <span>Pitch view</span>
+              <select data-session-tactical-pitch-mode>${pitchModeOptions}</select>
+            </label>
+            <section class="session-tacticalboard-settings" aria-label="Drawing settings">
+              <div class="session-tacticalboard-panel-head">
+                <span>Drawing</span>
+                <small data-session-tactical-hint-tool>${escapeHtml(activeToolLabel)}</small>
+              </div>
+              <span hidden data-session-tactical-hint-state data-session-tactical-frame-status="${escapeHtml(frameStatusLabel)}">${escapeHtml(selectedLabel)} / Frame ${escapeHtml(frameStatusLabel)}</span>
+              <div class="session-tacticalboard-colour-row">
                 <span>Colour</span>
-                <div class="session-tacticalboard-colour-row">
-                  <input type="color" value="${escapeHtml(getState().color)}" data-session-tactical-color />
-                  <div class="session-tacticalboard-colour-swatches" aria-label="Quick colours">
-                    ${colorChoiceButtons}
-                  </div>
+                <div class="session-tacticalboard-colour-swatches" role="group" aria-label="Quick colours">
+                  ${colorChoiceButtons}
+                  <input type="color" value="${escapeHtml(getState().color)}" data-session-tactical-color aria-label="Colour" title="Custom colour" />
                 </div>
-              </label>
-              <label>
-                <span>Width</span>
-                <input type="range" min="0.25" max="6" step="0.25" value="${getState().lineWidth}" data-session-tactical-width />
-              </label>
-              <label>
-                <span>Style</span>
-                <select data-session-tactical-style>${lineStyleOptions}</select>
-              </label>
-            </div>
-            <div class="session-tacticalboard-arrange" aria-label="Arrange selected items">
+              </div>
+              <div class="session-tacticalboard-stroke-settings">
+                <label class="session-tacticalboard-inspector-field">
+                  <span>Width</span>
+                  <input type="range" min="0.25" max="6" step="0.25" value="${getState().lineWidth}" data-session-tactical-width />
+                </label>
+                <label class="session-tacticalboard-inspector-field">
+                  <span>Style</span>
+                  <select data-session-tactical-style>${lineStyleOptions}</select>
+                </label>
+              </div>
+            </section>
+            <section class="session-tacticalboard-arrange" aria-label="Arrange selected items">
               <div class="session-tacticalboard-panel-head">
                 <span>Arrange</span>
                 <small data-session-tactical-arrange-count>${selectedTacticalCount} selected</small>
@@ -938,24 +943,25 @@ ${group.tools
                 <button type="button" data-session-arrange-tactical="column" ${arrangeDisabled}>Column</button>
                 <button type="button" data-session-arrange-tactical="grid" ${arrangeDisabled}>Grid</button>
               </div>
-            </div>
-            <div class="session-tacticalboard-hint">
-              <strong data-session-tactical-hint-tool>${escapeHtml(activeToolLabel)}</strong>
-              <span data-session-tactical-hint-state data-session-tactical-frame-status="${escapeHtml(frameStatusLabel)}">${escapeHtml(selectedLabel)} / Frame ${escapeHtml(frameStatusLabel)}</span>
-            </div>
-            <label class="session-media-upload-button session-tacticalboard-upload">
-              ${renderSessionPlannerActionIcon("upload")}
-              <span>Upload image</span>
-              <input class="session-upload-input" type="file" accept="image/*" data-session-upload-visual />
-            </label>
-            <div class="session-tacticalboard-actions">
-              <button type="button" class="session-tacticalboard-copy-selected" data-session-copy-tactical-selected>Copy selected</button>
-              <button type="button" class="session-tacticalboard-paste" data-session-paste-tactical-clipboard>Paste</button>
-              <button type="button" class="session-tacticalboard-delete-selected" data-session-delete-tactical-selected>Delete selected</button>
-              <button type="button" class="session-tacticalboard-undo" data-session-undo-board="tactical">Undo</button>
-              <button type="button" class="session-tacticalboard-redo" data-session-redo-board="tactical">Redo</button>
-              <button type="button" class="session-tacticalboard-clear" data-session-clear-board title="Delete all drawings">Delete all</button>
-            </div>
+            </section>
+            <section class="session-tacticalboard-command-section" aria-label="Board actions">
+              <div class="session-tacticalboard-panel-head">
+                <span>Board actions</span>
+              </div>
+              <div class="session-tacticalboard-actions">
+                <button type="button" class="session-tacticalboard-undo" data-session-undo-board="tactical">Undo</button>
+                <button type="button" class="session-tacticalboard-redo" data-session-redo-board="tactical">Redo</button>
+                <button type="button" class="session-tacticalboard-copy-selected" data-session-copy-tactical-selected>Copy selected</button>
+                <button type="button" class="session-tacticalboard-paste" data-session-paste-tactical-clipboard>Paste</button>
+                <button type="button" class="session-tacticalboard-delete-selected" data-session-delete-tactical-selected>Delete selected</button>
+                <label class="session-media-upload-button session-tacticalboard-upload">
+                  ${renderSessionPlannerActionIcon("upload")}
+                  <span>Upload image</span>
+                  <input class="session-upload-input" type="file" accept="image/*" data-session-upload-visual />
+                </label>
+                <button type="button" class="session-tacticalboard-clear" data-session-clear-board title="Delete all drawings">Delete all</button>
+              </div>
+            </section>
           </aside>
         </div>
       </section>

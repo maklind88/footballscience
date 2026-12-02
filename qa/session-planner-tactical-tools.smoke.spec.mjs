@@ -158,6 +158,10 @@ for (const width of [1418, 1170, 390]) {
     expect(eraseBounds.x + eraseBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
     if (width === 1418) {
       expect(eraseBounds.y + eraseBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
+      const inspector = modal.locator(".session-tacticalboard-inspector");
+      const inspectorBounds = await inspector.boundingBox();
+      const clearBounds = await inspector.getByRole("button", { name: "Delete all", exact: true }).boundingBox();
+      expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(inspectorBounds.y + inspectorBounds.height - 2);
     }
     for (const button of await tools.all()) {
       const layout = await button.evaluate((node) => {

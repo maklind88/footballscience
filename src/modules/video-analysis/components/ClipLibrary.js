@@ -1,5 +1,4 @@
 import { miniGamePrinciples } from "../constants/miniGamePrinciples.js";
-import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import {
   buildClipLibraryGroups,
@@ -55,9 +54,6 @@ function renderFilters(state = {}) {
       <select data-video-analysis-filter="miniGamePrincipleId">
         <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
       </select>
-      <select data-video-analysis-filter="outcome">
-        <option value="">All outcomes</option>${optionList(videoAnalysisOutcomes, filters.outcome)}
-      </select>
       <button type="button" data-video-analysis-clear-filters>Clear</button>
     </section>
   `;
@@ -71,9 +67,10 @@ function renderGroupModeButton(mode = {}, active = "subPhase") {
   `;
 }
 
-function renderSavedSearches(searches = []) {
+function renderSavedSearches(searches = [], activeOutcome = "") {
   return `
     <div class="video-analysis-clip-library-saved">
+      ${activeOutcome ? `<span class="video-analysis-clip-library-active-outcome">Outcome filter: ${escapeHtml(activeOutcome)}</span>` : ""}
       <button type="button" data-video-analysis-save-search>Save search</button>
       ${searches.slice(0, 6).map((search) => `
         <button type="button" data-video-analysis-apply-search="${escapeHtml(search.id || search.title)}">
@@ -257,7 +254,7 @@ export function renderClipLibrary(state = {}) {
         <div class="video-analysis-mode-toggle" role="group" aria-label="Group clips by">
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
-        ${renderSavedSearches(state.savedSearches || [])}
+        ${renderSavedSearches(state.savedSearches || [], state.filters?.outcome)}
       </section>
       ${renderClipIntelligence(state)}
       ${renderOrganizer(state)}

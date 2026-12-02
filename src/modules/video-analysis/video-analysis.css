@@ -4552,7 +4552,7 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-clip-library-toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1.6fr) repeat(4, minmax(140px, 1fr)) auto;
+  grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, 1fr)) auto;
   gap: 8px;
   padding: 10px;
 }
@@ -4598,6 +4598,12 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.video-analysis-clip-library-active-outcome {
+  align-self: center;
+  color: var(--fs-apple-muted);
+  font-size: .8125rem;
 }
 
 .video-analysis-clip-library-organizer {

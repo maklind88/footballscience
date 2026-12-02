@@ -692,6 +692,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
       status: "ready",
       view: "workspace",
       activeAnalysisRoomTab: "match-report",
+      savedSearches: [{ id: "positive-review", title: "Positive review", search_json: { outcome: "Positive" } }],
       match: {
         id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
         title: "Match #11 @ Angel City - May 31st",
@@ -721,6 +722,9 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   const library = page.getByRole("region", { name: "Clip library", exact: true });
   await expect(library.locator(":scope > :first-child")).toHaveAttribute("aria-label", "Clip library filters");
   await expect(library.locator(".video-analysis-clip-library-hero")).toHaveCount(0);
+  const filters = library.getByRole("region", { name: "Clip library filters", exact: true });
+  await expect(filters.getByRole("combobox")).toHaveCount(3);
+  await expect(filters.locator('[data-video-analysis-filter="outcome"]')).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);
   await expect(page.locator('[data-video-analysis-clip-library-select="clip-build-third"]')).toBeVisible();
@@ -760,6 +764,16 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(page.locator(".video-analysis-clip-library-card")).toContainText("Third Player");
   await page.locator("[data-video-analysis-clear-filters]").click();
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+
+  await library.getByRole("button", { name: "Positive review", exact: true }).click();
+  await expect(library.getByText("Outcome filter: Positive", { exact: true })).toBeVisible();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveAttribute("data-video-analysis-clip", "clip-build-third");
+  await filters.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(library.getByText("Outcome filter: Positive", { exact: true })).toHaveCount(0);
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+  await library.getByRole("button", { name: "Outcome", exact: true }).click();
+  await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveText(["Positive", "Development"]);
 
   await page.locator('[data-video-analysis-clip-library-group="miniGamePrinciple"]').click();
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Third Player");

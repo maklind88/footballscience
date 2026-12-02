@@ -53,9 +53,28 @@ async function expectFlatControls(root) {
   expect(withShadows).toEqual([]);
 }
 
+async function expectDateHeaderFits(root, expectedDates) {
+  await expect.poll(() => root.locator(".session-planner-hero").evaluate((header) => {
+    const box = (selector) => header.querySelector(selector).getBoundingClientRect();
+    const title = box("h1");
+    const controls = box(".session-date-controls");
+    const strip = box(".session-date-strip");
+    const pills = [...header.querySelectorAll(".session-date-pill")].map((pill) => pill.getBoundingClientRect());
+    const visible = pills.filter((pill) => pill.right > strip.left + 1 && pill.left < strip.right - 1);
+    const fits = (pill) => pill.left >= strip.left - 1 && pill.right <= strip.right + 1
+      && pill.top >= strip.top - 1 && pill.bottom <= strip.bottom + 1;
+    return {
+      separateTitle: title.right < controls.left || title.bottom < controls.top,
+      visibleDates: visible.length,
+      fullyVisibleDates: visible.filter(fits).length,
+      selectedFits: fits(box(".session-date-pill.is-active")),
+    };
+  })).toEqual({ separateTitle: true, visibleDates: expectedDates, fullyVisibleDates: expectedDates, selectedFits: true });
+}
+
 for (const viewport of [
-  { width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 1100, height: 800 },
-  { width: 390, height: 844 }, { width: 320, height: 740 },
+  { width: 1418, height: 767 }, { width: 1280, height: 800 }, { width: 1100, height: 800 },
+  { width: 540, height: 844 }, { width: 390, height: 844 }, { width: 320, height: 740 },
 ]) {
   test(`Sessions is readable and fits both themes at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -94,6 +113,7 @@ for (const viewport of [
 
       await expect(root.locator(".session-planner-hero")).toHaveCSS("background-color", dark ? color(36, 39, 45) : color(255, 255, 255));
       await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
+      await expectDateHeaderFits(root, viewport.width >= 1100 ? 7 : viewport.width === 540 ? 5 : 3);
       const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
       await expect(root.locator(".session-block-button.is-active")).toHaveCSS("background-color", selectedBackground);

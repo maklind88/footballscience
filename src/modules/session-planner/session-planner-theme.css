@@ -329,7 +329,7 @@
   padding: .7rem;
   border: 1px solid var(--fs-border);
   border-radius: 8px;
-  background: var(--fs-control-muted) !important;
+  background: var(--fs-panel-bg-strong) !important;
   box-shadow: none;
   text-align: start;
   transform: none;
@@ -345,7 +345,7 @@
   grid-area: 1 / 1;
   color: var(--fs-text-strong);
   font-size: .875rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 #sessionPlannerWorkspace .session-blocks-card > .session-periodization-card::after {
@@ -361,15 +361,19 @@
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-details {
   grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: none;
-  gap: .45rem;
+  gap: .55rem .4rem;
+  min-width: 0;
+  padding-block-start: .55rem;
+  border-block-start: 1px solid var(--fs-border);
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:not(.is-empty) {
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  grid-template-rows: auto;
-  align-items: center;
-  gap: .5rem;
+  grid-column: 1 / -1;
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: .16rem;
   height: auto;
   min-height: 0;
   padding: 0;
@@ -387,9 +391,9 @@
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail small {
   font-size: .6875rem;
   font-weight: 650;
-  line-height: 1.35;
-  letter-spacing: 0;
-  text-transform: none;
+  line-height: 1.25;
+  letter-spacing: .025em;
+  text-transform: uppercase;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail strong {
@@ -402,18 +406,55 @@
   overflow-wrap: anywhere;
 }
 
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch):not(.is-empty) {
+  gap: .32rem;
+  padding: .45rem .4rem;
+  border-radius: 6px;
+  background: var(--fs-control-muted);
+}
+
+@container session-overview (min-width: 11.5rem) {
+  #sessionPlannerWorkspace .session-periodization-card .periodization-day-details:has(.is-load:not(.is-empty)):has(.is-pitch:not(.is-empty))
+    > .periodization-day-detail:is(.is-load, .is-pitch):not(.is-empty) {
+    grid-column: auto;
+  }
+}
+
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch) strong {
   display: flex;
-  min-height: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+  min-height: 1.0625rem;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-meter {
+  display: inline-flex;
+  flex-wrap: wrap;
   height: auto;
+  gap: .3rem;
+}
+
+#sessionPlannerWorkspace .session-periodization-card :is(.periodization-load-gauge, .periodization-pitch-icon) {
+  flex: 0 0 1.7rem;
+  width: 1.7rem;
+  min-width: 1.7rem;
+  height: 1.0625rem;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-load-needle {
+  height: .86rem;
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-pitch-icon::after {
+  width: .53rem;
+  height: .53rem;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-label {
-  color: color-mix(in srgb, var(--load-color) 58%, var(--fs-text-strong));
-  font-weight: 700;
+  color: color-mix(in srgb, var(--load-color) 42%, var(--fs-text-strong));
+  font-weight: inherit;
+  line-height: inherit;
   white-space: normal;
   text-overflow: clip;
 }

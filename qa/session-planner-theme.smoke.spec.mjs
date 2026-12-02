@@ -200,8 +200,17 @@ for (const viewport of [
       expect(await periodizationDetails.evaluateAll((details) => details.every((detail) => {
         const label = detail.querySelector("small").getBoundingClientRect();
         const value = detail.querySelector("strong");
-        return label.right < value.getBoundingClientRect().left && value.scrollWidth <= value.clientWidth + 1;
+        return label.bottom <= value.getBoundingClientRect().top && value.scrollWidth <= value.clientWidth + 1;
       }))).toBe(true);
+      const [video, phaseSummary, load, pitch] = await periodizationDetails.evaluateAll((details) =>
+        details.map((detail) => detail.getBoundingClientRect().toJSON()));
+      expect(video.width).toBeCloseTo(phaseSummary.width, 0);
+      expect(load.width).toBeCloseTo(pitch.width, 0);
+      expect(load.y).toBeCloseTo(pitch.y, 0);
+      expect(load.right).toBeLessThan(pitch.left);
+      expect(pitch.right).toBeCloseTo(phaseSummary.right, 0);
+      expect(await periodization.locator(".periodization-load-label").evaluate((label) =>
+        label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1)).toBe(true);
       await expect(overview.locator(".session-medical-availability")).toHaveCSS("background-color", color(0, 0, 0, 0));
       expect(await overview.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);

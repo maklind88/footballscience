@@ -141,6 +141,7 @@
 }
 
 .video-analysis-calendar-month {
+  grid-auto-rows: 1fr;
   overflow: hidden;
   border: 1px solid #e0e6e2;
   border-radius: 8px;
@@ -173,16 +174,19 @@
 }
 
 .video-analysis-calendar-day__number {
+  display: grid;
+  place-items: center;
+  justify-self: start;
+  width: min(100%, 22px);
+  height: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: #4f5e56;
   font-size: 11px;
   font-weight: 850;
 }
 
 .video-analysis-calendar-day.is-today .video-analysis-calendar-day__number {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
   border-radius: 999px;
   color: #ffffff;
   background: #123522;

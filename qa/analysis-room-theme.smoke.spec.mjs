@@ -137,6 +137,53 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
   });
 }
 
+test("Video calendar aligns dates and events across days and weeks", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T16:00:00Z"));
+  await page.goto("/?workspace=analysis-room");
+  const room = page.locator("#analysisRoomWorkspace");
+  await expect(room.locator("[data-video-analysis-library]")).toBeVisible();
+  await room.evaluate(async (root) => {
+    const { renderVideoLibrary } = await import("/src/modules/video-analysis/components/VideoLibrary.js");
+    root.querySelector("[data-video-analysis-library]").outerHTML = renderVideoLibrary({
+      library: {
+        filters: { calendarMonth: "2026-12" },
+        scheduleCandidates: [
+          { id: "today", date: "2026-12-01", title: "Training" },
+          { id: "tomorrow", date: "2026-12-02", title: "Training" },
+          { id: "training", date: "2026-12-02", title: "Training review" },
+          { id: "next-week", date: "2026-12-09", title: "Training" },
+        ],
+      },
+    });
+  });
+
+  const month = room.locator(".video-analysis-calendar-month");
+  await expect(month.locator(".is-today .video-analysis-calendar-event")).toHaveCount(1);
+  await expect(month.locator(".has-items").nth(1).locator(".video-analysis-calendar-event")).toHaveCount(2);
+  const spread = (values) => Math.max(...values) - Math.min(...values);
+
+  for (const width of [1418, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const days = await month.locator(".video-analysis-calendar-day").evaluateAll((cells) => cells.map((cell) => {
+      const { width, height, top, bottom } = cell.getBoundingClientRect();
+      const events = Array.from(cell.querySelectorAll(".video-analysis-calendar-event"), (event) => event.getBoundingClientRect());
+      return {
+        width,
+        height,
+        dateHeight: cell.querySelector(".video-analysis-calendar-day__number")?.getBoundingClientRect().height,
+        eventOffset: events.length ? events[0].top - top : null,
+        eventsFit: events.every((event) => event.bottom <= bottom),
+      };
+    }));
+    expect(spread(days.map((day) => day.width)), `${width}px: equal columns`).toBeLessThan(1);
+    expect(spread(days.map((day) => day.height)), `${width}px: equal week heights`).toBeLessThan(1);
+    expect(spread(days.flatMap((day) => day.dateHeight ?? [])), `${width}px: equal date slots`).toBeLessThan(1);
+    expect(spread(days.flatMap((day) => day.eventOffset ?? [])), `${width}px: aligned first events`).toBeLessThan(1);
+    expect(days.every((day) => day.eventsFit), `${width}px: no clipped events`).toBe(true);
+    await month.screenshot({ path: testInfo.outputPath(`calendar-${width}.png`) });
+  }
+});
+
 test("Analysis Room keeps amber, blue and green video readiness statuses in both themes", async ({ page }) => {
   await page.goto("/?workspace=analysis-room");
   const room = page.locator("#analysisRoomWorkspace");

@@ -1,6 +1,7 @@
 import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
 import { isGoalkeeperOnlyDateShell } from "./session-goalkeeper-plan.mjs";
 import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
+import { createSessionPlannerGoalkeeperSelection } from "./session-planner-goalkeeper-selection.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
 import { createSessionPlannerTacticalFramesController } from "./session-planner-tactical-frames-controller.mjs";
 import { createSessionPlannerTacticalPlaybackController } from "./session-planner-tactical-playback-controller.mjs";
@@ -221,6 +222,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     });
   }
   const { getTidiedPlayerBoardPositions } = createSessionPlannerPlayerBoardTidyHelpers({ clamp });
+  const goalkeeperSelection = createSessionPlannerGoalkeeperSelection();
   const goalkeeperPlan = bindSessionGoalkeeperPlan({
     workspace: ui?.sessionPlannerWorkspace,
     getSession: getSessionPlannerSelectedSession,
@@ -272,6 +274,7 @@ return;
 }
 tacticalPlaybackController.stop();
 tacticalFramesController.reset();
+if (local.sessionPlannerState.selectedDate !== dateValue) goalkeeperSelection.reset();
 local.sessionPlannerState.selectedDate = dateValue;
 getSessionPlannerPeriodizationBridge?.()?.close({ render: false });
 local.sessionPlannerLibraryOpen = false;
@@ -297,6 +300,7 @@ return;
 tacticalPlaybackController.stop();
 tacticalFramesController.reset();
 session.selectedBlockId = blockId;
+if (local.sessionPlannerPlayerBoardOpen) preselectSessionPlannerGoalkeepers(getSessionPlannerSelectedBlock());
 local.sessionPlannerAddMenuOpen = false;
 local.sessionPlannerVisualPreviewOpen = false;
 syncSessionPlannerSelectedBlockHistoryBaselines();
@@ -635,6 +639,33 @@ setSessionPlannerTacticalClickSuppression(false);
 clearSessionPlannerTacticalSelection();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
+function getSessionPlannerGoalkeeperSelectionContext(block) {
+  const session = getSessionPlannerSelectedSession();
+  const user = getPlatformAuthStore?.()?.getCurrentUser?.();
+  const scope = JSON.stringify([
+    win?.footballScienceCentralState?.getReadScope?.() ?? "", user?.id, user?.teamId, session.date, session.id,
+  ]);
+  const eligibleIds = block ? getSessionPlannerPlayerBoardPlayers(block)
+    .filter(({ player }) => !player.playerBoardCustom && !isTemporaryPlayerProfile(player) &&
+      getSessionPlannerPlayerBoardPlayerRoleProfile(player).roleKey === "goalkeeper")
+    .map(({ player }) => player.id) : [];
+  return { scope, blocks: session.blocks, blockId: block?.id, eligibleIds };
+}
+
+function preselectSessionPlannerGoalkeepers(block) {
+  local.sessionPlannerPlayerBoardSelectedPlayerIds = canEditSessionPlanner()
+    ? goalkeeperSelection.open(getSessionPlannerGoalkeeperSelectionContext(block))
+    : [];
+}
+
+function rememberSessionPlannerGoalkeeperSelection() {
+  if (!canEditSessionPlanner()) return;
+  const context = getSessionPlannerGoalkeeperSelectionContext(getSessionPlannerSelectedBlock());
+  if (goalkeeperSelection.remember(context, local.sessionPlannerPlayerBoardSelectedPlayerIds)) {
+    showSessionPlannerToast("Goalkeepers will be preselected in later blocks.");
+  }
+}
+
 function setSessionPlannerPlayerBoardOpen(isOpen) {
 local.sessionPlannerPlayerBoardOpen = Boolean(isOpen);
 local.sessionPlannerPlayerBoardAssistantOpen = false;
@@ -645,8 +676,10 @@ local.sessionPlannerLibraryOpen = false;
 local.sessionPlannerVisualPreviewOpen = false;
 local.sessionPlannerTacticalboardOpen = false;
 local.sessionPlannerPrintOverlayOpen = false;
-syncSessionPlannerPlayerBoardSelection(getSessionPlannerSelectedBlock());
-syncSessionPlannerBoardHistoryBaseline("player", getSessionPlannerSelectedBlock());
+const block = getSessionPlannerSelectedBlock();
+preselectSessionPlannerGoalkeepers(block);
+syncSessionPlannerPlayerBoardSelection(block);
+syncSessionPlannerBoardHistoryBaseline("player", block);
 } else {
 local.sessionPlannerPlayerBoardDragState = null;
 local.sessionPlannerPlayerBoardSelectionState = null;
@@ -686,6 +719,7 @@ selectedIds.push(playerId);
 return selectedIds;
 }
 function setSessionPlannerPlayerBoardSelectedPlayers(playerIds = [], options = {}) {
+goalkeeperSelection.markManualSelection();
 local.sessionPlannerPlayerBoardSelectedPlayerIds = normalizeSessionPlannerPlayerBoardSelectedIds(playerIds);
 if (options.render) {
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
@@ -1470,6 +1504,8 @@ if (moved) {
 const block = getSessionPlannerSelectedBlock();
 markSessionPlannerBlockFieldsUpdated(block, ["playerBoardLayoutMode", "playerBoardPositions"]);
 writeSessionPlannerState();
+} else {
+rememberSessionPlannerGoalkeeperSelection();
 }
 return true;
 }
@@ -1561,6 +1597,7 @@ selection.board?.querySelector("[data-session-player-board-selection-box]")?.rem
 if (!selection.moved || !rect) {
 if (!selection.additive) {
 setSessionPlannerPlayerBoardSelectedPlayers([]);
+rememberSessionPlannerGoalkeeperSelection();
 }
 return true;
 }
@@ -1580,9 +1617,10 @@ y <= rect.top + rect.height
 .map((token) => token.dataset.sessionPlayerBoardToken)
 .filter(Boolean);
 const nextIds = selection.additive
-? [...sessionPlannerPlayerBoardSelectedPlayerIds, ...selectedIds]
+? [...local.sessionPlannerPlayerBoardSelectedPlayerIds, ...selectedIds]
 : selectedIds;
 setSessionPlannerPlayerBoardSelectedPlayers(nextIds);
+rememberSessionPlannerGoalkeeperSelection();
 return true;
 }
 const sessionPlannerVisualUploadHelpers = createSessionPlannerVisualUploadHelpers();
@@ -2240,6 +2278,8 @@ return selectedItem;
 }
 function getSessionPlannerPlayerBoardAutoTargetItems(block) {
 const boardPlayers = getSessionPlannerPlayerBoardPlayers(block).filter(({ player }) => player.playerBoardKind !== "staff");
+// Automatic keeper highlights should not narrow a requested team selection.
+if (goalkeeperSelection.isPreselected()) return boardPlayers;
 const selectedIds = normalizeSessionPlannerPlayerBoardSelectedIds(local.sessionPlannerPlayerBoardSelectedPlayerIds, block);
 if (!selectedIds.length) {
 return boardPlayers;

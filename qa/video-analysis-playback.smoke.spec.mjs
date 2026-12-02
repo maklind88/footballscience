@@ -345,19 +345,39 @@ test("Video Analysis tries native H264 MP4 playback before offering bridge prepa
   await expect(page.locator(".video-analysis-error[role='alert'] [data-video-analysis-prepare-playback]")).toBeVisible();
 });
 
-test("Overview keeps search results below the calendar and filters at the right edge", async ({ page }) => {
+test("Overview opens a search overlay from the toolbar below the calendar", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 766 });
+  await installFixedDate(page);
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
   const bar = page.getByRole("region", { name: "Search videos and match days" });
+  const calendar = page.getByRole("region", { name: "Video calendar overview" });
+  const results = page.getByRole("region", { name: "Search results" });
   const query = bar.getByRole("searchbox");
   const date = bar.getByLabel("Filter by date");
   const type = bar.getByRole("combobox", { name: "Filter by type" });
   const refresh = bar.getByRole("button", { name: "Refresh" });
+  await expect(calendar).toContainText("MD+2 Training");
+  await expect(results).toBeHidden();
+  await query.click();
+  await expect(results.getByRole("button", { name: /Angel City.*clips/ })).toBeVisible();
+  await query.fill("31 May");
+  await expect(results.getByRole("button", { name: /Angel City.*clips/ })).toBeVisible();
+  await expect(results.getByRole("status")).toHaveText("1 result");
+  expect(await results.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(calendar).toContainText("MD+2 Training");
+  await query.press("ArrowDown");
+  await expect(results.getByRole("button", { name: /Angel City.*clips/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(results).toBeHidden();
+  await expect(query).toBeFocused();
   await query.fill("zz-no-such-video-zz");
-  await expect(page.getByRole("region", { name: "Search results" })).toContainText("0 of 0");
-  await expect(bar.getByText(/\d+ results/i)).toHaveCount(0);
+  await expect(results).toContainText("No matches or training sessions found.");
+  await expect(results.getByRole("status")).toHaveText("0 results");
   const layout = () => bar.evaluate(el => {
-    const [search, filters] = el.children;
+    const [search, filters, results] = el.children;
+    const barRect = el.getBoundingClientRect();
+    const calendarRect = el.previousElementSibling.getBoundingClientRect();
+    const resultsRect = results.getBoundingClientRect();
     const left = search.getBoundingClientRect();
     const right = filters.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -368,19 +388,42 @@ test("Overview keeps search results below the calendar and filters at the right 
       stacked: right.top >= left.bottom,
       inset: edge - right.right,
       overflow: el.scrollWidth > el.clientWidth,
+      belowCalendar: calendarRect.bottom < barRect.top,
+      overlayAbove: resultsRect.bottom < barRect.top && resultsRect.top >= 0,
     };
   });
   const desktop = await layout();
   expect(desktop.gap).toBeGreaterThan(0);
+  expect(desktop.belowCalendar && desktop.overlayAbove).toBe(true);
   expect(desktop.centerOffset).toBeCloseTo(0, 0);
   expect(desktop.inset).toBeCloseTo(0, 0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const control of [query, date, type, refresh]) await expect(control).toBeVisible();
   const mobile = await layout();
+  expect(mobile.belowCalendar && mobile.overlayAbove).toBe(true);
   expect(mobile.stacked).toBe(true);
   expect(mobile.inset).toBeCloseTo(0, 0);
   expect(mobile.overflow).toBe(false);
+  await query.fill("");
+  await type.selectOption("training");
+  await date.fill("2026-06-02");
+  await expect(results.getByRole("button", { name: /MD\+2 Training.*Needs video/ })).toBeVisible();
+  await expect(results.getByRole("status")).toHaveText("1 result");
+  await page.screenshot({ path: testInfo.outputPath("overview-search-mobile.png") });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await query.scrollIntoViewIfNeeded();
+  expect((await layout()).overflow).toBe(false);
+  expect(await results.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1418, height: 766 });
+  await query.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("overview-search-desktop.png") });
+  await calendar.getByRole("button", { name: "Today" }).click();
+  await expect(results).toBeHidden();
+  await query.click();
+  await query.press("Enter");
+  await expect(page.getByRole("button", { name: "FS Player", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".video-analysis-player")).toBeVisible();
 });
 
 test("Video Analysis shows a schedule-aware library and autosaves day links", async ({ page }) => {
@@ -392,17 +435,18 @@ test("Video Analysis shows a schedule-aware library and autosaves day links", as
     const library = document.querySelector("[data-video-analysis-library]");
     const search = library?.querySelector(".video-analysis-library-search");
     const calendar = library?.querySelector(".video-analysis-calendar-overview");
-    return Boolean(search && calendar && (search.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return Boolean(search && calendar && (calendar.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING));
   })).toBe(true);
   await expect(page.locator(".video-analysis-calendar-overview")).toContainText("Jun 2026");
   await expect(page.locator(".video-analysis-calendar-day.is-today")).toHaveAttribute("aria-label", "Today, 15/06/2026");
   await expect(page.locator(".video-analysis-calendar-overview")).toContainText("MD+2 Training");
-  await expect(page.locator(".video-analysis-library__list")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Search results" })).toBeHidden();
 
   await page.locator('[data-video-analysis-library-filter="search"]').fill("Angel");
   await expect(page.locator(".video-analysis-library__list")).toBeVisible();
   await expect(page.locator(".video-analysis-library-row")).toHaveCount(1);
   await expect(page.locator(".video-analysis-library-row")).toContainText("Match #11 @ Angel City");
+  await page.locator("summary[title='Edit day link']").click();
   await page.locator('[data-video-analysis-link-schedule]').first().selectOption("schedule-training-1");
   await expect.poll(() => page.evaluate(() => (
     window.__videoAnalysisRequests || []

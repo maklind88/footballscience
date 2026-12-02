@@ -16,6 +16,7 @@
 @import url("./video-analysis.room-theme.css");
 @import url("./video-analysis.fs-player-workstation.css");
 @import url("./video-analysis.fs-player-code-mode.css");
+@import url("./video-analysis.library-search.css");
 
 .video-analysis-library {
   display: grid;
@@ -264,12 +265,12 @@
   background: #ffffff;
 }
 
-.video-analysis-library-search > input[type="search"] {
+.video-analysis-library-search__query input {
   width: 100%;
   min-height: 36px;
   border: 1px solid #cfd8d1;
   border-radius: 7px;
-  padding: 8px 11px;
+  padding: 8px 11px 8px 36px;
   color: #17201b;
   background: #ffffff;
   font: inherit;
@@ -278,7 +279,7 @@
   box-sizing: border-box;
 }
 
-.video-analysis-library-search > input[type="search"]:focus {
+.video-analysis-library-search__query input:focus {
   border-color: #8aa195;
   outline: 2px solid rgba(215, 186, 104, 0.42);
   outline-offset: 1px;
@@ -421,16 +422,14 @@
 }
 
 .video-analysis-calendar-panel,
-.video-analysis-focus-panel,
-.video-analysis-library-archive {
+.video-analysis-focus-panel {
   min-width: 0;
   border: 1px solid #d8ded7;
   border-radius: 8px;
   background: #ffffff;
 }
 
-.video-analysis-calendar-panel,
-.video-analysis-library-archive {
+.video-analysis-calendar-panel {
   display: grid;
   gap: 10px;
   padding: 12px;
@@ -690,122 +689,6 @@
   border-color: #bcc7c0;
   color: #17201b;
   background: #f7faf7;
-}
-
-.video-analysis-library__list {
-  display: grid;
-  gap: 8px;
-}
-
-.video-analysis-library-archive .video-analysis-library__list {
-  max-height: 390px;
-  overflow: auto;
-  padding-right: 2px;
-}
-
-.video-analysis-library-archive__hint {
-  margin: 0;
-  color: #66756d;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.video-analysis-library-row {
-  position: relative;
-  display: grid;
-  gap: 8px;
-  border: 1px solid #dde4df;
-  border-radius: 8px;
-  padding: 8px;
-  background: #fbfcfb;
-}
-
-.video-analysis-library-row.has-video {
-  border-left: 4px solid #1f6f4a;
-}
-
-.video-analysis-library-row.is-schedule-candidate {
-  border-left: 4px solid #2f6fed;
-}
-
-.video-analysis-library-row__main {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) minmax(150px, auto);
-  gap: 10px;
-  align-items: center;
-  min-height: 42px;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.video-analysis-library-row__date {
-  color: #49564f;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.video-analysis-library-row__body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.video-analysis-library-row__body strong,
-.video-analysis-library-row__body small {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.video-analysis-library-row__body strong {
-  color: #132018;
-  font-size: 14px;
-}
-
-.video-analysis-library-row__body small,
-.video-analysis-library-row__hint,
-.video-analysis-library-row__saving {
-  color: #607068;
-  font-size: 12px;
-}
-
-.video-analysis-library-row__status {
-  justify-self: end;
-  border-radius: 999px;
-  padding: 5px 8px;
-  color: #26332d;
-  background: #edf2ef;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.video-analysis-library-row__controls {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(150px, 0.6fr) minmax(130px, 0.5fr);
-  gap: 8px;
-  align-items: end;
-}
-
-.video-analysis-library-row__controls label {
-  display: grid;
-  gap: 4px;
-  color: #516059;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.video-analysis-library-row__saving {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  color: #1f6f4a;
-  font-weight: 800;
 }
 
 .video-analysis-player,
@@ -7276,8 +7159,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   .video-analysis-overview-grid,
   .video-analysis-work-queue,
   .video-analysis-library__toolbar,
-  .video-analysis-library-row__main,
-  .video-analysis-library-row__controls,
   .video-analysis-filters,
   .video-analysis-presentation-topbar,
   .video-analysis-presentation-builder,
@@ -7357,10 +7238,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   .video-analysis-library__header {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .video-analysis-library-row__status {
-    justify-self: start;
   }
 
   .video-analysis-video-frame,

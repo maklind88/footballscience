@@ -34,6 +34,9 @@ function dateSearchTerms(value = "") {
     `${day}/${month}/${year}`,
     `${day}/${month}`,
     `${year}-${month}`,
+    `${Number(day)} ${shortMonths[monthIndex]}`,
+    `${Number(day)} ${longMonths[monthIndex]}`,
+    `${longMonths[monthIndex]} ${Number(day)}`,
     shortMonths[monthIndex],
     longMonths[monthIndex],
     weekdays[weekdayIndex],
@@ -167,6 +170,8 @@ export function filterVideoLibraryItems(items = [], filters = {}) {
     if (!search) return true;
     return [
       item.title,
+      item.latestVideo?.title,
+      item.latestSource?.display_name || item.latestSource?.displayName,
       item.matchDate,
       ...dateSearchTerms(item.matchDate),
       item.eventType,

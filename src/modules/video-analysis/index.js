@@ -1,7 +1,8 @@
 import { renderClipFilters } from "./components/ClipFilters.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderClipList } from "./components/ClipList.js";
-import { renderVideoLibrary } from "./components/VideoLibrary.js";
+import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
+import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
@@ -1628,6 +1629,7 @@ async function ensureMetadataForRestoredReference(run, context = {}, reference =
 }
 
 function paint(root, state) {
+  const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
@@ -1760,6 +1762,7 @@ function paint(root, state) {
       nextFocus.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
     }
   } else restoreClipBrowserFocus();
+  restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
   if (video) {
     applyPlaybackRate(runtime?.context || context, video);
     if (previousSrc && (video.currentSrc || video.src) === previousSrc && Number.isFinite(previousTime)) {
@@ -5759,6 +5762,7 @@ export function handleInput(event, context = {}) {
   if (workspaceTimelineController(context).handleInput(event)) return true;
   const libraryFilter = target.closest("[data-video-analysis-library-filter]");
   if (libraryFilter) {
+    revealVideoLibrarySearch(libraryFilter);
     const key = libraryFilter.dataset.videoAnalysisLibraryFilter;
     run.store.update((state) => ({
       ...state,

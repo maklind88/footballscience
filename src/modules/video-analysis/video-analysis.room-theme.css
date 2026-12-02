@@ -84,7 +84,7 @@
   .video-analysis-library-search, .video-analysis-calendar-overview, .video-analysis-playlist-library,
   .video-analysis-clip-library-empty, .video-analysis-clip-library-card,
   .video-analysis-clip-library-preview__panel, .video-analysis-template-overlay__header,
-  .video-analysis-intelligence, .video-analysis-library-archive, .video-analysis-library-row
+  .video-analysis-intelligence
 ) {
   border-color: var(--fs-border);
   background: var(--fs-panel-bg-strong) !important;
@@ -160,7 +160,7 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library :is(
-  .video-analysis-library-search > input, .video-analysis-library-search__filters > *,
+  .video-analysis-library-search__query input, .video-analysis-library-search__filters > *,
   .video-analysis-calendar-actions button
 ) {
   min-width: 0;
@@ -261,10 +261,6 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(
   border-color: var(--fs-border);
   background: var(--fs-control-muted);
   color: var(--fs-text);
-}
-
-body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-row__main {
-  background: var(--fs-control-muted) !important;
 }
 
 body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-playlist-library .video-analysis-playlist-library__title {

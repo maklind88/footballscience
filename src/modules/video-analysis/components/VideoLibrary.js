@@ -1,5 +1,9 @@
-import { buildVideoLibraryItems, filterVideoLibraryItems } from "../services/videoLibraryService.js";
+import { buildVideoLibraryItems, filterVideoLibraryItems, normalizeLibraryMatch } from "../services/videoLibraryService.js";
 import { escapeHtml } from "./renderHelpers.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
+
+const resultDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const SEARCH_RESULT_LIMIT = 24;
 
 function eventTypeLabel(type = "") {
   return String(type || "").toLowerCase() === "match" ? "Match" : "Training";
@@ -69,14 +73,6 @@ function itemStatus(item = {}) {
   return { key: "ready", label: "Ready to analyse", tone: "ready" };
 }
 
-function isLibrarySearchActive(filters = {}) {
-  return Boolean(
-    String(filters.search || "").trim()
-    || String(filters.date || "").trim()
-    || (String(filters.type || "all").trim() && String(filters.type || "all").trim() !== "all")
-  );
-}
-
 function renderScheduleOptions(candidates = [], selectedId = "") {
   const options = candidates
     .map((candidate) => `
@@ -88,27 +84,32 @@ function renderScheduleOptions(candidates = [], selectedId = "") {
   return `<option value="">No schedule day</option>${options}`;
 }
 
-function renderMatchControls(item = {}, candidates = [], canEdit = false) {
-  const scheduleOptions = renderScheduleOptions(candidates, item.scheduleEventId);
+export function renderLibraryDayLink(state, matchId) {
+  const match = state.library?.matches?.find((item) => String(item.id) === matchId);
+  if (!state.canEdit || !match) return "";
+  const item = normalizeLibraryMatch(match);
+  const isSaving = state.library?.savingLinkId === item.id;
+  const scheduleOptions = renderScheduleOptions(state.library?.scheduleCandidates || [], item.scheduleEventId);
   return `
     <div class="video-analysis-library-row__controls" aria-label="Saved day link">
       <label>
         <span>Schedule</span>
-        <select data-video-analysis-link-schedule="${escapeHtml(item.id)}" ${canEdit ? "" : "disabled"}>
+        <select data-video-analysis-link-schedule="${escapeHtml(item.id)}" ${isSaving ? "disabled" : ""}>
           ${scheduleOptions}
         </select>
       </label>
       <label>
         <span>Date</span>
-        <input type="date" value="${escapeHtml(item.matchDate)}" data-video-analysis-link-date="${escapeHtml(item.id)}" ${canEdit ? "" : "disabled"}>
+        <input type="date" value="${escapeHtml(item.matchDate)}" data-video-analysis-link-date="${escapeHtml(item.id)}" ${isSaving ? "disabled" : ""}>
       </label>
       <label>
         <span>Type</span>
-        <select data-video-analysis-link-type="${escapeHtml(item.id)}" ${canEdit ? "" : "disabled"}>
+        <select data-video-analysis-link-type="${escapeHtml(item.id)}" ${isSaving ? "disabled" : ""}>
           <option value="match" ${item.eventType === "match" ? "selected" : ""}>Match</option>
           <option value="training" ${item.eventType === "training" ? "selected" : ""}>Training</option>
         </select>
       </label>
+      ${isSaving ? '<span class="video-analysis-library-row__saving" role="status">Saving day link</span>' : ""}
     </div>
   `;
 }
@@ -141,14 +142,13 @@ function renderCalendarDay(date = "", items = []) {
   `;
 }
 
-function renderCalendarOverview(allItems = [], visibleItems = [], filters = {}) {
-  const sourceItems = visibleItems.length ? visibleItems : allItems;
-  const month = isoMonth(filters.calendarMonth) || isoMonth(filters.date) || currentIsoMonth();
+function renderCalendarOverview(allItems = [], filters = {}) {
+  const month = isoMonth(filters.calendarMonth) || currentIsoMonth();
   const todayMonth = currentIsoMonth();
   const previousMonth = addMonths(month, -1);
   const nextMonth = addMonths(month, 1);
   const itemsByDate = new Map();
-  for (const item of sourceItems) {
+  for (const item of allItems) {
     if (isoMonth(item.matchDate) !== month) continue;
     const list = itemsByDate.get(item.matchDate) || [];
     list.push(item);
@@ -188,16 +188,20 @@ function renderCalendarOverview(allItems = [], visibleItems = [], filters = {}) 
   `;
 }
 
-function renderLibrarySearch(library = {}) {
+function renderLibrarySearch(library, visibleItems, state) {
   return `
-    <section class="video-analysis-library-search" aria-label="Search videos and match days">
-      <input
-        type="search"
-        placeholder="Search day, video, match, team or date"
-        value="${escapeHtml(library.filters?.search || "")}"
-        data-video-analysis-library-filter="search"
-        aria-label="Search day, video, match, team or date"
-      >
+    <section class="video-analysis-library-search" data-video-library-search aria-label="Search videos and match days">
+      <div class="video-analysis-library-search__query">
+        ${playerHeaderIcon("search")}
+        <input
+          type="search"
+          placeholder="Search day, video, match, team or date"
+          value="${escapeHtml(library.filters?.search || "")}"
+          data-video-analysis-library-filter="search"
+          aria-label="Search day, video, match, team or date"
+          aria-controls="video-library-search-results"
+        >
+      </div>
       <div class="video-analysis-library-search__filters">
         <input
           type="date"
@@ -212,70 +216,58 @@ function renderLibrarySearch(library = {}) {
         </select>
         <button type="button" data-video-analysis-library-refresh>Refresh</button>
       </div>
+      ${renderSearchResults(visibleItems, state)}
     </section>
   `;
 }
 
 function renderLibraryRow(item = {}, state = {}) {
-  const isScheduleCandidate = item.kind === "schedule-candidate";
-  const isSaving = state.library?.savingLinkId === item.id;
-  const candidates = state.library?.scheduleCandidates || [];
-  const meta = [
-    formatDate(item.matchDate),
-    eventTypeLabel(item.eventType),
-    item.opponent,
-    item.location || item.venue,
-  ].filter(Boolean).join(" · ");
-  const stats = item.hasVideo
-    ? `${item.clipCount} clips · ${item.sourceCount || item.videoCount || 1} local video${(item.sourceCount || item.videoCount) === 1 ? "" : "s"}`
-    : "No video linked";
+  const canLink = item.kind === "match" && state.canEdit;
+  const status = itemStatus(item);
+  const date = new Date(`${item.matchDate}T00:00:00Z`);
+  const meta = [eventTypeLabel(item.eventType), item.location || item.venue].filter(Boolean).map(escapeHtml).join(" &middot; ");
   return `
-    <article class="video-analysis-library-row${item.hasVideo ? " has-video" : " is-schedule-candidate"}">
+    <article class="video-analysis-library-row${canLink ? " can-link" : ""}">
       <button type="button" class="video-analysis-library-row__main" data-video-analysis-open-library-item="${escapeHtml(item.key)}">
-        <span class="video-analysis-library-row__date">${escapeHtml(formatDate(item.matchDate))}</span>
+        <span class="video-analysis-library-row__date">${Number.isNaN(date.getTime()) ? "No date" : escapeHtml(resultDate.format(date))}</span>
         <span class="video-analysis-library-row__body">
           <strong>${escapeHtml(item.title)}</strong>
-          <small>${escapeHtml(meta)}</small>
+          <small>${meta}</small>
         </span>
-        <span class="video-analysis-library-row__status">${escapeHtml(isScheduleCandidate ? "Schedule day" : stats)}</span>
+        <span class="video-analysis-library-row__status is-${status.tone}">${escapeHtml(status.label)}</span>
+        ${playerHeaderIcon("chevronRight")}
       </button>
-      ${isScheduleCandidate ? `
-        <div class="video-analysis-library-row__hint">Open this day and link the local match/training video once.</div>
-      ` : renderMatchControls(item, candidates, state.canEdit)}
-      ${isSaving ? `<span class="video-analysis-library-row__saving">Saving day link</span>` : ""}
+      ${canLink ? `<details class="video-analysis-library-row__link" data-video-library-day-link="${escapeHtml(item.id)}">
+        <summary aria-label="Edit day link for ${escapeHtml(item.title)}" title="Edit day link">${playerHeaderIcon("link")}</summary>
+        <div data-video-library-day-link-fields></div>
+      </details>` : ""}
     </article>
   `;
+}
+
+function renderSearchResults(items, state) {
+  const displayed = items.slice(0, SEARCH_RESULT_LIMIT);
+  const count = displayed.length < items.length ? `${displayed.length} of ${items.length}` : String(items.length);
+  return `<section id="video-library-search-results" class="video-analysis-library-archive" aria-label="Search results" hidden>
+    <header class="video-analysis-library-archive__header">
+      <h3>Matches &amp; training</h3>
+      <span role="status">${count} ${items.length === 1 ? "result" : "results"}</span>
+      <button type="button" data-video-library-search-close aria-label="Close search results" title="Close search results">${playerHeaderIcon("x")}</button>
+    </header>
+    <div class="video-analysis-library__list">
+      ${displayed.length ? displayed.map((item) => renderLibraryRow(item, state)).join("") : '<p class="video-analysis-library-archive__empty">No matches or training sessions found.</p>'}
+    </div>
+  </section>`;
 }
 
 export function renderVideoLibrary(state = {}) {
   const library = state.library || {};
   const allItems = buildVideoLibraryItems(state);
   const visibleItems = filterVideoLibraryItems(allItems, library.filters || {});
-  const searchIsActive = isLibrarySearchActive(library.filters || {});
-  const archiveItems = visibleItems.slice(0, 8);
   return `
     <section class="video-analysis-library" data-video-analysis-library>
-      ${renderLibrarySearch(library)}
-      ${renderCalendarOverview(allItems, visibleItems, library.filters || {})}
-      ${searchIsActive ? `
-        <section class="video-analysis-library-archive" aria-label="Search results">
-        <div class="video-analysis-panel-title">
-          <div>
-            <p class="video-analysis-kicker">Results</p>
-            <h3>Matches, training & videos</h3>
-          </div>
-          <span>${escapeHtml(`${archiveItems.length} of ${visibleItems.length}`)}</span>
-        </div>
-        <div class="video-analysis-library__list">
-          ${archiveItems.length
-            ? archiveItems.map((item) => renderLibraryRow(item, state)).join("")
-            : `<p class="video-analysis-muted">No matches or training sessions found.</p>`}
-        </div>
-        ${visibleItems.length > archiveItems.length
-          ? `<p class="video-analysis-library-archive__hint">Showing the first ${archiveItems.length}. Use search, date or type to narrow the archive.</p>`
-          : ""}
-        </section>
-      ` : ""}
+      ${renderCalendarOverview(allItems, library.filters || {})}
+      ${renderLibrarySearch(library, visibleItems, state)}
     </section>
   `;
 }

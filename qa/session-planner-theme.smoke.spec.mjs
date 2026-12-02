@@ -190,7 +190,7 @@ for (const viewport of [
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
       await expect(overview).toHaveCSS("box-shadow", "none");
       const periodizationDetails = periodization.locator(".periodization-day-detail:not(.is-empty)");
-      await expect(periodizationDetails.locator("small")).toHaveText(["Video", "Phase", "Load", "Pitch"]);
+      await expect(periodizationDetails.locator("small:visible")).toHaveText(["Video", "Phase"]);
       await expect(periodizationDetails.locator("strong")).toHaveText([
         "Breaking the first line and creating options behind it",
         "In Possession · Build Up, Creating Phase",
@@ -200,7 +200,8 @@ for (const viewport of [
       expect(await periodizationDetails.evaluateAll((details) => details.every((detail) => {
         const label = detail.querySelector("small").getBoundingClientRect();
         const value = detail.querySelector("strong");
-        return label.bottom <= value.getBoundingClientRect().top && value.scrollWidth <= value.clientWidth + 1;
+        return (!label.height || label.bottom <= value.getBoundingClientRect().top) &&
+          value.scrollWidth <= value.clientWidth + 1;
       }))).toBe(true);
       const [video, phaseSummary, load, pitch] = await periodizationDetails.evaluateAll((details) =>
         details.map((detail) => detail.getBoundingClientRect().toJSON()));
@@ -209,8 +210,21 @@ for (const viewport of [
       expect(load.y).toBeCloseTo(pitch.y, 0);
       expect(load.right).toBeLessThan(pitch.left);
       expect(pitch.right).toBeCloseTo(phaseSummary.right, 0);
-      expect(await periodization.locator(".periodization-load-label").evaluate((label) =>
-        label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1)).toBe(true);
+      expect(await periodization.evaluate((card) => {
+        const [meter, pitchIcon] = [".periodization-load-gauge", ".periodization-pitch-icon"]
+          .map((selector) => card.querySelector(selector).getBoundingClientRect());
+        const loadCaption = card.querySelector(".periodization-load-label").getBoundingClientRect();
+        const pitchValue = card.querySelector(".periodization-day-detail.is-pitch strong");
+        const pitchText = [...pitchValue.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+        const range = document.createRange();
+        range.selectNode(pitchText);
+        const pitchCaption = range.getBoundingClientRect();
+        const center = (rect) => rect.left + rect.width / 2;
+        return meter.width >= 48 && Math.abs(meter.width - pitchIcon.width) < 1 &&
+          meter.bottom < loadCaption.top && pitchIcon.bottom < pitchCaption.top &&
+          Math.abs(center(meter) - center(loadCaption)) < 1 &&
+          Math.abs(center(pitchIcon) - center(pitchCaption)) < 1;
+      })).toBe(true);
       await expect(overview.locator(".session-medical-availability")).toHaveCSS("background-color", color(0, 0, 0, 0));
       expect(await overview.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);

@@ -407,10 +407,14 @@
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch):not(.is-empty) {
-  gap: .32rem;
-  padding: .45rem .4rem;
+  grid-template-rows: auto;
+  padding: .5rem .4rem;
   border-radius: 6px;
   background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch) > small {
+  display: none;
 }
 
 @container session-overview (min-width: 11.5rem) {
@@ -420,35 +424,36 @@
   }
 }
 
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch) strong {
+#sessionPlannerWorkspace .session-periodization-card :is(
+  .periodization-day-detail:is(.is-load, .is-pitch) strong, .periodization-load-meter
+) {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
   gap: .3rem;
-  min-height: 1.0625rem;
+  height: auto;
+  text-align: center;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-meter {
-  display: inline-flex;
-  flex-wrap: wrap;
-  height: auto;
-  gap: .3rem;
+  width: 100%;
 }
 
 #sessionPlannerWorkspace .session-periodization-card :is(.periodization-load-gauge, .periodization-pitch-icon) {
-  flex: 0 0 1.7rem;
-  width: 1.7rem;
-  min-width: 1.7rem;
-  height: 1.0625rem;
+  flex: none;
+  width: min(100%, 3.1rem);
+  min-width: 0;
+  aspect-ratio: 5 / 3;
+  height: auto;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-needle {
-  height: .86rem;
+  height: 1.4rem;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-pitch-icon::after {
-  width: .53rem;
-  height: .53rem;
+  width: .85rem;
+  height: .85rem;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-load-label {

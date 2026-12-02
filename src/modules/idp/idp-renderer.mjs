@@ -487,18 +487,16 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           ${renderOverviewPlayerAvatar(profile)}
           <span>
             <strong>${escapeHtml(playerName)}</strong>
-            <small>
-              <span>${escapeHtml([profile.position, profile.role].filter(Boolean).join(" / ") || "Squad")}</span>
-              <span>${escapeHtml(formatStaffName(ownerId, options))}</span>
-            </small>
+            <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
           </span>
         </span>
         <span class="idp-overview-focus">
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>
           <em>${escapeHtml(idpInactive ? "Inactive from Squad Room" : focus.category || "Tactical")}</em>
         </span>
-        <span class="idp-overview-status">
-          <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
+        <span class="idp-overview-coach">
+          <small>IDP Coach</small>
+          <strong>${escapeHtml(formatStaffName(ownerId, options))}</strong>
         </span>
       </button>
     `;
@@ -1460,7 +1458,7 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
         <div class="idp-overview-row is-header" role="row">
           <span>Player</span>
           <span>Current Focus</span>
-          <span class="idp-overview-status-heading">Status</span>
+          <span class="idp-overview-coach-heading">IDP Coach</span>
         </div>
         <div class="idp-overview-rows">
           ${renderOverviewRows({ ...state, ui: normalizedUi }, dashboard, options)}

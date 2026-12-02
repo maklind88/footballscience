@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 for (const [width, expectedColumns, overallStatus] of [
-  [1450, 3, "New Clips To Review"],
+  [1450, 3, "On Track"],
   [850, 2, "Review Due"],
-  [390, 1, "On Track"],
+  [390, 2, "New Clips To Review"],
 ]) {
   test(`IDP background sync preserves DOM, focus and unaffected sections at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -12,7 +12,7 @@ for (const [width, expectedColumns, overallStatus] of [
     let syncReads = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper" };
+    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", ownerId: "coach-1" };
     const dashboardRow = {
       profile,
       focus: { title: "Receive under pressure" },
@@ -36,29 +36,32 @@ for (const [width, expectedColumns, overallStatus] of [
     await page.evaluate(async () => {
       const module = await import("/src/modules/idp/index.mjs");
       const root = document.getElementById("idpWorkspace");
-      const context = { ui: { idpWorkspace: root }, win: window, canEdit: () => true };
+      const context = {
+        ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+        users: [{ id: "coach-1", name: "Test Coach", role: "coach" }],
+      };
       root.addEventListener("click", module.handleClick);
       root.addEventListener("input", module.handleInput);
       window.idpTest = { module, context, root };
       module.render(context);
     });
     const row = page.locator('[data-idp-player="p1"]');
-    const status = row.locator(":scope > .idp-overview-status:last-child");
+    const player = row.locator(".idp-overview-player");
+    const coach = row.locator(":scope > .idp-overview-coach:last-child");
     await expect(row).toBeVisible();
     expect(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(expectedColumns);
-    const statusHeading = page.locator(".idp-overview-row.is-header > :last-child");
-    await expect(statusHeading).toHaveText("Status");
-    await expect(statusHeading).toHaveCSS("text-align", "center");
-    await expect(status).toHaveText(overallStatus);
-    const badge = status.locator(".idp-status-pill");
-    await expect(badge).toBeInViewport();
-    const statusBox = await status.boundingBox();
+    await expect(page.locator(".idp-overview-row.is-header > :last-child")).toHaveText("IDP Coach");
+    await expect(row).not.toContainText("Goalkeeper");
+    await expect(player).not.toContainText("Test Coach");
+    await expect(coach.locator("strong")).toHaveText("Test Coach");
+    const nameBox = await player.getByText("Test Player", { exact: true }).boundingBox();
+    const badge = player.locator(".idp-status-pill");
+    await expect(badge).toHaveText(overallStatus);
+    await expect(badge).toBeInViewport({ ratio: 1 });
     const badgeBox = await badge.boundingBox();
-    const center = ({ x, width }) => x + width / 2;
-    expect(Math.abs(center(statusBox) - center(badgeBox))).toBeLessThan(1);
-    if (await statusHeading.isVisible()) {
-      expect(Math.abs(center(await statusHeading.boundingBox()) - center(badgeBox))).toBeLessThan(2);
-    }
+    expect(badgeBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+    expect(badgeBox.x).toBeCloseTo(nameBox.x);
+    expect((await coach.boundingBox()).x).toBeGreaterThan(badgeBox.x + badgeBox.width);
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);

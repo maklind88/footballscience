@@ -961,7 +961,7 @@
   display: none;
 }
 
-.idp-overview-status-heading {
+.idp-overview-coach-heading {
   text-align: center;
 }
 
@@ -993,31 +993,6 @@
   white-space: nowrap;
 }
 
-.idp-overview-player small {
-  color: var(--idp-muted);
-  font-size: .73rem;
-  font-style: normal;
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
-.idp-overview-player small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 8px;
-  line-height: 1.2;
-  text-transform: none;
-}
-
-.idp-overview-player small span:first-child {
-  color: var(--idp-muted);
-}
-
-.idp-overview-player small span:last-child {
-  color: #2457a6;
-  font-weight: 850;
-}
-
 .idp-overview-focus {
   align-items: start;
 }
@@ -1032,10 +1007,25 @@
   white-space: nowrap;
 }
 
-.idp-overview-status {
-  display: flex;
-  justify-content: center;
+.idp-overview-coach {
+  display: grid;
+  gap: 2px;
   min-width: 0;
+  text-align: center;
+}
+
+.idp-overview-coach strong {
+  font-size: .8rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.idp-overview-coach small {
+  color: var(--idp-muted);
+  display: none;
+  font-size: .625rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .idp-status-pill {
@@ -1051,9 +1041,14 @@
   white-space: nowrap;
 }
 
-.idp-overview-status .idp-status-pill {
+.idp-overview-player .idp-status-pill {
+  justify-self: start;
+  line-height: 1.25;
+  max-width: 100%;
   min-height: 24px;
-  padding: 0 8px;
+  min-width: 0;
+  padding: 2px 8px;
+  white-space: normal;
 }
 
 .idp-status-pill.is-good {
@@ -3350,11 +3345,6 @@ body.is-dark-mode .idp-player-voice-card {
   font-weight: 820;
 }
 
-.idp-overview-player small {
-  color: #667085;
-  font-size: .65rem;
-}
-
 .idp-overview-focus {
   gap: 2px;
 }
@@ -3416,7 +3406,6 @@ body.is-dark-mode .idp-filter-option small {
   color: #667085;
 }
 
-body.is-dark-mode .idp-overview-player small,
 body.is-dark-mode .idp-overview-focus em,
 body.is-dark-mode .idp-overview-insight small,
 body.is-dark-mode .idp-overview-insight span,
@@ -3431,7 +3420,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   }
 
   .idp-overview-row {
-    grid-template-columns: minmax(0, 1fr) 150px;
+    grid-template-columns: minmax(0, 1fr) min(150px, 35%);
     min-height: 0;
     padding: 9px;
   }
@@ -3441,9 +3430,14 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     grid-row: 1;
   }
 
-  .idp-overview-status {
+  .idp-overview-coach {
     grid-column: 2;
     grid-row: 1;
+    text-align: right;
+  }
+
+  .idp-overview-coach small {
+    display: block;
   }
 
   .idp-overview-focus {
@@ -3541,7 +3535,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   }
 
   .idp-overview-row {
-    grid-template-columns: minmax(0, 1fr);
     gap: 5px 8px;
     padding: 8px;
   }
@@ -3554,11 +3547,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
   .idp-overview-player {
     gap: 8px;
-  }
-
-  .idp-overview-status {
-    grid-column: 1;
-    grid-row: auto;
   }
 }
 

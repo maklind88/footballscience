@@ -1,0 +1,119 @@
+.idp-profile-toolbar {
+  align-items: center;
+  border-bottom: 1px solid var(--idp-profile-line);
+  display: flex;
+  gap: 0 1.25rem;
+  min-width: 0;
+}
+
+.idp-profile-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .25rem;
+  min-width: 0;
+}
+
+.idp-profile-toolbar button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--idp-profile-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 700;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.idp-profile-toolbar .idp-profile-back {
+  color: var(--idp-profile-ink);
+  flex-shrink: 0;
+  gap: .375rem;
+  padding: 0 .625rem 0 0;
+}
+
+.idp-profile-back > span {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.idp-profile-menu button {
+  border-bottom: 2px solid transparent;
+  padding: 2px .625rem 0;
+}
+
+.idp-profile-toolbar button:hover,
+.idp-profile-menu button.is-active {
+  color: var(--idp-profile-ink);
+}
+
+.idp-profile-menu button.is-active {
+  border-bottom-color: var(--idp-teal);
+}
+
+.idp-profile-toolbar button:focus-visible,
+.idp-legacy-publication-head button:focus-visible {
+  outline: 2px solid var(--idp-teal);
+  outline-offset: -2px;
+}
+
+.idp-legacy-publication {
+  border-top: 1px solid var(--idp-profile-line);
+  color: var(--idp-profile-muted);
+  font-size: .8125rem;
+  padding-top: 8px;
+}
+
+.idp-legacy-publication-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .875rem;
+}
+
+.idp-legacy-publication-head button {
+  background: transparent;
+  border: 0;
+  color: var(--idp-profile-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  min-height: 44px;
+  padding: 0 6px;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.idp-legacy-publication-head button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.idp-legacy-publication form {
+  max-width: 44rem;
+}
+
+.idp-legacy-publication p {
+  margin: 0 0 .5rem;
+}
+
+.idp-legacy-publication [data-idp-publication-status]:empty {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .idp-profile-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .idp-profile-menu {
+    flex-basis: 100%;
+  }
+
+  .idp-profile-menu button {
+    padding-inline: .5rem;
+  }
+}

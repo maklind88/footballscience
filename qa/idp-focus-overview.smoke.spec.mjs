@@ -87,6 +87,10 @@ for (const width of [1450, 768, 390]) {
     await expect(latestGoal.locator(".idp-goal-card")).toContainText("Three controlled receptions");
     await page.locator(".idp-profile-menu").getByRole("button", { name: "Goals", exact: true }).click();
     await expect(page.locator(".idp-profile-goals-page .idp-goal-card")).toContainText("Three controlled receptions");
+    const squad = page.getByRole("button", { name: "Squad", exact: true });
+    await expect(squad).toBeVisible();
+    await squad.press("Enter");
+    await expect(page.getByRole("table", { name: "Player development overview" })).toBeVisible();
     expect(writes).toEqual([]);
     expect(detail).toEqual(initial);
   });
@@ -273,8 +277,12 @@ test("a Courage coach can publish and withdraw a legacy player focus", async ({ 
     }
     return route.fulfill({ json: { ok: true, publication } });
   });
-  await expect(page.getByText("Once a focus is shared from its card, the player app uses card sharing.")).toBeVisible();
-  await page.getByRole("button", { name: "Load legacy view" }).click();
+  const legacy = page.getByRole("article", { name: "Legacy player view" });
+  const guidance = legacy.getByText("Once a focus is shared from its card, the player app uses card sharing.");
+  expect(await legacy.evaluate((section) => section.previousElementSibling.classList.contains("idp-workflow-board"))).toBe(true);
+  await expect(guidance).toBeHidden();
+  await legacy.getByRole("button", { name: "Load legacy view" }).click();
+  await expect(guidance).toBeVisible();
   await expect(page.getByLabel("Shared focus")).toHaveValue(focuses[0].title);
   await page.getByLabel("Next step", { exact: true }).fill("Scan both shoulders.");
   await page.getByRole("button", { name: "Publish legacy focus" }).click();
@@ -319,6 +327,7 @@ for (const kind of ["goal", "focus"]) {
     await expect(dialog.getByText(record.title, { exact: true })).toBeVisible();
     const confirmedShare = dialog.getByRole("button", { name: "Share with player", exact: true });
     await expect(confirmedShare).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(0, 0);
     await expect(confirmedShare).toHaveCSS("background-color", "rgb(15, 118, 110)");
     await expect(confirmedShare).toHaveCSS("color", "rgb(255, 255, 255)");
     expect(changes).toEqual([]);

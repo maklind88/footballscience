@@ -215,6 +215,7 @@
   }
 
   #analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-code-grid {
+    --video-analysis-code-grid-rows: var(--video-analysis-code-rows-3);
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

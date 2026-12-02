@@ -1359,6 +1359,48 @@ test("Video Analysis Tab skips a timeline tag while deletion is still saving", a
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(2);
 });
 
+test("Code window fills tag buttons from top to bottom before the next column", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&view=workspace&workspace=1");
+  const grid = page.locator('[data-video-analysis-code-group="Sub-phase"] .video-analysis-code-grid');
+  await expect(grid.getByRole("button", { name: /^Build With GK/ })).toBeVisible();
+  const readOrder = () => grid.evaluate(el => {
+    const buttons = [...el.querySelectorAll("[data-video-analysis-code-button]")].map(button => {
+      const { x, y } = button.getBoundingClientRect();
+      return { id: button.dataset.videoAnalysisCodeButton, x, y };
+    });
+    return {
+      ids: buttons.map(button => button.id),
+      visualIds: [...buttons].sort((a, b) => a.x - b.x || a.y - b.y).map(button => button.id),
+      columns: new Set(buttons.map(button => button.x)).size,
+      firstTwoVertical: buttons[0].x === buttons[1].x && buttons[0].y < buttons[1].y,
+      overflow: el.scrollWidth > el.clientWidth,
+    };
+  });
+  const desktop = await readOrder();
+  expect(desktop.columns).toBe(3);
+  expect(desktop.firstTwoVertical).toBe(true);
+  expect(desktop.visualIds).toEqual(desktop.ids);
+  expect(desktop.overflow).toBe(false);
+  await page.screenshot({ path: testInfo.outputPath("tag-column-order-desktop.png") });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    const mobile = await readOrder();
+    expect(mobile.columns).toBeGreaterThanOrEqual(2);
+    expect(mobile.firstTwoVertical).toBe(true);
+    expect(mobile.visualIds).toEqual(desktop.ids);
+    expect(mobile.overflow).toBe(false);
+  }
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await page.locator("[data-video-analysis-code-mode]").click();
+  await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+  const codeMode = await readOrder();
+  expect(codeMode.firstTwoVertical).toBe(true);
+  expect(codeMode.visualIds).toEqual(desktop.ids);
+  expect(codeMode.overflow).toBe(false);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
+});
+
 test("Video Analysis Tag Panel creates a 15 second timeline tag from a code button", async ({ page }) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;

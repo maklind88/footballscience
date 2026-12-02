@@ -593,6 +593,11 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
+/* Raise the sticky overview card while its menu overlaps the exercise form. */
+#sessionPlannerWorkspace .session-planner-grid > .session-blocks-card:has(.session-add-menu) {
+  z-index: 41;
+}
+
 @media (min-width: 1181px) {
   #sessionPlannerWorkspace .session-add-menu {
     left: 0;

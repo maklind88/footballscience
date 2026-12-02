@@ -220,8 +220,8 @@ for (const viewport of [
 
       await add.click();
       const addMenu = overview.getByRole("menu");
-      const newExercise = addMenu.getByRole("button", { name: /New exercise/ });
-      await expect(newExercise).toBeVisible();
+      const menuOptions = addMenu.getByRole("button");
+      await expect(menuOptions).toHaveCount(4);
       const anchor = await add.boundingBox();
       const menuBounds = await addMenu.boundingBox();
       expect(menuBounds.y).toBeGreaterThan(anchor.y + anchor.height);
@@ -232,7 +232,21 @@ for (const viewport of [
       } else {
         expect(menuBounds.x + menuBounds.width).toBeCloseTo(anchor.x + anchor.width, 0);
       }
-      await newExercise.click({ trial: true });
+      if (viewport.width === 1418) {
+        const menuCoversPhase = await addMenu.evaluate((menu) => {
+          const phase = document.querySelector('[data-session-multiselect-toggle="phase"]');
+          const menuRect = menu.getBoundingClientRect();
+          const phaseRect = phase.getBoundingClientRect();
+          const left = Math.max(menuRect.left, phaseRect.left);
+          const right = Math.min(menuRect.right, phaseRect.right);
+          const top = Math.max(menuRect.top, phaseRect.top);
+          const bottom = Math.min(menuRect.bottom, phaseRect.bottom);
+          return left < right && top < bottom &&
+            menu.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+        });
+        expect(menuCoversPhase).toBe(true);
+      }
+      for (const option of await menuOptions.all()) await option.click({ trial: true });
       await add.click();
       await overview.getByRole("button", { name: /Open periodization for/ }).click();
       const plan = root.locator("[data-session-periodization-overlay]");

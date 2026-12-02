@@ -234,29 +234,40 @@
 }
 
 .session-tacticalboard-toolbox {
-  padding: .6rem;
-  background: #f6f8fa;
+  align-content: start;
+  padding: .58rem;
+  background: #f3f5f7;
   container: tactical-tools / inline-size;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
 }
 
 .session-tacticalboard-tools {
-  gap: .62rem;
+  min-width: 0;
+  gap: .44rem;
 }
 
 .session-tacticalboard-tool-group {
-  gap: .4rem;
-  padding: .25rem 0 .5rem;
-  border-radius: 0;
+  min-width: 0;
+  gap: .3rem;
+  padding: 0 0 .4rem;
   background: transparent;
-  border: 0;
-  border-bottom: 1px solid #dfe3e6;
+  border-bottom: 1px solid #dce2e7;
 }
 
 .session-tacticalboard-tool-group:last-child {
+  padding-bottom: 0;
   border-bottom: 0;
 }
 
-.session-tacticalboard-tool-group > span,
+.session-tacticalboard-tool-group > span {
+  color: #4f5c69;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .035em;
+  line-height: 1.25;
+}
+
 .session-tacticalboard-panel-head span,
 .session-tacticalboard-settings label > span {
   letter-spacing: 0;
@@ -264,59 +275,61 @@
 
 .session-tacticalboard-tool-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .36rem;
+  gap: .28rem;
 }
 
-.session-tactical-tool-button {
-  min-height: 2.25rem;
+.session-tacticalboard-toolbox .session-tactical-tool-button {
   display: grid;
-  grid-template-columns: 1.15rem minmax(0, 1fr);
-  gap: .3rem;
-  align-items: center;
-  justify-content: start;
-  padding: .25rem .4rem;
-  border: 1px solid #dfe3e6;
-  border-radius: 6px;
-  text-align: left;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  justify-content: stretch;
+  gap: .15rem;
+  min-width: 0;
+  min-height: 2.18rem;
+  padding: .14rem .16rem;
+  border: 1px solid #d8dfe5;
+  border-radius: 8px;
+  text-align: center;
   letter-spacing: 0;
   transition: background-color .12s, border-color .12s;
 }
 
-.session-tactical-tool-button:hover {
+.session-tacticalboard-toolbox .session-tactical-tool-button:hover {
   transform: none;
   box-shadow: none;
   border-color: #88a8bd;
 }
 
-.session-tactical-tool-button:focus-visible {
+.session-tacticalboard-toolbox .session-tactical-tool-button:focus-visible {
   outline: 2px solid #0071e3;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-.session-tactical-tool-button.is-active {
+.session-tacticalboard-toolbox .session-tactical-tool-button.is-active {
   border-color: #0d4f86;
   box-shadow: none;
 }
 
-@container tactical-tools (min-width: 15rem) {
+@container tactical-tools (min-width: 11.5rem) {
   .session-tacticalboard-tool-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.session-tactical-tool-icon {
-  width: 1.15rem;
-  height: 1.15rem;
+.session-tacticalboard-toolbox .session-tactical-tool-icon {
+  width: 1rem;
+  height: 1rem;
 }
 
-.session-tactical-tool-label {
+.session-tacticalboard-toolbox .session-tactical-tool-label {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: .75rem;
+  font-size: .72rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .session-tactical-tool-button:not(.is-active)[data-session-tactical-tool="blue-player"] .session-tactical-tool-icon { color: #0875dc; }
@@ -539,64 +552,18 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
   }
 
   .session-tacticalboard-toolbox {
-    overflow: hidden;
+    scrollbar-gutter: auto;
+    overscroll-behavior-y: auto;
   }
 
-  .session-tacticalboard-tools {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(18rem, 86%);
-    grid-template-columns: none;
-    align-items: start;
-    overflow-x: auto;
-    padding-bottom: .35rem;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-  }
-
-  .session-tacticalboard-tool-group {
-    scroll-snap-align: start;
-  }
-
-  .session-tacticalboard-tool-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .session-tactical-tool-button {
+  .session-tacticalboard-toolbox .session-tactical-tool-button {
     min-height: 2.75rem;
-  }
-
-  .session-tactical-tool-label {
-    font-size: .75rem;
   }
 }
 
-@media (max-height: 760px) {
-  .session-tacticalboard-toolbox {
-    gap: .48rem;
-    padding: .68rem;
-  }
-
-  .session-tacticalboard-tools {
-    gap: .42rem;
-  }
-
-  .session-tacticalboard-tool-group {
-    gap: .26rem;
-  }
-
-  .session-tacticalboard-tool-group > span {
-    font-size: .68rem;
-  }
-
+@media (max-width: 380px) {
   .session-tacticalboard-tool-row {
-    gap: .3rem;
-  }
-
-  .session-tactical-tool-button {
-    min-height: 2.25rem;
-    padding: .25rem .4rem;
-    border-radius: 6px;
-    font-size: .76rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -616,7 +583,7 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
     height: 1.85rem;
   }
 
-  .session-tactical-tool-button,
+  .session-tacticalboard-toolbox .session-tactical-tool-button,
   .session-tacticalboard-actions button,
   .session-tacticalboard-frame-actions button,
   .session-tacticalboard-arrange-grid button {

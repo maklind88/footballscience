@@ -130,12 +130,20 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
   });
 }
 
-for (const width of [1470, 1170, 390]) {
+for (const width of [1418, 1170, 390]) {
   test(`tool labels are not clipped and ball artwork fits its marker at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 767 });
     const { modal, errors } = await boot(page);
     const tools = modal.locator("[data-session-tactical-tool]");
     await expect(tools).toHaveCount(23);
+    const toolbox = modal.locator(".session-tacticalboard-toolbox");
+    const erase = toolbox.getByRole("button", { name: "Erase", exact: true });
+    const toolboxBounds = await toolbox.boundingBox();
+    const eraseBounds = await erase.boundingBox();
+    expect(eraseBounds.x + eraseBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
+    if (width === 1418) {
+      expect(eraseBounds.y + eraseBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
+    }
     for (const button of await tools.all()) {
       const layout = await button.evaluate((node) => {
         const label = node.querySelector(".session-tactical-tool-label");
@@ -159,3 +167,19 @@ for (const width of [1470, 1170, 390]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("short Tacticalboard windows scroll to the last tool independently of the pitch", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 580 });
+  const { modal } = await boot(page);
+  const toolbox = modal.locator(".session-tacticalboard-toolbox");
+  const erase = toolbox.getByRole("button", { name: "Erase", exact: true });
+  const canvas = modal.locator("[data-session-tactical-canvas-wrap]");
+  const before = await canvas.boundingBox();
+  const saved = await readRaw(page);
+  await erase.scrollIntoViewIfNeeded();
+  expect(await toolbox.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect((await canvas.boundingBox()).y).toBeCloseTo(before.y, 0);
+  await erase.click();
+  await expect(erase).toHaveAttribute("aria-pressed", "true");
+  expect(await readRaw(page)).toBe(saved);
+});

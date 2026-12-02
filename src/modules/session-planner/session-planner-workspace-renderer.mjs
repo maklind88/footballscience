@@ -320,36 +320,63 @@ export function createSessionPlannerWorkspaceRenderer({
     return `${renderWorkspaceHeader()}${status}${content}`;
   }
 
-  function renderWarmUpBuilder(block, editable) {
-    const legacyOrganization = String(block.organization ?? "").trim();
+  function renderBuilderHeader(block, { editable, isWarmUp }) {
+    const libraryLabel = isWarmUp ? "Warm Up Library" : "Library";
+    const libraryTrigger = isWarmUp ? "data-session-open-warm-up-library" : "data-session-open-library";
+    const saveTrigger = isWarmUp ? "data-session-save-warm-up" : "data-session-save-exercise";
     return `
-      <header class="session-builder-head session-warm-up-header">
+      <header class="session-builder-head">
         <div class="session-builder-toolbar">
-          <h2>Warm Up</h2>
-          ${editable ? `
-            <div class="session-builder-action-row">
-              <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-warm-up>Save</button>
-              <button type="button" class="session-builder-action-button" data-session-open-warm-up-library>Warm Up Library</button>
-              <button type="button" class="session-builder-action-button" data-session-save-warm-up-template>Save as template</button>
+          <span class="session-builder-block-label">${escapeHtml(isWarmUp ? "Warm Up" : block.label)}</span>
+          <div class="session-builder-side-actions">
+            <div class="session-builder-metrics">
+              ${renderSessionPlannerEditableField(block, "minutes", "Minutes", { editable, long: false, type: "number" })}
             </div>
-          ` : ""}
+            ${editable ? `
+              <div class="session-builder-action-row">
+                <button type="button" class="session-builder-action-button session-builder-action-button-save" ${saveTrigger}>Save</button>
+                <button type="button" class="session-builder-action-button session-builder-action-icon" ${libraryTrigger} aria-label="${libraryLabel}" title="${libraryLabel}">
+                  ${renderSetPieceToolIcon("library")}
+                </button>
+                <button
+                  type="button"
+                  class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
+                  data-session-delete-block="${escapeHtml(block.id)}"
+                  aria-label="Delete"
+                  title="${isWarmUp ? "Delete Warm Up" : "Delete exercise"}"
+                >${renderSetPieceToolIcon("trash")}</button>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+        <div class="session-builder-identity">
+          ${renderSessionPlannerHeaderField(block, "title", isWarmUp ? "Warm Up" : "New Exercise", {
+            editable,
+            label: isWarmUp ? "Name" : "New Exercise",
+            tag: "textarea",
+            className: "session-builder-title-input",
+          })}
+          ${isWarmUp ? "" : renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
+            editable,
+            tag: "textarea",
+            className: "session-builder-focus-input",
+          })}
         </div>
       </header>
-      <section class="session-builder-main">
-        <div class="session-builder-fields session-warm-up-fields">
-          ${renderSessionPlannerEditableField(block, "title", "Name", { editable, long: false })}
-          ${renderSessionPlannerEditableField(block, "minutes", "Minutes", { editable, long: false, type: "number" })}
-          ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: 4 })}
-          ${legacyOrganization ? `
-            <section class="session-field-readonly session-field-long">
-              <span>Previous organization</span>
-              <p>${escapeHtml(legacyOrganization).replaceAll("\n", "<br>")}</p>
-            </section>
-          ` : ""}
-          ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: 2 })}
-        </div>
-        ${renderSessionPlannerPostSessionNotesCard(block, { editable: false, onlyExisting: true })}
-      </section>
+    `;
+  }
+
+  function renderWarmUpBuilderFields(block, editable) {
+    const legacyOrganization = String(block.organization ?? "").trim();
+    return `
+      ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: 4 })}
+      ${legacyOrganization ? `
+        <section class="session-field-readonly session-field-long">
+          <span>Previous organization</span>
+          <p>${escapeHtml(legacyOrganization).replaceAll("\n", "<br>")}</p>
+        </section>
+      ` : ""}
+      ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: 2 })}
     `;
   }
 
@@ -455,53 +482,24 @@ ${
       </aside>
       <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${
-          isWarmUp
-            ? renderWarmUpBuilder(block, canEditWarmUp)
-            : block
-              ? `
-<header class="session-builder-head">
-  <div class="session-builder-toolbar">
-    <span class="session-builder-block-label">${escapeHtml(block.label)}</span>
-    <div class="session-builder-side-actions">
-      <div class="session-builder-metrics">
-        ${renderSessionPlannerEditableField(block, "minutes", "Minutes", { long: false, type: "number" })}
-      </div>
-      ${isAdmin ? `
-        <div class="session-builder-action-row">
-          <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-exercise>Save</button>
-          <button type="button" class="session-builder-action-button session-builder-action-icon" data-session-open-library aria-label="Library" title="Library">
-            ${renderSetPieceToolIcon("library")}
-          </button>
-          <button
-            type="button"
-            class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
-            data-session-delete-block="${escapeHtml(block.id)}"
-            aria-label="Delete"
-            title="Delete exercise"
-          >${renderSetPieceToolIcon("trash")}</button>
-        </div>
-      ` : ""}
-    </div>
-  </div>
-  <div class="session-builder-identity">
-    ${renderSessionPlannerHeaderField(block, "title", "New Exercise", {
-      tag: "textarea",
-      className: "session-builder-title-input",
-    })}
-    ${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
-      tag: "textarea",
-      className: "session-builder-focus-input",
-    })}
-  </div>
-</header>
-<section class="session-builder-main">
-  <div class="session-builder-fields">
-    ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary)}
-  </div>
-${renderSessionPlannerPostSessionNotesCard(block)}
-</section>
-`
-              : `<p class="session-empty-state">Add a block to start building this session.</p>`
+          block
+            ? `
+              ${renderBuilderHeader(block, { editable: isWarmUp ? canEditWarmUp : isAdmin, isWarmUp })}
+              <section class="session-builder-main">
+                <div class="session-builder-fields">
+                  ${isWarmUp
+                    ? renderWarmUpBuilderFields(block, canEditWarmUp)
+                    : renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary)}
+                </div>
+                ${isWarmUp && canEditWarmUp ? `
+                  <div class="session-builder-action-row session-builder-template-actions">
+                    <button type="button" class="session-builder-action-button" data-session-save-warm-up-template>Save as template</button>
+                  </div>
+                ` : ""}
+                ${renderSessionPlannerPostSessionNotesCard(block, isWarmUp ? { editable: false, onlyExisting: true } : undefined)}
+              </section>
+            `
+            : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
       ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}

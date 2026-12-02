@@ -582,7 +582,13 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   padding: 0;
 }
 
-#sessionPlannerWorkspace .session-builder-action-row .session-builder-action-icon[data-session-open-library]:is(:hover, :focus-visible) {
+#sessionPlannerWorkspace .session-builder-template-actions {
+  justify-content: flex-end;
+}
+
+#sessionPlannerWorkspace .session-builder-action-row .session-builder-action-icon:is(
+  [data-session-open-library], [data-session-open-warm-up-library]
+):is(:hover, :focus-visible) {
   border-color: var(--fs-control-action) !important;
   background: color-mix(in srgb, var(--fs-control-action) 13%, var(--fs-panel-bg-strong)) !important;
   color: var(--fs-control-action) !important;

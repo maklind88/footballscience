@@ -736,7 +736,7 @@ test("Session Planner app integration delegates autosave policy and block render
   expect(runtimeServiceComposer).toContain("createSessionPlannerRuntimeService({");
   expect(app).not.toContain("createSessionPlannerRuntimeStateService({");
   expect(runtimeStateService).toContain("sessionPlannerAutosaveBoundary.markSessionPlannerWrite();");
-  expect(runtimeSource).toContain("sessionPlannerRenderer.renderBlockList(session)");
+  expect(runtimeRenderers).toContain("sessionPlannerRenderer.renderBlockList(session, options)");
   expect(runtimeSource).toContain("sessionPlannerRenderer.renderEditableField(block, key, label, options)");
   expect(runtimeSource).toContain("sessionPlannerVisualRenderer.renderExerciseVisual(block, options)");
   expect(runtimeSource).toContain("sessionPlannerVisualRenderer.renderTacticalboardOverlay(block)");

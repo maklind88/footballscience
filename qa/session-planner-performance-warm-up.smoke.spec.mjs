@@ -75,15 +75,16 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await expect.poll(() => server.sessions.sessions[date].blocks.length).toBe(2);
   const form = root.locator(".session-warm-up-builder");
   await expect(form.locator("[data-session-field]")).toHaveCount(4);
+  await form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true }).fill("Speed prep");
   await form.getByRole("textbox", { name: "Set-up", exact: true }).fill("Progressive accelerations");
   await form.getByRole("textbox", { name: "Equipment", exact: true }).fill("Six cones");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => server.sessions.sessions[date].blocks[0]).toMatchObject({
-    title: "Warm Up", focus: "Progressive accelerations", material: "Six cones",
+    title: "Speed prep", focus: "Progressive accelerations", material: "Six cones",
   });
   await form.getByRole("button", { name: "Save as template" }).click();
   await expect.poll(() => JSON.parse(server.library)).toMatchObject([
-    regularExercise, { exerciseKind: "warm-up", title: "Warm Up", material: "Six cones" },
+    regularExercise, { exerciseKind: "warm-up", title: "Speed prep", material: "Six cones" },
   ]);
   expect(server.sessions.sessions[date].blocks[1]).toEqual(normalBlock);
   await root.getByRole("button", { name: /Block 1 Pressing/ }).click();

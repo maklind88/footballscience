@@ -168,11 +168,12 @@ ${listOptions
 
   function renderHeaderField(block = {}, key, fallback, renderOptions = {}) {
     const value = block[key] ?? "";
-    const isAdmin = canEdit();
+    const editable = renderOptions.editable ?? canEdit();
     const tag = renderOptions.tag ?? "input";
     const className = renderOptions.className ?? "";
+    const label = renderOptions.label ?? fallback;
 
-    if (!isAdmin) {
+    if (!editable) {
       if (key === "title") {
         return `<h2>${escapeHtml(value || fallback)}</h2>`;
       }
@@ -185,7 +186,7 @@ ${listOptions
         class="session-builder-header-field ${escapeHtml(className)}"
         data-session-field="${escapeHtml(key)}"
         rows="1"
-        aria-label="${escapeHtml(fallback)}"
+        aria-label="${escapeHtml(label)}"
         placeholder="${escapeHtml(fallback)}"
       >${escapeHtml(value)}</textarea>
     `;
@@ -197,7 +198,7 @@ ${listOptions
       data-session-field="${escapeHtml(key)}"
       type="text"
       value="${escapeHtml(value)}"
-      aria-label="${escapeHtml(fallback)}"
+      aria-label="${escapeHtml(label)}"
       placeholder="${escapeHtml(fallback)}"
     />
   `;

@@ -23,8 +23,17 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   const add = root.getByRole("button", { name: "Add exercise", exact: true });
   const addWarmUp = root.locator("[data-session-add-warm-up]");
   const total = root.getByLabel("Total training time");
+  const header = root.locator(".session-builder-head");
+  const getToolbarLayout = () => header.locator(".session-builder-toolbar").evaluate((toolbar) => {
+    const bounds = toolbar.getBoundingClientRect();
+    return [...toolbar.querySelectorAll("input, button")].map((control) => {
+      const rect = control.getBoundingClientRect();
+      return [rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height].map(Math.round);
+    });
+  });
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
+  const blockToolbarLayout = await getToolbarLayout();
   await add.click();
   await addWarmUp.click();
   await expect(rows.first()).toContainText("Warm Up");
@@ -47,8 +56,13 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   const builder = root.locator(".session-warm-up-builder");
   await expect(builder.locator("[data-session-field]")).toHaveCount(4);
-  await expect(builder.getByRole("spinbutton", { name: "Minutes", exact: true })).toHaveValue("12");
-  const title = builder.getByRole("textbox", { name: "Name", exact: true });
+  await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
+  await expect(header.getByRole("spinbutton", { name: "Minutes", exact: true })).toHaveValue("12");
+  await expect(header.getByRole("button", { name: "Warm Up Library", exact: true }).locator("svg")).toBeVisible();
+  await expect(header.getByRole("button", { name: "Delete", exact: true }).locator("svg")).toBeVisible();
+  await expect(header.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
+  expect(await getToolbarLayout()).toEqual(blockToolbarLayout);
+  const title = header.locator(".session-builder-title-input").and(header.getByRole("textbox", { name: "Name", exact: true }));
   await expect(title).toHaveValue("Warm Up");
   await title.fill("Activation");
   await title.press("Tab");
@@ -122,8 +136,8 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await root.locator("[data-session-add-new]").click();
   await expect(rows.last()).toContainText("Block 5");
 
-  await rows.first().hover();
-  await rows.first().getByRole("button", { name: "Delete Activation", exact: true }).click();
+  await rows.first().locator(".session-block-button").click();
+  await builder.locator(".session-builder-head").getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Delete warm up?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(rows).toHaveCount(5);
   await add.click();
@@ -132,4 +146,11 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await page.reload();
   await expect(rows.first()).toContainText("Warm Up");
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4", "Block 5"]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rows.nth(1).locator(".session-block-button").click();
+  const mobileBlockToolbarLayout = await getToolbarLayout();
+  await rows.first().locator(".session-block-button").click();
+  await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
+  expect(await getToolbarLayout()).toEqual(mobileBlockToolbarLayout);
 });

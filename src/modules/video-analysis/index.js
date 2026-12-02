@@ -3,6 +3,7 @@ import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
+import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
@@ -1629,6 +1630,7 @@ async function ensureMetadataForRestoredReference(run, context = {}, reference =
 }
 
 function paint(root, state) {
+  const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
@@ -1763,6 +1765,7 @@ function paint(root, state) {
     }
   } else restoreClipBrowserFocus();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
+  restoreTagPanelEditor();
   if (video) {
     applyPlaybackRate(runtime?.context || context, video);
     if (previousSrc && (video.currentSrc || video.src) === previousSrc && Number.isFinite(previousTime)) {
@@ -2954,6 +2957,11 @@ function selectedButtonFallback(template = {}, preferredButtonId = "", preferred
     || firstButtonInGroup(template, preferredGroup)
     || buttons[0]
     || null;
+}
+
+function newlyAddedTemplateButton(previous, template) {
+  const previousIds = new Set((previous?.buttons || []).map(item => item.id));
+  return template.buttons.find(item => !previousIds.has(item.id));
 }
 
 export function handleDragStart(event, context = {}) {
@@ -4768,18 +4776,20 @@ export function handleClick(event, context = {}) {
     saveCodingTemplate(context);
     return true;
   }
-  if (target.closest("[data-video-analysis-add-button-group]")) {
+  const addTemplateGroup = target.closest("[data-video-analysis-add-button-group]");
+  if (addTemplateGroup) {
+    addTemplateGroup.focus({ preventScroll: true });
     run.store.update((state) => {
       const groupName = state.codingSession?.templateBuilder?.newGroupName || "Custom";
       const template = addCodingButtonGroupToTemplate(state.template || {}, groupName);
-      const selectedButton = selectedButtonFallback(template, "", groupName);
+      const selectedButton = newlyAddedTemplateButton(state.template, template);
       return {
         ...state,
         template,
         codingSession: codingTemplateBuilderPatch(state, {
           newGroupName: "",
           newButtonGroup: groupName,
-          selectedGroup: groupName,
+          selectedGroup: selectedButton?.group || groupName,
           selectedButtonId: selectedButton?.id || "",
         }, true),
         message: "Tag group added.",
@@ -4790,16 +4800,17 @@ export function handleClick(event, context = {}) {
   }
   const groupAddButton = target.closest("[data-video-analysis-add-code-button-group]");
   if (groupAddButton) {
+    groupAddButton.focus({ preventScroll: true });
     const groupName = groupAddButton.dataset.videoAnalysisAddCodeButtonGroup || "Custom";
     run.store.update((state) => {
       const template = addCodingButtonToTemplate(state.template || {}, { group: groupName });
-      const selectedButton = selectedButtonFallback(template, "", groupName);
+      const selectedButton = newlyAddedTemplateButton(state.template, template);
       return {
         ...state,
         template,
         codingSession: codingTemplateBuilderPatch(state, {
           newButtonGroup: groupName,
-          selectedGroup: groupName,
+          selectedGroup: selectedButton?.group || groupName,
           selectedButtonId: selectedButton?.id || "",
         }, true),
         message: "Tag button added.",
@@ -4830,10 +4841,11 @@ export function handleClick(event, context = {}) {
   }
   const duplicateCodeButton = target.closest("[data-video-analysis-duplicate-code-button]");
   if (duplicateCodeButton) {
+    duplicateCodeButton.focus({ preventScroll: true });
     run.store.update((state) => {
       const source = findTemplateButton(state.template || {}, duplicateCodeButton.dataset.videoAnalysisDuplicateCodeButton);
       const template = duplicateCodingButtonInTemplate(state.template || {}, duplicateCodeButton.dataset.videoAnalysisDuplicateCodeButton);
-      const selectedButton = selectedButtonFallback(template, "", source?.group || "");
+      const selectedButton = newlyAddedTemplateButton(state.template, template);
       return {
         ...state,
         template,
@@ -4849,6 +4861,7 @@ export function handleClick(event, context = {}) {
   }
   const removeCodeButton = target.closest("[data-video-analysis-remove-code-button]");
   if (removeCodeButton) {
+    removeCodeButton.focus({ preventScroll: true });
     run.store.update((state) => {
       const removed = findTemplateButton(state.template || {}, removeCodeButton.dataset.videoAnalysisRemoveCodeButton);
       const template = removeCodingButtonFromTemplate(state.template || {}, removeCodeButton.dataset.videoAnalysisRemoveCodeButton);
@@ -4868,13 +4881,14 @@ export function handleClick(event, context = {}) {
   }
   const selectTemplateGroup = target.closest("[data-video-analysis-template-select-group]");
   if (selectTemplateGroup) {
+    selectTemplateGroup.focus({ preventScroll: true });
     const selectedGroup = selectTemplateGroup.dataset.videoAnalysisTemplateSelectGroup || "Custom";
     const selectedButton = firstButtonInGroup(run.store.getState().template || {}, selectedGroup);
     run.store.update((state) => ({
       ...state,
       codingSession: codingTemplateBuilderPatch(state, {
         selectedGroup,
-        selectedButtonId: selectedButton?.id || state.codingSession?.templateBuilder?.selectedButtonId || "",
+        selectedButtonId: selectedButton?.id || "",
         newButtonGroup: selectedGroup,
       }),
     }));
@@ -4882,6 +4896,7 @@ export function handleClick(event, context = {}) {
   }
   const selectTemplateButton = target.closest("[data-video-analysis-template-select-button]");
   if (selectTemplateButton) {
+    selectTemplateButton.focus({ preventScroll: true });
     const buttonId = selectTemplateButton.dataset.videoAnalysisTemplateSelectButton || "";
     const button = findTemplateButton(run.store.getState().template || {}, buttonId);
     run.store.update((state) => ({
@@ -6159,6 +6174,8 @@ export function handleKeydown(event, context = {}) {
   // A native modal owns its keys, including Escape, Space, Enter and Tab.
   if (run.timelineClipEditor?.isOpen()) return false;
   const root = getRoot(context);
+  const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
+  if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);
   if (handlePlayerHeaderKeydown(event, root)) return true;
   const state = run.store.getState();
   const fsPlayerShortcutsActive = isFsPlayerInteractionActive(context, state);
@@ -6226,20 +6243,6 @@ export function handleKeydown(event, context = {}) {
     run.store.update((current) => ({
       ...current,
       timeline: { ...(current.timeline || {}), tagFilterOpen: false },
-    }));
-    return true;
-  }
-  if (
-    fsPlayerShortcutsActive
-    && state.codingSession?.panelMode === "edit"
-    && event.key === "Escape"
-    && !shouldIgnoreShortcutTarget(event.target)
-  ) {
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    run.store.update((current) => ({
-      ...current,
-      codingSession: { ...(current.codingSession || {}), panelMode: "use" },
     }));
     return true;
   }

@@ -1,0 +1,300 @@
+.video-analysis-template-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.video-analysis-template-overlay__backdrop {
+  position: absolute;
+  inset: 0;
+  background: #101a24a8;
+}
+
+.video-analysis-template-overlay__panel {
+  --tag-editor-surface: var(--fs-panel-bg-strong, #fff);
+  --tag-editor-rail: var(--fs-control-muted, #f5f7f9);
+  --tag-editor-border: var(--fs-border, #dbe2e8);
+  --tag-editor-text: var(--fs-text-strong, #15212e);
+  --tag-editor-muted: var(--fs-text-muted, #506174);
+  --tag-editor-accent: var(--fs-control-action, #0757bd);
+  --tag-editor-selected: var(--fs-info-soft, #eaf3ff);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(1160px, 100%);
+  height: min(750px, calc(100dvh - 40px));
+  overflow: hidden;
+  border: 1px solid var(--tag-editor-border);
+  border-radius: 8px;
+  background: var(--tag-editor-surface);
+  color: var(--tag-editor-text);
+  box-shadow: 0 22px 68px #101a244d;
+}
+
+.video-analysis-template-overlay__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "heading name status save close";
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--tag-editor-border);
+  background: var(--tag-editor-surface);
+}
+
+.video-analysis-template-overlay__header-main { grid-area: heading; min-width: 0; }
+.video-analysis-template-overlay__header h2 { margin: 0; color: var(--tag-editor-text); font-size: 19px; line-height: 1.2; letter-spacing: 0; }
+.video-analysis-template-title-field { grid-area: name; max-width: 390px; }
+.video-analysis-editor-status { grid-area: status; color: var(--tag-editor-muted); font-size: 12px; text-align: end; }
+.video-analysis-editor-status[data-video-analysis-template-dirty] { color: var(--fs-warning, #81501a); }
+.video-analysis-template-save { grid-area: save; }
+.video-analysis-template-close { grid-area: close; }
+
+.video-analysis-editor-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--fs-danger, #9c2a27);
+  font-size: 13px;
+}
+
+.video-analysis-template-overlay__body {
+  display: grid;
+  grid-template-columns: minmax(170px, .72fr) minmax(230px, 1.15fr) minmax(320px, 1.5fr);
+  min-height: 0;
+}
+
+.video-analysis-panel-builder-column {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.video-analysis-panel-builder-column + .video-analysis-panel-builder-column { border-inline-start: 1px solid var(--tag-editor-border); }
+.video-analysis-panel-builder-groups { display: flex; flex-direction: column; background: var(--tag-editor-rail); }
+.video-analysis-panel-builder-groups > :not(.video-analysis-builder-list) { flex: 0 0 auto; }
+
+.video-analysis-builder-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--tag-editor-border);
+  box-sizing: border-box;
+}
+
+.video-analysis-builder-column-head h3 {
+  margin: 0;
+  color: var(--tag-editor-text);
+  font-size: 14px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-analysis-builder-heading p {
+  margin: 3px 0 0;
+  color: var(--tag-editor-muted);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.video-analysis-builder-list,
+.video-analysis-builder-settings {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.video-analysis-builder-list { padding: 6px 8px; }
+
+.video-analysis-builder-group-card > button,
+.video-analysis-builder-button-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 7px 8px;
+  background: transparent;
+  color: var(--tag-editor-text);
+  text-align: start;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.video-analysis-builder-list :is(.video-analysis-builder-group-card, .video-analysis-code-button-editor) + :is(.video-analysis-builder-group-card, .video-analysis-code-button-editor) { margin-top: 1px; }
+.video-analysis-builder-list button:hover { background: var(--fs-row-hover, #edf2f7); }
+.video-analysis-builder-list button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--tag-editor-accent) 42%, transparent); background: var(--tag-editor-selected); }
+.video-analysis-builder-list button strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.video-analysis-builder-list button > svg { flex: 0 0 auto; width: 14px; height: 16px; color: var(--tag-editor-muted); cursor: grab; }
+.video-analysis-builder-group-card button > span { flex: 0 0 auto; color: var(--tag-editor-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.video-analysis-builder-button-color { flex: 0 0 9px; height: 9px; border-radius: 50%; background: var(--video-analysis-button-color, #143522); }
+.video-analysis-builder-list kbd {
+  flex: 0 0 auto;
+  max-width: 84px;
+  border: 1px solid var(--tag-editor-border);
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: var(--tag-editor-surface);
+  color: var(--tag-editor-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.video-analysis-builder-new-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  padding: 12px;
+  border-top: 1px solid var(--tag-editor-border);
+}
+
+.video-analysis-template-overlay__panel label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--tag-editor-muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-analysis-template-overlay__panel :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--fs-input-border, #cbd6df);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--tag-editor-text);
+  background: var(--fs-input-bg, #fff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.video-analysis-editor-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+
+.video-analysis-template-overlay__panel :is(.video-analysis-editor-actions button, .video-analysis-template-save, .video-analysis-template-close, .video-analysis-builder-new-group button, .video-analysis-builder-add-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  border: 1px solid var(--fs-border-strong, #d6dfe7);
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: var(--tag-editor-text);
+  background: var(--fs-button-bg, #fff);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.video-analysis-template-overlay__panel :is(.video-analysis-editor-actions button, .video-analysis-template-close, .video-analysis-builder-new-group button) { width: 34px; padding: 0; }
+.video-analysis-template-overlay__panel :is(.video-analysis-editor-actions button, .video-analysis-template-close, .video-analysis-builder-new-group button, .video-analysis-builder-add-button):enabled:hover { background: var(--fs-button-bg-hover, #edf2f7); }
+.video-analysis-template-overlay__panel :is(.video-analysis-editor-actions button, .video-analysis-template-close, .video-analysis-builder-new-group button, .video-analysis-builder-add-button) svg { flex: 0 0 auto; width: 16px; height: 16px; }
+.video-analysis-template-overlay__panel [data-video-analysis-remove-code-button]:hover { color: var(--fs-danger, #9c2a27); }
+.video-analysis-template-overlay__panel .video-analysis-template-save:enabled { border-color: #0757bd; background: #0757bd; color: #fff; }
+.video-analysis-template-overlay__panel .video-analysis-template-save:enabled:hover { background: #064798; }
+.video-analysis-template-overlay__panel button:disabled { opacity: .45; cursor: not-allowed; }
+.video-analysis-template-overlay__panel :focus-visible { outline: 2px solid var(--tag-editor-accent); outline-offset: -2px; }
+
+.video-analysis-builder-settings {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 12px 14px 20px;
+}
+
+.video-analysis-builder-preview { display: grid; gap: 5px; }
+.video-analysis-builder-preview .video-analysis-kicker { color: var(--tag-editor-muted); letter-spacing: 0; }
+.video-analysis-builder-preview .video-analysis-code-button {
+  box-sizing: border-box;
+  min-height: 42px;
+  border-color: var(--tag-editor-border);
+  border-inline-start: 4px solid var(--video-analysis-button-color, #143522);
+  background: var(--tag-editor-rail);
+  color: var(--tag-editor-text);
+  cursor: default;
+}
+
+.video-analysis-builder-fields {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--tag-editor-border);
+  padding: 8px 0 0;
+}
+
+.video-analysis-builder-fields legend {
+  max-width: 100%;
+  padding-inline: 0 8px;
+  color: var(--tag-editor-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.video-analysis-button-editor-grid { display: grid; gap: 8px; align-items: end; }
+.video-analysis-button-editor-grid--identity { grid-template-columns: minmax(0, 1fr) minmax(72px, .35fr); }
+.video-analysis-button-editor-grid--behavior { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.video-analysis-button-editor-grid--timing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.video-analysis-builder-field-wide { grid-column: 1 / -1; }
+
+.video-analysis-builder-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--tag-editor-muted); font-size: 12px; }
+.video-analysis-color-presets { display: flex; flex-wrap: wrap; gap: 7px; }
+.video-analysis-color-presets button {
+  display: block;
+  width: 25px;
+  height: 25px;
+  border: 2px solid var(--tag-editor-surface);
+  border-radius: 50%;
+  padding: 0;
+  background: var(--video-analysis-preset-color);
+  box-shadow: 0 0 0 1px var(--tag-editor-border);
+  cursor: pointer;
+}
+
+.video-analysis-color-presets button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tag-editor-accent); }
+.video-analysis-hotkey-warning { color: var(--fs-warning, #81501a); font-size: 12px; }
+.video-analysis-hotkey-warning span { display: block; }
+.video-analysis-builder-empty { margin: 0; padding: 12px; color: var(--tag-editor-muted); font-size: 13px; }
+
+@media (max-width: 800px) {
+  .video-analysis-template-overlay { padding: 10px; }
+  .video-analysis-template-overlay__panel { height: calc(100dvh - 20px); }
+}
+
+@media (max-width: 760px) {
+  .video-analysis-template-overlay__header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "heading save close" "name name status";
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+  .video-analysis-template-overlay__header h2 { font-size: 16px; }
+  .video-analysis-editor-status { max-width: 9ch; overflow-wrap: normal; }
+  .video-analysis-template-overlay__body { display: block; overflow: auto; overscroll-behavior: contain; }
+  .video-analysis-panel-builder-column { display: block; }
+  .video-analysis-panel-builder-column + .video-analysis-panel-builder-column { border-inline-start: 0; border-top: 1px solid var(--tag-editor-border); }
+  .video-analysis-builder-column-head { min-height: 50px; }
+  .video-analysis-panel-builder-groups .video-analysis-builder-list { max-height: 112px; }
+  .video-analysis-panel-builder-buttons .video-analysis-builder-list { max-height: 174px; }
+  .video-analysis-panel-builder-groups .video-analysis-builder-list:has(> :only-child) { max-height: none; }
+  .video-analysis-builder-settings { overflow: visible; }
+  .video-analysis-template-overlay__panel :is(input, select) { font-size: 16px; }
+}

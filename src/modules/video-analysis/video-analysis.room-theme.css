@@ -83,7 +83,7 @@
 .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-library-search, .video-analysis-calendar-overview, .video-analysis-playlist-library,
   .video-analysis-clip-library-empty, .video-analysis-clip-library-card,
-  .video-analysis-clip-library-preview__panel, .video-analysis-template-overlay__header,
+  .video-analysis-clip-library-preview__panel,
   .video-analysis-intelligence
 ) {
   border-color: var(--fs-border);

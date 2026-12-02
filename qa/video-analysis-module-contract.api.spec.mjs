@@ -547,8 +547,8 @@ test("video analysis workstation keeps controls out of the video player", () => 
   expect(panelBuilderOverlay).toContain("data-video-analysis-button-color-preset");
   expect(panelBuilderOverlay).toContain("data-video-analysis-button-ms-field");
   expect(panelBuilderOverlay).toContain("targetFieldOptions");
-  expect(panelBuilderOverlay).toContain("Lead sec");
-  expect(panelBuilderOverlay).toContain("End after click");
+  expect(panelBuilderOverlay).toContain("Before click (s)");
+  expect(panelBuilderOverlay).toContain("After click (s)");
   expect(panelBuilderOverlay).not.toContain("video-analysis-builder-timing");
   expect(panelBuilderOverlay).toContain("Unsaved changes");
   expect(panelBuilderOverlay).toContain("Saving...");

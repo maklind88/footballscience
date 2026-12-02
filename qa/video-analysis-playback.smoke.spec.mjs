@@ -2138,6 +2138,64 @@ test("Video Analysis Unit and Development buttons create separate moment tags", 
   });
 });
 
+test("Tag panel editor keeps selection and controls reachable on desktop and mobile", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&view=workspace&workspace=1");
+  const edit = page.locator('[data-video-analysis-panel-mode="edit"]');
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Tag panel editor" });
+  await expect(dialog.getByRole("heading", { name: "Groups", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Tag buttons", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Button settings", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Appearance" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Tag behavior" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Clip timing" })).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText("Saved");
+  await expect(dialog.getByRole("button", { name: "Add group", exact: true })).toBeDisabled();
+  const panelName = dialog.getByRole("textbox", { name: "Panel name" });
+  await panelName.press("Shift+Tab");
+  await expect(dialog.getByLabel("After click (s)", { exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(panelName).toBeFocused();
+  const selectButton = (id) => dialog.locator(`[data-video-analysis-template-select-button="${id}"]`);
+  const clipList = dialog.locator("[data-video-analysis-template-button-list]");
+  await expect(clipList.locator("[data-video-analysis-remove-code-button]")).toHaveCount(0);
+  await expect(dialog.locator("[data-video-analysis-remove-code-button]")).toHaveCount(1);
+  const layout = () => dialog.evaluate(el => {
+    const body = el.querySelector(".video-analysis-template-overlay__body");
+    const [groups, buttons, inspector] = body.children;
+    const rect = el.getBoundingClientRect();
+    const close = el.querySelector(".video-analysis-template-close").getBoundingClientRect();
+    return {
+      overflow: el.scrollWidth > el.clientWidth || body.scrollWidth > body.clientWidth,
+      stacked: groups.getBoundingClientRect().bottom <= buttons.getBoundingClientRect().top
+        && buttons.getBoundingClientRect().bottom <= inspector.getBoundingClientRect().top,
+      closeFits: close.right <= rect.right && close.bottom <= rect.bottom,
+    };
+  });
+  expect(await layout()).toEqual({ overflow: false, stacked: false, closeFits: true });
+  await page.screenshot({ path: testInfo.outputPath("tag-panel-editor-desktop.png") });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    expect(await layout()).toEqual({ overflow: false, stacked: true, closeFits: true });
+  }
+  const buildUp = selectButton("subPhase-build-up");
+  await buildUp.click();
+  await expect(buildUp).toHaveAttribute("aria-pressed", "true");
+  const buttonName = dialog.getByRole("textbox", { name: "Button name", exact: true });
+  await expect(buttonName).toHaveValue("Build Up");
+  await expect(buttonName).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("tag-panel-editor-mobile.png") });
+  await buttonName.fill("Build Up Draft");
+  await expect(dialog.getByRole("status")).toHaveText("Unsaved changes");
+  await buttonName.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+  await edit.click();
+  await expect(buttonName).toHaveValue("Build Up Draft");
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
+});
+
 test("Video Analysis Panel Builder creates a custom tag button", async ({ page }) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
@@ -2170,8 +2228,9 @@ test("Video Analysis Panel Builder creates a custom tag button", async ({ page }
 
   await page.locator('[data-video-analysis-panel-mode="edit"]').click();
   await expect(page.locator("[data-video-analysis-template-overlay]")).toBeVisible();
-  await page.locator('[data-video-analysis-template-builder-field="newGroupName"]').fill("Pressing Triggers");
-  await page.locator("[data-video-analysis-add-button-group]").click();
+  const groupName = page.locator('[data-video-analysis-template-builder-field="newGroupName"]');
+  await groupName.fill("Pressing Triggers");
+  await groupName.press("Enter");
 
   const overlay = page.locator("[data-video-analysis-template-overlay]");
   const inspector = overlay.locator(".video-analysis-panel-builder-inspector");
@@ -2179,6 +2238,7 @@ test("Video Analysis Panel Builder creates a custom tag button", async ({ page }
   await expect(overlay.locator('[data-video-analysis-template-select-group="Pressing Triggers"]')).toBeVisible();
   await expect(buttonsList).toBeVisible();
   await expect(inspector).toContainText("Preview");
+  await expect(inspector.getByRole("textbox", { name: "Button name", exact: true })).toBeFocused();
   await inspector.locator('input[data-video-analysis-button-field$=":label"]').fill("Jump press");
   await inspector.locator('input[data-video-analysis-button-field$=":hotkey"]').fill("enter");
   await expect(overlay.locator(".video-analysis-hotkey-warning")).toContainText("reserved");
@@ -2190,9 +2250,10 @@ test("Video Analysis Panel Builder creates a custom tag button", async ({ page }
   await inspector.locator('input[data-video-analysis-button-ms-field$=":endOffsetMs"]').fill("10");
   await inspector.locator("[data-video-analysis-button-color-preset]").nth(4).click();
   await expect(overlay.locator("[data-video-analysis-template-dirty]")).toBeVisible();
-  await buttonsList.locator("[data-video-analysis-duplicate-code-button]").first().click();
+  await inspector.getByRole("button", { name: "Duplicate Jump press", exact: true }).click();
   await expect(buttonsList.locator(".video-analysis-code-button-editor")).toHaveCount(2);
-  await buttonsList.locator("[data-video-analysis-remove-code-button]").last().click();
+  await expect(inspector.getByRole("textbox", { name: "Button name", exact: true })).toHaveValue("Jump press copy");
+  await inspector.getByRole("button", { name: "Archive Jump press copy", exact: true }).click();
   await expect(buttonsList.locator(".video-analysis-code-button-editor")).toHaveCount(1);
   await overlay.locator('[data-video-analysis-template-move-group="Pressing Triggers:-1"]').click();
   await page.locator("[data-video-analysis-save-template]").click();

@@ -1,5 +1,6 @@
 import { templateHotkeyIssues } from "../services/codingTemplateService.js";
 import { escapeHtml } from "./renderHelpers.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
 const behaviorOptions = [
   ["create_tag", "Standard tag"],
@@ -60,12 +61,12 @@ function behaviorMetaLabel(behavior = "create_tag", durationSeconds = 15) {
   return `${durationSeconds}s`;
 }
 
-function renderCodeButtonPreview(item = {}, active = false) {
+function renderCodeButtonPreview(item = {}) {
   const durationSeconds = secondsFromMs(item.defaultDurationMs ?? item.endOffsetMs ?? 15000);
   const behavior = item.buttonBehavior || "create_tag";
   return `
     <div
-      class="video-analysis-code-button${active ? " is-active" : ""}"
+      class="video-analysis-code-button"
       style="--video-analysis-button-color: ${escapeHtml(item.color || "#143522")}"
     >
       <span class="video-analysis-code-button__label">${escapeHtml(item.label)}</span>
@@ -77,38 +78,40 @@ function renderCodeButtonPreview(item = {}, active = false) {
   `;
 }
 
-function renderGroupReorderList(groups = [], selectedGroup = "", dirty = false, builder = {}) {
+function renderGroupReorderList(groups, selectedGroup, builder) {
+  const index = groups.findIndex(group => group.label === selectedGroup);
   return `
-    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups">
+    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups" aria-labelledby="tag-editor-groups">
       <div class="video-analysis-builder-column-head">
-        <p class="video-analysis-kicker">Groups</p>
-        ${dirty ? `<span data-video-analysis-template-dirty>Unsaved changes</span>` : `<span>Saved</span>`}
+        <h3 id="tag-editor-groups">Groups</h3>
+        ${groups.length > 1 ? `<div class="video-analysis-editor-actions" role="group" aria-label="Reorder selected group">
+          ${renderBuilderGroupMoveButton(selectedGroup, -1, index <= 0)}
+          ${renderBuilderGroupMoveButton(selectedGroup, 1, index >= groups.length - 1)}
+        </div>` : ""}
       </div>
-      <div class="video-analysis-builder-list" data-video-analysis-template-group-list>
-        ${groups.map((group, index) => `
+      <div class="video-analysis-builder-list" data-video-analysis-template-group-list data-tag-editor-scroll="groups">
+        ${groups.map(group => `
           <article
             class="video-analysis-builder-group-card${group.label === selectedGroup ? " is-active" : ""}"
             draggable="true"
             data-video-analysis-template-drag-group="${escapeHtml(group.label)}"
             data-video-analysis-template-drop-group="${escapeHtml(group.label)}"
           >
-            <button type="button" data-video-analysis-template-select-group="${escapeHtml(group.label)}">
+            <button type="button" data-video-analysis-template-select-group="${escapeHtml(group.label)}"
+              aria-pressed="${group.label === selectedGroup}" data-tag-editor-focus="group-select:${escapeHtml(group.label)}">
+              ${groups.length > 1 ? playerHeaderIcon("gripVertical") : ""}
               <strong>${escapeHtml(group.label)}</strong>
-              <span>${escapeHtml(`${group.buttons.length} button${group.buttons.length === 1 ? "" : "s"}`)}</span>
+              <span aria-label="${group.buttons.length} buttons">${group.buttons.length}</span>
             </button>
-            <div class="video-analysis-builder-card-actions">
-              ${renderBuilderGroupMoveButton(group.label, -1, index === 0)}
-              ${renderBuilderGroupMoveButton(group.label, 1, index === groups.length - 1)}
-            </div>
           </article>
         `).join("")}
       </div>
-      <div class="video-analysis-panel-builder">
+      <div class="video-analysis-builder-new-group">
         <label>
           <span>New group</span>
           <input type="text" data-video-analysis-template-builder-field="newGroupName" value="${escapeHtml(builder.newGroupName || "")}" placeholder="Group name">
         </label>
-        <button type="button" data-video-analysis-add-button-group>Add group</button>
+        <button type="button" data-video-analysis-add-button-group aria-label="Add group" title="Add group"${builder.newGroupName?.trim() ? "" : " disabled"}>${playerHeaderIcon("plus")}</button>
       </div>
     </section>
   `;
@@ -121,77 +124,51 @@ function renderBuilderGroupMoveButton(groupLabel, direction, disabled = false) {
       type="button"
       class="video-analysis-builder-card-action-icon"
       data-video-analysis-template-move-group="${escapeHtml(groupLabel)}:${escapeHtml(String(direction))}"
+      data-tag-editor-focus="group-move:${directionLabel}"
       aria-label="Move ${escapeHtml(groupLabel)} ${directionLabel}"
       title="Move ${directionLabel}"
       ${disabled ? "disabled" : ""}
     >
-      ${renderBuilderActionIcon(directionLabel)}
+      ${playerHeaderIcon(direction < 0 ? "chevronUp" : "chevronDown")}
     </button>
   `;
 }
 
 function renderButtonReorderList(group = {}, selectedButtonId = "") {
+  const count = group.buttons?.length || 0;
   return `
-    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-buttons">
+    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-buttons" aria-labelledby="tag-editor-buttons">
       <div class="video-analysis-builder-column-head">
-        <p class="video-analysis-kicker">Buttons</p>
-        <button type="button" data-video-analysis-add-code-button-group="${escapeHtml(group.label || "Custom")}">Add button</button>
+        <div class="video-analysis-builder-heading">
+          <h3 id="tag-editor-buttons">Tag buttons</h3>
+          <p>${escapeHtml(group.label || "Custom")} &middot; ${count} ${count === 1 ? "button" : "buttons"}</p>
+        </div>
+        <button type="button" class="video-analysis-builder-add-button" data-video-analysis-add-code-button-group="${escapeHtml(group.label || "Custom")}">${playerHeaderIcon("plus")} Add button</button>
       </div>
-      <div class="video-analysis-builder-list" data-video-analysis-template-button-list="${escapeHtml(group.label || "Custom")}">
-        ${(group.buttons || []).map((item, index) => `
+      <div class="video-analysis-builder-list" data-video-analysis-template-button-list="${escapeHtml(group.label || "Custom")}" data-tag-editor-scroll="buttons">
+        ${(group.buttons || []).map(item => `
           <article
             class="video-analysis-code-button-editor${item.id === selectedButtonId ? " is-active" : ""}"
             draggable="true"
             data-video-analysis-template-drag-button="${escapeHtml(item.id)}"
             data-video-analysis-template-drop-button="${escapeHtml(group.label || "Custom")}:${escapeHtml(item.id)}"
           >
-            <div class="video-analysis-code-button-editor__row">
               <button
                 type="button"
-                class="video-analysis-builder-button-card${item.id === selectedButtonId ? " is-active" : ""}"
+                class="video-analysis-builder-button-card"
                 style="--video-analysis-button-color: ${escapeHtml(item.color || "#143522")}"
                 data-video-analysis-template-select-button="${escapeHtml(item.id)}"
+                data-tag-editor-focus="button:${escapeHtml(item.id)}"
+                aria-pressed="${item.id === selectedButtonId}"
               >
-                <span>${escapeHtml(item.label)}</span>
+                ${playerHeaderIcon("gripVertical")}
+                <span class="video-analysis-builder-button-color" aria-hidden="true"></span>
+                <strong>${escapeHtml(item.label)}</strong>
+                ${item.hotkey ? `<kbd>${escapeHtml(item.hotkey)}</kbd>` : ""}
               </button>
-              <div class="video-analysis-code-button-editor__actions" aria-label="Actions for ${escapeHtml(item.label)}">
-                ${renderBuilderActionButton({
-                  id: item.id,
-                  action: "move-button",
-                  value: "-1",
-                  label: `Move ${item.label} up`,
-                  title: "Move up",
-                  icon: "up",
-                  disabled: index === 0
-                })}
-                ${renderBuilderActionButton({
-                  id: item.id,
-                  action: "move-button",
-                  value: "1",
-                  label: `Move ${item.label} down`,
-                  title: "Move down",
-                  icon: "down",
-                  disabled: index === group.buttons.length - 1
-                })}
-                ${renderBuilderActionButton({
-                  id: item.id,
-                  action: "duplicate-code-button",
-                  label: `Duplicate ${item.label}`,
-                  title: "Duplicate",
-                  icon: "duplicate"
-                })}
-                ${renderBuilderActionButton({
-                  id: item.id,
-                  action: "remove-code-button",
-                  label: `Archive ${item.label}`,
-                  title: "Archive",
-                  icon: "archive"
-                })}
-              </div>
-            </div>
           </article>
         `).join("")}
-        ${group.buttons?.length ? "" : `<div class="video-analysis-muted" data-video-analysis-template-drop-button-empty="${escapeHtml(group.label || "Custom")}">Drop buttons here.</div>`}
+        ${count ? "" : `<p class="video-analysis-builder-empty" data-video-analysis-template-drop-button-empty="${escapeHtml(group.label || "Custom")}">No tag buttons</p>`}
       </div>
     </section>
   `;
@@ -208,31 +185,32 @@ function renderBuilderActionButton({ id, action, value = "", label, title, icon,
       type="button"
       class="video-analysis-code-button-editor__icon"
       ${attribute}
+      data-tag-editor-focus="${escapeHtml(`${action}:${value}`)}"
       aria-label="${escapeHtml(label)}"
       title="${escapeHtml(title)}"
       ${disabled ? "disabled" : ""}
     >
-      ${renderBuilderActionIcon(icon)}
+      ${playerHeaderIcon(icon)}
     </button>
   `;
 }
 
-function renderBuilderActionIcon(icon) {
-  const icons = {
-    up: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 14 5-5 5 5"></path></svg>',
-    down: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"></path></svg>',
-    duplicate: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="10" height="10" rx="2"></rect><path d="M6 14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1"></path></svg>',
-    archive: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"></path><path d="M6 7v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"></path><path d="M9 11h6"></path><path d="M8 4h8l1 3H7l1-3Z"></path></svg>',
-    close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10"></path><path d="M17 7 7 17"></path></svg>'
-  };
-  return icons[icon] || "";
+function renderSelectedButtonActions(item, buttons) {
+  const index = buttons.indexOf(item);
+  return `<div class="video-analysis-editor-actions" role="group" aria-label="Actions for ${escapeHtml(item.label)}">
+    ${renderBuilderActionButton({ id: item.id, action: "move-button", value: "-1", label: `Move ${item.label} up`, title: "Move up", icon: "chevronUp", disabled: index <= 0 })}
+    ${renderBuilderActionButton({ id: item.id, action: "move-button", value: "1", label: `Move ${item.label} down`, title: "Move down", icon: "chevronDown", disabled: index >= buttons.length - 1 })}
+    ${renderBuilderActionButton({ id: item.id, action: "duplicate-code-button", label: `Duplicate ${item.label}`, title: "Duplicate", icon: "copy" })}
+    ${renderBuilderActionButton({ id: item.id, action: "remove-code-button", label: `Archive ${item.label}`, title: "Archive", icon: "archive" })}
+  </div>`;
 }
 
-function renderButtonInspector(state = {}, selectedButton = null) {
+function renderButtonInspector(state, selectedButton, buttons) {
   if (!selectedButton) {
     return `
       <section class="video-analysis-panel-builder-column video-analysis-panel-builder-inspector">
-        <div class="video-analysis-builder-empty">Select a button to edit settings.</div>
+        <div class="video-analysis-builder-column-head"><h3>Button settings</h3></div>
+        <p class="video-analysis-builder-empty">No button selected</p>
       </section>
     `;
   }
@@ -241,38 +219,57 @@ function renderButtonInspector(state = {}, selectedButton = null) {
   const leadSeconds = leadSecondsFromMs(selectedButton.startOffsetMs);
   const endAfterClickSeconds = secondsFromMs(selectedButton.endOffsetMs, durationSeconds);
   return `
-    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-inspector">
-      <div class="video-analysis-builder-column-head">
-        <p class="video-analysis-kicker">Inspector</p>
-        <span>${escapeHtml(selectedButton.group || "Custom")}</span>
+    <section class="video-analysis-panel-builder-column video-analysis-panel-builder-inspector" aria-labelledby="tag-editor-settings">
+      <div class="video-analysis-builder-column-head" tabindex="-1">
+        <h3 id="tag-editor-settings">Button settings</h3>
+        ${renderSelectedButtonActions(selectedButton, buttons)}
       </div>
+      <div class="video-analysis-builder-settings" data-tag-editor-scroll="settings">
       <div class="video-analysis-builder-preview">
         <p class="video-analysis-kicker">Preview</p>
-        ${renderCodeButtonPreview(selectedButton, true)}
+        ${renderCodeButtonPreview(selectedButton)}
       </div>
-      <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--inspector">
+      <fieldset class="video-analysis-builder-fields">
+        <legend>Appearance</legend>
+        <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--identity">
         <label>Button name<input type="text" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:label" value="${escapeHtml(selectedButton.label)}"></label>
-        <label>Behavior<select data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:buttonBehavior">${behaviorOptionList(selectedButton.buttonBehavior || "create_tag")}</select></label>
-        <label>Applies to<select data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:targetField">${targetFieldOptionList(selectedButton.targetField || selectedButton.type || "tags")}</select></label>
         <label>Hotkey<input type="text" maxlength="12" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:hotkey" value="${escapeHtml(selectedButton.hotkey || "")}"></label>
-        <label>Exclusive group<input type="text" maxlength="120" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:exclusiveGroupKey" value="${escapeHtml(selectedButton.exclusiveGroupKey || "")}" placeholder="Optional group key"></label>
-      </div>
+        </div>
       ${issues.length ? `<div class="video-analysis-hotkey-warning">${issues.map((issue) => `<span>${escapeHtml(issue.message)}</span>`).join("")}</div>` : ""}
-      <div class="video-analysis-color-presets" aria-label="Color presets">
+      <div class="video-analysis-builder-colors">
+        <span>Button color</span>
+        <div class="video-analysis-color-presets" role="group" aria-label="Button color">
         ${colorPresets.map(([color, label]) => `
           <button
             type="button"
             class="${selectedButton.color === color ? "is-active" : ""}"
             style="--video-analysis-preset-color:${escapeHtml(color)}"
             title="${escapeHtml(label)}"
+            aria-label="${escapeHtml(label)}"
+            aria-pressed="${selectedButton.color === color}"
+            data-tag-editor-focus="color:${escapeHtml(color)}"
             data-video-analysis-button-color-preset="${escapeHtml(selectedButton.id)}:${escapeHtml(color)}"
           ></button>
         `).join("")}
+        </div>
       </div>
-      <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--timing">
-        <label>Length sec<input type="number" min="1" max="900" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:defaultDurationMs" value="${escapeHtml(durationSeconds)}"></label>
-        <label>Lead sec<input type="number" min="0" max="120" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:startOffsetMs:lead" value="${escapeHtml(leadSeconds)}"></label>
-        <label>End after click<input type="number" min="1" max="900" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:endOffsetMs" value="${escapeHtml(endAfterClickSeconds)}"></label>
+      </fieldset>
+      <fieldset class="video-analysis-builder-fields">
+        <legend>Tag behavior</legend>
+        <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--behavior">
+          <label>Behavior<select data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:buttonBehavior">${behaviorOptionList(selectedButton.buttonBehavior || "create_tag")}</select></label>
+          <label>Applies to<select data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:targetField">${targetFieldOptionList(selectedButton.targetField || selectedButton.type || "tags")}</select></label>
+          <label class="video-analysis-builder-field-wide">Exclusive group<input type="text" maxlength="120" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:exclusiveGroupKey" value="${escapeHtml(selectedButton.exclusiveGroupKey || "")}" placeholder="Optional"></label>
+        </div>
+      </fieldset>
+      <fieldset class="video-analysis-builder-fields">
+        <legend>Clip timing</legend>
+        <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--timing">
+          <label>Default length (s)<input type="number" min="1" max="900" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:defaultDurationMs" value="${escapeHtml(durationSeconds)}"></label>
+          <label>Before click (s)<input type="number" min="0" max="120" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:startOffsetMs:lead" value="${escapeHtml(leadSeconds)}"></label>
+          <label>After click (s)<input type="number" min="1" max="900" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:endOffsetMs" value="${escapeHtml(endAfterClickSeconds)}"></label>
+        </div>
+      </fieldset>
       </div>
     </section>
   `;
@@ -285,34 +282,33 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
     ? builder.selectedGroup
     : groups[0]?.label || "Custom";
   const selectedGroupModel = groups.find((group) => group.label === selectedGroup) || groups[0] || { label: "Custom", buttons: [] };
-  const selectedButton = (template.buttons || []).find((item) => item.id === builder.selectedButtonId)
+  const selectedButton = selectedGroupModel.buttons?.find((item) => item.id === builder.selectedButtonId)
     || selectedGroupModel.buttons?.[0]
-    || groups.flatMap((group) => group.buttons || [])[0]
     || null;
   const dirty = Boolean(state.codingSession?.templateDirty);
   const saving = state.status === "saving-template";
   const saveDisabled = saving || !dirty;
   return `
     <div class="video-analysis-template-overlay" data-video-analysis-template-overlay>
-      <button type="button" class="video-analysis-template-overlay__backdrop" data-video-analysis-panel-mode="use" aria-label="Close panel editor"></button>
-      <section class="video-analysis-template-overlay__panel" role="dialog" aria-modal="true" aria-label="Panel editor">
-        <div class="video-analysis-template-overlay__header">
+      <div class="video-analysis-template-overlay__backdrop" data-video-analysis-panel-mode="use" aria-hidden="true"></div>
+      <section class="video-analysis-template-overlay__panel" role="dialog" aria-modal="true" aria-labelledby="tag-editor-title" tabindex="-1">
+        <header class="video-analysis-template-overlay__header">
           <div class="video-analysis-template-overlay__header-main">
-            <p class="video-analysis-kicker">Panel Editor</p>
-            <label class="video-analysis-template-title-field">
-              <input type="text" aria-label="Panel name" data-video-analysis-template-field="title" value="${escapeHtml(template.title || "Football Science Tag Panel")}">
-            </label>
+            <h2 id="tag-editor-title">Tag panel editor</h2>
           </div>
-          <div class="video-analysis-template-actions">
-            ${saving ? `<span class="video-analysis-template-saving-pill">Saving...</span>` : dirty ? `<span class="video-analysis-template-dirty-pill">Unsaved changes</span>` : `<span class="video-analysis-template-saved-pill">Saved</span>`}
-            <button type="button" class="video-analysis-template-save" data-video-analysis-save-template ${saveDisabled ? "disabled" : ""}>${saving ? "Saving..." : "Save panel"}</button>
-            <button type="button" class="video-analysis-template-close" data-video-analysis-panel-mode="use" aria-label="Close panel editor" title="Close panel editor">${renderBuilderActionIcon("close")}</button>
-          </div>
-        </div>
-        <div class="video-analysis-template-overlay__body">
-          ${renderGroupReorderList(groups, selectedGroup, dirty, builder)}
+          <label class="video-analysis-template-title-field">
+            <span>Panel name</span>
+            <input type="text" data-video-analysis-template-field="title" value="${escapeHtml(template.title || "Football Science Tag Panel")}"${saving ? " disabled" : ""}>
+          </label>
+          <span class="video-analysis-editor-status" role="status"${dirty ? " data-video-analysis-template-dirty" : ""}>${saving ? "Saving..." : dirty ? "Unsaved changes" : "Saved"}</span>
+          <button type="button" class="video-analysis-template-save" data-video-analysis-save-template data-tag-editor-focus="save" ${saveDisabled ? "disabled" : ""}>Save panel</button>
+          <button type="button" class="video-analysis-template-close" data-video-analysis-panel-mode="use" data-tag-editor-focus="close" aria-label="Close panel editor" title="Close panel editor">${playerHeaderIcon("x")}</button>
+          ${state.status === "error" && state.error ? `<p class="video-analysis-editor-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
+        </header>
+        <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${saving ? " inert" : ""}>
+          ${renderGroupReorderList(groups, selectedGroup, builder)}
           ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "")}
-          ${renderButtonInspector(state, selectedButton)}
+          ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}
         </div>
       </section>
     </div>

@@ -551,6 +551,21 @@ async function handleVisualUpload(activeRuntime = {}, file = null) {
   }
 }
 
+function setExerciseBankSearchOpen(activeRuntime, open) {
+  activeRuntime.store?.setState?.({
+    ui: open
+      ? { idpPlayerBoardExerciseSearchOpen: true }
+      : { idpPlayerBoardExerciseSearchOpen: false, idpPlayerBoardExerciseSearchQuery: "" },
+  });
+  const root = getRoot(activeRuntime);
+  if (open) {
+    root?.querySelector("#idp-player-board-bank-search")?.classList.add("is-opening");
+    root?.querySelector("[data-idp-board-exercise-search]")?.focus();
+  } else {
+    root?.querySelector("[data-idp-board-exercise-search-toggle]")?.focus();
+  }
+}
+
 export function handleIdpPlayerBoardInput(event, activeRuntime = {}) {
   const target = event?.target;
   const exerciseSearch = target?.closest?.("[data-idp-board-exercise-search]");
@@ -674,6 +689,9 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
   if (callIfClosest("[data-idp-board-preview], [data-session-preview-visual]", () => setPreviewOpen(activeRuntime, true))) return true;
   if (callIfClosest("[data-session-close-visual-preview]", () => setPreviewOpen(activeRuntime, false))) return true;
   if (callIfClosest("[data-idp-board-new]", () => startNewExercise(activeRuntime))) return true;
+  if (callIfClosest("[data-idp-board-exercise-search-toggle]", (button) => {
+    setExerciseBankSearchOpen(activeRuntime, button.getAttribute("aria-expanded") !== "true");
+  })) return true;
   if (callIfClosest("[data-idp-board-edit-details]", (el) => {
     if (!canEdit(activeRuntime)) return;
     const id = el.dataset.idpBoardEditDetails || "";
@@ -721,6 +739,13 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
 
 export function handleIdpPlayerBoardKeydown(event, activeRuntime = {}) {
   const ui = getIdpPlayerBoardRuntimeUi(activeRuntime);
+  if (event.key === "Escape" && event.target?.closest?.(
+    '[data-idp-board-exercise-search], [data-idp-board-exercise-search-toggle][aria-expanded="true"]'
+  )) {
+    event.preventDefault();
+    setExerciseBankSearchOpen(activeRuntime, false);
+    return true;
+  }
   if (ui.idpPlayerBoardPreviewOpen && event.key === "Escape"
     && event.target?.closest?.("[data-session-visual-preview-overlay]")) {
     event.preventDefault();

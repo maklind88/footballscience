@@ -276,6 +276,11 @@ export function createIdpActions({ store, api, context = {} }) {
       ui: {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
+        ...(safePlayerId !== currentUi.selectedPlayerId ? {
+          idpPlayerBoardExerciseSearchOpen: false,
+          idpPlayerBoardExerciseSearchQuery: "",
+          idpPlayerBoardExerciseVisibleCount: 3,
+        } : {}),
         selectedFocusId: "",
         profileView: options.preserveProfileView ? currentUi.profileView || "development" : "development",
         actionMode: "",

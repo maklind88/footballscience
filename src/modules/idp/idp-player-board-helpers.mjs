@@ -44,6 +44,7 @@ export const idpPlayerBoardUiDefaults = Object.freeze({
   idpPlayerBoardLastPlacementClick: null,
   idpPlayerBoardLastPlacement: null,
   idpPlayerBoardSelectedInterventionId: "",
+  idpPlayerBoardExerciseSearchOpen: false,
   idpPlayerBoardExerciseSearchQuery: "",
   idpPlayerBoardEditingInterventionId: "",
   idpPlayerBoardExerciseVisibleCount: 3,

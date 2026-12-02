@@ -174,6 +174,7 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
     return Boolean(itemId && !itemId.startsWith("draft-") && !itemId.startsWith("legacy-"));
   });
   const searchQuery = normalizeText(uiState.idpPlayerBoardExerciseSearchQuery);
+  const searchOpen = Boolean(uiState.idpPlayerBoardExerciseSearchOpen || searchQuery);
   const visibleCount = Math.max(
     exerciseBankPageSize,
     Number.isInteger(Number(uiState.idpPlayerBoardExerciseVisibleCount))
@@ -187,21 +188,30 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
   return `
     <section class="idp-player-board-exercise-bank" aria-label="Individual exercise bank">
       <div class="idp-player-board-bank-head">
-        <div>
-          <span>Exercise bank</span>
-          <strong>${escapeHtml(String(savedInterventions.length))} saved exercise${savedInterventions.length === 1 ? "" : "s"}</strong>
+        <div class="idp-player-board-bank-heading">
+          <div>
+            <span>Exercise bank</span>
+            <strong>${escapeHtml(String(savedInterventions.length))} saved exercise${savedInterventions.length === 1 ? "" : "s"}</strong>
+          </div>
+          <button type="button" class="idp-player-board-bank-search-toggle" data-idp-board-exercise-search-toggle
+            aria-label="Search exercises" title="Search exercises" aria-expanded="${searchOpen}"
+            aria-controls="idp-player-board-bank-search">
+            <span class="idp-search-icon" aria-hidden="true"></span>
+          </button>
         </div>
         <button type="button" data-idp-board-new ${canEdit ? "" : "disabled"}>New exercise</button>
       </div>
-      <label class="idp-player-board-bank-search">
-        <span>Search exercises</span>
+      <div id="idp-player-board-bank-search" class="idp-player-board-bank-search" ${searchOpen ? "" : "hidden"}>
+        ${searchOpen ? `
         <input
           type="search"
           value="${escapeHtml(searchQuery)}"
           placeholder="Search exercises"
+          aria-label="Search exercises"
           data-idp-board-exercise-search
         >
-      </label>
+        ` : ""}
+      </div>
       <div class="idp-player-board-bank-list">
         ${hasDraftSelected ? renderExerciseEntry({}, block, canEdit, uiState, detail, { draft: true }) : ""}
         ${filteredInterventions.length ? visibleInterventions.map((item, index) =>

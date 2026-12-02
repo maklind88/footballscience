@@ -5472,7 +5472,7 @@ body.is-dark-mode .idp-river-detail-value {
   flex-wrap: wrap;
 }
 
-.idp-player-board-bank-head span {
+.idp-player-board-bank-heading > div > span {
   color: var(--idp-ink);
   font-size: 1rem;
   font-weight: 700;
@@ -5487,7 +5487,7 @@ body.is-dark-mode .idp-river-detail-value {
   margin-top: 3px;
 }
 
-.idp-player-board-bank-head button {
+.idp-player-board-bank-head [data-idp-board-new] {
   background: #101828;
   border: 1px solid #101828;
   border-radius: 7px;
@@ -5500,44 +5500,9 @@ body.is-dark-mode .idp-river-detail-value {
   white-space: nowrap;
 }
 
-.idp-player-board-bank-head button:disabled {
+.idp-player-board-bank-head [data-idp-board-new]:disabled {
   cursor: default;
   opacity: .42;
-}
-
-.idp-player-board-bank-search {
-  display: grid;
-  gap: 5px;
-}
-
-.idp-player-board-bank-search span {
-  color: #667085;
-  font-size: .66rem;
-  font-weight: 950;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.idp-player-board-bank-search input {
-  background: rgba(255, 255, 255, .88);
-  border: 1px solid rgba(16, 24, 40, .08);
-  border-radius: 7px;
-  color: #101828;
-  font-size: .82rem;
-  font-weight: 500;
-  min-height: 40px;
-  min-width: 0;
-  box-sizing: border-box;
-  outline: none;
-  padding: 0 13px;
-  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
-  width: 100%;
-}
-
-.idp-player-board-bank-search input:focus {
-  background: #fff;
-  border-color: rgba(15, 118, 110, .28);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, .09);
 }
 
 .idp-player-board-bank-list {
@@ -5649,8 +5614,7 @@ body.is-dark-mode .idp-player-board-focus-card p {
   color: var(--idp-ink);
 }
 
-body.is-dark-mode .idp-player-board-bank-list button,
-body.is-dark-mode .idp-player-board-bank-search input {
+body.is-dark-mode .idp-player-board-bank-list button {
   background: var(--idp-subtle);
   border-color: var(--idp-line);
   color: var(--idp-ink);
@@ -5664,7 +5628,6 @@ body.is-dark-mode .idp-player-board-bank-list button.is-active {
 body.is-dark-mode .idp-player-board-sidebar small,
 body.is-dark-mode .idp-player-board-head > span,
 body.is-dark-mode .idp-player-board-focus-card > span,
-body.is-dark-mode .idp-player-board-bank-search span,
 body.is-dark-mode .idp-player-board-bank-empty {
   color: var(--idp-muted);
 }

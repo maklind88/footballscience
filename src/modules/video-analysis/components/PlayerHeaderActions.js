@@ -13,6 +13,9 @@ export function renderPlayerHeaderActions(state, options = {}) {
       <button type="button" id="video-analysis-player-settings-trigger" class="video-analysis-player-header-button" data-video-analysis-player-settings popovertarget="video-analysis-player-settings-menu" aria-label="Settings" title="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="video-analysis-player-settings-menu">
         ${playerHeaderIcon("settings")}
       </button>
+      ${state.fsPlayer?.mode === "code" ? `<button type="button" class="video-analysis-player-header-button video-analysis-code-exit" data-video-analysis-code-mode aria-pressed="true" title="Exit Code Mode">
+        ${playerHeaderIcon("x")}<span>Exit Code Mode</span>
+      </button>` : ""}
       <div id="video-analysis-player-settings-menu" class="video-analysis-player-settings-menu" popover="auto" role="menu" aria-label="Player settings">
         ${showPermissionReconnect ? `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-restore-local-file>Reconnect local file</button>` : ""}
         ${showPermissionReconnect && !hasVideo ? "" : `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-load="${needsReconnect ? "reconnect" : ""}" title="${needsReconnect ? "Reconnect local video" : "Link local video"}">${loadLabel}</button>`}

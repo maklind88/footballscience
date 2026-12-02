@@ -76,3 +76,50 @@ test("narrow review keeps the source action and all playback controls inside the
   })).toBe(true);
   await page.screenshot({ path: info.outputPath("workstation-mobile.png") });
 });
+
+for (const width of [1418, 720, 390]) {
+  test(`Code mode has a readable timeline, visible exit and non-overlapping panels at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 766 });
+    await page.evaluate(() => {
+      Object.defineProperty(document.documentElement, "requestFullscreen", {
+        configurable: true, value: () => Promise.resolve(),
+      });
+    });
+    await page.getByRole("button", { name: "Code mode", exact: true }).click();
+    const workspace = page.locator("[data-video-analysis-fs-player-workstation]");
+    const bar = workspace.locator(".video-analysis-player__bar");
+    const exit = bar.getByRole("button", { name: "Exit Code Mode", exact: true });
+    await expect(workspace).toHaveClass(/is-code-mode/);
+    await expect(workspace.locator("[data-video-analysis-code-mode]")).toHaveCount(1);
+    await expect(exit).toBeVisible();
+    await expect(workspace.locator("[data-video-analysis-player-current-time]")).toHaveCSS("color", "rgb(243, 245, 247)");
+    await expect(workspace.locator("[data-video-analysis-player-duration-time]")).toHaveCSS("color", "rgb(173, 184, 194)");
+    await expect(workspace.locator(".video-analysis-timeline-scroll")).toHaveCSS("background-color", "rgb(25, 29, 32)");
+    await expect(workspace.locator(".video-analysis-timeline-scroll")).toHaveCSS("background-image", "none");
+    await expect(workspace.getByRole("combobox", { name: "Timeline view" })).toHaveCSS("background-color", "rgb(37, 43, 48)");
+
+    const geometry = await workspace.evaluate((el, width) => {
+      const panel = key => el.querySelector(`[data-video-analysis-code-pip="${key}"]`);
+      const [deck, timeline, dock] = ["video", "timeline", "code-window"].map(key => panel(key).getBoundingClientRect());
+      const transport = el.querySelector(".video-analysis-player-transport");
+      const frame = el.querySelector(".video-analysis-video-frame").getBoundingClientRect();
+      const toolbar = transport.getBoundingClientRect();
+      const controlsFit = frame.bottom <= toolbar.top + 1 && toolbar.bottom <= deck.bottom + 1
+        && [...transport.querySelectorAll("button, select, .video-analysis-player-time")].every(control => {
+          const box = control.getBoundingClientRect();
+          return box.left >= toolbar.left && box.right <= toolbar.right && box.top >= toolbar.top && box.bottom <= toolbar.bottom;
+        });
+      const fits = width < 720
+        ? controlsFit && deck.bottom <= timeline.top && timeline.bottom <= dock.top
+          && [deck, timeline, dock].every(panel => panel.left >= 0 && panel.right <= width)
+        : controlsFit && dock.right <= deck.left && deck.bottom <= timeline.top + 2
+          && getComputedStyle(panel("video")).position === "absolute";
+      return { fits, deck: deck.toJSON(), frame: frame.toJSON(), toolbar: toolbar.toJSON(), timeline: timeline.toJSON() };
+    }, width);
+    expect(geometry.fits, JSON.stringify(geometry)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`code-mode-${width}.png`) });
+    await exit.click();
+    await expect(workspace).not.toHaveClass(/is-code-mode/);
+    await expect(workspace.getByRole("button", { name: "Code mode", exact: true })).toBeVisible();
+  });
+}

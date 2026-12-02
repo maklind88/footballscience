@@ -1,0 +1,288 @@
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+  --fs-code-canvas: #111315;
+  --fs-code-panel: #191d20;
+  --fs-code-control: #252b30;
+  --fs-code-hover: #313a41;
+  --fs-code-line: #394149;
+  --fs-code-text: #f3f5f7;
+  --fs-code-muted: #adb8c2;
+  --fs-code-accent: #8fc8ff;
+  --fs-code-selection: #1f3953;
+  color-scheme: dark;
+  background: var(--fs-code-canvas);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
+  .video-analysis-fs-player-deck, .video-analysis-fs-player-timeline,
+  .video-analysis-code-window-dock .video-analysis-template-builder
+) {
+  border-color: var(--fs-code-line);
+  border-radius: 7px;
+  background: var(--fs-code-panel);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck {
+  container: fs-code-deck / inline-size;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck .video-analysis-player {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(.video-analysis-player__bar, .video-analysis-player-transport) {
+  color: var(--fs-code-text);
+  border-color: var(--fs-code-line);
+  background: var(--fs-code-panel);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player__bar .video-analysis-kicker,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-group__header span,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-group__header small {
+  color: var(--fs-code-muted) !important;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player__bar {
+  gap: 8px;
+  padding: 5px 28px 5px 10px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-header-button {
+  border-color: var(--fs-code-line);
+  color: var(--fs-code-text);
+  background: var(--fs-code-control);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-exit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-header-button:hover {
+  background: var(--fs-code-hover);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(.video-analysis-video-frame, .video-analysis-empty-video, .video-analysis-video) {
+  background: #080a0c;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-empty-video__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: transparent;
+  border-radius: 6px;
+  color: #111d29;
+  background: var(--fs-code-accent);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-empty-video__button:hover {
+  background: #b8ddff;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-transport {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-time,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-time :is(strong, span) {
+  min-width: 0;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-time strong {
+  color: var(--fs-code-text);
+  font-size: 18px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-time span {
+  --fs-text-muted: var(--fs-code-muted);
+  color: var(--fs-code-muted);
+  font-size: 12px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(.video-analysis-player-controls, .video-analysis-player-view-actions) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
+  .video-analysis-player-controls button, .video-analysis-player-view-button, .video-analysis-player-controls .video-analysis-player-rate-select
+) {
+  border-color: var(--fs-code-line);
+  border-radius: 5px;
+  color: var(--fs-code-text);
+  background: var(--fs-code-control);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-controls .video-analysis-player-play {
+  width: 76px;
+  min-width: 76px !important;
+  color: #111d29 !important;
+  border-color: transparent !important;
+  background: var(--fs-code-accent) !important;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-controls button:disabled,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-controls select:disabled,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-view-button:disabled {
+  color: var(--fs-code-muted) !important;
+  background: var(--fs-code-control) !important;
+  opacity: .65;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-rate-group {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-rate-group::after { border-top-color: var(--fs-code-muted); }
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-nudge__amount {
+  color: inherit;
+  background: var(--fs-code-control);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock :is(
+  .video-analysis-template-builder.is-coding .video-analysis-code-button:not(.is-active),
+  .video-analysis-player-tag-button:not(.is-active)
+) {
+  border-color: var(--fs-code-line);
+  border-radius: 6px;
+  color: var(--fs-code-text);
+  background: color-mix(in srgb, var(--video-analysis-button-color, var(--fs-code-control)) 15%, var(--fs-code-control));
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button::before { content: none; }
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock :is(
+  .video-analysis-code-button__meta small, .video-analysis-code-button kbd, .video-analysis-player-tag-button__number
+) {
+  border-color: var(--fs-code-line);
+  color: var(--fs-code-muted);
+  background: var(--fs-code-canvas);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline :is(
+  .video-analysis-timeline-module, .video-analysis-timeline-scroll, .video-analysis-timeline-toolbar, .video-analysis-timeline-view-select
+) {
+  border-color: var(--fs-code-line);
+  background: var(--fs-code-panel);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline :is(
+  .video-analysis-timeline-view-select > span, .video-analysis-timeline-tick, .video-analysis-lane__label > span
+) {
+  color: var(--fs-code-muted) !important;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(.video-analysis-timeline-view-select select, .video-analysis-lane:not(.is-selected) .video-analysis-lane__label) {
+  border-color: var(--fs-code-line);
+  color: var(--fs-code-text);
+  background: var(--fs-code-control);
+  box-shadow: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
+  .video-analysis-timeline-view-select select, .video-analysis-player-rate-select
+) {
+  --fs-input-border: var(--fs-code-line);
+  --fs-input-bg: var(--fs-code-control);
+  --fs-text: var(--fs-code-text);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-lane.is-selected .video-analysis-lane__label {
+  border-color: var(--fs-code-accent);
+  color: var(--fs-code-text);
+  background: var(--fs-code-selection);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-lane__label span,
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-row-grip { color: inherit; }
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline :is(.video-analysis-timeline-ruler, .video-analysis-lane__track) {
+  border-color: var(--fs-code-line);
+  background: var(--fs-code-canvas);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-timeline-tick i { background: #647582; }
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
+  .video-analysis-player-controls button, .video-analysis-player-view-button, .video-analysis-player-controls select,
+  .video-analysis-code-window-dock button, .video-analysis-lane__label, .video-analysis-timeline-view-select select
+):not(:disabled):hover {
+  border-color: var(--fs-code-accent);
+  transform: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(button, select, [data-video-analysis-seek]):focus-visible {
+  outline: 2px solid var(--fs-code-accent) !important;
+  outline-offset: -2px;
+}
+
+@container fs-code-deck (max-width: 33rem) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-transport {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-time { grid-area: 1 / 1; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-controls { grid-area: 2 / 1 / 3 / -1; justify-self: center; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-view-actions { grid-area: 1 / 2; justify-self: end; }
+}
+
+/* Below the floating panels' minimum combined width, keep all tools in document order. */
+@media (max-width: 719px) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+    grid-template: "deck" max-content "timeline" minmax(7rem, 25dvh) "code" max-content / minmax(0, 1fr);
+    gap: 6px;
+    align-content: start;
+    padding: 6px;
+    overflow: auto;
+  }
+
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    cursor: auto;
+  }
+
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck { grid-area: deck; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline { grid-area: timeline; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock { grid-area: code; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-pip-resize { display: none; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player .video-analysis-player__bar { padding-right: 10px; }
+
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck .video-analysis-player {
+    display: block;
+    height: auto;
+  }
+
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck .video-analysis-video-frame {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}

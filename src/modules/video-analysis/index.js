@@ -778,6 +778,7 @@ function startCodePipInteraction(event = {}, context = {}) {
   if (state.fsPlayer?.mode !== "code") return false;
   const deck = dragDeck || handle.closest?.("[data-video-analysis-code-pip]");
   if (!deck) return false;
+  if (deck.ownerDocument?.defaultView?.getComputedStyle(deck).position !== "absolute") return false;
   const pipTarget = codePipConfig(deck.getAttribute?.("data-video-analysis-code-pip")).target;
   const startBox = codePipBoxFromElement(deck, context);
   run.codePipInteraction = {

@@ -138,10 +138,10 @@ export function renderVideoPlayer(state = {}) {
             <span class="video-analysis-player-view-icon" aria-hidden="true"></span>
             <strong>${fullscreenActive ? "Exit full screen" : "Full screen"}</strong>
           </button>
-          <button type="button" class="video-analysis-player-view-button${codeModeActive ? " is-active" : ""}" data-video-analysis-code-mode aria-pressed="${codeModeActive ? "true" : "false"}" title="${codeModeActive ? "Exit Code Mode" : "Enter Code Mode"}">
+          ${codeModeActive ? "" : `<button type="button" class="video-analysis-player-view-button" data-video-analysis-code-mode aria-pressed="false" title="Enter Code Mode">
             <span class="video-analysis-player-view-icon is-code" aria-hidden="true"></span>
             <strong>Code mode</strong>
-          </button>
+          </button>`}
         </div>
       </div>
       <div class="video-analysis-player__meta">

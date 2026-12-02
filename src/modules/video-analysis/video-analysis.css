@@ -15,6 +15,7 @@
 @import url("./components/tag-button-feedback.css");
 @import url("./video-analysis.room-theme.css");
 @import url("./video-analysis.fs-player-workstation.css");
+@import url("./video-analysis.fs-player-code-mode.css");
 
 .video-analysis-library {
   display: grid;

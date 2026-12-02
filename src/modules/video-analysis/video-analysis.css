@@ -7508,20 +7508,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
     padding: 10px;
   }
 
-  .analysis-room-header {
-    gap: 12px;
-    padding: 12px;
-  }
-
-  .analysis-room-team-mark {
-    width: 40px;
-    height: 40px;
-  }
-
-  .analysis-room-header h2 {
-    font-size: 20px;
-  }
-
   .analysis-room-tabs {
     justify-content: flex-start;
     margin-left: 0;

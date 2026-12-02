@@ -31,7 +31,7 @@ async function expectContrast(locator, pseudo = null) {
 
 async function expectNoDarkShadows(room) {
   const shadows = await room.evaluate((root) => Array.from(
-    root.querySelectorAll("button, [role=button], .video-analysis-playlist-library__row, h2, h3, h4, p, span, strong, small, label"),
+    root.querySelectorAll("button, [role=button], .video-analysis-playlist-library__row, h1, h2, h3, h4, p, span, strong, small, label"),
   ).filter((element) => element.getClientRects().length).filter((element) => {
     const style = getComputedStyle(element);
     return style.textShadow !== "none" || (element.matches("button, [role=button], .video-analysis-playlist-library__row") && style.boxShadow !== "none");
@@ -66,7 +66,9 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
       if (await theme.isVisible()) await profile.click();
 
-      const club = room.locator(".analysis-room-header h2");
+      const title = room.getByRole("heading", { name: "Analysis Room", level: 1 });
+      const club = room.locator(".analysis-room-team-name");
+      await expect(title).toBeVisible();
       await expect(club).toBeVisible();
       await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", panelColor);
       await expect(tabs).toHaveCSS("border-top-width", "0px");
@@ -74,6 +76,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         const label = tab.querySelector("span:last-child");
         return label && tab.scrollWidth <= tab.clientWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
       }))).toBe(true);
+      await expectContrast(title);
       await expectContrast(club);
       await tabs.getByRole("button", { name: "Overview", exact: true }).focus();
       await page.keyboard.press("Tab");
@@ -136,6 +139,58 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
     }
   });
 }
+
+test("Analysis uses the Session Planner header proportions and the same full crest", async ({ page }, testInfo) => {
+  const clubName = "North Carolina Courage";
+  const logoUrl = "/assets/team-logos/north-carolina-courage.svg";
+  await page.addInitScript(({ clubName, logoUrl }) => {
+    localStorage.setItem("football-platform-structure-v1", JSON.stringify({
+      version: 1, activeClubId: "qa-club", activeTeamId: "qa-team",
+      clubs: [{ id: "qa-club", name: clubName, status: "active" }],
+      teams: [{ id: "qa-team", clubId: "qa-club", name: clubName, logoUrl, status: "active" }],
+      memberships: [],
+    }));
+  }, { clubName, logoUrl });
+
+  async function measure(header, subtitle, title, expectedLogo, screenshot) {
+    await expect(header.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(header.locator(subtitle)).toHaveText(clubName);
+    await expect(header.locator("img")).toHaveAttribute("src", expectedLogo);
+    await expect.poll(() => header.locator("img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await header.screenshot({ path: testInfo.outputPath(screenshot), animations: "disabled" });
+    return header.evaluate((el, subtitle) => {
+      const title = getComputedStyle(el.querySelector("h1"));
+      const club = getComputedStyle(el.querySelector(subtitle));
+      const image = getComputedStyle(el.querySelector("img"));
+      const mark = el.querySelector("img").parentElement;
+      const panel = getComputedStyle(el);
+      return {
+        titleSize: title.fontSize, titleWeight: title.fontWeight, titleHeight: title.lineHeight,
+        subtitleSize: club.fontSize, subtitleMargin: club.marginTop,
+        crestWidth: image.width, crestHeight: image.height, fit: image.objectFit,
+        crestGap: getComputedStyle(mark.parentElement).columnGap,
+        pad: [panel.paddingTop, panel.paddingLeft],
+      };
+    }, subtitle);
+  }
+
+  const sizes = [1418, 390];
+  const session = page.locator("#sessionPlannerWorkspace .session-planner-hero");
+  await page.goto("/?workspace=session-planner");
+  const baseline = new Map();
+  for (const width of sizes) {
+    await page.setViewportSize({ width, height: 844 });
+    baseline.set(width, await measure(session, ".session-planner-club-name", "Session Planner", logoUrl, `sessions-header-${width}.png`));
+  }
+  await page.goto("/?workspace=analysis-room");
+  const analysis = page.locator("#analysisRoomWorkspace .analysis-room-header");
+  for (const width of sizes) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await measure(analysis, ".analysis-room-team-name", "Analysis Room", logoUrl, `analysis-header-${width}.png`)).toEqual(baseline.get(width));
+    const tabs = analysis.getByRole("navigation", { name: "Analysis Room sections" });
+    await expect(tabs.getByRole("button")).toHaveCount(4);
+  }
+});
 
 test("Video calendar aligns dates and events across days and weeks", async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date("2026-12-01T16:00:00Z"));

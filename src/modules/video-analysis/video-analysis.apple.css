@@ -43,7 +43,10 @@
   box-shadow: none;
 }
 
-#analysisRoomWorkspace .analysis-room-kicker,
+#analysisRoomWorkspace .analysis-room-team-name {
+  color: var(--fs-apple-muted);
+}
+
 #analysisRoomWorkspace .video-analysis-kicker,
 #analysisRoomWorkspace .video-analysis-code-group__header {
   color: #747b76;
@@ -52,7 +55,6 @@
   text-transform: uppercase;
 }
 
-#analysisRoomWorkspace .analysis-room-header h2,
 #analysisRoomWorkspace .video-analysis-player h2,
 #analysisRoomWorkspace .video-analysis-panel-header h3 {
   color: var(--fs-apple-text);

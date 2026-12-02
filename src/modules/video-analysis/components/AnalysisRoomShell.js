@@ -127,8 +127,8 @@ export function renderAnalysisRoomHeader(context = {}, activeTabId = "fs-player"
       <div class="analysis-room-team-head">
         ${renderTeamMark(context)}
         <div class="analysis-room-team-copy">
-          <p class="analysis-room-kicker">Analysis Room</p>
-          <h2>${escapeHtml(teamName)}</h2>
+          <h1>Analysis Room</h1>
+          <p class="analysis-room-team-name">${escapeHtml(teamName)}</p>
         </div>
       </div>
       ${renderAnalysisRoomTabs(activeTabId)}

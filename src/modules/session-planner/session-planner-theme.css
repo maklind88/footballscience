@@ -103,7 +103,6 @@
   .session-card-head > div > span, .session-builder-head > div > span, .session-builder-field > span,
   .session-tool-panel-head > span, .session-medical-availability header span,
   .session-date-pill em, .session-multiselect-value-list em, .session-multiselect-caret,
-  .session-post-notes-summary-copy small, .session-post-notes-field > span, .session-post-notes-history summary small,
   .session-block-button :is(small, span), .session-field-readonly > span, .session-empty-state,
   .session-library-item span, .session-periodization-card .periodization-day-detail small
 ) {
@@ -112,8 +111,7 @@
 }
 
 .platform-session-view #sessionPlannerWorkspace :is(
-  .session-detail-card, .session-tool-panel, .session-field-readonly,
-  .session-post-notes-history, .session-post-notes-history-item, .session-post-notes-prompt-grid span
+  .session-detail-card, .session-tool-panel, .session-field-readonly
 ) {
   border-color: var(--fs-border) !important;
   border-radius: 8px;

@@ -1,0 +1,158 @@
+#sessionPlannerWorkspace .session-detail-card.session-post-notes-card {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--fs-border, #1d1d1f1a) !important;
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong, #fff) !important;
+  box-shadow: none;
+}
+
+#sessionPlannerWorkspace .session-post-notes-card > summary,
+#sessionPlannerWorkspace .session-post-notes-history > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+#sessionPlannerWorkspace .session-post-notes-card > summary::-webkit-details-marker,
+#sessionPlannerWorkspace .session-post-notes-history > summary::-webkit-details-marker {
+  display: none;
+}
+
+#sessionPlannerWorkspace .session-post-notes-card > summary {
+  padding: .85rem 1rem;
+  background: var(--fs-control-muted, #f6f7f9);
+}
+
+#sessionPlannerWorkspace .session-post-notes-card > summary:hover {
+  background: var(--fs-button-bg-hover, #f4f7fb);
+}
+
+#sessionPlannerWorkspace .session-post-notes-summary-copy {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace .session-post-notes-summary-copy b {
+  color: var(--fs-text-strong, #111827);
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+#sessionPlannerWorkspace .session-post-notes-summary-copy small {
+  color: var(--fs-text-muted, #6e6e73);
+  font-size: .75rem;
+  line-height: 1.25;
+}
+
+#sessionPlannerWorkspace .session-post-notes-chevron {
+  flex: none;
+  color: var(--fs-text-muted, #6e6e73);
+}
+
+#sessionPlannerWorkspace :is(.session-post-notes-card, .session-post-notes-history)[open] > summary > .session-post-notes-chevron {
+  transform: rotate(180deg);
+}
+
+#sessionPlannerWorkspace .session-post-notes-card[open] > summary {
+  border-bottom: 1px solid var(--fs-border, #1d1d1f1a);
+}
+
+#sessionPlannerWorkspace .session-post-notes-body {
+  display: grid;
+  gap: .7rem;
+  padding: .9rem 1rem 1rem;
+}
+
+#sessionPlannerWorkspace .session-post-notes-field {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace .session-post-notes-field > span {
+  color: var(--fs-text-strong, #111827);
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+#sessionPlannerWorkspace .session-post-notes-field textarea {
+  width: 100%;
+  min-height: 11rem;
+  padding: .7rem .8rem;
+  border: 1px solid var(--fs-input-border, #1d1d1f2b);
+  border-radius: 8px;
+  color: var(--fs-text, #1d1d1f);
+  background: var(--fs-input-bg, #fff);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+#sessionPlannerWorkspace .session-post-notes-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem 1rem;
+  margin: 0;
+  padding: .2rem 0 .12rem 1.1rem;
+  color: var(--fs-text-muted, #6e6e73);
+  font-size: .8rem;
+  line-height: 1.35;
+  list-style: disc;
+}
+
+@container session-builder (max-width: 21rem) {
+  #sessionPlannerWorkspace .session-post-notes-prompts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+#sessionPlannerWorkspace .session-post-notes-prompts li::marker {
+  color: var(--fs-control-action, #0066cc);
+}
+
+#sessionPlannerWorkspace .session-post-notes-history {
+  margin: 0 1rem .2rem;
+  border-top: 1px solid var(--fs-border, #1d1d1f1a);
+}
+
+#sessionPlannerWorkspace .session-post-notes-history > summary {
+  color: var(--fs-text-strong, #111827);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+#sessionPlannerWorkspace .session-post-notes-history summary small {
+  color: var(--fs-text-muted, #6e6e73);
+  font: inherit;
+  font-weight: 500;
+}
+
+#sessionPlannerWorkspace .session-post-notes-history-item {
+  display: grid;
+  gap: .25rem;
+  padding: .65rem 0;
+  border-top: 1px solid var(--fs-border, #1d1d1f1a);
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-post-notes-history-item strong {
+  color: var(--fs-text-strong, #111827);
+  font-size: .8rem;
+}
+
+#sessionPlannerWorkspace .session-post-notes-history-item p {
+  margin: 0;
+  color: var(--fs-text, #1d1d1f);
+  font-size: .85rem;
+  line-height: 1.45;
+}

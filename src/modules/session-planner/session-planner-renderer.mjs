@@ -203,8 +203,10 @@ ${listOptions
   `;
   }
 
-  function renderReviewNoteHistory(block = {}) {
-    const notes = getReviewNotesForBlock(block).slice(0, 4);
+  const notesChevron = `<svg class="session-post-notes-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+  function renderReviewNoteHistory(previousNotes) {
+    const notes = previousNotes.slice(0, 4);
     if (!notes.length) {
       return "";
     }
@@ -212,8 +214,8 @@ ${listOptions
     return `
     <details class="session-post-notes-history">
       <summary>
-        <span>Previous Review Notes</span>
-        <small>${notes.length}</small>
+        <span>Previous Review Notes <small>(${notes.length})</small></span>
+        ${notesChevron}
       </summary>
       ${notes
         .map((note) => {
@@ -232,49 +234,44 @@ ${listOptions
   }
 
   function renderPostSessionNotesCard(block = {}) {
-    const hasCurrentNote = Boolean(String(block.postSessionNotes || "").trim());
-    const previousNoteCount = getReviewNotesForBlock(block).length;
-    const statusLabel = hasCurrentNote ? "Saved review" : previousNoteCount ? `${previousNoteCount} previous` : "Ready after training";
     const noteValue = block.postSessionNotes ?? "";
-    const isAdmin = canEdit();
+    const hasCurrentNote = Boolean(String(noteValue).trim());
+    const previousNotes = getReviewNotesForBlock(block);
+    const statusLabel = hasCurrentNote ? "Current note" : previousNotes.length ? `${previousNotes.length} previous` : "Ready after training";
 
     return `
-    <details class="session-detail-card session-detail-card-full session-post-notes-card${
-      hasCurrentNote ? " has-current-note" : ""
-    }${previousNoteCount ? " has-review-history" : ""}">
+    <details class="session-detail-card session-detail-card-full session-post-notes-card">
       <summary data-session-post-notes-toggle>
         <span class="session-post-notes-summary-copy">
           <b>Post Session Notes</b>
           <small>${escapeHtml(statusLabel)}</small>
         </span>
-        <span class="session-post-notes-summary-meta">
-          <i>${hasCurrentNote ? "Current note" : "Reflection"}</i>
-          <em>${previousNoteCount}</em>
-        </span>
+        ${notesChevron}
       </summary>
       <div class="session-post-notes-body">
-        <div class="session-post-notes-prompt-grid" aria-hidden="true">
-          <span>What worked</span>
-          <span>What to adjust</span>
-          <span>Player response</span>
-          <span>Next session</span>
-        </div>
         ${
-          isAdmin
+          canEdit()
             ? `
               <label class="session-post-notes-field">
                 <span>Coach reflection</span>
                 <textarea
                   data-session-field="postSessionNotes"
-                  rows="6"
+                  aria-describedby="sessionNotesWorked sessionNotesAdjust sessionNotesResponse sessionNotesNext"
+                  rows="7"
                   placeholder="Capture the session while it is fresh..."
                 >${escapeHtml(noteValue)}</textarea>
               </label>
+              <ul class="session-post-notes-prompts" aria-label="Reflection prompts">
+                <li id="sessionNotesWorked">What worked well?</li>
+                <li id="sessionNotesAdjust">What needs adjusting?</li>
+                <li id="sessionNotesResponse">How did players respond?</li>
+                <li id="sessionNotesNext">What is the focus next session?</li>
+              </ul>
             `
             : renderEditableField(block, "postSessionNotes", "Coach reflection", { rows: 6 })
         }
       </div>
-      ${renderReviewNoteHistory(block)}
+      ${renderReviewNoteHistory(previousNotes)}
     </details>
   `;
   }

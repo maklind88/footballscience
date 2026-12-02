@@ -248,10 +248,25 @@ for (const viewport of [
       await phase.click();
 
       const notes = root.locator(".session-post-notes-card");
-      await notes.locator("summary").click();
-      await expectReadable(notes.locator(".session-post-notes-field > span").first());
+      const notesToggle = notes.locator("[data-session-post-notes-toggle]");
+      await notesToggle.click();
+      const reflection = notes.getByRole("textbox", { name: "Coach reflection" });
+      const prompts = notes.getByRole("list", { name: "Reflection prompts" });
+      await expect(prompts.getByRole("listitem")).toHaveCount(4);
+      await expectReadable(prompts.getByRole("listitem").first());
+      await expectReadable(notes.locator(".session-post-notes-field > span"));
+      await expect(reflection).toHaveAccessibleDescription(/What worked well.*What is the focus next session/);
+      const writingArea = await reflection.boundingBox();
+      const promptArea = await prompts.boundingBox();
+      expect(writingArea.height).toBeGreaterThanOrEqual(176);
+      expect(writingArea.y + writingArea.height).toBeLessThan(promptArea.y);
+      expect(await notes.evaluate((card) => card.scrollWidth - card.clientWidth)).toBeLessThanOrEqual(1);
       if (dark) await expectFlatControls(notes);
-      await notes.locator("summary").click();
+      if (!dark && [1418, 390].includes(viewport.width)) {
+        await notes.evaluate((card) => card.scrollIntoView({ block: "center" }));
+        await notes.screenshot({ path: testInfo.outputPath("post-session-notes.png"), animations: "disabled" });
+      }
+      await notesToggle.click();
 
       await print.click();
       const dialog = root.getByRole("dialog", { name: "Print session" });

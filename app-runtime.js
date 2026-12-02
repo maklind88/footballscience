@@ -3604,11 +3604,9 @@ bindPlatformNavigationInteractions({
 getHubState: () => hubState,
 platformNavigationController,
 preloadWorkspaceFromTrigger,
-renderWorkspaceChrome,
 setActiveWorkspace,
 ui,
 win,
-writeWorkspaceHubState,
 });
 void dashboardChatNotificationLinkRuntime.openFromUrl().catch(() => {});
 ui.workspaceSearch?.addEventListener("input", () => {

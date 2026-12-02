@@ -1,10 +1,7 @@
-.coach-platform {
-  grid-template-columns: 5.45rem minmax(0, 1fr);
-  background: var(--fs-page-bg);
-}
-
+.coach-platform,
 .coach-platform.is-sidebar-collapsed {
-  grid-template-columns: 5.45rem minmax(0, 1fr);
+  grid-template-columns: var(--platform-sidebar-width, 5.45rem) minmax(0, 1fr);
+  background: var(--fs-page-bg);
 }
 
 .platform-auth-brand {
@@ -65,7 +62,31 @@
   gap: 0;
 }
 
-.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile) {
+.platform-sidebar-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.875rem;
+  align-items: center;
+  width: 100%;
+  gap: .125rem;
+}
+
+.platform-sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.platform-sidebar-toggle[aria-expanded="true"] .platform-sidebar-toggle-arrow {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile, .platform-sidebar-toggle) {
   border: 1px solid transparent;
   background: var(--rail-item-background, transparent);
   color: var(--rail-item-foreground, var(--rail-text));
@@ -73,7 +94,7 @@
   transform: none;
 }
 
-.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile):hover,
+.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile, .platform-sidebar-toggle):hover,
 .platform-nav-more[open] > .platform-nav-more-trigger,
 .platform-sidebar-profile[aria-expanded="true"] {
   --rail-item-background: var(--rail-hover);
@@ -86,7 +107,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar .platform-sidebar-pro
   --rail-item-foreground: var(--rail-current-text);
 }
 
-.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile):focus-visible {
+.platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile, .platform-sidebar-toggle):focus-visible {
   outline: 2px solid var(--rail-focus) !important;
   outline-offset: -2px;
   transform: none;
@@ -599,7 +620,7 @@ body.is-dark-mode .platform-sidebar {
   box-shadow: none !important;
 }
 
-body.is-dark-mode .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile) {
+body.is-dark-mode .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile, .platform-sidebar-toggle) {
   color: var(--rail-item-foreground, var(--rail-text)) !important;
   background: var(--rail-item-background, transparent) !important;
   border-color: transparent !important;
@@ -619,13 +640,27 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   border-color: var(--fs-border-strong) !important;
 }
 
-@media (min-width: 1080px) {
-  .coach-platform,
-  .coach-platform.is-sidebar-collapsed {
-    grid-template-columns: 10.5rem minmax(0, 1fr);
+@media (min-width: 821px) {
+  .coach-platform[data-sidebar-mode="expanded"] {
+    --platform-sidebar-width: 10.5rem;
   }
 
-  .platform-sidebar :is(.platform-brand-home, .platform-nav-item, .platform-sidebar-profile) {
+  .coach-platform:not([data-sidebar-mode="expanded"]) .platform-sidebar-head .platform-brand-home {
+    padding: 0;
+  }
+
+  .coach-platform:not([data-sidebar-mode="expanded"]) .platform-sidebar-head .platform-mark {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+
+  .coach-platform:not([data-sidebar-mode="expanded"]) :is(.platform-nav > .platform-nav-item, .platform-nav-more-trigger) > .platform-nav-icon {
+    flex-basis: 1.45rem;
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar :is(.platform-brand-home, .platform-nav > .platform-nav-item, .platform-nav-more-trigger, .platform-sidebar-profile) {
     width: 100%;
     justify-content: flex-start;
     gap: .58rem;
@@ -633,7 +668,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     text-align: start;
   }
 
-  .platform-sidebar :is(.platform-brand-home > div, .platform-nav-text, .platform-sidebar-profile-label) {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar :is(.platform-brand-home > div, .platform-nav > .platform-nav-item > .platform-nav-text, .platform-nav-more-trigger > .platform-nav-text, .platform-sidebar-profile-label) {
     position: static;
     width: auto;
     height: auto;
@@ -641,7 +676,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     clip: auto;
   }
 
-  .platform-sidebar :is(.platform-brand strong, .platform-nav-text strong, .platform-sidebar-profile-label) {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar :is(.platform-brand strong, .platform-nav > .platform-nav-item strong, .platform-nav-more-trigger strong, .platform-sidebar-profile-label) {
     display: block;
     color: inherit;
     overflow: hidden;
@@ -651,18 +686,18 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     line-height: 1.2;
   }
 
-  .platform-sidebar .platform-brand-home {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar .platform-brand-home {
     gap: .5rem;
     padding-inline: .38rem;
   }
 
-  .platform-brand-home .platform-mark {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-brand-home .platform-mark {
     width: 1.68rem;
     height: 1.68rem;
     border-radius: 6px;
   }
 
-  .platform-sidebar .platform-brand strong {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar .platform-brand strong {
     font-size: .75rem;
     white-space: normal;
   }
@@ -671,12 +706,11 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     display: none;
   }
 
-  .platform-nav-more,
-  .platform-sidebar-account-menu {
+  .coach-platform[data-sidebar-mode="expanded"] :is(.platform-nav-more, .platform-sidebar-account-menu) {
     width: 100%;
   }
 
-  .platform-sidebar-profile .coach-avatar {
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar-profile .coach-avatar {
     width: 1.65rem;
     height: 1.65rem;
   }
@@ -745,7 +779,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     z-index: 240;
   }
 
-  .platform-brand {
+  .platform-sidebar-head {
     display: none;
   }
 

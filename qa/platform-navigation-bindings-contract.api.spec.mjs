@@ -4,11 +4,15 @@ import { bindPlatformNavigationInteractions } from "../src/core/platform-navigat
 class FakeElement {
   constructor(value = "") {
     this.dataset = value ? { openWorkspace: value } : {};
+    this.attributes = new Map();
     this.listeners = new Map();
     this.value = value;
   }
   addEventListener(type, listener) {
     this.listeners.set(type, listener);
+  }
+  setAttribute(name, value) {
+    this.attributes.set(name, value);
   }
   contains() {
     return false;
@@ -29,10 +33,9 @@ test("platform navigation bindings keep sidebar and workspace interactions outsi
 });
 
 test("platform navigation bindings preserve shell navigation behavior", () => {
-  const hubState = { sidebarCollapsed: false };
+  const hubState = {};
   const calls = [];
   const ui = {
-    sidebarToggle: new FakeElement(),
     topIconMenu: new FakeElement(),
     profileMenu: new FakeElement(),
     workspaceList: new FakeElement(),
@@ -50,17 +53,10 @@ test("platform navigation bindings preserve shell navigation behavior", () => {
       showTopIconTooltip: (node) => calls.push(`show:${node?.dataset?.openWorkspace || ""}`),
     },
     preloadWorkspaceFromTrigger: (node) => calls.push(`preload:${node?.dataset?.openWorkspace || ""}`),
-    renderWorkspaceChrome: () => calls.push("render"),
     setActiveWorkspace: (workspaceId) => calls.push(`set:${workspaceId}`),
     ui,
     win,
-    writeWorkspaceHubState: () => calls.push("write"),
   });
-
-  ui.sidebarToggle.dispatch("click");
-  expect(hubState.sidebarCollapsed).toBe(true);
-  expect(calls).toContain("write");
-  expect(calls).toContain("render");
 
   ui.workspaceQuickSwitch.dispatch("change");
   expect(calls).toContain("set:schedule");
@@ -81,4 +77,28 @@ test("platform navigation bindings preserve shell navigation behavior", () => {
   ui.workspaceTitle.listeners.get("keydown")({ key: " ", preventDefault: () => { prevented = true; } });
   expect(prevented).toBe(true);
   expect(calls).toContain("set:home");
+});
+
+test("sidebar follows the viewport until the browser has an explicit choice", () => {
+  const wideScreen = Object.assign(new FakeElement(), { matches: false });
+  const ui = { hubShell: new FakeElement(), sidebarToggle: new FakeElement() };
+  const data = new Map();
+  const win = {
+    matchMedia: () => wideScreen,
+    localStorage: { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) },
+  };
+  bindPlatformNavigationInteractions({ ui, win });
+  expect(ui.hubShell.dataset.sidebarMode).toBe("collapsed");
+  expect(ui.sidebarToggle.attributes.get("aria-label")).toBe("Expand sidebar");
+  wideScreen.matches = true;
+  wideScreen.dispatch("change");
+  expect(ui.hubShell.dataset.sidebarMode).toBe("expanded");
+  expect(data.size).toBe(0);
+
+  ui.sidebarToggle.dispatch("click");
+  expect(ui.sidebarToggle.attributes.get("aria-expanded")).toBe("false");
+  expect(data.get("football-platform-sidebar-mode-v1")).toBe("collapsed");
+  const newShell = new FakeElement();
+  bindPlatformNavigationInteractions({ ui: { ...ui, hubShell: newShell }, win });
+  expect(newShell.dataset.sidebarMode).toBe("collapsed");
 });

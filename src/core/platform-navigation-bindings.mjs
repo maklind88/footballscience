@@ -1,14 +1,43 @@
+const sidebarModeStorageKey = "football-platform-sidebar-mode-v1";
+
+function bindSidebarMode({ hubShell, sidebarToggle }, win) {
+  if (!hubShell || !sidebarToggle) return;
+
+  const wideScreen = win.matchMedia?.("(min-width: 1080px)");
+  let preference;
+  try {
+    preference = win.localStorage.getItem(sidebarModeStorageKey);
+  } catch {}
+
+  function render() {
+    const expanded = preference === "expanded" || (preference !== "collapsed" && wideScreen?.matches);
+    const label = expanded ? "Collapse sidebar" : "Expand sidebar";
+    hubShell.dataset.sidebarMode = expanded ? "expanded" : "collapsed";
+    sidebarToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    sidebarToggle.setAttribute("aria-label", label);
+    sidebarToggle.title = label;
+  }
+
+  sidebarToggle.addEventListener("click", () => {
+    preference = hubShell.dataset.sidebarMode === "expanded" ? "collapsed" : "expanded";
+    try {
+      win.localStorage.setItem(sidebarModeStorageKey, preference);
+    } catch {}
+    render();
+  });
+  wideScreen?.addEventListener?.("change", render);
+  render();
+}
+
 export function bindPlatformNavigationInteractions(deps = {}) {
   const {
     documentRef = globalThis.document,
     getHubState = () => null,
     platformNavigationController = {},
     preloadWorkspaceFromTrigger = () => {},
-    renderWorkspaceChrome = () => {},
     setActiveWorkspace = () => {},
     ui = {},
     win = globalThis,
-    writeWorkspaceHubState = () => {},
   } = deps;
 
   function getWorkspaceTrigger(event) {
@@ -42,13 +71,7 @@ export function bindPlatformNavigationInteractions(deps = {}) {
     }
   }
 
-  ui.sidebarToggle?.addEventListener("click", () => {
-    const hubState = getHubState();
-    if (!hubState) return;
-    hubState.sidebarCollapsed = !hubState.sidebarCollapsed;
-    writeWorkspaceHubState();
-    renderWorkspaceChrome();
-  });
+  bindSidebarMode(ui, win);
 
   ui.workspaceQuickSwitch?.addEventListener("change", () => {
     setActiveWorkspace(ui.workspaceQuickSwitch.value);

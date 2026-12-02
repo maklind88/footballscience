@@ -579,13 +579,11 @@ test("Workspace hub ignores stale shared navigation without rewriting settings o
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
   expect(await page.evaluate(key => localStorage.getItem(key), workspaceHubKey)).toBe(original);
 
-  // Only an explicit settings edit persists normalization; navigation remains local.
-  await page.locator("#sidebarToggle").dispatchEvent("click");
-  await expect(page.locator("#hubShell")).toHaveClass(/is-sidebar-collapsed/);
-  const saved = JSON.parse(await page.evaluate(key => localStorage.getItem(key), workspaceHubKey));
-  expect(saved.sidebarCollapsed).toBe(true);
-  expect(saved.activeWorkspaceId).toBeUndefined();
-  expect(saved.workspaceAccess.home).toEqual(legacyHubState.workspaceAccess.home);
+  // Sidebar mode, like the current workspace, must not rewrite shared settings.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
+  expect(await page.evaluate(key => localStorage.getItem(key), workspaceHubKey)).toBe(original);
 });
 
 test("Refresh keeps the active workspace without flashing the login screen", async ({ page }) => {

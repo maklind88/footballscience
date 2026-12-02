@@ -11,6 +11,7 @@ const appRuntimeSource = fs.readFileSync(path.join(rootDir, "app-runtime.js"), "
 const appSource = `${appEntrypointSource}\n${appRuntimeSource}`;
 const modularStorageSourcePaths = Object.freeze([
   "src/core/app-runtime-constants.mjs",
+  "src/core/platform-navigation-bindings.mjs",
   "src/modules/home/dashboard-runtime-controller.mjs",
   "src/modules/presentation-mode/presentation-mode-controller.mjs",
   "src/modules/exercise-library/exercise-library-state.mjs",
@@ -27,6 +28,7 @@ const clientStorageSource = `${appSource}\n${modularStorageSource}`;
 const approvedLocalOnlyStorageKeys = Object.freeze({
   "football-workspace-last-active-local-v1": "per-browser navigation memory; never shared between staff",
   "football-platform-theme-mode-v1": "per-browser theme preference for local UI chrome",
+  "football-platform-sidebar-mode-v1": "per-browser sidebar preference, never shared between staff",
   "football-dashboard-chat-deleted-message-ids-v1": "legacy chat compatibility cache; chat source of truth is /api/chat",
   "football-dashboard-chat-launcher-position-v1": "per-browser draggable chat launcher position; never shared between staff",
   "football-dashboard-chat-local-cache-reset-v1": "per-browser chat cache migration marker",

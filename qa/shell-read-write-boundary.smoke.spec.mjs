@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
+import { installSetPiecesCentralFixture, qaCoach } from "./helpers/set-pieces-central-fixture.mjs";
 
 const hubKey = "football-workspace-hub-v3";
 const lastActiveKey = "football-workspace-last-active-local-v1";
 const centralHub = { activeWorkspaceId: "game-simulator", sidebarCollapsed: false, profile: { name: "Synthetic central profile" },
-  workspaceAccess: { home: { view: ["admin", "coach"], edit: ["admin"] } } };
+  workspaceAccess: { schedule: { view: ["admin", "coach"], edit: ["admin", "coach"] } } };
 
 async function fixture(page, { absent = false, deny = false } = {}) {
   await installSetPiecesCentralFixture(page);
@@ -34,7 +34,7 @@ async function drain(page) {
 }
 
 for (const absent of [false, true]) {
-test(`shell boot, navigation, history and reload never save normalized settings (central absent: ${absent})`, async ({ page }) => {
+test(`shell boot, navigation and sidebar changes never save shared settings (central absent: ${absent})`, async ({ page }) => {
   const server = await fixture(page, { absent });
   const original = server.value;
   // Central reads already remove legacy device navigation from the local projection.
@@ -52,10 +52,14 @@ test(`shell boot, navigation, history and reload never save normalized settings 
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
   await page.goForward();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
   await page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true }));
   await drain(page);
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
   expect(server.writes).toEqual([]);
   expect(server.value).toBe(original);
   expect(await page.evaluate(key => localStorage.getItem(key), hubKey)).toBe(localProjection);
@@ -65,26 +69,38 @@ test(`shell boot, navigation, history and reload never save normalized settings 
 
 for (const absent of [false, true]) {
 for (const failFirstSave of [false, true]) {
-test(`existing sidebar setting handler still saves across reload (failed request: ${failFirstSave}, initial absent: ${absent})`, async ({ page }) => {
+test(`explicit Admin access settings still save across reload (failed request: ${failFirstSave}, initial absent: ${absent})`, async ({ page }) => {
   const server = await fixture(page, { absent, deny: failFirstSave });
-  await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" }); await ready(page);
-  // The compatibility control is hidden in the current layout; exercise its real handler.
-  await page.locator("#sidebarToggle").dispatchEvent("click");
-  await expect(page.locator("#hubShell")).toHaveClass(/is-sidebar-collapsed/);
+  const admin = { ...qaCoach, role: "admin", status: "active" };
+  await page.route("**/api/admin-users**", (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.has("me")
+    ? { ok: true, user: admin, canPreviewWorkspaces: true }
+    : { ok: true, users: [admin], roles: ["admin", "coach"] } }));
+  const isCoachScheduleHidden = (value) => {
+    const access = JSON.parse(value || "{}").workspaceAccess?.schedule;
+    return access?.view?.includes("coach") === false && access?.edit?.includes("coach") === false;
+  };
+  await page.goto("/?workspace=admin", { waitUntil: "domcontentloaded" }); await ready(page);
+  const permissions = page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Permissions" });
+  await expect(permissions).toBeVisible();
+  await permissions.click();
+  await page.locator('[data-admin-permission-panel="workspace"] > summary').click();
+  const form = page.locator("#adminAccessForm");
+  await form.locator('select[name="schedule::coach"]').selectOption("none");
+  await form.getByRole("button", { name: "Save access" }).click();
   await expect.poll(() => server.writes.length).toBeGreaterThan(0);
   if (failFirstSave) {
     await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem("football-data-safety-v1"))?.entries?.[key]?.pendingCentralSync, hubKey)).toBe(true);
-    expect(Boolean(JSON.parse(server.value || "{}").sidebarCollapsed)).toBe(false);
+    expect(isCoachScheduleHidden(server.value)).toBe(false);
     server.deny = false;
     await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
   }
-  await expect.poll(() => Boolean(JSON.parse(server.value || "{}").sidebarCollapsed)).toBe(true);
+  await expect.poll(() => isCoachScheduleHidden(server.value)).toBe(true);
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem("football-data-safety-v1"))?.entries?.[key]?.pendingCentralSync, hubKey)).toBe(false);
   expect(JSON.parse(server.value).activeWorkspaceId).toBeUndefined();
   const count = server.writes.length;
   await page.reload({ waitUntil: "domcontentloaded" }); await ready(page); await drain(page);
-  await expect(page.locator("#hubShell")).toHaveClass(/is-sidebar-collapsed/);
+  expect(isCoachScheduleHidden(await page.evaluate(key => localStorage.getItem(key), hubKey))).toBe(true);
   expect(server.writes).toHaveLength(count);
 });
 }

@@ -1,0 +1,90 @@
+import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+async function railMetrics(sidebar) {
+  return sidebar.evaluate((rail) => {
+    const width = (element) => element.getBoundingClientRect().width;
+    const items = Array.from(rail.querySelectorAll("#workspaceList > button, .platform-nav-more-trigger"));
+    const labelSelector = ".platform-nav-text, .platform-brand-home > div, .platform-sidebar-profile-label";
+    const labels = Array.from(rail.querySelectorAll(labelSelector)).filter((label) => !label.closest(".platform-nav-more-menu"));
+    return {
+      railWidth: width(rail),
+      iconWidth: Math.min(...items.map((item) => width(item.querySelector(".platform-nav-icon")))),
+      labelsVisible: labels.every((label) => width(label) > 1),
+      labelsClipped: labels.every((label) => width(label) <= 1),
+      headerFits: Array.from(rail.querySelectorAll(".platform-sidebar-head > button"), (button) => button.getBoundingClientRect())
+        .every((rect) => rect.left >= rail.getBoundingClientRect().left && rect.right <= rail.getBoundingClientRect().right),
+    };
+  });
+}
+
+test("Desktop sidebar switches both ways with keyboard, larger icons and the same navigation", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 766 });
+  await enableSelectablePlatformTheme(page);
+  await page.goto("/?workspace=schedule");
+  const sidebar = page.locator("#hubSidebar");
+  const toggle = sidebar.locator("#sidebarToggle");
+  const schedule = sidebar.getByRole("button", { name: "Schedule", exact: true });
+  const account = sidebar.getByRole("button", { name: "Open profile menu" });
+  const more = sidebar.getByLabel("More sections", { exact: true });
+  await expect(toggle).toHaveAccessibleName("Collapse sidebar");
+  await expect(toggle).toHaveAttribute("aria-controls", "hubSidebar");
+  await expect(schedule).toHaveAttribute("aria-current", "page");
+  const expanded = await railMetrics(sidebar);
+  expect(expanded.labelsVisible && expanded.headerFits).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("sidebar-expanded.png") });
+
+  await toggle.press("Enter");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAccessibleName("Expand sidebar");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const collapsed = await railMetrics(sidebar);
+  expect(collapsed.labelsClipped && collapsed.headerFits).toBe(true);
+  expect(collapsed.railWidth).toBeLessThan(expanded.railWidth - 60);
+  expect(collapsed.iconWidth).toBeGreaterThan(expanded.iconWidth + 3);
+  await page.screenshot({ path: testInfo.outputPath("sidebar-collapsed.png") });
+
+  await more.click();
+  const menu = sidebar.getByRole("menu", { name: "More platform sections" });
+  await expect(menu).toBeVisible();
+  const transfers = menu.getByRole("button", { name: "Transfers", exact: true });
+  await expect(transfers).toBeVisible();
+  expect((await transfers.locator(".platform-nav-text").boundingBox()).width).toBeGreaterThan(1);
+  await more.click();
+  await account.click();
+  await expect(sidebar.locator("#profileMenu")).toBeVisible();
+  await sidebar.getByLabel("Theme mode", { exact: true }).selectOption("dark");
+  await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
+  await expect(toggle).toHaveCSS("box-shadow", "none");
+  await account.click();
+
+  await sidebar.getByRole("button", { name: "Medical", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "medical-team");
+  await page.reload();
+  await expect(toggle).toHaveAccessibleName("Expand sidebar");
+  await expect(sidebar.getByRole("button", { name: "Medical", exact: true })).toHaveAttribute("aria-current", "page");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect((await railMetrics(sidebar)).labelsVisible).toBe(true);
+});
+
+test("Sidebar is compact by default on narrow desktop and leaves the mobile tab bar unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 570 });
+  await page.goto("/?workspace=schedule");
+  const sidebar = page.locator("#hubSidebar");
+  const toggle = sidebar.locator("#sidebarToggle");
+  await expect(toggle).toHaveAccessibleName("Expand sidebar");
+  await expect(sidebar.getByRole("button", { name: "Schedule", exact: true })).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAccessibleName("Collapse sidebar");
+  expect((await railMetrics(sidebar)).labelsVisible).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeHidden();
+  await expect(sidebar).toHaveCSS("position", "fixed");
+  await expect(sidebar.locator("nav")).toHaveCSS("flex-direction", "row");
+  await expect(sidebar).toHaveCSS("width", "390px");
+  await sidebar.getByRole("button", { name: "Open profile menu" }).click();
+  await expect(sidebar.locator("#profileMenu")).toBeVisible();
+  await page.setViewportSize({ width: 980, height: 570 });
+  await expect(toggle).toHaveAccessibleName("Collapse sidebar");
+});

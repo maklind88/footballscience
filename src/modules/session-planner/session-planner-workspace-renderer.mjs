@@ -409,10 +409,12 @@ ${
       tag: "textarea",
       className: "session-builder-title-input",
     })}
-    ${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
-      tag: "textarea",
-      className: "session-builder-focus-input",
-    })}
+    ${isSessionPlannerWarmUpBlock(block)
+      ? renderSessionPlannerEditableField(block, "focus", "Text")
+      : renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
+          tag: "textarea",
+          className: "session-builder-focus-input",
+        })}
   </div>
 </header>
 <section class="session-builder-main">

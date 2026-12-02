@@ -48,12 +48,23 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   const title = root.locator(".session-builder-title-input");
   await expect(title).toHaveValue("Warm Up");
   await title.fill("Activation");
+  await title.press("Tab");
+  await expect(rows.first()).toContainText("Activation");
+
+  const warmUpText = root.getByRole("textbox", { name: "Text", exact: true });
+  const warmUpInstructions = "Dynamic mobility\nThree short accelerations";
+  await expect(warmUpText).toBeVisible();
+  await warmUpText.fill(warmUpInstructions);
+  await expect(warmUpText).toHaveValue(warmUpInstructions);
   await root.getByRole("button", { name: "Save", exact: true }).click();
   await expect(rows.first()).toContainText("Activation");
   const originalId = await rows.first().locator("[data-session-block-id]").getAttribute("data-session-block-id");
 
   await page.reload();
-  await expect(rows.first().locator(".session-block-button")).toContainText("Activation");
+  const savedWarmUp = rows.first().locator(".session-block-button");
+  await expect(savedWarmUp).toContainText("Activation");
+  await savedWarmUp.click();
+  await expect(warmUpText).toHaveValue(warmUpInstructions);
   await expect(labels).toHaveText(["Warm Up", "Block 1", "Block 2", "Block 3", "Block 4"]);
   await root.getByRole("button", { name: "Print", exact: true }).click();
   const print = root.getByRole("dialog", { name: "Print session" });
@@ -68,6 +79,8 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   const passing = exercises.getByRole("button", { name: /Block 1 Passing/ });
   await passing.click();
+  await expect(warmUpText).toHaveCount(0);
+  await expect(root.getByPlaceholder("Add the focus for this exercise.")).toBeVisible();
   await exercises.getByRole("button", { name: "Move Passing down", exact: true }).click();
   await expect(rows.first()).toContainText("Activation");
   await expect(rows.nth(1)).toContainText(/Block 1\s+Possession/);

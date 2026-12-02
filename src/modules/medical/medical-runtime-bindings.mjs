@@ -214,6 +214,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
 
   const closeMedicalRtpExerciseOverlay = () => {
     queryWorkspaceAll(workspaceElement, "[data-medical-rtp-exercise-overlay]").forEach((overlay) => {
+      overlay.querySelectorAll?.("[data-medical-exercise-video]").forEach(video => video.remove());
       overlay.hidden = true;
       overlay.setAttribute?.("aria-hidden", "true");
     });
@@ -397,7 +398,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
 
   const exerciseWorkflow = createMedicalExerciseWorkflow({
     workspace: workspaceElement, canEdit, getPlan: getMedicalPlanById,
-    selectPlan: selectMedicalBoardPlan, closeBank: closeMedicalRtpExerciseOverlay,
+    selectPlan: selectMedicalBoardPlan, closeBank: closeMedicalRtpExerciseOverlay, openBank: openMedicalRtpExerciseOverlay,
     confirmReplace: () => confirmPlatformAction({
       title: "Replace exercise draft?", message: "The exercise form contains unsaved changes. Replace that draft?",
       confirmLabel: "Replace draft", cancelLabel: "Keep draft",
@@ -1044,7 +1045,7 @@ ${renderRtpExerciseCards(profile, 3)}
       openMedicalRtpExerciseOverlay(openExerciseOverlayButton.dataset?.medicalRtpExerciseOpen || "");
       return;
     }
-    if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit]")) {
+    if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-watch], [data-medical-exercise-play], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit]")) {
       await exerciseWorkflow.handleClick(event);
       return;
     }

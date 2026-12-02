@@ -50,7 +50,24 @@
   overflow: hidden;
   color: var(--medical-muted);
   text-decoration: none;
+  border: 0;
+  border-radius: 0;
+  padding: 1rem;
+  text-align: center;
 }
+#medicalTeamWorkspace button.medical-exercise-media { cursor: pointer; }
+#medicalTeamWorkspace .medical-exercise-media:focus-visible { outline: 3px solid var(--medical-accent, #0066cc); outline-offset: -3px; }
+#medicalTeamWorkspace [data-medical-exercise-player] .medical-exercise-media { aspect-ratio: 16 / 9; min-height: 200px; }
+#medicalTeamWorkspace .medical-exercise-video {
+  display: block;
+  width: 100%;
+  min-width: 200px;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #111111;
+}
+#medicalTeamWorkspace :is(.medical-exercise-match-note, .medical-exercise-video-fallback) { font-size: 0.8125rem; line-height: 1.5; }
 #medicalTeamWorkspace .medical-exercise-media img {
   width: 100%;
   height: 100%;

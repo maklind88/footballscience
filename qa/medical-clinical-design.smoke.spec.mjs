@@ -330,13 +330,13 @@ for (const width of [1418, 390]) {
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     await expect(bank.getByLabel("Player / injury")).toHaveValue("qa-design-case");
     await bank.getByLabel("Demonstration", { exact: true }).selectOption("video");
-    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(10);
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(46);
     await page.screenshot({ path: testInfo.outputPath(`rtp-bank-${width}.png`) });
     await bank.getByRole("searchbox", { name: "Search exercises" }).fill("step-down");
     await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(1);
     await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).click();
     await expect(bank.getByRole("heading", { name: "Single-leg squat / step-down control" })).toBeVisible();
-    await expect(bank.locator("[data-medical-exercise-details] a.medical-exercise-media")).toHaveAttribute("href", "https://www.youtube.com/watch?v=Pivfr1P-_qc");
+    await expect(bank.locator("[data-medical-exercise-details] [data-medical-exercise-play]")).toHaveAttribute("data-medical-exercise-play", "single-leg-step-down-control");
     await page.screenshot({ path: testInfo.outputPath(`rtp-exercise-${width}.png`) });
     await bank.getByRole("button", { name: "Choose for program", exact: true }).click();
     await expect(bank).toBeHidden();
@@ -371,10 +371,62 @@ for (const width of [1418, 390]) {
     await expect(panel.locator(".medical-rehab-program-dose").last()).toHaveText("3 x 5");
     await page.screenshot({ path: testInfo.outputPath(`rtp-program-${width}.png`) });
     await expectPageFits(page);
+    await panel.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+    await expect(bank.getByRole("heading", { name: "Single-leg squat / step-down control" })).toBeVisible();
+    await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).click();
+    expect((await readPlan()).medicalBoard.exercises).toEqual(saved.medicalBoard.exercises);
     await panel.locator('.medical-program-workflow [data-medical-rtp-focus="review"]').click();
     await expect(page.locator("#medicalInjuryPlanForm")).toBeVisible();
     await expect(page.locator(".medical-rtp-program-tracker")).toBeVisible();
     expect((await readPlan()).medicalBoard.exercises).toEqual(saved.medicalBoard.exercises);
+  });
+}
+
+for (const width of [1418, 390, 320]) {
+  test(`Medical videos play in place and stop without clinical writes at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({ contentType: "text/html", body: "<title>Isolated player fixture</title><body>Video fixture</body>" }));
+    await openMedical(page);
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+    const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+    const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    await bank.getByLabel("Demonstration", { exact: true }).selectOption("protocol");
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(26);
+    await bank.locator('[data-medical-rtp-exercise="surgical-protected-rom"] [data-medical-exercise-detail]').click();
+    await expect(bank.locator("[data-medical-exercise-details]")).toContainText("Individual clinical plan");
+    await expect(bank.locator("[data-medical-exercise-play]")).toHaveCount(0);
+    await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
+    await bank.getByLabel("Demonstration", { exact: true }).selectOption("video");
+    await bank.getByRole("searchbox", { name: "Search exercises" }).fill("step-down");
+    await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+    await expect(bank.locator("iframe")).toHaveCount(0);
+    await bank.locator("[data-medical-exercise-play]").click();
+    const player = bank.locator("[data-medical-exercise-video]");
+    await expect(player).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/Pivfr1P-_qc?playsinline=1&autoplay=0");
+    await expect(player).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    await expect(player).toBeFocused();
+    const bounds = await player.boundingBox();
+    expect(bounds.width).toBeGreaterThanOrEqual(200);
+    expect(bounds.height).toBeGreaterThanOrEqual(200);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath(`rtp-video-${width}.png`) });
+    await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
+    await expect(player).toHaveCount(0);
+    await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+    await bank.locator("[data-medical-exercise-play]").click();
+    await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).click();
+    await expect(player).toHaveCount(0);
+    await expect(bank).toBeHidden();
+    await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+    await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+    await bank.locator("[data-medical-exercise-play]").click();
+    await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).focus();
+    await page.keyboard.press("Escape");
+    await expect(player).toHaveCount(0);
+    await expect(bank).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
   });
 }
 

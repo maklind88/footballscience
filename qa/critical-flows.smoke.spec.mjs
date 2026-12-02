@@ -8171,8 +8171,8 @@ test("Medical operations board separates signals, cases, history and season view
   await operations.getByRole("button", { name: "Browse exercises", exact: true }).click();
   await expect(exerciseOverlay).toBeVisible();
   await expect(exerciseOverlay.locator("[data-medical-rtp-exercise]")).toHaveCount(72);
-  await expect(exerciseOverlay.locator(".medical-exercise-media")).toHaveCount(10);
-  await expect(exerciseOverlay.locator(".medical-exercise-media-empty")).toHaveCount(62);
+  await expect(exerciseOverlay.locator(".medical-exercise-media")).toHaveCount(46);
+  await expect(exerciseOverlay.locator(".medical-exercise-media-empty")).toHaveCount(26);
   await expect(exerciseOverlay).not.toContainText("diagram placeholder");
   await exerciseOverlay.locator("[data-medical-rtp-exercise-close]").click();
   await expect(exerciseOverlay).toBeHidden();

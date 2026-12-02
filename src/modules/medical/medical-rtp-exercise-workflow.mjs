@@ -1,10 +1,11 @@
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
+import { renderMedicalExercisePlayer } from "./medical-rtp-exercise-media.mjs";
 
 const phaseLabels = { rehab: "Rehab", modified: "Modified team", full: "Field exposure", match: "Match return" };
 
 // Choosing a catalogue item prepares the existing plan form, never a clinical write.
-export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, selectPlan, closeBank, confirmReplace }) {
+export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, selectPlan, closeBank, openBank, confirmReplace }) {
   let lastExerciseId = "";
   const renderer = createMedicalRtpExerciseCatalogRenderer();
   const catalog = () => workspace.querySelector("[data-medical-rtp-exercise-catalog]");
@@ -40,10 +41,23 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
   };
 
   const handleClick = async event => {
-    const view = event.target.closest("[data-medical-exercise-detail]");
+    const play = event.target.closest("[data-medical-exercise-play]");
+    if (play) {
+      event.preventDefault();
+      const exercise = getMedicalRtpExerciseCatalogItems().find(item => item.id === play.dataset.medicalExercisePlay);
+      const slot = play.closest("[data-medical-exercise-player]");
+      if (exercise && slot) {
+        const escape = value => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+        slot.innerHTML = renderMedicalExercisePlayer(exercise, escape);
+        slot.querySelector("iframe")?.focus();
+      }
+      return true;
+    }
+    const view = event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-watch]");
     if (view) {
       event.preventDefault();
-      const exercise = getMedicalRtpExerciseCatalogItems().find(item => item.id === view.dataset.medicalExerciseDetail);
+      const exercise = getMedicalRtpExerciseCatalogItems().find(item => item.id === (view.dataset.medicalExerciseDetail || view.dataset.medicalExerciseWatch));
+      if (!view.closest("[data-medical-rtp-exercise-catalog]")) openBank?.();
       const root = catalog();
       if (!exercise || !root) return true;
       lastExerciseId = exercise.id;
@@ -60,7 +74,9 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       event.preventDefault();
       const root = catalog();
       root.querySelector("[data-medical-exercise-browse]").hidden = false;
-      root.querySelector("[data-medical-exercise-details]").hidden = true;
+      const details = root.querySelector("[data-medical-exercise-details]");
+      details.hidden = true;
+      details.replaceChildren();
       Array.from(root.querySelectorAll("[data-medical-exercise-detail]"))
         .find(button => button.dataset.medicalExerciseDetail === lastExerciseId)?.focus();
       return true;

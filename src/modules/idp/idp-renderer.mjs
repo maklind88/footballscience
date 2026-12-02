@@ -499,9 +499,7 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>
           <em>${escapeHtml(idpInactive ? "Inactive from Squad Room" : focus.category || "Tactical")}</em>
         </span>
-        <span class="idp-overview-metrics">
-          <span class="idp-overview-metric"><strong>${escapeHtml(String(entry.evidenceCount || 0))}</strong><small>Observations</small></span>
-          <span class="idp-overview-metric"><strong>${escapeHtml(String(entry.newClipCount || 0))}</strong><small>Clips</small></span>
+        <span class="idp-overview-status">
           <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
         </span>
       </button>

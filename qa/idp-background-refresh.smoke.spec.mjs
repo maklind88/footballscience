@@ -43,15 +43,22 @@ for (const [width, expectedColumns, overallStatus] of [
       module.render(context);
     });
     const row = page.locator('[data-idp-player="p1"]');
-    const status = row.locator(":scope > .idp-overview-metrics:last-child");
+    const status = row.locator(":scope > .idp-overview-status:last-child");
     await expect(row).toBeVisible();
     expect(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(expectedColumns);
-    await expect(page.locator(".idp-overview-row.is-header > :last-child")).toHaveText("Status");
-    await expect(status.locator(".idp-overview-metric strong")).toHaveText(["1", "2"]);
-    await expect(status.locator(".idp-overview-metric small")).toHaveText(["Observations", "Clips"]);
+    const statusHeading = page.locator(".idp-overview-row.is-header > :last-child");
+    await expect(statusHeading).toHaveText("Status");
+    await expect(statusHeading).toHaveCSS("text-align", "center");
+    await expect(status).toHaveText(overallStatus);
     const badge = status.locator(".idp-status-pill");
-    await expect(badge).toHaveText(overallStatus);
     await expect(badge).toBeInViewport();
+    const statusBox = await status.boundingBox();
+    const badgeBox = await badge.boundingBox();
+    const center = ({ x, width }) => x + width / 2;
+    expect(Math.abs(center(statusBox) - center(badgeBox))).toBeLessThan(1);
+    if (await statusHeading.isVisible()) {
+      expect(Math.abs(center(await statusHeading.boundingBox()) - center(badgeBox))).toBeLessThan(2);
+    }
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);

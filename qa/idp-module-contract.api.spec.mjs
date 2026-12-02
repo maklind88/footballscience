@@ -1378,8 +1378,8 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toMatch(/class="idp-overview-row is-header" role="row">\s*<span>Player<\/span>\s*<span>Current Focus<\/span>\s*<span class="idp-overview-status-heading">Status<\/span>\s*<\/div>/);
   expect(overviewHtml).not.toContain("Next Action");
   expect(overviewHtml).not.toContain("Review clip bank");
-  expect(overviewHtml).toContain("<strong>1</strong><small>Observations</small>");
-  expect(overviewHtml).toContain("<strong>2</strong><small>Clips</small>");
+  expect(overviewHtml).not.toContain("<small>Observations</small>");
+  expect(overviewHtml).not.toContain("<small>Clips</small>");
   expect(overviewHtml).toContain('class="idp-status-pill is-info">New Clips To Review</span>');
   expect(overviewHtml).not.toMatch(/>(#|Profile|Review \/ IDP Coach)<\/span>/);
   expect(overviewHtml).not.toContain("data-idp-action=\"focus\"");

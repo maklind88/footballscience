@@ -904,6 +904,7 @@
   border: 1px solid rgba(20, 32, 51, .1);
   border-radius: 8px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, .06);
+  box-sizing: border-box;
   color: inherit;
   cursor: pointer;
   display: grid;
@@ -960,7 +961,7 @@
 }
 
 .idp-overview-status-heading {
-  text-align: right;
+  text-align: center;
 }
 
 .idp-overview-row .idp-player-avatar {
@@ -992,8 +993,7 @@
 }
 
 .idp-overview-player small,
-.idp-overview-focus small,
-.idp-overview-metric small {
+.idp-overview-focus small {
   color: var(--idp-muted);
   font-size: .73rem;
   font-style: normal;
@@ -1032,26 +1032,10 @@
   white-space: nowrap;
 }
 
-.idp-overview-metrics {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.idp-overview-status {
+  display: flex;
+  justify-content: center;
   min-width: 0;
-}
-
-.idp-overview-metric {
-  background: rgba(248, 250, 252, .95);
-  border: 1px solid rgba(20, 32, 51, .08);
-  border-radius: 8px;
-  display: grid;
-  gap: 2px;
-  min-height: 48px;
-  padding: 8px;
-}
-
-.idp-overview-metric strong {
-  font-size: 1.18rem;
-  line-height: 1;
 }
 
 .idp-status-pill {
@@ -1067,11 +1051,9 @@
   white-space: nowrap;
 }
 
-.idp-overview-metrics .idp-status-pill {
-  align-self: center;
-  min-height: 48px;
+.idp-overview-status .idp-status-pill {
+  min-height: 24px;
   padding: 0 8px;
-  text-align: center;
 }
 
 .idp-status-pill.is-good {
@@ -1886,7 +1868,6 @@ body.is-dark-mode .idp-overview-row {
 }
 
 body.is-dark-mode .idp-overview-insight,
-body.is-dark-mode .idp-overview-metric,
 body.is-dark-mode .idp-status-segments {
   background: rgba(31, 41, 55, .62);
 }
@@ -1983,7 +1964,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
     display: none;
   }
 
-  .idp-overview-metrics,
   .idp-overview-focus {
     grid-column: 1 / -1;
   }
@@ -2058,16 +2038,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
 
   .idp-overview-insight strong {
     font-size: 1.6rem;
-  }
-
-  .idp-overview-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .idp-overview-metric,
-  .idp-overview-metrics .idp-status-pill {
-    min-height: 42px;
-    padding: 6px;
   }
 
   .idp-player-hero,
@@ -3381,8 +3351,7 @@ body.is-dark-mode .idp-player-voice-card {
 }
 
 .idp-overview-player small,
-.idp-overview-focus small,
-.idp-overview-metric small {
+.idp-overview-focus small {
   color: #667085;
   font-size: .65rem;
 }
@@ -3394,34 +3363,6 @@ body.is-dark-mode .idp-player-voice-card {
 .idp-overview-focus em {
   color: #667085;
   font-size: .72rem;
-}
-
-.idp-overview-metrics {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.idp-overview-metric {
-  align-items: baseline;
-  background: transparent;
-  border: 0;
-  display: inline-flex;
-  gap: 4px;
-  min-height: 0;
-  padding: 0;
-}
-
-.idp-overview-metric strong {
-  font-size: .95rem;
-  font-weight: 820;
-}
-
-.idp-overview-metrics .idp-status-pill {
-  min-height: 24px;
-  padding: 0 8px;
 }
 
 .idp-status-pill {
@@ -3447,8 +3388,7 @@ body.is-dark-mode .idp-overview-command,
 body.is-dark-mode .idp-status-segments,
 body.is-dark-mode .idp-control-select,
 body.is-dark-mode .idp-search-box,
-body.is-dark-mode .idp-overview-row,
-body.is-dark-mode .idp-overview-metric {
+body.is-dark-mode .idp-overview-row {
   background-color: rgba(255, 255, 255, .78);
   color: #172033;
 }
@@ -3479,7 +3419,6 @@ body.is-dark-mode .idp-filter-option small {
 
 body.is-dark-mode .idp-overview-player small,
 body.is-dark-mode .idp-overview-focus small,
-body.is-dark-mode .idp-overview-metric small,
 body.is-dark-mode .idp-overview-focus em,
 body.is-dark-mode .idp-overview-insight small,
 body.is-dark-mode .idp-overview-insight span,
@@ -3494,7 +3433,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   }
 
   .idp-overview-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 150px;
     min-height: 0;
     padding: 9px;
   }
@@ -3504,15 +3443,9 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     grid-row: 1;
   }
 
-  .idp-overview-metrics {
+  .idp-overview-status {
     grid-column: 2;
     grid-row: 1;
-    justify-content: end;
-    max-width: 150px;
-  }
-
-  .idp-overview-metrics .idp-status-pill {
-    flex-basis: 100%;
   }
 
   .idp-overview-focus {
@@ -3629,12 +3562,9 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     gap: 8px;
   }
 
-  .idp-overview-metrics {
-    align-items: start;
+  .idp-overview-status {
     grid-column: 1;
     grid-row: auto;
-    justify-content: flex-start;
-    max-width: none;
   }
 }
 

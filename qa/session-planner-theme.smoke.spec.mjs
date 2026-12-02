@@ -178,7 +178,20 @@ for (const viewport of [
       await page.screenshot({ path: testInfo.outputPath(`${mode}-planner.png`), animations: "disabled" });
 
       await add.click();
-      await expect(overview.getByRole("menu").getByRole("button", { name: /New exercise/ })).toBeVisible();
+      const addMenu = overview.getByRole("menu");
+      const newExercise = addMenu.getByRole("button", { name: /New exercise/ });
+      await expect(newExercise).toBeVisible();
+      const anchor = await add.boundingBox();
+      const menuBounds = await addMenu.boundingBox();
+      expect(menuBounds.y).toBeGreaterThan(anchor.y + anchor.height);
+      expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+      expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(viewport.width);
+      if (viewport.width > 1180) {
+        expect(menuBounds.x).toBeCloseTo(anchor.x, 0);
+      } else {
+        expect(menuBounds.x + menuBounds.width).toBeCloseTo(anchor.x + anchor.width, 0);
+      }
+      await newExercise.click({ trial: true });
       await add.click();
       await overview.getByRole("button", { name: /Open periodization for/ }).click();
       const plan = root.locator("[data-session-periodization-overlay]");

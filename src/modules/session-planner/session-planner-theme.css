@@ -588,6 +588,13 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
+@media (min-width: 1181px) {
+  #sessionPlannerWorkspace .session-add-menu {
+    left: 0;
+    right: auto;
+  }
+}
+
 @media (max-width: 1180px) {
   #sessionPlannerWorkspace .session-planner-grid {
     grid-template-columns: minmax(0, 1fr);

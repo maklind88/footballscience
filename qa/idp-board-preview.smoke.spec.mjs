@@ -95,6 +95,7 @@ for (const width of [1450, 390]) {
     await preview.click();
     await expect(dialog.getByRole("button", { name: "Close preview", exact: true })).toBeFocused();
     await expect(dialog.getByRole("heading", { name: "1v1", exact: true })).toBeVisible();
+    await expect(startBoard.locator(".session-pitch-diagram")).toHaveClass(/\bsession-pitch-diagram-mode-full-wide\b/);
     await expect(frame).toHaveText("Frame 1 / 2");
     await expect.poll(() => pitchPosition(attacker(startBoard))).toBeCloseTo(20, 1);
     await expect(startBoard.locator(".session-visual-board-surface")).toBeInViewport({ ratio: .95 });
@@ -172,9 +173,11 @@ test("Staff only shares a saved exercise after confirming the player preview", a
   await page.locator(`[data-idp-board-select="${draft.id}"]`).click();
   await expect(share).toHaveCount(0);
   await page.locator("[data-idp-board-new]").click();
-  await expect(page.getByRole("dialog", { name: "IDP Player Board", exact: true })).toBeVisible();
+  const editor = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
+  await expect(editor).toBeVisible();
   await expect(share).toHaveCount(0);
-  await page.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
+  await editor.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
+  await expect(editor).toBeHidden();
   await page.locator(`[data-idp-board-select="${saved.id}"]`).click();
   await expect(share).toBeVisible();
   expect(previewRequests).toEqual([]);

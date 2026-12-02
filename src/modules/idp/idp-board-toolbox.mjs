@@ -161,7 +161,8 @@ export function syncIdpBoardToolbox(root, state = {}, block = {}) {
   for (const attr of ["width", "style"]) {
     modal.querySelector(`[data-session-tactical-${attr}]`).closest("label").hidden = !types.some((type) => strokeTools.has(type));
   }
-  modal.querySelector("[data-session-tactical-color]").closest("label").hidden = !types.some((type) => type && type !== "remove" && type !== "ball");
+  const colourRow = modal.querySelector(".session-tacticalboard-colour-row");
+  if (colourRow) colourRow.hidden = !types.some((type) => type && type !== "remove" && type !== "ball");
   modal.querySelector(".session-tacticalboard-arrange").hidden = selected.length < 2;
   const number = modal.querySelector("[data-idp-board-player-number]");
   const player = selected.length === 1 && selected[0].type.endsWith("-player") ? selected[0] : null;

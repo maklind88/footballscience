@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+async function expectUprightPitch(pitch) {
+  await expect(pitch).toHaveClass(/\bsession-pitch-diagram-mode-full\b/);
+  const top = pitch.locator(".session-pitch-goal-top");
+  const bottom = pitch.locator(".session-pitch-goal-bottom");
+  await expect(top).toBeVisible();
+  await expect(bottom).toBeVisible();
+  const topBox = await top.boundingBox();
+  const bottomBox = await bottom.boundingBox();
+  expect(topBox.x + topBox.width / 2).toBeCloseTo(bottomBox.x + bottomBox.width / 2);
+  expect(topBox.y + topBox.height).toBeLessThan(bottomBox.y);
+}
+
 for (const width of [1450, 390]) {
   test(`IDP toolbox, material, drawing and history at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
@@ -29,13 +41,15 @@ for (const width of [1450, 390]) {
     });
     await page.locator('[data-idp-player="p1"]').click();
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
+    await expectUprightPitch(page.locator(".idp-player-board-pitch-preview .session-pitch-diagram"));
     await page.locator("[data-idp-board-new]").click();
     const modal = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
     const canvas = modal.locator("[data-session-tactical-canvas]");
     await expect(modal).toBeVisible();
     const pitchView = modal.locator("[data-session-tactical-pitch-mode]");
     await expect(pitchView).toBeVisible();
-    await expect(pitchView).toHaveValue("full-wide");
+    await expect(pitchView).toHaveValue("full");
+    await expectUprightPitch(canvas.locator(".session-pitch-diagram"));
     const settingsMenu = modal.locator("details.idp-board-settings-menu");
     const settingsToggle = settingsMenu.locator(":scope > summary");
     const widthSetting = settingsMenu.locator("label:has([data-session-tactical-width])");

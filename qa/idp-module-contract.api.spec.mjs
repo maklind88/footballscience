@@ -1376,6 +1376,8 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain('class="idp-player-avatar has-photo"');
   expect(overviewHtml).toContain("data:image/png;base64,overview123");
   expect(overviewHtml).toMatch(/class="idp-overview-row is-header" role="row">\s*<span>Player<\/span>\s*<span>Current Focus<\/span>\s*<span class="idp-overview-status-heading">Status<\/span>\s*<\/div>/);
+  expect(overviewHtml).not.toContain("<small>Current Focus</small>");
+  expect(overviewHtml).toMatch(/class="idp-overview-focus">\s*<strong>Receive under pressure<\/strong>\s*<em>Tactical<\/em>/);
   expect(overviewHtml).not.toContain("Next Action");
   expect(overviewHtml).not.toContain("Review clip bank");
   expect(overviewHtml).not.toContain("<small>Observations</small>");

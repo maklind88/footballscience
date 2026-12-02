@@ -495,7 +495,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           </span>
         </span>
         <span class="idp-overview-focus">
-          <small>Current Focus</small>
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>
           <em>${escapeHtml(idpInactive ? "Inactive from Squad Room" : focus.category || "Tactical")}</em>
         </span>

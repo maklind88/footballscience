@@ -992,8 +992,7 @@
   white-space: nowrap;
 }
 
-.idp-overview-player small,
-.idp-overview-focus small {
+.idp-overview-player small {
   color: var(--idp-muted);
   font-size: .73rem;
   font-style: normal;
@@ -3350,8 +3349,7 @@ body.is-dark-mode .idp-player-voice-card {
   font-weight: 820;
 }
 
-.idp-overview-player small,
-.idp-overview-focus small {
+.idp-overview-player small {
   color: #667085;
   font-size: .65rem;
 }
@@ -3418,7 +3416,6 @@ body.is-dark-mode .idp-filter-option small {
 }
 
 body.is-dark-mode .idp-overview-player small,
-body.is-dark-mode .idp-overview-focus small,
 body.is-dark-mode .idp-overview-focus em,
 body.is-dark-mode .idp-overview-insight small,
 body.is-dark-mode .idp-overview-insight span,
@@ -3450,10 +3447,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
   .idp-overview-focus {
     grid-column: 1 / -1;
-  }
-
-  .idp-overview-focus small {
-    display: none;
   }
 }
 

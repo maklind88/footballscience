@@ -2278,6 +2278,8 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   min-width: 0;
+  border-block-start: 1px solid var(--fs-code-line, var(--fs-border, #e4e9e6));
+  padding-block-start: 6px;
 }
 
 .video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group {

@@ -156,12 +156,32 @@ for (const width of [1418, 1170, 390]) {
     const toolboxBounds = await toolbox.boundingBox();
     const eraseBounds = await erase.boundingBox();
     expect(eraseBounds.x + eraseBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
+    const boardActions = modal.getByRole("region", { name: "Board actions", exact: true });
+    for (const name of ["Undo", "Redo", "Copy selected", "Paste", "Delete selected", "Delete all"]) {
+      const button = boardActions.getByRole("button", { name, exact: true });
+      await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
+      await expect(button).toHaveText("");
+      await expect(button).toHaveAttribute("title", name === "Delete all" ? "Delete all drawings" : name);
+    }
+    const upload = boardActions.getByLabel("Upload image", { exact: true });
+    const uploadControl = boardActions.locator(".session-tacticalboard-upload");
+    await expect(uploadControl.locator("svg")).toBeVisible();
+    await expect(uploadControl).toHaveText("");
+    await expect(upload).toHaveAttribute("accept", "image/*");
     if (width === 1418) {
       expect(eraseBounds.y + eraseBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
       const inspector = modal.locator(".session-tacticalboard-inspector");
       const inspectorBounds = await inspector.boundingBox();
       const clearBounds = await inspector.getByRole("button", { name: "Delete all", exact: true }).boundingBox();
       expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(inspectorBounds.y + inspectorBounds.height - 2);
+      await boardActions.getByRole("button", { name: "Delete selected", exact: true }).focus();
+      await page.keyboard.press("Tab");
+      await expect(upload).toBeFocused();
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        uploadControl.click(),
+      ]);
+      expect(await chooser.element().getAttribute("aria-label")).toBe("Upload image");
     }
     for (const button of await tools.all()) {
       const layout = await button.evaluate((node) => {

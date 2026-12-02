@@ -2,7 +2,7 @@ import {
   getTacticalBoardElementEndpointCoordinates,
   renderTacticalBoardSvgElement,
 } from "../tactical-board/index.mjs";
-import { renderTacticalPlaybackControls } from "./session-planner-tactical-playback-renderer.mjs";
+import { renderTacticalPlaybackControls, renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
 import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
 import { getTacticalPlayerDisplay, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
@@ -711,6 +711,25 @@ upload: `
         <path d="M5 15v4.5h14V15"></path>
       </svg>
     `,
+copy: `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+        <path d="M16 4H6a2 2 0 0 0-2 2v10"></path>
+      </svg>
+    `,
+paste: `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-2"></path>
+        <rect x="8" y="3" width="8" height="5" rx="1.5"></rect>
+        <path d="M8 12h8m-8 4h6"></path>
+      </svg>
+    `,
+clearBoard: `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+        <path d="m9 9 6 6m0-6-6 6"></path>
+      </svg>
+    `,
 };
 return icons[name] ?? "";
 }
@@ -949,17 +968,28 @@ ${group.tools
                 <span>Board actions</span>
               </div>
               <div class="session-tacticalboard-actions">
-                <button type="button" class="session-tacticalboard-undo" data-session-undo-board="tactical">Undo</button>
-                <button type="button" class="session-tacticalboard-redo" data-session-redo-board="tactical">Redo</button>
-                <button type="button" class="session-tacticalboard-copy-selected" data-session-copy-tactical-selected>Copy selected</button>
-                <button type="button" class="session-tacticalboard-paste" data-session-paste-tactical-clipboard>Paste</button>
-                <button type="button" class="session-tacticalboard-delete-selected" data-session-delete-tactical-selected>Delete selected</button>
-                <label class="session-media-upload-button session-tacticalboard-upload">
+                <button type="button" class="session-tacticalboard-undo" data-session-undo-board="tactical" aria-label="Undo" title="Undo">
+                  ${renderTacticalPlaybackIcon("undo")}
+                </button>
+                <button type="button" class="session-tacticalboard-redo" data-session-redo-board="tactical" aria-label="Redo" title="Redo">
+                  ${renderTacticalPlaybackIcon("redo")}
+                </button>
+                <button type="button" class="session-tacticalboard-copy-selected" data-session-copy-tactical-selected aria-label="Copy selected" title="Copy selected">
+                  ${renderSessionPlannerActionIcon("copy")}
+                </button>
+                <button type="button" class="session-tacticalboard-paste" data-session-paste-tactical-clipboard aria-label="Paste" title="Paste">
+                  ${renderSessionPlannerActionIcon("paste")}
+                </button>
+                <button type="button" class="session-tacticalboard-delete-selected" data-session-delete-tactical-selected aria-label="Delete selected" title="Delete selected">
+                  ${renderTacticalPlaybackIcon("trash")}
+                </button>
+                <label class="session-media-upload-button session-tacticalboard-upload" title="Upload image">
                   ${renderSessionPlannerActionIcon("upload")}
-                  <span>Upload image</span>
-                  <input class="session-upload-input" type="file" accept="image/*" data-session-upload-visual />
+                  <input class="session-upload-input" type="file" accept="image/*" aria-label="Upload image" data-session-upload-visual />
                 </label>
-                <button type="button" class="session-tacticalboard-clear" data-session-clear-board title="Delete all drawings">Delete all</button>
+                <button type="button" class="session-tacticalboard-clear" data-session-clear-board aria-label="Delete all" title="Delete all drawings">
+                  ${renderSessionPlannerActionIcon("clearBoard")}
+                </button>
               </div>
             </section>
           </aside>

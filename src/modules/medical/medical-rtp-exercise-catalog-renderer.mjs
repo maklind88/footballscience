@@ -1,107 +1,53 @@
-import {
-  getMedicalRtpExerciseBankSearchText,
-  getMedicalRtpExerciseCatalogItems,
-  medicalRtpExerciseBankFilterOptions,
-} from "./medical-rtp-exercise-bank-data.mjs";
-import { renderMedicalRtpExerciseThumbnail } from "./medical-rtp-exercise-diagram-renderer.mjs";
+import { getMedicalRtpExerciseBankSearchText, getMedicalRtpExerciseCatalogItems, medicalRtpExerciseBankFilterOptions } from "./medical-rtp-exercise-bank-data.mjs";
+import { getMedicalExerciseDemonstration, getMedicalExerciseBodyAreas, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
 
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+const defaultEscapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+const phaseLabels = { rehab: "Rehabilitation", modified: "Modified training", full: "Full training", match: "Match preparation", video: "With video" };
 
-const compactJoin = (items = [], limit = 2, fallback = "") => {
-  const list = (Array.isArray(items) ? items : [items]).filter(Boolean).slice(0, limit);
-  return list.length ? list.join(" / ") : fallback;
-};
+export function createMedicalRtpExerciseCatalogRenderer({ escapeHtml: e = defaultEscapeHtml } = {}) {
+  const renderSelect = (label, key, options) => `<label><span>${e(label)}</span><select data-medical-rtp-exercise-filter="${key}" aria-label="${e(label)}"><option value="all">All</option>${options.map(value => `<option value="${e(value)}">${e(phaseLabels[value] || value)}</option>`).join("")}</select></label>`;
 
-export function createMedicalRtpExerciseCatalogRenderer({ escapeHtml = defaultEscapeHtml } = {}) {
-  const renderSelect = (label, key, options = []) => `
-<label>
-<span>${escapeHtml(label)}</span>
-<select data-medical-rtp-exercise-filter="${escapeHtml(key)}" aria-label="${escapeHtml(label)}">
-<option value="all">All</option>
-${options.map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("")}
-</select>
-</label>
-`;
-
-  const renderExerciseCard = (exercise = {}) => {
-    const searchText = getMedicalRtpExerciseBankSearchText(exercise);
-    const thumbnail = exercise.thumbnail || {};
-    const linkedCount = Array.isArray(exercise.linkedProfiles) ? exercise.linkedProfiles.length : 0;
-    return `
-<article
-class="medical-rtp-exercise-catalog-card medical-rtp-exercise-${escapeHtml(exercise.riskLevel)}"
-data-medical-rtp-exercise
-data-search="${escapeHtml(searchText)}"
-data-phase="${escapeHtml((exercise.phases || []).join(" "))}"
-data-tissue="${escapeHtml((exercise.tissueTypes || []).join(" "))}"
-data-demand="${escapeHtml((exercise.footballDemands || []).join(" "))}"
-data-risk="${escapeHtml(exercise.riskLevel || "")}"
->
-<div class="medical-rtp-exercise-thumb" aria-label="${escapeHtml(thumbnail.altText || `${exercise.name} thumbnail`)}">
-${renderMedicalRtpExerciseThumbnail(exercise, escapeHtml)}
-<small>${escapeHtml(exercise.mediaStatus === "uploaded" ? "Quality-assured media" : "Technique diagram")}</small>
-</div>
-<div class="medical-rtp-exercise-catalog-body">
-<header>
-<span>${escapeHtml(compactJoin(exercise.phases, 2, "phase"))}</span>
-<strong>${escapeHtml(exercise.name)}</strong>
-</header>
-<p>${escapeHtml(exercise.intent)}</p>
-<div class="medical-rtp-exercise-meta">
-<span>${escapeHtml(compactJoin(exercise.tissueTypes, 2, "tissue"))}</span>
-<span>${escapeHtml(compactJoin(exercise.footballDemands, 2, "football demand"))}</span>
-<span>${escapeHtml(exercise.riskLevel || "risk")}</span>
-</div>
-<div class="medical-rtp-exercise-program-row">
-<span><strong>Gate</strong>${escapeHtml(exercise.programBuilder?.gateCriteria?.[0] || "Stable symptoms and quality")}</span>
-<span><strong>Next</strong>${escapeHtml(exercise.programBuilder?.nextExposure || exercise.progression || "Progress after review")}</span>
-</div>
-<footer>
-<small>${escapeHtml(linkedCount ? `${linkedCount} linked profiles` : "Profile linking ready")}</small>
-<small>${escapeHtml(exercise.evidenceLevel || "Evidence level")}</small>
-</footer>
-</div>
-</article>
-`;
+  const renderCard = (exercise) => {
+    const media = getMedicalExerciseDemonstration(exercise);
+    const areas = getMedicalExerciseBodyAreas(exercise);
+    return `<article class="medical-rtp-exercise-catalog-card" data-medical-rtp-exercise="${e(exercise.id)}" data-search="${e(getMedicalRtpExerciseBankSearchText(exercise))}" data-phase="${e(exercise.phases.join(" "))}" data-body="${e(areas.join("|"))}" data-tissue="${e(exercise.tissueTypes.join(" "))}" data-risk="${e(exercise.riskLevel)}" data-media="${media ? "video" : "none"}">
+${renderMedicalExerciseMedia(exercise, e)}
+<div class="medical-rtp-exercise-catalog-body"><header><span>${e(areas.slice(0, 2).join(" / "))}</span><strong>${e(exercise.name)}</strong></header>
+<p>${e(exercise.equipment.join(" / "))}</p>
+<footer><small>${media ? e(media.source) : e(phaseLabels[exercise.phases[0]] || "Clinical review")}</small><button type="button" data-medical-exercise-detail="${e(exercise.id)}" aria-label="View ${e(exercise.name)}">View exercise</button></footer></div></article>`;
   };
 
-  const renderExerciseCatalog = () => {
-    const exercises = getMedicalRtpExerciseCatalogItems();
-    return `
-<section class="medical-rtp-exercise-catalog" data-medical-rtp-exercise-catalog aria-label="RTP Exercise Bank">
-<header>
-<div>
-<strong>Exercises</strong>
-</div>
-<b>${escapeHtml(String(exercises.length))} exercises</b>
-</header>
+  const renderExerciseCatalog = ({ targets = [], selectedPlanId = "", canEdit = false } = {}) => {
+    const exercises = getMedicalRtpExerciseCatalogItems().sort((a, b) => Number(Boolean(getMedicalExerciseDemonstration(b))) - Number(Boolean(getMedicalExerciseDemonstration(a))));
+    return `<section class="medical-rtp-exercise-catalog" data-medical-rtp-exercise-catalog aria-label="RTP Exercise Bank">
+<div class="medical-exercise-target"><label><span>Player / injury</span><select data-medical-exercise-target aria-label="Player / injury" ${canEdit ? "" : "disabled"}><option value="">Browse without assigning</option>${targets.map(target => `<option value="${e(target.id)}"${target.id === selectedPlanId ? " selected" : ""}>${e(target.label)}</option>`).join("")}</select></label><span data-medical-exercise-feedback role="status"></span></div>
+<div data-medical-exercise-browse>
 <form class="medical-rtp-exercise-controls" data-medical-rtp-exercise-controls>
-<label class="medical-rtp-library-search">
-<span>Exercise search</span>
-<input type="search" data-medical-rtp-exercise-search placeholder="Search exercise, tissue, phase, demand, equipment or gate" />
-</label>
-${renderSelect("Tissue", "tissue", medicalRtpExerciseBankFilterOptions.tissueTypes)}
-${renderSelect("Phase", "phase", medicalRtpExerciseBankFilterOptions.phases)}
-${renderSelect("Risk", "risk", medicalRtpExerciseBankFilterOptions.riskLevels)}
+<label class="medical-rtp-library-search"><span>Search exercises</span><input type="search" data-medical-rtp-exercise-search aria-label="Search exercises" placeholder="Exercise, body area or equipment" /></label>
+${renderSelect("Body area", "body", [...new Set(exercises.flatMap(getMedicalExerciseBodyAreas))].sort())}
+${renderSelect("Stage", "phase", medicalRtpExerciseBankFilterOptions.phases)}
+${renderSelect("Demonstration", "media", ["video"])}
 </form>
-<div class="medical-rtp-library-meta">
-<span><strong data-medical-rtp-exercise-count>${escapeHtml(String(exercises.length))}</strong> exercises visible</span>
-</div>
-<div class="medical-rtp-exercise-catalog-grid">
-${exercises.map(renderExerciseCard).join("")}
-</div>
-<div class="medical-empty-inline medical-rtp-exercise-empty" data-medical-rtp-exercise-empty hidden>No RTP exercises match the current search and filters.</div>
-</section>
-`;
+<div class="medical-rtp-library-meta" role="status"><span><strong data-medical-rtp-exercise-count>${exercises.length}</strong> exercises</span></div>
+<div class="medical-rtp-exercise-catalog-grid">${exercises.map(renderCard).join("")}</div>
+<div class="medical-empty-inline" data-medical-rtp-exercise-empty hidden>No exercises match these filters.</div>
+</div><div data-medical-exercise-details hidden></div></section>`;
   };
 
-  return {
-    renderExerciseCatalog,
+  const renderExerciseDetails = (exercise, { canEdit = false } = {}) => {
+    const media = getMedicalExerciseDemonstration(exercise);
+    const list = values => `<ul>${values.map(value => `<li>${e(value)}</li>`).join("")}</ul>`;
+    return `<button type="button" class="medical-exercise-back" data-medical-exercise-back>Back to exercises</button>
+<header class="medical-exercise-detail-heading"><span>${e(getMedicalExerciseBodyAreas(exercise).join(" / "))}</span><h3 tabindex="-1">${e(exercise.name)}</h3><p>${e(exercise.intent)}</p></header>
+<div class="medical-exercise-detail-layout"><div>${renderMedicalExerciseMedia(exercise, e)}
+${media ? `<p class="medical-exercise-source">${e(media.title)} / <a href="${e(media.sourceUrl)}" target="_blank" rel="noopener noreferrer">${e(media.source)}</a></p>` : ""}
+<p class="medical-exercise-caution">Clinical staff must confirm suitability, restrictions and dose for this injury.</p>
+<dl class="medical-exercise-facts"><dt>Equipment</dt><dd>${e(exercise.equipment.join(", ") || "None specified")}</dd><dt>Training stage</dt><dd>${e(exercise.phases.map(phase => phaseLabels[phase] || phase).join(" / "))}</dd></dl>
+</div><div class="medical-exercise-detail-notes">
+<section><h4>Stop or review if</h4>${list(exercise.holdRules)}</section>
+<details><summary>Load and progression reference</summary><dl class="medical-exercise-facts"><dt>Catalogue dose, not a prescription</dt><dd>${e(exercise.dosage)}</dd><dt>Make easier</dt><dd>${e(exercise.regression)}</dd><dt>Progress after review</dt><dd>${e(exercise.progression)}</dd></dl></details>
+<button type="button" class="medical-exercise-use" data-medical-exercise-use="${e(exercise.id)}" ${canEdit ? "" : "disabled"}>Choose for program</button>
+</div></div>`;
   };
+  return { renderExerciseCatalog, renderExerciseDetails };
 }

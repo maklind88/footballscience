@@ -1,3 +1,5 @@
+import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
+
 function getTeamInitials(teamName = "") {
   return (
     String(teamName || "Medical")
@@ -38,6 +40,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
         };
 
   let recommendationFeedback = null;
+  let renderedScope;
   function renderMedicalTeamWorkspace(message, options = {}) {
     const workspace = getWorkspace();
     if (!workspace) {
@@ -61,6 +64,11 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       setOperationsTab(operationsTab);
       const showAvailabilityWorkspace = !canViewPrivateDetails() || operationsTab === "availability";
       const showRecoveryWorkspace = canViewPrivateDetails() && operationsTab === "recovery";
+      const bridge = workspace.ownerDocument?.defaultView?.footballScienceCentralState;
+      const readScope = bridge?.getReadScope?.() || "";
+      const exerciseDrafts = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function")
+        ? captureMedicalExerciseForms(workspace) : [];
+      renderedScope = readScope;
       workspace.innerHTML = `
 <div class="medical-shell">
 <header class="medical-hero">
@@ -87,6 +95,7 @@ ${
 ${playerModalRenderer.renderPlayerModal(options)}
 </div>
 `;
+      restoreMedicalExerciseForms(workspace, exerciseDrafts);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");

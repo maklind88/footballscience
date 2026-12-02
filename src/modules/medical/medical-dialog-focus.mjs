@@ -53,6 +53,8 @@ export function bindMedicalDialogFocus(workspace, win = globalThis) {
     if (next) {
       if (!next.contains(doc.activeElement)) focusFirst(next);
     } else if (previous) {
+      // A dialog action may deliberately continue in a visible form outside the dialog.
+      if (visible(doc.activeElement) && workspace.contains(doc.activeElement) && !previous.contains(doc.activeElement)) return;
       const [attr, value] = returnDescriptor || [];
       const replacement = attr && Array.from(workspace.querySelectorAll(`[${attr}]`))
         .find((node) => node.getAttribute(attr) === value && visible(node));

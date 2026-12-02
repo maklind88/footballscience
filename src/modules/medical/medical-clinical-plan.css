@@ -1,6 +1,7 @@
 @import url("./medical-clinical-library.css");
 @import url("./medical-clinical-tools.css");
 @import url("./medical-clinical-dialogs.css");
+@import url("./medical-rtp-workflow.css");
 
 #medicalTeamWorkspace .medical-plan-case-section {
   overflow: hidden;

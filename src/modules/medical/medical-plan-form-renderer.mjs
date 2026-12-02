@@ -129,7 +129,7 @@ ${exercises
     return `
 <section class="medical-rtp-tracker-group">
 <header>
-<h4>${escapeHtml(group.label)}</h4>
+<h4>${escapeHtml(group.key === "gateCriteria" ? "Before progressing" : group.key === "holdRules" ? "Stop or review if" : group.label)}</h4>
 <span>${items.length} item${items.length === 1 ? "" : "s"}</span>
 </header>
 ${items.length
@@ -192,7 +192,7 @@ ${renderExerciseStarterCards(profile, 3)}
 <section class="medical-rtp-program-blueprint medical-rtp-program-tracker" aria-label="Medical RTP program tracker">
 <header>
 <div>
-<span>RTP Progress Tracker</span>
+<span>Progress review</span>
 <strong>${escapeHtml(summary.completionLabel)}</strong>
 <small>${escapeHtml(summary.nextDecision)}</small>
 </div>
@@ -240,16 +240,16 @@ ${renderRtpGuideStarterPreview(selectedProfile)}
 <section class="medical-rtp-program-blueprint medical-rtp-program-editor" aria-label="Medical RTP program builder">
 <header>
 <div>
-<strong>${hasProgram ? "RTP program" : "New RTP program"}</strong>
+<strong>${hasProgram ? "Program settings" : "Build the rehab plan"}</strong>
 </div>
-<small>Medical-owned / not coach-visible by default</small>
+<small>Private medical plan</small>
 </header>
+<details class="medical-rtp-template-tools">
+<summary>Choose a rehab guide</summary>
 ${renderRtpGuideProgramLoader(draft, canEdit)}
-<div class="medical-rtp-program-case-link">
-<span><strong>Medical case</strong>${escapeHtml(draft.planId || "New case draft")}</span>
-<span><strong>RTP source</strong>${escapeHtml(draft.rtpLibraryProfileName || "No RTP Library starter applied")}</span>
-<span><strong>Evidence</strong>${escapeHtml(draft.rtpLibraryEvidenceLevel || "Not set")}</span>
-</div>
+</details>
+<details class="medical-rtp-template-tools" ${hasProgram ? "" : "open"}>
+<summary>Goals, loading and progression</summary>
 <div class="medical-rtp-program-editor-grid">
 ${renderProgramField({
   name: "rtpProgramPhases",
@@ -285,14 +285,14 @@ ${renderProgramField({
 })}
 ${renderProgramField({
   name: "rtpProgramGateCriteria",
-  label: "Gate criteria",
+  label: "Before progressing",
   items: draft.rtpProgramGateCriteria,
   placeholder: "Pain-free maximal contraction\nRepeated sprint exposure completed",
   canEdit,
 })}
 ${renderProgramField({
   name: "rtpProgramExercises",
-  label: "Exercise starters",
+  label: "Exercise reference notes",
   items: draft.rtpProgramExercises,
   placeholder: "Nordic hamstring progression | phase: full | demand: max velocity | hold: sharp pain\nTempo run exposure | phase: modified | demand: running volume",
   rows: 5,
@@ -308,12 +308,13 @@ ${renderProgramField({
 })}
 ${renderProgramField({
   name: "rtpProgramHoldRules",
-  label: "Hold rules",
+  label: "Stop or review if",
   items: draft.rtpProgramHoldRules,
   placeholder: "Hold if pain increases\nHold if next-day response is worse",
   canEdit,
 })}
 </div>
+</details>
 </section>
 `;
   };
@@ -427,9 +428,9 @@ ${hasRtpLibraryStarter ? `
 <p>${escapeHtml(draft.rtpLibrarySummary)}</p>
 </section>
 ` : ""}
-${renderRtpProgramBuilder(draft, canEdit)}
 ${renderRtpProgramFocus(draft, trackerSummary, options)}
 ${renderRtpProgramTracker(draft, canEdit, options)}
+${renderRtpProgramBuilder(draft, canEdit)}
 </div>
 </details>
 <label>

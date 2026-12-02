@@ -33,6 +33,8 @@ async function openMedical(page) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
   await page.addInitScript(() => {
+    if (localStorage.getItem("qa-medical-design-seeded")) return;
+    localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
     const players = values.map((participation, index) => ({
       id: `qa-design-${participation}`, name: `Design Player ${index + 1}`, number: index + 1,
@@ -183,7 +185,7 @@ for (const width of [1470, 820, 390, 320]) {
 
     await page.locator('[data-medical-ops-tab="programs"]').click();
     await page.locator('[data-medical-select-board-plan="qa-design-case"]').click();
-    await page.locator("[data-medical-rtp-exercise-open]").click();
+    await page.locator('.medical-program-workflow [data-medical-rtp-exercise-open="qa-design-case"]').click();
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     await expectDialogFits(page, bank);
     await expect(bank.locator(".medical-rtp-exercise-catalog-card").first()).toBeVisible();
@@ -205,6 +207,99 @@ for (const width of [1470, 820, 390, 320]) {
 async function expectPageFits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
+
+for (const width of [1418, 390]) {
+  test(`Medical guided RTP workflow assigns, edits and retains exercises at ${width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    const readPlan = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans.find(plan => plan.id === "qa-design-case"));
+    const before = await readPlan();
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+    const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+    await expect(panel.locator(".medical-program-workflow")).toBeVisible();
+    await panel.getByRole("button", { name: "Choose exercises" }).click();
+    const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+    await expect(bank.getByLabel("Player / injury")).toHaveValue("qa-design-case");
+    await bank.getByLabel("Demonstration", { exact: true }).selectOption("video");
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(10);
+    await page.screenshot({ path: testInfo.outputPath(`rtp-bank-${width}.png`) });
+    await bank.getByRole("searchbox", { name: "Search exercises" }).fill("step-down");
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(1);
+    await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).click();
+    await expect(bank.getByRole("heading", { name: "Single-leg squat / step-down control" })).toBeVisible();
+    await expect(bank.locator("[data-medical-exercise-details] a.medical-exercise-media")).toHaveAttribute("href", "https://www.youtube.com/watch?v=Pivfr1P-_qc");
+    await page.screenshot({ path: testInfo.outputPath(`rtp-exercise-${width}.png`) });
+    await bank.getByRole("button", { name: "Choose for program", exact: true }).click();
+    await expect(bank).toBeHidden();
+    expect(await readPlan()).toEqual(before);
+    const form = panel.locator("[data-medical-board-exercise-form]");
+    await expect(form.locator('[name="title"]')).toHaveValue("Single-leg squat / step-down control");
+    await expect(form.locator('[name="dose"]')).toHaveValue("");
+    await expect(form.locator('[name="dose"]')).toBeFocused();
+    await expect(form.locator('[name="focusArea"]')).toHaveValue("general");
+    await form.locator('[name="dose"]').fill("2 x 5");
+    await form.locator('[name="detail"]').fill("QA only: clinician-reviewed dose");
+    await form.getByRole("button", { name: "Add to program", exact: true }).click();
+    await expect(panel.locator(".medical-rehab-program-row")).toHaveCount(2);
+    await expect(panel.locator(".medical-rehab-program-row").last()).toContainText("Rehab / General");
+    await expect(page.locator(".medical-board-editor-overlay:visible")).toHaveCount(0);
+    await panel.getByRole("button", { name: "Edit Single-leg squat / step-down control", exact: true }).click();
+    await expect(form.locator('[name="dose"]')).toHaveValue("2 x 5");
+    await form.locator('[name="dose"]').fill("3 x 5");
+    await form.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(panel.locator(".medical-rehab-program-row")).toHaveCount(2);
+    await expect(panel.locator(".medical-rehab-program-dose").last()).toHaveText("3 x 5");
+    const saved = await readPlan();
+    expect(saved.medicalBoard.elements).toMatchObject(before.medicalBoard.elements);
+    expect(saved.medicalBoard.exercises[0]).toMatchObject(before.medicalBoard.exercises[0]);
+    expect(saved.participation).toBe(before.participation);
+    await page.reload();
+    await expect(page.locator("#medicalTeamWorkspace")).toBeVisible();
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    if (await page.locator('[data-medical-open-program-detail="qa-design-case"]').isVisible()) {
+      await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+    }
+    await expect(panel.locator(".medical-rehab-program-dose").last()).toHaveText("3 x 5");
+    await page.screenshot({ path: testInfo.outputPath(`rtp-program-${width}.png`) });
+    await expectPageFits(page);
+    await panel.locator('.medical-program-workflow [data-medical-rtp-focus="review"]').click();
+    await expect(page.locator("#medicalInjuryPlanForm")).toBeVisible();
+    await expect(page.locator(".medical-rtp-program-tracker")).toBeVisible();
+    expect((await readPlan()).medicalBoard.exercises).toEqual(saved.medicalBoard.exercises);
+  });
+}
+
+test("Medical exercise browsing never assigns without an explicit player and preserves unfinished drafts", async ({ page }) => {
+  await openMedical(page);
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+  const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+  await bank.locator("[data-medical-exercise-detail]").first().click();
+  await bank.getByRole("button", { name: "Choose for program" }).click();
+  await expect(bank.locator("[data-medical-exercise-feedback]")).toHaveText("Select a player and injury first.");
+  await expect(bank.getByLabel("Player / injury")).toBeFocused();
+  await bank.getByLabel("Player / injury").selectOption("qa-design-case");
+  await bank.getByRole("button", { name: "Choose for program" }).click();
+  const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+  const form = panel.locator("[data-medical-board-exercise-form]");
+  await form.locator('[name="title"]').fill("Unfinished custom exercise");
+  await panel.getByRole("button", { name: "Choose exercises" }).click();
+  await bank.locator("[data-medical-exercise-detail]").first().click();
+  await bank.getByRole("button", { name: "Choose for program" }).click();
+  await page.getByRole("button", { name: "Keep draft", exact: true }).click();
+  await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).click();
+  await expect(form.locator('[name="title"]')).toHaveValue("Unfinished custom exercise");
+  await form.locator('[name="dose"]').fill("2 x 6");
+  await page.evaluate(async () => {
+    const { renderMedicalTeamWorkspace } = await import("/src/modules/medical/medical-runtime-accessors.mjs");
+    renderMedicalTeamWorkspace();
+  });
+  await expect(form.locator('[name="title"]')).toHaveValue("Unfinished custom exercise");
+  await expect(form.locator('[name="dose"]')).toHaveValue("2 x 6");
+  await expect(panel.locator(".medical-rehab-program-row")).toHaveCount(1);
+});
 
 for (const width of [1470, 820, 390, 320]) {
   test(`Medical clinical design keeps controls, details and percentage colors at ${width}px`, async ({ page }, testInfo) => {

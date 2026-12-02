@@ -1,0 +1,114 @@
+import { test, expect } from "@playwright/test";
+import { createMedicalRtpExerciseCatalogRenderer } from "../src/modules/medical/medical-rtp-exercise-catalog-renderer.mjs";
+import { medicalExerciseDemonstrations } from "../src/modules/medical/medical-rtp-exercise-media.mjs";
+import { getMedicalRtpExerciseCatalogItems } from "../src/modules/medical/medical-rtp-exercise-bank-data.mjs";
+import { updateMedicalProgramExercise } from "../src/modules/medical/medical-program-exercise-update.mjs";
+import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "../src/modules/medical/medical-exercise-form-drafts.mjs";
+import { createMedicalWorkspaceRuntimeRenderer } from "../src/modules/medical/medical-workspace-runtime-renderer.mjs";
+
+test("RTP catalogue preserves all exercises, escapes targets and separates choosing from saving", () => {
+  const markup = createMedicalRtpExerciseCatalogRenderer().renderExerciseCatalog({
+    targets: [{ id: 'plan"bad', label: '<img src=x onerror=alert(1)>' }], canEdit: true,
+  });
+  expect((markup.match(/data-medical-rtp-exercise="/g) || []).length).toBe(getMedicalRtpExerciseCatalogItems().length);
+  expect(markup).toContain("&lt;img");
+  expect(markup).not.toContain("<img src=x");
+});
+
+test("RTP demonstrations are exact catalogue mappings with provenance and privacy-safe media", () => {
+  const items = getMedicalRtpExerciseCatalogItems();
+  expect(Object.keys(medicalExerciseDemonstrations)).toHaveLength(10);
+  for (const [id, media] of Object.entries(medicalExerciseDemonstrations)) {
+    const item = items.find(value => value.id === id);
+    expect(item).toBeTruthy();
+    expect(media.videoId).toMatch(/^[a-zA-Z0-9_-]{11}$/);
+    expect(new URL(media.sourceUrl).protocol).toBe("https:");
+    const markup = createMedicalRtpExerciseCatalogRenderer().renderExerciseDetails(item, { canEdit: true });
+    expect(markup).toContain('rel="noopener noreferrer"');
+    expect(markup).toContain('referrerpolicy="no-referrer"');
+    expect(markup).not.toContain("<iframe");
+    expect(markup).toContain("Catalogue dose, not a prescription");
+    expect(markup).toContain("Choose for program");
+    expect(markup).not.toContain('type="submit"');
+  }
+});
+
+test("RTP exercise edits retain identity, other exercises, board drawings and legacy references", () => {
+  const original = { id: "e1", title: "Step down", phase: "Rehab", dose: "2 x 5", focusArea: "knee", detail: "Review", createdAt: "2026-12-01T12:00:00Z" };
+  const other = { id: "e2", title: "Balance" };
+  const board = { pitchMode: "full-wide", elements: [{ id: "cone-1", type: "cone" }], exercises: [original, other] };
+  const plan = { rtpProgramExercises: ["Legacy exercise", "Step down | Rehab | 2 x 5 | knee | Review"] };
+  const result = updateMedicalProgramExercise(board, plan, { ...original, id: "new-id", dose: "3 x 5", createdAt: "now" }, "e1");
+  expect(result.board.exercises).toEqual([{ ...original, dose: "3 x 5" }, other]);
+  expect(result.board.elements).toEqual(board.elements);
+  expect(result.values.rtpProgramExercises).toEqual(["Legacy exercise", "Step down | Rehab | 3 x 5 | knee | Review"]);
+  expect(board.exercises[0].dose).toBe("2 x 5");
+  expect(updateMedicalProgramExercise(board, plan, original, "missing")).toBeNull();
+});
+
+test("Read-only catalogue has no enabled assignment control", () => {
+  const renderer = createMedicalRtpExerciseCatalogRenderer();
+  expect(renderer.renderExerciseCatalog()).toContain('aria-label="Player / injury" disabled');
+  expect(renderer.renderExerciseDetails(getMedicalRtpExerciseCatalogItems()[0])).toMatch(/data-medical-exercise-use="[^"]+" disabled/);
+});
+
+test("RTP transient form preservation restores only the matching plan and editor", () => {
+  const makeForm = (planId, editor = false) => {
+    const fields = Object.fromEntries(["title", "phase", "dose", "focusArea", "detail"].map(name => [name, { value: "" }]));
+    const details = { open: false };
+    const submit = { textContent: "Add to program" };
+    return { dataset: { medicalBoardExerciseForm: planId }, elements: { namedItem: name => fields[name] },
+      closest: selector => selector === "details" ? details : editor ? {} : null,
+      querySelector: () => submit };
+  };
+  const source = makeForm("plan-1");
+  source.elements.namedItem("title").value = "Unfinished exercise";
+  source.elements.namedItem("dose").value = "2 x 5";
+  source.dataset.medicalExerciseEditId = "exercise-1";
+  source.closest("details").open = true;
+  const drafts = captureMedicalExerciseForms({ querySelectorAll: () => [source, makeForm("empty")] });
+  expect(drafts).toHaveLength(1);
+  const target = makeForm("plan-1");
+  const otherPlan = makeForm("plan-2");
+  const boardEditor = makeForm("plan-1", true);
+  restoreMedicalExerciseForms({ querySelectorAll: () => [target, otherPlan, boardEditor] }, drafts);
+  expect(target.elements.namedItem("dose").value).toBe("2 x 5");
+  expect(target.dataset.medicalExerciseEditId).toBe("exercise-1");
+  expect(target.closest("details").open).toBe(true);
+  expect(target.querySelector().textContent).toBe("Save changes");
+  expect(otherPlan.elements.namedItem("title").value).toBe("");
+  expect(boardEditor.elements.namedItem("title").value).toBe("");
+});
+
+test("RTP exercise drafts survive a same-scope rerender but never cross an account boundary", () => {
+  let scope = "actor-a:team-a";
+  let form;
+  const workspace = {
+    ownerDocument: { defaultView: { footballScienceCentralState: { getReadScope: () => scope } } },
+    querySelector: () => null,
+    querySelectorAll: () => form ? [form] : [],
+    set innerHTML(value) {
+      const fields = new Map();
+      form = { dataset: { medicalBoardExerciseForm: "same-plan-id" }, closest: () => null, querySelector: () => null,
+        elements: { namedItem: name => {
+          if (!fields.has(name)) fields.set(name, { value: "" });
+          return fields.get(name);
+        } } };
+    },
+  };
+  const { renderMedicalTeamWorkspace: render } = createMedicalWorkspaceRuntimeRenderer({ getWorkspace: () => workspace });
+  render();
+  form.elements.namedItem("title").value = "Private draft";
+  render();
+  expect(form.elements.namedItem("title").value).toBe("Private draft");
+  scope = "actor-b:team-a";
+  render();
+  expect(form.elements.namedItem("title").value).toBe("");
+  scope = "";
+  form.elements.namedItem("title").value = "Unknown owner";
+  render();
+  expect(form.elements.namedItem("title").value).toBe("");
+  form.elements.namedItem("title").value = "Still no owner";
+  render();
+  expect(form.elements.namedItem("title").value).toBe("");
+});

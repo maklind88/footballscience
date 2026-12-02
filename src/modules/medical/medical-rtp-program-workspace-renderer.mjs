@@ -7,6 +7,8 @@ import {
   getMedicalRtpTrackerSummary,
   hasMedicalRtpProgramStarter,
 } from "./medical-rtp-tracker-helpers.mjs";
+import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
+import { getMedicalExerciseDemonstration, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -105,6 +107,8 @@ const rehabProgramFocusAreas = Object.freeze([
 const normalizeFocusText = (value = "") => String(value || "").trim().toLowerCase();
 
 const getRehabFocusArea = (...values) => {
+  const explicit = rehabProgramFocusAreas.find(area => area.key === normalizeFocusText(values[0]));
+  if (explicit) return explicit;
   const text = normalizeFocusText(values.filter(Boolean).join(" "));
   const fallback = rehabProgramFocusAreas[rehabProgramFocusAreas.length - 1];
   if (!text) return fallback;
@@ -143,7 +147,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     const meta = plan
       ? [plan.bodyArea, `${Number.isFinite(participation) ? participation : 100}%`, phaseLabel].filter(Boolean).join(" / ")
       : [player.position || "Position", "No program"].filter(Boolean).join(" / ");
-    const trackerLabel = tracker?.total ? tracker.completionLabel : hasProgramStarter ? "Starter saved" : plan ? "Needs starter" : "No plan";
+    const trackerLabel = tracker?.total ? tracker.completionLabel : hasProgramStarter ? "Plan configured" : plan ? "Set review criteria" : "No plan";
     const windowLabel = plan
       ? `${formatMedicalDateLabel(plan.startDate)} - ${formatMedicalDateLabel(plan.endDate)}`
       : "Create only when clinically needed";
@@ -259,7 +263,7 @@ ${renderBoardPlayer({ player, plan })}
       items.map(({ plan }, index) => {
         const isSelected = selectedPlanId ? plan.id === selectedPlanId : index === 0;
         return `
-<button type="button" data-medical-board-edit-button="${escapeHtml(plan.id)}" data-medical-open-board-plan="${escapeHtml(plan.id)}" ${isSelected ? "" : "hidden"}>Edit</button>
+<button type="button" data-medical-board-edit-button="${escapeHtml(plan.id)}" data-medical-open-board-plan="${escapeHtml(plan.id)}" ${isSelected ? "" : "hidden"}>Edit field board</button>
 `;
       }).join("");
     return `
@@ -291,32 +295,19 @@ ${items.length ? items.map((item, index) => renderBoardView(item, selectedPlanId
 `;
   };
 
-  const renderRehabIllustration = (exercise = {}) => {
-    const focusArea = getRehabFocusArea(exercise.focusArea, exercise.focus, exercise.detail).key;
-    return `
-<div class="medical-rehab-illustration" aria-hidden="true">
-<span class="medical-rehab-illustration-mat"></span>
-<span class="medical-rehab-figure-line medical-rehab-figure-line-torso"></span>
-<span class="medical-rehab-figure-line medical-rehab-figure-line-arm"></span>
-<span class="medical-rehab-figure-line medical-rehab-figure-line-leg-one"></span>
-<span class="medical-rehab-figure-line medical-rehab-figure-line-leg-two"></span>
-<span class="medical-rehab-figure-dot"></span>
-<span class="medical-rehab-illustration-focus medical-rehab-illustration-focus-${escapeHtml(focusArea)}"></span>
-</div>
-`;
-  };
-
   const renderRehabProgramExercise = (exercise = {}, plan = {}, index = 0) => {
     const dose = String(exercise.dose || exercise.data || "").trim();
     const detail = String(exercise.detail || "").trim();
+    const catalogExercise = getMedicalRtpExerciseCatalogItems().find(item => item.name === exercise.title);
     return `
 <article class="medical-rehab-program-row">
-${renderRehabIllustration(exercise)}
+<div class="medical-program-exercise-visual">${catalogExercise && getMedicalExerciseDemonstration(catalogExercise) ? renderMedicalExerciseMedia(catalogExercise, escapeHtml) : `<span class="medical-program-exercise-number">${index + 1}</span>`}</div>
 <div class="medical-rehab-program-exercise">
-<span>${index + 1}</span>
 <strong>${escapeHtml(exercise.title)}</strong>
 <small>${escapeHtml([exercise.phase || "Rehab", getRehabFocusArea(exercise.focusArea, exercise.focus, plan.bodyArea).label].join(" / "))}</small>
+<div class="medical-program-exercise-actions"><button type="button" data-medical-exercise-edit="${escapeHtml(exercise.id)}" data-medical-exercise-plan="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(exercise.title)}">Edit</button>
 <button type="button" class="medical-rehab-program-remove" data-medical-remove-board-exercise="${escapeHtml(plan.id)}:${escapeHtml(exercise.id)}" aria-label="Remove ${escapeHtml(exercise.title)}">Remove</button>
+</div>
 </div>
 <div class="medical-rehab-program-dose">${escapeHtml(dose || "Dose not set")}</div>
 <div class="medical-rehab-program-note">${escapeHtml(detail || "Add clinical coaching note.")}</div>
@@ -344,7 +335,7 @@ ${renderRehabIllustration(exercise)}
 <ol class="medical-program-phase-rail" aria-label="Current RTP phase">
 ${phases.map((phase, index) => `
 <li class="${index < currentIndex ? "is-complete" : index === currentIndex ? "is-current" : ""}"${index === currentIndex ? ' aria-current="step"' : ""}>
-<span>${index < currentIndex ? "Passed" : index === currentIndex ? "Current" : index + 1}</span>
+<span>${index < currentIndex ? "Earlier stage" : index === currentIndex ? "Current" : index + 1}</span>
 <strong>${phase}</strong>
 </li>
 `).join("")}
@@ -361,17 +352,18 @@ ${phases.map((phase, index) => `
       : `<p>${escapeHtml(emptyLabel)}</p>`;
     return `
 <aside class="medical-program-decision-panel" aria-label="Clinical program decisions">
+<section class="medical-program-review-date"><span>Next review</span><strong>${escapeHtml(plan.reviewDate ? formatMedicalDateLabel(plan.reviewDate) : "Not scheduled")}</strong><button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" data-medical-rtp-focus="review">Review progress</button></section>
 <section>
-<span>Next most important action</span>
+<span>Next step</span>
 <strong>${escapeHtml(tracker.nextDecision)}</strong>
 <small>${escapeHtml(tracker.completionLabel)}</small>
 </section>
 <section>
-<span>Gate criteria</span>
+<span>Before progressing</span>
 ${renderDecisionList(gateItems, "No gate criteria recorded.")}
 </section>
 <section>
-<span>Hold rules</span>
+<span>Stop or review if</span>
 ${renderDecisionList(holdItems, "No hold rules recorded.")}
 </section>
 <section>
@@ -391,11 +383,16 @@ ${renderDecisionList(nextItems, "No next exposure recorded.")}
     const tracker = getMedicalRtpTrackerSummary(plan);
     return `
 <section class="medical-rehab-program-panel" data-medical-rehab-program-panel="${escapeHtml(plan.id)}" ${isSelected ? "" : "hidden"}>
+<nav class="medical-program-workflow" aria-label="${escapeHtml(player.name || "Player")} rehab actions">
+<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}"><span>1</span>Injury &amp; plan</button>
+<button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}"><span>2</span>Choose exercises</button>
+<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" data-medical-rtp-focus="review"><span>3</span>Review progress</button>
+<button type="button" data-medical-open-board-plan="${escapeHtml(plan.id)}"><span>4</span>Field board</button>
+</nav>
 <header class="medical-rehab-program-header">
 <div>
-<span>Current player program</span>
-<strong>${escapeHtml(player.name || "Player")}</strong>
-<small>${escapeHtml([plan.injuryType, plan.bodyArea, phaseLabel].filter(Boolean).join(" / "))}</small>
+<strong>Individual rehab program</strong>
+<small>${escapeHtml(`${formatMedicalDateLabel(plan.startDate)} - ${formatMedicalDateLabel(plan.endDate)}`)}</small>
 </div>
 <b>${exercises.length} exercise${exercises.length === 1 ? "" : "s"}</b>
 </header>
@@ -404,9 +401,10 @@ ${renderProgramPhaseRail(plan)}
 <div class="medical-program-exercise-plan">
 <header>
 <div>
-<span>Current exercise plan</span>
+<span>Exercises</span>
 <strong>${exercises.length ? `${exercises.length} planned item${exercises.length === 1 ? "" : "s"}` : "No exercises added"}</strong>
 </div>
+<button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}">Add from Exercise Bank</button>
 </header>
 <div class="medical-rehab-program-table" aria-label="${escapeHtml(player.name || "Player")} individual rehab program">
 <div class="medical-rehab-program-columns" aria-hidden="true">
@@ -416,14 +414,14 @@ ${renderProgramPhaseRail(plan)}
 </div>
 ${exercises.length
     ? exercises.map((exercise, exerciseIndex) => renderRehabProgramExercise(exercise, plan, exerciseIndex)).join("")
-    : `<div class="medical-rehab-program-empty">No exercises are assigned yet. Add the first item when the clinical plan is ready.</div>`}
+    : `<div class="medical-rehab-program-empty">No exercises assigned</div>`}
 </div>
 <details class="medical-program-add-exercise">
-<summary>Add exercise</summary>
+<summary>Custom exercise / edit draft</summary>
 <form class="medical-rehab-program-form medical-board-exercise-form" data-medical-board-exercise-form="${escapeHtml(plan.id)}">
 <label>
 <span>Exercise</span>
-<input name="title" placeholder="e.g. Foam roll: anterior thigh" autocomplete="off" />
+<input name="title" placeholder="Exercise name" autocomplete="off" required maxlength="90" />
 </label>
 <label>
 <span>Phase</span>
@@ -438,7 +436,7 @@ ${exercises.length
 </label>
 <label>
 <span>Dose</span>
-<input name="dose" placeholder="2 sets x 10 reps" autocomplete="off" />
+<input name="dose" placeholder="Sets, reps, time or distance" autocomplete="off" maxlength="90" required />
 </label>
 <label>
 <span>Focus area</span>
@@ -446,9 +444,9 @@ ${exercises.length
 </label>
 <label class="medical-rehab-program-note-field">
 <span>Comment</span>
-<textarea name="detail" rows="2" placeholder="Clinical cue, pain response, tempo or hold rule"></textarea>
+<textarea name="detail" rows="2" maxlength="180" placeholder="Technique cue, restrictions or response to monitor"></textarea>
 </label>
-<button type="submit">Add exercise</button>
+<button type="submit">Add to program</button>
 </form>
 </details>
 </div>

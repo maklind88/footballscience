@@ -3,6 +3,8 @@ import { bindMedicalDialogFocus } from "./medical-dialog-focus.mjs";
 import { shareMedicalParticipation } from "./medical-player-participation.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
+import { createMedicalExerciseWorkflow } from "./medical-rtp-exercise-workflow.mjs";
+import { updateMedicalProgramExercise } from "./medical-program-exercise-update.mjs";
 import { MEDICAL_RTP_LIBRARY_PAGE_SIZE } from "./medical-rtp-library-renderer.mjs";
 import {
   normalizeMedicalRtpClinicalQuery,
@@ -192,7 +194,9 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       const matchesPhase = !filters.phase || filters.phase === "all" || String(card.dataset.phase || "").toLowerCase().includes(filters.phase);
       const matchesTissue = !filters.tissue || filters.tissue === "all" || String(card.dataset.tissue || "").toLowerCase().includes(filters.tissue);
       const matchesRisk = !filters.risk || filters.risk === "all" || String(card.dataset.risk || "").toLowerCase() === filters.risk;
-      const isVisible = matchesQuery && matchesPhase && matchesTissue && matchesRisk;
+      const matchesBody = !filters.body || filters.body === "all" || String(card.dataset.body || "").split("|").includes(filters.body);
+      const matchesMedia = !filters.media || filters.media === "all" || card.dataset.media === filters.media;
+      const isVisible = matchesQuery && matchesPhase && matchesTissue && matchesRisk && matchesBody && matchesMedia;
       card.hidden = !isVisible;
       visibleCount += isVisible ? 1 : 0;
     });
@@ -210,12 +214,18 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     win.document?.body?.classList?.remove?.("medical-rtp-exercise-overlay-open");
   };
 
-  const openMedicalRtpExerciseOverlay = () => {
+  const openMedicalRtpExerciseOverlay = (selectedPlanId = "") => {
     const overlay = queryWorkspace(workspaceElement, "[data-medical-rtp-exercise-overlay]");
     if (!overlay) return;
     const body = overlay.querySelector?.("[data-medical-rtp-exercise-overlay-body]");
-    if (body && body.dataset?.medicalRtpExerciseLoaded !== "true") {
-      body.innerHTML = createMedicalRtpExerciseCatalogRenderer({ escapeHtml }).renderExerciseCatalog();
+    if (body) {
+      const current = getMedicalState(state);
+      const targets = queryWorkspaceAll(workspaceElement, "[data-medical-rehab-program-panel]").map(panel => {
+        const plan = getMedicalPlanById(panel.dataset.medicalRehabProgramPanel);
+        const player = current.players.find(item => item.id === plan?.playerId);
+        return plan && player ? { id: plan.id, label: `${player.name} / ${plan.injuryType || "Medical plan"}` } : null;
+      }).filter(Boolean);
+      body.innerHTML = createMedicalRtpExerciseCatalogRenderer({ escapeHtml }).renderExerciseCatalog({ targets, selectedPlanId, canEdit: canEdit() });
       body.dataset.medicalRtpExerciseLoaded = "true";
     }
     closeMedicalRtpGuideDraftModal();
@@ -342,7 +352,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     };
   };
 
-  const saveMedicalBoardForPlan = (planId, updater, message = "RTP Player Board updated.") => {
+  const saveMedicalBoardForPlan = (planId, updater, message = "RTP Player Board updated.", { openEditor = true, sourceForm = null } = {}) => {
     const plan = getMedicalPlanById(planId);
     if (!plan || typeof updater !== "function") {
       return false;
@@ -360,6 +370,8 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       ...(result.values || {}),
     });
     if (saved) {
+      sourceForm?.reset?.();
+      if (sourceForm?.dataset) delete sourceForm.dataset.medicalExerciseEditId;
       recordCanonicalSync("medical-board-updated", {
         playerId: saved.playerId,
         planId: saved.id,
@@ -371,11 +383,20 @@ export function bindMedicalRuntimeBindings(deps = {}) {
         }
       });
       renderWorkspace(message);
-      openMedicalBoardEditorOverlay(saved.id);
+      if (openEditor) openMedicalBoardEditorOverlay(saved.id);
       return true;
     }
     return false;
   };
+
+  const exerciseWorkflow = createMedicalExerciseWorkflow({
+    workspace: workspaceElement, canEdit, getPlan: getMedicalPlanById,
+    selectPlan: selectMedicalBoardPlan, closeBank: closeMedicalRtpExerciseOverlay,
+    confirmReplace: () => confirmPlatformAction({
+      title: "Replace exercise draft?", message: "The exercise form contains unsaved changes. Replace that draft?",
+      confirmLabel: "Replace draft", cancelLabel: "Keep draft",
+    }),
+  });
 
   const getMedicalBoardTool = (overlay) =>
     String(overlay?.querySelector?.("[data-medical-board-tool].is-active")?.dataset?.medicalBoardTool || "arrow").trim() || "arrow";
@@ -1014,7 +1035,11 @@ ${renderRtpExerciseCards(profile, 3)}
     const openExerciseOverlayButton = event.target.closest("[data-medical-rtp-exercise-open]");
     if (openExerciseOverlayButton) {
       event.preventDefault();
-      openMedicalRtpExerciseOverlay();
+      openMedicalRtpExerciseOverlay(openExerciseOverlayButton.dataset?.medicalRtpExerciseOpen || "");
+      return;
+    }
+    if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit]")) {
+      await exerciseWorkflow.handleClick(event);
       return;
     }
     const closeExerciseOverlayButton = event.target.closest("[data-medical-rtp-exercise-close]");
@@ -1543,6 +1568,11 @@ ${renderRtpExerciseCards(profile, 3)}
 
   const onSubmit = async (event) => {
     viewGeneration += 1;
+    if (event.target.closest("[data-medical-rtp-exercise-controls]")) {
+      event.preventDefault();
+      filterMedicalRtpExerciseCatalog();
+      return;
+    }
     const boardExerciseForm = event.target.closest("[data-medical-board-exercise-form]");
     if (boardExerciseForm) {
       event.preventDefault();
@@ -1568,18 +1598,15 @@ ${renderRtpExerciseCards(profile, 3)}
         detail,
         createdAt: new Date().toISOString(),
       };
-      saveMedicalBoardForPlan(planId, (board, plan) => {
-        const exerciseLine = [title, phase, dose, focusArea, detail].filter(Boolean).join(" | ");
-        const currentProgramExercises = Array.isArray(plan.rtpProgramExercises) ? plan.rtpProgramExercises : [];
-        return {
-          board: { ...board, exercises: [exercise, ...board.exercises] },
-          values: {
-            rtpProgramExercises: currentProgramExercises.includes(exerciseLine)
-              ? currentProgramExercises
-              : [exerciseLine, ...currentProgramExercises],
-          },
-        };
-      }, `${title} added to RTP Player Board.`);
+      const editingId = boardExerciseForm.dataset.medicalExerciseEditId || "";
+      const plan = getMedicalPlanById(planId);
+      if (!plan || (editingId && !plan.medicalBoard?.exercises?.some(item => item.id === editingId))) {
+        renderWorkspace("This exercise or plan has changed. Review the current program before saving again.");
+        return;
+      }
+      saveMedicalBoardForPlan(planId, (board, currentPlan) => updateMedicalProgramExercise(board, currentPlan, exercise, editingId),
+        `${title} ${editingId ? "updated in" : "added to"} the rehab program.`,
+        { openEditor: Boolean(boardExerciseForm.closest?.("[data-medical-board-editor-overlay]")), sourceForm: boardExerciseForm });
       return;
     }
     const rtpCaseLinkerForm = event.target.closest("[data-medical-rtp-case-linker-form]");

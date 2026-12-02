@@ -708,7 +708,7 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
     detail: "Stop on swelling response",
   });
   expect(mutable.lastUpdatedPlanValues.rtpProgramExercises).toContain("Box entry pattern | Rehab | 2 x 4 controlled reps | knee | Stop on swelling response");
-  expect(calls).toContainEqual(["render", "Box entry pattern added to RTP Player Board."]);
+  expect(calls).toContainEqual(["render", "Box entry pattern added to the rehab program."]);
 });
 
 test("Medical runtime bindings switch the RTP Player Board preview from the program list", async () => {
@@ -1033,7 +1033,8 @@ test("Medical runtime bindings open and close the RTP Exercise Bank overlay", ()
   expect(bodyClasses.has("medical-rtp-exercise-overlay-open")).toBe(true);
   expect(overlayBody.dataset.medicalRtpExerciseLoaded).toBe("true");
   expect(overlayBody.innerHTML).toContain("medical-rtp-exercise-catalog");
-  expect(overlayBody.innerHTML).toContain("medical-rtp-exercise-diagram");
+  expect(overlayBody.innerHTML).toContain("medical-exercise-media");
+  expect(overlayBody.innerHTML).not.toContain("medical-rtp-exercise-diagram");
 
   workspace.listeners.keydown(createEvent(createTarget({}), { key: "Escape" }));
 

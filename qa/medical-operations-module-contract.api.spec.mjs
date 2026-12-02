@@ -210,9 +210,10 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).toContain('data-medical-create-program="p3"');
   expect(programsMarkup).toContain("medical-board-pitch-lines");
   expect(programsMarkup).toContain("medical-board-player");
-  expect(programsMarkup).toContain("Current player program");
-  expect(programsMarkup).toContain("Current exercise plan");
-  expect(programsMarkup).toContain("Next most important action");
+  expect(programsMarkup).toContain("Individual rehab program");
+  expect(programsMarkup).toContain("Add from Exercise Bank");
+  expect(programsMarkup).toContain("Next step");
+  expect(programsMarkup).toContain("Review progress");
   expect(programsMarkup).toContain("Hold: pain with walking after 48 hours");
   expect(programsMarkup).toContain("medical-program-phase-rail");
   expect(programsMarkup).toContain("medical-program-secondary-tool");
@@ -251,9 +252,9 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(selectedProgramsMarkup).toContain("data-medical-programs-back");
   expect(selectedProgramsMarkup).toContain("Medical RTP program");
   expect(selectedProgramsMarkup).toContain("Mak Player");
-  expect(selectedProgramsMarkup).toContain("Current player program");
-  expect(selectedProgramsMarkup).toContain("Gate criteria");
-  expect(selectedProgramsMarkup).toContain("Hold rules");
+  expect(selectedProgramsMarkup).toContain("Individual rehab program");
+  expect(selectedProgramsMarkup).toContain("Before progressing");
+  expect(selectedProgramsMarkup).toContain("Stop or review if");
   expect(selectedProgramsMarkup).toContain("Nordic hamstring progression");
   const emptyProgramsMarkup = renderer.renderPrivateSystem(
     {

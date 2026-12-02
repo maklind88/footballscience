@@ -1,6 +1,7 @@
 import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
+import { fetchTrackingJobStatus } from "./trackingJobStatusService.js";
 import {
   fetchTrackingCandidateStageEvidence,
   registeredTrackingCandidates,
@@ -97,12 +98,11 @@ async function pollTrackingJob(statusUrl, sessionToken, options = {}) {
   const deadline = Date.now() + Math.max(60_000, Number(options.timeoutMs) || 2 * 60 * 60 * 1000);
   while (Date.now() < deadline) {
     if (options.signal?.aborted) throw new DOMException("Tracking was cancelled.", "AbortError");
-    const response = await fetcher(statusUrl, {
-      headers: { "x-football-science-session": sessionToken },
+    const { ok, payload } = await fetchTrackingJobStatus(statusUrl, sessionToken, {
+      fetcher,
       signal: options.signal,
     });
-    const payload = await responseJson(response);
-    if (!response.ok) throw new Error(payload.error || "Could not read the local tracking job.");
+    if (!ok) throw new Error(payload.error || "Could not read the local tracking job.");
     const job = payload.job || {};
     options.onProgress?.(normalizeLocalTrackingJobProgress(job));
     if (job.status === "succeeded") {

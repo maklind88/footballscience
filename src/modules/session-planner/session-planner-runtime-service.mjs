@@ -149,6 +149,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     getSessionPlannerPlayerBoardSourceLabel: renderers.getSourceLabel,
     getSessionPlannerPlayerBoardSquadStatusPriority: renderers.getSquadStatusPriority,
     getSessionPlannerTacticalEndpointCoordinates: delegates.getSessionPlannerTacticalEndpointCoordinates,
+    getSessionPlannerTeamIdentity: renderers.getTeamIdentity,
     isCurrentPlatformUserAdmin: deps.isCurrentPlatformUserAdmin,
     isMedicalPlayerBlockedBySquadAvailability: deps.isMedicalPlayerBlockedBySquadAvailability,
     isSessionPlannerLibraryExerciseArchived: library.isSessionPlannerLibraryExerciseArchived,

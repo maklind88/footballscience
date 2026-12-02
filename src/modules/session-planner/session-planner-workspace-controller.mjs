@@ -131,6 +131,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     getSessionPlannerPlayerBoardPositionGroup,
     getSessionPlannerPlayerBoardSourceLabel,
     getSessionPlannerPlayerBoardSquadStatusPriority,
+    getSessionPlannerTeamIdentity = () => null,
     isCurrentPlatformUserAdmin,
     isMedicalPlayerBlockedBySquadAvailability,
     isSessionPlannerLibraryExerciseArchived,
@@ -204,8 +205,12 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
   });
 
   function confirmSessionPlannerAction(config = {}) {
+    const team = getSessionPlannerTeamIdentity();
     return confirmPlatformAction({
       eyebrow: "Session Planner",
+      logoInitials: team?.initials,
+      logoLabel: team?.name ? `${team.name} logo` : "",
+      logoUrl: team?.logoUrl,
       win,
       ...config,
     });

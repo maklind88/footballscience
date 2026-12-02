@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const dangerBackground = /^rgb\(185, 28, 28\)$/;
 
@@ -68,6 +69,7 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
 });
 
 test("platform confirmation uses the shared action color in both themes", async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await expect(page.locator("#hubShell")).toBeVisible();

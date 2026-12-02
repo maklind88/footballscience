@@ -316,5 +316,6 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     sessionPlannerRenderer,
     sessionPlannerVisualRenderer,
     sessionPlannerWorkspaceRenderer,
+    getTeamIdentity: deps.getSessionPlannerTeamIdentity,
   };
 }

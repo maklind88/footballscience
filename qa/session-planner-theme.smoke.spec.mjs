@@ -220,6 +220,17 @@ for (const viewport of [
         await expect(action).toHaveAttribute("title", name === "Delete" ? "Delete exercise" : name);
         await expect(action.locator('svg[aria-hidden="true"]')).toBeVisible();
       }
+      if (viewport.width === 1418) {
+        await builderActions.getByRole("button", { name: "Delete", exact: true }).click();
+        const confirmation = page.getByRole("alertdialog", { name: "Delete exercise?" });
+        const confirmationLogo = confirmation.locator("[data-platform-confirm-logo]");
+        await expect(confirmationLogo).toHaveAttribute("src", logoUrl);
+        await expect.poll(() => confirmationLogo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+        await expect(confirmation.locator("[data-platform-confirm-club-mark]")).toHaveAttribute("title", `${clubName} logo`);
+        await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(confirmation).toHaveCount(0);
+        await expect(title).toHaveValue(exerciseTitle);
+      }
       const buckets = overview.locator(".session-medical-bucket");
       const levels = [...new Set(participation)];
       await expect(buckets.locator("strong")).toHaveText(levels.map((level) => `${level}%`));

@@ -321,14 +321,16 @@ ${renderNewPlayerCard()}
 <h2>${escapeHtml(formatMedicalDateLabel(selectedDate, "long"))}</h2>
 </div>
 <div class="medical-roster-tools">
+<label class="medical-player-search">
+<span class="medical-player-search-icon" aria-hidden="true"></span>
 <input
 type="search"
 value="${escapeHtml(getRosterSearchQuery())}"
-placeholder="Search squad"
+placeholder="Search Player"
 data-medical-roster-search
-aria-label="Search squad"
+aria-label="Search Player"
 />
-<input type="date" value="${escapeHtml(selectedDate)}" data-medical-date-picker aria-label="Selected medical date" />
+</label>
 <select data-medical-status-filter aria-label="Filter medical status">
 <option value="all"${statusFilter === "all" ? " selected" : ""}>All</option>
 ${medicalStatusOptions
@@ -339,6 +341,7 @@ ${medicalStatusOptions
   .join("")}
 <option value="not-set"${statusFilter === "not-set" ? " selected" : ""}>Not set</option>
 </select>
+<input type="date" value="${escapeHtml(selectedDate)}" data-medical-date-picker aria-label="Selected medical date" />
 </div>
 </div>
 <div class="medical-position-overview">

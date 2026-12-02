@@ -55,7 +55,11 @@ test("Medical roster renderer owns availability workspace and roster rows", () =
   expect(workspace).not.toContain("medical-date-strip");
   expect(workspace).not.toContain("medical-header-dates");
   expect(workspace.indexOf("data-medical-roster-search")).toBeLessThan(workspace.indexOf("data-medical-date-picker"));
-  expect(workspace.indexOf("data-medical-date-picker")).toBeLessThan(workspace.indexOf("data-medical-status-filter"));
+  expect(workspace.indexOf("data-medical-roster-search")).toBeLessThan(workspace.indexOf("data-medical-status-filter"));
+  expect(workspace.indexOf("data-medical-status-filter")).toBeLessThan(workspace.indexOf("data-medical-date-picker"));
+  expect(workspace).toContain('placeholder="Search Player"');
+  expect(workspace).toContain('aria-label="Search Player"');
+  expect(workspace).toContain('class="medical-player-search-icon" aria-hidden="true"');
   expect(workspace).toContain("Mak Player");
   expect(workspace).toContain("Available Guest");
   expect(workspace).not.toContain("Unavailable Guest");

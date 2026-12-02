@@ -6899,7 +6899,15 @@ test("Medical workspace uses responsive width without clipping recommendations",
 
   const medicalDatePicker = page.locator("[data-medical-date-picker]");
   await expect(page.locator(".medical-date-strip")).toHaveCount(0);
-  await expect(page.locator("[data-medical-roster-search] + [data-medical-date-picker]")).toHaveCount(1);
+  await expect(page.locator(".medical-player-search + [data-medical-status-filter] + [data-medical-date-picker]")).toHaveCount(1);
+  const playerSearch = page.getByRole("searchbox", { name: "Search Player", exact: true });
+  await expect(playerSearch).toHaveAttribute("placeholder", "Search Player");
+  await expect(page.locator(".medical-player-search-icon")).toBeVisible();
+  await playerSearch.pressSequentially("Madison");
+  await expect(playerSearch).toHaveValue("Madison");
+  await expect(page.locator("[data-medical-roster-row]")).toHaveCount(1);
+  await playerSearch.fill("");
+  await expect(page.locator("[data-medical-roster-row]").nth(1)).toBeVisible();
   await expect(page.locator(".medical-header-day")).toHaveCount(7);
   await page.getByRole("button", { name: "Previous week", exact: true }).click();
   await expect(medicalDatePicker).toHaveValue("2026-05-09");

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createSessionPlannerWorkspaceRenderer } from "../src/modules/session-planner/index.mjs";
+import { formatSessionPlannerMatchDayLabel } from "../src/modules/session-planner/session-planner-matchday-label.mjs";
 
 test("Session Planner workspace renderer keeps shell, builder, tools, and history contracts", () => {
   const block = { id: "b1", label: "Block 1", title: "Pressing Wave", focus: "Counter-press" };
@@ -80,6 +81,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   expect(html).not.toContain("data-session-restore-history");
   expect(html).toContain("data-print-overlay");
   expect(html).toContain('class="session-overview-title">Training</h2>');
+  expect(html).toContain('<strong class="session-matchday-chip">MD-1</strong>');
   expect(html).toContain("data-session-open-print");
   expect(html).toContain("data-session-open-leaderboard-award");
   expect(html).toContain('data-session-leaderboard-award-enabled="true"');
@@ -164,3 +166,8 @@ for (const [weekDate, monday, sunday] of [
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
 }
+
+test("Session Planner shortens match day labels and signed offsets", () => {
+  const labels = ["Match Day -1", "Matchday", "Match Day +2", "MD − 3", "N/A", "Camp day", ""];
+  expect(labels.map(formatSessionPlannerMatchDayLabel)).toEqual(["MD-1", "MD", "MD+2", "MD-3", "", "(Camp day)", ""]);
+});

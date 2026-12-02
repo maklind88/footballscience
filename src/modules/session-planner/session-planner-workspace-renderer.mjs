@@ -1,5 +1,6 @@
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
+import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-label.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
@@ -395,6 +396,7 @@ export function createSessionPlannerWorkspaceRenderer({
     const goalkeeperView = trainingMode === "gk"
       ? getGoalkeeperPlanView({ session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin })
       : null;
+    const matchDayChipLabel = formatSessionPlannerMatchDayLabel(sessionMatchDayLabel);
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
       sessionTitleLength > 28 ? " is-very-long" : sessionTitleLength > 16 ? " is-long" : "";
@@ -417,7 +419,7 @@ export function createSessionPlannerWorkspaceRenderer({
             <span>${escapeHtml(selectedDateLabel)}</span>
             <h2 class="session-overview-title${sessionTitleSizeClass}">${escapeHtml(sessionTitle)}</h2>
             <div class="session-planner-summary-chips">
-              ${sessionMatchDayLabel ? `<strong class="session-matchday-chip">(${escapeHtml(sessionMatchDayLabel)})</strong>` : ""}
+              ${matchDayChipLabel ? `<strong class="session-matchday-chip">${escapeHtml(matchDayChipLabel)}</strong>` : ""}
               ${goalkeeperView ? `
                 <strong class="session-total-time-chip" aria-label="Total goalkeeper training time">
                   <span>GK total</span>

@@ -119,16 +119,19 @@ test("Periodization app integration delegates state, renderer, controller, bridg
 test("Periodization runtime bindings own Session Planner bridge and match-day chip wiring", () => {
   expect(typeof createPeriodizationRuntimeBindings).toBe("function");
 
-  let insertedChipHtml = "";
-  const header = {
-    querySelector: () => null,
-    insertAdjacentHTML: (_position, html) => {
-      insertedChipHtml = html;
+  const insertedChips = [];
+  let existingChip = null;
+  let matchDay = "Match Day -2";
+  const summary = {
+    querySelector: (selector) => selector === ".session-matchday-chip" ? existingChip : null,
+    insertAdjacentHTML: (position, html) => {
+      insertedChips.push({ position, html });
+      existingChip = { textContent: null, remove() { existingChip = null; } };
     },
   };
   const workspace = {
     querySelector: (selector) =>
-      selector === ".session-blocks-card .session-card-head > div" ? header : null,
+      selector === ".session-blocks-card .session-card-head .session-planner-summary-chips" ? summary : null,
   };
   const registered = [];
   const makeElement = (id) => ({
@@ -185,14 +188,20 @@ test("Periodization runtime bindings own Session Planner bridge and match-day ch
     selectDate: () => {},
     setOverlayState: () => {},
     escapeHtml,
-    getPeriodizationDay: () => ({ matchDay: "match-day-minus-2" }),
-    getPeriodizationMatchDayLabel: (value) => (value === "match-day-minus-2" ? "Match Day -2" : ""),
+    getPeriodizationDay: () => ({ matchDay }),
+    getPeriodizationMatchDayLabel: (value) => value,
     getSessionPlannerState: () => ({ selectedDate: "2026-05-08" }),
   });
 
   bindings.refreshSessionPlannerMatchDayChip();
-  expect(insertedChipHtml).toContain("session-matchday-chip");
-  expect(insertedChipHtml).toContain("(Match Day -2)");
+  expect(insertedChips).toEqual([{ position: "afterbegin", html: '<strong class="session-matchday-chip">MD-2</strong>' }]);
+  matchDay = "Match Day +1";
+  bindings.refreshSessionPlannerMatchDayChip();
+  expect(existingChip.textContent).toBe("MD+1");
+  expect(insertedChips).toHaveLength(1);
+  matchDay = "";
+  bindings.refreshSessionPlannerMatchDayChip();
+  expect(existingChip).toBeNull();
   bindings.periodizationWorkspaceController.bind();
   expect(registered).toContain("today:click");
   expect(bindings.renderSessionPlannerPeriodizationSummary("2026-05-08")).toContain("2026-05-08");

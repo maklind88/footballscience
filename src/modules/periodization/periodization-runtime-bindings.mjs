@@ -2,6 +2,7 @@ import { createPeriodizationSessionBridge } from "./periodization-session-bridge
 import { createPeriodizationWorkspaceController } from "./periodization-controller.mjs";
 import { createPeriodizationWorkspaceShell } from "./periodization-workspace-shell.mjs";
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
+import { formatSessionPlannerMatchDayLabel } from "../session-planner/session-planner-matchday-label.mjs";
 
 export const periodizationTextDraftStorageKey = "football-periodization-text-drafts-v1";
 
@@ -27,25 +28,24 @@ export function createPeriodizationRuntimeBindings(options = {}) {
     if (!ui.sessionPlannerWorkspace || !sessionPlannerState) {
       return;
     }
-    const headerInfo = ui.sessionPlannerWorkspace.querySelector(".session-blocks-card .session-card-head > div");
-    if (!headerInfo) {
+    const summary = ui.sessionPlannerWorkspace.querySelector(".session-blocks-card .session-card-head .session-planner-summary-chips");
+    if (!summary) {
       return;
     }
-    const existingChip = headerInfo.querySelector(".session-matchday-chip");
-    const matchDayLabel = options.getPeriodizationMatchDayLabel?.(
-      options.getPeriodizationDay?.(sessionPlannerState.selectedDate)?.matchDay
-    );
+    const existingChip = summary.querySelector(".session-matchday-chip");
+    const matchDay = options.getPeriodizationDay?.(sessionPlannerState.selectedDate)?.matchDay;
+    const matchDayLabel = formatSessionPlannerMatchDayLabel(options.getPeriodizationMatchDayLabel?.(matchDay));
     if (!matchDayLabel) {
       existingChip?.remove();
       return;
     }
     if (existingChip) {
-      existingChip.textContent = `(${matchDayLabel})`;
+      existingChip.textContent = matchDayLabel;
       return;
     }
-    headerInfo.insertAdjacentHTML(
-      "beforeend",
-      `<strong class="session-matchday-chip">(${escapeHtml(matchDayLabel)})</strong>`
+    summary.insertAdjacentHTML(
+      "afterbegin",
+      `<strong class="session-matchday-chip">${escapeHtml(matchDayLabel)}</strong>`
     );
   }
 

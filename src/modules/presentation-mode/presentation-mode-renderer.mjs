@@ -1,3 +1,4 @@
+import { renderLayoutGallery } from "./presentation-layout-gallery.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
 import {
@@ -616,16 +617,6 @@ export function createPresentationModeRenderer(options = {}) {
     `;
   }
 
-  function renderSlideTemplatePreview(template = {}) {
-    return `
-      <span class="presentation-slide-template-preview" aria-hidden="true">
-        ${(template.preview || [])
-          .map((item) => `<i class="is-${escapeHtml(item)}"></i>`)
-          .join("")}
-      </span>
-    `;
-  }
-
   function renderNewSlideControl(model = {}) {
     const availableTemplates = slideTemplateOptions.filter(
       (template) => (
@@ -638,22 +629,7 @@ export function createPresentationModeRenderer(options = {}) {
         <summary class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout">
           New Slide
         </summary>
-        <div class="presentation-new-slide-popover" role="group" aria-label="New slide layout">
-          <strong class="presentation-new-slide-heading">Choose Layout</strong>
-          ${availableTemplates
-            .map(
-              (template) => `
-                <button type="button" data-presentation-add-info="${escapeHtml(template.value)}">
-                  ${renderSlideTemplatePreview(template)}
-                  <span>
-                    <strong>${escapeHtml(template.label)}</strong>
-                    <small>${escapeHtml(template.description)}</small>
-                  </span>
-                </button>
-              `
-            )
-            .join("")}
-        </div>
+        ${renderLayoutGallery(availableTemplates, escapeHtml)}
       </details>
     `;
   }

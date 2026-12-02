@@ -4988,6 +4988,12 @@ export function createPresentationModeController(dependencies = {}) {
       handleContextAction(contextActionButton.dataset.presentationContextAction);
       return;
     }
+    if (event.target.closest("[data-presentation-close-layouts]")) {
+      const menu = event.target.closest(".presentation-new-slide-menu");
+      menu?.removeAttribute("open");
+      menu?.querySelector("summary")?.focus();
+      return;
+    }
     const keepOpenMenu = event.target.closest(".presentation-new-slide-menu, .presentation-insert-menu, [data-presentation-theme-menu], [data-presentation-context-menu], [data-presentation-text-toolbar] .presentation-tool-popover");
     if (!keepOpenMenu) {
       state.contextMenu = null;
@@ -5486,6 +5492,10 @@ export function createPresentationModeController(dependencies = {}) {
         setActiveTextTargetFromElement(shell);
         return;
       }
+    }
+    if (event.key === "Escape") {
+      const menu = documentRef.querySelector("#presentationModeRoot .presentation-new-slide-menu[open]");
+      if (menu) { event.preventDefault(); menu.removeAttribute("open"); menu.querySelector("summary")?.focus(); return; }
     }
     if (event.key === "Escape" && objectTools.escape()) { event.preventDefault(); return; }
     if (isEditableTarget(event.target) && (!state.presenting || !event.target.closest("[readonly][data-presentation-text-field]"))) {

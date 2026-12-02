@@ -236,6 +236,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-delete-block]", (el) => deleteBlock(el.dataset.sessionDeleteBlock))) return;
     if (callIfClosest(event, "[data-session-block-id]", (el) => selectBlock(el.dataset.sessionBlockId))) return;
     if (callIfClosest(event, "[data-session-add-menu-toggle]", () => setAddMenuOpen(!getAddMenuOpen()))) return;
+    if (callIfClosest(event, "[data-session-add-warm-up]", () => addBlock({ warmUp: true }))) return;
     if (callIfClosest(event, "[data-session-add-new]", () => addBlock())) return;
     if (callIfClosest(event, "[data-session-add-from-library]", () => { addBlock(); setLibraryOpen(true); })) return;
     if (callIfClosest(event, "[data-session-add-tacticalboard]", () => { addBlock(); setTacticalboardOpen(true); })) return;

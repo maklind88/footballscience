@@ -1,3 +1,5 @@
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+
 function defaultNormalizeColor(value = "", fallback = "") {
   const color = String(value || "").trim();
   return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
@@ -63,8 +65,12 @@ export function createSessionPlannerPlayerBoardDisplayHelpers(options = {}) {
   }
 
   function getSourceLabel(block, index) {
-    const title = String(block?.title || block?.label || "Exercise").trim();
-    return `Block ${index + 1}: ${title}`;
+    const blocks = getSelectedSession()?.blocks;
+    const precedingBlocks = Array.isArray(blocks) ? blocks.slice(0, index) : [];
+    const blockNumber = index + 1 - precedingBlocks.filter(isSessionPlannerWarmUpBlock).length;
+    const label = isSessionPlannerWarmUpBlock(block) ? "Warm Up" : block?.label || `Block ${blockNumber}`;
+    const title = String(block?.title || "").trim();
+    return title && title !== label ? `${label}: ${title}` : label;
   }
 
   return {

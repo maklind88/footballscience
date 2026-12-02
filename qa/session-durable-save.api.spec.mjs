@@ -158,6 +158,50 @@ test("concurrent additions survive and deleting a block requires its tombstone",
   expect(applySessionDateChange(central, change(before, local)).state.sessions[date].blocks.map((block) => block.id)).not.toContain("a");
 });
 
+test("Warm Up stays first when independently adding or editing regular blocks", () => {
+  const before = initial(), warmUpEditor = copy(before), exerciseEditor = copy(before);
+  const warmUp = { id: `session-${date}-warm-up-1`, label: "Warm Up", title: "Activation", minutes: 10 };
+  warmUpEditor.sessions[date].blocks.unshift(warmUp);
+  exerciseEditor.sessions[date].blocks[0].minutes = 25;
+  exerciseEditor.sessions[date].blocks.push({ id: "c", label: "Block 3", title: "Finishing" });
+
+  const warmUpChange = change(before, warmUpEditor);
+  const exerciseChange = change(before, exerciseEditor);
+  for (const [first, second] of [[warmUpChange, exerciseChange], [exerciseChange, warmUpChange]]) {
+    const accepted = applySessionDateChange(before, first);
+    const merged = applySessionDateChange(accepted.state, second);
+    expect(accepted.ok).toBe(true);
+    expect(merged.ok).toBe(true);
+    const blocks = merged.state.sessions[date].blocks;
+    expect(blocks.map((block) => block.id)).toEqual([warmUp.id, "a", "b", "c"]);
+    expect(blocks[1].minutes).toBe(25);
+  }
+});
+
+test("an old addition cannot revive a deleted Warm Up after it is re-added", () => {
+  const before = initial(), added = copy(before);
+  const warmUp = { id: `session-${date}-warm-up-1`, label: "Warm Up", title: "Activation" };
+  added.sessions[date].blocks.unshift(warmUp);
+  const firstAddition = change(before, added);
+  const accepted = applySessionDateChange(before, firstAddition);
+  const deleted = copy(accepted.state);
+  deleted.sessions[date].blocks.shift();
+  deleted.blockDeletionTombstones = { [date]: { [warmUp.id]: `${date}T12:00:00Z` } };
+  const removal = applySessionDateChange(accepted.state, change(accepted.state, deleted));
+  expect(removal.ok).toBe(true);
+
+  const readded = copy(removal.state);
+  const replacement = { ...warmUp, id: `session-${date}-warm-up-2`, title: "Movement preparation" };
+  readded.sessions[date].blocks.unshift(replacement);
+  const acceptedReplacement = applySessionDateChange(removal.state, change(removal.state, readded));
+  const replay = applySessionDateChange(acceptedReplacement.state, firstAddition);
+  expect(acceptedReplacement.ok).toBe(true);
+  expect(replay.ok).toBe(true);
+  expect(replay.state.sessions[date].blocks.map((block) => block.id)).toEqual([replacement.id, "a", "b"]);
+  expect(replay.state.sessions[date].blocks[0]).toEqual(replacement);
+  expect(replay.state.blockDeletionTombstones[date][warmUp.id]).toBe(`${date}T12:00:00Z`);
+});
+
 test("old edits cannot resurrect a deleted exercise", () => {
   const before = initial(), local = copy(before), central = copy(before);
   local.sessions[date].blocks[0].title = "Offline";

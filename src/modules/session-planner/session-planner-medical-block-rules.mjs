@@ -6,6 +6,10 @@ export function isSessionPlannerWarmUpBlock(block = {}) {
   return [id, label].some((value) => /^warm[\s_-]*up$/.test(value));
 }
 
+export function compareSessionPlannerWarmUpOrder(first, second) {
+  return Number(isSessionPlannerWarmUpBlock(second)) - Number(isSessionPlannerWarmUpBlock(first));
+}
+
 function getExplicitBlockNumber(block = {}) {
   for (const value of [block?.label, block?.id]) {
     const match = String(value ?? "").trim().match(/^block[\s_-]*(\d+)\b/i);

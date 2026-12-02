@@ -1,3 +1,5 @@
+import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
+
 function defaultFormatDateValue(value = new Date()) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return value.toISOString().slice(0, 10);
@@ -76,7 +78,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
 
   function cloneSessionPlannerSession(session = {}) {
     const date = session.date || formatDateValue(new Date());
-    const blocks = Array.isArray(session.blocks) ? session.blocks.map(createBlock) : [];
+    const blocks = Array.isArray(session.blocks) ? session.blocks.map(createBlock).sort(compareSessionPlannerWarmUpOrder) : [];
     const selectedBlockId = blocks.some((block) => block.id === session.selectedBlockId)
       ? session.selectedBlockId
       : blocks[0]?.id ?? "";
@@ -335,6 +337,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
         }
       });
     }
+    blocks.sort(compareSessionPlannerWarmUpOrder);
     const selectedBlockId = blocks.some((block) => block.id === incoming.selectedBlockId)
       ? incoming.selectedBlockId
       : blocks.some((block) => block.id === existing.selectedBlockId)

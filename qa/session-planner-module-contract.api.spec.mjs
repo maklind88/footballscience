@@ -164,6 +164,25 @@ test("Session Planner print renderer owns coach sheet controls, document, sectio
   expect(documentMarkup).toContain("data-session-exercise-visual");
   expect(documentMarkup).toContain("session-print-player-board-mini");
   expect(documentMarkup).toContain("session-print-player-token");
+  expect(documentMarkup.match(/class="session-print-page /g)).toHaveLength(2);
+
+  const fullSession = {
+    ...session,
+    blocks: [
+      { id: "warm-up", title: "Activation", minutes: 12 },
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: `exercise-${index}`,
+        title: `Drill ${index + 1}`,
+        minutes: 15,
+      })),
+    ],
+  };
+  const fullSheet = renderer.renderOverlay(fullSession);
+  const featuredLabels = [...fullSheet.matchAll(/class="session-print-feature-title">\s*<span>([^<]+)<\/span>/g)]
+    .map(([, label]) => label);
+  expect(fullSheet).toContain("3 pages &middot; Landscape");
+  expect(fullSheet.match(/class="session-print-page /g)).toHaveLength(3);
+  expect(featuredLabels).toEqual(["Warm Up · 12 min", "Block 1 · 15 min", "Block 2 · 15 min", "Block 3 · 15 min", "Block 4 · 15 min"]);
 });
 
 test("Session Planner visual renderer owns tactical board pitch, objects, preview, and toolbox markup", () => {

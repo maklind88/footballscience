@@ -82,6 +82,13 @@ test("Session Planner Player Board helpers keep labels, colors, and source block
   expect(helpers.getColorStyle("#123456")).toContain("--session-player-board-text: #ffffff");
   expect(helpers.getSourceBlocks({ id: "target" }).map(({ block }) => block.id)).toEqual(["copy"]);
   expect(helpers.getSourceLabel({ title: "Pressing Game" }, 1)).toBe("Block 2: Pressing Game");
+
+  const warmUp = { id: "warm-up", title: "Activation", playerBoardColors: { p1: "#0055cc" } };
+  const exercise = { id: "passing", title: "Pass and move", playerBoardColors: { p1: "#0055cc" } };
+  const session = { blocks: [warmUp, exercise] };
+  const withWarmUp = createHelpers({ getSelectedSession: () => session });
+  expect(withWarmUp.getSourceBlocks().map(({ block, index }) => withWarmUp.getSourceLabel(block, index)))
+    .toEqual(["Warm Up: Activation", "Block 1: Pass and move"]);
 });
 
 test("Session Planner Player Board helpers normalize manual board data", () => {

@@ -1,4 +1,5 @@
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -292,6 +293,7 @@ export function createSessionPlannerWorkspaceRenderer({
     sessionTitle = "Session",
     sessionTotalMinutes = 0,
   } = {}) => {
+    const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
       sessionTitleLength > 28 ? " is-very-long" : sessionTitleLength > 16 ? " is-long" : "";
@@ -338,6 +340,10 @@ ${
   addMenuOpen
     ? `
                           <div class="session-add-menu" role="menu">
+                            <button type="button" data-session-add-warm-up ${hasWarmUp ? "disabled" : ""}>
+                              <strong>Warm Up</strong>
+                              <span>${hasWarmUp ? "Already added to this session" : "Start the session with a warm-up"}</span>
+                            </button>
                             <button type="button" data-session-add-new>
                               <strong>New exercise</strong>
                               <span>Start from a clean block</span>

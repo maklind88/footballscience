@@ -1,3 +1,5 @@
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -289,14 +291,16 @@ ${listOptions
     return session.blocks
       .map((block, index) => {
         const isSelected = block.id === session.selectedBlockId;
+        const isWarmUp = isSessionPlannerWarmUpBlock(block);
+        const canMoveUp = index > 0 && !isSessionPlannerWarmUpBlock(session.blocks[index - 1]);
         const blockTitle = block.title || block.label || "Empty block";
         const meta = [block.minutes ? `${block.minutes} min` : ""].filter(Boolean).join(" · ");
 
         return `
         <article
           class="session-block-row${isSelected ? " is-active" : ""}"
-          data-session-block-drop-id="${escapeHtml(block.id)}"
-          draggable="${isAdmin ? "true" : "false"}"
+          ${isWarmUp ? "" : `data-session-block-drop-id="${escapeHtml(block.id)}"`}
+          draggable="${isAdmin && !isWarmUp ? "true" : "false"}"
         >
           <button
             type="button"
@@ -304,20 +308,20 @@ ${listOptions
             data-session-block-id="${escapeHtml(block.id)}"
             title="${escapeHtml(blockTitle)}"
           >
-            <span>${escapeHtml(block.label)}</span>
-            <strong>${escapeHtml(block.title || "Empty block")}</strong>
+            ${isWarmUp && blockTitle === block.label ? "" : `<span>${escapeHtml(block.label)}</span>`}
+            <strong>${escapeHtml(isWarmUp ? blockTitle : block.title || "Empty block")}</strong>
             <small>${escapeHtml(meta || "Ready to build")}</small>
           </button>
           ${
             isAdmin
               ? `
-<div class="session-block-order-controls" aria-label="Move ${escapeHtml(blockTitle)}">
+${isWarmUp ? "" : `<div class="session-block-order-controls" aria-label="Move ${escapeHtml(blockTitle)}">
 <button
 type="button"
 data-session-move-block="${escapeHtml(block.id)}"
 data-session-move-direction="-1"
 aria-label="Move ${escapeHtml(blockTitle)} up"
-${index === 0 ? "disabled" : ""}
+${canMoveUp ? "" : "disabled"}
 >
 ↑
 </button>
@@ -330,7 +334,7 @@ ${index === session.blocks.length - 1 ? "disabled" : ""}
 >
 ↓
 </button>
-</div>
+</div>`}
 <button
 type="button"
 class="session-block-delete-button"

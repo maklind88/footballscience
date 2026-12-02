@@ -277,22 +277,38 @@ local.sessionPlannerVisualPreviewOpen = false;
 syncSessionPlannerSelectedBlockHistoryBaselines();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
-function addSessionPlannerBlock() {
+function getNewWarmUpId(session) {
+const deleted = local.sessionPlannerState.blockDeletionTombstones?.[session.date] || {};
+const prefix = `session-${session.date}-warm-up-`;
+let generation = 1;
+// Concurrent creates share an identity. A re-add must use a new identity after deletion.
+while (Object.hasOwn(deleted, `${prefix}${generation}`)) {
+generation += 1;
+}
+return `${prefix}${generation}`;
+}
+function addSessionPlannerBlock({ warmUp = false } = {}) {
 if (!canEditSessionPlanner()) {
 return;
 }
 const session = ensureSessionPlannerSelectedSession();
-const blockNumber = session.blocks.length + 1;
+const existingWarmUp = warmUp ? session.blocks.find(isSessionPlannerWarmUpBlock) : null;
+if (existingWarmUp) {
+selectSessionPlannerBlock(existingWarmUp.id);
+return existingWarmUp;
+}
 const block = createSessionPlannerBlock({
-label: `Block ${blockNumber}`,
-title: "New Exercise",
+...(warmUp ? { id: getNewWarmUpId(session) } : {}),
+label: warmUp ? "Warm Up" : `Block ${session.blocks.length + 1}`,
+title: warmUp ? "Warm Up" : "New Exercise",
 focus: "",
-minutes: 15,
-intensity: 3,
+minutes: warmUp ? 12 : 15,
+intensity: warmUp ? 2 : 3,
 diagram: "empty",
 tacticalElements: [],
 });
-session.blocks.push(block);
+if (warmUp) session.blocks.unshift(block);
+else session.blocks.push(block);
 session.selectedBlockId = block.id;
 local.sessionPlannerAddMenuOpen = false;
 renumberSessionPlannerExerciseBlocks(session);
@@ -306,7 +322,7 @@ return;
 }
 let exerciseNumber = 1;
 session.blocks.forEach((block) => {
-if (/^Block\s+\d+$/i.test(String(block.label || ""))) {
+if (!isSessionPlannerWarmUpBlock(block) && /^Block\s+\d+$/i.test(String(block.label || ""))) {
 const nextLabel = `Block ${exerciseNumber}`;
 if (block.label !== nextLabel) {
 block.label = nextLabel;
@@ -323,7 +339,10 @@ return;
 const session = ensureSessionPlannerSelectedSession();
 const currentIndex = session.blocks.findIndex((block) => block.id === blockId);
 const nextIndex = currentIndex + direction;
-if (currentIndex === -1 || nextIndex < 0 || nextIndex >= session.blocks.length) {
+if (
+currentIndex === -1 || nextIndex < 0 || nextIndex >= session.blocks.length ||
+isSessionPlannerWarmUpBlock(session.blocks[currentIndex]) || isSessionPlannerWarmUpBlock(session.blocks[nextIndex])
+) {
 return;
 }
 const [block] = session.blocks.splice(currentIndex, 1);
@@ -340,7 +359,10 @@ return;
 const session = ensureSessionPlannerSelectedSession();
 const sourceIndex = session.blocks.findIndex((block) => block.id === sourceBlockId);
 const targetBlock = session.blocks.find((block) => block.id === targetBlockId);
-if (sourceIndex === -1 || !targetBlock) {
+if (
+sourceIndex === -1 || !targetBlock ||
+isSessionPlannerWarmUpBlock(session.blocks[sourceIndex]) || isSessionPlannerWarmUpBlock(targetBlock)
+) {
 return;
 }
 const [block] = session.blocks.splice(sourceIndex, 1);

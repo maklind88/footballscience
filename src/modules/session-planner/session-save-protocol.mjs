@@ -1,3 +1,5 @@
+import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
+
 export const sessionSaveSchema = "session-date-change-v1";
 const omitted = new Set(["selectedBlockId", "tacticalActiveFrameId"]);
 const unsafe = new Set(["__proto__", "constructor", "prototype"]);
@@ -123,7 +125,11 @@ export function applySessionDateChange(state, input, options = {}) {
   const next = mergeValue(change.before, change.after, current, conflicts, change.date, preferLocalOnConflict);
   // A saved deletion is never undone by an old/offline participant.
   next.tombstones = { ...change.before.tombstones, ...change.after.tombstones, ...current.tombstones };
-  if (next.session) next.session.blocks = next.session.blocks.filter((block) => !next.tombstones[block.id]);
+  if (next.session) {
+    next.session.blocks = next.session.blocks
+      .filter((block) => !next.tombstones[block.id])
+      .sort(compareSessionPlannerWarmUpOrder);
+  }
   return { ok: !conflicts.length || preferLocalOnConflict, conflicts, current, next,
     state: conflicts.length && !preferLocalOnConflict ? state : replaceSessionDate(state, change.date, next) };
 }

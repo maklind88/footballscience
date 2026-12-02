@@ -1,3 +1,4 @@
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 
 function defaultEscapeHtml(value = "") {
@@ -77,6 +78,15 @@ return values.length ? values.join(", ") : fallback;
 }
 function getSessionPlannerPrintBlocks(session) {
 return Array.isArray(session?.blocks) ? session.blocks : [];
+}
+function getPrintBlockNumber(blocks, index) {
+return index + 1 - blocks.slice(0, index + 1).filter(isSessionPlannerWarmUpBlock).length;
+}
+function getPrintBlockLabel(block, number, prefix = "Block ") {
+return isSessionPlannerWarmUpBlock(block) ? "Warm Up" : block?.label || `${prefix}${number}`;
+}
+function getPrintPageCount(blocks) {
+return getState().printSections.details ? Math.max(2, Math.ceil(blocks.length / 2)) : 2;
 }
 function renderSessionPlannerPrintPaperSelect() {
 return `
@@ -171,7 +181,7 @@ return `
 function renderSessionPlannerPrintMaterialCard(blocks) {
 const materialItems = blocks
 .map((block, index) => ({
-title: block.title || block.label || `Block ${index + 1}`,
+title: block.title || getPrintBlockLabel(block, getPrintBlockNumber(blocks, index)),
 material: getSessionPlannerPrintFieldValue(block.material, ""),
 }))
 .filter((item) => item.material);
@@ -204,7 +214,7 @@ return `
         .map((block, index) => `
 <article>
 <div class="session-print-flow-time">
-<span>${escapeHtml(block.label || `B${index + 1}`)}</span>
+<span>${escapeHtml(getPrintBlockLabel(block, getPrintBlockNumber(blocks, index), "B"))}</span>
 <strong>${Number(block.minutes) || "-"}'</strong>
 </div>
 <div>
@@ -312,12 +322,12 @@ return `
     </p>
   `;
 }
-function renderSessionPlannerPrintFeatureBlock(block, index) {
+function renderSessionPlannerPrintFeatureBlock(block, number) {
 if (!block) {
 return `
       <article class="session-print-feature-block is-empty">
         <div>
-          <span>Block ${index + 1}</span>
+          <span>${escapeHtml(getPrintBlockLabel(block, number))}</span>
           <strong>No block planned</strong>
         </div>
       </article>
@@ -333,7 +343,7 @@ return `
     <article class="session-print-feature-block">
       <header>
         <div class="session-print-feature-title">
-          <span>${escapeHtml(block.label || `Block ${index + 1}`)} · ${Number(block.minutes) || "-"} min</span>
+          <span>${escapeHtml(getPrintBlockLabel(block, number))} · ${Number(block.minutes) || "-"} min</span>
           <strong>${escapeHtml(block.title || "Untitled block")}</strong>
           <small>${escapeHtml(phaseLabel || "Phase not set")}</small>
         </div>
@@ -356,11 +366,9 @@ return `
   `;
 }
 function renderSessionPlannerPrintFeaturedBlocks(blocks, startIndex = 0) {
-return [0, 1]
-.map((offset) => {
-const blockIndex = startIndex + offset;
-return renderSessionPlannerPrintFeatureBlock(blocks[blockIndex], blockIndex);
-})
+return [startIndex, startIndex + 1]
+.filter((index) => startIndex < 4 || index < blocks.length)
+.map((index) => renderSessionPlannerPrintFeatureBlock(blocks[index], getPrintBlockNumber(blocks, index)))
 .join("");
 }
 function renderSessionPlannerPrintBlockDetail(block, index) {
@@ -371,7 +379,7 @@ getSessionPlannerPrintMultiValue(block.subPhase, ""),
 return `
     <article class="session-print-block-card">
       <header>
-        <span>${escapeHtml(block.label || `Block ${index + 1}`)} · ${Number(block.minutes) || "-"} min</span>
+        <span>${escapeHtml(getPrintBlockLabel(block, index + 1))} · ${Number(block.minutes) || "-"} min</span>
         <strong>${escapeHtml(block.title || "Untitled block")}</strong>
         <small>${escapeHtml(phaseLabel || "Phase not set")}</small>
       </header>
@@ -446,11 +454,12 @@ ${renderSessionPlannerPrintBlockFlow(session)}
           </section>
         </main>
       </section>
+      ${Array.from({ length: getPrintPageCount(blocks) - 1 }, (_, pageIndex) => `
       <section class="session-print-page session-print-page-back session-print-page-feature-back">
         <section class="session-print-feature-blocks">
-          ${getState().printSections.details ? renderSessionPlannerPrintFeaturedBlocks(blocks, 2) : `<p class="session-print-empty">Details disabled for this print.</p>`}
+          ${getState().printSections.details ? renderSessionPlannerPrintFeaturedBlocks(blocks, (pageIndex + 1) * 2) : `<p class="session-print-empty">Details disabled for this print.</p>`}
         </section>
-      </section>
+      </section>`).join("")}
     </div>
   `;
 }
@@ -464,7 +473,7 @@ return `
         <header class="session-library-modal-head session-print-modal-head">
           <div>
             <h2>Coach sheet</h2>
-            <p>2 pages &middot; Landscape</p>
+            <p>${getPrintPageCount(getSessionPlannerPrintBlocks(session))} pages &middot; Landscape</p>
           </div>
           <div class="session-print-actions">
             <button type="button" class="session-print-primary-button" data-session-print-now>Print</button>

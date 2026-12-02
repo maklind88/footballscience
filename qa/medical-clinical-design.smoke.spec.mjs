@@ -114,6 +114,50 @@ async function expectDialogFits(page, dialog) {
   expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
 }
 
+for (const width of [1418, 820, 390, 320]) {
+  test(`Medical Reports separates dates, participation and plans at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openMedical(page);
+    const clinicalData = () => page.evaluate(() => {
+      const { records, injuryPlans } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      return { records, injuryPlans };
+    });
+    const before = await clinicalData();
+    const playerCount = await page.locator(".medical-position-overview .medical-roster-row").count();
+    await page.getByRole("button", { name: "Reports", exact: true }).click();
+    const reports = page.locator("[data-medical-reports-workspace]");
+    await expect(reports.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    await expect(reports.locator(".medical-report-section")).toHaveCount(3);
+    await expect(reports.locator(".medical-report-coverage")).toContainText(`6 of ${playerCount} players`);
+    await expect(reports.locator(".medical-report-daily .medical-metric-card")).toHaveCount(4);
+    await expect(reports.locator(".medical-report-participation .medical-metric-card")).toHaveCount(2);
+    await expect(reports).toContainText("Not set is not an absence");
+    await expect(reports).toContainText("Not a return-to-play clearance");
+    await expect(reports.locator(".medical-report-details")).not.toHaveAttribute("open", "");
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      expect(await reports.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await expectShadowFreeControls(reports);
+      await page.screenshot({ path: testInfo.outputPath(`reports-${width}-${dark ? "dark" : "light"}.png`), fullPage: true });
+    }
+    await setMedicalTheme(page, false);
+    await reports.getByLabel("Report date", { exact: true }).fill("2026-09-07");
+    await expect(reports.locator("#medical-report-day-title")).toHaveText("Mon 7 Sept");
+    await expect(reports.locator(".medical-report-period").first()).toContainText("September 2026");
+    await expect(reports.locator(".medical-report-period").first()).toContainText("Tue 8 Sept");
+    await expect(reports.locator(".medical-report-period").last()).toContainText("Mon 7 Sept");
+    const details = reports.locator(".medical-report-details");
+    await details.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(details).toHaveAttribute("open", "");
+    await expect(details.getByText("Elapsed plan days", { exact: true })).toBeVisible();
+    await reports.getByRole("button", { name: "Open Design Player 1 medical profile", exact: true }).click();
+    await expect(page.locator(".medical-modal-card")).toBeVisible();
+    await page.locator(".medical-modal-close").click();
+    expect(await clinicalData()).toEqual(before);
+  });
+}
+
 test("Medical player close button uses one centered icon and a stable touch target", async ({ page }, testInfo) => {
   await openMedical(page);
   for (const width of [1418, 390]) {

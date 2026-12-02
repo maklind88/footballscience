@@ -8178,7 +8178,9 @@ test("Medical operations board separates signals, cases, history and season view
   await expect(exerciseOverlay).toBeHidden();
 
   await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
-  await expect(operations).toContainText("Managed days");
+  await expect(operations).toContainText("Plan days by player");
+  await operations.locator(".medical-report-details summary").click();
+  await expect(operations.getByText("Elapsed plan days", { exact: true })).toBeVisible();
   await expect(operations).toContainText("Major");
   await operationsMenu.locator('[data-medical-ops-tab="recovery"]').click();
   await expect(page.locator('[data-medical-recovery-mode="full"]')).toContainText("No recovery copies on this device.");
@@ -8282,7 +8284,7 @@ test("Medical availability list keeps participation states after overview remova
   await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
   const reports = page.locator("[data-medical-reports-workspace]");
   await expect(reports).toBeVisible();
-  await expect(reports.locator(".medical-reports-heading h2")).toHaveText("Fri 15 May");
+  await expect(reports.locator("#medical-report-day-title")).toHaveText("Fri 15 May");
   const reportMetrics = reports.locator(".medical-metric-card");
   await expect(reportMetrics.filter({ hasText: "Full" }).locator("strong")).toHaveText("1");
   await expect(reportMetrics.filter({ hasText: "Modified" }).locator("strong")).toHaveText("1");

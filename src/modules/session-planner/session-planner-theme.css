@@ -362,7 +362,7 @@
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-details {
   grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   grid-template-rows: none;
   gap: .55rem .4rem;
   min-width: 0;
@@ -408,14 +408,7 @@
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch):not(.is-empty) {
-  grid-template-rows: auto;
-  padding: .5rem .4rem;
-  border-radius: 6px;
-  background: var(--fs-control-muted);
-}
-
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:is(.is-load, .is-pitch) > small {
-  display: none;
+  gap: .35rem;
 }
 
 @container session-overview (min-width: 11.5rem) {

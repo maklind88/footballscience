@@ -190,7 +190,7 @@ for (const viewport of [
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
       await expect(overview).toHaveCSS("box-shadow", "none");
       const periodizationDetails = periodization.locator(".periodization-day-detail:not(.is-empty)");
-      await expect(periodizationDetails.locator("small:visible")).toHaveText(["Video", "Phase"]);
+      await expect(periodizationDetails.locator("small:visible")).toHaveText(["Video", "Phase", "Load", "Pitch"]);
       await expect(periodizationDetails.locator("strong")).toHaveText([
         "Breaking the first line and creating options behind it",
         "In Possession · Build Up, Creating Phase",
@@ -200,16 +200,20 @@ for (const viewport of [
       expect(await periodizationDetails.evaluateAll((details) => details.every((detail) => {
         const label = detail.querySelector("small").getBoundingClientRect();
         const value = detail.querySelector("strong");
-        return (!label.height || label.bottom <= value.getBoundingClientRect().top) &&
-          value.scrollWidth <= value.clientWidth + 1;
+        return label.bottom <= value.getBoundingClientRect().top && value.scrollWidth <= value.clientWidth + 1;
       }))).toBe(true);
       const [video, phaseSummary, load, pitch] = await periodizationDetails.evaluateAll((details) =>
         details.map((detail) => detail.getBoundingClientRect().toJSON()));
       expect(video.width).toBeCloseTo(phaseSummary.width, 0);
-      expect(load.width).toBeCloseTo(pitch.width, 0);
+      expect(load.width).toBeGreaterThan(pitch.width);
       expect(load.y).toBeCloseTo(pitch.y, 0);
+      expect(load.y).toBeGreaterThan(phaseSummary.bottom);
+      expect(load.left).toBeCloseTo(phaseSummary.left, 0);
       expect(load.right).toBeLessThan(pitch.left);
       expect(pitch.right).toBeCloseTo(phaseSummary.right, 0);
+      for (const metric of [".is-load", ".is-pitch"]) {
+        await expect(periodizationDetails.and(periodization.locator(metric))).toHaveCSS("background-color", color(0, 0, 0, 0));
+      }
       expect(await periodization.evaluate((card) => {
         const [meter, pitchIcon] = [".periodization-load-gauge", ".periodization-pitch-icon"]
           .map((selector) => card.querySelector(selector).getBoundingClientRect());

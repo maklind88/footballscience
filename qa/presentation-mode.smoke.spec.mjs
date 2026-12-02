@@ -366,7 +366,9 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     const logoRect = logo.getBoundingClientRect();
     const headingRect = heading.getBoundingClientRect();
     return {
-      slideUsesStage: slideRect.width >= stageRect.width * 0.76,
+      // A two-row editor can be height-limited while retaining the slide aspect ratio.
+      slideUsesStage: slideRect.width <= stageRect.width + 1 && slideRect.height <= stageRect.height + 1
+        && Math.max(slideRect.width / stageRect.width, slideRect.height / stageRect.height) >= 0.96,
       heroLogoScaled: logoRect.width >= slideRect.width * 0.23,
       headingScaled: headingRect.width >= slideRect.width * 0.42,
       dateUnderTitle: date.getBoundingClientRect().top >= headingRect.bottom - 2,

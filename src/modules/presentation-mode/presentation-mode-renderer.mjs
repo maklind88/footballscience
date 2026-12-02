@@ -515,7 +515,7 @@ export function createPresentationModeRenderer(options = {}) {
     const readOnlySlide = Boolean(slide?.readOnly);
     const canDeleteSlide = Boolean(slide?.infoSlide?.id && !readOnlySlide);
     return `
-      <header class="presentation-control-bar">
+      <header class="presentation-control-bar is-organized">
         <div class="presentation-control-brand">
           ${renderLogo(model.brand)}
           <div>
@@ -530,14 +530,15 @@ export function createPresentationModeRenderer(options = {}) {
           ${readOnlySlide ? "" : renderThemeControl(slide)}
           ${renderNewSlideControl(model)}
           <button type="button" class="presentation-tool-button" data-presentation-delete-slide ${canDeleteSlide ? "" : "disabled"} title="${canDeleteSlide ? "Delete current slide" : "Only custom slides can be deleted"}">Delete Slide</button>
+
+        </div>
+        <div class="presentation-control-actions">
           <div class="presentation-date-control">
             <input type="date" value="${escapeHtml(model.dateValue)}" data-presentation-date-input aria-label="Presentation date" />
             <button type="button" class="presentation-date-picker-button" data-presentation-date-picker aria-label="Open calendar"></button>
           </div>
-        </div>
-        <div class="presentation-control-actions">
-          <button type="button" class="presentation-tool-button is-primary" data-presentation-start title="Start fullscreen" aria-label="Start fullscreen">Start</button>
-          <button type="button" class="presentation-icon-button" data-presentation-close title="Close" aria-label="Close presentation">x</button>
+          <button type="button" class="presentation-tool-button is-primary" data-presentation-start title="Start fullscreen" aria-label="Start fullscreen"><span aria-hidden="true">▶</span> Present</button>
+          <button type="button" class="presentation-icon-button" data-presentation-close title="Close" aria-label="Close presentation">×</button>
         </div>
       </header>
     `;

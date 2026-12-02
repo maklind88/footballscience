@@ -6632,8 +6632,10 @@ test("Session Planner post-session notes stay attached to library exercises", as
   await expect(postNotesCard.locator("summary")).toContainText("Ready after training");
   await postNotesCard.locator("[data-session-post-notes-toggle]").click();
   const notesField = sessionPlannerWorkspace.locator('[data-session-field="postSessionNotes"]').first();
-  await expect(notesField).toBeVisible();
+  const visiblePlaceholder = notesField.and(page.locator(":placeholder-shown"));
+  await expect(visiblePlaceholder).toBeVisible();
   await notesField.fill(note);
+  await expect(visiblePlaceholder).toHaveCount(0);
   await notesField.blur();
   await expectStorageContains(page, sessionPlannerKey, note);
   await expect

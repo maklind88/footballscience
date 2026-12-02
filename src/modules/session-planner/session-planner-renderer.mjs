@@ -258,7 +258,7 @@ ${listOptions
                   data-session-field="postSessionNotes"
                   aria-describedby="sessionNotesWorked sessionNotesAdjust sessionNotesResponse sessionNotesNext"
                   rows="7"
-                  placeholder="Capture the session while it is fresh..."
+                  placeholder="Capture the session..."
                 >${escapeHtml(noteValue)}</textarea>
               </label>
               <ul class="session-post-notes-prompts" aria-label="Reflection prompts">

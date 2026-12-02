@@ -19,9 +19,54 @@ async function expectFlat(locator) {
   await expect(locator).toHaveCSS("filter", "none");
 }
 
-for (const [name, width] of [["desktop", 1440], ["mobile", 390]]) {
+async function checkCalendarContrast(board, dark) {
+  const metrics = await board.evaluate((element) => {
+    const parse = (value) => {
+      const parts = value.match(/[\d.]+/g).map(Number);
+      return value.startsWith("color(srgb ") ? [...parts.slice(0, 3).map((number) => number * 255), parts[3]] : parts;
+    };
+    const blend = ([r, g, b, opacity = 1], behind) => [r, g, b].map((value, i) => value * opacity + behind[i] * (1 - opacity));
+    const luminance = (channels) => channels.reduce((sum, value, i) => {
+      const x = value / 255;
+      return sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const background = (node) => {
+      const channels = parse(getComputedStyle(node).backgroundColor);
+      if ((channels[3] ?? 1) === 1) return channels.slice(0, 3);
+      return blend(channels, node.parentElement ? background(node.parentElement) : [255, 255, 255]);
+    };
+    const samples = [
+      element.querySelector(".schedule-planner-month h3"),
+      element.querySelector(".schedule-planner-date span"),
+      element.querySelector(".schedule-planner-day:not(.is-today) .schedule-planner-date strong"),
+      element.querySelector(".schedule-planner-day.is-today .schedule-planner-date strong"),
+      ...element.querySelectorAll(".schedule-planner-event-chip strong"),
+    ];
+    const ratios = samples.map((sample) => {
+      const behind = background(sample);
+      const ink = blend(parse(getComputedStyle(sample).color), behind);
+      const ends = [luminance(behind), luminance(ink)].sort((a, b) => b - a);
+      return (ends[0] + 0.05) / (ends[1] + 0.05);
+    });
+    const month = element.querySelector(".schedule-planner-month");
+    const row = month.querySelector(".schedule-planner-day:not(.is-today, .is-selected)");
+    const benchmarkTitle = element.querySelector('[data-planner-event-id="theme-training"] strong');
+    return {
+      ratios,
+      rowLift: luminance(background(row)) - luminance(background(month)),
+      overflow: element.scrollWidth - element.clientWidth,
+      benchmarkFits: benchmarkTitle.scrollWidth <= benchmarkTitle.clientWidth + 1,
+    };
+  });
+  expect(Math.min(...metrics.ratios)).toBeGreaterThanOrEqual(4.5);
+  expect(metrics.overflow).toBeLessThanOrEqual(1);
+  expect(metrics.benchmarkFits).toBe(true);
+  if (dark) expect(metrics.rowLift).toBeGreaterThan(0.025);
+}
+
+for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], ["mobile", 390], ["small mobile", 320]]) {
   for (const mode of ["light", "dark"]) {
-    test(`Schedule theme on ${name} in ${mode} mode preserves event tones`, async ({ page }) => {
+    test(`Schedule theme on ${name} in ${mode} mode preserves event tones`, async ({ page }, testInfo) => {
       const dark = mode === "dark";
       const noteDate = "2026-05-12";
       await page.setViewportSize({ width, height: 840 });
@@ -36,7 +81,8 @@ for (const [name, width] of [["desktop", 1440], ["mobile", 390]]) {
           importVersion: "ncc-2026-numbers-v1",
           dayNotes: { [noteDate]: "Staff note" },
           events: types.map((type, index) => ({
-            id: `theme-${type}`, type, date: `2026-05-${10 + index}`, title: type,
+            id: `theme-${type}`, type, date: `2026-05-${10 + index}`,
+            title: type === "training" ? "Benchmarking + Training" : type,
           })),
         }));
       }, { mode, noteDate, types: Object.keys(eventTones) });
@@ -45,6 +91,7 @@ for (const [name, width] of [["desktop", 1440], ["mobile", 390]]) {
       const schedule = page.locator(".platform-schedule-view.is-active");
       const today = schedule.getByRole("button", { name: "Today", exact: true });
       const note = schedule.locator(".schedule-planner-note-indicator").first();
+      const board = schedule.locator(".schedule-board-card");
       const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
       await expect(schedule).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
@@ -53,7 +100,8 @@ for (const [name, width] of [["desktop", 1440], ["mobile", 390]]) {
       );
       for (const selector of [".schedule-hero-card", ".schedule-board-card", ".schedule-planner-month"]) {
         const panel = schedule.locator(selector).first();
-        await expect(panel).toHaveCSS("background-color", panelColor);
+        await expect(panel).toHaveCSS("background-color",
+          dark && selector === ".schedule-board-card" ? cssColor([27, 29, 33]) : panelColor);
         await expect(panel).toHaveCSS("background-image", "none");
       }
 
@@ -63,7 +111,22 @@ for (const [name, width] of [["desktop", 1440], ["mobile", 390]]) {
         await expect(chip).toHaveCSS("color", cssColor(tones[mode][1]));
       }
 
+      await expect(board.locator(".schedule-planner-date span").first()).toHaveCSS("font-size", "10px");
+      await expect(board.locator(".schedule-planner-event-chip strong").first()).toHaveCSS("font-size", "12px");
+      if (width <= 540) {
+        const months = board.locator(".schedule-planner-month");
+        const first = await months.first().boundingBox();
+        const next = await months.nth(1).boundingBox();
+        expect(next.y).toBeGreaterThanOrEqual(first.y + first.height);
+      }
+      await checkCalendarContrast(board, dark);
+      if ([1180, 390].includes(width)) {
+        await page.screenshot({ path: testInfo.outputPath(`schedule-${mode}.png`), animations: "disabled" });
+      }
+
       if (dark) {
+        await expectFlat(board);
+        await expectFlat(board.locator(".schedule-planner-day").first());
         await expectFlat(schedule);
         await expectFlat(today);
         await today.hover();

@@ -424,7 +424,6 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
 .schedule-planner-note-overlay footer button:disabled{cursor:default;opacity:.38}
 @keyframes schedulePlannerNoteIn{from{opacity:0;transform:translateY(.36rem) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 body.is-dark-mode .platform-schedule-view .schedule-planner-day.is-selected{border-color:#81d29f66!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-day.is-today .schedule-planner-date strong{color:#fff!important;background:var(--schedule-event-solid,#60a5fa)!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip{background:#ffffff14!important;border-color:var(--dark-line)!important;color:var(--schedule-event-text,var(--dark-text))!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-training{background:#458bce3d!important;color:#eff6ff!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-match{background:#be414140!important;color:#fee2e2!important}
@@ -478,6 +477,63 @@ body .platform-schedule-view.is-active {
   border-color: var(--fs-border) !important;
 }
 
+/* Keep the calendar readable at the compact multi-month density. */
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-day {
+  grid-template-columns: 3.35rem minmax(0, 1fr);
+  min-height: 1.65rem;
+}
+
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-date span {
+  font-size: .625rem;
+  letter-spacing: 0;
+}
+
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-date strong {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: .75rem;
+}
+
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-event-chip strong {
+  color: inherit !important;
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+@media (max-width: 540px) {
+  .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-event-chip strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-workspace.is-planner-view .schedule-board-card {
+  --schedule-planner-row-bg: color-mix(in srgb, var(--fs-surface-muted) 92%, var(--fs-text));
+  --schedule-planner-row-hover: color-mix(in srgb, var(--fs-surface-muted) 86%, var(--fs-text));
+  background: var(--fs-control-muted) !important;
+  box-shadow: none !important;
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-month {
+  box-shadow: none !important;
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-day {
+  background: var(--schedule-planner-row-bg) !important;
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-workspace.is-planner-view .schedule-planner-day:hover:not(.is-drop-target) {
+  background: var(--schedule-planner-row-hover) !important;
+}
+
+body.is-dark-mode .platform-schedule-view .schedule-planner-day:not(.is-today) .schedule-planner-date strong {
+  background: color-mix(in srgb, var(--schedule-planner-row-bg, var(--fs-surface-muted)) 87%, var(--fs-text)) !important;
+}
+
 .platform-schedule-view :is(.schedule-title, .schedule-planner-month h3, .schedule-planner-context-menu h3, .schedule-planner-note-overlay h3) {
   color: var(--fs-text-strong) !important;
 }
@@ -493,6 +549,11 @@ body .platform-schedule-view.is-active {
 .platform-schedule-view .schedule-planner-day:not(.is-today) .schedule-planner-date strong {
   background: var(--fs-surface-muted);
   color: var(--fs-text-strong);
+}
+
+.platform-schedule-view .schedule-planner-day.is-today .schedule-planner-date strong {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
 }
 
 .platform-schedule-view :is(.schedule-nav-button, .schedule-today-button, .schedule-planner-context-menu button, .schedule-planner-note-overlay button) {

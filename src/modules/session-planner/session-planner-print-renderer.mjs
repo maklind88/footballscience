@@ -96,7 +96,9 @@ ${escapeHtml(option.label)} - ${escapeHtml(option.detail)}
 }
 function renderSessionPlannerPrintSectionToggles() {
 return `
-    <div class="session-print-section-toggles" aria-label="Print sections">
+    <fieldset class="session-print-section-toggles">
+      <legend>Include</legend>
+      <div class="session-print-section-options">
       ${getSectionOptions()
         .map((option) => `
 <label>
@@ -109,7 +111,8 @@ ${getState().printSections[option.key] ? "checked" : ""}
 </label>
 `)
         .join("")}
-    </div>
+      </div>
+    </fieldset>
   `;
 }
 function renderSessionPlannerPrintMetaItem(label, value) {
@@ -460,18 +463,19 @@ return `
       <section class="session-library-modal session-print-modal" role="dialog" aria-modal="true" aria-label="Print session">
         <header class="session-library-modal-head session-print-modal-head">
           <div>
-            <span>Print session</span>
             <h2>Coach sheet</h2>
-            <p>Two fixed landscape pages for one sheet: front and back.</p>
+            <p>2 pages &middot; Landscape</p>
           </div>
-          <button type="button" class="session-library-close-button" data-session-close-print aria-label="Close print preview">Close</button>
+          <div class="session-print-actions">
+            <button type="button" class="session-print-primary-button" data-session-print-now>Print</button>
+            <button type="button" class="session-library-close-button" data-session-close-print aria-label="Close print preview" title="Close print preview">&times;</button>
+          </div>
         </header>
         <div class="session-print-controls">
           ${renderSessionPlannerPrintPaperSelect()}
           ${renderSessionPlannerPrintSectionToggles()}
-          <button type="button" class="session-print-primary-button" data-session-print-now>Print</button>
         </div>
-        <div class="session-print-preview-scroll">
+        <div class="session-print-preview-scroll" role="region" aria-label="Coach sheet preview" tabindex="0">
           ${renderSessionPlannerPrintDocument(session)}
         </div>
       </section>

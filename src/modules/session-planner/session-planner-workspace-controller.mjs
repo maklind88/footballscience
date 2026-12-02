@@ -2669,7 +2669,7 @@ if (!sessionPlannerPrintSectionOptions.some((option) => option.key === sectionKe
 return;
 }
 local.sessionPlannerPrintSections = {
-...sessionPlannerPrintSections,
+...local.sessionPlannerPrintSections,
 [sectionKey]: Boolean(isEnabled),
 };
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });

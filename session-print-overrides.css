@@ -61,6 +61,208 @@
   outline: none !important;
 }
 
+@media screen {
+  #sessionPlannerWorkspace > .session-print-overlay {
+    --session-print-dialog-inset: clamp(.5rem, 2vw, 1.25rem);
+    padding: var(--session-print-dialog-inset);
+    background: var(--fs-overlay);
+    backdrop-filter: none;
+  }
+
+  #sessionPlannerWorkspace .session-print-modal {
+    grid-template-rows: auto auto minmax(4rem, 1fr);
+    width: min(100%, 74rem);
+    height: min(54rem, calc(100dvh - 2 * var(--session-print-dialog-inset)));
+    max-height: none;
+    min-width: 0;
+    gap: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .session-print-modal .session-print-modal-head {
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--fs-border);
+  }
+
+  .session-print-modal-head h2 {
+    margin: 0;
+    color: var(--fs-text-strong);
+    font-size: 1.5rem;
+    font-weight: 650;
+    letter-spacing: 0;
+    line-height: 1.15;
+  }
+
+  .session-print-modal .session-print-modal-head p {
+    margin-top: .2rem;
+    color: var(--fs-text-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+  }
+
+  .session-print-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .25rem;
+  }
+
+  #sessionPlannerWorkspace .session-print-modal .session-print-primary-button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border-radius: 8px;
+    font-size: .875rem;
+    font-weight: 650;
+    box-shadow: none;
+  }
+
+  #sessionPlannerWorkspace .session-print-modal .session-print-modal-head [data-session-close-print] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  #sessionPlannerWorkspace .session-print-modal [data-session-close-print]:hover {
+    background: var(--fs-button-bg-hover) !important;
+  }
+
+  .session-print-modal .session-print-controls {
+    grid-template-columns: minmax(14rem, .85fr) minmax(0, 2fr);
+    align-items: start;
+    gap: .5rem 1.25rem;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--fs-border);
+  }
+
+  .session-print-modal :is(.session-print-control, .session-print-section-toggles) {
+    display: block;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .session-print-modal :is(.session-print-control > span, .session-print-section-toggles legend) {
+    display: block;
+    margin-bottom: .25rem;
+    padding: 0;
+    color: var(--fs-text-muted);
+    font-size: .8125rem;
+    font-weight: 600;
+  }
+
+  .session-print-modal .session-print-control select {
+    min-height: 44px;
+    padding-inline-end: 1.8rem;
+    appearance: none;
+    font-size: .875rem;
+    font-weight: 550;
+  }
+
+  .session-print-modal .session-print-control {
+    position: relative;
+  }
+
+  .session-print-modal .session-print-control::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: .85rem;
+    inset-block-end: 20px;
+    width: .42rem;
+    height: .42rem;
+    border: solid var(--fs-text-muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .session-print-section-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .125rem .5rem;
+  }
+
+  .session-print-modal .session-print-section-toggles label {
+    min-height: 2rem;
+    padding: .2rem .3rem;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .session-print-modal .session-print-section-toggles label:hover {
+    background: var(--fs-button-bg-hover);
+  }
+
+  .session-print-modal .session-print-section-toggles input {
+    flex: none;
+    margin: 0;
+    accent-color: var(--fs-control-action);
+  }
+
+  .session-print-modal .session-print-section-toggles label span {
+    color: var(--fs-text);
+    font-size: .8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .session-print-modal .session-print-preview-scroll {
+    container-type: inline-size;
+    display: block;
+    min-height: 0;
+    max-height: none;
+    padding: 1rem;
+    border-radius: 0;
+    background: var(--fs-surface-muted);
+    overscroll-behavior: contain;
+  }
+
+  .session-print-preview-scroll > .session-print-document {
+    width: var(--session-print-width);
+    margin-inline: auto;
+  }
+
+  .session-print-preview-scroll .session-print-page {
+    border-radius: 3px;
+    outline: 1px solid var(--fs-border);
+    box-shadow: none;
+  }
+
+  @supports (zoom: calc(1px / 1px)) {
+    .session-print-preview-scroll > .session-print-document {
+      /* Scale the preview, not the document cloned for printing. */
+      zoom: min(1, calc(100cqi / var(--session-print-width)));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .session-print-modal .session-print-controls {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .session-print-section-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .session-print-modal .session-print-preview-scroll {
+      padding: .75rem;
+    }
+  }
+}
+
 @media print {
   .session-print-document,
   .session-print-document * {

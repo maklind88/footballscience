@@ -1,9 +1,14 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
+import { getClipPrimaryLabel, getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
 
 const byClipTime = (a, b) => getClipStartMs(a) - getClipStartMs(b) || getClipEndMs(a) - getClipEndMs(b);
+
+function reviewClipLabel(clip) {
+  const primary = getClipPrimaryLabel(clip, "subPhase");
+  return (primary === "Neutral" ? clip.subPhase || clip.sub_phase : primary) || "Clip";
+}
 
 export function createClipReview(clips = [], title = "Clips", { preserveOrder = false } = {}) {
   const unique = [...new Map(clips.filter(clip => clip?.id).map(clip => [clip.id, clip])).values()];
@@ -49,12 +54,19 @@ export function renderClipReview(review, activeId, singleClip = null) {
       <span>${index + 1} / ${review.entries.length}</span>
       <button type="button" data-clip-review-step="1" aria-label="Next clip" title="Next clip" ${index >= review.entries.length - 1 ? "disabled" : ""}>${playerHeaderIcon("chevronRight")}</button>
     </div>
-    <ol>${review.entries.map(({ clip, draft }, itemIndex) => `<li>
-      <button type="button" data-clip-review-select="${escapeHtml(clip.id)}" draggable="true" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" title="Move clip: drag or Alt+Left/Right" aria-pressed="${clip.id === activeId}" aria-description="${draft ? "Unsaved changes" : ""}" aria-label="Clip ${itemIndex + 1}, ${formatVideoTime(getClipStartMs(clip))} to ${formatVideoTime(getClipEndMs(clip))}">
-        <strong>${itemIndex + 1}</strong><span>${formatVideoTime(getClipStartMs(clip))} - ${formatVideoTime(getClipEndMs(clip))}</span>
-        <small data-clip-review-dirty ${draft ? "" : "hidden"}>Unsaved</small>
+    <ol>${review.entries.map(({ clip, draft }, itemIndex) => {
+      const label = escapeHtml(reviewClipLabel(clip));
+      const start = formatVideoTime(getClipStartMs(clip));
+      const end = formatVideoTime(getClipEndMs(clip));
+      return `<li>
+      <button type="button" data-clip-review-select="${escapeHtml(clip.id)}" draggable="true" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" title="${label}" aria-pressed="${clip.id === activeId}" aria-description="${draft ? "Unsaved changes" : ""}" aria-label="Clip ${itemIndex + 1}, ${label}, ${start} to ${end}">
+        <strong>${itemIndex + 1}</strong>
+        <span class="video-analysis-clip-review__clip-name">${label}</span>
+        <span class="video-analysis-clip-review__clip-time">${start} &ndash; ${end}</span>
+        <small data-clip-review-dirty ${draft ? "" : "hidden"} title="Unsaved changes" aria-hidden="true"><span class="video-analysis-clip-review__sr-only">Unsaved</span></small>
       </button>
-    </li>`).join("")}</ol>
+    </li>`;
+    }).join("")}</ol>
   </nav>`;
 }
 

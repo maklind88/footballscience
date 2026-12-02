@@ -23,9 +23,16 @@ export const reviewPlaylistDirty = (review, playlist) => review.hasDrafts() || s
 const saveStatus = (review, playlist) => playlist.pending ? "Saving..."
   : reviewPlaylistDirty(review, playlist) ? "Unsaved" : playlist.saved ? "Saved" : "Not saved";
 
+const playlistTitle = (review, playlist) => `${playlist.label.trim() || "Untitled playlist"}${review.entries.length > 1 ? ` (${review.entries.length})` : ""}`;
+
 export function updateReviewPlaylistStatus(dialog, review, playlist) {
+  const heading = dialog.querySelector("[data-playlist-title]");
+  if (heading) heading.textContent = playlistTitle(review, playlist);
   const status = dialog.querySelector("[data-playlist-status]");
-  if (status) status.textContent = saveStatus(review, playlist);
+  if (status) {
+    status.textContent = saveStatus(review, playlist);
+    status.classList.toggle("is-unsaved", reviewPlaylistDirty(review, playlist));
+  }
   const present = dialog.querySelector("[data-playlist-present]");
   if (present) {
     present.disabled = playlist.pending || reviewPlaylistDirty(review, playlist);
@@ -33,14 +40,26 @@ export function updateReviewPlaylistStatus(dialog, review, playlist) {
   }
 }
 
+export function renderReviewPlaylistIdentity(review, playlist, canEdit, presenting = false) {
+  const title = escapeHtml(playlistTitle(review, playlist));
+  const kind = presenting ? "Presentation" : playlist.saved ? "Playlist" : review.entries.length > 1 ? "Clip selection" : "Clip";
+  return `
+    <div class="video-analysis-clip-review__identity-meta">
+      <span>${kind}</span>
+      ${presenting ? "" : `<span>${review.entries.length} ${review.entries.length === 1 ? "clip" : "clips"}</span>
+        <span class="${reviewPlaylistDirty(review, playlist) ? "is-unsaved" : ""}" role="status" data-playlist-status>${saveStatus(review, playlist)}</span>`}
+    </div>
+    <h2 id="video-analysis-clip-editor-title" data-playlist-title${presenting ? "" : ' class="video-analysis-clip-review__sr-only"'}>${title}</h2>
+    ${presenting ? "" : `<div class="video-analysis-clip-review__name">
+      <input type="text" id="video-analysis-review-name" data-playlist-name aria-label="Playlist name" maxlength="120" value="${escapeHtml(playlist.label)}" ${!canEdit || playlist.pending ? "disabled" : ""}>
+      ${canEdit ? `<label for="video-analysis-review-name" title="Rename playlist">${playerHeaderIcon("pencil")}</label>` : ""}
+    </div>`}`;
+}
+
 export function renderReviewPlaylistTools(review, playlist, canEdit, presenting = false) {
-  if (presenting) return `
-    ${review.title === playlist.label ? "" : `<strong class="video-analysis-review-playlist__presenting">${escapeHtml(playlist.label)}</strong>`}
-    <button type="button" data-playlist-end-presentation>Exit presentation</button>`;
+  if (presenting) return `<button type="button" data-playlist-end-presentation>Exit presentation</button>`;
   const saveLabel = playlist.saved ? "Save playlist" : "Add to playlist";
   return `
-    <input type="text" data-playlist-name aria-label="Playlist name" maxlength="120" value="${escapeHtml(playlist.label)}" ${!canEdit || playlist.pending ? "disabled" : ""}>
-    <span role="status" data-playlist-status>${saveStatus(review, playlist)}</span>
     ${canEdit ? `<button type="button" class="video-analysis-review-playlist__icon" data-playlist-copy aria-label="Copy playlist" title="Copy playlist" ${playlist.pending ? "disabled" : ""}>${playerHeaderIcon("copy")}</button>
     <button type="button"${playlist.saved ? ' class="video-analysis-review-playlist__icon"' : ""} data-playlist-save aria-label="${saveLabel}" title="${saveLabel}" ${playlist.pending || !review.entries.length ? "disabled" : ""}>${playlist.saved ? playerHeaderIcon("save") : `${playerHeaderIcon("plus")} Add to playlist`}</button>` : ""}
     ${playlist.saved ? `<button type="button" data-playlist-present ${playlist.pending || reviewPlaylistDirty(review, playlist) ? 'disabled title="Save the playlist before presenting"' : ""}>${playerHeaderIcon("play")} Present</button>` : ""}`;

@@ -7,7 +7,7 @@ import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { getClipPrimaryLabel, getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
 import { renderClipReview } from "./timeline.clip-review.js";
 import { renderClipPrinciples, renderClipPrincipleTool } from "./timeline.clip-principles.js";
-import { renderReviewPlaylist, renderReviewPlaylistTools } from "./timeline.playlist.controller.js";
+import { renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools } from "./timeline.playlist.controller.js";
 import { renderPlayerPairTool, renderPlayerPairOverlay } from "./timeline.player-pair.view.js";
 import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.controller.js";
 
@@ -43,16 +43,20 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
   const phases = [...new Set([phase, ...videoAnalysisPhases])].filter(Boolean);
   return `
     <header${playlist ? ' class="video-analysis-clip-editor__playlist-header"' : ""}>
-      <div class="video-analysis-clip-editor__heading"><span>Clip</span><h2 id="video-analysis-clip-editor-title">${escapeHtml(title || getClipPrimaryLabel(clip, laneMode) || "Selected clip")}${review?.entries.length > 1 ? ` (${review.entries.length})` : ""}</h2></div>
+      <div class="video-analysis-clip-editor__heading"${playlist ? " data-playlist-identity" : ""}>${playlist
+        ? renderReviewPlaylistIdentity(review, playlist, canEdit, presenting)
+        : `<span>Clip</span><h2 id="video-analysis-clip-editor-title">${escapeHtml(title || getClipPrimaryLabel(clip, laneMode) || "Selected clip")}${review?.entries.length > 1 ? ` (${review.entries.length})` : ""}</h2>`}</div>
+      <div class="video-analysis-clip-editor__commands">
       ${playlist ? `<div class="video-analysis-review-playlist__tools" role="group" aria-label="Playlist controls">${renderReviewPlaylistTools(review, playlist, canEdit, presenting)}</div>` : ""}
-      <div class="video-analysis-clip-editor__tools">
+      <div class="video-analysis-clip-editor__tools" role="group" aria-label="Clip tools">
         ${canEdit ? renderClipDrawToggle() : ""}
         ${renderPlayerPairTool()}
         ${renderClipPrincipleTool(clip)}
         ${canShare && !presenting ? `<button type="button" data-player-clip-share aria-label="Share with player" title="Share with player" aria-haspopup="dialog">${playerHeaderIcon("arrowUpRight")}</button>` : ""}
         <button type="button" ${canEdit ? "data-clip-edit-open" : "data-clip-details-open"} aria-label="${canEdit ? "Edit clip" : "Clip details"}" title="${canEdit ? "Edit clip" : "Clip details"}" aria-haspopup="dialog" aria-expanded="false" aria-controls="video-analysis-clip-edit-dialog">${playerHeaderIcon(canEdit ? "pencil" : "info")}</button>
-        <button type="button" class="video-analysis-clip-editor__close" data-video-analysis-timeline-edit-cancel aria-label="Close" aria-description="Return to ${returnToLibrary ? "Playlists" : "the timeline"}" title="Close and return to ${returnToLibrary ? "Playlists" : "timeline"}">${playerHeaderIcon("x")}</button>
       </div>
+      </div>
+      <button type="button" class="video-analysis-clip-editor__close" data-video-analysis-timeline-edit-cancel aria-label="Close" aria-description="Return to ${returnToLibrary ? "Playlists" : "the timeline"}" title="Close and return to ${returnToLibrary ? "Playlists" : "timeline"}">${playerHeaderIcon("x")}</button>
       ${canShare ? '<span class="video-analysis-clip-review__notice" data-clip-review-notice role="status"></span>' : ""}
     </header>
     <form data-video-analysis-timeline-editor novalidate>
@@ -63,8 +67,10 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
           ${renderPlayerPairOverlay()}
           ${renderClipDrawingOverlay(canEdit)}
           <div class="video-analysis-clip-editor__media-state" data-clip-preview-empty>
-            <span data-clip-preview-status role="status"></span>
-            <button type="button" data-clip-preview-reconnect>Reconnect local file</button>
+            <span class="video-analysis-clip-editor__media-glyph" aria-hidden="true">${playerHeaderIcon("camera")}</span>
+            <strong data-clip-preview-status role="status"></strong>
+            ${clip.videoTitle ? `<span class="video-analysis-clip-editor__media-source">${escapeHtml(clip.videoTitle)}</span>` : ""}
+            <button type="button" data-clip-preview-reconnect>${playerHeaderIcon("link")} Reconnect local file</button>
           </div>
           <input type="file" accept="video/*,.mkv,.mov,.m4v" data-clip-preview-file hidden>
         </div>

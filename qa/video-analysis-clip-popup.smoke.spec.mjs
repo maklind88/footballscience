@@ -73,10 +73,13 @@ for (const width of [1470, 390]) {
     await expect(field(page, "phase")).toBeHidden();
     const pencilBox = await timingToggle.boundingBox();
     const closeBox = await popup.getByRole("button", { name: "Close", exact: true }).boundingBox();
-    expect(pencilBox.x + pencilBox.width).toBeLessThanOrEqual(closeBox.x);
-    expect(pencilBox.y + pencilBox.height / 2).toBe(closeBox.y + closeBox.height / 2);
+    if (width > 760) {
+      expect(pencilBox.x + pencilBox.width).toBeLessThanOrEqual(closeBox.x);
+      expect(pencilBox.y + pencilBox.height / 2).toBe(closeBox.y + closeBox.height / 2);
+    } else expect(pencilBox.y).toBeGreaterThanOrEqual(closeBox.y + closeBox.height);
     await expect(popup.locator("[data-video-analysis-clip-preview]")).toHaveCount(1);
     await expect(popup.getByRole("button", { name: "Reconnect local file" })).toBeVisible();
+    await expect(popup.locator("[data-clip-preview-status]")).toHaveText("Video not connected");
     await expect(popup.getByRole("button", { name: "Play clip", exact: true })).toBeDisabled();
     await expect(popup.locator("[data-clip-review-select]")).toHaveCount(1);
     await expect(popup.locator("[data-clip-review-select]")).toHaveAttribute("aria-pressed", "true");

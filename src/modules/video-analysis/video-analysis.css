@@ -9,6 +9,7 @@
 @import url("./video-analysis.analysis-report.css");
 @import url("./video-analysis.shell.css");
 @import url("./timeline/timeline.clip-editor.css");
+@import url("./timeline/timeline.clip-review-surface.css");
 @import url("./timeline/timeline.player-pair.css");
 @import url("./timeline/timeline.clip-drawing.css");
 @import url("./timeline/timeline.row-order.css");

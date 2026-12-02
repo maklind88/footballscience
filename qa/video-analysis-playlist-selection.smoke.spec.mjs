@@ -214,6 +214,29 @@ test("drag reorders the bottom playlist and closing unsaved work asks before dis
   await expect(queue(page)).toHaveCount(2);
 });
 
+test("Present shows one title, plays saved order and restores the review controls", async ({ page }) => {
+  await setup(page, { media: true });
+  await row(page, "High Press").dblclick();
+  const review = popup(page);
+  const name = "Coaching review";
+  await review.getByRole("textbox", { name: "Playlist name" }).fill(name);
+  await queue(page).nth(1).dragTo(queue(page).nth(0), { targetPosition: { x: 7, y: 18 } });
+  await expect.poll(() => queueIds(page)).toEqual([id(2), id(1)]);
+  await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
+  await expect.poll(() => review.locator("[data-video-analysis-clip-preview]").evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
+  await review.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(review.getByRole("heading", { name: `${name} (2)`, exact: true })).toBeVisible();
+  await expect(review.getByRole("textbox", { name: "Playlist name" })).toHaveCount(0);
+  await expect(review.getByRole("button", { name: "Draw", exact: true })).not.toBeVisible();
+  const selected = () => review.getAttribute("data-video-analysis-clip-editor");
+  await expect.poll(selected).toBe(id(2));
+  await expect.poll(selected).toBe(id(1));
+  await expect(review.getByRole("button", { name: "Present", exact: true })).toBeEnabled();
+  await expect(review.getByRole("textbox", { name: "Playlist name" })).toHaveValue(name);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => /^(save|archive)-clips?$/.test(request.action)))).toEqual([]);
+});
+
 for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playlist controls sit above the video and the queue stays below at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height });
   const errors = [];
@@ -223,13 +246,16 @@ for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playl
   const header = popup(page).locator(":scope > header");
   await header.getByRole("button", { name: "Add to playlist", exact: true }).click();
   const tools = header.getByRole("group", { name: "Playlist controls" });
-  await expect(tools.getByRole("textbox", { name: "Playlist name" })).toHaveValue("High Press");
-  await expect(tools.getByRole("status")).toHaveText("Saved");
+  const identity = header.locator("[data-playlist-identity]");
+  await expect(identity.getByRole("textbox", { name: "Playlist name" })).toHaveValue("High Press");
+  await expect(identity.getByRole("status")).toHaveText("Saved");
+  await expect(identity.getByRole("heading")).toHaveText("High Press (2)");
   await expect(popup(page).locator("[data-playlist-status]")).toHaveCount(1);
   await expect(tools.getByRole("button", { name: "Copy playlist" })).toBeVisible();
   await expect(tools.getByRole("button", { name: "Save playlist" })).toBeVisible();
   await expect(tools.getByRole("button", { name: "Present", exact: true })).toBeEnabled();
   await expect(header.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
+  await expect(queue(page).first().locator(".video-analysis-clip-review__clip-name")).toHaveText("High Press");
   await expect.poll(() => page.locator("[data-video-analysis-clip-preview]").evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
   const screen = await page.locator(".video-analysis-clip-editor__screen").boundingBox();
   const strip = await page.locator("[data-review-playlist]").boundingBox();

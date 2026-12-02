@@ -3,7 +3,8 @@ import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { createClipReview, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
 import { bindClipPrincipleSearch, updateClipPrincipleCount } from "./timeline.clip-principles.js";
-import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
+import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
+import { getClipPrimaryLabel } from "./timeline.selectors.js";
 import { normalizePlaylistEdits, playlistClipVersion } from "./timeline.playlist-clips.js";
 import { playlistRowFromTrigger } from "./timeline.playlist-rows.js";
 import { timelineReviewSelection } from "./timeline.selection.js";
@@ -148,6 +149,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const panel = dialog.querySelector("[data-review-playlist]");
     if (panel) {
       panel.outerHTML = renderReviewPlaylist(review, playlist, activeClip.id);
+      dialog.querySelector("[data-playlist-identity]").innerHTML =
+        renderReviewPlaylistIdentity(review, playlist, getState().canEdit, presenting);
       dialog.querySelector(".video-analysis-review-playlist__tools").innerHTML =
         renderReviewPlaylistTools(review, playlist, getState().canEdit, presenting);
     } else dialog.querySelector("[data-clip-review-nav]").outerHTML = renderClipReview(review, activeClip.id, activeClip);
@@ -217,7 +220,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       dialog, getState, getPlaybackState, subscribe,
       reconnect: input => sources.pick(clip, isCurrent, input),
       selectFile: file => sources.connect(file, clip, isCurrent),
-      disconnectedMessage: clip.videoTitle ? `Connect ${clip.videoTitle}` : "Connect this clip's original video.",
+      disconnectedMessage: "Video not connected",
       canReconnect: () => sources.canConnect(clip),
       getRange: () => ({
         startMs: parseClipEditorTime(field("startMs").value),
@@ -411,6 +414,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
     editorTitle = savedPlaylist?.label || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
     if (selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
+    editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
     playlist = createReviewPlaylist(review, exactPlaylist ? row : null, getState());
     saveReview = bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,

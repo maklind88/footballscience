@@ -4,6 +4,7 @@ import { getTimelineDurationMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderPlayerHeaderActions } from "./PlayerHeaderActions.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
 const PLAYBACK_RATES = [0.5, 1, 1.5, 2, 3];
 
@@ -70,8 +71,10 @@ export function renderVideoPlayer(state = {}) {
     : compatibility.container
       ? compatibility.container.toUpperCase()
       : "";
+  const matchTitle = state.match?.title || state.pendingScheduleLink?.title;
   const title = state.mediaProduction?.portable?.playback?.asset?.title
-    || activeAngle?.label || ref?.displayName || state.match?.title || state.pendingScheduleLink?.title || "No match video loaded";
+    || ((hasVideo || hasLinkedMetadata) && (activeAngle?.label || ref?.displayName))
+    || matchTitle || "No video linked";
   const portablePlayback = Boolean(state.mediaProduction?.portable?.playback?.active);
   const currentMs = Math.max(0, Math.round(Number(state.timeline?.playheadMs || 0)));
   const durationMs = Math.max(0, Math.round(Number(ref?.durationMs || 0)), Math.round(Number(getTimelineDurationMs(state) || 0)));
@@ -93,7 +96,8 @@ export function renderVideoPlayer(state = {}) {
             ? `<div class="video-analysis-media-primary-feed"><video class="video-analysis-video" data-video-analysis-video src="${escapeHtml(ref.objectUrl)}" playsinline preload="metadata" tabindex="-1"></video><span>${escapeHtml(portablePlayback ? "Shared review" : activeAngle?.label || "Primary")}</span></div>${renderMediaSecondaryFeeds(state)}`
             : `<div class="video-analysis-empty-video">
                 <button type="button" class="video-analysis-empty-video__button" ${emptyActionAttribute}>
-                  ${emptyActionLabel}
+                  ${playerHeaderIcon("camera")}
+                  <span>${emptyActionLabel}</span>
                 </button>
               </div>`
         }

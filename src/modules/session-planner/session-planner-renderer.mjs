@@ -295,7 +295,7 @@ ${listOptions
 
         return `
         <article
-          class="session-block-row${isSelected ? " is-active" : ""}"
+          class="session-block-row${isSelected ? " is-active" : ""}${isWarmUp ? " is-warm-up" : ""}"
           ${isWarmUp ? "" : `data-session-block-drop-id="${escapeHtml(block.id)}"`}
           draggable="${isAdmin && !isWarmUp ? "true" : "false"}"
         >
@@ -312,6 +312,7 @@ ${listOptions
           ${
             isAdmin
               ? `
+<div class="session-block-actions">
 ${isWarmUp ? "" : `<div class="session-block-order-controls" aria-label="Move ${escapeHtml(blockTitle)}">
 <button
 type="button"
@@ -344,6 +345,7 @@ aria-label="Delete ${escapeHtml(blockTitle)}"
 <path d="M10 12.5v5M14 12.5v5"></path>
 </svg>
 </button>
+</div>
 `
               : ""
           }

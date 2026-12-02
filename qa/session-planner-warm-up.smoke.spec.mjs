@@ -30,6 +30,17 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(rows.first()).toContainText("Warm Up");
   await expect(rows.first()).toHaveAttribute("draggable", "false");
   await expect(rows.first().locator("[data-session-move-block]")).toHaveCount(0);
+  const removeWarmUp = rows.first().getByRole("button", { name: "Delete Warm Up", exact: true });
+  await page.mouse.move(0, 0);
+  await expect(removeWarmUp).toHaveCSS("opacity", "0");
+  await rows.first().hover();
+  await expect(removeWarmUp).toHaveCSS("opacity", "1");
+  await removeWarmUp.click({ trial: true });
+  await page.mouse.move(0, 0);
+  await rows.first().locator("[data-session-block-id]").focus();
+  await page.keyboard.press("Tab");
+  await expect(removeWarmUp).toBeFocused();
+  await expect(removeWarmUp).toHaveCSS("opacity", "1");
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
   await expect(rows.nth(1).locator('[data-session-move-direction="-1"]')).toBeDisabled();
   await expect(total).toContainText("72 min");
@@ -66,8 +77,8 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await root.locator("[data-session-add-new]").click();
   await expect(rows.last()).toContainText("Block 5");
 
-  await rows.first().locator("[data-session-block-id]").click();
-  await root.getByRole("button", { name: "Delete", exact: true }).click();
+  await rows.first().hover();
+  await rows.first().getByRole("button", { name: "Delete Activation", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Delete exercise?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(rows).toHaveCount(5);
   await add.click();

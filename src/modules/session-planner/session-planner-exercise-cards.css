@@ -1,0 +1,69 @@
+#sessionPlannerWorkspace .session-block-row {
+  --session-block-control-size: 2rem;
+  --session-block-control-gap: .25rem;
+  --session-block-padding-block: .7rem;
+  --session-block-padding-inline: .75rem;
+  --session-block-control-count: 3;
+}
+
+#sessionPlannerWorkspace .session-block-row.is-warm-up {
+  --session-block-control-count: 1;
+}
+
+#sessionPlannerWorkspace .session-block-row .session-block-button {
+  grid-area: 1 / 1;
+  padding: var(--session-block-padding-block) var(--session-block-padding-inline);
+}
+
+#sessionPlannerWorkspace .session-block-button strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-block-row:has(.session-block-actions) .session-block-button small {
+  display: flex;
+  align-items: center;
+  min-height: var(--session-block-control-size);
+  padding-inline-end: calc(var(--session-block-control-count) * (var(--session-block-control-size) + var(--session-block-control-gap)));
+  line-height: 1.25;
+  white-space: normal;
+}
+
+#sessionPlannerWorkspace .session-block-actions {
+  grid-area: 1 / 1;
+  z-index: 5;
+  align-self: end;
+  justify-self: end;
+  display: flex;
+  gap: var(--session-block-control-gap);
+  margin-block-end: calc(var(--session-block-padding-block) + 1px);
+  margin-inline-end: calc(var(--session-block-padding-inline) + 1px);
+  pointer-events: none;
+}
+
+#sessionPlannerWorkspace .session-block-actions :is(.session-block-order-controls, .session-block-delete-button) {
+  position: static;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-block-order-controls {
+  gap: var(--session-block-control-gap);
+}
+
+#sessionPlannerWorkspace .session-block-actions :is(.session-block-order-controls button, .session-block-delete-button) {
+  width: var(--session-block-control-size);
+  height: var(--session-block-control-size);
+}
+
+@media (hover: hover) {
+  #sessionPlannerWorkspace .session-block-row.is-warm-up:not(:hover, :focus-within) .session-block-delete-button {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (hover: none) and (max-width: 1180px) {
+  #sessionPlannerWorkspace .session-block-row {
+    --session-block-control-size: 2.75rem;
+  }
+}

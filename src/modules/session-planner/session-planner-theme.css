@@ -1,3 +1,5 @@
+@import url("./session-planner-exercise-cards.css");
+
 .platform-session-view #sessionPlannerWorkspace {
   --module-shadow: none;
   grid-template-columns: minmax(0, 1fr);
@@ -20,10 +22,6 @@
 
 #sessionPlannerWorkspace .session-media-actions {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
-}
-
-#sessionPlannerWorkspace .session-block-row[draggable="true"] .session-block-button {
-  padding-inline-end: 5.35rem;
 }
 
 #sessionPlannerWorkspace :is(.session-planner-hero, .session-card, .session-library-modal, .session-add-menu, .session-multiselect-menu) {

@@ -86,7 +86,10 @@ for (const viewport of [
     );
     const participation = viewport.width === 1418 ? [0, 0, 0, 10] :
       viewport.width === 540 ? [] : viewport.width === 320 ? [100] : availabilityFills.map(([level]) => level);
-    await page.addInitScript(({ date, clubName, logoUrl, participation }) => {
+    const exerciseTitle = viewport.width === 1280
+      ? "Passing under pressure with quick switches, third-player runs and finishing from wide areas"
+      : "Passing under pressure";
+    await page.addInitScript(({ date, clubName, logoUrl, participation, exerciseTitle }) => {
       const players = participation.map((_, index) => ({
         id: `theme-player-${index}`, name: `Theme player ${index}`,
         position: "Midfielder", rosterType: "squad", countsInSquad: true, status: "available",
@@ -118,13 +121,13 @@ for (const viewport of [
           [date]: {
             id: "theme-session", date, title: "Training", selectedBlockId: "theme-block-one",
             blocks: [
-              { id: "theme-block-one", title: "Passing under pressure", phase: "In Possession", minutes: 15, diagram: "half-pitch" },
+              { id: "theme-block-one", title: exerciseTitle, phase: "In Possession", minutes: 15, diagram: "half-pitch" },
               { id: "theme-block-two", title: "Small-sided game", minutes: 20, diagram: "half-pitch" },
             ],
           },
         },
       }));
-    }, { date, clubName, logoUrl, participation });
+    }, { date, clubName, logoUrl, participation, exerciseTitle });
     await page.goto("/?workspace=session-planner");
 
     const root = page.locator("#sessionPlannerWorkspace");
@@ -135,7 +138,7 @@ for (const viewport of [
     const title = root.locator(".session-builder-title-input");
     const overview = root.locator(".session-blocks-card");
     const exercises = overview.getByRole("region", { name: "Exercises" });
-    await expect(title).toHaveValue("Passing under pressure");
+    await expect(title).toHaveValue(exerciseTitle);
     const club = root.locator(".session-planner-hero");
     await expect(club.locator(".session-planner-club-name")).toHaveText(clubName);
     const crest = club.locator(".session-planner-club-mark img");
@@ -173,9 +176,33 @@ for (const viewport of [
       await expect(overview.locator(".session-medical-availability")).toHaveCSS("background-color", color(0, 0, 0, 0));
       expect(await overview.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-      const blockTitle = await root.locator(".session-block-button.is-active strong").boundingBox();
-      const blockControls = await root.locator(".session-block-row.is-active .session-block-order-controls").boundingBox();
-      expect(blockTitle.x + blockTitle.width).toBeLessThanOrEqual(blockControls.x + 1);
+      const block = exercises.locator(".session-block-row.is-active");
+      const blockLayout = await block.evaluate((row) => {
+        const name = row.querySelector(".session-block-button strong");
+        const minutes = row.querySelector(".session-block-button small");
+        const actions = row.querySelector(".session-block-actions");
+        const arrows = [...actions.querySelectorAll(".session-block-order-controls button")];
+        const remove = actions.querySelector(".session-block-delete-button");
+        const bounds = row.getBoundingClientRect();
+        const controls = [...arrows, remove].map((button) => button.getBoundingClientRect());
+        const minutesText = document.createRange();
+        minutesText.selectNodeContents(minutes);
+        const minutesBounds = minutesText.getBoundingClientRect();
+        return {
+          titleFits: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1,
+          titleAboveControls: name.getBoundingClientRect().bottom <= controls[0].top,
+          minutesFit: minutesBounds.right <= controls[0].left,
+          controlsFit: controls.every((rect) => rect.right <= bounds.right && rect.bottom <= bounds.bottom),
+          controlsSeparate: controls.slice(1).every((rect, index) => rect.left >= controls[index].right),
+        };
+      });
+      expect(blockLayout).toEqual({
+        titleFits: true,
+        titleAboveControls: true,
+        minutesFit: true,
+        controlsFit: true,
+        controlsSeparate: true,
+      });
 
       for (const selector of [
         "h1", ".session-planner-club-name", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
@@ -317,7 +344,7 @@ for (const viewport of [
       await expect(exercises.locator(".session-block-empty")).toHaveText(/No exercises planned/);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await root.locator(`[data-session-date="${date}"]`).click();
-      await expect(title).toHaveValue("Passing under pressure");
+      await expect(title).toHaveValue(exerciseTitle);
     }
   });
 }

@@ -1,4 +1,5 @@
 @import url("./session-planner-exercise-cards.css");
+@import url("./session-goalkeeper-plan.css");
 
 .platform-session-view #sessionPlannerWorkspace {
   --module-shadow: none;

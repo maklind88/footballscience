@@ -1,4 +1,5 @@
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
+import { normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 
 function defaultFormatDateValue(value = new Date()) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -94,6 +95,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
       theme: session.theme || "",
       selectedBlockId,
       blocks,
+      ...(session.goalkeeperPlan ? { goalkeeperPlan: normalizeGoalkeeperPlan(session.goalkeeperPlan) } : {}),
     };
   }
 
@@ -365,7 +367,8 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
     Object.entries(source.sessions ?? {}).forEach(([dateValue, session]) => {
       const clonedSession = cloneSessionPlannerSession({ ...session, date: session.date || dateValue });
       sessions[dateValue] = shouldClearSessionForDate(dateValue, clonedSession)
-        ? createEmptySession(dateValue)
+        ? { ...createEmptySession(dateValue),
+            ...(clonedSession.goalkeeperPlan ? { goalkeeperPlan: clonedSession.goalkeeperPlan } : {}) }
         : clonedSession;
     });
     if (!Object.keys(sessions).length) {
@@ -437,7 +440,16 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
         backupBlockCount > currentBlockCount &&
         !canReduceSessionPlannerBlocksForDate(current, dateValue)
       ) {
-        merged.sessions[dateValue] = backupSessionWithoutDeletedBlocks;
+        merged.sessions[dateValue] = {
+          ...backupSessionWithoutDeletedBlocks,
+          ...(currentSession?.goalkeeperPlan ? { goalkeeperPlan: currentSession.goalkeeperPlan } : {}),
+        };
+        recoveredSessions += 1;
+      } else if (!currentSession?.goalkeeperPlan && backupSession.goalkeeperPlan) {
+        merged.sessions[dateValue] = {
+          ...(currentSession || createEmptySession(dateValue)),
+          goalkeeperPlan: backupSession.goalkeeperPlan,
+        };
         recoveredSessions += 1;
       }
     });

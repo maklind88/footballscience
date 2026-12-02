@@ -1,6 +1,13 @@
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import {
+  getGoalkeeperPlanView,
+  renderGoalkeeperExerciseEditor,
+  renderGoalkeeperExerciseList,
+  renderGoalkeeperTimingPanel,
+  renderSessionPlannerModeSwitch,
+} from "./session-goalkeeper-plan-renderer.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -393,10 +400,15 @@ export function createSessionPlannerWorkspaceRenderer({
     sessionMatchDayLabel = "",
     sessionTitle = "Session",
     sessionTotalMinutes = 0,
+    trainingMode = "team",
+    selectedGoalkeeperBlockId = "",
   } = {}) => {
     const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
     const isWarmUp = isSessionPlannerWarmUpBlock(block);
     const canEditWarmUp = isAdmin || canManageWarmUp;
+    const goalkeeperView = trainingMode === "gk"
+      ? getGoalkeeperPlanView({ session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin })
+      : null;
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
       sessionTitleLength > 28 ? " is-very-long" : sessionTitleLength > 16 ? " is-long" : "";
@@ -420,13 +432,25 @@ export function createSessionPlannerWorkspaceRenderer({
             <h2 class="session-overview-title${sessionTitleSizeClass}">${escapeHtml(sessionTitle)}</h2>
             <div class="session-planner-summary-chips">
               ${sessionMatchDayLabel ? `<strong class="session-matchday-chip">(${escapeHtml(sessionMatchDayLabel)})</strong>` : ""}
-              <strong class="session-total-time-chip" aria-label="Total training time">
-                <span>Total time</span>
-                <b>${sessionTotalMinutes || 0} min</b>
-              </strong>
+              ${goalkeeperView ? `
+                <strong class="session-total-time-chip" aria-label="Total goalkeeper training time">
+                  <span>GK total</span>
+                  <b data-session-gk-total>${goalkeeperView.totalMinutes} min</b>
+                </strong>
+              ` : `
+                <strong class="session-total-time-chip" aria-label="Total training time">
+                  <span>Total time</span>
+                  <b>${sessionTotalMinutes || 0} min</b>
+                </strong>
+              `}
             </div>
           </div>
           <div class="session-card-actions">
+            ${goalkeeperView ? (isAdmin ? `
+              <button type="button" class="session-add-block-button" data-session-gk-add
+                aria-label="Add goalkeeper exercise" title="Add goalkeeper exercise"
+                ${goalkeeperView.plan.blocks.length >= goalkeeperView.blockLimit ? "disabled" : ""}>+</button>
+            ` : "") : `
             <button type="button" class="session-print-open-button" data-session-open-print>Print</button>
             ${
               isAdmin || (canManageWarmUp && !hasWarmUp)
@@ -467,10 +491,12 @@ ${
 </div>
 `
                 : ""
-            }
+            }`}
           </div>
         </div>
+        ${renderSessionPlannerModeSwitch(goalkeeperView ? "gk" : "team")}
         ${renderSessionPlannerPeriodizationSummary(selectedDate)}
+        ${goalkeeperView ? renderGoalkeeperExerciseList(goalkeeperView) : `
         ${renderSessionPlannerMedicalAvailability(selectedDate)}
         <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
           <h3 id="sessionExerciseListTitle">Exercises</h3>
@@ -479,7 +505,14 @@ ${
           </div>
         </section>
         ${canManageWarmUp && !isAdmin ? '<button type="button" class="session-warm-up-review-button" data-session-review-local>Review local saves</button>' : ""}
+        `}
       </aside>
+      ${goalkeeperView ? `
+        <main class="session-card session-builder-card session-gk-builder">
+          ${renderGoalkeeperExerciseEditor(goalkeeperView)}
+        </main>
+        ${renderGoalkeeperTimingPanel(goalkeeperView, { canReviewLocal: historyContext.canEdit })}
+      ` : `
       <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${
           block
@@ -503,6 +536,7 @@ ${
         }
       </main>
       ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}
+      `}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}
     ${renderSessionPlannerLibraryOverlay()}

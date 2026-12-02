@@ -11,9 +11,13 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   const libraryKey = "football-session-exercise-library-v1";
   const normalBlock = { id: "press", label: "Block 1", title: "Pressing", minutes: 20, objective: "Existing team plan" };
   const regularExercise = { id: "press-template", title: "Pressing", minutes: 20 };
+  const goalkeeperPlan = {
+    blocks: [{ id: "gk-hands", title: "Hands and set", minutes: 12, setup: "Three quick sets", equipment: "Balls" }],
+    joinBlockId: normalBlock.id,
+  };
   const server = {
     revision: { [sessionKey]: 1, [libraryKey]: 1 },
-    sessions: { selectedDate: date, sessions: { [date]: { id: "training-qa", date, title: "Training", blocks: [normalBlock] } } },
+    sessions: { selectedDate: date, sessions: { [date]: { id: "training-qa", date, title: "Training", blocks: [normalBlock], goalkeeperPlan } } },
     library: JSON.stringify([regularExercise]),
   };
   await page.clock.setFixedTime(new Date(date + "T16:00:00Z"));
@@ -90,4 +94,10 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await root.getByRole("button", { name: /Block 1 Pressing/ }).click();
   await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
   await expect(root.locator('[data-session-delete-block="press"]')).toHaveCount(0);
+  expect(server.sessions.sessions[date].goalkeeperPlan).toEqual(goalkeeperPlan);
+  const sessionRevision = server.revision[sessionKey];
+  await root.locator('[data-session-training-mode="gk"]').click();
+  await expect(root.locator('[data-session-gk-block="gk-hands"]')).toContainText("Hands and set");
+  await expect(root.locator("[data-session-gk-add]:enabled, [data-session-gk-join]:enabled, [data-session-gk-field]:enabled")).toHaveCount(0);
+  expect(server.revision[sessionKey]).toBe(sessionRevision);
 });

@@ -129,3 +129,29 @@ test("the delegated draft projects only its Warm Up field over previously saved 
   const added = { ...existing([{ ...warmUp, objective: "Editor default" }]), selectedDate: date };
   expect(raw(created(empty, projectWarmUpWrite(empty, added, { blockId: warmUp.id })))).toEqual({ action: "add", id: warmUp.id });
 });
+
+test("delegated Warm Up preserves the goalkeeper plan and cannot change its drills or team link", () => {
+  const plan = {
+    blocks: [{ id: "gk-footwork", title: "Footwork", minutes: 8, setup: "Four stations", equipment: "Cones" }],
+    joinBlockId: regular.id,
+  };
+  const before = { ...existing([warmUp, regular]), selectedDate: date };
+  before.sessions[date].goalkeeperPlan = plan;
+  const draft = structuredClone(before);
+  draft.sessions[date].blocks[0].focus = "Movement";
+  draft.sessions[date].goalkeeperPlan.blocks[0].minutes = 99;
+  draft.sessions[date].goalkeeperPlan.joinBlockId = "";
+  expect(raw(created(before, draft))).toBeNull();
+
+  const projected = projectWarmUpWrite(before, draft, { blockId: warmUp.id, fields: ["focus"] });
+  expect(projected.sessions[date].goalkeeperPlan).toEqual(plan);
+  const change = created(before, projected);
+  expect(raw(change)).toEqual({ action: "edit", id: warmUp.id });
+
+  const current = structuredClone(before);
+  current.sessions[date].goalkeeperPlan.blocks[0].minutes = 10;
+  const merged = applySessionDateChange(current, change);
+  expect(merged.ok).toBe(true);
+  expect(merged.next.session.goalkeeperPlan).toEqual(current.sessions[date].goalkeeperPlan);
+  expect(access.validateWarmUpTransition(sessionDateValue(current, date), merged.next, date, sameSessionValue, true)).toEqual(raw(change));
+});

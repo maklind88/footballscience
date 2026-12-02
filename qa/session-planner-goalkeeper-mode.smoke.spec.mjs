@@ -1,0 +1,159 @@
+import { expect, test } from "@playwright/test";
+import transport from "../api/_lib/session-state-transport.js";
+import { applySessionDateChange, sessionDateValue } from "../src/modules/session-planner/session-save-protocol.mjs";
+import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
+
+const sessionKey = "football-session-planner-v3";
+const date = "2026-12-01";
+const otherDate = "2026-12-02";
+
+async function useSessionsCentralFixture(page, sessions) {
+  const auth = await installSetPiecesCentralFixture(page);
+  auth.actor.app_metadata.role = "coach";
+  const server = { state: { selectedDate: date, sessions: structuredClone(sessions) }, revision: 10, writes: [] };
+  const metadata = () => ({ revision: server.revision, organizationId: "set-pieces-org" });
+
+  await page.route("**/api/app-state**", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const keys = new URL(request.url()).searchParams.get("keys")?.split(",") || [sessionKey];
+      const includeSessions = keys.includes(sessionKey);
+      return route.fulfill({ json: {
+        ok: true,
+        entries: includeSessions ? { [sessionKey]: JSON.stringify(server.state) } : {},
+        metadata: includeSessions ? { [sessionKey]: metadata() } : {},
+        absentKeys: keys.filter((key) => key !== sessionKey),
+      } });
+    }
+    const body = request.postDataJSON();
+    if (body.key !== sessionKey || !body.sessionChange) {
+      return route.fulfill({ status: 400, json: { ok: false, reason: "Expected a Sessions date command." } });
+    }
+    const change = JSON.parse(await transport.decodeSessionStateValue(sessionKey, body.sessionChange));
+    if (server.revision !== body.baseRevision) {
+      return route.fulfill({ status: 409, json: { ok: false, currentRevision: server.revision } });
+    }
+    const result = applySessionDateChange(server.state, change);
+    if (!result.ok) {
+      return route.fulfill({ status: 409, json: { ok: false, currentRevision: server.revision, conflicts: result.conflicts } });
+    }
+    server.state = result.state;
+    server.writes.push(change);
+    server.revision++;
+    return route.fulfill({ json: {
+      ok: true,
+      metadata: metadata(),
+      sessionChange: JSON.stringify({ id: change.id, date: change.date, value: sessionDateValue(server.state, change.date) }),
+    } });
+  });
+  return server;
+}
+
+test("GK mode saves a separate daily plan and follows the linked Team block", async ({ page }) => {
+  const teamBlocks = [
+    { id: "warm-up", label: "Warm Up", title: "Warm Up", minutes: 10 },
+    { id: "build-up", label: "Block 1", title: "Build-up", minutes: 20, objective: "First line" },
+    { id: "possession", label: "Block 2", title: "Possession", minutes: 15 },
+  ];
+  const sessions = {
+    [date]: { id: `session-${date}`, date, title: "Training", blocks: teamBlocks },
+    [otherDate]: { id: `session-${otherDate}`, date: otherDate, title: "Training", blocks: [] },
+  };
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  const server = await useSessionsCentralFixture(page, sessions);
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+  if (await intro.isVisible()) await intro.click();
+
+  const root = page.locator("#sessionPlannerWorkspace");
+  const teamMode = root.locator('[data-session-training-mode="team"]');
+  const goalkeeperMode = root.locator('[data-session-training-mode="gk"]');
+  const teamRows = root.locator(".session-exercise-list .session-block-row");
+  const goalkeeperRows = root.locator("[data-session-gk-block]");
+  const addGoalkeeper = root.locator("[data-session-gk-add]");
+  const form = root.locator("[data-session-gk-form]");
+  const field = (name) => form.locator(`[data-session-gk-field="${name}"]`);
+  const join = root.locator("[data-session-gk-join]");
+  const timing = root.locator("[data-session-gk-timing-summary]");
+  const timingValues = timing.locator("dd");
+  const readPlan = () => server.state.sessions[date].goalkeeperPlan;
+
+  await expect(teamRows).toHaveCount(3);
+  await expect(root.getByLabel("Total training time")).toContainText("45 min");
+  await expect(form).toHaveCount(0);
+  await goalkeeperMode.click();
+  await expect(teamRows).toHaveCount(0);
+  await expect(goalkeeperRows).toHaveCount(0);
+  await addGoalkeeper.click();
+  await field("title").fill("Footwork and set");
+  await field("minutes").fill("8");
+  await field("setup").fill("Two stations with three reps");
+  await field("equipment").fill("Cones and balls");
+  const save = form.locator('button[type="submit"]');
+  if (await save.isVisible()) await save.click();
+  else await field("equipment").blur();
+
+  await expect.poll(readPlan).toMatchObject({
+    blocks: [{ title: "Footwork and set", minutes: 8, setup: "Two stations with three reps", equipment: "Cones and balls" }],
+  });
+  const drillId = readPlan().blocks[0].id;
+  await join.selectOption("possession");
+  await expect(timing.locator("dt")).toHaveText(["GK planned", "Time before joining"]);
+  await expect(timingValues).toHaveText(["8 min", "30 min"]);
+  await expect(timing).toContainText("22 min available before joining.");
+  await expect.poll(readPlan).toMatchObject({ joinBlockId: "possession" });
+  expect(server.state.sessions[date].blocks).toEqual(teamBlocks);
+  expect(server.state.sessions[otherDate]).toEqual(sessions[otherDate]);
+
+  await root.locator(`[data-session-date="${otherDate}"]`).click();
+  await expect(goalkeeperRows).toHaveCount(0);
+  await root.locator(`[data-session-date="${date}"]`).click();
+  await expect(root.locator(`[data-session-gk-block="${drillId}"]`)).toContainText("Footwork and set");
+  await page.reload();
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  if (await intro.isVisible()) await intro.click();
+  await root.locator(`[data-session-date="${date}"]`).click();
+  if (!(await join.isVisible())) await goalkeeperMode.click();
+  await expect(join).toHaveValue("possession");
+  await root.locator(`[data-session-gk-block="${drillId}"]`).click();
+  await expect(field("minutes")).toHaveValue("8");
+  await expect(field("setup")).toHaveValue("Two stations with three reps");
+  await expect(field("equipment")).toHaveValue("Cones and balls");
+
+  await teamMode.click();
+  await expect(teamRows).toHaveCount(3);
+  await expect(root.getByLabel("Total training time")).toContainText("45 min");
+  await root.locator('[data-session-block-id="build-up"]').click();
+  const teamMinutes = root.locator(".session-builder-card").getByRole("spinbutton", { name: "Minutes", exact: true });
+  await teamMinutes.fill("25");
+  await teamMinutes.press("Tab");
+  await expect.poll(() => server.state.sessions[date].blocks[1].minutes).toBe(25);
+  await goalkeeperMode.click();
+  await expect(timingValues).toHaveText(["8 min", "35 min"]);
+
+  await teamMode.click();
+  await root.locator('[data-session-block-id="possession"]').click();
+  await root.getByRole("button", { name: "Move Possession up", exact: true }).click();
+  await expect.poll(() => server.state.sessions[date].blocks.map((block) => block.id)).toEqual(["warm-up", "possession", "build-up"]);
+  await goalkeeperMode.click();
+  await expect(join).toHaveValue("possession");
+  await expect(timingValues).toHaveText(["8 min", "10 min"]);
+  expect(readPlan().blocks.map((block) => block.id)).toEqual([drillId]);
+  await addGoalkeeper.click();
+  await expect.poll(() => readPlan().blocks.length).toBe(2);
+  const secondDrillId = readPlan().blocks[1].id;
+  await root.locator(`[data-session-gk-move="${secondDrillId}"][data-session-gk-direction="-1"]`).click();
+  await expect.poll(() => readPlan().blocks.map((block) => block.id)).toEqual([secondDrillId, drillId]);
+  await expect(timing).toContainText("8 min past the handover");
+
+  await teamMode.click();
+  await root.locator('[data-session-block-id="possession"]').click();
+  await root.locator(".session-builder-card").getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Delete exercise?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect.poll(() => server.state.sessions[date].blocks.map((block) => block.id)).toEqual(["warm-up", "build-up"]);
+  await goalkeeperMode.click();
+  await expect(timing).toContainText("The linked team block was removed");
+  expect(readPlan().blocks.map((block) => block.id)).toEqual([secondDrillId, drillId]);
+  expect(server.writes.every((change) => change.date === date)).toBe(true);
+});

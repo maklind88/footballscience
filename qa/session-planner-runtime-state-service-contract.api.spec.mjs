@@ -249,7 +249,7 @@ test("Session Planner runtime state service owns read write and recovery bodies 
   expect(appSource).not.toContain("function findSessionPlannerStateInSnapshots(currentState)");
   expect(appSource).not.toContain("function queueSessionPlannerSnapshotRecovery()");
   expect(serviceSource).toContain("function readState()");
-  expect(serviceSource).toContain("function writeState()");
+  expect(serviceSource).toMatch(/\bfunction writeState\(/);
   expect(serviceSource).toContain("function queueSnapshotRecovery()");
   expect(indexSource).toContain('export * from "./session-planner-runtime-state-service.mjs";');
   expect(indexSource).toContain('export * from "./session-planner-runtime-service.mjs";');

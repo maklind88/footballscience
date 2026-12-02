@@ -173,17 +173,19 @@ module.exports = async (req, res) => {
     const previousValue = stateEntry?.value || "";
     const sessionPlannerState = parseSessionPlannerState(previousValue);
     sessionPlannerState.sessions = sessionPlannerState.sessions || {};
-    const previousSession = sessionPlannerState.sessions?.[dateValue];
+    const previousSession = sessionPlannerState.sessions[dateValue];
+    const { isGoalkeeperOnlyDateShell, restoreSessionWithGoalkeeperPlan } =
+      await import("../src/modules/session-planner/session-goalkeeper-plan.mjs");
+    const undoGoalkeeperCreation = restoreMode === "before" && !restoreSession &&
+      isGoalkeeperOnlyDateShell(historyEntry.afterSession, dateValue);
+    const restored = restoreSessionWithGoalkeeperPlan(previousSession, restoreSession, dateValue, { undoGoalkeeperCreation });
     if (restoreSession) {
-      sessionPlannerState.sessions[dateValue] = {
-        ...restoreSession,
-        date: dateValue,
-      };
       clearRestoredSessionBlockTombstones(sessionPlannerState, dateValue, restoreSession);
-    } else {
+    } else if (!undoGoalkeeperCreation) {
       markRemovedSessionBlocksTombstoned(sessionPlannerState, dateValue, previousSession);
-      delete sessionPlannerState.sessions[dateValue];
     }
+    if (restored) sessionPlannerState.sessions[dateValue] = restored;
+    else delete sessionPlannerState.sessions[dateValue];
     sessionPlannerState.selectedDate = dateValue;
 
     const nextValue = JSON.stringify(sessionPlannerState);

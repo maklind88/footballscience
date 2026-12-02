@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+import {
+  goalkeeperPlanLimits, isGoalkeeperOnlyDateShell, isValidGoalkeeperPlan, normalizeGoalkeeperPlan, projectGoalkeeperPlanWrite,
+  restoreSessionWithGoalkeeperPlan,
+} from "../src/modules/session-planner/session-goalkeeper-plan.mjs";
+import { createSessionPlannerRuntimeStateService } from "../src/modules/session-planner/session-planner-runtime-state-service.mjs";
+import { createSessionPlannerStateMergeHelpers } from "../src/modules/session-planner/session-planner-state-merge-helpers.mjs";
+import { applySessionDateChange, createSessionDateChanges } from "../src/modules/session-planner/session-save-protocol.mjs";
+
+const date = "2026-12-01";
+const otherDate = "2026-12-02";
+const drill = (id = "gk-first", fields = {}) => ({ id, title: "High catches", minutes: 10, setup: "Two stations", equipment: "Balls", ...fields });
+const plan = (blocks = [drill()], joinBlockId = "team-1") => ({ blocks, joinBlockId });
+const teamSession = { date, title: "Team training", blocks: [{ id: "team-1", title: "Possession", minutes: 25 }] };
+const withTeam = (fields = {}) => ({ selectedDate: date, sessions: { [date]: { ...teamSession, ...fields } } });
+const operation = (before, after) => createSessionDateChanges(before, after, () => "keeper-test")[0];
+const merge = (before, after, current) => applySessionDateChange(current, operation(before, after));
+
+test("GK plan normalization bounds older values without adding absent plans", () => {
+  expect(normalizeGoalkeeperPlan()).toEqual({ blocks: [], joinBlockId: "" });
+  const sanitized = normalizeGoalkeeperPlan({
+    joinBlockId: "team-1",
+    blocks: [drill(), drill(), drill("gk-other", { minutes: "999", title: "a".repeat(200) }), null],
+  });
+  expect(sanitized.blocks).toHaveLength(2);
+  expect(sanitized.blocks[1].minutes).toBe(goalkeeperPlanLimits.minutes);
+  expect(sanitized.blocks[1].title).toHaveLength(goalkeeperPlanLimits.title);
+  expect(isValidGoalkeeperPlan(sanitized)).toBe(true);
+  expect(isValidGoalkeeperPlan(plan([drill(), drill()]))).toBe(false);
+  expect(isValidGoalkeeperPlan(plan([drill("gk-bad", { minutes: 12.5 })]))).toBe(false);
+});
+
+test("GK writes preserve raw team data and other dates", () => {
+  const stored = withTeam({ legacy: { keep: true } });
+  stored.sessions[otherDate] = { date: otherDate, blocks: [] };
+  let written = JSON.stringify(stored);
+  const state = withTeam({ goalkeeperPlan: plan() });
+  state.sessions[date].blocks = [{ id: "team-1", title: "Normalized in editor", minutes: 5 }];
+  const service = createSessionPlannerRuntimeStateService({
+    getSessionPlannerState: () => state,
+    win: { localStorage: { getItem: () => written, setItem: (_key, value) => { written = value; } } },
+  });
+  expect(service.writeState({ goalkeeperPlan: true })).toBe(true);
+  expect(JSON.parse(written)).toEqual(projectGoalkeeperPlanWrite(stored, date, plan()));
+  expect(JSON.parse(written).sessions[date].blocks).toEqual(stored.sessions[date].blocks);
+  expect(JSON.parse(written).sessions[otherDate]).toEqual(stored.sessions[otherDate]);
+  expect(stored.sessions[date]).not.toHaveProperty("goalkeeperPlan");
+});
+
+test("GK plans survive Off dates and are independently recoverable from a backup", () => {
+  const helpers = createSessionPlannerStateMergeHelpers({
+    formatDateValue: () => date, shouldClearSessionForDate: () => true,
+  });
+  const stored = withTeam({ goalkeeperPlan: plan() });
+  const view = helpers.cloneSessionPlannerState(stored);
+  expect(view.sessions[date]).toMatchObject({ blocks: [], goalkeeperPlan: plan() });
+  expect(helpers.cloneSessionPlannerState(withTeam()).sessions[date]).not.toHaveProperty("goalkeeperPlan");
+  expect(helpers.mergeSessionPlannerStateFromBackup(withTeam(), stored).state.sessions[date].goalkeeperPlan).toEqual(plan());
+  const cleared = plan([], "");
+  expect(helpers.mergeSessionPlannerStateFromBackup(withTeam({ goalkeeperPlan: cleared }), stored)
+    .state.sessions[date].goalkeeperPlan).toEqual(cleared);
+});
+
+test("simultaneous first GK and Team writes keep both plans in either arrival order", () => {
+  const empty = { sessions: {} };
+  const keeper = projectGoalkeeperPlanWrite(empty, date, plan([drill()], ""));
+  const team = withTeam({ id: "known-team-session", theme: "High press" });
+  for (const [after, current] of [[keeper, team], [team, keeper]]) {
+    const result = merge(empty, after, current);
+    expect(result.ok).toBe(true);
+    expect(result.state.sessions[date]).toEqual({ ...team.sessions[date], goalkeeperPlan: keeper.sessions[date].goalkeeperPlan });
+  }
+});
+
+test("concurrent first GK adds and later field edits merge by block ID", () => {
+  const before = withTeam();
+  const left = withTeam({ goalkeeperPlan: plan([drill("gk-left")], "team-1") });
+  const right = withTeam({ goalkeeperPlan: plan([drill("gk-right")], "") });
+  const combined = merge(before, left, right);
+  expect(combined.ok).toBe(true);
+  const next = combined.state.sessions[date].goalkeeperPlan;
+  expect(next.blocks.map(({ id }) => id).sort()).toEqual(["gk-left", "gk-right"]);
+  expect(next.joinBlockId).toBe("team-1");
+
+  const base = withTeam({ goalkeeperPlan: plan() });
+  const coachA = withTeam({ goalkeeperPlan: plan([drill("gk-first", { minutes: 15 })]) });
+  const coachB = withTeam({ goalkeeperPlan: plan([drill("gk-first", { setup: "One station" })]) });
+  const combinedEdit = merge(base, coachA, coachB);
+  expect(combinedEdit.ok).toBe(true);
+  expect(combinedEdit.state.sessions[date].goalkeeperPlan.blocks[0]).toMatchObject({ minutes: 15, setup: "One station" });
+});
+
+test("a pre-GK edit cannot drop a plan, and explicit clearing remains available", () => {
+  const before = withTeam({ goalkeeperPlan: plan() });
+  const oldClient = withTeam({ title: "Team revision" });
+  const updatedPlan = plan([drill("gk-first", { minutes: 15 })]);
+  const authoritative = withTeam({ goalkeeperPlan: updatedPlan });
+  const result = merge(before, oldClient, authoritative);
+  expect(result.ok).toBe(true);
+  expect(result.state.sessions[date]).toMatchObject({ title: "Team revision", goalkeeperPlan: updatedPlan });
+
+  const cleared = plan([], "");
+  expect(merge(authoritative, withTeam({ goalkeeperPlan: cleared }), authoritative).state.sessions[date].goalkeeperPlan)
+    .toEqual(cleared);
+});
+
+test("GK persistence requires full Sessions write scope in a connected browser", () => {
+  const value = withTeam({ goalkeeperPlan: plan() });
+  let writes = 0;
+  const createService = (options) => createSessionPlannerRuntimeStateService({
+    getSessionPlannerState: () => value,
+    win: {
+      localStorage: { getItem: () => JSON.stringify(withTeam()), setItem: () => { writes += 1; } },
+      footballScienceCentralState: { stageSessionWrite() { writes += 1; }, getStatus: () => ({}) },
+    },
+    ...options,
+  });
+  expect(createService({ getRecoveryContext: () => ({ ready: false }) }).writeState({ goalkeeperPlan: true })).toBe(false);
+  expect(createService({ isWarmUpOnlyWriter: () => true, getSaveContext: () => ({ ready: true }) })
+    .writeState({ goalkeeperPlan: true, warmUp: { blockId: "warm-up" } })).toBe(false);
+  expect(writes).toBe(0);
+});
+
+
+test("history restoring a previous Team snapshot preserves GK unless the snapshot includes it", () => {
+  const current = withTeam({ goalkeeperPlan: plan() }).sessions[date];
+  const snapshot = withTeam({ title: "Older training" }).sessions[date];
+  expect(restoreSessionWithGoalkeeperPlan(current, snapshot, date)).toEqual({ ...snapshot, goalkeeperPlan: plan() });
+  const fullSnapshot = { ...snapshot, goalkeeperPlan: plan([], "") };
+  expect(restoreSessionWithGoalkeeperPlan(current, fullSnapshot, date)).toEqual(fullSnapshot);
+  expect(restoreSessionWithGoalkeeperPlan(current, null, date)).toMatchObject({ date, blocks: [], goalkeeperPlan: plan() });
+  const firstGoalkeeperPlan = projectGoalkeeperPlanWrite({}, date, plan()).sessions[date];
+  expect(isGoalkeeperOnlyDateShell(firstGoalkeeperPlan, date)).toBe(true);
+  expect(isGoalkeeperOnlyDateShell({ ...firstGoalkeeperPlan, blocks: undefined }, date)).toBe(false);
+  expect(isGoalkeeperOnlyDateShell(current, date)).toBe(false);
+  expect(restoreSessionWithGoalkeeperPlan(current, null, date, { undoGoalkeeperCreation: true }))
+    .toEqual({ ...current, goalkeeperPlan: plan([], "") });
+});

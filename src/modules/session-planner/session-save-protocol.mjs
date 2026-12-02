@@ -1,3 +1,4 @@
+import { isGoalkeeperOnlyDateShell, isValidGoalkeeperPlan, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 
 export const sessionSaveSchema = "session-date-change-v1";
@@ -57,6 +58,8 @@ export function validateSessionDateChange(change) {
     const blocks = value.session?.blocks || [];
     if (!Array.isArray(blocks) || blocks.length > 200 || blocks.some((block) => !object(block) || typeof block.id !== "string" || !block.id) ||
         new Set(blocks.map((block) => block.id)).size !== blocks.length) throw new Error("Invalid session blocks.");
+    if (value.session && Object.hasOwn(value.session, "goalkeeperPlan") &&
+        !isValidGoalkeeperPlan(value.session.goalkeeperPlan)) throw new Error("Invalid goalkeeper plan.");
   }
   const afterIds = new Set(change.after.session.blocks.map((block) => block.id));
   for (const block of change.before.session?.blocks || []) {
@@ -105,6 +108,7 @@ function mergeValue(before, after, current, conflicts, path, preferLocalOnConfli
     return mergeBlocks(before, after, current, conflicts, path, preferLocalOnConflict);
   }
   if (object(after) && object(current) && (object(before) || before === undefined || before === null)) {
+    if (path.endsWith(".session.goalkeeperPlan") && before == null) before = normalizeGoalkeeperPlan();
     const merged = {};
     for (const key of new Set([...Object.keys(before || {}), ...Object.keys(after), ...Object.keys(current)])) {
       if (omitted.has(key)) continue;
@@ -117,15 +121,37 @@ function mergeValue(before, after, current, conflicts, path, preferLocalOnConfli
   return copy(preferLocalOnConflict ? after : current);
 }
 
+function mergeGoalkeeperOnlyDateShell(value, other, date) {
+  const session = value.session;
+  if (!other.session || !isGoalkeeperOnlyDateShell(session, date)) return value;
+  // A GK-only shell starts a previously empty day. Its blank metadata does
+  // not conflict with the concurrent first Team edit for that same day.
+  return { ...value, session: { ...other.session, goalkeeperPlan: session.goalkeeperPlan } };
+}
+
 export function applySessionDateChange(state, input, options = {}) {
   const change = validateSessionDateChange(input);
   const current = sessionDateValue(state, change.date);
   const conflicts = [];
   const preferLocalOnConflict = options.preferLocalOnConflict === true;
-  const next = mergeValue(change.before, change.after, current, conflicts, change.date, preferLocalOnConflict);
+  // A pre-GK client may save a Team edit from a view that omitted the plan.
+  // Only an explicit empty plan clears goalkeeper content.
+  const requested = change.before.session?.goalkeeperPlan && !Object.hasOwn(change.after.session, "goalkeeperPlan")
+    ? { ...change.after, session: { ...change.after.session, goalkeeperPlan: change.before.session.goalkeeperPlan } }
+    : change.after;
+  const after = change.before.session ? requested : mergeGoalkeeperOnlyDateShell(requested, current, change.date);
+  const central = change.before.session ? current : mergeGoalkeeperOnlyDateShell(current, requested, change.date);
+  const next = mergeValue(change.before, after, central, conflicts, change.date, preferLocalOnConflict);
   // A saved deletion is never undone by an old/offline participant.
   next.tombstones = { ...change.before.tombstones, ...change.after.tombstones, ...current.tombstones };
   if (next.session) {
+    if (next.session.goalkeeperPlan && !isValidGoalkeeperPlan(next.session.goalkeeperPlan)) {
+      conflicts.push(`${change.date}.session.goalkeeperPlan`);
+      // Independently valid edits can exceed plan limits when merged. Keep the
+      // authoritative plan in a local preview and require review for the edit.
+      if (current.session?.goalkeeperPlan) next.session.goalkeeperPlan = copy(current.session.goalkeeperPlan);
+      else delete next.session.goalkeeperPlan;
+    }
     next.session.blocks = next.session.blocks
       .filter((block) => !next.tombstones[block.id])
       .sort(compareSessionPlannerWarmUpOrder);

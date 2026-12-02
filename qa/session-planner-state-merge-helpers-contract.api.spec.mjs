@@ -98,7 +98,7 @@ test("Session Planner state merge helpers own pure merge logic outside app-runti
   expect(helperSource).toContain("mergeSessionPlannerBlockForWrite");
   expect(helperSource).toContain("mergeSessionPlannerStateFromBackup");
   expect(runtimeStateSource).toContain("function readState()");
-  expect(runtimeStateSource).toContain("function writeState()");
+  expect(runtimeStateSource).toMatch(/function writeState\(/);
   expect(indexSource).toContain('export * from "./session-planner-state-merge-helpers.mjs";');
   expect(indexSource).toContain('export * from "./session-planner-runtime-state-service.mjs";');
 });

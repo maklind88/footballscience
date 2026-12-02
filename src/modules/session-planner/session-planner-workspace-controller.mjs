@@ -1,3 +1,5 @@
+import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
+import { isGoalkeeperOnlyDateShell } from "./session-goalkeeper-plan.mjs";
 import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
 import { createSessionPlannerTacticalFramesController } from "./session-planner-tactical-frames-controller.mjs";
@@ -219,6 +221,20 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     });
   }
   const { getTidiedPlayerBoardPositions } = createSessionPlannerPlayerBoardTidyHelpers({ clamp });
+  const goalkeeperPlan = bindSessionGoalkeeperPlan({
+    workspace: ui?.sessionPlannerWorkspace,
+    getSession: getSessionPlannerSelectedSession,
+    ensureSession: ensureSessionPlannerSelectedSession,
+    canEdit: canEditSessionPlanner,
+    write: () => writeSessionPlannerState({ goalkeeperPlan: true }),
+    render: () => renderSessionPlannerWorkspace({ preserveDateStripScroll: true }),
+    confirm: confirmSessionPlannerAction,
+    createId: () => createSessionPlannerStableId("gk-exercise"),
+    showToast: showSessionPlannerToast,
+    closeTeamMenus() {
+      local.sessionPlannerAddMenuOpen = false;
+    },
+  });
 
 function getSessionPlannerSelectedSession() {
 if (!local.sessionPlannerState) {
@@ -2695,11 +2711,19 @@ showSessionPlannerToast("History entry could not be found.", "error");
 return;
 }
 const willRemoveSession = !historyEntry.beforeSession;
+const undoGoalkeeperCreation = willRemoveSession && isGoalkeeperOnlyDateShell(historyEntry.afterSession, historyEntry.date);
+const restoresGoalkeeperPlan = Object.hasOwn(historyEntry.beforeSession || {}, "goalkeeperPlan");
+const hasGoalkeeperPlan = Boolean(local.sessionPlannerState?.sessions?.[historyEntry.date]?.goalkeeperPlan);
+const keepsGoalkeeperPlan = hasGoalkeeperPlan && !undoGoalkeeperCreation && !restoresGoalkeeperPlan;
+const formattedTime = formatSessionPlannerHistoryTime(historyEntry.createdAt);
+const restoreAction = undoGoalkeeperCreation
+  ? `Undo the GK plan created at ${formattedTime}? This clears the GK plan for ${historyEntry.date}.`
+  : willRemoveSession
+    ? `Undo the session created at ${formattedTime}?\n\nThis will remove the current ${keepsGoalkeeperPlan ? "Team plan" : "session"} for ${historyEntry.date}.`
+    : `Restore the previous version from ${formattedTime}?\n\nThis will replace the current ${restoresGoalkeeperPlan ? "Team and GK plans" : keepsGoalkeeperPlan ? "Team plan" : "session"} for ${historyEntry.date}.`;
 const confirmed = await confirmSessionPlannerAction({
-title: willRemoveSession ? "Undo created session?" : "Restore previous version?",
-message: willRemoveSession
-? `Undo the session created at ${formatSessionPlannerHistoryTime(historyEntry.createdAt)}?\n\nThis will remove the current session for ${historyEntry.date}.`
-: `Restore the previous version from ${formatSessionPlannerHistoryTime(historyEntry.createdAt)}?\n\nThis will replace the current session for ${historyEntry.date}.`,
+title: undoGoalkeeperCreation ? "Undo created GK plan?" : willRemoveSession ? "Undo created session?" : "Restore previous version?",
+message: keepsGoalkeeperPlan ? restoreAction + " The current GK plan will be kept." : restoreAction,
 confirmLabel: willRemoveSession ? "Undo" : "Restore",
 tone: "warning",
 });
@@ -2884,6 +2908,8 @@ leaderboardAwardAction,
 selectedDate: local.sessionPlannerState.selectedDate,
 selectedDateLabel,
 session,
+trainingMode: goalkeeperPlan.getMode(),
+selectedGoalkeeperBlockId: goalkeeperPlan.selectedBlockId(session),
 sessionMatchDayLabel,
 sessionTitle,
 sessionTotalMinutes,

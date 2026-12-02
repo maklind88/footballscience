@@ -1,0 +1,258 @@
+#sessionPlannerWorkspace .session-training-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .2rem;
+  margin-block-end: .55rem;
+  padding: .2rem;
+  min-width: 0;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-training-mode-switch button {
+  min-height: 2.25rem;
+  min-width: 0;
+  padding: .25rem .35rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.2;
+  box-shadow: none !important;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-training-mode-switch button:hover {
+  color: var(--fs-text-strong) !important;
+  background: var(--fs-button-bg-hover) !important;
+}
+
+#sessionPlannerWorkspace .session-training-mode-switch button[aria-pressed="true"] {
+  border-color: var(--fs-control-action);
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+#sessionPlannerWorkspace .session-gk-block-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#sessionPlannerWorkspace .session-gk-block {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  padding: .6rem .7rem;
+}
+
+#sessionPlannerWorkspace .session-gk-block:not(.is-active) small {
+  background: transparent;
+  color: var(--fs-text-muted);
+}
+
+#sessionPlannerWorkspace .session-gk-block-row:has(.session-gk-block-order) .session-gk-block small {
+  display: flex;
+  min-height: 1.85rem;
+  margin-inline-end: 4rem;
+  align-items: center;
+}
+
+#sessionPlannerWorkspace .session-gk-block-order {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: end;
+  justify-self: end;
+  display: flex;
+  gap: .25rem;
+  margin: .6rem .7rem;
+}
+
+#sessionPlannerWorkspace .session-gk-block-order button {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  min-height: 1.85rem;
+  padding: 0;
+  line-height: 1;
+}
+
+#sessionPlannerWorkspace .session-gk-exercise-form {
+  display: grid;
+  gap: .85rem;
+}
+
+#sessionPlannerWorkspace .session-gk-exercise-form .session-builder-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(4rem, 6rem);
+}
+
+#sessionPlannerWorkspace .session-gk-exercise-form input {
+  min-width: 0;
+  width: 100%;
+}
+
+#sessionPlannerWorkspace .session-gk-exercise-details {
+  display: grid;
+  gap: .8rem;
+  margin: 0;
+}
+
+#sessionPlannerWorkspace .session-gk-exercise-details dd {
+  margin: .2rem 0 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-card {
+  align-content: start;
+  gap: .8rem;
+}
+
+#sessionPlannerWorkspace :is(.session-gk-timing-card h2, .session-gk-team-timeline h3) {
+  margin: 0;
+  color: var(--fs-text-strong);
+  letter-spacing: 0;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-card h2 {
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline h3 {
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+#sessionPlannerWorkspace .session-gk-join-field {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace :is(.session-gk-join-field > span, .session-gk-exercise-details dt, .session-gk-timing-metrics dt) {
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+#sessionPlannerWorkspace .session-gk-join-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.35rem;
+  padding: .45rem .55rem;
+  border: 1px solid var(--fs-input-border);
+  border-radius: 8px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text);
+  font: inherit;
+  font-size: .8125rem;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+  margin: 0;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-metrics > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: .15rem;
+  padding: .5rem .6rem;
+  min-width: 0;
+  border-radius: 6px;
+  background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-gk-timing-metrics dd {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-message {
+  margin: .5rem 0 0;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+
+#sessionPlannerWorkspace .session-gk-timing-message.is-warning {
+  padding: .45rem .6rem;
+  border-radius: 6px;
+  background: var(--fs-warning-soft);
+  color: var(--fs-text-strong);
+  font-weight: 650;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+  padding-block-start: .65rem;
+  border-top: 1px solid var(--fs-border);
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline p {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  line-height: 1.3;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline li {
+  display: grid;
+  grid-template-columns: 3.3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem .5rem;
+  min-width: 0;
+  font-size: .8125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline li[aria-current="true"] {
+  border-radius: 6px;
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline :is(.session-gk-team-offset, small) {
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline small {
+  display: block;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline li[aria-current="true"] :is(.session-gk-team-offset, small) {
+  color: inherit;
+}
+
+#sessionPlannerWorkspace .session-gk-team-timeline [data-session-gk-team-join-marker] {
+  font-size: .6875rem;
+}
+
+@container session-builder (max-width: 17rem) {
+  #sessionPlannerWorkspace .session-gk-exercise-form .session-builder-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

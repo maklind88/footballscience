@@ -173,7 +173,6 @@ body .platform-periodization-view .periodization-shell :is(
   color: var(--fs-text-strong) !important;
 }
 
-/* Keep the chart's light OFF marks and saturated load colors legible in both themes. */
 .platform-periodization-view .periodization-shell .periodization-microcycle-load-rail {
   background: var(--fs-nav-bg) !important;
   box-shadow: none !important;
@@ -181,6 +180,40 @@ body .platform-periodization-view .periodization-shell :is(
 
 .platform-periodization-view .periodization-microcycle-load-day small {
   color: var(--fs-nav-text) !important;
+}
+
+/* The week overview is secondary to the plan; keep the detail charts unchanged. */
+.platform-periodization-view .periodization-shell .periodization-microcycle-head > .periodization-microcycle-load-rail {
+  width: min(100%, 16rem);
+  height: 2rem;
+  justify-self: end;
+  padding: 0;
+  background: transparent !important;
+}
+
+.platform-periodization-view .periodization-microcycle-head .periodization-microcycle-load-day i {
+  width: min(100%, 1.25rem);
+  min-height: 2px;
+  justify-self: center;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.platform-periodization-view .periodization-microcycle-head .periodization-microcycle-load-day.is-off i {
+  background: var(--fs-text-muted);
+}
+
+.platform-periodization-view .periodization-microcycle-head .periodization-microcycle-load-day small {
+  color: var(--fs-text-muted) !important;
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@media (max-width: 1080px) {
+  .platform-periodization-view .periodization-shell .periodization-microcycle-head > .periodization-microcycle-load-rail {
+    justify-self: start;
+  }
 }
 
 .platform-periodization-view .periodization-shell :is(

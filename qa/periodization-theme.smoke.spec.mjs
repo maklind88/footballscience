@@ -28,7 +28,7 @@ async function expectFlat(control) {
   await expect(control).toHaveCSS("filter", "none");
 }
 
-for (const [layout, width] of [["desktop", 1440], ["mobile", 390]]) {
+for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
   for (const mode of ["light", "dark"]) {
     test(`Periodization theme on ${layout} in ${mode} mode preserves calendar and load colors`, async ({ page }) => {
       const dark = mode === "dark";
@@ -75,8 +75,23 @@ for (const [layout, width] of [["desktop", 1440], ["mobile", 390]]) {
       }
       await expect(matchTag).toHaveText("QA Match");
       await expect(matchTag).toHaveCSS("background-color", cssColor([255, 59, 48, .13]));
-      await expect(week.locator(".periodization-microcycle-load-day.is-match i")).toHaveCSS("background-color", cssColor([220, 70, 87]));
-      await expect(week.locator(".periodization-microcycle-load-day.is-off i").first()).toHaveCSS("background-color", cssColor([255, 255, 255, .24]));
+      const rail = week.locator('[aria-label="Microcycle load rhythm"]');
+      const matchBar = rail.locator(".periodization-microcycle-load-day.is-match i");
+      const offBar = rail.locator(".periodization-microcycle-load-day.is-off i").first();
+      const mutedColor = cssColor(dark ? [196, 201, 209] : [110, 110, 115]);
+      await expectFlat(rail);
+      await expect(rail).toHaveCSS("background-color", cssColor([0, 0, 0, 0]));
+      await expect(rail.locator("small")).toHaveText(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]);
+      await expect(rail.locator("small").first()).toHaveCSS("color", mutedColor);
+      await expect(rail.locator(".is-match")).toHaveAttribute("title", "Wed, May 6: Peak");
+      await expect(matchBar).toHaveCSS("background-color", cssColor([220, 70, 87]));
+      await expect(rail.locator(".is-score-3 i").first()).toHaveCSS("background-color", cssColor([241, 207, 82]));
+      await expect(offBar).toHaveCSS("background-color", mutedColor);
+      const railBounds = await rail.boundingBox();
+      const headBounds = await rail.locator("..").boundingBox();
+      expect(railBounds.width).toBeLessThanOrEqual(256);
+      expect(railBounds.x + railBounds.width).toBeLessThanOrEqual(headBounds.x + headBounds.width);
+      expect((await matchBar.boundingBox()).height).toBeGreaterThan((await offBar.boundingBox()).height);
       await expect(training.locator(".periodization-load-pin")).toHaveCSS("background-color", cssColor([245, 124, 43]));
       await expect(training.locator(".periodization-pitch-icon")).toHaveCSS("background-color", cssColor([34, 131, 75]));
 

@@ -479,6 +479,9 @@ for (const viewport of [
       }
       await notesToggle.click();
 
+      await expect(print).toHaveAccessibleName("Print");
+      await expect(print).toHaveText("");
+      await expect(print.locator('svg[aria-hidden="true"]')).toBeVisible();
       await print.click();
       const dialog = root.getByRole("dialog", { name: "Print session" });
       await expectReadable(dialog.getByRole("heading", { name: "Coach sheet" }));

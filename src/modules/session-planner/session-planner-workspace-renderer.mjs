@@ -437,7 +437,9 @@ export function createSessionPlannerWorkspaceRenderer({
                 aria-label="Add goalkeeper exercise" title="Add goalkeeper exercise"
                 ${goalkeeperView.plan.blocks.length >= goalkeeperView.blockLimit ? "disabled" : ""}>+</button>
             ` : "") : `
-            <button type="button" class="session-print-open-button" data-session-open-print>Print</button>
+            <button type="button" class="session-print-open-button" data-session-open-print aria-label="Print" title="Print">
+              ${renderSessionPlannerActionIcon("print")}
+            </button>
             ${
               isAdmin || (canManageWarmUp && !hasWarmUp)
                 ? `

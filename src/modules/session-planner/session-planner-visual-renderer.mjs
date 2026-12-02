@@ -117,6 +117,14 @@ export function createSessionPlannerVisualRenderer(options = {}) {
   const clearSessionPlannerTacticalNumberPickerElementId =
     typeof options.clearTacticalNumberPickerElementId === "function" ? options.clearTacticalNumberPickerElementId : () => {};
 
+function renderFixedPitchGoal(end) {
+  return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" aria-hidden="true">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+      <image href="assets/set-pieces/pitch-goal-reference.png" width="100" height="100" preserveAspectRatio="none"></image>
+    </svg>
+  </div>`;
+}
+
 function renderSessionPlannerPitchDiagram(diagram = "empty", options = {}) {
 const markersByDiagram = {
 empty: [],
@@ -142,8 +150,8 @@ const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
 const isLandscape = Boolean(options.landscape || pitchModeOption.landscape);
 return `
     <div class="session-pitch-diagram session-pitch-diagram-${escapeHtml(resolvedDiagram)} session-pitch-diagram-mode-${escapeHtml(pitchMode)}${isLandscape ? " session-pitch-diagram-landscape" : ""}" aria-label="Exercise pitch diagram">
-      <div class="session-pitch-goal session-pitch-goal-top"></div>
-      <div class="session-pitch-goal session-pitch-goal-bottom"></div>
+      ${renderFixedPitchGoal("top")}
+      ${renderFixedPitchGoal("bottom")}
       <div class="session-pitch-box session-pitch-box-top"></div>
       <div class="session-pitch-box session-pitch-box-bottom"></div>
       <div class="session-pitch-goal-area session-pitch-goal-area-top"></div>

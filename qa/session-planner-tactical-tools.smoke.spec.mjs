@@ -67,6 +67,21 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
   test(`rotation and resizing stay under the pointer on ${mode}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1470, height: 767 });
     const { modal, errors } = await boot(page, mode);
+    const fixedGoals = modal.locator(".session-pitch-goal-photo:visible");
+    const goalCount = ["full", "full-wide"].includes(mode) ? 2 : 1;
+    await expect(fixedGoals).toHaveCount(goalCount);
+    const goalLayout = await fixedGoals.evaluateAll((nodes) => nodes.map((node) => {
+      const board = node.closest(".session-visual-board").getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return {
+        image: node.querySelector("image").getAttribute("href"),
+        fits: box.top >= board.top && box.bottom <= board.bottom && box.left >= board.left && box.right <= board.right,
+      };
+    }));
+    expect(goalLayout).toEqual(Array.from({ length: goalCount }, () => ({
+      image: "assets/set-pieces/pitch-goal-reference.png",
+      fits: true,
+    })));
     await expect(modal.getByRole("slider", { name: "Width", exact: true })).toHaveValue("0.25");
     const before = await readRaw(page);
     const untouched = (await readBlock(page)).tacticalFrames[1];
@@ -164,6 +179,7 @@ for (const width of [1418, 1170, 390]) {
     await modal.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
     await page.locator("[data-session-open-print]").click();
     await expect(page.locator(".session-print-document .session-tactical-ball svg")).toHaveCount(1);
+    await expect(page.locator(".session-print-document .session-pitch-goal-photo image")).toHaveCount(2);
     expect(errors).toEqual([]);
   });
 }

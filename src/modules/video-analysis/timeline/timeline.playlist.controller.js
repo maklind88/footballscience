@@ -1,4 +1,5 @@
 import { escapeHtml } from "../components/renderHelpers.js";
+import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { activeAnalysisTimeline } from "../domain/timelineWorkspace.model.js";
 import { renderClipReview } from "./timeline.clip-review.js";
 
@@ -23,24 +24,30 @@ const saveStatus = (review, playlist) => playlist.pending ? "Saving..."
   : reviewPlaylistDirty(review, playlist) ? "Unsaved" : playlist.saved ? "Saved" : "Not saved";
 
 export function updateReviewPlaylistStatus(dialog, review, playlist) {
-  for (const element of dialog.querySelectorAll("[data-playlist-status], [data-clip-review-notice]")) {
-    element.textContent = saveStatus(review, playlist);
-  }
+  const status = dialog.querySelector("[data-playlist-status]");
+  if (status) status.textContent = saveStatus(review, playlist);
   const present = dialog.querySelector("[data-playlist-present]");
-  if (present) present.disabled = playlist.pending || reviewPlaylistDirty(review, playlist);
+  if (present) {
+    present.disabled = playlist.pending || reviewPlaylistDirty(review, playlist);
+    present.title = present.disabled ? "Save the playlist before presenting" : "Present";
+  }
 }
 
-export function renderReviewPlaylist(review, playlist, activeId, canEdit, presenting = false) {
-  return `<section class="video-analysis-review-playlist" data-review-playlist aria-label="Playlist">
-    <div class="video-analysis-review-playlist__tools">
-      ${presenting ? `<strong class="video-analysis-review-playlist__presenting">${escapeHtml(playlist.label)}</strong>
-      <button type="button" data-playlist-end-presentation>Exit presentation</button>` : `
-      <input type="text" data-playlist-name aria-label="Playlist name" maxlength="120" value="${escapeHtml(playlist.label)}" ${!canEdit || playlist.pending ? "disabled" : ""}>
-      <span role="status" data-playlist-status>${saveStatus(review, playlist)}</span>
-      ${canEdit ? `<button type="button" data-playlist-copy ${playlist.pending ? "disabled" : ""}>Copy playlist</button>
-      <button type="button" data-playlist-save ${playlist.pending || !review.entries.length ? "disabled" : ""}>${playlist.saved ? "Save playlist" : "Add to playlist"}</button>` : ""}
-      ${playlist.saved ? `<button type="button" data-playlist-present ${playlist.pending || reviewPlaylistDirty(review, playlist) ? 'disabled title="Save the playlist before presenting"' : ""}>Present</button>` : ""}`}
-    </div>
+export function renderReviewPlaylistTools(review, playlist, canEdit, presenting = false) {
+  if (presenting) return `
+    ${review.title === playlist.label ? "" : `<strong class="video-analysis-review-playlist__presenting">${escapeHtml(playlist.label)}</strong>`}
+    <button type="button" data-playlist-end-presentation>Exit presentation</button>`;
+  const saveLabel = playlist.saved ? "Save playlist" : "Add to playlist";
+  return `
+    <input type="text" data-playlist-name aria-label="Playlist name" maxlength="120" value="${escapeHtml(playlist.label)}" ${!canEdit || playlist.pending ? "disabled" : ""}>
+    <span role="status" data-playlist-status>${saveStatus(review, playlist)}</span>
+    ${canEdit ? `<button type="button" class="video-analysis-review-playlist__icon" data-playlist-copy aria-label="Copy playlist" title="Copy playlist" ${playlist.pending ? "disabled" : ""}>${playerHeaderIcon("copy")}</button>
+    <button type="button"${playlist.saved ? ' class="video-analysis-review-playlist__icon"' : ""} data-playlist-save aria-label="${saveLabel}" title="${saveLabel}" ${playlist.pending || !review.entries.length ? "disabled" : ""}>${playlist.saved ? playerHeaderIcon("save") : `${playerHeaderIcon("plus")} Add to playlist`}</button>` : ""}
+    ${playlist.saved ? `<button type="button" data-playlist-present ${playlist.pending || reviewPlaylistDirty(review, playlist) ? 'disabled title="Save the playlist before presenting"' : ""}>${playerHeaderIcon("play")} Present</button>` : ""}`;
+}
+
+export function renderReviewPlaylist(review, playlist, activeId) {
+  return `<section class="video-analysis-review-playlist" data-review-playlist aria-label="Playlist clips">
     ${renderClipReview(review, activeId)}
     <p class="video-analysis-clip-editor__error" role="alert" ${playlist.error ? "" : "hidden"}>${escapeHtml(playlist.error)}</p>
   </section>`;

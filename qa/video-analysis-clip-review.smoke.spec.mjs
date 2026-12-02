@@ -161,7 +161,7 @@ test("row editing retains independent per-clip playlist drafts", async ({ page }
   await edit(page);
   await page.locator("#video-analysis-clip-edit-dialog").getByRole("button", { name: "Done", exact: true }).click();
   await page.locator("[data-playlist-save]").click();
-  await expect(page.locator("[data-clip-review-notice]")).toHaveText("Saved");
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect(page.locator("[data-clip-review-select]")).toHaveCount(4);
   await expect(page.locator(select(2)).getByText("Unsaved", { exact: true })).toBeHidden();
   expect(await writes(page)).toEqual([]);
@@ -254,7 +254,7 @@ test("row review can apply repeated edits without revising the original", async 
   await edit(page);
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
-  await expect(page.locator("[data-clip-review-notice]")).toHaveText("Saved");
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect(page.locator("[data-clip-review-close-confirm]")).toBeHidden();
   await page.locator(select(2)).click();
   await page.locator(select(1)).click();
@@ -263,7 +263,7 @@ test("row review can apply repeated edits without revising the original", async 
   await page.locator(field("note")).fill("Second revision");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
-  await expect(page.locator("[data-clip-review-notice]")).toHaveText("Saved");
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect(await writes(page)).toEqual([]);
   await expect(page.locator(field("note"))).toHaveValue("Second revision");
   await page.locator(".video-analysis-clip-editor__close").click();

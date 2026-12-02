@@ -214,15 +214,30 @@ test("drag reorders the bottom playlist and closing unsaved work asks before dis
   await expect(queue(page)).toHaveCount(2);
 });
 
-for (const [width, height] of [[1470, 772], [390, 844]]) test(`video remains primary with a separate playlist at ${width}px`, async ({ page }, testInfo) => {
+for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playlist controls sit above the video and the queue stays below at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await setup(page, { media: true });
   await row(page, "High Press").dblclick();
+  const header = popup(page).locator(":scope > header");
+  await header.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  const tools = header.getByRole("group", { name: "Playlist controls" });
+  await expect(tools.getByRole("textbox", { name: "Playlist name" })).toHaveValue("High Press");
+  await expect(tools.getByRole("status")).toHaveText("Saved");
+  await expect(popup(page).locator("[data-playlist-status]")).toHaveCount(1);
+  await expect(tools.getByRole("button", { name: "Copy playlist" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Save playlist" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Present", exact: true })).toBeEnabled();
+  await expect(header.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
   await expect.poll(() => page.locator("[data-video-analysis-clip-preview]").evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
   const screen = await page.locator(".video-analysis-clip-editor__screen").boundingBox();
   const strip = await page.locator("[data-review-playlist]").boundingBox();
+  const headerBounds = await header.boundingBox();
+  const toolBounds = await tools.boundingBox();
+  expect(headerBounds.y + headerBounds.height).toBeLessThan(screen.y);
+  expect(toolBounds.x + toolBounds.width).toBeLessThanOrEqual(headerBounds.x + headerBounds.width);
+  expect(await tools.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(strip.y).toBeGreaterThan(screen.y + screen.height);
   expect(strip.y + strip.height).toBeLessThanOrEqual(height);
   expect(await page.locator("[data-review-playlist]").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

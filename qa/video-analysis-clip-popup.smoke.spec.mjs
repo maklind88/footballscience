@@ -12,7 +12,7 @@ const expectSaved = async page => {
   await expect(page.locator("#video-analysis-clip-edit-dialog")).not.toBeVisible();
   await expect(page.locator(popupSelector)).toBeVisible();
   await page.locator("[data-playlist-save]").click();
-  await expect(page.locator("[data-clip-review-notice]")).toHaveText("Saved");
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
 };
 
 async function openTimeline(page, canEdit = true, durationMs = 625000) {

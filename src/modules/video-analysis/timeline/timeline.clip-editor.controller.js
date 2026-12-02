@@ -3,7 +3,7 @@ import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { createClipReview, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
 import { bindClipPrincipleSearch, updateClipPrincipleCount } from "./timeline.clip-principles.js";
-import { createReviewPlaylist, renderReviewPlaylist, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
+import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
 import { normalizePlaylistEdits, playlistClipVersion } from "./timeline.playlist-clips.js";
 import { playlistRowFromTrigger } from "./timeline.playlist-rows.js";
 import { timelineReviewSelection } from "./timeline.selection.js";
@@ -146,8 +146,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   function refreshReviewNav() {
     if (!dialog) return;
     const panel = dialog.querySelector("[data-review-playlist]");
-    if (panel) panel.outerHTML = renderReviewPlaylist(review, playlist, activeClip.id, getState().canEdit, presenting);
-    else dialog.querySelector("[data-clip-review-nav]").outerHTML = renderClipReview(review, activeClip.id, activeClip);
+    if (panel) {
+      panel.outerHTML = renderReviewPlaylist(review, playlist, activeClip.id);
+      dialog.querySelector(".video-analysis-review-playlist__tools").innerHTML =
+        renderReviewPlaylistTools(review, playlist, getState().canEdit, presenting);
+    } else dialog.querySelector("[data-clip-review-nav]").outerHTML = renderClipReview(review, activeClip.id, activeClip);
     rememberDraft();
     dialog.querySelector('[data-clip-review-select][aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }

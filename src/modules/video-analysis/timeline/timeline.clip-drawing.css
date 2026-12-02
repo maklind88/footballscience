@@ -34,16 +34,6 @@
   color: #124a32;
   background: #d9eee2;
 }
-.video-analysis-review-playlist__presenting {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__tools > :not(.video-analysis-clip-editor__close) {
   display: none;
-}
-@media (max-width: 600px) {
-  .video-analysis-clip-editor__tools [data-clip-review-notice] { display: none; }
 }

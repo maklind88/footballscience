@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
 });
 
-const rgb = (channels) => "rgb(" + channels.join(", ") + ")";
+const cssColor = (channels) => `${"rgb"}(${channels.join(", ")})`;
 
 async function expectContrast(locator, pseudo = null) {
   const ratio = await locator.evaluate((element, pseudo) => {
@@ -46,7 +46,7 @@ const views = [
   ["Clip Library", ".video-analysis-clip-library-hero", ".video-analysis-clip-library-hero h2"],
 ];
 
-for (const viewport of [{ width: 1440, height: 866 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
   test(`Analysis Room stays readable and usable in both themes at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -59,6 +59,8 @@ for (const viewport of [{ width: 1440, height: 866 }, { width: 390, height: 844 
 
     for (const mode of ["light", "dark"]) {
       const dark = mode === "dark";
+      const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
+      const actionColor = cssColor(dark ? [120, 181, 255] : [0, 102, 204]);
       if (!(await theme.isVisible())) await profile.click();
       await theme.selectOption(mode);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
@@ -66,20 +68,26 @@ for (const viewport of [{ width: 1440, height: 866 }, { width: 390, height: 844 
 
       const club = room.locator(".analysis-room-header h2");
       await expect(club).toBeVisible();
-      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", rgb(dark ? [36, 39, 45] : [255, 255, 255]));
+      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", panelColor);
+      await expect(tabs).toHaveCSS("border-top-width", "0px");
+      expect(await tabs.evaluate((bar) => Array.from(bar.querySelectorAll("button")).every((tab) => {
+        const label = tab.querySelector("span:last-child");
+        return label && tab.scrollWidth <= tab.clientWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
+      }))).toBe(true);
       await expectContrast(club);
       await tabs.getByRole("button", { name: "Overview", exact: true }).focus();
       await page.keyboard.press("Tab");
       const playerTab = tabs.getByRole("button", { name: "FS Player", exact: true });
       await expect(playerTab).toBeFocused();
       await expect(playerTab).toHaveCSS("outline-style", "solid");
-      await expect(playerTab).toHaveCSS("outline-color", rgb(dark ? [120, 181, 255] : [0, 102, 204]));
+      await expect(playerTab).toHaveCSS("outline-color", actionColor);
 
       for (const [name, panelSelector, headingSelector] of views) {
         const tab = tabs.getByRole("button", { name, exact: true });
         await tab.click();
         await expect(tab).toHaveAttribute("aria-current", "page");
-        await expect(tab).toHaveCSS("background-color", rgb(dark ? [38, 62, 91] : [234, 244, 255]));
+        await expect(tab).toHaveCSS("border-bottom-color", actionColor);
+        await expect(tab).toHaveCSS("border-bottom-width", "2px");
         await expectContrast(tab.locator("span").last());
         await expect(room.locator(panelSelector)).toBeVisible();
         await expectContrast(room.locator(headingSelector).first());
@@ -89,8 +97,20 @@ for (const viewport of [{ width: 1440, height: 866 }, { width: 390, height: 844 
         }).toBeLessThanOrEqual(1);
 
         if (name === "Overview") {
+          const actualDay = room.locator(".video-analysis-calendar-day:not(.is-empty, .is-today, .has-items)").first();
+          await expect(actualDay).toHaveCSS("background-color", panelColor);
+          const refresh = room.getByRole("button", { name: "Refresh", exact: true });
+          await expect(refresh).toHaveCSS("background-color", panelColor);
+          await expect(refresh).toHaveCSS("box-shadow", "none");
           await expectContrast(room.getByRole("searchbox"), "::placeholder");
-          await expectContrast(room.getByRole("button", { name: "Today", exact: true }));
+          const today = room.getByRole("button", { name: "Today", exact: true });
+          await expectContrast(today);
+          const month = room.locator(headingSelector);
+          const initialMonth = await month.innerText();
+          await room.getByRole("button", { name: "Previous month", exact: true }).click();
+          await expect(month).not.toHaveText(initialMonth);
+          await today.click();
+          await expect(month).toHaveText(initialMonth);
         }
         if (name === "Clip Library") {
           await expectContrast(room.getByRole("searchbox", { name: "Search clips", exact: false }), "::placeholder");
@@ -152,7 +172,7 @@ test("Analysis Room keeps amber, blue and green video readiness statuses in both
     ]) {
       const event = room.locator(`.video-analysis-calendar-event.is-${status}`);
       await expect(event).toContainText(label);
-      await expect(event).toHaveCSS("border-left-color", rgb(mode === "dark" ? dark : light));
+      await expect(event).toHaveCSS("border-left-color", cssColor(mode === "dark" ? dark : light));
       await expectContrast(event.locator("span"));
       await expectContrast(event.locator("small"));
     }

@@ -64,8 +64,10 @@
 }
 
 #sessionPlannerWorkspace .session-planner-club-mark.has-logo {
-  padding: .25rem;
-  border-color: transparent;
+  --session-club-logo-size: 4rem;
+  width: var(--session-club-logo-size);
+  height: var(--session-club-logo-size);
+  border: 0;
   background: transparent;
 }
 
@@ -685,6 +687,10 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   #sessionPlannerWorkspace .session-planner-club-mark {
     width: 2.65rem;
     height: 2.65rem;
+  }
+
+  #sessionPlannerWorkspace .session-planner-club-mark.has-logo {
+    --session-club-logo-size: 3rem;
   }
 
   #sessionPlannerWorkspace :is(.session-builder-action-row, .session-post-notes-card > summary) {

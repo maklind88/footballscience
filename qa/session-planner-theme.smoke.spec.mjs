@@ -56,7 +56,7 @@ async function expectFlatControls(root) {
 async function expectDateHeaderFits(root, expectedDates) {
   await expect.poll(() => root.locator(".session-planner-hero").evaluate((header) => {
     const box = (selector) => header.querySelector(selector).getBoundingClientRect();
-    const title = box("h1");
+    const lockup = box(".session-planner-hero-lockup");
     const controls = box(".session-date-controls");
     const strip = box(".session-date-strip");
     const pills = [...header.querySelectorAll(".session-date-pill")].map((pill) => pill.getBoundingClientRect());
@@ -64,12 +64,12 @@ async function expectDateHeaderFits(root, expectedDates) {
     const fits = (pill) => pill.left >= strip.left - 1 && pill.right <= strip.right + 1
       && pill.top >= strip.top - 1 && pill.bottom <= strip.bottom + 1;
     return {
-      separateTitle: title.right < controls.left || title.bottom < controls.top,
+      separateLockup: lockup.right < controls.left || lockup.bottom < controls.top,
       visibleDates: visible.length,
       fullyVisibleDates: visible.filter(fits).length,
       selectedFits: fits(box(".session-date-pill.is-active")),
     };
-  })).toEqual({ separateTitle: true, visibleDates: expectedDates, fullyVisibleDates: expectedDates, selectedFits: true });
+  })).toEqual({ separateLockup: true, visibleDates: expectedDates, fullyVisibleDates: expectedDates, selectedFits: true });
 }
 
 for (const viewport of [
@@ -143,6 +143,7 @@ for (const viewport of [
     await expect(club.locator(".session-planner-club-name")).toHaveText(clubName);
     const crest = club.locator(".session-planner-club-mark img");
     await expect(crest).toHaveAttribute("src", logoUrl);
+    await expect(crest).toHaveCSS("width", viewport.width > 820 ? "64px" : "48px");
     await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
     for (const mode of ["light", "dark"]) {

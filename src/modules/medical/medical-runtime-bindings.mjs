@@ -154,7 +154,8 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       const matchesSeason = !filters.season || filters.season === "all" || String(card.dataset.season || "").toLowerCase().includes(filters.season);
       const matchesSex = !filters.sex || filters.sex === "all" || String(card.dataset.sex || "").toLowerCase().includes(filters.sex);
       const matchesLevel = !filters.level || filters.level === "all" || String(card.dataset.level || "").toLowerCase().includes(filters.level);
-      const matches = matchesQuery && matchesMovement && matchesPosition && matchesSeason && matchesSex && matchesLevel;
+      const matchesBody = !filters.body || filters.body === "all" || String(card.dataset.bodyGroup || "").split("|").includes(filters.body);
+      const matches = matchesQuery && matchesBody && matchesMovement && matchesPosition && matchesSeason && matchesSex && matchesLevel;
       if (matches) matchingCards.push(card);
       resultGrid?.append?.(card);
     });
@@ -168,8 +169,13 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     if (shown) shown.textContent = String(shownCount);
     const orderLabel = library.querySelector("[data-medical-rtp-library-order]");
     if (orderLabel) {
-      orderLabel.textContent = normalizeMedicalRtpClinicalQuery(query) ? "clinical relevance" : "library priority";
+      orderLabel.textContent = normalizeMedicalRtpClinicalQuery(query) ? "best matches" : "all injuries";
     }
+    const hasFilters = Boolean(query || Object.values(filters).some(value => value !== "all"));
+    const reset = library.querySelector("[data-medical-rtp-library-reset]");
+    if (reset) reset.hidden = !hasFilters;
+    const common = library.querySelector(".medical-rtp-common-guides");
+    if (common) common.hidden = hasFilters;
     const empty = library.querySelector("[data-medical-rtp-library-empty]");
     if (empty) empty.hidden = matchingCards.length !== 0;
     const loadMore = library.querySelector("[data-medical-rtp-library-more]");
@@ -538,11 +544,11 @@ ${exercises
 `;
 
   const rtpGuideGroups = Object.freeze([
-    { key: "decision", label: "Decision summary", indexes: [] },
-    { key: "clinical", label: "Clinical", indexes: [0, 1, 2, 3, 4, 5, 6, 7] },
-    { key: "rehabilitation", label: "Rehabilitation", indexes: [8, 9, 19, 20] },
-    { key: "field", label: "Field progression", indexes: [10, 11, 12, 13, 18, 27, 32] },
-    { key: "return", label: "Return decisions", indexes: [14, 15, 16, 29, 30, 31, 34, 35, 36] },
+    { key: "decision", label: "Overview", indexes: [] },
+    { key: "clinical", label: "The injury", indexes: [0, 1, 2, 3, 4, 5, 6, 7] },
+    { key: "rehabilitation", label: "Rehab", indexes: [8, 9, 19, 20] },
+    { key: "field", label: "On the pitch", indexes: [10, 11, 12, 13, 18, 27, 32] },
+    { key: "return", label: "Return to play", indexes: [14, 15, 16, 29, 30, 31, 34, 35, 36] },
     { key: "evidence", label: "Evidence & notes", indexes: [17, 21, 22, 23, 24, 25, 26, 28, 33] },
   ]);
 
@@ -565,15 +571,15 @@ aria-pressed="${index === 0 ? "true" : "false"}"
   const renderRtpProfileDecisionStrip = (profile = {}) => `
 <section class="medical-rtp-profile-decision-strip" aria-label="RTP guide decision support">
 <div>
-<span>Gate focus</span>
+<span>Before progressing</span>
 <strong>${escapeHtml(getFirstRtpGuideItem(profile.criteria, "Set player-specific gate criteria."))}</strong>
 </div>
 <div>
-<span>Next field exposure</span>
+<span>Next training step</span>
 <strong>${escapeHtml(getFirstRtpGuideItem(profile.trainingChecklist, "Set the next tolerated field exposure."))}</strong>
 </div>
 <div>
-<span>Hold trigger</span>
+<span>When to stop</span>
 <strong>${escapeHtml(getFirstRtpGuideItem(profile.redFlags, "Hold if symptoms or risk signals increase."))}</strong>
 </div>
 </section>
@@ -604,11 +610,11 @@ ${Array.isArray(section.items) && section.items.length ? `<ul>${section.items.ma
 <section class="medical-rtp-guide-group-panel" data-medical-rtp-guide-group-panel="decision">
 <section class="medical-rtp-profile-summary" id="${escapeHtml(getRtpProfileAnchorId(profile.id, "summary"))}">
 <div>
-<h3>Quick clinical summary</h3>
+<h3>At a glance</h3>
 <p>${escapeHtml(profile.summary)}</p>
 </div>
 <div>
-<h3>Medical-safe evidence</h3>
+<h3>Evidence</h3>
 <p><strong>Evidence:</strong> ${escapeHtml(profile.evidence)}</p>
 <p><strong>Experience / consensus:</strong> ${escapeHtml(profile.experience)}</p>
 </div>
@@ -662,7 +668,7 @@ ${renderRtpGoldStandardSections(profile.goldStandardSections || [], indexes)}
 <span>Medical RTP guide</span>
 <h3 id="medical-rtp-profile-title">${escapeHtml(profile.name || "RTP injury guide")}</h3>
 ${renderRtpProfileHeaderMeta(profile)}
-<small>Club-neutral knowledge / 37 sections / reviewed ${escapeHtml(profile.researchAuditReviewedAt || "date not set")}</small>
+<small>Reviewed ${escapeHtml(profile.researchAuditReviewedAt || "date not set")}</small>
 </div>
 <div class="medical-rtp-profile-header-actions">
 <button
@@ -670,7 +676,7 @@ type="button"
 class="medical-rtp-profile-start-plan"
 data-medical-start-from-rtp-guide="${escapeHtml(profile.id)}"
 data-medical-start-from-rtp-guide-name="${escapeHtml(profile.name || "RTP guide")}"
->Use in Medical Plan</button>
+>Choose active case</button>
 <button type="button" class="medical-rtp-profile-modal-close" data-medical-close-rtp-profile aria-label="Close ${escapeHtml(profile.name || "RTP")} guide" title="Close guide"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </div>
 </header>
@@ -1191,6 +1197,16 @@ ${renderRtpExerciseCards(profile, 3)}
     if (rtpGuideGroupButton) {
       event.preventDefault();
       switchMedicalRtpGuideGroup(rtpGuideGroupButton);
+      return;
+    }
+    if (event.target.closest("[data-medical-rtp-library-reset]")) {
+      event.preventDefault();
+      const library = queryWorkspace(workspaceElement, "[data-medical-rtp-library]");
+      const search = library?.querySelector("[data-medical-rtp-library-search]");
+      if (search) search.value = "";
+      library?.querySelectorAll("[data-medical-rtp-library-filter]").forEach(control => { control.value = "all"; });
+      filterMedicalRtpLibrary({ resetLimit: true });
+      search?.focus();
       return;
     }
     const startFromRtpGuideButton = event.target.closest("[data-medical-start-from-rtp-guide]");

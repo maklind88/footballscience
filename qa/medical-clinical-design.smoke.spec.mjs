@@ -209,6 +209,69 @@ async function expectPageFits(page) {
 }
 
 for (const width of [1418, 390]) {
+  test(`Medical History search stays last and works at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    await page.locator('[data-medical-ops-tab="history"]').click();
+    const form = page.locator("#medicalHistoryFilterForm");
+    const input = form.locator("[data-medical-history-search]");
+    const search = form.getByRole("button", { name: "Search", exact: true });
+    await expect(form.locator(":scope > :last-child")).toHaveClass("medical-ops-history-search-button");
+    await expect(form.locator(".medical-player-search-icon")).toHaveCSS("mask-image", /search\.svg/);
+    const playerBox = await form.locator("[data-medical-history-player-filter]").boundingBox();
+    const buttonBox = await search.boundingBox();
+    const formBox = await form.boundingBox();
+    if (width > 900) expect(buttonBox.x).toBeGreaterThanOrEqual(playerBox.x + playerBox.width);
+    else expect(buttonBox.y).toBeGreaterThan(playerBox.y);
+    expect(formBox.x + formBox.width - buttonBox.x - buttonBox.width).toBeLessThan(16);
+    await input.fill("Design Player 2");
+    await search.click();
+    await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(1);
+    await expect(page.locator("[data-medical-history-row]:visible")).toContainText("Design Player 2");
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`) });
+    await input.fill("no matching player");
+    await input.press("Enter");
+    await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(0);
+  });
+
+  test(`Medical Library browses by body area and opens a guide at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    await page.locator('[data-medical-ops-tab="rtp-library"]').click();
+    const library = page.locator("[data-medical-rtp-library]");
+    await expect(library.locator(".medical-player-search-icon")).toHaveCSS("mask-image", /search\.svg/);
+    await library.getByLabel("Body area", { exact: true }).selectOption("knee");
+    const cards = library.locator("[data-medical-rtp-profile]:visible");
+    expect(await cards.count()).toBeGreaterThan(0);
+    expect(await cards.evaluateAll(nodes => nodes.every(node => node.dataset.bodyGroup.split("|").includes("knee")))).toBe(true);
+    await expect(library.locator(".medical-rtp-common-guides")).toBeHidden();
+    await library.locator("[data-medical-rtp-library-search]").fill("ACL");
+    await cards.first().getByRole("button").click();
+    const dialog = page.locator("#medical-rtp-profile-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-medical-rtp-guide-group="decision"]')).toHaveText("Overview");
+    await dialog.getByRole("button", { name: "On the pitch", exact: true }).click();
+    await expect(dialog.locator('[data-medical-rtp-guide-group-panel="field"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await library.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await expect(library.getByLabel("Body area", { exact: true })).toHaveValue("all");
+    await expect(library.locator("[data-medical-rtp-library-search]")).toBeFocused();
+    await expect(cards).toHaveCount(24);
+    await library.locator("[data-medical-rtp-library-more]").click();
+    await expect(cards).toHaveCount(48);
+    await expectPageFits(page);
+    await library.locator(".medical-rtp-library-toolbar").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`library-${width}.png`) });
+    await library.locator("[data-medical-rtp-library-search]").fill("zzzzunmatched");
+    await expect(cards).toHaveCount(0);
+    await expect(library.locator("[data-medical-rtp-library-empty]")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
+  });
+}
+
+for (const width of [1418, 390]) {
   test(`Medical guided RTP workflow assigns, edits and retains exercises at ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 850 });

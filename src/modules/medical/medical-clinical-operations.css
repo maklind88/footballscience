@@ -382,7 +382,7 @@
 
 #medicalTeamWorkspace .medical-ops-history-controls {
   display: grid;
-  grid-template-columns: minmax(13rem, 1fr) auto minmax(9rem, 0.42fr) minmax(10rem, 0.52fr);
+  grid-template-columns: minmax(13rem, 1fr) minmax(9rem, 0.42fr) minmax(10rem, 0.52fr) auto;
   align-items: end;
   gap: 0.5rem;
   margin-bottom: 0.65rem;
@@ -549,9 +549,13 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  #medicalTeamWorkspace .medical-ops-history-search,
+  #medicalTeamWorkspace .medical-ops-history-search {
+    grid-column: 1 / -1;
+  }
+
   #medicalTeamWorkspace .medical-ops-history-search-button {
-    grid-column: auto;
+    grid-column: 2;
+    justify-self: end;
   }
 }
 
@@ -619,6 +623,10 @@
 
   #medicalTeamWorkspace .medical-ops-history-controls {
     grid-template-columns: 1fr;
+  }
+
+  #medicalTeamWorkspace .medical-ops-history-search-button {
+    grid-column: 1;
   }
 
   #medicalTeamWorkspace .medical-ops-severity-grid {

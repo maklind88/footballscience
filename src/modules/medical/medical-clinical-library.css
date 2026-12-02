@@ -28,11 +28,29 @@
 }
 
 #medicalTeamWorkspace .medical-rtp-library-v2 .medical-rtp-library-controls {
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.35fr);
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.45fr) minmax(10rem, 0.45fr);
   padding: 0 0 1rem;
   background: transparent;
   gap: 0.75rem;
 }
+
+#medicalTeamWorkspace .medical-rtp-library-controls .medical-player-search input {
+  width: 100%;
+  padding-left: 2.25rem;
+}
+
+#medicalTeamWorkspace .medical-rtp-library-reset {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: var(--medical-control-height);
+  color: var(--medical-action);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#medicalTeamWorkspace .medical-rtp-common-guides[hidden],
+#medicalTeamWorkspace .medical-rtp-library-reset[hidden] { display: none; }
 
 #medicalTeamWorkspace :is(.medical-rtp-library-controls, .medical-rtp-exercise-controls) :is(input, select) {
   min-width: 0;
@@ -111,10 +129,10 @@
 }
 
 #medicalTeamWorkspace .medical-rtp-library-v2 .medical-rtp-profile-trigger {
-  grid-template-columns: minmax(0, 1.7fr) minmax(8rem, 0.55fr) minmax(6rem, 0.35fr) 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.55fr) 1rem;
   padding: 1rem;
   gap: 1rem;
-  min-height: 5rem;
+  min-height: 4rem;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -289,6 +307,9 @@
 }
 
 @media (max-width: 680px) {
+  #medicalTeamWorkspace .medical-rtp-library-v2 {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
   #medicalTeamWorkspace .medical-rtp-library-v2 .medical-rtp-library-controls,
   #medicalTeamWorkspace .medical-rtp-common-guides > div,
   #medicalTeamWorkspace .medical-rtp-profile-summary,

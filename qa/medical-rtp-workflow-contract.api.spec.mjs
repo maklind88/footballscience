@@ -5,6 +5,14 @@ import { getMedicalRtpExerciseCatalogItems } from "../src/modules/medical/medica
 import { updateMedicalProgramExercise } from "../src/modules/medical/medical-program-exercise-update.mjs";
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "../src/modules/medical/medical-exercise-form-drafts.mjs";
 import { createMedicalWorkspaceRuntimeRenderer } from "../src/modules/medical/medical-workspace-runtime-renderer.mjs";
+import { getMedicalRtpBodyGroups } from "../src/modules/medical/medical-rtp-library-browse.mjs";
+
+test("RTP body-area browsing preserves overlapping locations and general health", () => {
+  expect(getMedicalRtpBodyGroups("Anterior hip/thigh")).toEqual(["thigh", "hip-groin"]);
+  expect(getMedicalRtpBodyGroups("Shoulder/neck")).toEqual(["upper-limb", "head-neck"]);
+  expect(getMedicalRtpBodyGroups("Patellofemoral joint")).toEqual(["knee"]);
+  expect(getMedicalRtpBodyGroups("Mental health")).toEqual(["other"]);
+});
 
 test("RTP catalogue preserves all exercises, escapes targets and separates choosing from saving", () => {
   const markup = createMedicalRtpExerciseCatalogRenderer().renderExerciseCatalog({

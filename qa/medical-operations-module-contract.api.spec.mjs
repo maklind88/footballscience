@@ -277,7 +277,7 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(rtpMarkup).not.toContain("medical-rtp-library-hero");
   expect(rtpMarkup).not.toContain("<h2>RTP Library</h2>");
   expect(rtpMarkup).not.toContain("Medical-safe injury knowledge");
-  expect(rtpMarkup).toContain("Clinical search");
+  expect(rtpMarkup).toContain("Find an injury");
   expect(rtpMarkup).toContain("Movement / demand");
   expect(rtpMarkup).toContain("Injury guides");
   expect(rtpMarkup).toContain("Common football guides");
@@ -291,10 +291,10 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(rtpMarkup).toContain("Create guide draft");
   expect(rtpMarkup).toContain("Medical authoring");
   expect(rtpMarkup).toContain("Copy guide template");
-  expect(rtpMarkup).toContain("approved guides");
+  expect(rtpMarkup).toContain('data-medical-rtp-library-filter="body"');
   expect(rtpMarkup).toContain("24</strong> shown");
   expect(rtpMarkup).toContain("Load 24 more");
-  expect(rtpMarkup).toContain("medical-rtp-evidence-badge");
+  expect(rtpMarkup).toContain("data-body-group");
   expect(rtpMarkup).toContain('data-medical-rtp-library-filter="movement"');
   expect(rtpMarkup).toContain("data-clinical-symptoms");
   expect(rtpMarkup).toContain("data-clinical-mechanism");
@@ -315,7 +315,7 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(rtpMarkup).toContain('aria-haspopup="dialog"');
   expect(rtpMarkup).not.toContain("<details");
   expect(rtpMarkup).not.toContain("<summary");
-  expect(rtpMarkup).toContain("200</strong> approved guides");
+  expect(rtpMarkup).toContain("200</strong> guides");
   const historyMarkup = renderer.renderHistory();
   expect(historyMarkup).toContain("data-medical-history-filter-form");
   expect(historyMarkup).toContain("data-medical-history-search");

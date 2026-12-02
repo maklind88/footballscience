@@ -78,7 +78,24 @@ Relevant tests:
 Release must remain blocked if required checks fail. Passing local synthetic
 tests does not establish authenticated production write reliability.
 
-## Candidate Status
+## Library Navigation
+
+The Medical Library view adds a search icon, body-area and activity filters,
+and a clear-filters action. Body areas are display groups derived from the
+existing guide location, including overlapping locations. They are not diagnoses.
+The full catalogue, search index and clinical content remain unchanged.
+Common guides disappear while filtering, and all results remain reachable with
+Load more. Evidence stays in the opened guide rather than appearing as an
+unexplained badge on every result. The list no longer claims all guides are approved.
+
+Guide navigation uses Overview, The injury, Rehab, On the pitch, Return to play
+and Evidence & notes. Choose active case retains the existing navigation into
+Active Cases; it does not assign a guide or write a plan automatically.
+
+History now places Search after Date and Player with a magnifier in the search
+field. Mobile controls stack without creating an implicit extra grid column.
+
+## Candidate Verification
 
 Local verification on 2026-12-02:
 
@@ -88,14 +105,19 @@ Local verification on 2026-12-02:
   same-view draft-refresh checks were added.
 - `quick:ui`, `architecture:budgets` and `git diff --check` passed.
 
-The wider API run was stopped after unrelated failures. Targeted reproduction
-confirmed two failures outside this change:
+The original wider API run found two test-maintenance failures outside Medical:
 
 - `qa/central-sync-status-timestamps.api.spec.mjs:64`: profile refresh harness
   throws `ReferenceError: profileReverificationNeeded is not defined`.
 - `qa/leaderboard-production-code-release.api.spec.mjs:71`: frozen package
   comparison rejects the existing `pdfjs-dist` dependency and `qa:theme` command.
 
-The separately retried frozen Git-object manifest test passed. No baseline test,
-package, shared sync code or release guard was altered to make these checks pass.
-Publication is held; this document does not claim a production deployment.
+The user explicitly authorized narrow fixes to both tests. The profile harness
+now supplies the existing re-verification state and checks success/failure paths.
+The release comparison permits only the already reviewed PDF dependency and
+theme command, pins the reviewed lockfile hash, and keeps all other comparisons.
+No production auth, package, shared sync or release guard code was changed.
+The expanded candidate passed 468 targeted contracts and 18 clinical-design
+browser tests, including History order/search, Library filtering/reset/pagination,
+no patient-data writes from browsing, and mobile bottom-navigation clearance.
+The existing Medical operations smoke and official release gates remain required.

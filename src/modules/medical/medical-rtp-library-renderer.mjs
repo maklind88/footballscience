@@ -4,6 +4,7 @@ import {
   getMedicalRtpLibrarySearchText,
   medicalRtpLibraryProfiles as defaultMedicalRtpLibraryProfiles,
 } from "./medical-rtp-library-data.mjs";
+import { medicalRtpBodyGroups, getMedicalRtpBodyGroups } from "./medical-rtp-library-browse.mjs";
 
 export const MEDICAL_RTP_LIBRARY_PAGE_SIZE = 24;
 
@@ -36,9 +37,6 @@ const commonGuideIds = Object.freeze([
   "lateral-ankle-sprain",
 ]);
 
-const renderEvidenceBadge = (profile = {}, escapeHtml = defaultEscapeHtml) =>
-  `<span class="medical-rtp-evidence-badge">${escapeHtml(profile.evidenceLevel || "Evidence not set")}</span>`;
-
 const renderGuideButton = (profile = {}, escapeHtml = defaultEscapeHtml, className = "") => `
 <button
 type="button"
@@ -51,7 +49,7 @@ aria-controls="medical-rtp-profile-dialog"
 <strong>${escapeHtml(profile.name)}</strong>
 <small>${escapeHtml(profile.bodyArea)} / ${escapeHtml(profile.system)}</small>
 </span>
-${renderEvidenceBadge(profile, escapeHtml)}
+<b aria-hidden="true">›</b>
 </button>
 `;
 
@@ -64,6 +62,7 @@ const renderProfileCard = (profile = {}, index = 0, escapeHtml = defaultEscapeHt
 class="medical-rtp-profile-card"
 data-medical-rtp-profile
 data-profile-name="${escapeHtml(profile.name)}"
+data-body-group="${getMedicalRtpBodyGroups(profile.bodyArea).join("|")}"
 data-library-order="${index}"
 data-search="${escapeHtml(searchText)}"
 data-clinical-search="${escapeHtml(clinicalSearchText)}"
@@ -90,10 +89,8 @@ aria-controls="medical-rtp-profile-dialog"
 >
 <span class="medical-rtp-profile-result-main">
 <strong>${escapeHtml(profile.name)}</strong>
-<small>${escapeHtml(profile.summary)}</small>
 </span>
 <span class="medical-rtp-profile-result-meta">${escapeHtml(profile.system)} / ${escapeHtml(profile.bodyArea)}</span>
-${renderEvidenceBadge(profile, escapeHtml)}
 <b aria-hidden="true">›</b>
 </button>
 </article>
@@ -208,27 +205,35 @@ data-medical-rtp-library-limit="${MEDICAL_RTP_LIBRARY_PAGE_SIZE}"
 <span>RTP Library</span>
 <strong>Injury guides</strong>
 </div>
-<button type="button" data-medical-open-rtp-guide-draft>Create guide draft</button>
+<button type="button" data-medical-open-rtp-guide-draft>Guide template</button>
 </header>
 <form class="medical-rtp-library-controls" data-medical-rtp-library-controls>
 <label class="medical-rtp-library-search">
-<span>Clinical search</span>
-<input type="search" data-medical-rtp-library-search placeholder="Symptom, body area, mechanism, red flag or position demand" />
+<span>Find an injury</span>
+<span class="medical-player-search"><span class="medical-player-search-icon" aria-hidden="true"></span>
+<input type="search" data-medical-rtp-library-search placeholder="Search injury or symptom" /></span>
 </label>
 <label>
-<span>Movement / demand</span>
+<span>Body area</span>
+<select data-medical-rtp-library-filter="body" aria-label="Body area">
+<option value="all">All body areas</option>
+${medicalRtpBodyGroups.map(group => `<option value="${group.id}">${escapeHtml(group.label)}</option>`).join("")}
+</select>
+</label>
+<label>
+<span>Activity</span>
 <select data-medical-rtp-library-filter="movement" aria-label="Movement / demand">
 ${movementDemandOptions
   .map(({ label, value }) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
   .join("")}
 </select>
 </label>
+<button type="button" class="medical-rtp-library-reset" data-medical-rtp-library-reset hidden>Clear filters</button>
 </form>
 ${commonProfiles.length ? `
 <section class="medical-rtp-common-guides" aria-label="Common football guides">
 <header>
 <strong>Common football guides</strong>
-<small>Quick access to frequent RTP decisions</small>
 </header>
 <div>
 ${commonProfiles.map((profile) => renderGuideButton(profile, escapeHtml, "medical-rtp-common-guide")).join("")}
@@ -236,8 +241,8 @@ ${commonProfiles.map((profile) => renderGuideButton(profile, escapeHtml, "medica
 </section>
 ` : ""}
 <div class="medical-rtp-library-meta">
-<span><strong data-medical-rtp-library-count>${profiles.length}</strong> approved guides</span>
-<span><strong data-medical-rtp-library-shown>${Math.min(MEDICAL_RTP_LIBRARY_PAGE_SIZE, profiles.length)}</strong> shown / <span data-medical-rtp-library-order>library priority</span></span>
+<span role="status" aria-live="polite"><strong data-medical-rtp-library-count>${profiles.length}</strong> guides</span>
+<span><strong data-medical-rtp-library-shown>${Math.min(MEDICAL_RTP_LIBRARY_PAGE_SIZE, profiles.length)}</strong> shown / <span data-medical-rtp-library-order>all injuries</span></span>
 </div>
 <div class="medical-rtp-profile-grid" data-medical-rtp-library-results>
 ${profiles.map((profile, index) => renderProfileCard(profile, index, escapeHtml)).join("")}

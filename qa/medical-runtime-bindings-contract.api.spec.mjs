@@ -511,20 +511,20 @@ test("Medical runtime bindings open and close RTP Library profile overlays", () 
   expect(calls).toContain("focus-dialog");
   expect(content.innerHTML).toContain("Hamstring Strain");
   expect(content.innerHTML).toContain("Medical RTP guide");
-  expect(content.innerHTML).toContain("Club-neutral knowledge");
+  expect(content.innerHTML).toContain("Reviewed");
   expect(content.innerHTML).toContain("No player data is stored or selected inside the Library.");
   expect(content.innerHTML).toContain("To build a player program");
   expect(content.innerHTML).toContain("Knowledge only");
   expect(content.innerHTML).not.toContain("data-medical-apply-rtp-starter");
-  expect(content.innerHTML).toContain("Next field exposure");
+  expect(content.innerHTML).toContain("Next training step");
   expect(content.innerHTML).toContain("Exercise starters");
   expect(content.innerHTML).toContain("Mapped from the professional Exercise Bank");
   expect(content.innerHTML).toContain("Nordic hamstring progression");
   expect(content.innerHTML).not.toContain("Gold Standard Template");
   expect(content.innerHTML).toContain("37 sections");
-  expect(content.innerHTML).toContain("Decision summary");
-  expect(content.innerHTML).toContain("Field progression");
-  expect(content.innerHTML).toContain("Use in Medical Plan");
+  expect(content.innerHTML).toContain("Overview");
+  expect(content.innerHTML).toContain("On the pitch");
+  expect(content.innerHTML).toContain("Choose active case");
   expect(content.innerHTML).not.toContain("data-medical-rtp-profile-jump");
   expect(content.innerHTML).toContain("RTP Risk Score");
 

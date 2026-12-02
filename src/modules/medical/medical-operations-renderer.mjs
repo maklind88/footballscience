@@ -356,9 +356,11 @@ ${rtpProgramRenderer.renderRtpCaseProgramCards(summary)}
 <form class="medical-ops-history-controls" id="medicalHistoryFilterForm" data-medical-history-filter-form aria-label="Filter medical history">
 <label class="medical-ops-history-search">
 <span>Search</span>
+<span class="medical-player-search">
+<span class="medical-player-search-icon" aria-hidden="true"></span>
 <input type="search" name="historySearch" value="${escapeHtml(searchQuery)}" placeholder="Search medical history" data-medical-history-search>
+</span>
 </label>
-<button type="submit" class="medical-ops-history-search-button">Search</button>
 <label>
 <span>Date</span>
 <select name="historyDate" data-medical-history-date-filter>
@@ -373,6 +375,7 @@ ${dateOptions.map((date) => `<option value="${escapeHtml(date)}"${date === selec
 ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${player.id === selectedPlayerId ? " selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
 </select>
 </label>
+<button type="submit" class="medical-ops-history-search-button">Search</button>
 </form>
 `;
 

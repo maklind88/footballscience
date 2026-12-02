@@ -665,9 +665,15 @@ Archive
           </div>
           <div class="session-library-filter-row">
             <label class="session-library-search">
-              <span>Search</span>
+              ${isWarmUp ? `
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="10.5" cy="10.5" r="5.5" />
+                  <path d="m15 15 4.5 4.5" />
+                </svg>
+              ` : "<span>Search</span>"}
               <input
                 type="search"
+                ${isWarmUp ? 'aria-label="Search warm-ups"' : ""}
                 value="${escapeHtml(context.searchQuery)}"
                 placeholder="${isWarmUp ? "Find warm-up..." : "Find exercise..."}"
                 data-session-library-search
@@ -675,13 +681,13 @@ Archive
             </label>
             ${isWarmUp ? "" : `${renderFilter("Phase", "phase", context.getOptionValues("phase"))}
             ${renderFilter("Sub-phase", "subPhase", context.getOptionValues("subPhase"))}
-            ${renderSortControl()}`}
+            ${renderSortControl()}
             <button type="button" class="session-library-reset-search" data-session-library-reset-search
               aria-label="Reset search settings" title="Reset search settings">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7" />
               </svg>
-            </button>
+            </button>`}
           </div>
         </div>
         <div class="session-library-modal-body">

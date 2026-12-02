@@ -109,6 +109,13 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await add.click();
   await root.getByRole("menu").getByRole("button", { name: /Warm Up Library/ }).click();
   const warmUpLibrary = root.getByRole("dialog", { name: "Warm Up Library" });
+  const search = warmUpLibrary.getByRole("searchbox", { name: "Search warm-ups" });
+  await expect(warmUpLibrary.locator(".session-library-search svg")).toBeVisible();
+  await expect(warmUpLibrary.getByText("Search", { exact: true })).toHaveCount(0);
+  await expect(warmUpLibrary.getByRole("button", { name: "Reset search settings" })).toHaveCount(0);
+  await search.fill("no matching template");
+  await expect(warmUpLibrary.getByText("No warm-up templates found.")).toBeVisible();
+  await search.clear();
   await expect(warmUpLibrary.getByText("Activation", { exact: true })).toBeVisible();
   await warmUpLibrary.getByRole("button", { name: "Use", exact: true }).click();
   await expect(title).toHaveValue("Activation");

@@ -945,7 +945,7 @@
 
 .idp-overview-row.is-header {
   background: transparent;
-  border: 0;
+  border-color: transparent;
   box-shadow: none;
   color: var(--idp-muted);
   cursor: default;
@@ -961,9 +961,13 @@
   display: none;
 }
 
-.idp-overview-coach-heading,
 .idp-overview-status-heading {
   text-align: center;
+}
+
+.idp-overview-coach-heading,
+.idp-overview-coach {
+  text-align: right;
 }
 
 .idp-overview-row .idp-player-avatar {
@@ -1007,7 +1011,6 @@
   display: grid;
   gap: 2px;
   min-width: 0;
-  text-align: center;
 }
 
 .idp-overview-coach strong {
@@ -3444,7 +3447,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   .idp-overview-coach {
     grid-column: 2;
     grid-row: 2;
-    text-align: right;
   }
 
   .idp-overview-coach small {

@@ -58,7 +58,9 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(row).not.toContainText("Goalkeeper");
     await expect(player).not.toContainText("Test Coach");
     await expect(player.locator(".idp-status-pill")).toHaveCount(0);
+    await expect(coach).toHaveCSS("text-align", "right");
     await expect(coach.locator("strong")).toHaveText("Test Coach");
+    await expect(coach.locator("strong")).toBeInViewport({ ratio: 1 });
     const nameBox = await player.getByText("Test Player", { exact: true }).boundingBox();
     const badge = status.locator(".idp-status-pill");
     await expect(badge).toHaveText(overallStatus);
@@ -74,6 +76,10 @@ for (const [width, expectedColumns, overallStatus] of [
       expect(coachBox.x).toBeGreaterThan(focusBox.x + focusBox.width);
       const headingBox = await page.locator(".idp-overview-status-heading").boundingBox();
       expect(Math.abs(headingBox.x + headingBox.width / 2 - (badgeBox.x + badgeBox.width / 2))).toBeLessThan(2);
+      const coachHeading = page.locator(".idp-overview-coach-heading");
+      await expect(coachHeading).toHaveCSS("text-align", "right");
+      const coachHeadingBox = await coachHeading.boundingBox();
+      expect(coachHeadingBox.x + coachHeadingBox.width).toBeCloseTo(coachBox.x + coachBox.width);
     } else {
       expect(focusBox.y).toBeGreaterThan(badgeBox.y + badgeBox.height);
       expect(coachBox.y).toBeGreaterThan(badgeBox.y + badgeBox.height);

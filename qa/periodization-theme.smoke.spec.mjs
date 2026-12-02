@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
+});
 
 const days = {
   "2026-05-04": { daySchedule: "Training", physicalLoad: "Hard", pitchSize: "SSG", matchPhases: ["In Possession"] },

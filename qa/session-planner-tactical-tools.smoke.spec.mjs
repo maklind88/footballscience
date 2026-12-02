@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createSessionPlannerTacticalHelpers } from "../src/modules/session-planner/session-planner-tactical-helpers.mjs";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const { normalizeTacticalFrames } = createSessionPlannerTacticalHelpers();
 
 test("dark theme retains readable measurements, football panels and colour swatches", async ({ page }, testInfo) => {
+  await enableSelectablePlatformTheme(page);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize({ width: 1470, height: 767 });
   const { modal } = await boot(page);

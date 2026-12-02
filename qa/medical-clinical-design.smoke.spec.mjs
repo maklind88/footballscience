@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
+});
 
 const percentages = [0, 10, 25, 50, 75, 100];
 const percentageColors = [

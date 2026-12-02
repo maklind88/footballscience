@@ -2,7 +2,9 @@
 
 ## Dark Mode Foundation v2
 
-Football Science supports light, dark, and auto theme modes. Dark mode must be treated as a platform-wide design contract, not a per-module afterthought.
+The staff platform is light-only on Live while dark mode is being refined. The policy is set in `index.html` by `data-platform-theme-policy`. It applies at first paint and throughout the session, takes precedence over stored and system preferences, and hides the account theme control.
+
+The light, dark, and auto implementation remains available for QA by testing the `selectable` policy. Dark mode must be treated as a platform-wide design contract, not a per-module afterthought.
 
 The central runtime switch lives in `src/core/platform-shell-runtime.mjs` and stores the selected mode in `football-platform-theme-mode-v1`.
 
@@ -65,4 +67,4 @@ THEME_GUARD_STRICT=1 npm run theme:audit
 
 Strict mode fails when new hard-coded colors are introduced outside `platform-theme-foundation.css`. Existing legacy color debt is tracked so we can reduce it module by module without blocking normal product work.
 
-The dark-mode smoke test walks the major workspaces and checks for readable contrast plus light-surface leaks. When a module fails this test, fix the shared token bridge first. Only add module-specific dark rules when the module has a real visual pattern that the shared contract cannot express.
+Theme QA verifies the public light-only policy without overrides. The dark-mode smoke test separately opts its local document into the selectable policy, walks the major workspaces, and checks for readable contrast plus light-surface leaks. When a module fails this test, fix the shared token bridge first. Only add module-specific dark rules when the module has a real visual pattern that the shared contract cannot express.

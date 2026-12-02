@@ -13,6 +13,7 @@ export function createPlatformShellRuntime(deps = {}) {
     queueWorkspaceModulePreload = () => {},
     win = globalThis,
   } = deps;
+  const themeSelectable = documentRef?.documentElement?.dataset?.platformThemePolicy === "selectable";
   let platformThemeRefreshTimer = null;
   let platformThemeMediaQuery = null;
   let platformThemeMediaQueryListener = null;
@@ -74,6 +75,7 @@ export function createPlatformShellRuntime(deps = {}) {
   }
 
   function getPlatformThemeMode() {
+    if (!themeSelectable) return "light";
     return normalizePlatformThemeMode(readPlatformThemeMode());
   }
 
@@ -97,6 +99,7 @@ export function createPlatformShellRuntime(deps = {}) {
     documentRef.body.classList.toggle("is-dark-mode", isDark);
     documentRef.body.dataset.themeMode = isDark ? "dark" : "light";
     if (ui.platformThemeModeSelect) {
+      ui.platformThemeModeSelect.closest?.(".platform-theme-switcher")?.toggleAttribute("hidden", !themeSelectable);
       ui.platformThemeModeSelect.value = platformThemeModeSupported.has(nextMode)
         ? nextMode
         : platformThemeModeDefault;
@@ -104,6 +107,10 @@ export function createPlatformShellRuntime(deps = {}) {
   }
 
   function startPlatformThemeScheduler() {
+    if (!themeSelectable) {
+      applyPlatformThemeByTime();
+      return;
+    }
     if (platformThemeMediaQueryListener && platformThemeMediaQuery) {
       if (typeof platformThemeMediaQuery.removeEventListener === "function") {
         platformThemeMediaQuery.removeEventListener("change", platformThemeMediaQueryListener);
@@ -130,6 +137,7 @@ export function createPlatformShellRuntime(deps = {}) {
   }
 
   function setPlatformThemeMode(rawMode = platformThemeModeDefault) {
+    if (!themeSelectable) return;
     const mode = normalizePlatformThemeMode(rawMode);
     try {
       win.localStorage.setItem(platformThemeModeStorageKey, mode);

@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
+});
 
 const color = (...channels) => (channels.length === 3 ? "rgb" : "rgba") + `(${channels.join(", ")})`;
 const date = "2026-12-01";

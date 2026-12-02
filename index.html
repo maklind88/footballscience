@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang=en>
+<html lang=en data-platform-theme-policy="light-only">
   <head>
     <meta charset=UTF-8>
     <meta name=viewport content="width=device-width,initial-scale=1">
@@ -7,8 +7,8 @@
     <meta http-equiv=Pragma content=no-cache>
     <meta http-equiv=Expires content=0>
     <meta name=application-name content="Football Science">
-    <meta name=theme-color content="#0f3d2e" media="(prefers-color-scheme: light)">
-    <meta name=theme-color content="#07130f" media="(prefers-color-scheme: dark)">
+    <meta name=color-scheme content=light>
+    <meta name=theme-color content="#0f3d2e">
     <meta name=mobile-web-app-capable content=yes>
     <meta name=apple-mobile-web-app-capable content=yes>
     <meta name=apple-mobile-web-app-title content="Football Science">
@@ -113,9 +113,10 @@
       })();
     </script>
   </head>
-  <body class="is-auth-locked is-booting">
+  <body class="is-auth-locked is-booting" data-theme-mode="light">
     <script>
       (function () {
+        if (document.documentElement.dataset.platformThemePolicy !== "selectable") return;
         const themeModeKey = "football-platform-theme-mode-v1";
         const supportedModes = new Set(["auto", "light", "dark"]);
         function normalizeThemeMode(value) {
@@ -228,7 +229,7 @@
                 </div>
               </div>
               <div id="dataSafetyStatus" class="profile-menu-data-status" role="status">Local autosave ready</div>
-              <div class="platform-theme-switcher">
+              <div class="platform-theme-switcher" hidden>
                 <span class="platform-theme-switcher-label">Theme</span>
                 <select id="platformThemeModeSelect" class="platform-theme-select" aria-label="Theme mode">
                   <option value="auto">Auto</option>

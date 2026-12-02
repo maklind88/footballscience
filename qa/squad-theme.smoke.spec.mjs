@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
+});
 
 const injured = "qa-squad-theme-injured";
 const available = "qa-squad-theme-available";

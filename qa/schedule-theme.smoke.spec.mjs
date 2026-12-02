@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
+});
 
 const eventTones = {
   training: { light: [[0, 113, 227, .14], [10, 61, 114]], dark: [[69, 139, 206, .24], [239, 246, 255]] },

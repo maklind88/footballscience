@@ -11,13 +11,15 @@ function readProjectFile(path) {
 }
 
 function createRuntimeHarness(options = {}) {
-  const storage = new Map();
+  const storage = new Map(options.savedMode ? [["football-platform-theme-mode-v1", options.savedMode]] : []);
   const preloads = [];
   const stylesheets = [];
   const timeouts = [];
   const intervals = [];
   const mediaListeners = [];
-  const ui = { platformThemeModeSelect: { value: "" } };
+  const hidden = new Set(["hidden"]);
+  const switcher = { toggleAttribute(name, enabled) { if (enabled) hidden.add(name); else hidden.delete(name); } };
+  const ui = { platformThemeModeSelect: { value: "", closest: () => switcher } };
   const classState = new Set();
   const body = {
     dataset: {},
@@ -65,7 +67,7 @@ function createRuntimeHarness(options = {}) {
     clearInterval() {},
   };
   const runtime = createPlatformShellRuntime({
-    documentRef: { body },
+    documentRef: { body, documentElement: { dataset: { platformThemePolicy: options.policy } } },
     getUi: () => ui,
     platformModuleLoader: {
       loadStylesheet(key, href, attrs) {
@@ -78,7 +80,7 @@ function createRuntimeHarness(options = {}) {
     },
     win,
   });
-  return { body, intervals, mediaListeners, preloads, runtime, storage, stylesheets, timeouts, ui };
+  return { body, intervals, hidden, mediaListeners, preloads, runtime, storage, stylesheets, timeouts, ui };
 }
 
 test("platform shell runtime owns theme and preload wiring outside app.js", () => {
@@ -96,12 +98,13 @@ test("platform shell runtime owns theme and preload wiring outside app.js", () =
 });
 
 test("platform shell runtime preserves theme modes and scheduled work", async () => {
-  const harness = createRuntimeHarness({ prefersDark: true });
+  const harness = createRuntimeHarness({ prefersDark: true, policy: "selectable" });
 
   harness.runtime.startPlatformThemeScheduler();
   expect(harness.body.dataset.themeMode).toBe("dark");
   expect(harness.body.classList.contains("is-dark-mode")).toBe(true);
   expect(harness.ui.platformThemeModeSelect.value).toBe("auto");
+  expect(harness.hidden.has("hidden")).toBe(false);
   expect(harness.mediaListeners).toHaveLength(1);
   expect(harness.intervals).toEqual([60 * 1000]);
 
@@ -126,4 +129,20 @@ test("platform shell runtime preserves theme modes and scheduled work", async ()
   harness.runtime.queueCriticalWorkspacePreloads();
   expect(harness.preloads).toEqual(["scouting", "transfer-room"]);
   expect(harness.timeouts).toContain(1200);
+});
+
+test("platform shell light-only ignores stored and requested dark modes without background work", () => {
+  for (const policy of [undefined, "light-only", "invalid"]) {
+    const harness = createRuntimeHarness({ policy, prefersDark: true, savedMode: "dark" });
+    harness.body.classList.toggle("is-dark-mode", true);
+    harness.runtime.startPlatformThemeScheduler();
+    harness.runtime.setPlatformThemeMode("auto");
+    expect(harness.runtime.getPlatformThemeMode()).toBe("light");
+    expect(harness.body.dataset.themeMode).toBe("light");
+    expect(harness.body.classList.contains("is-dark-mode")).toBe(false);
+    expect(harness.hidden.has("hidden")).toBe(true);
+    expect(harness.storage.get("football-platform-theme-mode-v1")).toBe("dark");
+    expect(harness.intervals).toHaveLength(0);
+    expect(harness.mediaListeners).toHaveLength(0);
+  }
 });

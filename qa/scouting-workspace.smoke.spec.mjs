@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import {
   openScoutingDatabaseTab,
   startScoutingDatabaseLoad,
@@ -781,6 +782,7 @@ test("Scouting role model stays inside desktop and mobile viewports", async ({ p
 });
 
 test("Scouting dark profile keeps analysis surfaces readable", async ({ page }) => {
+  await enableSelectablePlatformTheme(page);
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     window.localStorage.setItem("football-platform-theme-mode-v1", "dark");

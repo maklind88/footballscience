@@ -2,7 +2,7 @@
   "scripts": {
     "quick:ui": "node scripts/quick-ui-check.mjs",
     "theme:audit": "node scripts/verify-theme-foundation.mjs",
-    "qa:theme": "npm run theme:audit && playwright test --config=qa/playwright.config.mjs --project=api-contracts qa/theme-foundation-contract.api.spec.mjs && playwright test --config=qa/playwright.config.mjs --project=chromium qa/theme-dark-mode.smoke.spec.mjs",
+    "qa:theme": "npm run theme:audit && playwright test --config=qa/playwright.config.mjs --project=api-contracts qa/theme-foundation-contract.api.spec.mjs qa/platform-shell-runtime-contract.api.spec.mjs && playwright test --config=qa/playwright.config.mjs --project=chromium qa/theme-dark-mode.smoke.spec.mjs qa/platform-light-only.smoke.spec.mjs",
     "qa": "npm run qa:static && npm run qa:playwright",
     "qa:static": "npm run verify:local-isolation && npm run check && npm run release:rules && npm run release:incident-readiness && npm run storage:guard && npm run save:interaction-policy && npm run security:platform && npm run platform:readiness && npm run qa:supabase && npm run qa:perf && npm run architecture:budgets",
     "qa:playwright": "playwright test --config=qa/playwright.config.mjs",

@@ -112,6 +112,41 @@ async function expectDialogFits(page, dialog) {
   expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
 }
 
+test("Medical player close button uses one centered icon and a stable touch target", async ({ page }, testInfo) => {
+  await openMedical(page);
+  for (const width of [1418, 390]) {
+    await page.setViewportSize({ width, height: 766 });
+    await page.locator('.medical-roster-row[data-medical-select-player="qa-design-0"] .medical-roster-player-cell').click();
+    const dialog = page.locator(".medical-modal-card");
+    const close = dialog.locator(".medical-modal-close");
+    for (const tab of ["availability", "profile", "plan"]) {
+      await dialog.locator(`[data-medical-modal-tab="${tab}"]`).click();
+      await expect(close).toHaveAttribute("aria-label", "Close recommendation");
+      const geometry = await close.evaluate(button => {
+        const icon = button.querySelector("span");
+        const rect = button.getBoundingClientRect(), glyph = icon.getBoundingClientRect();
+        return {
+          width: rect.width, height: rect.height,
+          centered: Math.abs(rect.x + rect.width / 2 - glyph.x - glyph.width / 2) < 1 && Math.abs(rect.y + rect.height / 2 - glyph.y - glyph.height / 2) < 1,
+          strokes: [button, icon].flatMap(node => ["::before", "::after"].map(pseudo => getComputedStyle(node, pseudo).content)),
+          mask: getComputedStyle(icon).maskImage,
+        };
+      });
+      expect(geometry.width).toBeGreaterThanOrEqual(44);
+      expect(geometry.height).toBeGreaterThanOrEqual(44);
+      expect(geometry.centered).toBe(true);
+      expect(geometry.strokes).toEqual(["none", "none", "none", "none"]);
+      expect(geometry.mask).toContain("/icons/x.svg");
+    }
+    await page.screenshot({ path: testInfo.outputPath(`medical-close-${width}.png`) });
+    await page.keyboard.press("Tab");
+    await close.focus();
+    await expect(close).toHaveCSS("outline-style", "solid");
+    await close.press("Enter");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
 for (const width of [1470, 820, 390, 320]) {
   test(`Medical library and tool dialogs remain usable at ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(150_000);

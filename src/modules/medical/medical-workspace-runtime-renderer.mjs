@@ -71,11 +71,11 @@ ${teamLogoUrl
   : `<strong aria-hidden="true">${escapeHtml(getTeamInitials(teamName))}</strong>`}
 </span>
 <div class="medical-hero-copy">
-<p>Medical</p>
 <h1>Medical Room</h1>
 <span class="medical-team-name">${escapeHtml(teamName)}</span>
 </div>
 </div>
+${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 </header>
 ${renderOperationsTopMenu()}
 ${canViewPrivateDetails() ? `<section class="medical-draft-recovery${showRecoveryWorkspace ? "" : " is-summary"}" data-medical-draft-recovery data-medical-recovery-mode="${showRecoveryWorkspace ? "full" : "summary"}" aria-label="${showRecoveryWorkspace ? "Medical recovery copies" : "Medical saving needs attention"}" hidden></section>` : ""}

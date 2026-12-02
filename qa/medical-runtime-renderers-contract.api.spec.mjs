@@ -70,6 +70,7 @@ test("Medical workspace runtime renderer owns shell rendering outside app-runtim
     renderOperationsTopMenu: () => "<nav>Tabs</nav>",
     renderOperationsSystem: () => "<section>System</section>",
     rosterRenderer: {
+      renderDateStrip: () => '<nav class="medical-header-dates">Week</nav>',
       renderAvailabilityWorkspace: (message) => {
         renderedInsideBatch = batchOpen;
         return `<main>${message}</main>`;
@@ -91,6 +92,8 @@ test("Medical workspace runtime renderer owns shell rendering outside app-runtim
 
   expect(typeof createMedicalWorkspaceRuntimeRenderer).toBe("function");
   expect(workspace.innerHTML).toContain("Medical Room");
+  expect(workspace.innerHTML.indexOf("medical-header-dates")).toBeLessThan(workspace.innerHTML.indexOf("</header>"));
+  expect(workspace.innerHTML).not.toContain("<p>Medical</p>");
   expect(workspace.innerHTML).toContain("First Team");
   expect(workspace.innerHTML).toContain("assets/team-logos/test-team.svg");
   expect(workspace.innerHTML).not.toContain("medical-access-chip");
@@ -104,6 +107,7 @@ test("Medical workspace runtime renderer owns shell rendering outside app-runtim
   expect(workspace.innerHTML).toContain('data-medical-recovery-mode="full"');
   expect(workspace.innerHTML).not.toContain("<main>");
   expect(workspace.innerHTML).not.toContain("<section>System</section>");
+  expect(workspace.innerHTML).not.toContain("medical-header-dates");
   privateAccess = false;
   renderer.renderMedicalTeamWorkspace();
   expect(workspace.innerHTML).not.toContain("data-medical-draft-recovery");

@@ -6813,7 +6813,7 @@ test("Session Planner player board tidy selected keeps nearby player tokens read
     });
 });
 
-test("Medical workspace uses responsive width without clipping recommendations", async ({ page }) => {
+test("Medical workspace uses responsive width without clipping recommendations", async ({ page }, testInfo) => {
   await page.addInitScript(({ storageKey }) => {
     const current = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
     window.localStorage.setItem(
@@ -6831,7 +6831,7 @@ test("Medical workspace uses responsive width without clipping recommendations",
     const view = document.querySelector(".platform-medical-view");
     const shell = document.querySelector("#medicalTeamWorkspace .medical-shell");
     const rosterPanel = document.querySelector("#medicalTeamWorkspace .medical-roster-panel");
-    const dateStrip = document.querySelector("#medicalTeamWorkspace .medical-date-strip");
+    const dateStrip = document.querySelector("#medicalTeamWorkspace .medical-hero .medical-header-dates");
     if (!view || !shell || !rosterPanel || !dateStrip) return null;
     const viewRect = view.getBoundingClientRect();
     const shellRect = shell.getBoundingClientRect();
@@ -6842,10 +6842,10 @@ test("Medical workspace uses responsive width without clipping recommendations",
       dateControlOrder: Array.from(dateStrip.children)
         .slice(0, 4)
         .map((element) => {
-          if (element.matches("[data-medical-date-picker]")) return "date";
-          if (element.matches('[data-medical-shift-date="-1"]')) return "previous";
+          if (element.matches(".medical-header-week")) return "week";
+          if (element.matches('[data-medical-shift-date="-7"]')) return "previous";
           if (element.matches("[data-medical-today]")) return "today";
-          if (element.matches('[data-medical-shift-date="1"]')) return "next";
+          if (element.matches('[data-medical-shift-date="7"]')) return "next";
           return "unknown";
         }),
       hasRecommendationRows: quickRows.length > 0,
@@ -6860,7 +6860,7 @@ test("Medical workspace uses responsive width without clipping recommendations",
   });
   expect(medicalLayout).toMatchObject({
     balancedMargins: true,
-    dateControlOrder: ["date", "previous", "today", "next"],
+    dateControlOrder: ["previous", "week", "next", "today"],
     hasRecommendationRows: true,
     noPageOverflow: true,
     quickRowsFit: true,
@@ -6868,10 +6868,35 @@ test("Medical workspace uses responsive width without clipping recommendations",
   expect(medicalLayout?.widthRatio).toBeGreaterThan((medicalLayout?.viewportWidth || 0) <= 760 ? 0.92 : 0.96);
 
   const medicalDatePicker = page.locator("[data-medical-date-picker]");
-  await page.locator('[data-medical-shift-date="-1"]').click();
-  await expect(medicalDatePicker).toHaveValue("2026-05-15");
-  await page.locator('[data-medical-shift-date="1"]').click();
+  await expect(page.locator(".medical-date-strip")).toHaveCount(0);
+  await expect(page.locator("[data-medical-roster-search] + [data-medical-date-picker]")).toHaveCount(1);
+  await expect(page.locator(".medical-header-day")).toHaveCount(7);
+  await page.getByRole("button", { name: "Previous week", exact: true }).click();
+  await expect(medicalDatePicker).toHaveValue("2026-05-09");
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(medicalDatePicker).toHaveValue("2026-05-16");
+  await page.locator('[data-medical-set-date="2026-05-15"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(medicalDatePicker).toHaveValue("2026-05-15");
+  await medicalDatePicker.fill("2026-12-02");
+  await medicalDatePicker.dispatchEvent("change");
+  await expect(page.locator('.medical-header-day[aria-pressed="true"]')).toHaveAttribute("data-medical-set-date", "2026-12-02");
+  for (const width of [1440, 1180, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const controlsFit = await page.locator(".medical-header-dates button, .medical-roster-tools input, .medical-roster-tools select").evaluateAll(elements => elements.every(element => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth + 1 && element.scrollWidth <= element.clientWidth + 1;
+    }));
+    expect(controlsFit, `Medical controls fit at ${width}px`).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`medical-header-${width}.png`) });
+  }
+  await page.locator('[data-medical-today]').click();
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  await expect(medicalDatePicker).toHaveValue(today);
 });
 
 test("Medical recommendation edits persist after refresh", async ({ page }) => {

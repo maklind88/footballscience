@@ -24,7 +24,6 @@ export function createMedicalRosterRenderer({
   getMedicalStatusForParticipation,
   getMedicalStatusOptionForDate,
   getMedicalVisibleComment,
-  getMedicalWindowDates,
   getRosterSearchQuery,
   getSelectedDate,
   getSelectedPlayerId,
@@ -41,31 +40,42 @@ export function createMedicalRosterRenderer({
   const renderDateStrip = () => {
     const selectedDate = getSelectedDate();
     const todayValue = formatScheduleDateValue(new Date());
+    const weekStart = new Date(`${selectedDate}T12:00:00`);
+    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+    const dates = Array.from({ length: 7 }, (_, offset) => {
+      const date = new Date(weekStart);
+      date.setDate(date.getDate() + offset);
+      return date;
+    });
     return `
-<section class="medical-date-strip" aria-label="Medical recommendation dates">
-<input type="date" value="${escapeHtml(selectedDate)}" data-medical-date-picker aria-label="Selected medical date" />
-<button type="button" class="medical-icon-button" data-medical-shift-date="-1" aria-label="Previous day">&larr;</button>
-<button type="button" class="medical-today-button" data-medical-today>Today</button>
-<button type="button" class="medical-icon-button" data-medical-shift-date="1" aria-label="Next day">&rarr;</button>
-<div class="medical-window-days">
-${getMedicalWindowDates()
-  .map((dateValue) => {
+<nav class="medical-header-dates" aria-label="Medical recommendation dates">
+<button type="button" class="medical-icon-button" data-medical-shift-date="-7" aria-label="Previous week">&larr;</button>
+<div class="medical-header-week">
+${dates.map((date) => {
+    const dateValue = formatScheduleDateValue(date);
     const isActive = dateValue === selectedDate;
     const isToday = dateValue === todayValue;
+    const activity = getMedicalRecommendationActivityContext(dateValue);
     return `
 <button
 type="button"
-class="medical-window-day${isActive ? " is-active" : ""}${isToday ? " is-today" : ""}"
+class="medical-header-day${isActive ? " is-active" : ""}${activity.isRecommendable ? " has-activity" : ""}"
 data-medical-set-date="${escapeHtml(dateValue)}"
+aria-label="${escapeHtml(`${formatMedicalDateLabel(dateValue, "long")} / ${getMedicalScheduleSummary(dateValue)}`)}"
+aria-pressed="${isActive}"
+${isToday ? 'aria-current="date"' : ""}
 >
-<span>${escapeHtml(formatMedicalDateLabel(dateValue))}</span>
-<small>${escapeHtml(getMedicalScheduleSummary(dateValue))}</small>
+<span>${escapeHtml(date.toLocaleDateString("en-GB", { weekday: "short" }))}</span>
+<strong>${date.getDate()}</strong>
+<em>${escapeHtml(date.toLocaleDateString("en-GB", { month: "short" }))}</em>
 </button>
 `;
   })
   .join("")}
 </div>
-</section>
+<button type="button" class="medical-icon-button" data-medical-shift-date="7" aria-label="Next week">&rarr;</button>
+<button type="button" class="medical-today-button" data-medical-today>Today</button>
+</nav>
 `;
   };
 
@@ -318,6 +328,7 @@ placeholder="Search squad"
 data-medical-roster-search
 aria-label="Search squad"
 />
+<input type="date" value="${escapeHtml(selectedDate)}" data-medical-date-picker aria-label="Selected medical date" />
 <select data-medical-status-filter aria-label="Filter medical status">
 <option value="all"${statusFilter === "all" ? " selected" : ""}>All</option>
 ${medicalStatusOptions
@@ -346,7 +357,6 @@ ${renderTemporaryPlayerSection(temporaryPlayers)}
     const hasActivePlayers = getActiveMedicalPlayers().length > 0;
     return `
 <section class="medical-availability-workspace" data-medical-availability-workspace aria-label="Medical availability recommendations">
-${renderDateStrip()}
 ${renderActivityContextPanel()}
 ${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}
 ${

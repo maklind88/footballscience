@@ -52,6 +52,10 @@ test("Medical roster renderer owns availability workspace and roster rows", () =
   expect(workspace).toContain("Saved.");
   expect(workspace).toContain("medical-roster-panel");
   expect(workspace).not.toContain("medical-metrics-grid");
+  expect(workspace).not.toContain("medical-date-strip");
+  expect(workspace).not.toContain("medical-header-dates");
+  expect(workspace.indexOf("data-medical-roster-search")).toBeLessThan(workspace.indexOf("data-medical-date-picker"));
+  expect(workspace.indexOf("data-medical-date-picker")).toBeLessThan(workspace.indexOf("data-medical-status-filter"));
   expect(workspace).toContain("Mak Player");
   expect(workspace).toContain("Available Guest");
   expect(workspace).not.toContain("Unavailable Guest");
@@ -69,4 +73,24 @@ test("Medical roster renderer owns availability workspace and roster rows", () =
   expect(workspace).not.toContain("data-medical-bulk-toggle");
   expect(renderer.renderRosterSetup()).toContain("medicalRosterImportForm");
   expect(renderer.renderNewPlayerCard()).toContain("medicalNewPlayerForm");
+});
+
+test("Medical header renders a Sunday-to-Saturday week across month and year boundaries", () => {
+  const renderer = createMedicalRosterRenderer({
+    getSelectedDate: () => "2027-01-01",
+    formatScheduleDateValue: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+    formatMedicalDateLabel: value => value,
+    getMedicalScheduleSummary: () => "Training & recovery",
+    getMedicalRecommendationActivityContext: date => ({ isRecommendable: date === "2027-01-01" }),
+  });
+  const html = renderer.renderDateStrip();
+  expect([...html.matchAll(/data-medical-set-date="([^"]+)"/g)].map(match => match[1])).toEqual([
+    "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02",
+  ]);
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  expect(html.match(/has-activity/g)).toHaveLength(1);
+  expect(html).toContain('data-medical-shift-date="-7"');
+  expect(html).toContain('data-medical-shift-date="7"');
+  expect(html).toContain("Training &amp; recovery");
+  expect(html).not.toContain("data-medical-date-picker");
 });

@@ -2753,9 +2753,9 @@ local.sessionPlannerVisualPreviewOpen ? block : null,
 );
 const retainedPreviewFocus = retainedPreview?.contains(document.activeElement) ? document.activeElement : null;
 const selectedDateLabel = getSessionPlannerDateLabel(local.sessionPlannerState.selectedDate, {
-weekday: "long",
+weekday: "short",
 day: "numeric",
-month: "long",
+month: "short",
 });
 const sessionMatchDayLabel = getPeriodizationMatchDayLabel(getPeriodizationDay(local.sessionPlannerState.selectedDate).matchDay);
 const sessionTitle =

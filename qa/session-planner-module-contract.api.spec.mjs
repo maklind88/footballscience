@@ -493,8 +493,7 @@ test("Session Planner renderer owns block form fields, multiselects, notes, and 
   expect(blockListMarkup).toContain('data-session-block-id="block-1"');
   expect(blockListMarkup).toContain('data-session-move-block="block-1"');
   expect(blockListMarkup).toContain('data-session-delete-block="block-1"');
-  expect(emptyBlockMarkup).toContain("Training is scheduled");
-  expect(emptyBlockMarkup).toContain("Team training is in Schedule");
+  expect(emptyBlockMarkup).toContain("Scheduled &middot; No exercises planned");
 });
 
 test("Session Planner autosave status never becomes a global platform autosave", () => {

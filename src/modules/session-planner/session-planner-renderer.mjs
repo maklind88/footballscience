@@ -281,14 +281,7 @@ ${listOptions
     if (!session.blocks.length) {
       const scheduledEvent = getScheduleSessionEventForDate(session.date);
       return `
-      <div class="session-block-empty">
-        <strong>${scheduledEvent ? "Training is scheduled" : "No exercise blocks yet"}</strong>
-        <span>${
-          scheduledEvent
-            ? `${escapeHtml(scheduledEvent.title)} is in Schedule. Add blocks when you are ready to build the plan.`
-            : "Add a block when this date should contain a training session."
-        }</span>
-      </div>
+      <p class="session-block-empty">${scheduledEvent ? "Scheduled &middot; No exercises planned" : "No exercises planned"}</p>
     `;
     }
 

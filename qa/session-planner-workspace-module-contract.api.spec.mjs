@@ -137,7 +137,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
     unconfirmed: [{ participation: 100 }],
   });
   expect(medicalAvailability).toContain("Medical availability");
-  expect(medicalAvailability).toContain("1 available / 1 limited / 1 not set");
+  expect(medicalAvailability).toContain("1 available · 1 limited · 1 not set");
   expect(medicalAvailability).toContain("is-availability-75 has-count");
 });
 

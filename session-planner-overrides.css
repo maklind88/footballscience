@@ -313,14 +313,18 @@ body.is-dark-mode #sessionPlannerWorkspace .session-post-notes-field textarea {
 }
 
 #sessionPlannerWorkspace .session-blocks-card {
-  container-type: inline-size;
+  container: session-overview / inline-size;
+  gap: 0;
+  box-shadow: none;
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-card-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.35rem 0.65rem;
+  gap: .3rem .55rem;
+  padding-bottom: .8rem;
+  background: transparent !important;
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-card-head > div:first-child {
@@ -331,6 +335,10 @@ body.is-dark-mode #sessionPlannerWorkspace .session-post-notes-field textarea {
   grid-column: 1;
   grid-row: 1;
   align-self: center;
+  font-size: .8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-card-actions {
@@ -342,28 +350,21 @@ body.is-dark-mode #sessionPlannerWorkspace .session-post-notes-field textarea {
   grid-column: 1 / -1;
   grid-row: 2;
   width: 100%;
-  font-size: clamp(1.35rem, 9cqi, 2rem);
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  overflow-wrap: normal;
-  word-break: normal;
-  white-space: nowrap;
-}
-
-#sessionPlannerWorkspace .session-blocks-card .session-overview-title.is-long {
-  font-size: clamp(1.15rem, 8cqi, 1.8rem);
-}
-
-#sessionPlannerWorkspace .session-blocks-card .session-overview-title.is-very-long {
-  font-size: clamp(0.78rem, 5cqi, 1.2rem);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-planner-summary-chips {
   grid-column: 1 / -1;
   grid-row: 3;
-  display: grid;
-  justify-items: start;
-  gap: 0.32rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .65rem;
   margin-top: 0;
 }
 

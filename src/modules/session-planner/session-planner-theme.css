@@ -70,7 +70,6 @@
 
 .platform-session-view #sessionPlannerWorkspace :is(
   .session-detail-card, .session-tool-panel, .session-field-readonly,
-  .session-medical-availability, .session-block-empty, .session-periodization-card,
   .session-post-notes-history, .session-post-notes-history-item, .session-post-notes-prompt-grid span
 ) {
   border-color: var(--fs-border) !important;
@@ -215,12 +214,26 @@
   background: var(--fs-danger-soft) !important;
 }
 
-#sessionPlannerWorkspace .session-card-head .session-total-time-chip {
-  background: var(--fs-control-selection) !important;
+#sessionPlannerWorkspace .session-blocks-card .session-total-time-chip {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
 }
 
-#sessionPlannerWorkspace .session-card-head .session-total-time-chip :is(span, b) {
-  color: var(--fs-control-selection-text) !important;
+#sessionPlannerWorkspace .session-blocks-card .session-total-time-chip :is(span, b) {
+  font-size: .8125rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#sessionPlannerWorkspace .session-blocks-card .session-total-time-chip span {
+  color: var(--fs-text-muted);
+  font-weight: 500;
+}
+
+#sessionPlannerWorkspace .session-blocks-card .session-total-time-chip b {
+  color: var(--fs-text-strong);
+  font-weight: 650;
 }
 
 .platform-session-view #sessionPlannerWorkspace :is(
@@ -243,21 +256,61 @@
   outline-offset: -2px;
 }
 
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:not(.is-empty) {
-  border-color: var(--fs-border);
-  background: var(--fs-panel-bg-strong);
+#sessionPlannerWorkspace .session-blocks-card > :is(.session-periodization-card, .session-medical-availability, .session-exercise-list) {
+  min-width: 0;
+  margin: 0;
+  padding: .65rem 0;
+  border: 0;
+  border-top: 1px solid var(--fs-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#sessionPlannerWorkspace .session-blocks-card > .session-periodization-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .65rem;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .25rem;
+  text-align: start;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-blocks-card > .session-periodization-card:hover {
+  background: var(--fs-button-bg-hover);
+}
+
+#sessionPlannerWorkspace .session-blocks-card > .session-periodization-card::after {
+  content: "";
+  width: .42rem;
+  height: .42rem;
+  margin-inline-end: .2rem;
+  border: solid var(--fs-text-muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-details {
   grid-template-rows: none;
 }
 
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-detail:not(.is-empty) {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail.is-empty {
   display: none;
 }
 
-#sessionPlannerWorkspace .session-periodization-card .periodization-day-details:not(:has(.periodization-day-detail:not(.is-empty))) {
-  min-height: 2.75rem;
+#sessionPlannerWorkspace .session-periodization-card .periodization-day-details:not(:has(.periodization-day-detail:not(.is-empty)))::before {
+  content: "Periodization";
+  color: var(--fs-text);
+  font-size: .8125rem;
+  font-weight: 650;
 }
 
 #sessionPlannerWorkspace .session-periodization-card .periodization-day-detail strong {
@@ -268,9 +321,60 @@
   color: color-mix(in srgb, var(--load-color) 58%, var(--fs-text-strong));
 }
 
+#sessionPlannerWorkspace .session-blocks-card :is(.session-medical-availability header span, .session-exercise-list h3) {
+  margin: 0;
+  color: var(--fs-text-strong) !important;
+  font-size: .875rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#sessionPlannerWorkspace .session-medical-availability header strong {
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+#sessionPlannerWorkspace .session-medical-summary {
+  gap: .25rem;
+}
+
+#sessionPlannerWorkspace .session-medical-bucket {
+  gap: .08rem;
+  padding: .28rem .1rem;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+#sessionPlannerWorkspace .session-medical-bucket.has-count small {
+  font-size: .75rem;
+}
+
 #sessionPlannerWorkspace .session-medical-bucket > :is(strong, small) {
   color: var(--fs-text-strong) !important;
+  font-size: .6875rem;
+  font-weight: 750;
+  line-height: 1.15;
   opacity: 1;
+}
+
+#sessionPlannerWorkspace .session-exercise-list {
+  display: grid;
+  gap: .4rem;
+  padding-bottom: 0;
+}
+
+#sessionPlannerWorkspace .session-exercise-list .session-block-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  font-weight: 500;
 }
 
 body.is-dark-mode .platform-session-view #sessionPlannerWorkspace :is(
@@ -328,7 +432,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
-@container (max-width: 190px) {
+@container session-overview (max-width: 190px) {
   #sessionPlannerWorkspace .session-blocks-card .session-card-head > div:first-child > span {
     grid-column: 1 / -1;
   }
@@ -336,6 +440,12 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   #sessionPlannerWorkspace .session-blocks-card .session-card-actions {
     grid-column: 1 / -1;
     grid-row: 4;
+  }
+}
+
+@container session-overview (min-width: 14.25rem) {
+  #sessionPlannerWorkspace .session-blocks-card .session-medical-summary {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(2.5rem, 1.25fr);
   }
 }
 

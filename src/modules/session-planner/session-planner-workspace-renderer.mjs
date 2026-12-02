@@ -91,7 +91,7 @@ export function createSessionPlannerWorkspaceRenderer({
     if ((availability.unconfirmed?.length ?? 0) > 0) {
       summaryParts.push(`${availability.unconfirmed.length} not set`);
     }
-    const summaryLabel = summaryParts.join(" / ");
+    const summaryLabel = summaryParts.join(" \u00b7 ");
     return `
     <section class="session-medical-availability" aria-label="Medical availability for selected session">
       <header>
@@ -351,11 +351,14 @@ ${
             }
           </div>
         </div>
-        <div class="session-block-list">
-          ${renderSessionPlannerPeriodizationSummary(selectedDate)}
-          ${renderSessionPlannerMedicalAvailability(selectedDate)}
-          ${renderSessionPlannerBlockList(session)}
-        </div>
+        ${renderSessionPlannerPeriodizationSummary(selectedDate)}
+        ${renderSessionPlannerMedicalAvailability(selectedDate)}
+        <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
+          <h3 id="sessionExerciseListTitle">Exercises</h3>
+          <div class="session-block-list">
+            ${renderSessionPlannerBlockList(session)}
+          </div>
+        </section>
       </aside>
       <main class="session-card session-builder-card">
         ${

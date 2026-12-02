@@ -102,6 +102,8 @@ for (const viewport of [
     const print = root.locator("[data-session-open-print]");
     const add = root.getByRole("button", { name: "Add exercise", exact: true });
     const title = root.locator(".session-builder-title-input");
+    const overview = root.locator(".session-blocks-card");
+    const exercises = overview.getByRole("region", { name: "Exercises" });
     await expect(title).toHaveValue("Passing under pressure");
 
     for (const mode of ["light", "dark"]) {
@@ -117,6 +119,11 @@ for (const viewport of [
       const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
       await expect(root.locator(".session-block-button.is-active")).toHaveCSS("background-color", selectedBackground);
+      await expect(exercises.locator(".session-block-button")).toHaveCount(2);
+      await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
+      await expect(overview).toHaveCSS("box-shadow", "none");
+      await expect(overview.locator(".session-medical-availability")).toHaveCSS("background-color", color(0, 0, 0, 0));
+      expect(await overview.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       const blockTitle = await root.locator(".session-block-button.is-active strong").boundingBox();
       const blockControls = await root.locator(".session-block-row.is-active .session-block-order-controls").boundingBox();
@@ -135,6 +142,14 @@ for (const viewport of [
         await expect(bucket).toHaveCSS("background-color", color(...(dark ? darkFill : light)));
         await expectReadable(bucket.locator("strong"));
       }
+      const fullBucket = overview.locator(".session-medical-bucket.is-availability-100");
+      expect(await fullBucket.evaluate((bucket) => {
+        const content = document.createRange();
+        content.selectNodeContents(bucket.querySelector("strong"));
+        const label = content.getBoundingClientRect();
+        const bounds = bucket.getBoundingClientRect();
+        return label.left >= bounds.left + 1 && label.right <= bounds.right - 1;
+      })).toBe(true);
 
       await add.focus();
       await page.keyboard.press("Shift+Tab");
@@ -144,6 +159,15 @@ for (const viewport of [
       if (dark) await expectFlatControls(root);
       await root.locator("h1").scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath(`${mode}-planner.png`), animations: "disabled" });
+
+      await add.click();
+      await expect(overview.getByRole("menu").getByRole("button", { name: /New exercise/ })).toBeVisible();
+      await add.click();
+      await overview.getByRole("button", { name: /Open periodization for/ }).click();
+      const plan = root.locator("[data-session-periodization-overlay]");
+      await expect(plan).toBeVisible();
+      await plan.locator("[data-periodization-close]").click();
+      await expect(plan).toHaveCount(0);
 
       const phase = root.locator('[data-session-multiselect-toggle="phase"]');
       await phase.click();
@@ -188,6 +212,7 @@ for (const viewport of [
 
       await root.locator('[data-session-date="2026-12-02"]').click();
       await expect(root.locator(".session-builder-title-input")).toHaveCount(0);
+      await expect(exercises.locator(".session-block-empty")).toHaveText(/No exercises planned/);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await root.locator(`[data-session-date="${date}"]`).click();
       await expect(title).toHaveValue("Passing under pressure");

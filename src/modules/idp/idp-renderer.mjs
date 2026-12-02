@@ -365,7 +365,6 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
       <div class="idp-title-lockup">
         ${renderTeamMark(options)}
         <div>
-          <p>IDP</p>
           <h1>Player Development</h1>
           <span>${escapeHtml(teamName)}</span>
         </div>

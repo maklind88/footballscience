@@ -1371,7 +1371,8 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("All IDP Coaches");
   expect(overviewHtml).toContain("Mak Lind");
   expect(overviewHtml).not.toContain("Video Analyst");
-  expect(overviewHtml).toContain("Player Development");
+  expect(overviewHtml).toContain("<h1>Player Development</h1>");
+  expect(overviewHtml).not.toContain("<p>IDP</p>");
   expect(overviewHtml).toContain("North Carolina Courage");
   expect(overviewHtml).toContain('class="idp-player-avatar has-photo"');
   expect(overviewHtml).toContain("data:image/png;base64,overview123");

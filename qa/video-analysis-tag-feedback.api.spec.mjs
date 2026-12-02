@@ -21,9 +21,7 @@ function createStore() {
 test("tag panel does not select defaults or previously completed tags", () => {
   const html = renderCodingTemplateBuilder(createStore().getState());
   const buttons = html.match(/<button\b[^>]*>/g) || [];
-  expect(buttons.filter(button => /is-active/.test(button))).toEqual([
-    expect.stringContaining('data-video-analysis-panel-mode="use"'),
-  ]);
+  expect(buttons.filter(button => /is-active/.test(button))).toEqual([]);
   expect(html).toContain('video-analysis-code-button__label">MG Principle</span>');
   expect(html).toContain('video-analysis-code-button__label">Unit</span>');
   expect(html).not.toContain("selected</small>");

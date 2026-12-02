@@ -1394,10 +1394,11 @@ test("Code window fills tag buttons from top to bottom before the next column", 
   await page.setViewportSize({ width: 1418, height: 763 });
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  const codeMode = await readOrder();
-  expect(codeMode.firstTwoVertical).toBe(true);
-  expect(codeMode.visualIds).toEqual(desktop.ids);
-  expect(codeMode.overflow).toBe(false);
+  await expect.poll(readOrder).toMatchObject({
+    firstTwoVertical: true,
+    visualIds: desktop.ids,
+    overflow: false,
+  });
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
 });
 
@@ -2183,7 +2184,11 @@ test("Video Analysis Unit and Development buttons create separate moment tags", 
 test("Tag panel editor keeps selection and controls reachable on desktop and mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 763 });
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&view=workspace&workspace=1");
-  const edit = page.locator('[data-video-analysis-panel-mode="edit"]');
+  const codeWindow = page.locator("[data-video-analysis-code-window]");
+  const edit = codeWindow.getByRole("button", { name: "Edit", exact: true });
+  await expect(edit.locator("svg")).toBeVisible();
+  await expect(codeWindow.getByRole("button", { name: "Code", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Code mode", exact: true })).toBeVisible();
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Tag panel editor" });
   await expect(dialog.getByRole("heading", { name: "Groups", exact: true })).toBeVisible();

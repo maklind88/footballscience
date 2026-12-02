@@ -2,6 +2,7 @@ import { groupCodingTemplateButtons } from "../services/codingTemplateService.js
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
 import { renderMiniGamePrincipleLauncher, renderMiniGamePrinciplePicker } from "./MiniGamePrinciplePicker.js";
 import { renderPanelBuilderOverlay } from "./PanelBuilderOverlay.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderOutcomeTagLauncher, renderUnitLauncher, renderUnitPicker } from "./UnitOutcomeTags.js";
 
@@ -121,10 +122,9 @@ export function renderCodingTemplateBuilder(state = {}) {
           <h3>${escapeHtml(template.title || "Football Science Coding")}</h3>
         </div>
         <div class="video-analysis-template-actions">
-          <div class="video-analysis-mode-toggle" role="group" aria-label="Code window mode">
-            <button type="button" class="${!editing ? "is-active" : ""}" data-video-analysis-panel-mode="use">Code</button>
-            <button type="button" class="${editing ? "is-active" : ""}" data-video-analysis-panel-mode="edit">Edit</button>
-          </div>
+          <button type="button" class="video-analysis-code-window-edit" data-video-analysis-panel-mode="edit" aria-haspopup="dialog" title="Edit tag panel">
+            ${playerHeaderIcon("pencil")} Edit
+          </button>
         </div>
       </div>
       <div class="video-analysis-template-scroll">

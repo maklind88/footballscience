@@ -153,13 +153,6 @@
   opacity: 1;
 }
 
-#analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-mode-toggle button.is-active {
-  border-color: var(--fs-review-line);
-  color: var(--fs-control-selection-text, #184f92);
-  background: var(--fs-control-selection, #ecf4fd);
-  box-shadow: none;
-}
-
 #analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-code-button:not(.is-active) {
   border-color: var(--fs-review-line);
   background: color-mix(in srgb, var(--video-analysis-button-color, #143522) 7%, var(--fs-review-paper));

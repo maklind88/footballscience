@@ -288,10 +288,7 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace .video-ana
   border-left-color: var(--analysis-event-accent, var(--fs-border-strong)) !important;
 }
 
-body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(
-  .video-analysis-timeline-tabs button.is-active, .video-analysis-player-view-button.is-active,
-  .video-analysis-code-window-dock .video-analysis-mode-toggle button.is-active
-) {
+body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(.video-analysis-timeline-tabs button.is-active, .video-analysis-player-view-button.is-active) {
   border-color: var(--fs-control-action) !important;
   background: var(--fs-control-selection) !important;
   color: var(--fs-control-selection-text) !important;

@@ -1464,7 +1464,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 }
 
 .video-analysis-fs-player-deck .video-analysis-icon-button,
-.video-analysis-code-window-dock .video-analysis-mode-toggle button,
 .video-analysis-code-window-dock .video-analysis-template-save {
   min-height: 29px;
   padding: 0 8px;
@@ -2966,6 +2965,32 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   justify-content: flex-end;
   gap: 7px;
   flex-wrap: nowrap;
+}
+
+.video-analysis-code-window-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  border: 1px solid var(--fs-border-strong, #c3cbc8);
+  border-radius: 6px;
+  padding: 0 8px;
+  color: var(--fs-text-strong, #18211e);
+  background: var(--fs-button-bg, #f6f8f7);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.video-analysis-code-window-edit:hover {
+  background: var(--fs-button-bg-hover, #e9efeb);
+}
+
+.video-analysis-code-window-edit svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
 }
 
 .video-analysis-mode-toggle button,

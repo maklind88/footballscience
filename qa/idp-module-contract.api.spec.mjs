@@ -1402,7 +1402,9 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).toContain("idp-header is-player-context");
   expect(profileHtml).toContain("<h1>Player One</h1>");
   expect(profileHtml).not.toContain("<h1>Player Development</h1>");
-  expect(profileHtml).toContain("No Active Focus · FW / 9 · Mak Lind");
+  expect(profileHtml).not.toContain("<p>IDP</p>");
+  expect(profileHtml).toContain('idp-profile-header-status is-warning">No Active Focus</span>');
+  expect(profileHtml).toMatch(/idp-profile-header-meta">\s*<span>FW \/ 9<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Mak Lind<\/strong><\/span>/);
   expect(profileHtml).toContain("idp-player-profile-mark has-photo");
   expect(profileHtml).toContain("data:image/png;base64,abc123");
   expect(profileHtml).not.toContain("idp-profile-stage");
@@ -2803,7 +2805,8 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(html).toContain("No Active IDP");
   expect(html).toContain("idp-header is-player-context");
   expect(html).toContain("<h1>Long Term Injury</h1>");
-  expect(html).toContain("No Active IDP · Forward / ST · Unassigned");
+  expect(html).toContain('idp-profile-header-status is-neutral">No Active IDP</span>');
+  expect(html).toMatch(/idp-profile-header-meta">\s*<span>Forward \/ ST<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Unassigned<\/strong><\/span>/);
   expect(html).not.toContain("idp-profile-stage");
   expect(html).toContain("IDP is inactive from Squad Room");
   expect(html).toContain("No active IDP");

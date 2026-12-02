@@ -326,6 +326,16 @@ function renderOverviewPlayerAvatar(profile = {}) {
   `;
 }
 
+function profilePositionLabel(profile = {}) {
+  const position = normalizeText(profile.position);
+  const role = normalizeText(profile.role);
+  if (!position || !role) return position || role || "Squad";
+  const positionKey = position.toLowerCase();
+  const roleKey = role.toLowerCase();
+  if (positionKey === roleKey || (positionKey === "goalkeeper" && roleKey === "gk")) return position;
+  return `${position} / ${role}`;
+}
+
 function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
   const ui = { ...defaultUiState, ...(state.ui || {}) };
   const hasSelectedPlayer = Boolean(ui.selectedPlayerId);
@@ -337,7 +347,7 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
     const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
     const ownerId = primaryOwnerId(profile, focus || {});
     const status = coachLabel(idpStatusLabel(profile, focus));
-    const position = [profile.position, profile.role].filter(Boolean).join(" / ") || "Squad";
+    const position = profilePositionLabel(profile);
     const ownerLabel = formatStaffName(ownerId, options);
     const headerActions = [
       renderCoachAssist(detail, profile, focus, idpInactive, canEdit),
@@ -348,9 +358,14 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
         <div class="idp-title-lockup">
           ${renderPlayerHeaderMark(profile)}
           <div>
-            <p>IDP</p>
-            <h1>${escapeHtml(profile.playerName || "Player")}</h1>
-            <span>${escapeHtml([status, position, ownerLabel].filter(Boolean).join(" · "))}</span>
+            <div class="idp-profile-header-name">
+              <h1>${escapeHtml(profile.playerName || "Player")}</h1>
+              <span class="idp-status-pill idp-profile-header-status is-${statusTone(status)}">${escapeHtml(status)}</span>
+            </div>
+            <div class="idp-profile-header-meta">
+              <span>${escapeHtml(position)}</span>
+              <span class="idp-profile-header-coach"><small>IDP Coach</small> <strong>${escapeHtml(ownerLabel)}</strong></span>
+            </div>
           </div>
         </div>
         ${headerActions ? `<div class="idp-stage-toolbar">${headerActions}</div>` : ""}
@@ -666,7 +681,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
 
   if (idpInactive) {
     return {
-      kicker: "Availability",
       eyebrow: "Coach Assist",
       title: "IDP is paused from Squad Room",
       body: "Keep the learning context visible, monitor availability and reactivate the plan when the player is ready for full development work.",
@@ -678,7 +692,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
 
   if (!hasActiveFocus) {
     return {
-      kicker: "Set focus",
       eyebrow: "Recommended next step",
       title: "Define one behaviour before you collect more",
       body: `Choose the exact ${role} behaviour the staff wants to improve, then connect every observation and clip to that focus.`,
@@ -690,7 +703,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
 
   if (!observations) {
     return {
-      kicker: "First signal",
       eyebrow: "Recommended next step",
       title: "Capture the first real observation",
       body: `Use one match or training moment to check whether "${focusTitle}" is actually visible in the player's context.`,
@@ -702,7 +714,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
 
   if (clips) {
     return {
-      kicker: "Clip decision",
       eyebrow: "Recommended next step",
       title: `${clips} clip${clips === 1 ? "" : "s"} can sharpen the coaching message`,
       body: "Open the Clip Bank, pick the clearest moment and connect it to the coaching conversation before the next review.",
@@ -714,7 +725,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
 
   if (reviewIsClose || observations >= 3) {
     return {
-      kicker: reviewIsClose ? "Review loop" : "Pattern check",
       eyebrow: "Recommended next step",
       title: reviewIsClose ? reviewLabel : "Turn the observations into a decision",
       body: "Use the captured pattern to decide whether to continue this focus, adjust the coaching message or move the player to the next development target.",
@@ -725,7 +735,6 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
   }
 
   return {
-    kicker: "Keep building",
     eyebrow: "Recommended next step",
     title: "Add one more observation before changing the plan",
     body: coachLabel(buildDevelopmentObjective(profile, focus, idpInactive)),
@@ -756,10 +765,7 @@ function renderCoachAssist(detail = {}, profile = {}, focus = null, idpInactive 
     <details class="idp-coach-assist">
       <summary aria-label="Open Coach Assist">
         <span class="idp-coach-assist-mark" aria-hidden="true">?</span>
-        <span>
-          <strong>Coach Assist</strong>
-          <small>${escapeHtml(assist.kicker)}</small>
-        </span>
+        <span>Coach Assist</span>
       </summary>
       <div class="idp-coach-assist-popover" role="group" aria-label="Coach assistance">
         <div class="idp-coach-assist-card">
@@ -1021,7 +1027,7 @@ function renderStageQuickActions(canEdit = false, focusId = "", idpInactive = fa
   const requiresFocus = !focusId;
   return `
     <details class="idp-stage-actions">
-      <summary aria-label="Open quick actions" title="Quick actions">+</summary>
+      <summary aria-label="Open quick actions"><span class="idp-stage-actions-icon" aria-hidden="true">+</span> Actions</summary>
       <div class="idp-stage-actions-menu" role="menu" aria-label="Quick actions">
         <button type="button" data-idp-action="ownership" role="menuitem">Assign Coach</button>
         <button type="button" data-idp-action="focus" role="menuitem">${requiresFocus ? "Create Focus" : "Update Focus"}</button>

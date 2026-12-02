@@ -509,11 +509,10 @@ export function handleClick(event) {
     runtime?.store.setState({ ui: uiPatch });
     return;
   }
-  if (!event?.target?.closest?.(".idp-stage-actions, .idp-coach-assist")) {
-    getRoot(runtime?.context)?.querySelectorAll?.(".idp-stage-actions[open], .idp-coach-assist[open]")?.forEach((node) => {
-      node.removeAttribute("open");
-    });
-  }
+  const activeHeaderDisclosure = event?.target?.closest?.(".idp-stage-actions, .idp-coach-assist");
+  getRoot(runtime?.context)?.querySelectorAll?.(".idp-stage-actions[open], .idp-coach-assist[open]")?.forEach((node) => {
+    if (node !== activeHeaderDisclosure) node.removeAttribute("open");
+  });
   const backTrigger = event?.target?.closest?.("[data-idp-back-overview]");
   if (backTrigger) {
     event?.preventDefault?.();

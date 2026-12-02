@@ -161,26 +161,23 @@
   white-space: nowrap;
 }
 
-.idp-coach-assist {
-  position: relative;
-  z-index: 8;
-}
-
 .idp-coach-assist summary {
   align-items: center;
-  backdrop-filter: blur(18px);
   background: rgba(255, 255, 255, .78);
   border: 1px solid rgba(20, 32, 51, .1);
-  border-radius: 999px;
-  box-shadow: 0 12px 30px rgba(16, 24, 40, .08), inset 0 1px 0 rgba(255, 255, 255, .94);
+  border-radius: 8px;
   color: #172033;
   cursor: pointer;
   display: flex;
-  gap: 9px;
+  font-size: .8125rem;
+  font-weight: 700;
+  gap: 7px;
+  line-height: 1;
   list-style: none;
   min-height: 40px;
-  padding: 6px 10px 6px 7px;
-  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  padding: 0 10px;
+  transition: border-color .16s ease;
+  white-space: nowrap;
 }
 
 .idp-coach-assist summary::-webkit-details-marker {
@@ -188,50 +185,33 @@
 }
 
 .idp-coach-assist summary:hover,
-.idp-coach-assist summary:focus-visible,
 .idp-coach-assist[open] summary {
   border-color: rgba(15, 118, 110, .34);
-  box-shadow: 0 16px 34px rgba(15, 118, 110, .13), inset 0 1px 0 rgba(255, 255, 255, .95);
-  outline: none;
-  transform: translateY(-1px);
+}
+
+.idp-coach-assist summary:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
 }
 
 .idp-coach-assist-mark {
   align-items: center;
-  background: #0f766e;
+  background: #e8f4f1;
   border-radius: 50%;
-  color: #fff;
+  color: #115e59;
   display: inline-flex;
   font-size: .75rem;
-  font-weight: 950;
-  height: 26px;
+  font-weight: 800;
+  height: 20px;
   justify-content: center;
   line-height: 1;
-  width: 26px;
-}
-
-.idp-coach-assist summary strong {
-  display: block;
-  font-size: .78rem;
-  font-weight: 950;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.idp-coach-assist summary small {
-  color: #667085;
-  display: block;
-  font-size: .66rem;
-  font-weight: 850;
-  line-height: 1.1;
-  margin-top: 3px;
-  white-space: nowrap;
+  width: 20px;
 }
 
 .idp-coach-assist-popover {
-  position: fixed;
-  right: clamp(82px, 7vw, 120px);
-  top: clamp(96px, 15vh, 150px);
+  inset-inline-end: 0;
+  position: absolute;
+  top: calc(100% + 8px);
   width: min(370px, calc(100vw - 44px));
   z-index: 90;
 }
@@ -397,8 +377,7 @@ body.is-dark-mode .idp-coach-assist-actions button {
 }
 
 body.is-dark-mode .idp-current-focus-body p,
-body.is-dark-mode .idp-coach-assist-card p,
-body.is-dark-mode .idp-coach-assist summary small {
+body.is-dark-mode .idp-coach-assist-card p {
   color: #cbd5e1;
 }
 
@@ -551,31 +530,6 @@ body.is-dark-mode .idp-player-profile .idp-profile-actions-deck .idp-action-rail
     max-width: none;
   }
 
-  .idp-coach-assist {
-    width: 100%;
-  }
-
-  .idp-coach-assist summary {
-    justify-content: flex-start;
-    width: 100%;
-  }
-
-  .idp-header.is-player-context .idp-stage-toolbar {
-    justify-content: flex-end;
-    width: 100%;
-  }
-
-  .idp-header.is-player-context .idp-stage-toolbar .idp-coach-assist,
-  .idp-header.is-player-context .idp-stage-toolbar .idp-coach-assist summary {
-    width: auto;
-  }
-
-  .idp-coach-assist-popover {
-    margin-top: 8px;
-    position: static;
-    width: 100%;
-  }
-
   .idp-player-profile .idp-profile-actions-deck .idp-action-rail {
     grid-template-columns: 1fr 1fr;
   }
@@ -583,6 +537,12 @@ body.is-dark-mode .idp-player-profile .idp-profile-actions-deck .idp-action-rail
   .idp-action-rail-label {
     grid-column: 1 / -1;
     padding: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .idp-coach-assist-popover {
+    width: min(370px, 100%);
   }
 }
 

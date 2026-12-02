@@ -123,7 +123,7 @@
   white-space: nowrap;
 }
 
-.idp-title-lockup span {
+.idp-title-lockup > div > span {
   color: var(--idp-muted);
   display: block;
   font-size: .88rem;
@@ -3574,8 +3574,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   border-color: transparent;
 }
 
-.idp-shell.is-profile-mode .idp-title-lockup p,
-.idp-shell.is-profile-mode .idp-title-lockup span,
 .idp-shell.is-profile-mode .idp-summary-chip span {
   color: #667085;
 }
@@ -3592,47 +3590,70 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
 .idp-header.is-player-context {
   align-items: center;
-  gap: 14px;
-  min-height: 78px;
+  display: grid;
+  gap: 14px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
   overflow: visible;
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
-.idp-header.is-player-context .idp-title-lockup {
-  flex: 1 1 auto;
+.idp-profile-header-name,
+.idp-profile-header-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
 }
 
 .idp-header.is-player-context .idp-title-lockup h1 {
   font-size: clamp(1.45rem, 2.35vw, 2rem);
+  line-height: 1.12;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
-.idp-header.is-player-context .idp-title-lockup span {
-  color: #475467;
-  font-size: .86rem;
-  font-weight: 760;
+.idp-profile-header-status {
+  font-size: .7rem;
   line-height: 1.2;
+  min-height: 22px;
+  padding: 3px 8px;
+  white-space: normal;
+}
+
+.idp-profile-header-meta {
+  color: #475467;
+  font-size: .82rem;
+  line-height: 1.35;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.idp-profile-header-coach {
+  border-inline-start: 1px solid var(--idp-line);
+  padding-inline-start: 10px;
+}
+
+.idp-profile-header-coach small {
+  color: #667085;
+  font-size: inherit;
+  margin-inline-end: 3px;
+}
+
+.idp-profile-header-coach strong {
+  font-weight: 700;
 }
 
 .idp-header.is-player-context .idp-stage-toolbar {
   align-items: center;
   display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
-  margin-left: auto;
-}
-
-.idp-header.is-player-context .idp-stage-toolbar .idp-coach-assist {
-  flex: 0 0 auto;
+  position: relative;
 }
 
 .idp-player-profile-mark {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(248, 250, 252, .82)),
-    #f8fafc;
-  border-color: rgba(17, 24, 39, .08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92), 0 10px 26px rgba(16, 24, 40, .08);
-  color: #2457a6;
   height: 58px;
   position: relative;
   width: 58px;
@@ -3656,11 +3677,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
 .idp-player-profile-mark.is-initials .idp-player-profile-mark-initials {
   opacity: 1;
-}
-
-.idp-header.is-player-context .idp-stage-actions {
-  align-self: center;
-  flex: 0 0 auto;
 }
 
 .idp-profile-stage {
@@ -4484,19 +4500,24 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   align-items: center;
   background: #101828;
   border: 1px solid rgba(17, 24, 39, .14);
-  border-radius: 999px;
-  box-shadow: 0 14px 34px rgba(16, 24, 40, .16);
+  border-radius: 8px;
   color: #fff;
   cursor: pointer;
   display: inline-flex;
-  font-size: 1.35rem;
-  font-weight: 760;
-  height: 38px;
+  font-size: .8125rem;
+  font-weight: 720;
+  gap: 6px;
   justify-content: center;
   line-height: 1;
   list-style: none;
-  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
-  width: 38px;
+  min-height: 40px;
+  padding: 0 12px;
+  transition: background .16s ease;
+}
+
+.idp-stage-actions-icon {
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .idp-stage-actions summary::-webkit-details-marker {
@@ -4508,11 +4529,13 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 }
 
 .idp-stage-actions summary:hover,
-.idp-stage-actions summary:focus-visible {
+.idp-stage-actions[open] summary {
   background: #0f766e;
-  box-shadow: 0 18px 40px rgba(15, 118, 110, .22);
-  outline: none;
-  transform: translateY(-1px);
+}
+
+.idp-stage-actions summary:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
 }
 
 .idp-stage-actions-menu {
@@ -4962,11 +4985,6 @@ body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button span {
   color: #667085;
 }
 
-body.is-dark-mode .idp-stage-actions summary {
-  background: #101828;
-  color: #fff;
-}
-
 body.is-dark-mode .idp-stage-actions-menu button:hover,
 body.is-dark-mode .idp-stage-actions-menu button:focus-visible {
   background: rgba(15, 118, 110, .1);
@@ -5031,9 +5049,9 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   }
 
   .idp-header.is-player-context {
-    gap: 10px;
-    min-height: 68px;
-    padding: 10px;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
   }
 
   .idp-header.is-player-context .idp-title-lockup {
@@ -5041,21 +5059,25 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   }
 
   .idp-header.is-player-context .idp-title-lockup h1 {
-    font-size: clamp(1.18rem, 5vw, 1.46rem);
+    font-size: clamp(1.24rem, 5vw, 1.62rem);
   }
 
-  .idp-header.is-player-context .idp-title-lockup span {
+  .idp-profile-header-meta {
     font-size: .76rem;
+  }
+
+  .idp-profile-header-coach {
+    border: 0;
+    padding: 0;
+  }
+
+  .idp-header.is-player-context .idp-stage-toolbar summary {
+    min-height: 44px;
   }
 
   .idp-player-profile-mark {
     height: 48px;
     width: 48px;
-  }
-
-  .idp-header.is-player-context .idp-stage-actions summary {
-    height: 34px;
-    width: 34px;
   }
 
   .idp-profile-subpage-head {

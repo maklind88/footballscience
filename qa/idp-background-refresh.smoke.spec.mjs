@@ -13,7 +13,7 @@ for (const [width, expectedColumns, overallStatus] of [
     let syncReads = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", ownerId: "coach-1" };
+    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", role: "GK", ownerId: "coach-1" };
     const dashboardRow = {
       profile,
       focus: { title: "Receive under pressure" },
@@ -126,6 +126,25 @@ for (const [width, expectedColumns, overallStatus] of [
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
+    const header = page.locator(".idp-header.is-player-context");
+    await expect(header.getByRole("heading", { name: "Test Player" })).toBeVisible();
+    await expect(header.locator(".idp-profile-header-status")).toHaveText("No Active Focus");
+    await expect(header.locator(".idp-profile-header-meta > span").first()).toHaveText("Goalkeeper");
+    await expect(header.locator(".idp-profile-header-coach")).toHaveText("IDP Coach Test Coach");
+    const assist = header.locator('summary[aria-label="Open Coach Assist"]');
+    const actions = header.locator('summary[aria-label="Open quick actions"]');
+    const assistPanel = header.getByRole("group", { name: "Coach assistance" });
+    const actionsMenu = header.getByRole("menu", { name: "Quick actions" });
+    await expect(assist).toBeInViewport({ ratio: 1 });
+    await expect(actions).toBeInViewport({ ratio: 1 });
+    await assist.click();
+    await expect(assistPanel).toBeInViewport({ ratio: 1 });
+    await actions.click();
+    await expect(assistPanel).toBeHidden();
+    await expect(actionsMenu).toBeInViewport({ ratio: 1 });
+    await expect(actionsMenu.getByRole("menuitem", { name: "New Goal" })).toBeVisible();
+    await actions.click();
+    await expect(actionsMenu).toBeHidden();
     await page.evaluate(() => {
       const test = window.idpTest;
       test.profile = document.querySelector(".idp-player-profile");

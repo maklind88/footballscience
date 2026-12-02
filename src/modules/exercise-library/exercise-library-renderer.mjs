@@ -374,43 +374,37 @@ Archive
     const isAdmin = canEdit();
     const folders = context.getVisibleFolders();
     return `
-    <aside class="session-library-folder-panel">
-      <div class="session-library-folder-head">
-        <span>Folders</span>
-        <strong>${escapeHtml(context.getFolderName())}</strong>
-      </div>
+    <aside class="session-library-folder-panel" aria-label="Exercise folders">
+      <h3 class="session-library-folder-head">Folders</h3>
       <div class="session-library-folder-quick">
         ${renderFolderButton("all", "All Exercises", context.getFolderCount("all"))}
         ${renderFolderButton("team", "Team", context.getFolderCount("team"))}
         ${renderFolderButton("mine", "Mine", context.getFolderCount("mine"))}
       </div>
-      ${
-        isAdmin
-          ? `
-<form class="session-library-folder-form" data-session-library-folder-form>
-<input
-type="text"
-placeholder="New folder..."
-maxlength="80"
-data-session-library-folder-name
-aria-label="New folder name"
-/>
-<select data-session-library-folder-visibility aria-label="Folder visibility">
-<option value="team">Team</option>
-<option value="personal">Personal</option>
-</select>
-<button type="submit">Create</button>
-</form>
-`
-          : ""
-      }
-      <div class="session-library-folder-list">
-        ${
-          folders.length
-            ? folders.map((folder) => renderFolderCard(folder)).join("")
-            : `<p class="session-library-folder-empty">No folders yet.</p>`
-        }
-      </div>
+      ${isAdmin ? `
+        <details class="session-library-folder-create">
+          <summary><span aria-hidden="true">+</span> New folder</summary>
+          <form class="session-library-folder-form" data-session-library-folder-form>
+            <input
+              type="text"
+              placeholder="Folder name"
+              maxlength="80"
+              data-session-library-folder-name
+              aria-label="New folder name"
+            />
+            <select data-session-library-folder-visibility aria-label="Folder visibility">
+              <option value="team">Team</option>
+              <option value="personal">Personal</option>
+            </select>
+            <button type="submit">Create</button>
+          </form>
+        </details>
+      ` : ""}
+      ${folders.length ? `
+        <div class="session-library-folder-list">
+          ${folders.map((folder) => renderFolderCard(folder)).join("")}
+        </div>
+      ` : ""}
       ${renderArchivedFolders()}
     </aside>
   `;
@@ -746,7 +740,14 @@ aria-label="New folder name"
       libraryGrid.innerHTML = renderList(filteredExercises);
     }
     if (folderPanel) {
+      const folderCreate = folderPanel.querySelector(".session-library-folder-create");
+      const focused = folderPanel.ownerDocument.activeElement;
       folderPanel.outerHTML = renderFolders();
+      const nextFolderCreate = workspace.querySelector(".session-library-folder-create");
+      if (folderCreate && nextFolderCreate) {
+        nextFolderCreate.replaceWith(folderCreate);
+        if (folderCreate.contains(focused)) focused.focus({ preventScroll: true });
+      }
     }
     if (editDialog) {
       if (editExercise) {

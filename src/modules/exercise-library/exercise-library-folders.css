@@ -1,0 +1,125 @@
+#sessionPlannerWorkspace .session-library-folder-panel {
+  align-content: start;
+  gap: .65rem;
+  padding: .75rem;
+  border-color: var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+}
+
+#sessionPlannerWorkspace .session-library-folder-head {
+  margin: 0;
+  padding: 0 .4rem;
+  color: var(--fs-text-strong);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+#sessionPlannerWorkspace .session-library-folder-quick {
+  gap: .125rem;
+}
+
+#sessionPlannerWorkspace .session-library-folder-button {
+  min-height: 2.25rem;
+  padding: .35rem .5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fs-text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+#sessionPlannerWorkspace .session-library-folder-button small {
+  min-width: 1.45rem;
+  padding: .1rem .3rem;
+  border-radius: 4px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+#sessionPlannerWorkspace .session-library-folder-button.is-selected {
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-control-action);
+}
+
+#sessionPlannerWorkspace .session-library-folder-create {
+  border-top: 1px solid var(--fs-border);
+  padding-top: .4rem;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create > summary {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.25rem;
+  padding: .25rem .5rem;
+  border-radius: 6px;
+  color: var(--fs-control-action);
+  cursor: pointer;
+  font-size: .8125rem;
+  font-weight: 650;
+  list-style: none;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create > summary::-webkit-details-marker {
+  display: none;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create > summary span {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+#sessionPlannerWorkspace .session-library-folder-panel :is(.session-library-folder-button, .session-library-folder-create > summary):hover {
+  background: var(--fs-button-bg-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create > summary:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create > form {
+  margin-top: .35rem;
+  border-color: var(--fs-border);
+  border-radius: 6px;
+  background: var(--fs-panel-bg-strong);
+}
+
+#sessionPlannerWorkspace .session-library-folder-create :is(input, select) {
+  border-radius: 6px;
+}
+
+#sessionPlannerWorkspace .session-library-folder-create button {
+  border-radius: 6px;
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+}
+
+#sessionPlannerWorkspace .session-library-folder-card,
+#sessionPlannerWorkspace .session-library-folder-card-actions button {
+  border-radius: 6px;
+}
+
+#sessionPlannerWorkspace .session-library-folder-card:not(.is-selected, .is-drop-target) {
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong);
+}
+
+#sessionPlannerWorkspace .session-library-folder-card-main strong {
+  color: var(--fs-text-strong);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+#sessionPlannerWorkspace .session-library-folder-card-main :is(span, small) {
+  color: var(--fs-text-muted);
+  font-weight: 600;
+}

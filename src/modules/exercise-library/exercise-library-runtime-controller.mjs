@@ -675,6 +675,22 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     renderSessionPlannerLibraryResults();
   }
 
+  function resetSessionPlannerLibrarySearchSettings() {
+    setUiState({
+      searchQuery: "",
+      phaseFilters: [],
+      phaseFilter: "all",
+      subPhaseFilters: [],
+      subPhaseFilter: "all",
+      sortMode: "updated",
+      filterOpen: "",
+      editExerciseId: "",
+      viewExerciseId: "",
+    });
+    renderWorkspace({ preserveDateStripScroll: true });
+    getUi()?.sessionPlannerWorkspace?.querySelector?.("[data-session-library-search]")?.focus();
+  }
+
   function getSessionPlannerLibraryExerciseById(exerciseId) {
     const targetId = String(exerciseId || "").trim();
     if (!targetId) return null;
@@ -847,6 +863,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     updateSessionPlannerLibraryExerciseFromEdit: (exerciseId) => actions().updateExerciseFromEdit?.(exerciseId),
     updateSessionPlannerLibraryFilter,
     updateSessionPlannerLibrarySearch,
+    resetSessionPlannerLibrarySearchSettings,
     updateSessionPlannerLibrarySortMode,
     writeSessionPlannerExerciseLibrary,
     writeSessionPlannerExerciseLibraryFoldersToStorage,

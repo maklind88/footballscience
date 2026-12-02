@@ -535,6 +535,12 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   padding: 0;
 }
 
+#sessionPlannerWorkspace .session-builder-action-row .session-builder-action-icon[data-session-open-library]:is(:hover, :focus-visible) {
+  border-color: var(--fs-control-action) !important;
+  background: color-mix(in srgb, var(--fs-control-action) 13%, var(--fs-panel-bg-strong)) !important;
+  color: var(--fs-control-action) !important;
+}
+
 #sessionPlannerWorkspace .session-builder-action-icon svg {
   width: 1.1rem;
   height: 1.1rem;

@@ -6662,7 +6662,11 @@ test("Session Planner post-session notes stay attached to library exercises", as
       blockId: "qa-review-block",
     });
 
-  await sessionPlannerWorkspace.locator("[data-session-open-library]").click();
+  const libraryButton = sessionPlannerWorkspace.locator("[data-session-open-library]");
+  const idleBackground = await libraryButton.evaluate(button => getComputedStyle(button).backgroundColor);
+  await libraryButton.hover();
+  await expect.poll(() => libraryButton.evaluate(button => getComputedStyle(button).backgroundColor)).not.toBe(idleBackground);
+  await libraryButton.click();
   const libraryModal = page.locator(".session-library-modal").first();
   await expect(libraryModal).toBeVisible();
   const folders = libraryModal.getByRole("complementary", { name: "Exercise folders" });
@@ -6711,8 +6715,35 @@ test("Session Planner post-session notes stay attached to library exercises", as
   await expect(longOption).toBeVisible();
   await expect(longOption.locator("span")).toHaveCSS("white-space", "normal");
   expect(await subPhaseOptions.evaluate((menu) => menu.scrollWidth - menu.clientWidth)).toBeLessThanOrEqual(1);
-  await subPhase.click();
+  expect(await libraryModal.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+  await longOption.click();
   await page.setViewportSize(viewport);
+
+  const mine = folders.getByRole("button", { name: /^Mine/ });
+  await mine.click();
+  await phase.click();
+  await inPossession.click();
+  const sort = libraryModal.getByRole("combobox", { name: "Sort exercises" });
+  await sort.selectOption("title");
+  await search.fill("unmatched");
+  const resetSearch = libraryModal.getByRole("button", { name: "Reset search settings" });
+  await resetSearch.click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(phase).toHaveText("All phases");
+  await expect(subPhase).toHaveText("All sub-phases");
+  await expect(sort).toHaveValue("updated");
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+
+  const archive = libraryModal.getByRole("tab", { name: /^Archive/ });
+  await archive.click();
+  await search.fill("unmatched");
+  await resetSearch.click();
+  await expect(search).toHaveValue("");
+  await expect(archive).toHaveAttribute("aria-selected", "true");
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await libraryModal.getByRole("tab", { name: /^Active/ }).click();
+  await folders.getByRole("button", { name: /^All Exercises/ }).click();
 
   await expect(libraryModal.locator(".session-library-item", { hasText: "1 review note" })).toBeVisible();
   await libraryModal.locator(`[data-session-view-exercise="${exerciseId}"]`).click();

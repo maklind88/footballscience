@@ -4,6 +4,7 @@
 @import url("./src/modules/session-planner/session-planner-post-notes.css");
 @import url("./src/modules/exercise-library/exercise-library-folders.css");
 @import url("./src/modules/exercise-library/exercise-library-filters.css");
+@import url("./src/modules/exercise-library/exercise-library-modal.css");
 
 /*
   Session Planner overlays must sit above the compact platform navigation.

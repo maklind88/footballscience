@@ -639,31 +639,34 @@ Archive
     <div class="session-library-overlay" data-session-library-overlay>
       <section class="session-library-modal" role="dialog" aria-modal="true" aria-label="Exercise Library">
         <header class="session-library-modal-head">
-          <div>
-            <span>Library</span>
-            <h2>Exercise Library</h2>
-          </div>
+          <h2>Exercise Library</h2>
           <button type="button" class="session-library-close-button" data-session-close-library aria-label="Close library">Close</button>
         </header>
         <div class="session-library-controls">
-          <label class="session-library-search">
-            <span>Search</span>
-            <input
-              type="search"
-              value="${escapeHtml(context.searchQuery)}"
-              placeholder="Find exercise..."
-              data-session-library-search
-            />
-          </label>
-          <div class="session-library-filter-row">
+          <div class="session-library-toolbar-top">
             ${renderArchiveTabs()}
+            <span class="session-library-count" role="status">${escapeHtml(getCountLabel(filteredExercises.length))}</span>
+          </div>
+          <div class="session-library-filter-row">
+            <label class="session-library-search">
+              <span>Search</span>
+              <input
+                type="search"
+                value="${escapeHtml(context.searchQuery)}"
+                placeholder="Find exercise..."
+                data-session-library-search
+              />
+            </label>
             ${renderFilter("Phase", "phase", phaseOptions)}
             ${renderFilter("Sub-phase", "subPhase", subPhaseOptions)}
             ${renderSortControl()}
+            <button type="button" class="session-library-reset-search" data-session-library-reset-search
+              aria-label="Reset search settings" title="Reset search settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7" />
+              </svg>
+            </button>
           </div>
-          <span class="session-library-count">
-            ${getCountLabel(filteredExercises.length)}
-          </span>
         </div>
         <div class="session-library-modal-body">
           ${renderFolders()}

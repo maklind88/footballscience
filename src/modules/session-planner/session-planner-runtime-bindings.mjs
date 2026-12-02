@@ -144,6 +144,7 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     toggleLibraryFilterOpen: exerciseLibrary.toggleSessionPlannerLibraryFilterOpen,
     toggleLibraryFilterValue: exerciseLibrary.toggleSessionPlannerLibraryFilterValue,
     clearLibraryFilter: exerciseLibrary.clearSessionPlannerLibraryFilter,
+    resetLibrarySearchSettings: exerciseLibrary.resetSessionPlannerLibrarySearchSettings,
     updateLibraryArchiveView: exerciseLibrary.updateSessionPlannerLibraryArchiveView,
   });
 

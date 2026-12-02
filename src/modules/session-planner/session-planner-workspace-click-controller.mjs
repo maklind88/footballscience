@@ -89,6 +89,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     toggleLibraryFilterOpen = () => {},
     toggleLibraryFilterValue = () => {},
     clearLibraryFilter = () => {},
+    resetLibrarySearchSettings = () => {},
     updateLibraryArchiveView = () => {},
   } = deps;
   let leaderboardAwardRequest = null;
@@ -256,6 +257,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-library-filter-toggle]", (el) => toggleLibraryFilterOpen(el.dataset.sessionLibraryFilterToggle))) return;
     if (callIfClosest(event, "[data-session-library-filter-option]", (el) => toggleLibraryFilterValue(el.dataset.sessionLibraryFilterOption, el.dataset.sessionLibraryFilterValue))) return;
     if (callIfClosest(event, "[data-session-library-filter-clear]", (el) => clearLibraryFilter(el.dataset.sessionLibraryFilterClear))) return;
+    if (callIfClosest(event, "[data-session-library-reset-search]", () => resetLibrarySearchSettings())) return;
     callIfClosest(event, "[data-session-library-archive-view]", (el) => updateLibraryArchiveView(el.dataset.sessionLibraryArchiveView));
   }
 

@@ -72,6 +72,7 @@ const exerciseLibraryRuntimeMethodNames = Object.freeze([
   "updateSessionPlannerLibrarySortMode",
   "renderSessionPlannerLibraryResults",
   "updateSessionPlannerLibrarySearch",
+  "resetSessionPlannerLibrarySearchSettings",
   "getSessionPlannerLibraryExerciseById",
   "getSessionPlannerLibraryEditExercise",
   "getSessionPlannerLibraryViewExercise",

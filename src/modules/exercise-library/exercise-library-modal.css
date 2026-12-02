@@ -1,0 +1,159 @@
+#sessionPlannerWorkspace [data-session-library-overlay] > .session-library-modal {
+  container: exercise-library / inline-size;
+}
+
+#sessionPlannerWorkspace [data-session-library-overlay] > .session-library-modal > .session-library-modal-head {
+  align-items: center;
+}
+
+#sessionPlannerWorkspace [data-session-library-overlay] > .session-library-modal > .session-library-modal-head h2 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: clamp(1.4rem, 3cqi, 1.9rem);
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+#sessionPlannerWorkspace .session-library-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: .7rem;
+  border-color: var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-library-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .75rem;
+}
+
+#sessionPlannerWorkspace .session-library-toolbar-top .session-library-archive-tabs {
+  width: min(100%, 16rem);
+  margin: 0;
+  border-color: var(--fs-border);
+  border-radius: 6px;
+  background: var(--fs-panel-bg-strong);
+}
+
+#sessionPlannerWorkspace .session-library-toolbar-top .session-library-archive-tabs button {
+  min-height: 2.1rem;
+  padding: .3rem;
+  border-radius: 4px;
+  color: var(--fs-text-muted);
+  font-weight: 650;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-library-toolbar-top .session-library-archive-tabs button.is-active {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+}
+
+#sessionPlannerWorkspace .session-library-count {
+  padding: 0;
+  background: transparent;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-library-controls .session-library-filter-row {
+  grid-template-columns: minmax(10rem, 1.8fr) repeat(2, minmax(0, 1fr)) minmax(9rem, 1.15fr) auto;
+  align-items: end;
+}
+
+#sessionPlannerWorkspace .session-library-controls .session-library-search {
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace .session-library-controls :is(.session-library-search, .session-library-filter, .session-library-sort) > span {
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#sessionPlannerWorkspace .session-library-controls :is(.session-library-search input, .session-library-sort select) {
+  min-width: 0;
+  padding-inline: .6rem;
+  border-color: var(--fs-border);
+  border-radius: 6px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+#sessionPlannerWorkspace .session-library-reset-search {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 1px solid var(--fs-border);
+  border-radius: 6px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-control-action);
+  box-shadow: none;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-library-reset-search svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sessionPlannerWorkspace .session-library-reset-search:hover {
+  border-color: var(--fs-control-action);
+  background: var(--fs-button-bg-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-library-modal-body :is(.session-library-item, .session-library-empty) {
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong);
+}
+
+#sessionPlannerWorkspace .session-library-modal-body .session-library-item.is-archived {
+  background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-library-modal-body .session-library-empty {
+  color: var(--fs-text-muted);
+  font-weight: 600;
+}
+
+@container exercise-library (max-width: 47rem) {
+  #sessionPlannerWorkspace .session-library-controls .session-library-filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(8.5rem, 1.15fr) auto;
+  }
+
+  #sessionPlannerWorkspace .session-library-controls .session-library-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@container exercise-library (max-width: 28rem) {
+  #sessionPlannerWorkspace .session-library-controls .session-library-filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+
+  #sessionPlannerWorkspace .session-library-controls .session-library-sort {
+    grid-column: 1 / -2;
+  }
+}

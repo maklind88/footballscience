@@ -17,6 +17,7 @@ export function createSessionPlannerLocalUiState(options = {}) {
     sessionPlannerLibraryEditingFolderId: "",
     sessionPlannerLibraryFilterOpen: "",
     sessionPlannerLibraryOpen: false,
+    sessionPlannerWarmUpLibraryOpen: false,
     sessionPlannerLibraryPhaseFilter: "all",
     sessionPlannerLibraryPhaseFilters: [],
     sessionPlannerLibraryPointerDrag: null,

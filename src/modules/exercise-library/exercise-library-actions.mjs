@@ -1,3 +1,5 @@
+import { isWarmUpLibraryExercise, warmUpExerciseKind, warmUpTemplateLimits } from "./exercise-library-state.mjs";
+
 function defaultNoop() {}
 
 function defaultWriteExercises(exercises = []) {
@@ -57,6 +59,8 @@ function defaultGetUiState() {
 
 export function createExerciseLibraryActions(options = {}) {
   const canEdit = typeof options.canEdit === "function" ? options.canEdit : () => false;
+  const canManageWarmUp = typeof options.canManageWarmUp === "function" ? options.canManageWarmUp : () => false;
+  const isWarmUpBlock = typeof options.isWarmUpBlock === "function" ? options.isWarmUpBlock : () => false;
   const confirmAction = typeof options.confirm === "function" ? options.confirm : () => true;
   const showToast = typeof options.showToast === "function" ? options.showToast : defaultNoop;
   const renderWorkspace = typeof options.renderWorkspace === "function" ? options.renderWorkspace : defaultNoop;
@@ -102,6 +106,7 @@ export function createExerciseLibraryActions(options = {}) {
   const buildExerciseFromBlock = typeof options.buildExerciseFromBlock === "function" ? options.buildExerciseFromBlock : () => null;
   const getUiState = typeof options.getUiState === "function" ? options.getUiState : defaultGetUiState;
   const setUiState = typeof options.setUiState === "function" ? options.setUiState : defaultNoop;
+  let savingWarmUpTemplate = false;
 
   function completeWrite(result, apply) {
     if (!result?.then) return apply(result);
@@ -123,7 +128,7 @@ export function createExerciseLibraryActions(options = {}) {
     const cleanBaseTitle = String(baseTitle || "Untitled Exercise").trim() || "Untitled Exercise";
     const existingTitles = new Set(
       getExercises()
-        .filter((exercise) => exercise.id !== excludeExerciseId)
+        .filter((exercise) => exercise.id !== excludeExerciseId && !isWarmUpLibraryExercise(exercise))
         .map((exercise) => normalizeTitle(exercise.title))
         .filter(Boolean)
     );
@@ -143,7 +148,8 @@ export function createExerciseLibraryActions(options = {}) {
     }
     const includeArchived = options.includeArchived ?? false;
     return getExercises().findIndex(
-      (item) => (includeArchived || !isExerciseArchived(item)) && normalizeTitle(item.title) === normalizedTitle
+      (item) => !isWarmUpLibraryExercise(item)
+        && (includeArchived || !isExerciseArchived(item)) && normalizeTitle(item.title) === normalizedTitle
     );
   }
 
@@ -367,7 +373,7 @@ export function createExerciseLibraryActions(options = {}) {
     }
     const exercise = getExerciseById(exerciseId);
     const folder = getFolderById(folderId);
-    if (!exercise || !folder || isFolderArchived(folder)) {
+    if (!exercise || isWarmUpLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -420,7 +426,7 @@ export function createExerciseLibraryActions(options = {}) {
     }
     const exercise = getExerciseById(exerciseId);
     const folder = getFolderById(folderId);
-    if (!exercise || !folder || isFolderArchived(folder)) {
+    if (!exercise || isWarmUpLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
       return;
     }
     const existingExerciseIds = normalizeFolderExerciseIds(folder.exerciseIds);
@@ -505,7 +511,7 @@ export function createExerciseLibraryActions(options = {}) {
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise) {
+    if (!exercise || isWarmUpLibraryExercise(exercise)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -555,14 +561,14 @@ export function createExerciseLibraryActions(options = {}) {
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise || isExerciseArchived(exercise)) {
+    if (!exercise || isWarmUpLibraryExercise(exercise) || isExerciseArchived(exercise)) {
       return;
     }
     const editFields = getEditFields();
     const nextSnapshot = getExerciseEditSnapshot(editFields);
     const nextTitle = nextSnapshot.title || "Untitled Exercise";
     const titleConflict = getExercises().some(
-      (item) => item.id !== exercise.id && normalizeTitle(item.title) === normalizeTitle(nextTitle)
+      (item) => item.id !== exercise.id && !isWarmUpLibraryExercise(item) && normalizeTitle(item.title) === normalizeTitle(nextTitle)
     );
     if (titleConflict) {
       showToast("Another library exercise already uses that title.", "warning");
@@ -605,7 +611,7 @@ export function createExerciseLibraryActions(options = {}) {
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise || isExerciseArchived(exercise)) {
+    if (!exercise || isWarmUpLibraryExercise(exercise) || isExerciseArchived(exercise)) {
       return;
     }
     const nextSnapshot = getExerciseEditSnapshot(getEditFields());
@@ -650,18 +656,21 @@ export function createExerciseLibraryActions(options = {}) {
   }
 
   function commitExercise(exercise, mode = "new", existingExerciseId = "") {
-    if (!exercise) {
+    if (!exercise || isWarmUpLibraryExercise(exercise)) {
       return false;
     }
     const library = getExercises().map(cloneExercise);
+    if (mode === "replace" && existingExerciseId && library.some(
+      (item) => item.id === existingExerciseId && isWarmUpLibraryExercise(item)
+    )) return false;
     const now = getNow();
     const currentUserId = getUserId();
     const replaceIndex =
       mode === "replace"
         ? library.findIndex((item) =>
-            existingExerciseId
+            !isWarmUpLibraryExercise(item) && (existingExerciseId
               ? item.id === existingExerciseId
-              : normalizeTitle(item.title) === normalizeTitle(exercise.title)
+              : normalizeTitle(item.title) === normalizeTitle(exercise.title))
           )
         : -1;
     let toastMessage = `Saved to library: "${exercise.title || "Untitled Exercise"}".`;
@@ -760,7 +769,7 @@ export function createExerciseLibraryActions(options = {}) {
     }
     syncSelectedBlockFields();
     const block = getSelectedBlock();
-    if (!block) {
+    if (!block || isWarmUpBlock(block)) {
       return;
     }
     const exercise = buildExerciseFromBlock(block);
@@ -772,13 +781,67 @@ export function createExerciseLibraryActions(options = {}) {
     commitExercise(exercise, "new");
   }
 
+  async function saveSelectedWarmUpTemplate() {
+    if (!canManageWarmUp() || savingWarmUpTemplate || !isWarmUpBlock(getSelectedBlock())) return false;
+    syncSelectedBlockFields();
+    const block = getSelectedBlock();
+    if (!isWarmUpBlock(block)) return false;
+
+    const title = String(block.title || "").trim() || "Warm Up";
+    const focus = String(block.focus || "").trim();
+    const material = String(block.material || "").trim();
+    const minutes = Number(block.minutes ?? 0);
+    if (title.length > warmUpTemplateLimits.title || focus.length > warmUpTemplateLimits.text || material.length > warmUpTemplateLimits.text) {
+      showToast(`Use up to ${warmUpTemplateLimits.title} characters for the title and ${warmUpTemplateLimits.text} each for Set-up and Equipment.`, "warning");
+      return false;
+    }
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > warmUpTemplateLimits.minutes) {
+      showToast(`Enter whole minutes from 0 to ${warmUpTemplateLimits.minutes}.`, "warning");
+      return false;
+    }
+
+    const now = getNow();
+    const userId = getUserId();
+    const template = cloneExercise({
+      id: createStableId("exercise"),
+      exerciseKind: warmUpExerciseKind,
+      title,
+      focus,
+      material,
+      minutes,
+      createdAt: now,
+      createdBy: userId,
+      updatedAt: now,
+      updatedBy: userId,
+    });
+    savingWarmUpTemplate = true;
+    try {
+      const write = writeExercises([template, ...getExercises()], { warmUpTemplate: true });
+      return await completeWrite(write, (result) => {
+        if (!result.saved) {
+          showToast(result.reason || result.error?.message || "The warm-up template could not be saved.", "error");
+          return false;
+        }
+        setExercises(result.exercises);
+        if (getUiState().isWarmUpLibrary) renderResults();
+        if (!write?.then) showToast(`Saved to Warm Up Library: “${template.title}”.`, "success");
+        return true;
+      });
+    } catch {
+      showToast("Saving failed. Keep this page open.", "error");
+      return false;
+    } finally {
+      savingWarmUpTemplate = false;
+    }
+  }
+
   async function archiveExercise(exerciseId) {
     if (!canEdit()) {
       return;
     }
     const library = getExercises();
     const exercise = library.find((item) => item.id === exerciseId);
-    if (!exercise) {
+    if (!exercise || isWarmUpLibraryExercise(exercise)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -826,7 +889,7 @@ export function createExerciseLibraryActions(options = {}) {
     }
     const library = getExercises();
     const exercise = library.find((item) => item.id === exerciseId);
-    if (!exercise) {
+    if (!exercise || isWarmUpLibraryExercise(exercise)) {
       return;
     }
     if (!isExerciseArchived(exercise)) {
@@ -877,6 +940,7 @@ export function createExerciseLibraryActions(options = {}) {
     restoreFolder,
     saveExerciseEditAsCopy,
     saveSelectedExercise,
+    saveSelectedWarmUpTemplate,
     queueSaveConflict,
     startFolderEdit,
     updateExerciseFromEdit,

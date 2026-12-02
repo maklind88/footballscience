@@ -13,6 +13,7 @@ import {
 } from "./session-planner-runtime-accessors.mjs";
 import { createSessionPlannerBlockHelpers } from "./session-planner-block-helpers.mjs";
 import { createSessionPlannerLocalUiState } from "./session-planner-local-ui-state.mjs";
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { createSessionPlannerRuntimeDelegates } from "./session-planner-runtime-delegates.mjs";
 import { createSessionPlannerRuntimeRenderers } from "./session-planner-runtime-renderers.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
@@ -334,6 +335,8 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     sortOptions: deps.sessionPlannerLibrarySortOptions,
     getState: () => ({
       isOpen: sessionPlannerLocalUiState.state.sessionPlannerLibraryOpen,
+      isWarmUpLibrary: sessionPlannerLocalUiState.state.sessionPlannerWarmUpLibraryOpen,
+      canManageWarmUp: deps.canManageWarmUp?.() === true,
       archiveView: sessionPlannerLocalUiState.state.sessionPlannerLibraryArchiveView,
       editingFolderId: sessionPlannerLocalUiState.state.sessionPlannerLibraryEditingFolderId,
       filterOpen: sessionPlannerLocalUiState.state.sessionPlannerLibraryFilterOpen,
@@ -362,6 +365,8 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
 
   exerciseLibraryActions = createExerciseLibraryActions({
     canEdit: deps.canEditSessionPlanner,
+    canManageWarmUp: deps.canManageWarmUp,
+    isWarmUpBlock: isSessionPlannerWarmUpBlock,
     confirm: (config) => confirmPlatformAction({ win: deps.win, ...config }),
     showToast: deps.showSessionPlannerToast,
     renderWorkspace: deps.renderSessionPlannerWorkspace,

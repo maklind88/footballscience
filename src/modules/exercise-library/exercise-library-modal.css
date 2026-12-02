@@ -157,3 +157,30 @@
     grid-column: 1 / -2;
   }
 }
+
+#sessionPlannerWorkspace .session-warm-up-library-modal .session-library-controls .session-library-filter-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+#sessionPlannerWorkspace .session-warm-up-library-modal .session-library-controls .session-library-search {
+  grid-column: auto;
+}
+
+#sessionPlannerWorkspace .session-warm-up-library-modal .session-library-modal-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#sessionPlannerWorkspace .session-warm-up-library-item .session-library-item-main {
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-warm-up-library-setup {
+  display: -webkit-box;
+  margin: .25rem 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}

@@ -2,6 +2,7 @@ const hasOwn = (source, key) => Object.prototype.hasOwnProperty.call(source, key
 
 const exerciseLibraryUiStateMap = Object.freeze({
   open: "sessionPlannerLibraryOpen",
+  isWarmUpLibrary: "sessionPlannerWarmUpLibraryOpen",
   selectedFolderId: "sessionPlannerLibrarySelectedFolderId",
   editExerciseId: "sessionPlannerLibraryEditExerciseId",
   viewExerciseId: "sessionPlannerLibraryViewExerciseId",
@@ -39,7 +40,7 @@ export function createExerciseLibraryUiStateBridge(options = {}) {
     const patch = {};
     Object.entries(exerciseLibraryUiStateMap).forEach(([uiKey, localKey]) => {
       if (hasOwn(nextState, uiKey)) {
-        patch[localKey] = uiKey === "open" ? Boolean(nextState[uiKey]) : nextState[uiKey];
+        patch[localKey] = uiKey === "open" || uiKey === "isWarmUpLibrary" ? Boolean(nextState[uiKey]) : nextState[uiKey];
       }
     });
     applyLocalPatch(patch);

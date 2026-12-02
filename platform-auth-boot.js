@@ -106,7 +106,10 @@
   function getLibrarySaveBridge() {
     if (!librarySaveBridgePromise) librarySaveBridgePromise = import("./src/modules/exercise-library/library-save-bridge.mjs").then(({ createLibrarySaveBridge }) => {
       librarySaveBridge = createLibrarySaveBridge({ win: window, getScope: getCentralReadScope,
-        isDevelopment: () => authState.devMode, canWrite: canCurrentUserAutomaticallyWriteCentralStateKey,
+        isDevelopment: () => authState.devMode,
+        canWrite: key => isPerformanceSessionActor()
+          ? key === "football-session-exercise-library-v1" && canManageSessionWarmUp()
+          : canCurrentUserAutomaticallyWriteCentralStateKey(key),
         getPending: key => readCentralSyncManifestEntries()[key], syncKey: syncCentralStateKey,
         setCached: setCentralCachedValue, readNative: key => nativeLocalStorageGetItem?.call(window.localStorage, key) });
       centralState.libraryStorageError = "";
@@ -131,18 +134,34 @@
   let sessionSaveClientPromise = null;
   let sessionSaveClient = null;
   let sessionBaselineReadScope = "";
+  let sessionWarmUpReadScope = "";
   let reconcilePreparedSessionsOwner;
   let setPiecesSaveClientPromise = null;
 
+  function isPerformanceSessionActor() {
+    return normalizeRoleForAuth(authState.currentUser?.role, "guest") === "performance";
+  }
+
+  function canManageSessionWarmUp() {
+    return Boolean(sessionWarmUpReadScope && sessionWarmUpReadScope === getCentralReadScope() && isPerformanceSessionActor());
+  }
+
+  function hasFullSessionJournalAccess() {
+    return !isPerformanceSessionActor() && canCurrentUserAutomaticallyWriteCentralStateKey(SESSION_PLANNER_STATE_KEY);
+  }
+
   function getSessionSaveScope() {
     const user = authState.currentUser;
-    if (!user?.id || !authState.session?.access_token || !canCurrentUserAutomaticallyWriteCentralStateKey(SESSION_PLANNER_STATE_KEY)) return "";
-    // The queue remains stable when a new central record first receives organization metadata.
-    return JSON.stringify(["sessions-actor-team-v1", user.id, user.clubId || "", user.teamId || ""]);
+    if (!user?.id || !authState.session?.access_token) return "";
+    const unrestricted = hasFullSessionJournalAccess();
+    if (!unrestricted && !canManageSessionWarmUp()) return "";
+    // Keep a Performance queue separate from operations staged with coach permission.
+    const kind = unrestricted ? "sessions-actor-team-v1" : "sessions-warm-up-actor-team-v1";
+    return JSON.stringify([kind, user.id, user.clubId || "", user.teamId || ""]);
   }
 
   function getSessionsOfflineOwner() {
-    return !authState.devMode && getSessionSaveScope() ? getCentralReadScope() : "";
+    return !authState.devMode && hasFullSessionJournalAccess() ? getCentralReadScope() : "";
   }
   async function prepareSessionsOffline(date, contextIsCurrent) {
     const owner = getSessionsOfflineOwner();
@@ -841,6 +860,10 @@ async function getActiveAccessToken() {
         combined.payload.reason ||= failure;
         combined.payload.failedKeys.push(...keys);
         continue;
+      }
+      if (keys.includes(SESSION_PLANNER_STATE_KEY) || keys.includes("football-session-exercise-library-v1")) {
+        const verified = response.payload.canManageSessionWarmUp === true;
+        combined.payload.canManageSessionWarmUp = combined.payload.canManageSessionWarmUp !== false && verified;
       }
       // Only a successful requested batch may replace or revoke its own read views.
       combined.payload.readKeys.push(...keys);
@@ -2084,6 +2107,9 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return false;
       const response = await readCentralStateBatches({ ...options, isCurrent });
       if (!isCurrent()) return false;
+      if (typeof response.payload?.canManageSessionWarmUp === "boolean") {
+        sessionWarmUpReadScope = response.payload.canManageSessionWarmUp ? readScope : "";
+      }
       if (!response.ok) {
         centralState.lastError = response.payload?.reason || "Central app data could not be loaded.";
         await (await getLibrarySaveBridge()).offline();
@@ -2215,6 +2241,9 @@ async function getActiveAccessToken() {
     try {
       centralState.localDev = false;
       if (key === SESSION_PLANNER_STATE_KEY && !options.removed) {
+        if (!hasFullSessionJournalAccess() && (!canManageSessionWarmUp() || !options.sessionStaged)) {
+          return { ok: false, reason: "This account can only save Warm Up changes." };
+        }
         const expectedScope = getSessionSaveScope();
         const { preserveSessionSaveLocalUi } = await import("./src/modules/session-planner/session-save-local-ui.mjs");
         if (!isCurrent()) return staleResult();
@@ -3493,8 +3522,8 @@ async function getActiveAccessToken() {
     },
     hydrateSessionState: () => hydrateCentralState({ fresh: true, keys: [SESSION_PLANNER_STATE_KEY] }),
     rememberSessionDraft: (value, previousValue) => sessionSaveClient?.rememberDraft(value, previousValue),
-    getSessionWorkingCopy: () => canCurrentUserAutomaticallyWriteCentralStateKey(SESSION_PLANNER_STATE_KEY)
-      ? sessionSaveClient?.workingCopy?.() || null : null,
+    canManageSessionWarmUp,
+    getSessionWorkingCopy: () => getSessionSaveScope() ? sessionSaveClient?.workingCopy?.() || null : null,
     stageSessionWrite: async (value, options) => {
       if (authState.devMode) return { ok: true };
       const actor = JSON.stringify([authState.currentUser?.id, authState.currentUser?.clubId, authState.currentUser?.teamId]);

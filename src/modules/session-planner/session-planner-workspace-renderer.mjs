@@ -30,6 +30,27 @@ ${renderField(block, "principles", "Principles & Coaching Points", { rows: 5 })}
   `;
 }
 
+export function refreshSessionPlannerWarmUpOverview(workspace, session, block) {
+  const row = workspace.querySelector(".session-block-row.is-warm-up.is-active");
+  if (!row || !block) return;
+  const button = row.querySelector(".session-block-button");
+  const title = block.title || block.label;
+  const label = button.querySelector("span");
+  if (title === block.label) {
+    label?.remove();
+  } else if (!label) {
+    const marker = workspace.ownerDocument.createElement("span");
+    marker.textContent = block.label;
+    button.prepend(marker);
+  }
+  button.title = title;
+  button.querySelector("strong").textContent = title;
+  button.querySelector("small").textContent = block.minutes ? `${block.minutes} min` : "Ready to build";
+  row.querySelector("[data-session-delete-block]")?.setAttribute("aria-label", `Delete ${title}`);
+  const total = session.blocks.reduce((minutes, exercise) => minutes + (Number(exercise.minutes) || 0), 0);
+  workspace.querySelector(".session-total-time-chip b").textContent = `${total} min`;
+}
+
 export function createSessionPlannerWorkspaceRenderer({
   escapeHtml = defaultEscapeHtml,
   formatDateValue = defaultFormatDateValue,
@@ -281,9 +302,43 @@ export function createSessionPlannerWorkspaceRenderer({
     return `${renderWorkspaceHeader()}${status}${content}`;
   }
 
+  function renderWarmUpBuilder(block, editable) {
+    const legacyOrganization = String(block.organization ?? "").trim();
+    return `
+      <header class="session-builder-head session-warm-up-header">
+        <div class="session-builder-toolbar">
+          <h2>Warm Up</h2>
+          ${editable ? `
+            <div class="session-builder-action-row">
+              <button type="button" class="session-builder-action-button session-builder-action-button-save" data-session-save-warm-up>Save</button>
+              <button type="button" class="session-builder-action-button" data-session-open-warm-up-library>Warm Up Library</button>
+              <button type="button" class="session-builder-action-button" data-session-save-warm-up-template>Save as template</button>
+            </div>
+          ` : ""}
+        </div>
+      </header>
+      <section class="session-builder-main">
+        <div class="session-builder-fields session-warm-up-fields">
+          ${renderSessionPlannerEditableField(block, "title", "Name", { editable, long: false })}
+          ${renderSessionPlannerEditableField(block, "minutes", "Minutes", { editable, long: false, type: "number" })}
+          ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: 4 })}
+          ${legacyOrganization ? `
+            <section class="session-field-readonly session-field-long">
+              <span>Previous organization</span>
+              <p>${escapeHtml(legacyOrganization).replaceAll("\n", "<br>")}</p>
+            </section>
+          ` : ""}
+          ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: 2 })}
+        </div>
+        ${renderSessionPlannerPostSessionNotesCard(block, { editable: false, onlyExisting: true })}
+      </section>
+    `;
+  }
+
   const renderWorkspace = ({
     addMenuOpen = false,
     block = null,
+    canManageWarmUp = false,
     historyContext = {},
     isAdmin = false,
     leaderboardAwardAction = {},
@@ -295,6 +350,8 @@ export function createSessionPlannerWorkspaceRenderer({
     sessionTotalMinutes = 0,
   } = {}) => {
     const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
+    const isWarmUp = isSessionPlannerWarmUpBlock(block);
+    const canEditWarmUp = isAdmin || canManageWarmUp;
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
       sessionTitleLength > 28 ? " is-very-long" : sessionTitleLength > 16 ? " is-long" : "";
@@ -327,7 +384,7 @@ export function createSessionPlannerWorkspaceRenderer({
           <div class="session-card-actions">
             <button type="button" class="session-print-open-button" data-session-open-print>Print</button>
             ${
-              isAdmin
+              isAdmin || (canManageWarmUp && !hasWarmUp)
                 ? `
 <div class="session-add-menu-wrap">
 <button
@@ -345,6 +402,11 @@ ${
                               <strong>Warm Up</strong>
                               <span>${hasWarmUp ? "Already added to this session" : "Start the session with a warm-up"}</span>
                             </button>
+                            <button type="button" data-session-open-warm-up-library>
+                              <strong>Warm Up Library</strong>
+                              <span>Use a saved warm-up template</span>
+                            </button>
+                            ${isAdmin ? `
                             <button type="button" data-session-add-new>
                               <strong>New exercise</strong>
                               <span>Start from a clean block</span>
@@ -357,6 +419,7 @@ ${
                               <strong>Tacticalboard</strong>
                               <span>Create and draw directly</span>
                             </button>
+                            ` : ""}
                           </div>
                         `
     : ""
@@ -372,14 +435,17 @@ ${
         <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
           <h3 id="sessionExerciseListTitle">Exercises</h3>
           <div class="session-block-list">
-            ${renderSessionPlannerBlockList(session)}
+            ${renderSessionPlannerBlockList(session, { canManageWarmUp })}
           </div>
         </section>
+        ${canManageWarmUp && !isAdmin ? '<button type="button" class="session-warm-up-review-button" data-session-review-local>Review local saves</button>' : ""}
       </aside>
-      <main class="session-card session-builder-card">
+      <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${
-          block
-            ? `
+          isWarmUp
+            ? renderWarmUpBuilder(block, canEditWarmUp)
+            : block
+              ? `
 <header class="session-builder-head">
   <div class="session-builder-toolbar">
     <span class="session-builder-block-label">${escapeHtml(block.label)}</span>
@@ -409,12 +475,10 @@ ${
       tag: "textarea",
       className: "session-builder-title-input",
     })}
-    ${isSessionPlannerWarmUpBlock(block)
-      ? renderSessionPlannerEditableField(block, "focus", "Text")
-      : renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
-          tag: "textarea",
-          className: "session-builder-focus-input",
-        })}
+    ${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
+      tag: "textarea",
+      className: "session-builder-focus-input",
+    })}
   </div>
 </header>
 <section class="session-builder-main">
@@ -424,10 +488,10 @@ ${
 ${renderSessionPlannerPostSessionNotesCard(block)}
 </section>
 `
-            : `<p class="session-empty-state">Add a block to start building this session.</p>`
+              : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
-      ${renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}
+      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}
     ${renderSessionPlannerLibraryOverlay()}

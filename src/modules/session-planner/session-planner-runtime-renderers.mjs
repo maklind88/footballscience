@@ -28,7 +28,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     parseDateValue: deps.parseScheduleDateValue,
     periodizationOptionLibrary: deps.periodizationOptionLibrary,
     renderSessionPlannerActionIcon: deps.renderSessionPlannerActionIcon,
-    renderSessionPlannerBlockList: (session) => sessionPlannerRenderer.renderBlockList(session),
+    renderSessionPlannerBlockList: (session, options) => sessionPlannerRenderer.renderBlockList(session, options),
     renderSessionPlannerDateStrip: () =>
       sessionPlannerWorkspaceRenderer.renderDateStrip({
         selectedDate: deps.getSessionPlannerState()?.selectedDate,
@@ -48,7 +48,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     renderSessionPlannerPeriodizationSummary: deps.renderSessionPlannerPeriodizationSummary,
     renderSessionPlannerPlayerBoard: (block, options) => sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block, options),
     renderSessionPlannerPlayerBoardOverlay: (block, options) => sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block, options),
-    renderSessionPlannerPostSessionNotesCard: (block) => sessionPlannerRenderer.renderPostSessionNotesCard(block),
+    renderSessionPlannerPostSessionNotesCard: (block, options) => sessionPlannerRenderer.renderPostSessionNotesCard(block, options),
     renderSessionPlannerPrintOverlay: (session) => sessionPlannerPrintRenderer.renderOverlay(session),
     renderSessionPlannerTacticalboardOverlay: (block) => sessionPlannerVisualRenderer.renderTacticalboardOverlay(block),
     renderSessionPlannerVisualPreviewOverlay: (block) => sessionPlannerVisualRenderer.renderVisualPreviewOverlay(block, { readOnlyPlayback: true }),

@@ -1520,9 +1520,14 @@ function getDashboardAttachmentStorageRef(attachment = {}) {
   return bucket && path ? { bucket, path } : null;
 }
 
+function canManageWarmUp() {
+  return canEditSessionPlanner() || Boolean(win.footballScienceCentralState?.canManageSessionWarmUp?.());
+}
+
 let sessionPlannerWorkspaceController;
 const sessionPlannerAppRuntimeComposition = createSessionPlannerAppRuntimeComposition({
 canEditSessionPlanner,
+canManageWarmUp,
 canRemoveSessionPlannerLibraryExerciseFromSelectedFolder,
 clamp,
 dataSafetySnapshotStoreName,
@@ -3281,6 +3286,7 @@ canCurrentUserEditWorkspace,
 canEditLeaderboard,
 canEditPeriodizationWorkspace,
 canEditSessionPlanner,
+canManageWarmUp,
 canViewPrivateMedicalDetails,
 canWriteCentralBackedCache,
 clamp,

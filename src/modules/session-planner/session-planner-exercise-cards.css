@@ -10,6 +10,48 @@
   --session-block-control-count: 1;
 }
 
+#sessionPlannerWorkspace .session-block-row.is-warm-up:not(:last-child) {
+  margin-block-end: .2rem;
+}
+
+#sessionPlannerWorkspace .session-block-row.is-warm-up .session-block-button {
+  border-color: color-mix(in srgb, var(--fs-success) 35%, var(--fs-border)) !important;
+  background: color-mix(in srgb, var(--fs-success) 7%, var(--fs-panel-bg-strong)) !important;
+  color: var(--fs-text-strong) !important;
+}
+
+#sessionPlannerWorkspace .session-block-row.is-warm-up .session-block-button:is(.is-active, :hover) {
+  border-color: var(--fs-success) !important;
+  background: color-mix(in srgb, var(--fs-success) 15%, var(--fs-panel-bg-strong)) !important;
+}
+
+#sessionPlannerWorkspace .session-warm-up-header h2 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+#sessionPlannerWorkspace .session-builder-fields.session-warm-up-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(4.75rem, 6rem);
+}
+
+#sessionPlannerWorkspace .session-warm-up-review-button {
+  width: 100%;
+  margin-block-start: .75rem;
+  padding: .6rem .75rem;
+}
+
+#sessionPlannerWorkspace .session-warm-up-builder:last-child {
+  grid-column: 2 / -1;
+}
+
+@media (max-width: 1180px) {
+  #sessionPlannerWorkspace .session-warm-up-builder:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 #sessionPlannerWorkspace .session-block-row .session-block-button {
   grid-area: 1 / 1;
   padding: var(--session-block-padding-block) var(--session-block-padding-inline);

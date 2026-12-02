@@ -1352,6 +1352,117 @@ test("date-scoped Sessions rejects read-only actors before returning conflict or
   } finally { global.fetch = originalFetch; restoreEnv(env); }
 });
 
+test("app-state grants verified Performance only bounded Warm Up session and template mutations", async () => {
+  const env = snapshotEnv(supabaseEnvKeys), originalFetch = global.fetch;
+  clearEnv(supabaseEnvKeys);
+  Object.assign(process.env, { SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-test-key",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key", APP_STATE_DATABASE_MODE: "database" });
+  const userId = "11111111-1111-4111-8111-111111111111", team = "22222222-2222-4222-8222-222222222222";
+  const organization = "33333333-3333-4333-8333-333333333333", club = "44444444-4444-4444-8444-444444444444";
+  const date = "2026-12-02", now = "2026-12-02T14:00:00.000Z";
+  const headers = { authorization: "Bearer synthetic-warm-up-performance" };
+  const before = { sessions: { [date]: { id: `session-${date}`, date, title: "Training",
+    blocks: [{ id: "regular-1", label: "Block 1", title: "Keep this" }] } } };
+  const library = "football-session-exercise-library-v1";
+  const folders = "football-session-exercise-library-folders-v1";
+  const originalTemplate = { id: "ordinary-template", title: "Team pressing" };
+  let libraryRow = { organization_id: "global", state_key: library, module_id: "exercise-library", revision: 1,
+    value: JSON.stringify([originalTemplate]), updated_at: now, updated_by: "other-user", removed: false };
+  let legacyOwner = true;
+  let ownerLookupFailed = false;
+  const user = { id: userId, app_metadata: { role: "performance", status: "active" } };
+  const storage = createAppStateFetchMock({
+    [appStateSessionPlannerPath]: createAppStateStorageEntry(appStateSessionPlannerKey, JSON.stringify(before)),
+    [`global/${library}.json`]: createAppStateStorageEntry(library, libraryRow.value),
+  }, "performance");
+  const receiptServer = sessionReceiptMemoryHttp(storage, appStateSessionPlannerKey);
+  const databaseCommits = [];
+  try {
+    global.fetch = async (input, options = {}) => {
+      const request = new URL(input);
+      const path = request.pathname;
+      if (path.startsWith("/auth/v1/user") || path.startsWith("/auth/v1/admin/users/")) return Response.json(user);
+      if (path === "/rest/v1/platform_memberships") return Response.json([{ user_id: userId, scope: "team",
+        role: "performance", status: "active", accepted_at: now, team_id: team, club_id: club, organization_id: organization }]);
+      if (path === "/rest/v1/platform_user_profiles" || path === "/rest/v1/platform_module_migration_checkpoints") return Response.json([]);
+      if (path === "/rest/v1/platform_organizations") return Response.json([{ id: organization, status: "active" }]);
+      if (path === "/rest/v1/platform_clubs") return Response.json([{ id: club, organization_id: organization, status: "active" }]);
+      if (path === "/rest/v1/platform_teams") {
+        const scopedLookup = request.searchParams.has("metadata->>legacyTeamId");
+        if (scopedLookup && ownerLookupFailed) return Response.json({}, { status: 503 });
+        return Response.json(scopedLookup && !legacyOwner ? [] : [{ id: team, organization_id: organization, club_id: club, status: "active" }]);
+      }
+      if (path === "/rest/v1/platform_app_state_records" && request.searchParams.get("state_key")?.includes(library)) {
+        return Response.json([libraryRow]);
+      }
+      if (path === "/rest/v1/rpc/write_platform_app_state_record") {
+        const body = JSON.parse(options.body);
+        expect(body.p_state_key).toBe(library);
+        expect(body.p_organization_id).toBe("global");
+        expect(body.p_expected_revision).toBe(libraryRow.revision);
+        databaseCommits.push(path);
+        libraryRow = { ...libraryRow, value: body.p_value, value_hash: body.p_value_hash,
+          updated_by: body.p_updated_by, revision: body.p_next_revision };
+        return Response.json([{ ...libraryRow, applied: true }]);
+      }
+      if (path === "/rest/v1/rpc/commit_session_save") databaseCommits.push(path);
+      return receiptServer(input, options);
+    };
+    const handler = loadFreshAppStateHandler();
+    const read = (key) => callHandler(handler, { method: "GET", url: `/api/app-state?fresh=1&keys=${key}`, headers });
+    const post = (body) => callHandler(handler, { method: "POST", url: "/api/app-state", headers, body: JSON.stringify(body) });
+    const warmUp = { id: `session-${date}-warm-up-1`, label: "Warm Up", title: "Prep", focus: "", material: "Cones", minutes: 12 };
+    const after = structuredClone(before);
+    after.sessions[date].blocks.unshift(warmUp);
+    const add = createSessionDateChanges(before, after, () => "add-warm-up")[0];
+    const addBody = { key: appStateSessionPlannerKey, baseRevision: 1, sessionChange: JSON.stringify(add) };
+    expect((await read(appStateSessionPlannerKey)).payload.canManageSessionWarmUp).toBe(true);
+    expect((await read(library)).payload.canManageSessionWarmUp).toBe(true);
+    expect((await read(folders)).payload).not.toHaveProperty("canManageSessionWarmUp");
+
+    ownerLookupFailed = true;
+    const unavailable = await read(appStateSessionPlannerKey);
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.payload.canManageSessionWarmUp).toBe(false);
+    ownerLookupFailed = false;
+
+    const forbiddenAfter = structuredClone(after);
+    forbiddenAfter.sessions[date].blocks[1].title = "Unrelated edit";
+    const forbidden = createSessionDateChanges(before, forbiddenAfter, () => "unrelated")[0];
+    expect((await post({ ...addBody, sessionChange: JSON.stringify(forbidden) })).status).toBe(403);
+    expect((await post({ key: appStateSessionPlannerKey, baseRevision: 1, value: JSON.stringify(after) })).status).toBe(403);
+    expect((await post({ key: folders, baseRevision: 1, libraryChange: { schema: 1, id: "folder", key: folders, records: [] } })).status).toBe(403);
+    expect(databaseCommits).toHaveLength(0);
+
+    legacyOwner = false;
+    expect((await read(appStateSessionPlannerKey)).payload.canManageSessionWarmUp).toBe(false);
+    const wrongTeam = await post(addBody);
+    expect(wrongTeam.status).toBe(403);
+    expect(wrongTeam.payload).not.toHaveProperty("sessionChange");
+    legacyOwner = true;
+
+    const added = await post(addBody);
+    expect(added.status, JSON.stringify(added.payload)).toBe(200);
+    const receipt = JSON.parse(await decodeSessionStateValue(appStateSessionPlannerKey, added.payload.sessionChange));
+    expect(receipt.value.session.blocks).toEqual(after.sessions[date].blocks);
+    expect((await post(addBody)).status).toBe(200);
+    expect(databaseCommits).toHaveLength(1);
+
+    const template = { id: "exercise-warm-up", exerciseKind: "warm-up", title: "Prep", focus: "", material: "Cones",
+      minutes: 12, createdAt: now, updatedAt: now, createdBy: userId, updatedBy: userId };
+    const libraryChange = { schema: 1, id: "new-template", key: library, records: [{ id: template.id, before: null, after: template }] };
+    const templateBody = { key: library, baseRevision: 1, libraryChange };
+    expect((await post(templateBody)).status).toBe(200);
+    expect((await post(templateBody)).status).toBe(200);
+    expect(JSON.parse(libraryRow.value)).toEqual([originalTemplate, template]);
+    expect(databaseCommits).toHaveLength(2);
+    const overwrite = { ...libraryChange, id: "overwrite", records: [{ id: originalTemplate.id, before: originalTemplate,
+      after: { ...template, id: originalTemplate.id } }] };
+    expect((await post({ ...templateBody, libraryChange: overwrite })).status).toBe(403);
+    expect(JSON.parse(libraryRow.value)).toEqual([originalTemplate, template]);
+  } finally { global.fetch = originalFetch; restoreEnv(env); }
+});
+
 test("app-state accepts Session Planner saves above the shared small JSON limit", async () => {
   const env = snapshotEnv(supabaseEnvKeys);
   const originalFetch = global.fetch;

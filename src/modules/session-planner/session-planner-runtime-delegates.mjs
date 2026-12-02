@@ -53,6 +53,8 @@ export const sessionPlannerRuntimeDelegateMethodNames = Object.freeze([
   "finishSessionPlannerLibraryPointerDrag",
   "deleteSessionPlannerBlock",
   "setSessionPlannerLibraryOpen",
+  "openSessionPlannerWarmUpLibrary",
+  "saveSessionPlannerWarmUp",
   "closeSessionPlannerLibrary",
   "setSessionPlannerAddMenuOpen",
   "setSessionPlannerVisualPreviewOpen",

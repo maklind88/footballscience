@@ -21,6 +21,14 @@ export function createSessionPlannerRuntimeService(deps = {}) {
   const renderSessionPlannerWorkspace = (...args) => delegates.renderSessionPlannerWorkspace(...args);
   const showSessionPlannerToast = (...args) => deps.showSessionPlannerToast?.(...args);
 
+  const getStateWriteContext = (canEdit) => getSessionPlannerRecoveryContext({
+    user: deps.getPlatformAuthStore?.()?.getCurrentUser?.(),
+    bridge: deps.win?.footballScienceCentralState,
+    storageKey: deps.sessionPlannerStorageKey,
+    canEdit,
+    warmUpOnly: canEdit && deps.canEditSessionPlanner?.() !== true,
+  });
+
   const stateService = createSessionPlannerRuntimeStateService({
     canWriteCentralBackedCache: deps.canWriteCentralBackedCache,
     captureBoardHistoryFromState: () => boardHistory?.captureFromState?.(),
@@ -31,12 +39,9 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     findWorkspaceFieldElements: () => Array.from(deps.ui?.sessionPlannerWorkspace?.querySelectorAll("[data-session-field]") || []),
     formatMultiValue: deps.formatSessionPlannerMultiValue,
     getActiveWorkspaceId: deps.getActiveWorkspaceId,
-    getRecoveryContext: () => getSessionPlannerRecoveryContext({
-      user: deps.getPlatformAuthStore?.()?.getCurrentUser?.(),
-      bridge: deps.win?.footballScienceCentralState,
-      storageKey: deps.sessionPlannerStorageKey,
-      canEdit: deps.canEditSessionPlanner?.() === true,
-    }),
+    getRecoveryContext: () => getStateWriteContext(deps.canEditSessionPlanner?.() === true),
+    getSaveContext: () => getStateWriteContext(deps.canEditSessionPlanner?.() === true || deps.canManageWarmUp?.() === true),
+    isWarmUpOnlyWriter: () => deps.canEditSessionPlanner?.() !== true && deps.canManageWarmUp?.() === true,
     getSelectedBlock: delegates.getSessionPlannerSelectedBlock,
     getSessionPlannerState,
     logEvent: deps.logEvent,
@@ -59,7 +64,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
 
   deps.ui?.sessionPlannerWorkspace?.addEventListener?.("click", (event) => {
     const opener = event.target?.closest?.("[data-session-review-local]");
-    if (opener && deps.canEditSessionPlanner?.()) {
+    if (opener && (deps.canEditSessionPlanner?.() || deps.canManageWarmUp?.())) {
       stateService.openLocalSaveReview(opener).catch(() => showSessionPlannerToast("Local saves could not be read.", "warning"));
     }
   });
@@ -96,6 +101,8 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     buildSessionPlannerSelectionAssistant: renderers.buildSessionPlannerSelectionAssistant,
     canEditLeaderboard: deps.canEditLeaderboard,
     canEditSessionPlanner: deps.canEditSessionPlanner,
+    canManageWarmUp: deps.canManageWarmUp,
+    syncWarmUpFieldsFromDom: stateService.syncSelectedBlockFieldsFromDom,
     clamp: deps.clamp,
     clearSelectedSessionPlannerTacticalBoard: delegates.clearSelectedSessionPlannerTacticalBoard,
     cloneSessionPlannerLibraryExercise: library.cloneSessionPlannerLibraryExercise,

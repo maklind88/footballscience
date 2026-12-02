@@ -8,6 +8,7 @@ import {
   getSessionPlannerMedicalBlockRule,
   isSessionPlannerWarmUpBlock,
 } from "./session-planner-medical-block-rules.mjs";
+import { warmUpEditableFields, warmUpFieldValue } from "./session-planner-warm-up-write.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import {
   getLeaderboardTodayValue,
@@ -81,6 +82,8 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     buildSessionPlannerSelectionAssistant,
     canEditLeaderboard = () => false,
     canEditSessionPlanner,
+    canManageWarmUp = () => false,
+    syncWarmUpFieldsFromDom = () => {},
     clamp,
     cloneSessionPlannerLibraryExercise,
     cloneSessionPlannerTacticalElement,
@@ -256,6 +259,7 @@ tacticalFramesController.reset();
 local.sessionPlannerState.selectedDate = dateValue;
 getSessionPlannerPeriodizationBridge?.()?.close({ render: false });
 local.sessionPlannerLibraryOpen = false;
+local.sessionPlannerWarmUpLibraryOpen = false;
 local.sessionPlannerAddMenuOpen = false;
 local.sessionPlannerVisualPreviewOpen = false;
 local.sessionPlannerTacticalboardOpen = false;
@@ -292,13 +296,28 @@ generation += 1;
 }
 return `${prefix}${generation}`;
 }
-function addSessionPlannerBlock({ warmUp = false } = {}) {
-if (!canEditSessionPlanner()) {
+function canEditWarmUp() {
+return canEditSessionPlanner() || canManageWarmUp();
+}
+function writeWarmUpBlock(block, fields = []) {
+return writeSessionPlannerState({ warmUp: { blockId: block.id, fields } });
+}
+function addSessionPlannerBlock({ warmUp = false, template = null } = {}) {
+if (!(warmUp ? canEditWarmUp() : canEditSessionPlanner())) {
 return;
 }
 const session = ensureSessionPlannerSelectedSession();
 const existingWarmUp = warmUp ? session.blocks.find(isSessionPlannerWarmUpBlock) : null;
 if (existingWarmUp) {
+if (template) {
+const fields = warmUpEditableFields.filter((field) => existingWarmUp[field] !== template[field]);
+fields.forEach((field) => { existingWarmUp[field] = template[field]; });
+if (fields.length) {
+markSessionPlannerBlockFieldsUpdated(existingWarmUp, fields);
+writeWarmUpBlock(existingWarmUp, fields);
+}
+setSessionPlannerLibraryOpen(false, { render: false });
+}
 selectSessionPlannerBlock(existingWarmUp.id);
 return existingWarmUp;
 }
@@ -311,13 +330,19 @@ minutes: warmUp ? 12 : 15,
 intensity: warmUp ? 2 : 3,
 diagram: "empty",
 tacticalElements: [],
+...(warmUp && template ? Object.fromEntries(warmUpEditableFields.map((field) => [field, template[field]])) : {}),
 });
 if (warmUp) session.blocks.unshift(block);
 else session.blocks.push(block);
 session.selectedBlockId = block.id;
 local.sessionPlannerAddMenuOpen = false;
+if (warmUp) {
+if (template) setSessionPlannerLibraryOpen(false, { render: false });
+writeWarmUpBlock(block);
+} else {
 renumberSessionPlannerExerciseBlocks(session);
 writeSessionPlannerState();
+}
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 return block;
 }
@@ -461,39 +486,44 @@ clearSessionPlannerLibraryDragState();
 return shouldDrop;
 }
 async function deleteSessionPlannerBlock(blockId) {
-if (!canEditSessionPlanner()) {
-return;
-}
-const session = ensureSessionPlannerSelectedSession();
-const blockIndex = session.blocks.findIndex((block) => block.id === blockId);
+const date = local.sessionPlannerState?.selectedDate;
+let session = getSessionPlannerSelectedSession();
+let blockIndex = session.blocks.findIndex((block) => block.id === blockId);
 if (blockIndex === -1) {
 return;
 }
 const block = session.blocks[blockIndex];
+const warmUp = isSessionPlannerWarmUpBlock(block);
+const canDelete = warmUp ? canEditWarmUp : canEditSessionPlanner;
+if (!canDelete()) return;
 const exerciseName = block?.title || block?.label || "this exercise";
 const shouldDelete = await confirmSessionPlannerAction({
-title: "Delete exercise?",
+title: warmUp ? "Delete warm up?" : "Delete exercise?",
 message: `Are you sure you want to delete "${exerciseName}" from this session?`,
 confirmLabel: "Delete",
 tone: "danger",
 });
-if (!shouldDelete) {
-return;
-}
+if (!shouldDelete || date !== local.sessionPlannerState?.selectedDate || !canDelete()) return;
+session = getSessionPlannerSelectedSession();
+blockIndex = session.blocks.findIndex((candidate) => candidate.id === blockId && isSessionPlannerWarmUpBlock(candidate) === warmUp);
+if (blockIndex < 0) return;
 session.blocks.splice(blockIndex, 1);
 markSessionPlannerBlockDeleted(session.date, blockId);
 if (session.selectedBlockId === blockId) {
 session.selectedBlockId = session.blocks[Math.min(blockIndex, session.blocks.length - 1)]?.id ?? "";
 }
-if (!session.blocks.length) {
-session.title = getScheduledSessionTitleForDate(session.date) || "Session";
-}
+if (warmUp) {
+writeWarmUpBlock(block);
+} else {
+if (!session.blocks.length) session.title = getScheduledSessionTitleForDate(session.date) || "Session";
 renumberSessionPlannerExerciseBlocks(session);
 writeSessionPlannerState();
+}
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
-function setSessionPlannerLibraryOpen(isOpen) {
+function setSessionPlannerLibraryOpen(isOpen, { warmUp = false, render = true } = {}) {
 local.sessionPlannerLibraryOpen = Boolean(isOpen);
+local.sessionPlannerWarmUpLibraryOpen = Boolean(isOpen && warmUp);
 if (local.sessionPlannerLibraryOpen) {
 local.sessionPlannerAddMenuOpen = false;
 local.sessionPlannerPlayerBoardOpen = false;
@@ -503,7 +533,19 @@ local.sessionPlannerLibraryFilterOpen = "";
 local.sessionPlannerLibraryEditExerciseId = "";
 local.sessionPlannerLibraryViewExerciseId = "";
 }
-renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+if (render) renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+}
+function openSessionPlannerWarmUpLibrary() {
+if (!canEditWarmUp()) return;
+local.sessionPlannerLibrarySearchQuery = "";
+local.sessionPlannerLibraryFilterOpen = "";
+setSessionPlannerLibraryOpen(true, { warmUp: true });
+}
+function saveSessionPlannerWarmUp() {
+if (!canEditWarmUp() || !isSessionPlannerWarmUpBlock(getSessionPlannerSelectedBlock())) return;
+syncWarmUpFieldsFromDom();
+const block = getSessionPlannerSelectedBlock();
+return writeWarmUpBlock(block);
 }
 async function closeSessionPlannerLibrary() {
 const editExercise = getSessionPlannerLibraryEditExercise();
@@ -1617,15 +1659,30 @@ return false;
 	setSessionPlannerExerciseLibrary(writeResult.exercises);
 	return true;
 	}
-function applySessionPlannerExercise(exerciseId) {
-if (!canEditSessionPlanner()) {
-return;
-}
+async function applySessionPlannerExercise(exerciseId) {
 const exercise = getSessionPlannerExerciseLibrary().find((item) => item.id === exerciseId);
-const block = getSessionPlannerSelectedBlock();
-if (!exercise || !block) {
-return;
+if (!exercise) return;
+if (exercise.exerciseKind === "warm-up") {
+if (!local.sessionPlannerWarmUpLibraryOpen || !canEditWarmUp()) return;
+const session = getSessionPlannerSelectedSession();
+const warmUp = session.blocks.find(isSessionPlannerWarmUpBlock);
+const hasContent = warmUp && (warmUp.focus || warmUp.material || warmUp.title !== "Warm Up" || warmUp.minutes !== 12);
+const changesContent = hasContent && warmUpEditableFields.some((field) => warmUp[field] !== exercise[field]);
+if (changesContent) {
+const confirmed = await confirmSessionPlannerAction({
+title: "Replace Warm Up?",
+message: `Use "${exercise.title}" for this session? This replaces the current name, minutes, set-up and equipment.`,
+confirmLabel: "Use template",
+tone: "warning",
+});
+const latest = getSessionPlannerSelectedSession();
+if (!confirmed || latest.date !== session.date || latest.blocks.find(isSessionPlannerWarmUpBlock) !== warmUp ||
+    !local.sessionPlannerWarmUpLibraryOpen || !canEditWarmUp()) return;
 }
+return addSessionPlannerBlock({ warmUp: true, template: exercise });
+}
+const block = getSessionPlannerSelectedBlock();
+if (!canEditSessionPlanner() || !block || isSessionPlannerWarmUpBlock(block) || local.sessionPlannerWarmUpLibraryOpen) return;
 if (isSessionPlannerLibraryExerciseArchived(exercise)) {
 showSessionPlannerToast("Restore the exercise before using it in a session.", "warning");
 return;
@@ -1667,10 +1724,16 @@ writeSessionPlannerState();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
 function updateSelectedSessionPlannerBlockField(field, rawValue, options = {}) {
-if (!canEditSessionPlanner()) {
-return;
-}
 const block = getSessionPlannerSelectedBlock();
+const warmUp = isSessionPlannerWarmUpBlock(block);
+if (warmUp ? !canEditWarmUp() || !warmUpEditableFields.includes(field) : !canEditSessionPlanner()) return;
+if (warmUp) {
+rawValue = warmUpFieldValue(field, rawValue);
+if (rawValue === undefined) {
+showSessionPlannerToast(field === "minutes" ? "Enter whole minutes from 0 to 180." : "This Warm Up field is too long.", "warning");
+return false;
+}
+}
 const previousValue = block?.[field];
 if (!assignSessionPlannerBlockFieldValue(block, field, rawValue)) {
 return;
@@ -1682,7 +1745,7 @@ return syncSessionPlannerPostSessionNotesToLibrary(block);
 return false;
 }
 markSessionPlannerBlockFieldsUpdated(block, [field]);
-const saved = writeSessionPlannerState();
+const saved = warmUp ? writeWarmUpBlock(block, [field]) : writeSessionPlannerState();
 if (saved && field === "postSessionNotes" && options.syncExerciseReview) {
 syncSessionPlannerPostSessionNotesToLibrary(block);
 }
@@ -2816,6 +2879,7 @@ addMenuOpen: local.sessionPlannerAddMenuOpen,
 block,
 historyContext: getSessionPlannerHistoryPanelContext(),
 isAdmin,
+canManageWarmUp: canEditWarmUp(),
 leaderboardAwardAction,
 selectedDate: local.sessionPlannerState.selectedDate,
 selectedDateLabel,
@@ -2880,6 +2944,8 @@ let profileWorkspaceFlashTimer = null;
     finishSessionPlannerLibraryPointerDrag,
     deleteSessionPlannerBlock,
     setSessionPlannerLibraryOpen,
+    openSessionPlannerWarmUpLibrary,
+    saveSessionPlannerWarmUp,
     closeSessionPlannerLibrary,
     setSessionPlannerAddMenuOpen,
     setSessionPlannerVisualPreviewOpen,

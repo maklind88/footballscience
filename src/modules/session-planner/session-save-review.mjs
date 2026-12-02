@@ -1,7 +1,7 @@
 import { mountSessionWorkingRecovery } from "./session-working-recovery.mjs";
 import { describeSessionDifferences } from "./session-save-protocol.mjs";
 
-export async function openSessionSaveReview({ document: doc, bridge, legacy, working, onResolved = () => {}, canReview, returnFocus = doc.activeElement }) {
+export async function openSessionSaveReview({ document: doc, bridge, legacy, working, allowUseLocal = true, onResolved = () => {}, canReview, returnFocus = doc.activeElement }) {
   if (!canReview() || doc.querySelector("dialog.session-save-review")) return;
   if (!doc.querySelector("[data-session-save-review-css]")) {
     const link = doc.createElement("link");
@@ -98,7 +98,9 @@ export async function openSessionSaveReview({ document: doc, bridge, legacy, wor
         details.append(summary, comparison); section.append(details);
       }
       const actions = doc.createElement("footer");
-      for (const [label, useLocal] of [["Keep central version", false], ["Use local version", true]]) {
+      const choices = [["Keep central version", false]];
+      if (allowUseLocal) choices.push(["Use local version", true]);
+      for (const [label, useLocal] of choices) {
         const button = doc.createElement("button"); button.type = "button"; button.textContent = label;
         button.addEventListener("click", async () => {
           if (busy || !canReview()) return;

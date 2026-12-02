@@ -55,6 +55,9 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     loadHistory = () => Promise.resolve(),
     restoreHistoryEntry = () => {},
     setLibraryOpen = () => {},
+    openWarmUpLibrary = () => {},
+    saveWarmUp = () => {},
+    saveWarmUpTemplate = () => {},
     selectLibraryFolder = () => {},
     archiveLibraryFolder = () => {},
     startLibraryFolderEdit = () => {},
@@ -216,6 +219,9 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-restore-history]", (el) => restoreHistoryEntry(el.dataset.sessionRestoreHistory))) return;
     if (callIfClosest(event, "[data-session-close-library]", () => closeLibrary())) return;
     if (callIfClosest(event, "[data-session-open-library]", () => setLibraryOpen(true))) return;
+    if (callIfClosest(event, "[data-session-open-warm-up-library]", () => openWarmUpLibrary())) return;
+    if (callIfClosest(event, "[data-session-save-warm-up]", () => saveWarmUp())) return;
+    if (callIfClosest(event, "[data-session-save-warm-up-template]", () => saveWarmUpTemplate())) return;
     if (callIfClosest(event, "[data-session-library-folder]", (el) => selectLibraryFolder(el.dataset.sessionLibraryFolder))) return;
     if (callIfClosest(event, "[data-session-library-archive-folder]", (el) => archiveLibraryFolder(el.dataset.sessionLibraryArchiveFolder))) return;
     if (callIfClosest(event, "[data-session-library-edit-folder]", (el) => startLibraryFolderEdit(el.dataset.sessionLibraryEditFolder))) return;

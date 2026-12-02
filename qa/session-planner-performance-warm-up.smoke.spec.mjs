@@ -1,0 +1,92 @@
+import { expect, test } from "@playwright/test";
+import transport from "../api/_lib/session-state-transport.js";
+import access from "../api/_lib/session-warm-up-access.js";
+import { applyLibraryChange } from "../src/modules/exercise-library/library-save-protocol.mjs";
+import { applySessionDateChange, sameSessionValue, sessionDateValue } from "../src/modules/session-planner/session-save-protocol.mjs";
+import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
+
+test("Performance uses the scoped Warm Up journal and leaves the coaches' session and library records intact", async ({ page }) => {
+  const date = "2026-12-01";
+  const sessionKey = "football-session-planner-v3";
+  const libraryKey = "football-session-exercise-library-v1";
+  const normalBlock = { id: "press", label: "Block 1", title: "Pressing", minutes: 20, objective: "Existing team plan" };
+  const regularExercise = { id: "press-template", title: "Pressing", minutes: 20 };
+  const server = {
+    revision: { [sessionKey]: 1, [libraryKey]: 1 },
+    sessions: { selectedDate: date, sessions: { [date]: { id: "training-qa", date, title: "Training", blocks: [normalBlock] } } },
+    library: JSON.stringify([regularExercise]),
+  };
+  await page.clock.setFixedTime(new Date(date + "T16:00:00Z"));
+  const fixture = await installSetPiecesCentralFixture(page);
+  fixture.actor.id = "qa-performance";
+  fixture.actor.app_metadata.role = "performance";
+
+  await page.route("**/api/app-state**", async (route) => {
+    const request = route.request();
+    const metadata = (key) => ({ revision: server.revision[key], organizationId: "set-pieces-org" });
+    if (request.method() === "GET") {
+      const entries = { [sessionKey]: JSON.stringify(server.sessions), [libraryKey]: server.library };
+      const keys = new URL(request.url()).searchParams.get("keys")?.split(",") || Object.keys(entries);
+      return route.fulfill({ json: {
+        ok: true, canManageSessionWarmUp: true,
+        entries: Object.fromEntries(keys.filter((key) => key in entries).map((key) => [key, entries[key]])),
+        metadata: Object.fromEntries(keys.filter((key) => key in entries).map((key) => [key, metadata(key)])),
+        absentKeys: keys.filter((key) => !(key in entries)),
+      } });
+    }
+    const body = request.postDataJSON();
+    if (body.key === sessionKey && body.sessionChange) {
+      const change = JSON.parse(await transport.decodeSessionStateValue(sessionKey, body.sessionChange));
+      const operation = access.validateWarmUpTransition(change.before, change.after, change.date, sameSessionValue);
+      const current = sessionDateValue(server.sessions, change.date);
+      const result = applySessionDateChange(server.sessions, change);
+      if (!operation || !result.ok || !access.matchesAuthoritativeWarmUp(current, operation, change.date) ||
+        !access.validateWarmUpTransition(current, result.next, change.date, sameSessionValue, true)) {
+        return route.fulfill({ status: 403, json: { ok: false, reason: "Scoped Warm Up permission rejected this change." } });
+      }
+      server.sessions = result.state;
+      server.revision[sessionKey]++;
+      return route.fulfill({ json: { ok: true, metadata: metadata(sessionKey),
+        sessionChange: JSON.stringify({ id: change.id, date: change.date, value: sessionDateValue(server.sessions, change.date) }),
+      } });
+    }
+    if (body.key === libraryKey && access.validateWarmUpTemplateAdd(body.libraryChange, fixture.actor.id)) {
+      const change = body.libraryChange;
+      const result = applyLibraryChange(server.library, change);
+      expect(result.ok).toBe(true);
+      server.library = result.value;
+      server.revision[libraryKey]++;
+      return route.fulfill({ json: { ok: true, value: server.library, metadata: metadata(libraryKey), libraryChange: { id: change.id } } });
+    }
+    return route.fulfill({ status: 403, json: { ok: false, reason: "This role can write only Warm Ups and Warm Up templates." } });
+  });
+
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.canManageSessionWarmUp?.());
+  await page.evaluate(() => document.querySelector("#dashboardModalRoot [data-dashboard-modal-close]")?.click());
+  const root = page.locator("#sessionPlannerWorkspace");
+  const overview = root.locator(".session-blocks-card");
+  await expect(overview.getByRole("button", { name: "Review local saves" })).toBeVisible();
+  await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
+  await root.getByRole("button", { name: "Add exercise" }).click();
+  const menu = root.getByRole("menu");
+  await expect(menu.getByRole("button")).toHaveCount(2);
+  await menu.locator("[data-session-add-warm-up]").click();
+  await expect.poll(() => server.sessions.sessions[date].blocks.length).toBe(2);
+  const form = root.locator(".session-warm-up-builder");
+  await expect(form.locator("[data-session-field]")).toHaveCount(4);
+  await form.getByRole("textbox", { name: "Set-up", exact: true }).fill("Progressive accelerations");
+  await form.getByRole("textbox", { name: "Equipment", exact: true }).fill("Six cones");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => server.sessions.sessions[date].blocks[0]).toMatchObject({
+    title: "Warm Up", focus: "Progressive accelerations", material: "Six cones",
+  });
+  await form.getByRole("button", { name: "Save as template" }).click();
+  await expect.poll(() => JSON.parse(server.library)).toMatchObject([
+    regularExercise, { exerciseKind: "warm-up", title: "Warm Up", material: "Six cones" },
+  ]);
+  expect(server.sessions.sessions[date].blocks[1]).toEqual(normalBlock);
+  await root.getByRole("button", { name: /Block 1 Pressing/ }).click();
+  await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
+  await expect(root.locator('[data-session-delete-block="press"]')).toHaveCount(0);
+});

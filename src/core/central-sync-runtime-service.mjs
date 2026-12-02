@@ -215,6 +215,11 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
   }
 
+  function mayReplayWarmUp(write, bridge) {
+    return write.key === sessionPlannerStorageKey && write.stageKind === "session" &&
+      write.sessionReplay === true && bridge.canManageSessionWarmUp?.() === true;
+  }
+
   async function retryVerifiedSessionRead(readKeys) {
     const bridge = getCentralStateBridge(), key = sessionPlannerStorageKey;
     if (!readKeys.includes(key) || !bridge?.isKeyHydrated?.(key) || !bridge.getSessionPendingState) return;
@@ -522,7 +527,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       retryResult = await bridge.syncKey(write.key, write.value, {
         removed: false,
         baseRevision: retryBaseRevision,
-        ...(write.journalOnlyReplay ? { sessionStaged: true } : {}),
+        ...(write.journalOnlyReplay || mayReplayWarmUp(write, bridge) ? { sessionStaged: true } : {}),
       });
     } finally {
       centralStateActiveWrites.delete(write.key);
@@ -619,6 +624,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       followsActiveWrite: centralStateActiveWrites.has(normalizedKey),
       ...(normalizedKey === sessionPlannerStorageKey ? { sessionViewToken: options.sessionViewToken || bridge.getCachedValueInfo?.(normalizedKey)?.sessionViewToken } : {}),
       previousValue: typeof options.previousValue === "string" ? options.previousValue : undefined,
+      sessionReplay: options.sessionReplay === true,
       setPiecesReplay: Boolean(options.setPiecesReplay || stageKind === "set-pieces"),
       ...(stage ? {
         stage,
@@ -670,7 +676,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
         continue;
       }
       if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") continue;
-      if (write.automatic && bridge.canAutoSyncKey?.(write.key) === false) {
+      if (write.automatic && bridge.canAutoSyncKey?.(write.key) === false && !mayReplayWarmUp(write, bridge)) {
         continue;
       }
       if (write.predecessorAckRevision) {
@@ -717,7 +723,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
               ["hash", "writes", "updatedAt", "deletedAt", "principalScope", "pendingBaseRevision"].some(
                 (field) => entry[field] !== write.pendingEntry?.[field])) continue;
           if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline" ||
-              (write.automatic && bridge.canAutoSyncKey?.(write.key) === false)) continue;
+              (write.automatic && bridge.canAutoSyncKey?.(write.key) === false && !mayReplayWarmUp(write, bridge))) continue;
         }
         result = !staged.ok ? staged : !retryReadOk
           ? { ok: false, reason: "Central deletion could not be verified. Local changes were retained." }

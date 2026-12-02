@@ -11,6 +11,7 @@ const readerSource = source.slice(source.indexOf("  async function readCentralSt
 
 function reader(responses, decodeSessionResponse = async () => {}) {
   return runInNewContext(`${readerSource}\nreadCentralStateBatches`, {
+    SESSION_PLANNER_STATE_KEY: sessions,
     buildCentralStateReadBatches: () => [[medical], [sessions]],
     buildCentralStateReadPath: (keys) => keys[0],
     apiRequest: async (key) => responses[key],
@@ -127,4 +128,16 @@ test("a scoped Sessions read excludes unrelated failures and unsolicited Medical
   expect(result.payload.readKeys).toEqual([sessions]);
   expect(result.payload.entries).toEqual({ [sessions]: "training" });
   expect(result.payload.metadata).toEqual({ [sessions]: { revision: 5 } });
+});
+
+test("only verified Sessions or library reads can publish Warm Up permission", async () => {
+  const library = "football-session-exercise-library-v1";
+  const read = reader({
+    [sessions]: { ok: true, payload: { entries: {}, canManageSessionWarmUp: true } },
+    [library]: { ok: true, payload: { entries: {}, canManageSessionWarmUp: false } },
+    [medical]: { ok: true, payload: { entries: {}, canManageSessionWarmUp: true } },
+  });
+  expect((await read({ keys: [sessions] })).payload.canManageSessionWarmUp).toBe(true);
+  expect((await read({ keys: [library] })).payload.canManageSessionWarmUp).toBe(false);
+  expect((await read({ keys: [medical] })).payload.canManageSessionWarmUp).toBeUndefined();
 });

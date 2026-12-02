@@ -47,6 +47,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     sessionPlannerBlockFieldUpdatedAtKey: deps.sessionPlannerBlockFieldUpdatedAtKey,
     canEditLeaderboard: deps.canEditLeaderboard,
     canEditSessionPlanner: deps.canEditSessionPlanner,
+    canManageWarmUp: deps.canManageWarmUp,
     canWriteCentralBackedCache: deps.canWriteCentralBackedCache,
     clamp: deps.clamp,
     compareMedicalPlayers: deps.compareMedicalPlayers,

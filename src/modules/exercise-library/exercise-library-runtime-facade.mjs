@@ -85,6 +85,7 @@ const exerciseLibraryRuntimeMethodNames = Object.freeze([
   "updateSessionPlannerLibraryExerciseFromEdit",
   "hasSessionPlannerLibraryExerciseEditChanges",
   "saveSessionPlannerLibraryExerciseEditAsCopy",
+  "saveSelectedWarmUpTemplate",
   "normalizeSessionPlannerLibraryTitle",
 ]);
 

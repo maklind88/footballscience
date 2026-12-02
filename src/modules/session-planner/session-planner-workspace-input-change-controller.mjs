@@ -22,6 +22,7 @@ export function bindSessionPlannerWorkspaceInputChangeController(deps = {}) {
     handlePeriodizationFocusOut = () => false,
     updateLibrarySearch = () => {},
     updateSelectedBlockField = () => {},
+    refreshWarmUpOverview = () => {},
     resizeTextarea = () => {},
     updatePlayerBoardSelectedColor = () => {},
     normalizePlayerBoardTeamCount = (value) => value,
@@ -224,6 +225,11 @@ export function bindSessionPlannerWorkspaceInputChangeController(deps = {}) {
       return;
     }
     commitSelectedBlockField(field);
+    if (field.closest?.(".session-warm-up-builder")) {
+      // Keep the next field and toolbar buttons mounted while the user moves focus.
+      if (["title", "minutes"].includes(field.dataset.sessionField)) refreshWarmUpOverview();
+      return;
+    }
     renderWorkspace({ preserveDateStripScroll: true });
   }
 

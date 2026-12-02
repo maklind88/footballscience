@@ -112,7 +112,7 @@ ${listOptions
 
   function renderEditableField(block = {}, key, label, renderOptions = {}) {
     const value = block[key] ?? "";
-    const isAdmin = canEdit();
+    const isAdmin = renderOptions.editable ?? canEdit();
     const isLong = renderOptions.long ?? true;
     const rows = renderOptions.rows ?? 3;
     const inputType = renderOptions.type ?? "text";
@@ -233,10 +233,11 @@ ${listOptions
   `;
   }
 
-  function renderPostSessionNotesCard(block = {}) {
+  function renderPostSessionNotesCard(block = {}, { onlyExisting = false, editable = canEdit() } = {}) {
     const noteValue = block.postSessionNotes ?? "";
     const hasCurrentNote = Boolean(String(noteValue).trim());
     const previousNotes = getReviewNotesForBlock(block);
+    if (onlyExisting && !hasCurrentNote && !previousNotes.length) return "";
     const statusLabel = hasCurrentNote ? "Current note" : previousNotes.length ? `${previousNotes.length} previous` : "Ready after training";
 
     return `
@@ -250,7 +251,7 @@ ${listOptions
       </summary>
       <div class="session-post-notes-body">
         ${
-          canEdit()
+          editable
             ? `
               <label class="session-post-notes-field">
                 <span>Coach reflection</span>
@@ -268,7 +269,7 @@ ${listOptions
                 <li id="sessionNotesNext">What is the focus next session?</li>
               </ul>
             `
-            : renderEditableField(block, "postSessionNotes", "Coach reflection", { rows: 6 })
+            : renderEditableField(block, "postSessionNotes", "Coach reflection", { editable: false, rows: 6 })
         }
       </div>
       ${renderReviewNoteHistory(previousNotes)}
@@ -276,7 +277,7 @@ ${listOptions
   `;
   }
 
-  function renderBlockList(session = { blocks: [] }) {
+  function renderBlockList(session = { blocks: [] }, { canManageWarmUp = false } = {}) {
     if (!session.blocks.length) {
       const scheduledEvent = getScheduleSessionEventForDate(session.date);
       return `
@@ -289,6 +290,7 @@ ${listOptions
       .map((block, index) => {
         const isSelected = block.id === session.selectedBlockId;
         const isWarmUp = isSessionPlannerWarmUpBlock(block);
+        const canEditRow = isAdmin || (isWarmUp && canManageWarmUp);
         const canMoveUp = index > 0 && !isSessionPlannerWarmUpBlock(session.blocks[index - 1]);
         const blockTitle = block.title || block.label || "Empty block";
         const meta = [block.minutes ? `${block.minutes} min` : ""].filter(Boolean).join(" · ");
@@ -310,7 +312,7 @@ ${listOptions
             <small>${escapeHtml(meta || "Ready to build")}</small>
           </button>
           ${
-            isAdmin
+            canEditRow
               ? `
 <div class="session-block-actions">
 ${isWarmUp ? "" : `<div class="session-block-order-controls" aria-label="Move ${escapeHtml(blockTitle)}">

@@ -15,6 +15,7 @@ const { operationIdentity, findSessionReceipt, commitSessionReceipt, sessionEven
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
+const warmUpAccess = require("./_lib/session-warm-up-access.js");
 const {
   isAppStateDatabaseEnabled,
   listAppStateRecords,
@@ -3092,6 +3093,12 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
   return { ok: true, value: rawValue };
 }
 
+async function checkWarmUpAccess(actor, accessConfig) {
+  if (actor?.role !== "performance") return warmUpAccess.denial();
+  const config = accessConfig ?? await readWorkspaceAccessConfig();
+  return warmUpAccess.authorizePerformanceWarmUp(actor, canActorViewWorkspace(actor, "session-planner", config));
+}
+
 function filterStateEntriesForActor(actor, entries = {}) {
   const accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]);
   return Object.entries(entries).reduce((filtered, [key, value]) => {
@@ -3702,8 +3709,13 @@ module.exports = async (req, res) => {
       const libraryAccess = filterStateEntriesForActor(actor, { ...stateObjects.entries,
         ...Object.fromEntries(libraryKeys.map(key => [key, "[]"])) });
       const deniedKeys = libraryKeys.filter(key => !Object.hasOwn(libraryAccess, key));
+      const requestsWarmUp = !requestedKeys ||
+        requestedKeys.includes(SESSION_PLANNER_KEY) || requestedKeys.includes(SESSION_EXERCISE_LIBRARY_KEY);
+      const canManageSessionWarmUp = requestsWarmUp && isAppStateDatabaseEnabled() &&
+        (await checkWarmUpAccess(actor, getWorkspaceAccessConfigFromHubValue(stateObjects.entries[WORKSPACE_HUB_KEY]))).ok;
       return sendJson(res, 200, {
         deniedKeys,
+        ...(requestsWarmUp ? { canManageSessionWarmUp } : {}),
         ok: true,
         // A coach projection must never be used to retire a private recovery copy.
         medicalRecoveryRead: { private: Object.hasOwn(entries, MEDICAL_TEAM_KEY) && canActorViewPrivateMedical(actor),
@@ -3791,12 +3803,19 @@ module.exports = async (req, res) => {
     let libraryChange = null;
     let setPieceChange = null;
     let setPiecesProtocol = null;
+    let delegatedWarmUp = false;
     let incomingValue;
     if (body?.sessionChange !== undefined) {
       if (key !== SESSION_PLANNER_KEY) return sendJson(res, 400, { ok: false, reason: "Date changes are only supported for Sessions." });
       // Authorize before returning any central content or conflict information.
       const access = await measure("authorize", () => authorizeStateWrite(actor, key, previousEntry?.value || '{"sessions":{}}', false, { previousEntry, clientBaseRevision }));
-      if (!access.ok) return sendJson(res, access.status || 403, { ok: false, reason: access.reason });
+      if (!access.ok) {
+        const scoped = await measure("warmUpAccess", () => checkWarmUpAccess(actor));
+        if (!scoped.ok) return sendJson(res, scoped.status === 503 ? 503 : access.status || 403, {
+          ok: false, reason: scoped.status === 503 ? scoped.reason : access.reason,
+        });
+        delegatedWarmUp = true;
+      }
       if (!isAppStateDatabaseEnabled()) {
         return sendJson(res, 503, { ok: false, code: "SESSION_DATABASE_REQUIRED",
           reason: "Central training storage is not ready. Your local changes are retained for retry." });
@@ -3805,6 +3824,12 @@ module.exports = async (req, res) => {
       try {
         sessionChange = JSON.parse(await decodeSessionStateValue(key, body.sessionChange));
         sessionProtocol.validateSessionDateChange(sessionChange);
+        const state = JSON.parse(previousEntry?.value || '{"sessions":{}}');
+        const current = delegatedWarmUp ? sessionProtocol.sessionDateValue(state, sessionChange.date) : null;
+        const operation = delegatedWarmUp
+          ? warmUpAccess.validateWarmUpTransition(sessionChange.before, sessionChange.after, sessionChange.date, sessionProtocol.sameSessionValue)
+          : null;
+        if (delegatedWarmUp && !operation) return sendJson(res, 403, warmUpAccess.denial());
         if (isAppStateDatabaseEnabled()) {
           sessionIdentity = operationIdentity(actor, previousEntry || normalizeStateEntry(key, "", actor), sessionChange, sessionProtocol.canonicalSessionValue);
           const receipt = await measure("receiptLookup", () => findSessionReceipt(sessionIdentity));
@@ -3813,8 +3838,18 @@ module.exports = async (req, res) => {
             return sendJson(res, 200, await sessionReceiptResponse(req, receipt.entry, sessionChange, sessionProtocol, receipt.acceptedRevision));
           }
         }
-        const merged = sessionProtocol.applySessionDateChange(JSON.parse(previousEntry?.value || '{"sessions":{}}'), sessionChange);
+        if (delegatedWarmUp && !warmUpAccess.matchesAuthoritativeWarmUp(current, operation, sessionChange.date)) {
+          return sendJson(res, 409, { ok: false, reason: "This Warm Up has changed. Review your local edit.",
+            conflicts: ["This Warm Up has changed."], currentRevision: previousEntry?.revision || 0 });
+        }
+        const merged = sessionProtocol.applySessionDateChange(state, sessionChange);
         if (!merged.ok) return sendJson(res, 409, { ok: false, reason: "This training has conflicting changes. Review your local edit.", conflicts: merged.conflicts, currentRevision: previousEntry?.revision || 0 });
+        if (delegatedWarmUp) {
+          const result = warmUpAccess.validateWarmUpTransition(current, merged.next, sessionChange.date, sessionProtocol.sameSessionValue, true);
+          if (!result || (result.action !== "noop" && (result.action !== operation.action || result.id !== operation.id))) {
+            return sendJson(res, 403, warmUpAccess.denial());
+          }
+        }
         incomingValue = JSON.stringify(merged.state);
       } catch (error) {
         return sendJson(res, error.status || 400, { ok: false, reason: error.message || "Invalid session date change." });
@@ -3824,14 +3859,29 @@ module.exports = async (req, res) => {
         return sendJson(res, 400, { ok: false, reason: "Record changes are only supported for the Exercise Library." });
       }
       const access = await measure("authorize", () => authorizeStateWrite(actor, key, previousEntry?.value || "[]", false, { previousEntry, clientBaseRevision }));
-      if (!access.ok) return sendJson(res, access.status || 403, { ok: false, reason: access.reason });
+      if (!access.ok) {
+        const scoped = key === SESSION_EXERCISE_LIBRARY_KEY
+          ? await measure("warmUpAccess", () => checkWarmUpAccess(actor))
+          : warmUpAccess.denial();
+        if (!scoped.ok) return sendJson(res, scoped.status === 503 ? 503 : access.status || 403, {
+          ok: false, reason: scoped.status === 503 ? scoped.reason : access.reason,
+        });
+        delegatedWarmUp = true;
+      }
       if (!isAppStateDatabaseEnabled()) return sendJson(res, 503, { ok: false, reason: "Versioned library storage is unavailable. Local changes were retained." });
       try {
         const protocol = await import("../src/modules/exercise-library/library-save-protocol.mjs");
         libraryChange = body.libraryChange;
         if (libraryChange?.key !== key) throw new Error("Library change key mismatch.");
-        const applied = protocol.applyLibraryChange(previousEntry?.value || "[]", libraryChange);
+        if (delegatedWarmUp && !warmUpAccess.validateWarmUpTemplateAdd(libraryChange, actor.id)) {
+          return sendJson(res, 403, warmUpAccess.denial());
+        }
+        const current = previousEntry?.value || "[]";
+        const applied = protocol.applyLibraryChange(current, libraryChange);
         if (!applied.ok) return sendJson(res, 409, { ok: false, reason: "This library record has conflicting changes. Your version was retained.", conflicts: applied.conflicts, currentRevision: previousEntry?.revision || 0 });
+        if (delegatedWarmUp && !warmUpAccess.validateMergedWarmUpTemplateAdd(
+          protocol.libraryRecords(current), protocol.libraryRecords(applied.value), libraryChange.records[0].after, protocol.sameLibraryRecord,
+        )) return sendJson(res, 403, warmUpAccess.denial());
         if (applied.unchanged && previousEntry?.revision > 0) return sendJson(res, 200, {
           ok: true, key, value: previousEntry.value, metadata: getStateEntryMetadata(previousEntry), libraryChange: { id: libraryChange.id },
         });
@@ -3875,10 +3925,11 @@ module.exports = async (req, res) => {
     } else {
       incomingValue = key === SESSION_PLANNER_KEY ? await decodeSessionStateValue(key, body?.value) : body?.value;
     }
-    const authorization = await measure("authorize", () => authorizeStateWrite(actor, key, incomingValue, false, {
-      previousEntry,
-      clientBaseRevision,
-    }));
+    const authorization = delegatedWarmUp ? { ok: true, value: incomingValue, merged: true }
+      : await measure("authorize", () => authorizeStateWrite(actor, key, incomingValue, false, {
+        previousEntry,
+        clientBaseRevision,
+      }));
     if (!authorization.ok) {
       return sendJson(res, authorization.status || 403, { ok: false, ...authorization });
     }

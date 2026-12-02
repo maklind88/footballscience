@@ -1,5 +1,6 @@
 import { prepareLibraryViewChange } from "./library-view-changes.mjs";
 import { reuseUnchangedLibraryBackup } from "./exercise-library-backup-value.mjs";
+import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
 function defaultNoop() {}
@@ -68,6 +69,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
       archiveView: "active",
       editExerciseId: "",
       filterOpen: "",
+      isWarmUpLibrary: false,
       phaseFilter: "all",
       phaseFilters: [],
       searchQuery: "",
@@ -109,7 +111,11 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   }
 
   function getSessionPlannerLibraryExercisesByArchiveState(archiveView = state().archiveView) {
-    return stateAdapter.getExercisesByArchiveState(getSessionPlannerExerciseLibrary(), archiveView);
+    return stateAdapter.getExercisesByArchiveState(getRegularLibraryExercises(), archiveView);
+  }
+
+  function getRegularLibraryExercises() {
+    return getSessionPlannerExerciseLibrary().filter((exercise) => !isWarmUpLibraryExercise(exercise));
   }
 
   function getSessionPlannerActiveExerciseLibrary() {
@@ -117,7 +123,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   }
 
   function getSessionPlannerLibraryArchiveCounts() {
-    return stateAdapter.getArchiveCounts(getSessionPlannerExerciseLibrary());
+    return stateAdapter.getArchiveCounts(getRegularLibraryExercises());
   }
 
   function parseSessionPlannerExerciseLibraryPayload(rawLibrary) {
@@ -139,10 +145,15 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     return stateAdapter.createExerciseBackupEnvelope(exercises);
   }
 
-  function writeSessionPlannerExerciseLibraryToStorage(exercises = []) {
+  function writeSessionPlannerExerciseLibraryToStorage(exercises = [], { warmUpTemplate = false } = {}) {
     const normalizedLibrary = normalizeSessionPlannerExerciseLibraryList(exercises);
     const bridge = win.footballScienceCentralState;
-    if (bridge?.usesLibraryStorage?.(storageKeys.exercises)) {
+    const usesJournal = bridge?.usesLibraryStorage?.(storageKeys.exercises);
+    if (warmUpTemplate && bridge?.saveLibrary && !win.platformAuthStore?.isDevMode?.() && !usesJournal) {
+      return Promise.resolve(createSafeStorageResult("exercises", normalizedLibrary,
+        new Error("An earlier local library version is still pending. Review local library saves first.")));
+    }
+    if (usesJournal) {
       const beforeView = getExerciseLibrary() || readSessionPlannerExerciseLibrary();
       const observed = observedLibraryValues.get(storageKeys.exercises);
       if (!observed || observed.scope !== bridge.getReadScope?.()) return Promise.resolve(createSafeStorageResult("exercises", normalizedLibrary, new Error("Reload this library before editing.")));
@@ -623,9 +634,15 @@ export function createExerciseLibraryRuntimeController(options = {}) {
 
   function getFilteredSessionPlannerExerciseLibrary() {
     const current = state();
+    const searchQuery = String(current.searchQuery || "").trim().toLowerCase();
+    if (current.isWarmUpLibrary) {
+      return getSessionPlannerExerciseLibrary().filter((exercise) =>
+        isWarmUpLibraryExercise(exercise) && [exercise.title, exercise.focus, exercise.material]
+          .join(" ").toLowerCase().includes(searchQuery)
+      ).sort(compareSessionPlannerLibraryExercises);
+    }
     const phaseFilters = getSessionPlannerLibraryFilterValues("phase");
     const subPhaseFilters = getSessionPlannerLibraryFilterValues("subPhase");
-    const searchQuery = String(current.searchQuery || "").trim().toLowerCase();
     return getSessionPlannerLibraryExercisesByArchiveState()
       .filter((exercise) => {
         const searchableText = [
@@ -701,7 +718,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     const currentId = state().editExerciseId;
     if (!currentId) return null;
     const exercise = getSessionPlannerLibraryExerciseById(currentId);
-    if (!exercise || isSessionPlannerLibraryExerciseArchived(exercise)) {
+    if (!exercise || isWarmUpLibraryExercise(exercise) || isSessionPlannerLibraryExerciseArchived(exercise)) {
       setUiState({ editExerciseId: "" });
       return null;
     }
@@ -712,7 +729,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     const currentId = state().viewExerciseId;
     if (!currentId) return null;
     const exercise = getSessionPlannerLibraryExerciseById(currentId);
-    if (!exercise) {
+    if (!exercise || isWarmUpLibraryExercise(exercise)) {
       setUiState({ viewExerciseId: "" });
       return null;
     }
@@ -721,7 +738,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
 
   function startSessionPlannerLibraryExerciseView(exerciseId) {
     const exercise = getSessionPlannerLibraryExerciseById(exerciseId);
-    if (!exercise) return;
+    if (!exercise || isWarmUpLibraryExercise(exercise)) return;
     setUiState({ viewExerciseId: exercise.id, editExerciseId: "", filterOpen: "" });
     renderWorkspace({ preserveDateStripScroll: true });
   }
@@ -734,7 +751,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   function startSessionPlannerLibraryExerciseEdit(exerciseId) {
     if (!canEdit()) return;
     const exercise = getSessionPlannerLibraryExerciseById(exerciseId);
-    if (!exercise) return;
+    if (!exercise || isWarmUpLibraryExercise(exercise)) return;
     if (isSessionPlannerLibraryExerciseArchived(exercise)) {
       showToast("Restore the exercise before editing it.", "warning");
       return;
@@ -850,6 +867,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     renderSessionPlannerLibraryResults,
     restoreSessionPlannerExerciseLibraryFolder: (folderId) => actions().restoreFolder?.(folderId),
     saveSessionPlannerLibraryExerciseEditAsCopy: (exerciseId) => actions().saveExerciseEditAsCopy?.(exerciseId),
+    saveSelectedWarmUpTemplate: () => actions().saveSelectedWarmUpTemplate?.(),
     selectSessionPlannerLibraryFolder,
     setSessionPlannerLibraryFilterValues,
     startSessionPlannerExerciseLibraryFolderEdit: (folderId) => actions().startFolderEdit?.(folderId),

@@ -1,7 +1,8 @@
 import { sameSessionValue } from "./session-save-protocol.mjs";
 
-export function getSessionPlannerRecoveryContext({ user, bridge, storageKey, canEdit = false } = {}) {
-  if (!user?.id || !canEdit || bridge?.canAutoSyncKey?.(storageKey) === false) return null;
+export function getSessionPlannerRecoveryContext({ user, bridge, storageKey, canEdit = false, warmUpOnly = false } = {}) {
+  if (!user?.id || !canEdit) return null;
+  if (warmUpOnly ? !bridge?.canManageSessionWarmUp?.() : bridge?.canAutoSyncKey?.(storageKey) === false) return null;
   const status = bridge?.getStatus?.() || {};
   const metadata = status.metadata?.[storageKey] || {};
   const revision = Number(metadata.revision ?? 0);

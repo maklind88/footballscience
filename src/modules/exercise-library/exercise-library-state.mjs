@@ -6,6 +6,8 @@ export const sessionPlannerExerciseLibraryFoldersStorageKey = "football-session-
 export const sessionPlannerExerciseLibraryFoldersBackupStorageKey = "football-session-exercise-library-folders-backup-v1";
 export const sessionPlannerExerciseLibraryFoldersBackupSchema = "football-session-exercise-library-folders-backup-v1";
 export const sessionPlannerExerciseLibraryVersionLimit = 8;
+export const warmUpExerciseKind = "warm-up";
+export const warmUpTemplateLimits = Object.freeze({ title: 160, text: 4000, minutes: 180 });
 export const sessionPlannerLibrarySortOptions = Object.freeze([
   Object.freeze({ value: "updated", label: "Recently updated" }),
   Object.freeze({ value: "created", label: "Newest created" }),
@@ -69,6 +71,10 @@ function freezeList(list = []) {
 
 export function normalizeExerciseLibraryMultiValue(value) {
   return defaultNormalizeMultiValue(value);
+}
+
+export function isWarmUpLibraryExercise(exercise) {
+  return exercise?.exerciseKind === warmUpExerciseKind;
 }
 
 export function normalizeExerciseLibraryTags(value) {
@@ -205,9 +211,24 @@ export function createExerciseLibraryStateAdapter(options = {}) {
     const now = getNow();
     const createdAt = normalizeTimestamp(source.createdAt) || now;
     const updatedAt = normalizeTimestamp(source.updatedAt) || createdAt;
-    const archivedAt = normalizeTimestamp(source.archivedAt);
     const createdBy = String(source.createdBy || "").trim();
     const updatedBy = String(source.updatedBy || createdBy || "").trim();
+    if (isWarmUpLibraryExercise(source)) {
+      const minutes = Number(source.minutes);
+      return {
+        id: String(source.id || "").trim() || createStableId("exercise"),
+        exerciseKind: warmUpExerciseKind,
+        title: String(source.title || "").trim() || "Warm Up",
+        focus: String(source.focus || "").trim(),
+        material: String(source.material || "").trim(),
+        minutes: Number.isFinite(minutes) ? Math.max(0, minutes) : 0,
+        createdAt,
+        createdBy,
+        updatedAt,
+        updatedBy,
+      };
+    }
+    const archivedAt = normalizeTimestamp(source.archivedAt);
     return {
       ...createBlock({
         ...source,
@@ -229,6 +250,7 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   }
 
   function cloneExercise(exercise = {}) {
+    if (isWarmUpLibraryExercise(exercise)) return createExercise(exercise);
     return createExercise({
       ...exercise,
       playerBoardPositions: normalizePlayerBoardPositions(exercise.playerBoardPositions),

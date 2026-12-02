@@ -37,6 +37,8 @@ export function createExerciseLibraryRenderer(options = {}) {
       archiveView: "active",
       editingFolderId: "",
       filterOpen: "",
+      isWarmUpLibrary: false,
+      canManageWarmUp: false,
       searchQuery: "",
       selectedFolderId: "all",
       sortMode: "updated",
@@ -188,6 +190,7 @@ ${escapeHtml(option.label)}
 
   function getCountLabel(count) {
     const context = readContext();
+    if (context.isWarmUpLibrary) return `${count} warm-up template${count === 1 ? "" : "s"}`;
     const statusLabel = context.archiveView === "archived" ? "archived " : "";
     const folderName = context.getFolderName();
     const folderLabel = context.selectedFolderId === "all" ? "" : ` in ${folderName}`;
@@ -611,8 +614,23 @@ Archive
     : `${renderActionButton(exercise, "Use", "data-session-use-exercise", "session-library-use-button")}${renderActionButton(exercise, "View", "data-session-view-exercise")}${renderActionButton(exercise, "Edit", "data-session-edit-library-exercise")}${removeButton}${renderActionButton(exercise, "Archive", "data-session-delete-library-exercise", "session-library-delete-button")}`}</div>`;
   }
 
+  function renderWarmUpList(exercises, canManageWarmUp) {
+    if (!exercises.length) return '<p class="session-library-empty">No warm-up templates found.</p>';
+    return exercises.map((exercise) => `
+      <article class="session-library-item session-warm-up-library-item">
+        <div class="session-library-item-main">
+          <strong>${escapeHtml(exercise.title || "Warm Up")}</strong>
+          ${exercise.focus ? `<p class="session-warm-up-library-setup">${renderFieldText(exercise.focus)}</p>` : ""}
+        </div>
+        <div class="session-library-row-meta"><span>${escapeHtml(exercise.minutes)} min</span></div>
+        ${canManageWarmUp ? `<div class="session-library-actions">${renderActionButton(exercise, "Use", "data-session-use-exercise", "session-library-use-button")}</div>` : ""}
+      </article>
+    `).join("");
+  }
+
   function renderList(exercises = readContext().getFilteredExercises()) {
     const context = readContext();
+    if (context.isWarmUpLibrary) return renderWarmUpList(exercises, context.canManageWarmUp);
     const isAdmin = canEdit();
     if (!exercises.length) return `<p class="session-library-empty">No ${context.archiveView === "archived" ? "archived " : ""}exercises found for this filter.</p>`;
     return exercises.map((exercise) => {
@@ -631,20 +649,18 @@ Archive
       return "";
     }
     const filteredExercises = context.getFilteredExercises();
-    const editExercise = context.getEditExercise();
-    const viewExercise = context.getViewExercise();
-    const phaseOptions = context.getOptionValues("phase");
-    const subPhaseOptions = context.getOptionValues("subPhase");
+    const isWarmUp = context.isWarmUpLibrary;
+    const title = isWarmUp ? "Warm Up Library" : "Exercise Library";
     return `
     <div class="session-library-overlay" data-session-library-overlay>
-      <section class="session-library-modal" role="dialog" aria-modal="true" aria-label="Exercise Library">
+      <section class="session-library-modal${isWarmUp ? " session-warm-up-library-modal" : ""}" role="dialog" aria-modal="true" aria-label="${title}">
         <header class="session-library-modal-head">
-          <h2>Exercise Library</h2>
+          <h2>${title}</h2>
           <button type="button" class="session-library-close-button" data-session-close-library aria-label="Close library">Close</button>
         </header>
         <div class="session-library-controls">
           <div class="session-library-toolbar-top">
-            ${renderArchiveTabs()}
+            ${isWarmUp ? "" : renderArchiveTabs()}
             <span class="session-library-count" role="status">${escapeHtml(getCountLabel(filteredExercises.length))}</span>
           </div>
           <div class="session-library-filter-row">
@@ -653,13 +669,13 @@ Archive
               <input
                 type="search"
                 value="${escapeHtml(context.searchQuery)}"
-                placeholder="Find exercise..."
+                placeholder="${isWarmUp ? "Find warm-up..." : "Find exercise..."}"
                 data-session-library-search
               />
             </label>
-            ${renderFilter("Phase", "phase", phaseOptions)}
-            ${renderFilter("Sub-phase", "subPhase", subPhaseOptions)}
-            ${renderSortControl()}
+            ${isWarmUp ? "" : `${renderFilter("Phase", "phase", context.getOptionValues("phase"))}
+            ${renderFilter("Sub-phase", "subPhase", context.getOptionValues("subPhase"))}
+            ${renderSortControl()}`}
             <button type="button" class="session-library-reset-search" data-session-library-reset-search
               aria-label="Reset search settings" title="Reset search settings">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -669,13 +685,12 @@ Archive
           </div>
         </div>
         <div class="session-library-modal-body">
-          ${renderFolders()}
+          ${isWarmUp ? "" : renderFolders()}
           <div class="session-library-modal-grid">
             ${renderList(filteredExercises)}
           </div>
         </div>
-        ${renderEditDialog(editExercise)}
-        ${renderViewDialog(viewExercise)}
+        ${isWarmUp ? "" : `${renderEditDialog(context.getEditExercise())}${renderViewDialog(context.getViewExercise())}`}
       </section>
     </div>
   `;
@@ -730,7 +745,7 @@ Archive
     const editDialog = workspace?.querySelector("[data-session-library-edit-dialog]");
     const libraryCount = workspace?.querySelector(".session-library-count");
     const archiveTabs = workspace?.querySelector(".session-library-archive-tabs");
-    const editExercise = context.getEditExercise();
+    const editExercise = context.isWarmUpLibrary ? null : context.getEditExercise();
     if (libraryGrid) {
       libraryGrid.innerHTML = renderList(filteredExercises);
     }

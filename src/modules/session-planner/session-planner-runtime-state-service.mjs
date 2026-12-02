@@ -2,6 +2,8 @@ import { openSessionSaveReview } from "./session-save-review.mjs";
 import { createSessionPlannerRecoveryController, getSessionPlannerQuotaSnapshotId } from "./session-planner-recovery-controller.mjs";
 import { createSessionLocalReviewService } from "./session-local-review-service.mjs";
 import { sessionStateForStorage } from "./session-tactical-storage.mjs";
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { projectWarmUpWrite, warmUpEditableFields, warmUpFieldValue } from "./session-planner-warm-up-write.mjs";
 
 export function createSessionPlannerRuntimeStateService(deps = {}) {
   const {
@@ -15,6 +17,8 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
     formatMultiValue = (value) => value,
     getActiveWorkspaceId = () => "",
     getRecoveryContext = () => null,
+    getSaveContext = getRecoveryContext,
+    isWarmUpOnlyWriter = () => false,
     getSelectedBlock = () => null,
     getSessionPlannerState = () => null,
     logEvent = () => {},
@@ -104,7 +108,7 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
     const { value, context, previousValue } = fallback;
     const bridge = win.footballScienceCentralState;
     if (usesSessionJournal()) {
-      if (!context?.scope || getRecoveryContext()?.scope !== context.scope) throw new Error("Account or team changed. Local changes were retained.");
+      if (!context?.scope || getSaveContext()?.scope !== context.scope) throw new Error("Account or team changed. Local changes were retained.");
       const result = await bridge.stageSessionWrite(value, { previousValue, previousPending: fallback.previousPending, draftToken: fallback.draftToken });
       if (!result.ok) throw new Error(result.reason || "Local save storage failed.");
       fallback.journaled = true;
@@ -140,7 +144,7 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
         await persistQuotaFallbackSnapshot(currentFallback);
         if (pendingQuotaFallback && pendingQuotaFallback.context?.scope === currentFallback.context?.scope) continue;
         if (!canWriteCentralBackedCache() || !currentFallback.context?.scope ||
-            getRecoveryContext()?.scope !== currentFallback.context.scope) {
+            getSaveContext()?.scope !== currentFallback.context.scope) {
           succeeded = false;
           setSaveStatus("issue", "Saved locally; sync pending");
           continue;
@@ -173,7 +177,7 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
   }
 
   function queueQuotaFallback(value, previousValue) {
-    const context = getRecoveryContext();
+    const context = getSaveContext();
     const draftToken = usesSessionJournal() ? win.footballScienceCentralState.rememberSessionDraft?.(value, previousValue) : null;
     let previousPending = false;
     try { previousPending = Boolean(JSON.parse(rawDataSafetyGetItem("football-data-safety-v1") || "{}").entries?.[sessionPlannerStorageKey]?.pendingCentralSync); } catch {}
@@ -233,23 +237,25 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
   function syncSelectedBlockFieldsFromDom() {
     const block = getSelectedBlock();
     if (!block) return;
-    let hasChanged = false;
+    const warmUp = isSessionPlannerWarmUpBlock(block);
+    if (isWarmUpOnlyWriter() && !warmUp) return;
     const changedFields = [];
     findWorkspaceFieldElements().forEach((field) => {
       const fieldKey = field.dataset.sessionField;
-      if (!fieldKey || !(fieldKey in block)) return;
+      if (!fieldKey || !(fieldKey in block) || (warmUp && !warmUpEditableFields.includes(fieldKey))) return;
       const previousValue = block[fieldKey];
+      const value = warmUp ? warmUpFieldValue(fieldKey, field.value) : field.value;
+      if (value === undefined) return;
       if (
-        assignBlockFieldValue(block, fieldKey, field.value) &&
+        assignBlockFieldValue(block, fieldKey, value) &&
         !areBlockFieldValuesEqual(previousValue, block[fieldKey])
       ) {
-        hasChanged = true;
         changedFields.push(fieldKey);
       }
     });
-    if (hasChanged) {
+    if (changedFields.length) {
       markBlockFieldsUpdated(block, changedFields);
-      writeState();
+      writeState(warmUp ? { warmUp: { blockId: block.id, fields: changedFields } } : undefined);
     }
   }
 
@@ -338,7 +344,7 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
 
   async function retryWorkingCopy(token, expectedScope) {
     await flushQuotaFallback();
-    const context = getRecoveryContext();
+    const context = getSaveContext();
     const draft = win.footballScienceCentralState?.getSessionWorkingCopy?.();
     if (!context?.ready || context.scope !== expectedScope || !draft || draft.token !== token) {
       return { ok: false, reason: "Work or access changed. Review the latest unsaved work before retrying." };
@@ -354,20 +360,24 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
   }
 
   async function openLocalSaveReview(returnFocus = win.document.activeElement) {
-    const context = getRecoveryContext();
+    const scoped = isWarmUpOnlyWriter();
+    const getReviewContext = scoped ? getSaveContext : getRecoveryContext;
+    const context = getReviewContext();
     const centralBridge = win.footballScienceCentralState;
     const bridge = centralBridge?.hydrateSessionState
-      ? { ...centralBridge, hydrate: centralBridge.hydrateSessionState } : centralBridge;
+      ? { ...centralBridge, hydrate: centralBridge.hydrateSessionState,
+          ...(scoped ? { prepareSessionLocalReview: undefined } : {}) } : centralBridge;
     if (!context?.ready || !bridge?.getSessionCentralValue) return;
     let expectedLocalValue;
     try { expectedLocalValue = win.localStorage.getItem(sessionPlannerStorageKey); } catch {}
-    const legacy = createSessionLocalReviewService({
+    const legacy = scoped ? { list: async () => [] } : createSessionLocalReviewService({
       openDatabase: openDataSafetyDatabase, getContext: getRecoveryContext,
       getCentralValue: () => bridge.getSessionCentralValue(),
       save: (value) => bridge.syncKey(sessionPlannerStorageKey, value), storageKey: sessionPlannerStorageKey,
     });
     return openSessionSaveReview({ document: win.document, bridge, legacy, returnFocus,
-      canReview: () => getRecoveryContext()?.scope === context.scope && getRecoveryContext()?.ready,
+      allowUseLocal: !scoped,
+      canReview: () => isWarmUpOnlyWriter() === scoped && getReviewContext()?.scope === context.scope && getReviewContext()?.ready,
       working: { get: () => centralBridge.getSessionWorkingCopy?.(), retry: (token) => retryWorkingCopy(token, context.scope) },
       onResolved: async () => {
         await bridge.hydrate({ fresh: true });
@@ -399,9 +409,11 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
     return mergedState;
   }
 
-  function writeState() {
+  function writeState({ warmUp } = {}) {
     const state = getSessionPlannerState();
     if (!state) return false;
+    const restricted = isWarmUpOnlyWriter();
+    if (restricted && (!warmUp || !getSaveContext()?.ready)) return false;
     let nextValue = "";
     let previousValue = null;
     try {
@@ -417,8 +429,10 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
         existingState = null;
         rawExistingState = null;
       }
-      const nextState = existingState ? mergeStateForWrite(existingState, state) : cloneState(state);
-      nextValue = JSON.stringify(sessionStateForStorage(nextState, storedState, existingState));
+      const projected = restricted ? projectWarmUpWrite(storedState || {}, state, warmUp) : null;
+      const nextState = restricted ? cloneState(projected)
+        : existingState ? mergeStateForWrite(existingState, state) : cloneState(state);
+      nextValue = JSON.stringify(projected || sessionStateForStorage(nextState, storedState, existingState));
       if (rawExistingState === nextValue) {
         setSessionPlannerState(nextState);
         if (usesSessionJournal() && !quotaFallbackLastResult && canWriteCentralBackedCache()) {

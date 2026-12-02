@@ -219,7 +219,7 @@ return `
 </div>
 <div>
 <strong>${escapeHtml(block.title || "Untitled block")}</strong>
-<span>${escapeHtml(getSessionPlannerPrintMultiValue(block.phase))} / ${escapeHtml(getSessionPlannerPrintMultiValue(block.subPhase))}</span>
+${isSessionPlannerWarmUpBlock(block) ? "" : `<span>${escapeHtml(getSessionPlannerPrintMultiValue(block.phase))} / ${escapeHtml(getSessionPlannerPrintMultiValue(block.subPhase))}</span>`}
 <p>${escapeHtml(getSessionPlannerPrintFieldValue(block.focus, ""))}</p>
 </div>
 </article>
@@ -337,20 +337,30 @@ const phaseLabel = [
 getSessionPlannerPrintMultiValue(block.phase, ""),
 getSessionPlannerPrintMultiValue(block.subPhase, ""),
 ].filter(Boolean).join(" / ");
+const isWarmUp = isSessionPlannerWarmUpBlock(block);
 const organization = getSessionPlannerPrintFieldValue(block.organization, "");
 const principles = getSessionPlannerPrintFieldValue(block.principles, "");
+const notes = isWarmUp ? [
+  ["Set-up", getSessionPlannerPrintFieldValue(block.focus, "")],
+  ["Equipment", getSessionPlannerPrintFieldValue(block.material, "")],
+  ["Organization", organization],
+  ["Coaching Points & Principles", principles],
+].filter(([, value]) => value) : [
+  ["Organization", organization],
+  ["Coaching Points & Principles", principles],
+];
 return `
     <article class="session-print-feature-block">
       <header>
         <div class="session-print-feature-title">
           <span>${escapeHtml(getPrintBlockLabel(block, number))} · ${Number(block.minutes) || "-"} min</span>
           <strong>${escapeHtml(block.title || "Untitled block")}</strong>
-          <small>${escapeHtml(phaseLabel || "Phase not set")}</small>
+          ${phaseLabel || !isWarmUp ? `<small>${escapeHtml(phaseLabel || "Phase not set")}</small>` : ""}
         </div>
+        ${notes.length ? `
         <div class="session-print-feature-notes">
-          ${renderSessionPlannerPrintFeatureNote("Organization", organization)}
-          ${renderSessionPlannerPrintFeatureNote("Coaching Points & Principles", principles)}
-        </div>
+          ${notes.map(([label, value]) => renderSessionPlannerPrintFeatureNote(label, value)).join("")}
+        </div>` : ""}
       </header>
       <div class="session-print-feature-body${getState().printSections.players ? " has-player-board" : ""}">
         <div class="session-print-feature-visuals">

@@ -305,7 +305,7 @@ for (const viewport of [
       await add.click();
       const addMenu = overview.getByRole("menu");
       const menuOptions = addMenu.getByRole("button");
-      await expect(menuOptions).toHaveCount(4);
+      await expect(menuOptions).toHaveCount(5);
       const anchor = await add.boundingBox();
       const menuBounds = await addMenu.boundingBox();
       expect(menuBounds.y).toBeGreaterThan(anchor.y + anchor.height);

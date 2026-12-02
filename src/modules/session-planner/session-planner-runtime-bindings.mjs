@@ -4,6 +4,7 @@ import { bindSessionPlannerWorkspaceDragPointerController } from "./session-plan
 import { bindSessionPlannerWorkspaceFormController } from "./session-planner-workspace-form-controller.mjs";
 import { bindSessionPlannerWorkspaceInputChangeController } from "./session-planner-workspace-input-change-controller.mjs";
 import { createSessionPlannerTextDraftStore } from "./session-planner-text-drafts.mjs";
+import { refreshSessionPlannerWarmUpOverview } from "./session-planner-workspace-renderer.mjs";
 
 function getLocalState(localUiState = {}) {
   return localUiState.state && typeof localUiState.state === "object" ? localUiState.state : localUiState;
@@ -110,6 +111,9 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     loadHistory: runtimeDelegates.loadSessionPlannerHistory,
     restoreHistoryEntry: runtimeDelegates.restoreSessionPlannerHistoryEntry,
     setLibraryOpen: runtimeDelegates.setSessionPlannerLibraryOpen,
+    openWarmUpLibrary: runtimeDelegates.openSessionPlannerWarmUpLibrary,
+    saveWarmUp: runtimeDelegates.saveSessionPlannerWarmUp,
+    saveWarmUpTemplate: () => callOptional(exerciseLibraryActions, "saveSelectedWarmUpTemplate"),
     selectLibraryFolder: exerciseLibrary.selectSessionPlannerLibraryFolder,
     archiveLibraryFolder: exerciseLibrary.archiveSessionPlannerExerciseLibraryFolder,
     startLibraryFolderEdit: exerciseLibrary.startSessionPlannerExerciseLibraryFolderEdit,
@@ -216,6 +220,11 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     handlePeriodizationFocusOut: (event) => callOptional(periodizationBridge, "handleFocusout", event),
     updateLibrarySearch: exerciseLibrary.updateSessionPlannerLibrarySearch,
     updateSelectedBlockField: runtimeDelegates.updateSelectedSessionPlannerBlockField,
+    refreshWarmUpOverview: () => refreshSessionPlannerWarmUpOverview(
+      workspaceElement,
+      runtimeDelegates.getSessionPlannerSelectedSession(),
+      runtimeDelegates.getSessionPlannerSelectedBlock(),
+    ),
     getSelectedBlock: runtimeDelegates.getSessionPlannerSelectedBlock,
     getSelectedDate,
     textDraftStore,

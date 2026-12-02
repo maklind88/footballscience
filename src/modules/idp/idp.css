@@ -714,6 +714,9 @@
 }
 
 .idp-overview-board {
+  --idp-overview-columns: minmax(0, 1fr) minmax(132px, .7fr) minmax(0, 1.65fr) minmax(150px, .8fr);
+  --idp-overview-column-gap: 10px;
+  --idp-overview-inline-padding: 10px;
   display: grid;
   gap: 14px;
   min-height: 0;
@@ -911,7 +914,7 @@
   display: grid;
   font: inherit;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) minmax(132px, .7fr) minmax(0, 1.65fr) minmax(150px, .8fr);
+  grid-template-columns: var(--idp-overview-columns);
   min-height: 82px;
   overflow: hidden;
   padding: 12px;
@@ -3307,9 +3310,9 @@ body.is-dark-mode .idp-player-voice-card {
   background: rgba(255, 255, 255, .84);
   border-color: rgba(23, 32, 51, .08);
   box-shadow: 0 5px 18px rgba(16, 24, 40, .045);
-  gap: 10px;
+  gap: var(--idp-overview-column-gap);
   min-height: 66px;
-  padding: 8px 10px;
+  padding: 8px var(--idp-overview-inline-padding);
 }
 
 .idp-overview-row::before {
@@ -3330,7 +3333,7 @@ body.is-dark-mode .idp-player-voice-card {
 
 .idp-overview-row.is-header {
   min-height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--idp-overview-inline-padding);
 }
 
 .idp-overview-row .idp-player-avatar {
@@ -3417,11 +3420,26 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   color: #667085;
 }
 
-@media (max-width: 980px) {
+@media (width > 980px) {
   .idp-overview-command {
-    grid-template-columns: 1fr;
+    padding-inline: var(--idp-overview-inline-padding);
   }
 
+  .idp-toolbar {
+    column-gap: var(--idp-overview-column-gap);
+    grid-template-columns: var(--idp-overview-columns);
+  }
+
+  .idp-toolbar > .idp-search-box {
+    grid-column: 1 / 4;
+  }
+
+  .idp-toolbar > [data-idp-filter-shell="owner"] {
+    grid-column: 4;
+  }
+}
+
+@media (max-width: 980px) {
   .idp-overview-row {
     grid-template-columns: minmax(0, 1fr) min(150px, 38%);
     min-height: 0;

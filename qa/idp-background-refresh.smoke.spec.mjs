@@ -68,10 +68,21 @@ for (const [width, expectedColumns, overallStatus] of [
     const badgeBox = await badge.boundingBox();
     const focusBox = await focus.boundingBox();
     const coachBox = await coach.boundingBox();
+    const search = page.locator(".idp-toolbar > .idp-search-box");
+    const coachFilter = page.locator('.idp-toolbar > [data-idp-filter-shell="owner"]');
+    await expect(search).toBeVisible();
+    await expect(coachFilter).toBeVisible();
+    const searchBox = await search.boundingBox();
+    const filterBox = await coachFilter.boundingBox();
     expect(badgeBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
     expect(badgeBox.y).toBeLessThan(nameBox.y + nameBox.height);
     expect(nameBox.y).toBeLessThan(badgeBox.y + badgeBox.height);
     if (expectedColumns === 4) {
+      const playerBox = await player.boundingBox();
+      expect(searchBox.x).toBeCloseTo(playerBox.x);
+      expect(searchBox.x + searchBox.width).toBeCloseTo(focusBox.x + focusBox.width);
+      expect(filterBox.x).toBeCloseTo(coachBox.x);
+      expect(filterBox.width).toBeCloseTo(coachBox.width);
       expect(focusBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width);
       expect(coachBox.x).toBeGreaterThan(focusBox.x + focusBox.width);
       const headingBox = await page.locator(".idp-overview-status-heading").boundingBox();
@@ -84,6 +95,12 @@ for (const [width, expectedColumns, overallStatus] of [
       expect(focusBox.y).toBeGreaterThan(badgeBox.y + badgeBox.height);
       expect(coachBox.y).toBeGreaterThan(badgeBox.y + badgeBox.height);
       expect(coachBox.x).toBeGreaterThan(focusBox.x + focusBox.width);
+    }
+    if (width <= 760) {
+      expect(filterBox.y).toBeGreaterThan(searchBox.y + searchBox.height);
+      expect(filterBox.width).toBeCloseTo(searchBox.width);
+    } else {
+      expect(filterBox.y).toBeCloseTo(searchBox.y);
     }
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();

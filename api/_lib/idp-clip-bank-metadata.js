@@ -4,6 +4,7 @@ const {
   normalizeUuid,
   selectRows,
 } = require("./idp-database-core.js");
+const { canActorViewClip } = require("./video-analysis-clip-sharing.js");
 const { aggregateMiniGamePrincipleLabelsForClip } = require("./idp-clip-bank-moments.js");
 
 function rowList(result) {
@@ -85,7 +86,7 @@ async function selectSourcesByVideoIds(scope, videoIds = []) {
   const safeIds = uniqueValues(videoIds).map(normalizeUuid).filter(Boolean);
   if (!safeIds.length) return [];
   const params = buildTeamParams(scope);
-  params.set("select", "id,match_id,video_id,local_video_identifier,display_name,duration_ms,created_by,created_at");
+  params.set("select", "id,match_id,video_id,local_video_identifier,display_name,duration_ms,status,archived_at,created_by,created_at");
   params.set("video_id", idFilter(safeIds));
   params.set("limit", String(Math.max(1, safeIds.length * 4)));
   const result = await selectRows("video_sources", params);
@@ -135,7 +136,7 @@ async function enrichClipBankItems(items = [], scope = {}) {
   if (!clipIds.length) return items.sort(compareClipBankItems);
 
   const clipParams = buildTeamParams(scope);
-  clipParams.set("select", "id,organization_id,team_id,match_id,video_id,start_ms,end_ms,phase,sub_phase,outcome,mini_game_principle_id,metadata,created_at");
+  clipParams.set("select", "id,organization_id,team_id,match_id,video_id,start_ms,end_ms,phase,sub_phase,outcome,mini_game_principle_id,metadata,status,archived_at,created_by,created_at");
   clipParams.set("id", idFilter(clipIds));
   clipParams.set("limit", String(Math.max(1, clipIds.length)));
   const clipsResult = await selectRows("video_clip_instances", clipParams);
@@ -160,7 +161,14 @@ async function enrichClipBankItems(items = [], scope = {}) {
     const clip = clipMap.get(item.clip_instance_id) || {};
     const match = matchMap.get(clip.match_id) || {};
     const video = videoMap.get(clip.video_id) || {};
-    const source = sourcesByVideo.get(clip.video_id)?.[0] || {};
+    const clipSources = sourcesByVideo.get(clip.video_id) || [];
+    const source = clipSources[0] || {};
+    const localVideoIdentifier = normalizeText(video.local_video_identifier || source.local_video_identifier, 240);
+    const deliverySource = clip.status === "active" && !clip.archived_at && canActorViewClip(clip, scope)
+      && /^local-video-[a-f0-9]{40}$/i.test(localVideoIdentifier)
+      ? clipSources.find((candidate) => candidate.match_id === clip.match_id && candidate.local_video_identifier === localVideoIdentifier
+        && candidate.status !== "archived" && !candidate.archived_at)
+      : null;
     const metadata = normalizeMetadata(match.metadata);
     const title = normalizeText(match.title || metadata.title || video.title || source.display_name, 180);
     const eventType = inferVideoEventType(metadata.eventType || metadata.event_type || match.event_type, {
@@ -186,7 +194,9 @@ async function enrichClipBankItems(items = [], scope = {}) {
       opponent: normalizeText(match.opponent || metadata.opponent, 180),
       video_title: normalizeText(video.title || source.display_name, 180),
       duration_ms: msOrNull(video.duration_ms || source.duration_ms),
-      local_video_identifier: normalizeText(video.local_video_identifier || source.local_video_identifier, 240),
+      local_video_identifier: localVideoIdentifier,
+      clip_delivery_source_id: normalizeUuid(deliverySource?.id) || null,
+      clip_delivery_duration_ms: deliverySource ? msOrNull(video.duration_ms || deliverySource.duration_ms) : null,
     };
   }).sort(compareClipBankItems);
 }

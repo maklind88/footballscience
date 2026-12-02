@@ -29,6 +29,7 @@ import {
   toggleClipPreviewPlayback,
   toggleClipBankSelection,
 } from "./idp-clip-preview-controller.mjs";
+import { handleIdpClipSharingClick } from "./idp-clip-sharing.mjs";
 import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
@@ -448,7 +449,8 @@ export function handleChange(event) {
 
 export function handleClick(event) {
   if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context)) {
-    if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)) return;
+    if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)
+      || handleIdpClipSharingClick(event, runtime)) return;
   }
   const publicationButton = event?.target?.closest?.("[data-idp-publication-load]");
   if (publicationButton && runtime && canEdit(runtime.context)) {

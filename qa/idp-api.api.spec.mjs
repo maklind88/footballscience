@@ -210,15 +210,29 @@ test("idp clip bank aggregates related MG principles onto one player moment", ()
   ]);
 });
 
-test("idp clip bank reads only active scoped MG labels from the clip and related moments", async () => {
+test("idp clip bank resolves the exact original alongside active scoped MG labels", async () => {
   const previousFetch = global.fetch;
   const previousEnv = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY };
   const scope = { organizationId: "test-club", teamId: "test-team" };
   const clipId = "10000000-0000-4000-8000-000000000001";
   const relatedId = "10000000-0000-4000-8000-000000000002";
   const videoId = "10000000-0000-4000-8000-000000000003";
-  const rows = [clipId, relatedId].map(id => ({ id, video_id: videoId, start_ms: 10000,
-    organization_id: scope.organizationId, team_id: scope.teamId }));
+  const matchId = "10000000-0000-4000-8000-000000000004";
+  const sourceId = "10000000-0000-4000-8000-000000000005";
+  const localIdentifier = "local-video-" + "a".repeat(40);
+  const tenant = { organization_id: scope.organizationId, team_id: scope.teamId };
+  const rows = [clipId, relatedId].map(id => ({
+    ...tenant, id, video_id: videoId, match_id: matchId, status: "active", start_ms: 10000,
+  }));
+  const video = { ...tenant, id: videoId, match_id: matchId, local_video_identifier: localIdentifier };
+  const original = {
+    ...tenant, id: sourceId, match_id: matchId, video_id: videoId, local_video_identifier: localIdentifier,
+    duration_ms: 60_000, created_at: "2026-11-01T00:00:00Z",
+  };
+  const alternate = {
+    ...original, id: "10000000-0000-4000-8000-000000000006",
+    local_video_identifier: "local-video-" + "b".repeat(40), created_at: "2026-11-02T00:00:00Z",
+  };
   const label = (id, value, archived_at = null, extra = {}) => ({
     organization_id: scope.organizationId, team_id: scope.teamId, clip_instance_id: id,
     label_type: "mini_game_principle", label_value: value, label_text: value, archived_at, ...extra,
@@ -238,8 +252,13 @@ test("idp clip bank reads only active scoped MG labels from the clip and related
     expect(url.origin).toBe("https://idp-test.invalid");
     expect(options.method).toBe("GET");
     requests.push(url);
-    const source = url.pathname.endsWith("/video_clip_labels") ? labels
-      : url.pathname.endsWith("/video_clip_instances") ? rows : [];
+    const fixtures = {
+      video_clip_labels: labels,
+      video_clip_instances: rows,
+      video_sources: [alternate, original],
+      video_videos: [video],
+    };
+    const source = fixtures[url.pathname.split("/").at(-1)] || [];
     const filtered = source.filter(row => [...url.searchParams].every(([key, value]) => {
       if (["select", "limit"].includes(key)) return true;
       if (value === "is.null") return row[key] === null;
@@ -250,12 +269,22 @@ test("idp clip bank reads only active scoped MG labels from the clip and related
     return Response.json(filtered);
   };
   try {
-    const read = async () => (await enrichClipBankItems([{ clip_instance_id: clipId }], scope))[0].mini_game_principles.map(item => item.value);
-    expect(await read()).toEqual(["own-active", "related-active"]);
+    const read = async () => (await enrichClipBankItems([{ clip_instance_id: clipId }], scope))[0];
+    const principles = (item) => item.mini_game_principles.map(({ value }) => value);
+    const active = await read();
+    expect(principles(active)).toEqual(["own-active", "related-active"]);
+    expect(active).toMatchObject({ clip_delivery_source_id: sourceId, clip_delivery_duration_ms: 60_000 });
     labels[2].archived_at = null;
-    expect(await read()).toEqual(["own-active", "own-archived", "related-active"]);
+    rows[0].metadata = { visibility: "private", ownerId: "other-coach" };
+    const privateClip = await read();
+    expect(principles(privateClip)).toEqual(["own-active", "own-archived", "related-active"]);
+    expect(privateClip.clip_delivery_source_id).toBeNull();
+    rows[0].metadata = { visibility: "idp" };
+    original.status = "archived";
     labels.forEach(row => { row.archived_at = "2026-11-11T00:00:00Z"; });
-    expect(await read()).toEqual([]);
+    const archivedSource = await read();
+    expect(principles(archivedSource)).toEqual([]);
+    expect(archivedSource.clip_delivery_source_id).toBeNull();
     const labelRequests = requests.filter(url => url.pathname.endsWith("/video_clip_labels"));
     expect(labelRequests).toHaveLength(3);
     for (const url of requests) {

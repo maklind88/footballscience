@@ -686,6 +686,11 @@ body.is-dark-mode .idp-clip-bank-search input {
     grid-template-columns: 42px minmax(0, 1fr) auto;
   }
 
+  .idp-clip-bank-row__actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
   .idp-clip-bank-row__meta {
     grid-column: 2 / -1;
     justify-content: flex-start;
@@ -707,4 +712,11 @@ body.is-dark-mode .idp-clip-bank-search input {
     border-top: 1px solid rgba(15, 23, 42, 0.08);
     max-height: 38vh;
   }
+}
+
+.idp-clip-share-dialog video {
+  width: 100%;
+  max-height: min(38dvh, 260px);
+  border-radius: 6px;
+  background: #0f172a;
 }

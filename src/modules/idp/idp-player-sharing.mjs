@@ -24,6 +24,10 @@ export function canSharePlayerDevelopment(options = {}) {
     && /north carolina courage/i.test(options.teamName || "");
 }
 
+export function renderPlayerShareIcon() {
+  return `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>`;
+}
+
 export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (!kindLabels.has(kind) || !savedIdPattern.test(record.id || "")) return "";
   if (kind === "goal" && !goalStatuses.has(record.status || "active")) return "";
@@ -31,7 +35,7 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
   const iconOnly = kind === "focus" || kind === "observation";
-  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${iconOnly ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>` : "Share with player"}</button>`;
+  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${iconOnly ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? renderPlayerShareIcon() : "Share with player"}</button>`;
 }
 
 function validItem(item, kind, id) {

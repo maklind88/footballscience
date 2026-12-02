@@ -56,7 +56,7 @@ function safeRun(activeRuntime = {}, task) {
     .catch((error) => setPreviewError(activeRuntime, error?.message || "Could not open local video."));
 }
 
-function previewHandleState(clip = {}) {
+export function previewHandleState(clip = {}) {
   return {
     match: {
       id: clip.matchId,

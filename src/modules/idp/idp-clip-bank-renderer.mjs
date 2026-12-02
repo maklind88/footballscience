@@ -1,3 +1,5 @@
+import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
+
 function escapeHtml(value = "") {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -100,7 +102,7 @@ function clipKey(clip = {}) {
   return normalizeText(clip.id || clip.clipInstanceId);
 }
 
-function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false) {
+function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
   const principles = principleLabels(clip);
   return `
@@ -130,6 +132,11 @@ function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false)
             <path d="M8 5v14l11-7L8 5Z"></path>
           </svg>
         </button>
+        ${canShare && clip.clipInstanceId ? `
+          <button type="button" class="idp-share-record-button idp-share-icon-button"
+            data-idp-clip-share="${escapeHtml(id)}" aria-label="Share clip with player"
+          >${renderPlayerShareIcon()}</button>
+        ` : ""}
         ${canEdit ? `
           <button
             type="button"
@@ -150,7 +157,7 @@ function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false)
   `;
 }
 
-export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}) {
+export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, canShare = false) {
   const clips = sortClipBankItems(detail.clipBank || []);
   const query = normalizeText(ui.clipBankSearchQuery || "");
   const normalizedQuery = query.toLowerCase();
@@ -180,7 +187,7 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}) {
       </div>
       <div class="idp-clip-bank-list">
         ${visibleClips.length
-          ? visibleClips.map((clip, index) => renderClipCard(clip, index, selectedIds.has(clipKey(clip)), canEdit)).join("")
+          ? visibleClips.map((clip, index) => renderClipCard(clip, index, selectedIds.has(clipKey(clip)), canEdit, canShare)).join("")
           : `<div class="idp-clip-bank-empty" role="status">${clips.length ? "No clips match this search." : "No clips yet"}</div>`}
       </div>
       ${filteredClips.length > visibleClips.length ? `<div class="idp-clip-bank-more">${escapeHtml(String(filteredClips.length - visibleClips.length))} more clips in this player bank.</div>` : ""}

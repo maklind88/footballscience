@@ -371,6 +371,8 @@ export function normalizeIdpClipBankItem(value = {}) {
     opponent: normalizeText(value.opponent, 180),
     videoTitle: normalizeText(value.videoTitle || value.video_title, 180),
     localVideoIdentifier: normalizeText(value.localVideoIdentifier || value.local_video_identifier, 240),
+    clipDeliverySourceId: normalizeText(value.clipDeliverySourceId || value.clip_delivery_source_id, 160),
+    clipDeliveryDurationMs: normalizeNumber(value.clipDeliveryDurationMs || value.clip_delivery_duration_ms, 0),
     startMs: normalizeNumber(value.startMs || value.start_ms, 0),
     endMs: normalizeNumber(value.endMs || value.end_ms, 0),
     phase: normalizeText(value.phase, 80),

@@ -1507,14 +1507,10 @@ function renderOwnershipPanel(detail = {}, focus = null, canEdit = false, option
   `;
 }
 
-function renderProfileFilmstrip(detail = {}, canEdit = false, ui = {}) {
-  return renderClipBankOrganizer(detail, canEdit, ui);
-}
-
-function renderProfileClipBankPage(detail = {}, canEdit = false, ui = {}) {
+function renderProfileClipBankPage(detail = {}, canEdit = false, ui = {}, canShare = false) {
   return `
     <section class="idp-profile-subpage idp-profile-clip-bank-page">
-      ${renderProfileFilmstrip(detail, canEdit, ui)}
+      ${renderClipBankOrganizer(detail, canEdit, ui, canShare)}
     </section>
   `;
 }
@@ -1793,7 +1789,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
       ${renderProfileMenu(profileView)}
       ${profileView === "clip-bank"
-        ? renderProfileClipBankPage(detail, canEdit && !idpInactive, state.ui || {})
+        ? renderProfileClipBankPage(detail, canEdit && !idpInactive, state.ui || {}, canShare)
         : profileView === "player-board"
           ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {}, { canShare })
         : profileView === "goals"

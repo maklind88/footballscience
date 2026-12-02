@@ -70,3 +70,112 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
   });
 }
+
+test("shares a previewed Clip Bank video only to the profile player", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 756 });
+  const profile = { playerId: "test-player", playerName: "Test Player" };
+  const uuid = (last) => `829a87bc-9a8d-4205-966e-fccaa83b624${last}`;
+  const [clipInstanceId, matchId, videoId, clipDeliverySourceId, exportManifestId, assetId] = "123456".split("").map(uuid);
+  const clip = {
+    id: "bank-row", playerId: profile.playerId, videoTitle: "Test training clip", clipInstanceId, matchId, videoId,
+    clipDeliverySourceId, clipDeliveryDurationMs: 60_000, startMs: 20_000, endMs: 35_000,
+  };
+  const delivery = [];
+  const bytes = Buffer.from([1, 2, 3]);
+  const sha256 = "a".repeat(64);
+  await page.route("**/__idp-clips-test", (route) => route.fulfill({
+    contentType: "text/html",
+    body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
+  }));
+  await page.route("**/api/idp?*", (route) => {
+    const action = new URL(route.request().url()).searchParams.get("action");
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank: [clip] } });
+  });
+  await page.route("**/__test-bridge/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.split("/__test-bridge/")[1];
+    if (path === "session") return route.fulfill({ json: { sessionToken: "test", expiresAt: "2099-01-01T00:00:00Z" } });
+    if (path === "capabilities") return route.fulfill({ json: { capabilities: ["render-export", "publish-export"] } });
+    if (path === "jobs/render-export") {
+      const spec = JSON.parse(Buffer.from(request.headers()["x-football-science-export-spec"], "base64url").toString());
+      expect(request.postDataBuffer()).toEqual(bytes);
+      expect(spec.sourceIdentifier).toBe(clip.localVideoIdentifier);
+      expect(spec.analysis).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId });
+      expect([spec.startMs, spec.endMs]).toEqual([15_000, 40_000]);
+      delivery.push("render");
+      return route.fulfill({ json: { statusUrl: "/__test-bridge/render-status" } });
+    }
+    if (path === "render-status") {
+      return route.fulfill({ json: { job: { status: "succeeded", result: { artifactId: "test", fileName: "clip.mp4", sizeBytes: 500, sha256 } } } });
+    }
+    if (path === "jobs/publish-export") {
+      expect(request.postDataJSON()).toMatchObject({ assetId, exportArtifactId: "test" });
+      delivery.push("upload");
+      return route.fulfill({ json: { statusUrl: "/__test-bridge/upload-status" } });
+    }
+    expect(path).toBe("upload-status");
+    return route.fulfill({ json: { job: { status: "succeeded" } } });
+  });
+  await page.route("**/api/video-analysis?*", (route) => {
+    const input = route.request().postDataJSON();
+    delivery.push(input.action);
+    if (input.action === "save-export-manifest") {
+      expect(input.exportManifest).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId, startMs: 15_000, endMs: 40_000 });
+      return route.fulfill({ json: { exportManifest: { id: exportManifestId } } });
+    }
+    if (input.action === "reserve-portable-media") {
+      expect(input.portableMedia).toMatchObject({ delivery: "player-clip", clipId: clipInstanceId, exportManifestId });
+      expect(input.portableMedia.shareTargets).toEqual([{ targetType: "player", targetId: profile.playerId, accessLevel: "view" }]);
+      return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
+    }
+    expect(input).toEqual({ action: "complete-portable-media", assetId });
+    return route.fulfill({ json: { asset: { id: assetId, clipId: clipInstanceId, status: "ready", manifest: { delivery: "player-clip" } } } });
+  });
+  await page.goto("/__idp-clips-test");
+  clip.localVideoIdentifier = await page.evaluate(async () => {
+    const { localVideoIdentifierForFile } = await import("/src/modules/video-analysis/services/localVideoBridgeService.js");
+    const correct = new File([new Uint8Array([1, 2, 3])], "original.mp4", { type: "video/mp4", lastModified: 12_000 });
+    const files = [new File(["different"], "wrong.mp4", { type: "video/mp4" }), correct];
+    window.showOpenFilePicker = async () => [{ getFile: async () => files.shift() }];
+    window.FOOTBALL_SCIENCE_LOCAL_VIDEO_BRIDGE_URL = window.location.origin + "/__test-bridge";
+    // The range dialog is tested with deterministic source metadata. Local rendering is fulfilled by the bridge fixture.
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+    Object.defineProperty(HTMLMediaElement.prototype, "src", { ...src, set(value) {
+      if (!this.closest(".idp-clip-share-dialog")) return src.set.call(this, value);
+      Object.defineProperty(this, "duration", { value: 60 });
+      queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata")));
+    } });
+    return localVideoIdentifierForFile(correct);
+  });
+  await page.evaluate(async () => {
+    const module = await import("/src/modules/idp/index.mjs");
+    const root = document.getElementById("idpWorkspace");
+    root.addEventListener("click", module.handleClick);
+    module.render({
+      ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+      currentUser: { role: "coach", id: "idp-coach" }, teamName: "North Carolina Courage",
+    });
+  });
+  await page.locator('[data-idp-player="test-player"]').click();
+  await page.getByRole("button", { name: "Clip Bank", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "Share clip with player" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Share clip", exact: true });
+  await expect(dialog.getByText("Preview for Test Player")).toBeVisible();
+  const reconnect = dialog.getByRole("button", { name: "Reconnect original video" });
+  await reconnect.click();
+  await expect(dialog.getByRole("status")).toContainText("does not match the clip’s original video");
+  await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeHidden();
+  expect(delivery).toEqual([]);
+  await reconnect.click();
+  await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "Share with player", exact: true });
+  await expect(confirm).toBeInViewport();
+  expect(delivery).toEqual([]);
+  await confirm.click();
+  await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
+  expect(delivery).toEqual(["render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media"]);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+});

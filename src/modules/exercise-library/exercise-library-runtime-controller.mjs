@@ -463,9 +463,30 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     }
   }
 
+  function renderLibraryFilterChange(filterKey, optionValue) {
+    const workspace = getUi()?.sessionPlannerWorkspace;
+    const modalSelector = "[data-session-library-overlay] > .session-library-modal";
+    const triggerSelector = `[data-session-library-filter-toggle="${filterKey}"]`;
+    const modal = workspace?.querySelector?.(modalSelector);
+    const menuSelector = `#session-library-filter-${filterKey}-options`;
+    const modalScroll = modal?.scrollTop ?? 0;
+    const menuScroll = modal?.querySelector(menuSelector)?.scrollTop ?? 0;
+
+    renderWorkspace({ preserveDateStripScroll: true });
+
+    const nextModal = workspace?.querySelector?.(modalSelector);
+    if (!nextModal) return;
+    nextModal.scrollTop = modalScroll;
+    const nextMenu = nextModal.querySelector(menuSelector);
+    if (nextMenu) nextMenu.scrollTop = menuScroll;
+    const options = Array.from(nextMenu?.querySelectorAll("[data-session-library-filter-value]") ?? []);
+    const option = options.find((button) => button.dataset.sessionLibraryFilterValue === optionValue);
+    (option ?? nextModal.querySelector(triggerSelector))?.focus({ preventScroll: true });
+  }
+
   function toggleSessionPlannerLibraryFilterOpen(filterKey) {
     setUiState({ filterOpen: state().filterOpen === filterKey ? "" : filterKey });
-    renderWorkspace({ preserveDateStripScroll: true });
+    renderLibraryFilterChange(filterKey);
   }
 
   function toggleSessionPlannerLibraryFilterValue(filterKey, value) {
@@ -477,13 +498,13 @@ export function createExerciseLibraryRuntimeController(options = {}) {
       : [...currentValues, cleanValue];
     setSessionPlannerLibraryFilterValues(filterKey, nextValues);
     setUiState({ filterOpen: filterKey, editExerciseId: "" });
-    renderWorkspace({ preserveDateStripScroll: true });
+    renderLibraryFilterChange(filterKey, cleanValue);
   }
 
   function clearSessionPlannerLibraryFilter(filterKey) {
     setSessionPlannerLibraryFilterValues(filterKey, []);
     setUiState({ filterOpen: filterKey, editExerciseId: "" });
-    renderWorkspace({ preserveDateStripScroll: true });
+    renderLibraryFilterChange(filterKey);
   }
 
   function exerciseMatchesSessionPlannerLibraryFilterValue(exerciseValue, selectedValues = []) {

@@ -6599,8 +6599,8 @@ test("Session Planner post-session notes stay attached to library exercises", as
             label: "Library Exercise",
             title: "QA Library Exercise",
             focus: "Review attachment",
-            phase: "In Possession",
-            subPhase: "Build Up",
+            phase: "In Possession, Out of Possession",
+            subPhase: "High Press vs GK & High Press",
             minutes: 18,
             intensity: 3,
             pitchSize: "SSG",
@@ -6682,6 +6682,38 @@ test("Session Planner post-session notes stay attached to library exercises", as
   await expect(createdFolder).toHaveAttribute("aria-pressed", "true");
   await expect(folderName).toBeHidden();
   await folders.getByRole("button", { name: /^All Exercises/ }).click();
+  const phase = libraryModal.locator('[data-session-library-filter-toggle="phase"]');
+  await phase.press("Enter");
+  const phaseOptions = libraryModal.getByRole("group", { name: "Phase options", exact: true });
+  const reset = phaseOptions.getByRole("button", { name: "Clear selection" });
+  await expect(reset).toBeHidden();
+  const inPossession = phaseOptions.getByRole("button", { name: "In Possession", exact: true });
+  await phase.press("Tab");
+  await expect(inPossession).toBeFocused();
+  await inPossession.press("Space");
+  await expect(inPossession).toBeFocused();
+  await expect(inPossession).toHaveAttribute("aria-pressed", "true");
+  const outOfPossession = phaseOptions.getByRole("button", { name: "Out of Possession", exact: true });
+  await outOfPossession.click();
+  await expect(phase).toHaveText("2 selected");
+  await expect(outOfPossession).toHaveAttribute("aria-pressed", "true");
+  await reset.click();
+  await expect(phase).toBeFocused();
+  await expect(phase).toHaveText("All phases");
+  await phase.press("Enter");
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 640 });
+  const subPhase = libraryModal.locator('[data-session-library-filter-toggle="subPhase"]');
+  await subPhase.click();
+  const subPhaseOptions = libraryModal.getByRole("group", { name: "Sub-phase options", exact: true });
+  const longOption = subPhaseOptions.getByRole("button", { name: "High Press vs GK & High Press", exact: true });
+  await expect(longOption).toBeVisible();
+  await expect(longOption.locator("span")).toHaveCSS("white-space", "normal");
+  expect(await subPhaseOptions.evaluate((menu) => menu.scrollWidth - menu.clientWidth)).toBeLessThanOrEqual(1);
+  await subPhase.click();
+  await page.setViewportSize(viewport);
+
   await expect(libraryModal.locator(".session-library-item", { hasText: "1 review note" })).toBeVisible();
   await libraryModal.locator(`[data-session-view-exercise="${exerciseId}"]`).click();
   await expect(page.locator(".session-library-view-dialog")).toContainText(note);

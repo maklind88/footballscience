@@ -3,6 +3,7 @@
 @import url("./src/modules/session-planner/session-planner-theme.css");
 @import url("./src/modules/session-planner/session-planner-post-notes.css");
 @import url("./src/modules/exercise-library/exercise-library-folders.css");
+@import url("./src/modules/exercise-library/exercise-library-filters.css");
 
 /*
   Session Planner overlays must sit above the compact platform navigation.

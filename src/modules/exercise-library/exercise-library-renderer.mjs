@@ -96,57 +96,49 @@ export function createExerciseLibraryRenderer(options = {}) {
     const selectedValues = context.getFilterValues(filterKey);
     const selectedSet = new Set(selectedValues);
     const isOpen = context.filterOpen === filterKey;
-    const summaryLabel = selectedValues.length ? selectedValues.join(", ") : `All ${label.toLowerCase()}s`;
+    const summaryLabel = selectedValues.length > 1
+      ? `${selectedValues.length} selected`
+      : selectedValues[0] || `All ${label.toLowerCase()}s`;
+    const menuId = `session-library-filter-${filterKey}-options`;
     return `
-    <div class="session-library-filter${isOpen ? " is-open" : ""}">
-      <span>${escapeHtml(label)}</span>
-      <button
-        type="button"
-        class="session-library-filter-trigger${selectedValues.length ? " has-value" : ""}"
-        data-session-library-filter-toggle="${escapeHtml(filterKey)}"
-        aria-expanded="${isOpen ? "true" : "false"}"
-      >
-        <span>${escapeHtml(summaryLabel)}</span>
-        <small>${selectedValues.length || "All"}</small>
-      </button>
-      ${
-        isOpen
-          ? `
-<div class="session-library-filter-menu">
-<button
-type="button"
-class="session-library-filter-clear"
-data-session-library-filter-clear="${escapeHtml(filterKey)}"
->
-Clear selection
-</button>
-${
-options.length
-? options
-.map((option) => {
-const selected = selectedSet.has(option);
-return `
-                          <button
-                            type="button"
-                            class="session-library-filter-option${selected ? " is-selected" : ""}"
-                            data-session-library-filter-option="${escapeHtml(filterKey)}"
-                            data-session-library-filter-value="${escapeHtml(option)}"
-                            aria-pressed="${selected ? "true" : "false"}"
-                          >
-                            <i>${selected ? "&#10003;" : ""}</i>
-                            <span>${escapeHtml(option)}</span>
-                          </button>
-                        `;
-})
-.join("")
-: `<p class="session-library-filter-empty">No values yet</p>`
-}
-</div>
-`
-          : ""
-      }
-    </div>
-  `;
+      <div class="session-library-filter${isOpen ? " is-open" : ""}">
+        <span>${escapeHtml(label)}</span>
+        <button
+          type="button"
+          class="session-library-filter-trigger${selectedValues.length ? " has-value" : ""}"
+          data-session-library-filter-toggle="${escapeHtml(filterKey)}"
+          aria-label="${escapeHtml(`${label}: ${summaryLabel}`)}"
+          aria-expanded="${isOpen ? "true" : "false"}"
+          ${isOpen ? `aria-controls="${escapeHtml(menuId)}"` : ""}
+        >
+          <span>${escapeHtml(summaryLabel)}</span>
+        </button>
+        ${isOpen ? `
+          <div class="session-library-filter-menu" id="${escapeHtml(menuId)}" role="group" aria-label="${escapeHtml(`${label} options`)}">
+            ${options.length ? options.map((option) => {
+              const selected = selectedSet.has(option);
+              return `
+                <button
+                  type="button"
+                  class="session-library-filter-option${selected ? " is-selected" : ""}"
+                  data-session-library-filter-option="${escapeHtml(filterKey)}"
+                  data-session-library-filter-value="${escapeHtml(option)}"
+                  aria-pressed="${selected ? "true" : "false"}"
+                >
+                  <i aria-hidden="true">${selected ? "&#10003;" : ""}</i>
+                  <span>${escapeHtml(option)}</span>
+                </button>
+              `;
+            }).join("") : `<p class="session-library-filter-empty">No values yet</p>`}
+            ${selectedValues.length ? `
+              <button type="button" class="session-library-filter-clear" data-session-library-filter-clear="${escapeHtml(filterKey)}">
+                Clear selection
+              </button>
+            ` : ""}
+          </div>
+        ` : ""}
+      </div>
+    `;
   }
 
   function renderArchiveTabs() {

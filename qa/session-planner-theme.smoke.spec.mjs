@@ -306,6 +306,11 @@ for (const viewport of [
       const addMenu = overview.getByRole("menu");
       const menuOptions = addMenu.getByRole("button");
       await expect(menuOptions).toHaveCount(5);
+      expect(await menuOptions.evaluateAll((options) => options.every((option) => {
+        const icon = option.querySelector(".session-add-menu-icon[aria-hidden='true'] svg")?.getBoundingClientRect();
+        const label = option.querySelector(".session-add-menu-copy")?.getBoundingClientRect();
+        return icon?.width > 0 && icon.right < label?.left && label.right <= option.getBoundingClientRect().right;
+      }))).toBe(true);
       const anchor = await add.boundingBox();
       const menuBounds = await addMenu.boundingBox();
       expect(menuBounds.y).toBeGreaterThan(anchor.y + anchor.height);

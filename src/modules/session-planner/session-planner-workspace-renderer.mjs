@@ -18,6 +18,24 @@ function defaultFormatDateValue(date) {
   return new Date(date).toISOString().slice(0, 10);
 }
 
+const warmUpFlame = '<path d="M12 3c1 5-4.5 6.7-4.5 10 0-1.3-.9-2.5-2-3C4.5 11.5 4 13.1 4 15a8 8 0 0 0 16 0c0-4.2-2.9-7.9-8-12Z"/>';
+const addMenuIconPaths = {
+  warmUp: warmUpFlame,
+  warmUpLibrary: `<path d="M3 19V5h6l2 2h10v12Z"/><g transform="translate(6 8) scale(.5)" stroke-width="2.2">${warmUpFlame}</g>`,
+  exercise: '<path d="M13 3H5v18h14V9l-6-6Zm0 0v6h6m-7 3v6m-3-3h6"/>',
+  tacticalboard: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M12 5v14M2.5 9h4v6h-4m19-6h-4v6h4"/><circle cx="12" cy="12" r="2.5"/>',
+};
+
+function renderAddMenuOption(icon, title, description) {
+  const glyph = icon === "library"
+    ? renderSetPieceToolIcon("library")
+    : `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${addMenuIconPaths[icon]}</svg>`;
+  return `
+    <span class="session-add-menu-icon" aria-hidden="true">${glyph}</span>
+    <span class="session-add-menu-copy"><strong>${title}</strong><span>${description}</span></span>
+  `;
+}
+
 export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}) {
   return `
 ${renderField(block, "phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
@@ -399,25 +417,20 @@ ${
     ? `
                           <div class="session-add-menu" role="menu">
                             <button type="button" data-session-add-warm-up ${hasWarmUp ? "disabled" : ""}>
-                              <strong>Warm Up</strong>
-                              <span>${hasWarmUp ? "Already added to this session" : "Start the session with a warm-up"}</span>
+                              ${renderAddMenuOption("warmUp", "Warm Up", hasWarmUp ? "Already added to this session" : "Start the session with a warm-up")}
                             </button>
                             <button type="button" data-session-open-warm-up-library>
-                              <strong>Warm Up Library</strong>
-                              <span>Use a saved warm-up template</span>
+                              ${renderAddMenuOption("warmUpLibrary", "Warm Up Library", "Use a saved warm-up template")}
                             </button>
                             ${isAdmin ? `
                             <button type="button" data-session-add-new>
-                              <strong>New exercise</strong>
-                              <span>Start from a clean block</span>
+                              ${renderAddMenuOption("exercise", "New exercise", "Start from a clean block")}
                             </button>
                             <button type="button" data-session-add-from-library>
-                              <strong>From Library</strong>
-                              <span>Use a saved exercise template</span>
+                              ${renderAddMenuOption("library", "From Library", "Use a saved exercise template")}
                             </button>
                             <button type="button" data-session-add-tacticalboard>
-                              <strong>Tacticalboard</strong>
-                              <span>Create and draw directly</span>
+                              ${renderAddMenuOption("tacticalboard", "Tacticalboard", "Create and draw directly")}
                             </button>
                             ` : ""}
                           </div>

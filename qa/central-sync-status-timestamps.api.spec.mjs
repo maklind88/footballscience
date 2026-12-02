@@ -14,13 +14,18 @@ const normalizeUserSource = source.slice(source.indexOf("  function normalizeAut
 const apiRequestSource = source.slice(source.indexOf("  async function apiRequest("), source.indexOf("  function isCentralStateKey("));
 const profileRefreshSource = source.slice(source.indexOf("  async function refreshUserCache("), source.indexOf("  function queuePostAuthHydration("));
 
-function createProfileRefreshHarness() {
-  const requests = [], notifications = [];
+function createProfileRefreshHarness(options = {}) {
+  const requests = [], notifications = [], loginErrors = [];
   const user = { id: "actor-a", organizationId: "org-a", teamId: "team-a", role: "coach" };
   const authState = { currentUser: user, users: [user], roles: ["coach"], session: { access_token: "token-a", user } };
   const context = {
     authState, Headers, API_ADMIN_USERS: "/api/admin-users",
     currentUserProfileRefresh: null, userCacheRefresh: null,
+    profileReverificationNeeded: options.profileReverificationNeeded ?? false,
+    workspacePreviewOwnerId: options.workspacePreviewOwnerId ?? "",
+    SESSION_RESTORE_ERROR: "Session verification required",
+    clearAuthState: () => { authState.currentUser = null; authState.session = null; authState.users = []; notifications.push(null); },
+    showLogin: () => {}, toFormError: (message) => loginErrors.push(message),
     getCentralReadScope: () => authState.currentUser ? JSON.stringify(authState.currentUser) : "",
     getActiveAccessToken: async () => authState.session?.access_token,
     isAuthTokenOversized: () => false, normalizeAuthUser: (value) => ({ ...value }),
@@ -32,7 +37,23 @@ function createProfileRefreshHarness() {
     signOut: async () => { authState.currentUser = null; authState.session = null; notifications.push(null); },
   };
   const api = runInNewContext(`${apiRequestSource}\n${profileRefreshSource}\n({refreshUserCache, refreshCurrentUserProfile})`, context);
-  return { authState, requests, notifications, api };
+  return { authState, requests, notifications, loginErrors, context, api };
+}
+
+for (const verified of [false, true]) {
+test(`profile reverification clears only after a verified current response (${verified})`, async () => {
+  const h = createProfileRefreshHarness({ profileReverificationNeeded: true, workspacePreviewOwnerId: "actor-a" });
+  const user = { ...h.authState.currentUser };
+  const pending = h.api.refreshCurrentUserProfile(user.id);
+  await expect.poll(() => h.requests.length).toBe(1);
+  h.requests[0].resolve({ ok: verified, status: verified ? 200 : 503,
+    payload: verified ? { user, canPreviewWorkspaces: true } : {} });
+  await pending;
+  expect(h.context.profileReverificationNeeded).toBe(!verified);
+  expect(h.context.workspacePreviewOwnerId).toBe(verified ? user.id : "");
+  expect(h.authState.currentUser).toEqual(verified ? user : null);
+  expect(h.loginErrors).toEqual(verified ? [] : ["Session verification required"]);
+});
 }
 
 for (const kind of ["profile", "users"]) {

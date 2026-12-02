@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { assertDeploymentHistory, assertFreshReleaseTimestamp, assertRailEntries, assertReleaseEvidenceWindow, databaseAttestationDigest, normalizeNpmCiDrift, releaseCommandEnvironment, runSinglePreviewAttempt } from "../scripts/leaderboard-production-code-release.mjs";
@@ -68,7 +69,7 @@ test("baseline locks candidate, Files API, disabled production, and exact infra-
   expect(baseline.environments).toEqual({ plan: "leaderboard-production-code-release-plan", previewApply: "leaderboard-production-code-release-apply", reviewer: "maklind88", reviewerId: 279889782, externalOwnerAdminPredispatchAudit: { authority: "owner-admin-read-only", environmentSecrets: 0, environmentVariables: 0, runtimeVerified: false, status: "required-fresh-before-dispatch" } });
 });
 
-test("package delta is limited to release checks and manual recovery scripts without dependencies or hooks", () => {
+test("package delta permits only reviewed release, recovery, PDF and theme changes", () => {
   const gitShow = (file) => execFileSync("git", ["-c", `safe.directory=${path.resolve(rootDir)}`, "show", `${baseline.candidate.sha}:${file}`], { cwd: rootDir, encoding: "utf8", env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" } });
   const candidate = JSON.parse(gitShow("package.json"));
   const additions = {
@@ -91,12 +92,19 @@ test("package delta is limited to release checks and manual recovery scripts wit
   const allowedReleaseCheckOverrides = {
     "qa:static": "npm run verify:local-isolation && npm run check && npm run release:rules && npm run release:incident-readiness && npm run storage:guard && npm run save:interaction-policy && npm run security:platform && npm run platform:readiness && npm run qa:supabase && npm run qa:perf && npm run architecture:budgets",
     "security:audit": "node scripts/run-security-audit.mjs",
+    // Staff light-mode release 1347849e9292f68a83f16c6c28923d4405e5c01c.
+    "qa:theme": "npm run theme:audit && playwright test --config=qa/playwright.config.mjs --project=api-contracts qa/theme-foundation-contract.api.spec.mjs qa/platform-shell-runtime-contract.api.spec.mjs && playwright test --config=qa/playwright.config.mjs --project=chromium qa/theme-dark-mode.smoke.spec.mjs qa/platform-light-only.smoke.spec.mjs",
   };
   for (const [key, value] of Object.entries(allowedAdditions)) expect(packageJson.scripts[key]).toBe(value);
   for (const [key, value] of Object.entries(allowedReleaseCheckOverrides)) expect(packageJson.scripts[key]).toBe(value);
   const without = structuredClone(packageJson); for (const key of [...Object.keys(allowedAdditions), ...Object.keys(allowedReleaseCheckOverrides)]) delete without.scripts[key];
   const candidateWithout = structuredClone(candidate); for (const key of Object.keys(allowedReleaseCheckOverrides)) delete candidateWithout.scripts[key];
-  expect(without).toEqual(candidateWithout); expect(read("package-lock.json")).toBe(gitShow("package-lock.json"));
+  // Exact dependency and lockfile from reviewed PDF release 38aed7946cf9b364d925a8b7db468695839f2f54.
+  expect(without.dependencies["pdfjs-dist"]).toBe("6.5.438");
+  delete without.dependencies["pdfjs-dist"];
+  expect(without).toEqual(candidateWithout);
+  expect(createHash("sha256").update(read("package-lock.json")).digest("hex"))
+    .toBe("aafb2eca6b94df7fbc21af6d4099a22676a5039f0946ebb83324d41e796efff4");
 });
 
 test("workflow is pinned, dispatch-only, PLAN then separately approved PREVIEW-APPLY", () => {

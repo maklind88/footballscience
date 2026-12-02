@@ -212,7 +212,7 @@ function renderTeamTimeline(view) {
   `;
 }
 
-export function renderGoalkeeperTimingPanel(view, { canReviewLocal = false } = {}) {
+export function renderGoalkeeperTimingPanel(view) {
   return `
     <aside class="session-card session-tools-card session-gk-timing-card" aria-labelledby="sessionGoalkeeperTimingTitle">
       <h2 id="sessionGoalkeeperTimingTitle">Join the team</h2>
@@ -221,7 +221,6 @@ export function renderGoalkeeperTimingPanel(view, { canReviewLocal = false } = {
         ${renderTimingSummary(view)}
       </div>
       ${renderTeamTimeline(view)}
-      ${canReviewLocal ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
     </aside>
   `;
 }

@@ -215,7 +215,7 @@ export function createSessionPlannerWorkspaceRenderer({
   `;
   };
 
-  const renderToolsPanel = (block, historyContext = {}, awardAction = "") => {
+  const renderToolsPanel = (block, awardAction = "") => {
     if (!block) {
       return `
       <aside class="session-card session-tools-card">
@@ -226,7 +226,6 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
         </div>
         <p class="session-empty-state">Select a block to work with media and player setup.</p>
-        ${historyContext.canEdit ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
       </aside>
     `;
     }
@@ -255,7 +254,6 @@ export function createSessionPlannerWorkspaceRenderer({
         </div>
       </section>
       ${renderSessionPlannerPlayerBoard(block, { awardAction })}
-      ${historyContext.canEdit ? '<button type="button" data-session-review-local>Review local saves</button>' : ""}
     </aside>
   `;
   };
@@ -494,14 +492,16 @@ ${
             ${renderSessionPlannerBlockList(session, { canManageWarmUp })}
           </div>
         </section>
-        ${canManageWarmUp && !isAdmin ? '<button type="button" class="session-warm-up-review-button" data-session-review-local>Review local saves</button>' : ""}
         `}
+        ${historyContext.canEdit || (!goalkeeperView && canManageWarmUp && !isAdmin)
+          ? '<button type="button" data-session-review-local>Review local saves</button>'
+          : ""}
       </aside>
       ${goalkeeperView ? `
         <main class="session-card session-builder-card session-gk-builder">
           ${renderGoalkeeperExerciseEditor(goalkeeperView)}
         </main>
-        ${renderGoalkeeperTimingPanel(goalkeeperView, { canReviewLocal: historyContext.canEdit })}
+        ${renderGoalkeeperTimingPanel(goalkeeperView)}
       ` : `
       <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${
@@ -525,7 +525,7 @@ ${
             : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
-      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, historyContext, renderLeaderboardAwardAction(leaderboardAwardAction))}
+      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, renderLeaderboardAwardAction(leaderboardAwardAction))}
       `}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}

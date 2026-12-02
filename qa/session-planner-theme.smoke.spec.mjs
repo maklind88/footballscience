@@ -383,7 +383,12 @@ for (const viewport of [
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });
       await expectReadable(playerBoardHeading);
-      const reviewLocal = root.locator(".session-tools-card").getByRole("button", { name: "Review local saves", exact: true });
+      const reviewLocal = overview.getByRole("button", { name: "Review local saves", exact: true });
+      await expect(root.getByRole("button", { name: "Review local saves", exact: true })).toHaveCount(1);
+      await expect(overview.locator(".session-exercise-list + [data-session-review-local]")).toBeVisible();
+      expect((await reviewLocal.boundingBox()).y).toBeGreaterThan(
+        await exercises.evaluate((list) => list.getBoundingClientRect().bottom),
+      );
       await expectReadable(reviewLocal);
       await expect(reviewLocal).toHaveCSS("background-color", color(0, 0, 0, 0));
       await expect(reviewLocal).toHaveCSS("border-color", color(0, 0, 0, 0));

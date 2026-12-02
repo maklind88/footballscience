@@ -1,9 +1,11 @@
-#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local] {
+#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local] {
   display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: .5rem;
+  width: fit-content;
   min-height: 2.75rem;
+  margin-block-start: .35rem;
   max-width: 100%;
   padding: .35rem .55rem;
   border: 1px solid transparent !important;
@@ -16,7 +18,7 @@
   text-align: start;
 }
 
-#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]::after {
+#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]::after {
   content: "";
   flex: none;
   width: .35rem;
@@ -26,13 +28,13 @@
   transform: rotate(45deg);
 }
 
-#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]:is(:hover, :focus-visible) {
+#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]:is(:hover, :focus-visible) {
   background: var(--fs-control-selection) !important;
   color: var(--fs-control-selection-text) !important;
   transform: none;
 }
 
-#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]:focus-visible {
+#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]:focus-visible {
   outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
 }

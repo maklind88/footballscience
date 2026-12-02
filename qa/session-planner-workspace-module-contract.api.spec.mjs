@@ -119,7 +119,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   });
   expect(veryLongTitleHtml).toContain('class="session-overview-title is-very-long"');
 
-  const emptyTools = renderer.renderToolsPanel(null, historyContext);
+  const emptyTools = renderer.renderToolsPanel(null);
   expect(emptyTools).toContain("Select a block");
   expect(emptyTools).not.toContain("session-history-panel");
 

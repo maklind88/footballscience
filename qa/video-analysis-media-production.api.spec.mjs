@@ -86,6 +86,9 @@ test("primary metadata revisions survive local reference refreshes", async () =>
     status: "available",
     primary: true,
   });
+  delete state.mediaProduction.angles[0].localVideoIdentifier;
+  expect(media.mediaAnglesForState(state)).toHaveLength(1);
+  expect(media.activeMediaReference(state).objectUrl).toBe("blob:primary");
 });
 
 test("active secondary duration updates stay isolated from the primary source", async () => {

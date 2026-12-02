@@ -179,6 +179,7 @@ test("media production switches synchronized cameras and edits replay/export sta
 
   await page.locator(`[data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
   await expect(page.locator(".video-analysis-player h2")).toHaveText("Tactical wide");
+  await page.getByRole("button", { name: "Angle settings" }).click();
   const offset = page.locator(`[data-video-analysis-media-angle-field="syncOffsetSeconds"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
   await offset.fill("3.25");
   await offset.blur();
@@ -229,6 +230,7 @@ test("media production switches synchronized cameras and edits replay/export sta
 test("media production preserves angle edits while a delayed camera seek settles", async ({ page }) => {
   await openMediaWorkspace(page);
   await page.locator('[data-video-analysis-media-action="toggle"]').click();
+  await page.getByRole("button", { name: "Angle settings" }).click();
 
   await page.evaluate(() => {
     const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);

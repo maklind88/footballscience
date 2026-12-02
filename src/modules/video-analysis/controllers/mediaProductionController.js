@@ -1,5 +1,5 @@
 import { normalizeMediaAngle } from "../domain/mediaAngle.model.js";
-import { createLocalVideoReference, revokeLocalVideoReference } from "../services/localVideoBridgeService.js";
+import { createLocalVideoReference, localVideoIdentifierForFile, revokeLocalVideoReference } from "../services/localVideoBridgeService.js";
 import {
   cancelLocalMediaExport,
   downloadLocalMediaExport,
@@ -46,6 +46,7 @@ export function createMediaProductionController(options = {}) {
   const win = () => options.getWindow?.() || globalThis.window;
   let activeJob = null;
   let exportAbort = null;
+  let angleFilePicker = null;
   const camera = createMediaCameraController({ ...options, getWindow: win, syncSecondaryVideos });
 
   function seekAfterPaint(matchMs = 0, play = false) {
@@ -101,6 +102,7 @@ export function createMediaProductionController(options = {}) {
     updateState((state) => mediaPatch(state, {
       panelOpen: panel === "toggle" ? !state.mediaProduction?.panelOpen : true,
       panel: panel === "toggle" ? "angles" : panel,
+      angleSettingsOpen: false,
       error: "",
     }));
     void initialize();
@@ -113,33 +115,76 @@ export function createMediaProductionController(options = {}) {
     return normalizeMediaAngle(payload.angle || angle);
   }
 
-  async function connectAngleFile(file, targetId = "", overrides = {}) {
-    if (!file) return false;
+  function pickAngleFile(targetId = "") {
+    const doc = getRoot()?.ownerDocument;
+    if (!doc?.body) return false;
     const before = getState();
-    const matchMs = options.getCurrentMatchMs?.() ?? before.timeline?.playheadMs ?? 0;
+    angleFilePicker?.remove();
+    const input = doc.createElement("input");
+    input.type = "file";
+    input.accept = "video/*";
+    input.hidden = true;
+    angleFilePicker = input;
+    const clean = () => {
+      input.remove();
+      if (angleFilePicker === input) angleFilePicker = null;
+    };
+    input.addEventListener("cancel", clean, { once: true });
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      clean();
+      if (file && isSameVideoSession(before, getState())) void connectAngleFile(file, targetId);
+    }, { once: true });
+    // Keep the input alive when playback or metadata repaints the dialog.
+    doc.body.appendChild(input);
+    input.click();
+    return true;
+  }
+
+  async function connectAngleFile(file, targetId = "", overrides = {}) {
+    const before = getState();
+    if (!file || before.mediaProduction?.angleFileBusy || before.mediaProduction?.portable?.playback?.active) return false;
+    const isCurrent = () => isSameVideoSession(before, getState());
+    const attach = (angle, reference, adding) => {
+      const state = getState();
+      const matchMs = options.getCurrentMatchMs?.() ?? state.timeline?.playheadMs ?? 0;
+      const video = getVideoElement();
+      const playing = Boolean(video && !video.paused && !video.ended);
+      const refresh = activeMediaAngle(state)?.id === angle.id;
+      updateState(current => mediaPatch(adding ? replaceMediaAngle(current, angle) : current, {
+        angleRefs: { ...(current.mediaProduction?.angleRefs || {}), [angle.id]: reference },
+        angleFileBusy: false,
+      }));
+      camera.selectAngle(angle.id, { matchMs, playing, refresh });
+    };
+    updateState(state => mediaPatch(state, { angleFileBusy: true, error: "" }));
     let reference;
+    let attached = false;
     try {
+      const identifier = await localVideoIdentifierForFile(file);
+      if (!isCurrent()) return false;
+      const angles = mediaAnglesForState(getState());
+      const target = targetId ? angles.find(angle => angle.id === targetId) : null;
+      if (targetId && (!target || target.primary)) throw new Error("Camera angle could not be found.");
+      if (target?.localVideoIdentifier && target.localVideoIdentifier !== identifier) {
+        throw new Error("This file does not match the saved camera angle.");
+      }
+      if (angles.some(angle => angle.id !== targetId && angle.localVideoIdentifier === identifier)
+          || (target && mediaReferenceForAngle(getState(), target)?.objectUrl)) {
+        throw new Error("This file is already linked. Choose a separate recording for another camera angle.");
+      }
       reference = await createLocalVideoReference(file, win());
-      if (targetId) {
-        const angle = mediaAnglesForState(before).find((entry) => entry.id === targetId);
-        if (!angle) throw new Error("Camera angle could not be found.");
-        if (angle.localVideoIdentifier && angle.localVideoIdentifier !== reference.localVideoIdentifier) {
-          throw new Error("This file does not match the saved camera angle.");
-        }
-        const previous = before.mediaProduction?.angleRefs?.[targetId];
-        if (previous) revokeLocalVideoReference(previous, win());
-        updateState((state) => mediaPatch(state, {
-          angleRefs: { ...(state.mediaProduction?.angleRefs || {}), [targetId]: reference },
-          activeAngleId: targetId,
-          error: "",
-        }));
-        seekAfterPaint(matchMs);
+      if (!isCurrent()) return false;
+      if (target) {
+        attach(target, reference, false);
+        attached = true;
         return true;
       }
-      const role = overrides.role || before.mediaProduction?.newAngleRole || "tactical";
-      const label = overrides.label || before.mediaProduction?.newAngleLabel || reference.displayName.replace(/\.[^.]+$/, "");
+      const role = overrides.role || "tactical";
+      const label = overrides.label || reference.displayName.replace(/\.[^.]+$/, "");
       let source = null;
       try { source = await options.createLocalSource(mediaSourcePayload(reference, before)); } catch { source = null; }
+      if (!isCurrent()) return false;
       let angle = normalizeMediaAngle({
         id: localId("angle"),
         matchId: source?.video?.match_id || before.match?.id || "",
@@ -155,21 +200,19 @@ export function createMediaProductionController(options = {}) {
         metadata: { sourceId: source?.source?.id || "", deviceLocal: true, ...(overrides.metadata || {}) },
       });
       try { angle = await persistAngle(angle); } catch { /* Local angle remains usable. */ }
-      updateState((state) => {
-        const next = replaceMediaAngle(state, angle);
-        return mediaPatch(next, {
-          angleRefs: { ...(next.mediaProduction?.angleRefs || {}), [angle.id]: reference },
-          activeAngleId: angle.id,
-          newAngleLabel: "",
-          error: angle.sourceId ? "" : "Angle connected locally. Metadata sync is pending.",
-        });
-      });
-      seekAfterPaint(matchMs);
+      if (!isCurrent()) return false;
+      attach({ ...angle, localVideoIdentifier: reference.localVideoIdentifier }, reference, true);
+      attached = true;
+      if (!angle.revision) updateState(state => mediaPatch(state, { error: "Angle connected locally. Metadata sync is pending." }));
       return true;
     } catch (error) {
-      if (reference) revokeLocalVideoReference(reference, win());
-      updateState((state) => mediaPatch(state, { error: error.message || "Camera angle could not be connected." }));
+      if (isCurrent()) updateState(state => mediaPatch(state, { error: error.message || "Camera angle could not be connected." }));
       return false;
+    } finally {
+      if (reference && !attached) revokeLocalVideoReference(reference, win());
+      if (isCurrent() && getState().mediaProduction?.angleFileBusy) {
+        updateState(state => mediaPatch(state, { angleFileBusy: false }));
+      }
     }
   }
 
@@ -345,15 +388,23 @@ export function createMediaProductionController(options = {}) {
     if (!action) return false;
     if (action === "toggle") return openPanel("toggle");
     if (action === "close") return camera.close();
-    if (action === "add-angle" || action === "reconnect") {
-      const id = actionNode.dataset.videoAnalysisMediaAngle || "";
-      getRoot()?.querySelector?.(`[data-video-analysis-media-angle-file="${id}"]`)?.click?.();
+    if (action === "load-primary") {
+      camera.close();
+      getRoot()?.querySelector?.(".video-analysis-empty-video__button")?.click();
       return true;
+    }
+    if (action === "angle-settings") {
+      updateState(state => mediaPatch(state, { angleSettingsOpen: !state.mediaProduction?.angleSettingsOpen }));
+      return true;
+    }
+    if (action === "add-angle" || action === "reconnect") {
+      return pickAngleFile(actionNode.dataset.videoAnalysisMediaAngle);
     }
     if (action === "select-angle") return camera.selectAngle(actionNode.dataset.videoAnalysisMediaAngle);
     if (action === "view-single" || action === "view-compare") {
+      const matchMs = options.getCurrentMatchMs?.() ?? getState().timeline?.playheadMs ?? 0;
       updateState((state) => mediaPatch(state, { viewMode: action === "view-compare" ? "compare" : "single" }));
-      seekAfterPaint(options.getCurrentMatchMs?.() ?? getState().timeline?.playheadMs ?? 0);
+      seekAfterPaint(matchMs);
       return true;
     }
     if (action === "mark-in" || action === "mark-out") return markReplay(action === "mark-out" ? "out" : "in");
@@ -369,12 +420,6 @@ export function createMediaProductionController(options = {}) {
 
   function handleChange(event) {
     const target = eventElement(event);
-    const fileInput = target?.closest?.("[data-video-analysis-media-angle-file]");
-    if (fileInput?.files?.[0]) {
-      void connectAngleFile(fileInput.files[0], fileInput.dataset.videoAnalysisMediaAngleFile || "");
-      fileInput.value = "";
-      return true;
-    }
     const angleField = target?.closest?.("[data-video-analysis-media-angle-field]");
     if (angleField) {
       void updateAngle(angleField.dataset.videoAnalysisMediaAngle, angleField.dataset.videoAnalysisMediaAngleField, angleField.value);

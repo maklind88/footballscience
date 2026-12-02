@@ -1,36 +1,59 @@
 #analysisRoomWorkspace dialog.video-analysis-media-production {
+  --camera-text: #f1f4f2;
+  --camera-muted: #b2bdb9;
+  --camera-line: #3b4745;
+  --camera-control: #232c2c;
+  --camera-select: #1a3833;
+  --camera-accent: #9be0c5;
   box-sizing: border-box;
-  width: min(820px, calc(100vw - 24px));
+  width: min(720px, calc(100% - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #63746b;
+  border: 1px solid var(--camera-line);
   border-radius: 8px;
-  box-shadow: 0 16px 60px #0006;
+  box-shadow: 0 20px 60px #0008;
+  background: #171e1e;
+  color: var(--camera-text);
   font-size: 13px;
   letter-spacing: 0;
   color-scheme: dark;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production::backdrop {
-  background: #07100b80;
+  background: #0a101296;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > header {
   flex-direction: row;
   align-items: center;
-  min-height: 52px;
-  padding: 8px 12px;
+  min-height: 60px;
+  padding: 12px 18px;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production h2 {
   margin: 0;
-  color: #f5f7f6;
-  font-size: 16px;
+  color: var(--camera-text);
+  font-size: 17px;
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-heading p,
+#analysisRoomWorkspace .video-analysis-camera-list-header p {
+  margin: 3px 0 0;
+  color: var(--camera-muted);
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -44,46 +67,193 @@
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > nav {
-  display: flex;
-  width: auto;
-  margin: 0 12px 12px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0 18px 12px;
+  padding: 3px;
+  border: 1px solid var(--camera-line);
+  background: #111717;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > nav button {
-  flex: 1 0 auto;
   min-height: 34px;
+  padding: 0 4px;
   font-size: 12px;
 }
 
+#analysisRoomWorkspace dialog.video-analysis-media-production > nav button.is-active {
+  background: var(--camera-control);
+  color: var(--camera-text);
+  box-shadow: inset 0 0 0 1px var(--camera-line);
+  font-weight: 700;
+}
+
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-production__body {
-  padding: 16px 12px;
+  padding: 16px 18px 18px;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angles-panel {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 12px;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-list-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--camera-text);
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production :is(.video-analysis-camera-add, .video-analysis-media-angle__reconnect, [data-video-analysis-media-action="angle-settings"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-camera-add {
+  color: #102721;
+  background: var(--camera-accent);
+  border-color: var(--camera-accent);
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
-  gap: 8px;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-right: 8px;
+  border: 1px solid var(--camera-line);
+  border-radius: 6px;
+  background: #1d2525;
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle.is-active {
+  border-color: #6bb89d;
+  background: var(--camera-select);
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle > button:first-child {
-  min-height: 64px;
-  padding: 10px 36px 10px 10px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  min-height: 52px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle > button:first-child:disabled {
+  opacity: 1;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-glyph {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--camera-muted);
+  background: #303b39;
+  border-radius: 6px;
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle.is-active .video-analysis-camera-glyph,
+#analysisRoomWorkspace .video-analysis-media-angle.is-active .video-analysis-camera-status {
+  color: var(--camera-accent);
+  background: #23483e;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-source {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle strong {
   font-size: 13px;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle small {
+  color: var(--camera-muted);
   font-size: 11px;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-status {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: var(--camera-muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle svg:not(.video-analysis-camera-glyph svg),
+#analysisRoomWorkspace .video-analysis-camera-add svg,
+#analysisRoomWorkspace .video-analysis-camera-settings svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-footer {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--camera-line);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-settings {
+  justify-self: end;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-settings[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle-editor {
+  display: grid;
+  grid-column: 1 / -1;
+  width: 100%;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle-editor[hidden] {
+  display: none;
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle-editor label {
+  display: grid;
+  gap: 4px;
+  color: var(--camera-muted);
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production label {
@@ -96,7 +266,41 @@
   font-size: 13px;
 }
 
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle-editor :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 8px;
+  color: var(--camera-text);
+  background: #202929;
+  border: 1px solid var(--camera-line);
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production button:not(:disabled):hover {
+  filter: brightness(1.16);
+}
+
 #analysisRoomWorkspace dialog.video-analysis-media-production :focus-visible {
-  outline: 2px solid #f1cf66;
+  outline: 2px solid var(--camera-accent);
   outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  #analysisRoomWorkspace dialog.video-analysis-media-production > header,
+  #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-production__body {
+    padding-inline: 12px;
+  }
+
+  #analysisRoomWorkspace dialog.video-analysis-media-production > nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: 12px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-media-angle > button:first-child:disabled .video-analysis-camera-status {
+    grid-column: 2;
+    padding: 0;
+  }
+
+  #analysisRoomWorkspace .video-analysis-media-angle-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -5,7 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import ffmpegPath from "ffmpeg-static";
 
-let mediaDirectory, mediaBase64;
+let mediaDirectory, cameraFiles;
 const videoSelector = "[data-video-analysis-video]";
 const camera = page => page.getByRole("button", { name: "Cameras and media", exact: true });
 const panel = page => page.getByRole("dialog", { name: "Cameras and media", exact: true });
@@ -13,17 +13,19 @@ const angle = (page, id) => panel(page).locator(`[data-video-analysis-media-acti
 
 test.beforeAll(() => {
   mediaDirectory = mkdtempSync(path.join(os.tmpdir(), "fs-camera-qa-"));
-  const file = path.join(mediaDirectory, "camera.mp4");
-  execFileSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15", "-t", "16", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", file]);
-  mediaBase64 = readFileSync(file).toString("base64");
+  cameraFiles = ["Broadcast", "Tactical"].map(name => {
+    const file = path.join(mediaDirectory, `${name}.mp4`);
+    execFileSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15",
+      "-vf", name === "Tactical" ? "hue=h=90" : "null", "-t", "16", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", file]);
+    return file;
+  });
 });
 test.afterAll(() => { if (mediaDirectory) rmSync(mediaDirectory, { recursive: true, force: true }); });
 
 async function open(page) {
   await page.addInitScript(base64 => {
-    const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
-    const reference = name => ({
-      objectUrl: URL.createObjectURL(new Blob([bytes], { type: "video/mp4" })),
+    const reference = (name, index) => ({
+      objectUrl: URL.createObjectURL(new Blob([Uint8Array.from(atob(base64[index]), char => char.charCodeAt(0))], { type: "video/mp4" })),
       displayName: name, localVideoIdentifier: name, durationMs: 16000,
       playbackCompatibility: { status: "supported", canPlay: true },
     });
@@ -36,16 +38,83 @@ async function open(page) {
       match: { id: "camera-match", title: "Camera test" },
       video: { id: "camera-video", match_id: "camera-match", duration_ms: 16000 },
       source: { id: "primary", video_id: "camera-video", match_id: "camera-match", local_video_identifier: "Broadcast" },
-      videoRef: reference("Broadcast"),
+      videoRef: reference("Broadcast", 0),
       mediaProduction: { loadedMatchId: "camera-match", primaryAngleId: "primary", activeAngleId: "primary", angles,
-        angleRefs: { tactical: reference("Tactical") }, viewMode: "single" },
+        angleRefs: { tactical: reference("Tactical", 1) }, viewMode: "single" },
     };
-  }, mediaBase64);
+  }, cameraFiles.map(file => readFileSync(file).toString("base64")));
   await page.goto("/qa/video-analysis-browser-smoke.html?camera-popup=1");
   await expect.poll(() => page.locator(videoSelector).evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
   await page.locator(videoSelector).evaluate(el => { el.pause(); el.currentTime = 4; });
   await expect.poll(() => page.locator(videoSelector).evaluate(el => el.seeking)).toBe(false);
 }
+
+async function decodedFrame(video) {
+  await expect.poll(() => video.evaluate(el => !el.seeking && el.readyState >= 2)).toBe(true);
+  return video.evaluate(el => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 18;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(el, 0, 0, 32, 18);
+    return [...ctx.getImageData(0, 0, 32, 18).data];
+  });
+}
+
+async function chooseFile(page, button, file) {
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+  await picker.setFiles(file);
+}
+
+test("link a primary video from the popup, reject the same file, then add and compare another recording", async ({ page }, testInfo) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: undefined });
+    window.__videoAnalysisInitialState = { view: "workspace", activeAnalysisRoomTab: "fs-player" };
+    window.__videoAnalysisSmokeDistinctMediaSources = true;
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html?camera-link=1");
+  const video = page.locator(videoSelector);
+  await camera(page).click();
+  await expect(panel(page).getByRole("status")).toHaveText("0 of 1 connected");
+  await expect(panel(page).getByRole("button", { name: "Add camera" })).toHaveCount(0);
+  await panel(page).screenshot({ path: testInfo.outputPath("camera-empty-mobile.png") });
+  await chooseFile(page, panel(page).getByRole("button", { name: "Link video Primary angle" }), cameraFiles[0]);
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
+  await video.evaluate(el => { el.pause(); el.currentTime = 4; });
+  const primaryFrame = await decodedFrame(video);
+  await camera(page).click();
+  await expect(panel(page).getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
+  await expect(panel(page).getByRole("status")).toHaveText("1 of 1 connected");
+  const add = panel(page).getByRole("button", { name: "Add camera" });
+  await chooseFile(page, add, cameraFiles[0]);
+  await expect(panel(page).getByRole("alert")).toContainText("This file is already linked");
+  await expect(panel(page).getByRole("status")).toHaveText("1 of 1 connected");
+  const sourceWrites = () => page.evaluate(() => window.__videoAnalysisRequests.filter(entry => entry.action === "create-local-video-source").length);
+  expect(await sourceWrites()).toBe(1);
+  await chooseFile(page, add, cameraFiles[1]);
+  await expect(panel(page).getByRole("status")).toHaveText("2 of 2 connected");
+  await expect(panel(page).locator(".video-analysis-media-angle.is-active")).toContainText("Tactical");
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(4, 1);
+  const tacticalFrame = await decodedFrame(video);
+  expect(tacticalFrame.filter((value, index) => Math.abs(value - primaryFrame[index]) > 30).length).toBeGreaterThan(300);
+  expect(await sourceWrites()).toBe(2);
+  await panel(page).getByRole("button", { name: "Compare", exact: true }).click();
+  const secondary = page.locator("[data-video-analysis-media-secondary]");
+  await expect(secondary).toHaveCount(1);
+  await expect.poll(() => secondary.evaluate(el => el.currentTime)).toBeCloseTo(4, 1);
+  await expect(panel(page).getByLabel("Offset (s)")).toBeHidden();
+  await panel(page).getByRole("button", { name: "Angle settings" }).click();
+  await expect(panel(page).getByLabel("Offset (s)")).toBeVisible();
+  expect(await panel(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await panel(page).screenshot({ path: testInfo.outputPath("camera-two-mobile.png") });
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(entry => /save-clip|archive-clip|save-tag/.test(entry.action)))).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test("camera popup and shortcut preserve paused match time with offset and drift", async ({ page }, testInfo) => {
   const errors = [];
@@ -96,7 +165,8 @@ test("camera shortcut keeps actual video playing and skips missing cameras", asy
 test("camera popup owns keyboard focus without triggering tags and reopens to angles", async ({ page }) => {
   await open(page);
   await camera(page).click();
-  const name = panel(page).locator('[data-video-analysis-media-field="newAngleLabel"]');
+  await panel(page).getByRole("button", { name: "Angle settings" }).click();
+  const name = panel(page).getByRole("textbox", { name: "Name", exact: true });
   await name.fill("Camera draft");
   await name.press("Alt+KeyC");
   await expect(page.locator(".video-analysis-player h2")).toHaveText("Broadcast");

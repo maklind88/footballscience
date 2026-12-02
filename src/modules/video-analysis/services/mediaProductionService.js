@@ -93,6 +93,7 @@ export function mediaAnglesForState(state = {}) {
   const primaryIndex = normalized.findIndex((angle) => (
     angle.id === primary.id
     || (angle.localVideoIdentifier && angle.localVideoIdentifier === primary.localVideoIdentifier)
+    || (angle.primary && angle.sourceId && angle.sourceId === primary.sourceId)
   ));
   const merged = primaryIndex >= 0
     ? normalized.map((angle, index) => (index === primaryIndex ? {

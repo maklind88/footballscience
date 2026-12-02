@@ -101,6 +101,7 @@
       let savedMediaAngles = Array.isArray(window.__videoAnalysisSmokeMediaAngles)
         ? window.__videoAnalysisSmokeMediaAngles.map((angle) => ({ ...angle }))
         : [];
+      const localCameraSources = new Map();
       let savedExportManifests = [];
       let savedPortableMedia = Array.isArray(window.__videoAnalysisSmokePortableMedia)
         ? window.__videoAnalysisSmokePortableMedia.map((asset) => ({ ...asset }))
@@ -383,10 +384,13 @@
         if (action === "save-media-angle") {
           const input = body.angle || {};
           const existing = savedMediaAngles.find((angle) => angle.id === input.id);
+          const newId = window.__videoAnalysisSmokeDistinctMediaSources
+            ? `4a4e615e-f3e7-4fc7-bb70-${String(savedMediaAngles.length + 1).padStart(12, "0")}`
+            : "4a4e615e-f3e7-4fc7-bb70-a02db63c9152";
           const angle = {
             ...(existing || {}),
             ...input,
-            id: existing?.id || input.id || "4a4e615e-f3e7-4fc7-bb70-a02db63c9152",
+            id: existing?.id || input.id || newId,
             revision: Number(existing?.revision || 0) + 1,
             status: input.status === "active" ? "available" : input.status || "available",
           };
@@ -599,6 +603,13 @@
           return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", match });
         }
         if (action === "create-local-video-source") {
+          const identifier = body.localVideoIdentifier || "";
+          if (window.__videoAnalysisSmokeDistinctMediaSources && !localCameraSources.has(identifier)) {
+            localCameraSources.set(identifier, localCameraSources.size + 1);
+          }
+          const sourceIndex = localCameraSources.get(identifier) || 1;
+          const videoId = sourceIndex === 1 ? "26c70a43-5ee1-43f7-9e56-8e1c1be3a725"
+            : `26c70a43-5ee1-43f7-9e56-${String(sourceIndex).padStart(12, "0")}`;
           return Response.json({
             ok: true,
             schema: "footballscience-video-analysis-v2",
@@ -609,12 +620,12 @@
               event_type: body.eventType || "match",
               schedule_event_id: body.scheduleEventId || "",
             },
-            video: { id: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725", match_id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152" },
+            video: { id: videoId, match_id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152" },
             source: {
-              id: "source-1",
+              id: `source-${sourceIndex}`,
               match_id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
-              video_id: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725",
-              local_video_identifier: body.localVideoIdentifier || "",
+              video_id: videoId,
+              local_video_identifier: identifier,
             },
           });
         }

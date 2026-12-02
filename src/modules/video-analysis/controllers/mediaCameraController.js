@@ -48,21 +48,22 @@ export function createMediaCameraController(options = {}) {
       dialog.scrollTop = previousFocus.scrollTop;
     } else {
       (dialog.querySelector('[data-video-analysis-media-action="select-angle"][aria-pressed="true"]:not(:disabled)')
+        || dialog.querySelector('[data-video-analysis-media-action="load-primary"]:not(:disabled)')
         || dialog.querySelector('[data-video-analysis-media-action="close"]'))?.focus({ preventScroll: true });
     }
   }
 
-  function selectAngle(id) {
+  function selectAngle(id, anchor = {}) {
     const current = state();
     if (current.mediaProduction?.portable?.playback?.active) return false;
     const angle = mediaAnglesForState(current).find(entry => entry.id === id);
     if (!angle || !mediaReferenceForAngle(current, angle)?.objectUrl) return false;
-    if (id === activeMediaAngle(current)?.id) return true;
+    if (!anchor.refresh && id === activeMediaAngle(current)?.id) return true;
     const previousVideo = options.getVideoElement?.();
     const selection = {
       id,
-      matchMs: pendingSwitch?.matchMs ?? options.getCurrentMatchMs?.() ?? current.timeline?.playheadMs ?? 0,
-      playing: pendingSwitch?.playing ?? Boolean(previousVideo && !previousVideo.paused && !previousVideo.ended),
+      matchMs: pendingSwitch?.matchMs ?? anchor.matchMs ?? options.getCurrentMatchMs?.() ?? current.timeline?.playheadMs ?? 0,
+      playing: pendingSwitch?.playing ?? anchor.playing ?? Boolean(previousVideo && !previousVideo.paused && !previousVideo.ended),
     };
     cancelMetadata();
     pendingSwitch = selection;
@@ -107,7 +108,7 @@ export function createMediaCameraController(options = {}) {
     if (!event.altKey || event.ctrlKey || event.metaKey || (event.code !== "KeyC" && String(event.key).toLowerCase() !== "c")) return false;
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat || state().mediaProduction?.portable?.playback?.active) return true;
+    if (event.repeat || state().mediaProduction?.angleFileBusy || state().mediaProduction?.portable?.playback?.active) return true;
     const angles = mediaAnglesForState(state()).filter(angle => mediaReferenceForAngle(state(), angle)?.objectUrl);
     if (angles.length < 2) return true;
     const index = angles.findIndex(angle => angle.id === activeMediaAngle(state())?.id);

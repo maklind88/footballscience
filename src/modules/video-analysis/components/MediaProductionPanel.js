@@ -8,10 +8,10 @@ import {
 } from "../services/mediaProductionService.js";
 import { selectedPresentationItem } from "../services/presentationService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { escapeHtml, optionList } from "./renderHelpers.js";
+import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { renderCameraAnglePicker } from "./CameraAnglePicker.js";
 
-const ANGLE_ROLES = ["primary", "tactical", "broadcast", "end-zone", "bench", "custom"];
 const EXPORT_PRESETS = [
   { id: "review-720p", label: "Review 720p" },
   { id: "analysis-1080p", label: "Analysis 1080p" },
@@ -20,62 +20,6 @@ const EXPORT_PRESETS = [
 
 function connectedAngles(state = {}) {
   return mediaAnglesForState(state).filter((angle) => mediaReferenceForAngle(state, angle)?.objectUrl);
-}
-
-function renderAngleFileInput(angleId = "") {
-  return `<input type="file" accept="video/*" hidden data-video-analysis-media-angle-file="${escapeHtml(angleId)}">`;
-}
-
-function renderAngleButton(state = {}, angle = {}, activeId = "") {
-  const connected = Boolean(mediaReferenceForAngle(state, angle)?.objectUrl);
-  return `
-    <div class="video-analysis-media-angle${angle.id === activeId ? " is-active" : ""}${connected ? " is-connected" : " is-missing"}">
-      <button type="button" data-video-analysis-media-action="select-angle" data-video-analysis-media-angle="${escapeHtml(angle.id)}" aria-pressed="${angle.id === activeId}" ${connected && !state.mediaProduction?.portable?.playback?.active ? "" : "disabled"}>
-        <span>${escapeHtml(angle.role === "primary" ? "P" : angle.role.slice(0, 1).toUpperCase())}</span>
-        <strong>${escapeHtml(angle.label || "Camera angle")}</strong>
-        <small>${escapeHtml(connected ? `${(angle.syncOffsetMs / 1000).toFixed(2)} s` : "Reconnect")}</small>
-      </button>
-      <button type="button" class="video-analysis-media-angle__reconnect" data-video-analysis-media-action="reconnect" data-video-analysis-media-angle="${escapeHtml(angle.id)}" title="Reconnect camera file" aria-label="Reconnect ${escapeHtml(angle.label || "camera angle")}">+</button>
-      ${renderAngleFileInput(angle.id)}
-    </div>
-  `;
-}
-
-function renderAngleEditor(angle = null) {
-  if (!angle) return "";
-  return `
-    <div class="video-analysis-media-angle-editor">
-      <label><span>Name</span><input type="text" maxlength="180" value="${escapeHtml(angle.label)}" data-video-analysis-media-angle="${escapeHtml(angle.id)}" data-video-analysis-media-angle-field="label"></label>
-      <label><span>Role</span><select data-video-analysis-media-angle="${escapeHtml(angle.id)}" data-video-analysis-media-angle-field="role">${optionList(ANGLE_ROLES, angle.role)}</select></label>
-      <label><span>Offset (s)</span><input type="number" step="0.01" min="-21600" max="21600" value="${escapeHtml((angle.syncOffsetMs / 1000).toFixed(2))}" data-video-analysis-media-angle="${escapeHtml(angle.id)}" data-video-analysis-media-angle-field="syncOffsetSeconds"></label>
-      <label><span>Drift (ppm)</span><input type="number" step="0.1" min="-10000" max="10000" value="${escapeHtml(angle.driftPpm)}" data-video-analysis-media-angle="${escapeHtml(angle.id)}" data-video-analysis-media-angle-field="driftPpm"></label>
-    </div>
-  `;
-}
-
-function renderAnglesPanel(state = {}) {
-  const media = state.mediaProduction || {};
-  const angles = mediaAnglesForState(state);
-  const active = activeMediaAngle(state);
-  const available = connectedAngles(state);
-  return `
-    <div class="video-analysis-media-angles-panel">
-      <div class="video-analysis-media-angle-strip">
-        ${angles.map((angle) => renderAngleButton(state, angle, active?.id || "")).join("")}
-      </div>
-      <div class="video-analysis-media-angle-add">
-        <label><span>New angle</span><input type="text" maxlength="180" placeholder="Tactical wide" value="${escapeHtml(media.newAngleLabel || "")}" data-video-analysis-media-field="newAngleLabel"></label>
-        <label><span>Role</span><select data-video-analysis-media-field="newAngleRole">${optionList(ANGLE_ROLES.filter((role) => role !== "primary"), media.newAngleRole || "tactical")}</select></label>
-        <button type="button" data-video-analysis-media-action="add-angle">Add camera</button>
-        ${renderAngleFileInput("")}
-      </div>
-      <div class="video-analysis-media-view-toggle" role="group" aria-label="Camera layout">
-        <button type="button" class="${media.viewMode !== "compare" ? "is-active" : ""}" data-video-analysis-media-action="view-single" aria-pressed="${media.viewMode !== "compare"}">Single</button>
-        <button type="button" class="${media.viewMode === "compare" ? "is-active" : ""}" data-video-analysis-media-action="view-compare" aria-pressed="${media.viewMode === "compare"}" ${available.length >= 2 ? "" : "disabled"}>Compare</button>
-      </div>
-      ${renderAngleEditor(active)}
-    </div>
-  `;
 }
 
 function replayTime(value) {
@@ -350,7 +294,7 @@ function renderPanelBody(state = {}) {
   if (panel === "proxy") return renderProxyPanel(state);
   if (panel === "export") return renderExportPanel(state);
   if (panel === "share") return renderSharePanel(state);
-  return renderAnglesPanel(state);
+  return renderCameraAnglePicker(state);
 }
 
 export function renderMediaSecondaryFeeds(state = {}) {
@@ -381,13 +325,19 @@ export function renderMediaProductionPanel(state = {}) {
   return `
     <dialog id="video-analysis-media-panel" class="video-analysis-media-production${media.panelOpen ? " is-open" : ""}" data-video-analysis-media-production aria-labelledby="video-analysis-camera-title" ${media.panelOpen ? "" : "hidden"}>
       <header>
-        <h2 id="video-analysis-camera-title">Cameras and media</h2>
+        <div class="video-analysis-camera-heading">
+          <span class="video-analysis-camera-glyph">${playerHeaderIcon("camera")}</span>
+          <div>
+            <h2 id="video-analysis-camera-title">Cameras and media</h2>
+            ${state.match?.title ? `<p>${escapeHtml(state.match.title)}</p>` : ""}
+          </div>
+        </div>
         <button type="button" class="video-analysis-camera-close" data-video-analysis-media-action="close" aria-label="Close cameras and media" title="Close" autofocus>${playerHeaderIcon("x")}</button>
       </header>
       <nav aria-label="Media production">
         ${["angles", "capture", "proxy", "replay", "export", "share"].map((panel) => `<button type="button" class="${media.panel === panel ? "is-active" : ""}" data-video-analysis-media-panel="${panel}" aria-pressed="${media.panel === panel}">${panel[0].toUpperCase()}${panel.slice(1)}</button>`).join("")}
       </nav>
-      ${media.panelOpen ? `<div class="video-analysis-media-production__body">${renderPanelBody(state)}${media.error ? `<p class="video-analysis-media-warning">${escapeHtml(media.error)}</p>` : ""}</div>` : ""}
+      ${media.panelOpen ? `<div class="video-analysis-media-production__body">${renderPanelBody(state)}${media.error ? `<p class="video-analysis-media-warning" role="alert">${escapeHtml(media.error)}</p>` : ""}</div>` : ""}
     </dialog>
   `;
 }

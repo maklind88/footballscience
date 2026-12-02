@@ -284,13 +284,18 @@ return `
     <div class="session-player-board-warnings${options.compact ? " is-compact" : ""}">
       ${rows
         .map(
-          (row) => `
+          (row) => {
+            const summary = row.key === "out"
+              ? `${row.count} ${row.count === 1 ? "Player out" : "Players out"}`
+              : options.compact ? `${row.count} ${row.label.toLowerCase()}` : row.count;
+            return `
 <div class="session-player-board-warning-row is-${escapeHtml(row.key)}">
-<strong>${row.count}${row.key === "out" ? (row.count === 1 ? " Player out" : " Players out") : ""}</strong>
-<span>${escapeHtml(row.label)}</span>
-<small>${escapeHtml(row.detail)}</small>
+  <strong>${escapeHtml(summary)}</strong>
+  ${options.compact ? "" : `<span>${escapeHtml(row.label)}</span>`}
+  <small title="${escapeHtml(row.detail)}">${escapeHtml(row.detail)}</small>
 </div>
-`
+`;
+          }
         )
         .join("")}
     </div>
@@ -589,20 +594,18 @@ boardPlayers,
 getReadableSpacing(boardPlayers.length, "preview")
 );
 return `
-    <section class="session-tool-panel session-player-board-panel">
-      <div class="session-player-board-panel-heading">
-        <div class="session-tool-panel-head">
-          <strong>Player Board</strong>
+    <section class="session-tool-panel session-player-board-panel" aria-labelledby="sessionPlayerBoardPanelTitle">
+      <header class="session-player-board-panel-heading">
+        <div class="session-player-board-panel-identity">
+          <h3 class="session-tool-panel-head" id="sessionPlayerBoardPanelTitle">Player Board</h3>
+          <div class="session-player-board-meta">
+            <span>${escapeHtml(rule.label)}</span>
+            <strong title="Availability threshold">${escapeHtml(rule.valueLabel)}</strong>
+            <small>${renderPlayerBoardAvailableCount(boardPlayers, block)}</small>
+          </div>
         </div>
         ${awardAction}
-      </div>
-      <div class="session-player-board-meta">
-        <span>${escapeHtml(rule.label)}</span>
-        <strong>${escapeHtml(rule.valueLabel)}</strong>
-        <small>
-          ${renderPlayerBoardAvailableCount(boardPlayers, block)}
-        </small>
-      </div>
+      </header>
       <button type="button" class="session-player-board-launch" data-session-open-player-board aria-label="Open Player Board">
         <span class="session-player-board-preview${previewDensityClass}" aria-hidden="true">
           ${renderSessionPlannerPlayerBoardLines()}
@@ -628,6 +631,7 @@ style="left: ${position.x}%; top: ${position.y}%; ${colorStyle}"
               : `<span class="session-player-board-preview-empty">No players</span>`
           }
         </span>
+        <span class="session-player-board-preview-action">Open board</span>
       </button>
       ${renderSessionPlannerPlayerBoardWarnings(block, { compact: true })}
     </section>

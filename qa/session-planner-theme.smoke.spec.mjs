@@ -73,7 +73,46 @@ async function expectDateHeaderFits(root, expectedDates) {
 }
 
 async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitle, screenshotPath }) {
-  await root.getByRole("button", { name: "Open Player Board", exact: true }).click();
+  const panel = root.locator(".session-player-board-panel");
+  const launch = panel.getByRole("button", { name: "Open Player Board", exact: true });
+  const openLabel = launch.getByText("Open board", { exact: true });
+  const availability = panel.locator(".session-player-board-meta");
+  const warning = panel.locator(".session-player-board-warning-row.is-out > strong");
+  await expectReadable(openLabel);
+  await expectReadable(availability.locator(".session-player-board-available-count"));
+  await expectReadable(warning);
+  if (compact) {
+    const markers = panel.locator(".session-player-board-preview-token");
+    await expect(markers.first()).toBeVisible();
+    for (const marker of await markers.all()) await expectReadable(marker);
+  }
+  expect(await panel.evaluate((card) => {
+    const box = (selector) => card.querySelector(selector).getBoundingClientRect();
+    const title = box(".session-tool-panel-head");
+    const award = box("[data-session-open-leaderboard-award]");
+    const context = box(".session-player-board-panel-heading .session-player-board-meta");
+    const button = box(".session-player-board-launch");
+    const pitch = box(".session-player-board-preview");
+    const statuses = box(".session-player-board-warnings");
+    return {
+      titleAboveContext: title.bottom <= context.top + 1,
+      awardBesideTitle: title.right <= award.left + 1 && award.top < title.bottom && title.top < award.bottom,
+      pitchWithinButton: pitch.left >= button.left && pitch.right <= button.right,
+      footerBelowPitch: statuses.top >= button.bottom - 1,
+      noHorizontalOverflow: card.scrollWidth <= card.clientWidth + 1,
+    };
+  })).toEqual({
+    titleAboveContext: true,
+    awardBesideTitle: true,
+    pitchWithinButton: true,
+    footerBelowPitch: true,
+    noHorizontalOverflow: true,
+  });
+  const pitchPreview = await panel.locator(".session-player-board-preview").boundingBox();
+  const openText = await openLabel.boundingBox();
+  expect(openText.y).toBeGreaterThanOrEqual(pitchPreview.y + pitchPreview.height - 1);
+  await panel.screenshot({ path: screenshotPath(`${mode}-player-board-preview.png`), animations: "disabled" });
+  await openLabel.click();
   const dialog = root.getByRole("dialog", { name: "Player Board", exact: true });
   const close = dialog.getByRole("button", { name: "Close Player Board" });
   const tools = dialog.locator("[data-session-player-board-tools]");
@@ -336,13 +375,14 @@ for (const viewport of [
 
       for (const selector of [
         "h1", ".session-planner-club-name", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
-        ".session-builder-title-input", ".session-builder-field > span", ".session-player-board-panel .session-tool-panel-head > strong",
+        ".session-builder-title-input", ".session-builder-field > span",
         ".session-builder-action-button-save", ".session-builder-action-button-danger", ".periodization-load-label",
       ]) {
         await expectReadable(root.locator(selector).first());
       }
-      const playerBoardHeading = root.locator(".session-player-board-panel .session-tool-panel-head");
-      await expect(playerBoardHeading).toHaveText("Player Board");
+      const playerBoardHeading = root.locator(".session-player-board-panel")
+        .getByRole("heading", { name: "Player Board", exact: true, level: 3 });
+      await expectReadable(playerBoardHeading);
       const reviewLocal = root.locator(".session-tools-card").getByRole("button", { name: "Review local saves", exact: true });
       await expectReadable(reviewLocal);
       await expect(reviewLocal).toHaveCSS("background-color", color(0, 0, 0, 0));

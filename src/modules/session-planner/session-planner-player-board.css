@@ -1,3 +1,172 @@
+#sessionPlannerWorkspace :is(.session-player-board-panel, .session-player-board-modal) {
+  --board-surface: color-mix(in srgb, var(--fs-control-bg) 95%, #4a9d77);
+  --board-marking: color-mix(in srgb, var(--fs-text) 16%, transparent);
+}
+
+.platform-session-view #sessionPlannerWorkspace .session-player-board-panel {
+  gap: .7rem;
+  background: var(--fs-control-bg) !important;
+}
+
+.session-player-board-panel-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+}
+
+.session-player-board-panel-identity {
+  display: grid;
+  min-width: 0;
+  gap: .27rem;
+}
+
+.session-player-board-panel .session-tool-panel-head {
+  display: block;
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1.05rem;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.session-player-board-panel-heading .session-leaderboard-award-button {
+  max-width: 8rem;
+  white-space: normal;
+}
+
+.session-player-board-panel .session-player-board-meta {
+  gap: .2rem .42rem;
+}
+
+.session-player-board-panel .session-player-board-meta :is(span, strong, small) {
+  min-height: auto;
+  padding: 0;
+  background: none;
+  color: var(--fs-text-muted);
+  font-size: .73rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.session-player-board-panel .session-player-board-meta > :is(strong, small)::before {
+  content: "";
+  width: .2rem;
+  height: .2rem;
+  margin-inline-end: .42rem;
+  border-radius: 50%;
+  background: var(--fs-text-subtle);
+}
+
+.session-player-board-panel .session-player-board-meta .session-player-board-available-count {
+  background: none !important;
+  color: var(--fs-text-strong) !important;
+  font-weight: 750;
+}
+
+body.is-dark-mode #sessionPlannerWorkspace .session-player-board-panel .session-player-board-preview-token {
+  color: var(--session-player-board-text, #1d1d1f);
+}
+
+body.is-dark-mode .session-player-board-panel .session-player-board-preview-token > strong {
+  color: inherit !important;
+}
+
+#sessionPlannerWorkspace .session-player-board-panel .session-player-board-launch {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--fs-border-strong) !important;
+  border-radius: 8px;
+  background: var(--fs-control-bg) !important;
+}
+
+#sessionPlannerWorkspace .session-player-board-panel .session-player-board-launch:is(:hover, :focus-visible) {
+  border-color: var(--fs-control-action) !important;
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-player-board-panel .session-player-board-launch:focus-visible {
+  outline: 2px solid var(--fs-control-action) !important;
+  outline-offset: 2px;
+}
+
+.session-player-board-panel .session-player-board-preview {
+  min-height: 10rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--board-surface);
+  box-shadow: none;
+}
+
+.session-player-board-panel .session-player-board-preview::before,
+.session-player-board-panel .session-player-board-preview .session-player-board-lines span:first-child {
+  border-color: var(--board-marking);
+}
+
+.session-player-board-panel .session-player-board-preview::after,
+.session-player-board-panel .session-player-board-preview .session-player-board-lines span:nth-child(n+2) {
+  background: var(--board-marking);
+}
+
+.session-player-board-panel .session-player-board-position-labels span {
+  padding: .06rem .18rem;
+  background: var(--board-surface);
+  color: var(--fs-text-muted);
+}
+
+.session-player-board-panel .session-player-board-position-labels strong {
+  font-size: .55rem;
+}
+
+.session-player-board-panel .session-player-board-preview-empty {
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.session-player-board-preview-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 2.15rem;
+  gap: .5rem;
+  padding: .3rem .65rem;
+  border-top: 1px solid var(--fs-border);
+  color: var(--fs-control-selection-text);
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.session-player-board-preview-action::after {
+  content: "";
+  width: .36rem;
+  height: .36rem;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.session-player-board-launch:is(:hover, :focus-visible) .session-player-board-preview-action {
+  background: var(--fs-control-selection);
+}
+
+.session-player-board-panel .session-player-board-warning-row {
+  padding: .45rem .58rem;
+  border-radius: 6px;
+}
+
+.session-player-board-panel .session-player-board-warning-row strong {
+  font-size: .77rem;
+  line-height: 1.25;
+}
+
+.session-player-board-panel .session-player-board-warning-row small {
+  font-size: .69rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 #sessionPlannerWorkspace .session-player-board-modal {
   width: min(calc(100% - 1rem), 100rem);
   height: calc(100dvh - 1rem);
@@ -5,8 +174,6 @@
   padding: 0;
   gap: 0;
   grid-template-rows: auto minmax(0, 1fr);
-  --board-surface: color-mix(in srgb, var(--fs-control-bg) 95%, #4a9d77);
-  --board-marking: color-mix(in srgb, var(--fs-text) 16%, transparent);
 }
 
 #sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
@@ -303,25 +470,25 @@
   border-radius: 7px;
 }
 
-body.is-dark-mode .session-player-board-modal .session-player-board-warnings {
+body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warnings {
   background: transparent !important;
 }
 
-body.is-dark-mode .session-player-board-modal .session-player-board-warning-row {
+body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row {
   --board-status-color: var(--fs-border);
   background: color-mix(in srgb, var(--board-status-color) 10%, var(--fs-control-bg)) !important;
   border-color: color-mix(in srgb, var(--board-status-color) 38%, var(--fs-border)) !important;
 }
 
-body.is-dark-mode .session-player-board-modal .session-player-board-warning-row.is-below {
+body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row.is-below {
   --board-status-color: var(--fs-warning);
 }
 
-body.is-dark-mode .session-player-board-modal .session-player-board-warning-row.is-out {
+body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row.is-out {
   --board-status-color: var(--fs-danger);
 }
 
-body.is-dark-mode .session-player-board-modal .session-player-board-warning-row :is(span, small) {
+body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row :is(span, small) {
   color: var(--fs-text-muted) !important;
 }
 

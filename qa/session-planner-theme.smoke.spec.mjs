@@ -336,11 +336,16 @@ for (const viewport of [
 
       for (const selector of [
         "h1", ".session-planner-club-name", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
-        ".session-builder-title-input", ".session-builder-field > span", ".session-tool-panel-head > span",
+        ".session-builder-title-input", ".session-builder-field > span", ".session-player-board-panel .session-tool-panel-head > strong",
         ".session-builder-action-button-save", ".session-builder-action-button-danger", ".periodization-load-label",
       ]) {
         await expectReadable(root.locator(selector).first());
       }
+      const playerBoardHeading = root.locator(".session-player-board-panel .session-tool-panel-head");
+      await expect(playerBoardHeading).toHaveText("Player Board");
+      const reviewLocal = root.locator(".session-tools-card").getByRole("button", { name: "Review local saves", exact: true });
+      await expectReadable(reviewLocal);
+      expect(await reviewLocal.evaluate((button) => button.offsetWidth < button.parentElement.clientWidth)).toBe(true);
       await expectReadable(root.locator(".session-builder-focus-input"), "::placeholder");
       const builderActions = root.locator(".session-builder-action-row");
       await expect(builderActions.getByRole("button", { name: "Save", exact: true })).toHaveText("Save");

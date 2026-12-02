@@ -102,7 +102,7 @@
 .session-player-board-panel-heading {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: .5rem;
 }
 .session-player-board-header-buttons {

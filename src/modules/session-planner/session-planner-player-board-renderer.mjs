@@ -592,7 +592,6 @@ return `
     <section class="session-tool-panel session-player-board-panel">
       <div class="session-player-board-panel-heading">
         <div class="session-tool-panel-head">
-          <span>Players</span>
           <strong>Player Board</strong>
         </div>
         ${awardAction}

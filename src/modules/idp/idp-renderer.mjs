@@ -423,18 +423,6 @@ function reviewUrgencyLabel(profile = {}, focus = null) {
   return `Review ${formatShortDate(date)}`;
 }
 
-function getOverviewReviewLabel(profile, focus, paused) {
-  const lastReview = profile.lastReviewOn;
-  const history = lastReview ? ` · Last ${lastReview}` : "";
-  if (paused) return `Review paused${history}`;
-  const nextReview = profile.nextReviewOn || focus.reviewDate;
-  if (!nextReview) return lastReview ? `Last review ${lastReview}` : "No review date";
-  const remaining = daysUntil(nextReview);
-  if (remaining < 0) return `Review overdue · ${nextReview}${history}`;
-  if (remaining === 0) return `Review today · ${nextReview}${history}`;
-  return `Review ${nextReview}${history}`;
-}
-
 function overviewStatusFilters(selected = "All") {
   const filters = [
     ["All", "All"],
@@ -494,7 +482,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
     const ownerId = primaryOwnerId(profile, focus);
     const idpInactive = isInactiveIdpProfile(profile);
     const tone = statusTone(entry.overallStatus);
-    const nextAction = idpInactive ? "Monitor availability" : coachLabel(entry.nextAction || "Add evidence");
     return `
       <button type="button" class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" data-idp-player="${escapeHtml(profile.playerId)}">
         <span class="idp-overview-player">
@@ -516,10 +503,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
           <span class="idp-overview-metric"><strong>${escapeHtml(String(entry.evidenceCount || 0))}</strong><small>Observations</small></span>
           <span class="idp-overview-metric"><strong>${escapeHtml(String(entry.newClipCount || 0))}</strong><small>Clips</small></span>
           <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
-        </span>
-        <span class="idp-overview-action">
-          <strong>${escapeHtml(nextAction)}</strong>
-          <span class="idp-overview-review-date">${escapeHtml(getOverviewReviewLabel(profile, focus, idpInactive))}</span>
         </span>
       </button>
     `;
@@ -1477,8 +1460,7 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
         <div class="idp-overview-row is-header" role="row">
           <span>Player</span>
           <span>Current Focus</span>
-          <span>Observations</span>
-          <span>Next Action</span>
+          <span class="idp-overview-status-heading">Status</span>
         </div>
         <div class="idp-overview-rows">
           ${renderOverviewRows({ ...state, ui: normalizedUi }, dashboard, options)}

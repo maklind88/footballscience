@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-for (const [width, expectedColumns] of [[1450, 4], [850, 2], [390, 1]]) {
+for (const [width, expectedColumns, overallStatus] of [
+  [1450, 3, "New Clips To Review"],
+  [850, 2, "Review Due"],
+  [390, 1, "On Track"],
+]) {
   test(`IDP background sync preserves DOM, focus and unaffected sections at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     let revision = "r1";
@@ -8,9 +12,14 @@ for (const [width, expectedColumns] of [[1450, 4], [850, 2], [390, 1]]) {
     let syncReads = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const dateOnProfile = width === 1450 ? "2000-01-15" : "";
-    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", nextReviewOn: dateOnProfile };
-    const dashboardRow = { profile, focus: { title: "Receive under pressure", reviewDate: "2099-02-20" }, nextAction: "Review clip bank" };
+    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper" };
+    const dashboardRow = {
+      profile,
+      focus: { title: "Receive under pressure" },
+      overallStatus,
+      evidenceCount: 1,
+      newClipCount: 2,
+    };
     await page.route("**/__idp-refresh-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
@@ -34,17 +43,15 @@ for (const [width, expectedColumns] of [[1450, 4], [850, 2], [390, 1]]) {
       module.render(context);
     });
     const row = page.locator('[data-idp-player="p1"]');
-    const nextAction = row.locator(".idp-overview-action");
-    const reviewDate = nextAction.locator(".idp-overview-review-date");
+    const status = row.locator(":scope > .idp-overview-metrics:last-child");
     await expect(row).toBeVisible();
     expect(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(expectedColumns);
-    await expect(nextAction.locator("strong")).toHaveText("Review clip bank");
-    await expect(reviewDate).toHaveText(dateOnProfile ? "Review overdue · 2000-01-15" : "Review 2099-02-20");
-    await expect(reviewDate).toBeVisible();
-    expect(await nextAction.evaluate((cell) => {
-      const [action, review] = cell.children;
-      return review.getBoundingClientRect().top >= action.getBoundingClientRect().bottom;
-    })).toBe(true);
+    await expect(page.locator(".idp-overview-row.is-header > :last-child")).toHaveText("Status");
+    await expect(status.locator(".idp-overview-metric strong")).toHaveText(["1", "2"]);
+    await expect(status.locator(".idp-overview-metric small")).toHaveText(["Observations", "Clips"]);
+    const badge = status.locator(".idp-status-pill");
+    await expect(badge).toHaveText(overallStatus);
+    await expect(badge).toBeInViewport();
     await row.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);

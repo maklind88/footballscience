@@ -1553,11 +1553,11 @@ function renderProfileGoalsPage(detail = {}, focus = {}, profile = {}, canEdit =
   `;
 }
 
-function renderWorkflowMore(items = [], renderItem = () => "", summaryAttributes = "") {
+function renderWorkflowMore(items = [], renderItem = () => "") {
   if (!items.length) return "";
   return `
     <details class="idp-workflow-more">
-      <summary${summaryAttributes ? ` ${summaryAttributes}` : ""}>
+      <summary>
         <span>Show more</span>
         <strong>${escapeHtml(String(items.length))}</strong>
       </summary>
@@ -1641,17 +1641,16 @@ function timelineMilestoneDetailRows(milestone = {}, lookups = {}) {
 }
 
 function renderTimelineDetailRows(rows = []) {
-  const visibleRows = rows.filter((row) => normalizeText(row?.value, ""));
-  if (!visibleRows.length) return "";
+  if (!rows.length) return "";
   return `
-        <div class="idp-river-detail-list">
-          ${visibleRows.map((row) => `
-            <p class="idp-river-detail-row">
-              <span class="idp-river-detail-label">${escapeHtml(row.label)}</span>
-              <span class="idp-river-detail-value">${escapeHtml(row.value)}</span>
-            </p>
+        <dl class="idp-river-detail-list">
+          ${rows.map((row) => `
+            <div>
+              <dt>${escapeHtml(row.label)}</dt>
+              <dd>${escapeHtml(row.value)}</dd>
+            </div>
           `).join("")}
-        </div>
+        </dl>
   `;
 }
 
@@ -1706,6 +1705,22 @@ function renderProfileSignalStream(detail = {}, canEdit = false, canShare = fals
   `;
 }
 
+const historyDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+
+function renderHistoryDate(value = "") {
+  const original = normalizeText(value);
+  const calendarDate = original.slice(0, 10);
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(calendarDate)
+    ? new Date(`${calendarDate}T00:00:00Z`)
+    : null;
+  if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== calendarDate) {
+    return `<span class="idp-history-date">${escapeHtml(original || "No date")}</span>`;
+  }
+  return `<time class="idp-history-date" datetime="${calendarDate}">${historyDateFormatter.format(parsed)}</time>`;
+}
+
 function renderTimelineRiverItem(milestone = {}, options = {}, lookups = {}) {
   const label = timelineMilestoneLabel(milestone, lookups);
   const date = milestone.occurredOn || milestone.createdAt || "";
@@ -1714,18 +1729,16 @@ function renderTimelineRiverItem(milestone = {}, options = {}, lookups = {}) {
   const source = timelineSourceLabel(milestone.sourceModule || "");
   const details = renderTimelineDetailRows(timelineMilestoneDetailRows(milestone, lookups));
   return `
-    <div class="idp-river-item">
-      <span></span>
-      <div>
-        <strong>${escapeHtml(label)}</strong>
-        <small>
-          <span>${escapeHtml(formatShortDate(date, "No date"))}</span>
-          <span>${escapeHtml(actorText)}</span>
-          ${source ? `<span>${escapeHtml(source)}</span>` : ""}
-        </small>
+    <li class="idp-river-item">
+      ${renderHistoryDate(date)}
+      <div class="idp-history-entry">
+        <div class="idp-history-entry-head">
+          <h3>${escapeHtml(label)}</h3>
+          <p>${escapeHtml(actorText)}${source ? ` <span>· ${escapeHtml(source)}</span>` : ""}</p>
+        </div>
         ${details}
       </div>
-    </div>
+    </li>
   `;
 }
 
@@ -1738,22 +1751,26 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
   const milestones = newestFirst(detail.milestones || [], "occurredOn");
   const visibleMilestones = milestones.slice(0, profileWorkflowPreviewLimit);
   const hiddenMilestones = milestones.slice(profileWorkflowPreviewLimit);
-  const title = options.timelineTitle || "Development Timeline";
+  const updateLabel = (count) => `${count} update${count === 1 ? "" : "s"}`;
+  const renderEntries = (items) => `<ol class="idp-history-list" role="list">
+    ${items.map((milestone) => renderTimelineRiverItem(milestone, options, lookups)).join("")}
+  </ol>`;
   return `
     <article class="idp-river-panel">
-      <div class="idp-section-head">
-        <div>
-          <span>${escapeHtml(title)}</span>
-          <strong>${escapeHtml(milestones.length ? `${Math.min(milestones.length, profileWorkflowPreviewLimit)} latest updates` : "No milestones yet")}</strong>
-        </div>
-      </div>
+      <header class="idp-history-head">
+        <h2>History</h2>
+        ${milestones.length ? `<span>${updateLabel(milestones.length)}</span>` : ""}
+      </header>
       <div class="idp-timeline-river">
-        ${milestones.length
-          ? `
-            ${visibleMilestones.map((milestone) => renderTimelineRiverItem(milestone, options, lookups)).join("")}
-            ${renderWorkflowMore(hiddenMilestones, (milestone) => renderTimelineRiverItem(milestone, options, lookups), "data-idp-timeline-more")}
-          `
-          : `<div class="idp-empty-signal">The first completed action will start the timeline.</div>`}
+        ${milestones.length ? renderEntries(visibleMilestones) : `<p class="idp-history-empty">No history yet.</p>`}
+        ${hiddenMilestones.length ? `
+          <details class="idp-history-more">
+            <summary data-idp-timeline-more>
+              <span class="idp-history-more-closed">Show ${hiddenMilestones.length} earlier update${hiddenMilestones.length === 1 ? "" : "s"}</span>
+              <span class="idp-history-more-open">Hide earlier updates</span>
+            </summary>
+            ${renderEntries(hiddenMilestones)}
+          </details>` : ""}
       </div>
     </article>
   `;
@@ -1762,7 +1779,7 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
 function renderProfileHistoryPage(detail = {}, options = {}) {
   return `
     <section class="idp-profile-subpage idp-profile-history-page">
-      ${renderProfileTimelineRiver(detail, { ...options, timelineTitle: "History" })}
+      ${renderProfileTimelineRiver(detail, options)}
     </section>
   `;
 }

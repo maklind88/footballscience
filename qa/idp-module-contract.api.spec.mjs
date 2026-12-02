@@ -1544,11 +1544,11 @@ test("idp renderer separates the overview from the player development profile", 
   expect(historyHtml).toContain('aria-pressed="true"');
   expect(historyHtml).toContain("idp-river-panel");
   expect(historyHtml).toContain("History");
-  expect(historyHtml).toContain("5 latest updates");
+  expect(historyHtml).toContain("<h2>History</h2>");
+  expect(historyHtml).toContain("<span>7 updates</span>");
+  expect(historyHtml).toContain('<time class="idp-history-date" datetime="2026-06-16">16 Jun 2026</time>');
   expect(historyHtml).toContain("data-idp-timeline-more");
-  expect(historyHtml).toContain("idp-workflow-more");
-  expect(historyHtml).toContain("Show more");
-  expect(historyHtml).toContain("<strong>2</strong>");
+  expect(historyHtml).toContain("Show 2 earlier updates");
   expect(historyHtml).toContain("By Mak Lind");
   expect(historyHtml).toContain("Player Reflection added");
   expect(historyHtml).toContain("Clip Observation added");

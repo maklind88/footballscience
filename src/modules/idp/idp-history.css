@@ -1,0 +1,200 @@
+.idp-profile-history-page .idp-river-panel {
+  gap: 4px;
+  padding: 16px clamp(12px, 2vw, 24px);
+}
+
+.idp-history-head {
+  align-items: baseline;
+  border-bottom: 1px solid var(--idp-profile-line);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding-bottom: 11px;
+}
+
+.idp-history-head h2 {
+  font-size: 1.125rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.idp-history-head > span,
+.idp-history-date,
+.idp-history-entry-head p,
+.idp-history-empty {
+  color: var(--idp-profile-muted);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.idp-timeline-river {
+  --idp-history-rail: 7rem;
+  --idp-history-gap: 1.125rem;
+  min-width: 0;
+}
+
+.idp-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.idp-river-item {
+  column-gap: var(--idp-history-gap);
+  display: grid;
+  grid-template-columns: var(--idp-history-rail) minmax(0, 1fr);
+  padding-block: 12px;
+  position: relative;
+}
+
+.idp-river-item::before,
+.idp-river-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+}
+
+.idp-river-item::before {
+  background: var(--idp-teal);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--idp-profile-card-solid);
+  height: 7px;
+  inset-block-start: 19px;
+  inset-inline-start: calc(var(--idp-history-rail) - 3px);
+  width: 7px;
+  z-index: 1;
+}
+
+.idp-river-item:not(:last-child)::after {
+  background: var(--idp-profile-line);
+  inset-block: 22px -22px;
+  inset-inline-start: var(--idp-history-rail);
+  width: 1px;
+}
+
+.idp-history-date {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.idp-history-entry-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.idp-history-entry-head h3 {
+  font-size: .9375rem;
+  font-weight: 750;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.idp-history-entry-head p {
+  margin: 0;
+}
+
+.idp-river-detail-list {
+  border-inline-start: 2px solid var(--idp-profile-line);
+  display: grid;
+  font-size: .8125rem;
+  gap: 4px;
+  line-height: 1.45;
+  margin: 8px 0 0;
+  max-width: 52rem;
+  overflow-wrap: anywhere;
+  padding-inline-start: 10px;
+}
+
+.idp-river-detail-list > div {
+  display: grid;
+  gap: 0 10px;
+  grid-template-columns: 5rem minmax(0, 1fr);
+}
+
+.idp-river-detail-list dt {
+  color: var(--idp-profile-muted);
+}
+
+.idp-river-detail-list dd {
+  color: #344054;
+  margin: 0;
+}
+
+.idp-history-more summary {
+  align-items: center;
+  background: var(--idp-profile-soft);
+  border: 1px solid var(--idp-profile-line);
+  border-radius: 8px;
+  color: var(--idp-profile-ink);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: .8125rem;
+  font-weight: 700;
+  gap: 10px;
+  list-style: none;
+  margin: 5px 0;
+  margin-inline-start: calc(var(--idp-history-rail) + var(--idp-history-gap));
+  min-height: 40px;
+  padding: 4px 10px;
+}
+
+.idp-history-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.idp-history-more summary::after {
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  transform: translateY(-2px) rotate(45deg);
+  width: 6px;
+}
+
+.idp-history-more[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.idp-history-more summary:hover {
+  border-color: var(--idp-teal);
+}
+
+.idp-history-more summary:focus-visible {
+  outline: 2px solid var(--idp-teal);
+  outline-offset: 2px;
+}
+
+.idp-history-more[open] .idp-history-more-closed,
+.idp-history-more:not([open]) .idp-history-more-open {
+  display: none;
+}
+
+.idp-history-empty {
+  margin: 0;
+  padding-block: 20px;
+}
+
+@media (max-width: 640px) {
+  .idp-timeline-river {
+    --idp-history-rail: 4px;
+    --idp-history-gap: 12px;
+  }
+
+  .idp-river-item {
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: calc(var(--idp-history-rail) + var(--idp-history-gap));
+  }
+
+  .idp-river-detail-list > div {
+    grid-template-columns: 1fr;
+  }
+
+  .idp-history-more summary {
+    min-height: 44px;
+  }
+}

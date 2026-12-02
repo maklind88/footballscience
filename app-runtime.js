@@ -1546,6 +1546,17 @@ periodizationOptionLibrary,
 readPeriodizationState,
 renderSessionPlannerWorkspace,
 runtimeRendererDeps: {
+getSessionPlannerTeamIdentity: () => {
+  const team = getPlatformTeamDisplayTeam();
+  const name = team?.name || getPlatformTeamDisplayName();
+  if (!name || name === "Team") return null;
+  const identity = team ?? { name };
+  return {
+    name,
+    logoUrl: getPlatformTeamLogoUrl(identity),
+    initials: getPlatformTeamLogoInitials(identity, name),
+  };
+},
 getSessionPlannerMyTeam: () => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("scouting"))
   ? readSessionPlannerMyTeamSnapshot(win.localStorage, scoutingStorageKey)
   : null,

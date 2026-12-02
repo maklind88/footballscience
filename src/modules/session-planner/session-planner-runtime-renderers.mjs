@@ -23,6 +23,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
 
   const sessionPlannerWorkspaceRenderer = createSessionPlannerWorkspaceRenderer({
     escapeHtml: deps.escapeHtml,
+    getTeamIdentity: deps.getSessionPlannerTeamIdentity,
     formatDateValue: deps.formatScheduleDateValue,
     parseDateValue: deps.parseScheduleDateValue,
     periodizationOptionLibrary: deps.periodizationOptionLibrary,

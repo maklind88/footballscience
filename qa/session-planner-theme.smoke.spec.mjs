@@ -80,7 +80,19 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
-    await page.addInitScript((date) => {
+    const clubName = viewport.width === 320 ? "Riverside and Westborough Football Club" : "Riverside FC";
+    const logoUrl = "data:image/svg+xml," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#145" d="M0 0h10v10H0z"/></svg>',
+    );
+    await page.addInitScript(({ date, clubName, logoUrl }) => {
+      localStorage.setItem("football-platform-structure-v1", JSON.stringify({
+        version: 1,
+        activeClubId: "club-riverside",
+        activeTeamId: "team-riverside-first",
+        clubs: [{ id: "club-riverside", name: clubName, status: "active" }],
+        teams: [{ id: "team-riverside-first", clubId: "club-riverside", name: clubName, shortName: "RFC", logoUrl, status: "active" }],
+        memberships: [],
+      }));
       localStorage.setItem("football-session-planner-v3", JSON.stringify({
         selectedDate: date,
         sessions: {
@@ -93,7 +105,7 @@ for (const viewport of [
           },
         },
       }));
-    }, date);
+    }, { date, clubName, logoUrl });
     await page.goto("/?workspace=session-planner");
 
     const root = page.locator("#sessionPlannerWorkspace");
@@ -105,6 +117,11 @@ for (const viewport of [
     const overview = root.locator(".session-blocks-card");
     const exercises = overview.getByRole("region", { name: "Exercises" });
     await expect(title).toHaveValue("Passing under pressure");
+    const club = root.locator(".session-planner-hero");
+    await expect(club.locator(".session-planner-club-name")).toHaveText(clubName);
+    const crest = club.locator(".session-planner-club-mark img");
+    await expect(crest).toHaveAttribute("src", logoUrl);
+    await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
     for (const mode of ["light", "dark"]) {
       const dark = mode === "dark";
@@ -130,7 +147,7 @@ for (const viewport of [
       expect(blockTitle.x + blockTitle.width).toBeLessThanOrEqual(blockControls.x + 1);
 
       for (const selector of [
-        "h1", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
+        "h1", ".session-planner-club-name", ".session-overview-title", ".session-date-pill.is-active em", ".session-block-button.is-active small",
         ".session-builder-title-input", ".session-builder-field > span", ".session-tool-panel-head > span",
         ".session-builder-action-button-save", ".session-builder-action-button-danger", ".periodization-load-label",
       ]) {

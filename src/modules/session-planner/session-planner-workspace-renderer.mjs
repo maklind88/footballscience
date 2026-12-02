@@ -31,6 +31,7 @@ ${renderField(block, "principles", "Principles & Coaching Points", { rows: 5 })}
 export function createSessionPlannerWorkspaceRenderer({
   escapeHtml = defaultEscapeHtml,
   formatDateValue = defaultFormatDateValue,
+  getTeamIdentity = () => null,
   parseDateValue = defaultParseDateValue,
   periodizationOptionLibrary = {},
   renderSessionPlannerActionIcon,
@@ -257,10 +258,18 @@ export function createSessionPlannerWorkspaceRenderer({
     `;
   };
 
-  function renderWorkspaceHeader(dateControls = "") {
+  function renderWorkspaceHeader(dateControls = "", team = null) {
+    const clubMark = team?.name ? `
+      <span class="session-planner-club-mark${team.logoUrl ? " has-logo" : ""}" aria-hidden="true">
+        ${team.logoUrl ? `<img src="${escapeHtml(team.logoUrl)}" alt="">` : escapeHtml(team.initials)}
+      </span>` : "";
     return `<header class="session-planner-hero">
-      <div>
-        <h1>Session Planner</h1>
+      <div class="session-planner-hero-lockup">
+        ${clubMark}
+        <div>
+          <h1>Session Planner</h1>
+          ${team?.name ? `<p class="session-planner-club-name">${escapeHtml(team.name)}</p>` : ""}
+        </div>
       </div>
       ${dateControls}
     </header>`;
@@ -297,7 +306,7 @@ export function createSessionPlannerWorkspaceRenderer({
         <button type="button" class="session-date-nav-button" data-session-scroll-dates="1" aria-label="Next dates">&rarr;</button>
         <button type="button" class="session-date-today-button" data-session-today>Today</button>
       </div>
-    `)}
+    `, getTeamIdentity())}
     <section class="session-planner-grid">
       <aside class="session-card session-blocks-card">
         <div class="session-card-head">

@@ -5,6 +5,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   const block = { id: "b1", label: "Block 1", title: "Pressing Wave", focus: "Counter-press" };
   const renderer = createSessionPlannerWorkspaceRenderer({
     escapeHtml: (value) => String(value ?? "").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
+    getTeamIdentity: () => ({ name: "Riverside <FC>", initials: "RFC", logoUrl: "" }),
     periodizationOptionLibrary: { matchPhases: ["Attack"], subPhases: ["Build up"] },
     renderSessionPlannerActionIcon: (name) => `<span data-icon="${name}"></span>`,
     renderSessionPlannerBlockList: () => '<article data-session-block="b1">Block</article>',
@@ -68,6 +69,9 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   });
 
   expect(html).toContain("session-planner-hero");
+  expect(html).toContain('<p class="session-planner-club-name">Riverside &lt;FC&gt;</p>');
+  expect(html).toMatch(/session-planner-club-mark" aria-hidden="true">\s*RFC\s*<\/span>/);
+  expect(renderer.renderOfflineWorkspace({ status: "", content: "" })).not.toContain("session-planner-club-name");
   expect(html).toContain("data-session-add-new");
   expect(html).toContain("data-session-save-exercise");
   expect(html).toContain('data-session-delete-block="b1"');

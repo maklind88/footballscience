@@ -85,9 +85,25 @@ for (const width of [1450, 768, 390]) {
     const latestGoal = page.locator(".idp-latest-goal-panel");
     await expect(latestGoal.locator(":scope > .idp-section-head")).toHaveCount(0);
     await expect(latestGoal.locator(".idp-goal-card")).toContainText("Three controlled receptions");
-    await page.locator(".idp-profile-menu").getByRole("button", { name: "Goals", exact: true }).click();
+    const toolbar = page.locator(".idp-profile-toolbar");
+    const menu = toolbar.getByRole("navigation", { name: "Player profile navigation" });
+    const selectedTab = menu.locator('button[aria-pressed="true"]');
+    const styleOf = (button) => button.evaluate((node) => {
+      const { backgroundColor, color, borderBottomColor, minHeight, padding } = getComputedStyle(node);
+      return { backgroundColor, color, borderBottomColor, minHeight, padding };
+    });
+    const squad = toolbar.getByRole("button", { name: "Squad", exact: true });
+    const goalsTab = menu.getByRole("button", { name: "Goals", exact: true });
+    await page.mouse.move(0, 0);
+    await expect(selectedTab).toHaveText("Player Profile");
+    expect(await styleOf(squad)).toEqual(await styleOf(goalsTab));
+    const activeStyle = await styleOf(selectedTab);
+    expect(activeStyle.borderBottomColor).not.toBe((await styleOf(goalsTab)).borderBottomColor);
+    await goalsTab.click();
     await expect(page.locator(".idp-profile-goals-page .idp-goal-card")).toContainText("Three controlled receptions");
-    const squad = page.getByRole("button", { name: "Squad", exact: true });
+    await expect(selectedTab).toHaveText("Goals");
+    await page.mouse.move(0, 0);
+    await expect.poll(() => styleOf(selectedTab)).toEqual(activeStyle);
     await expect(squad).toBeVisible();
     await squad.press("Enter");
     await expect(page.getByRole("table", { name: "Player development overview" })).toBeVisible();

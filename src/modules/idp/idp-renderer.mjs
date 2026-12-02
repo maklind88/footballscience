@@ -1057,11 +1057,11 @@ function renderProfileMenu(profileView = "development") {
         <span aria-hidden="true">←</span> Squad
       </button>
       <nav class="idp-profile-menu" aria-label="Player profile navigation">
-        <button type="button" class="${isDevelopment ? "is-active" : ""}" data-idp-profile-view="development" aria-pressed="${isDevelopment ? "true" : "false"}">Player Profile</button>
-        <button type="button" class="${isGoals ? "is-active" : ""}" data-idp-profile-view="goals" aria-pressed="${isGoals ? "true" : "false"}">Goals</button>
-        <button type="button" class="${isClipBank ? "is-active" : ""}" data-idp-profile-view="clip-bank" aria-pressed="${isClipBank ? "true" : "false"}">Clip Bank</button>
-        <button type="button" class="${isPlayerBoard ? "is-active" : ""}" data-idp-profile-view="player-board" aria-pressed="${isPlayerBoard ? "true" : "false"}">Player Board</button>
-        <button type="button" class="${isHistory ? "is-active" : ""}" data-idp-profile-view="history" aria-pressed="${isHistory ? "true" : "false"}">History</button>
+        <button type="button" data-idp-profile-view="development" aria-pressed="${isDevelopment}">Player Profile</button>
+        <button type="button" data-idp-profile-view="goals" aria-pressed="${isGoals}">Goals</button>
+        <button type="button" data-idp-profile-view="clip-bank" aria-pressed="${isClipBank}">Clip Bank</button>
+        <button type="button" data-idp-profile-view="player-board" aria-pressed="${isPlayerBoard}">Player Board</button>
+        <button type="button" data-idp-profile-view="history" aria-pressed="${isHistory}">History</button>
       </nav>
     </div>
   `;

@@ -17,7 +17,9 @@
   align-items: center;
   background: transparent;
   border: 0;
+  border-bottom: 2px solid transparent;
   border-radius: 0;
+  box-sizing: border-box;
   color: var(--idp-profile-muted);
   cursor: pointer;
   display: inline-flex;
@@ -25,14 +27,13 @@
   font-size: .8125rem;
   font-weight: 700;
   min-height: 44px;
+  padding: 2px .625rem 0;
   white-space: nowrap;
 }
 
 .idp-profile-toolbar .idp-profile-back {
-  color: var(--idp-profile-ink);
   flex-shrink: 0;
   gap: .375rem;
-  padding: 0 .625rem 0 0;
 }
 
 .idp-profile-back > span {
@@ -40,18 +41,14 @@
   line-height: 1;
 }
 
-.idp-profile-menu button {
-  border-bottom: 2px solid transparent;
-  padding: 2px .625rem 0;
-}
-
-.idp-profile-toolbar button:hover,
-.idp-profile-menu button.is-active {
+.idp-profile-toolbar button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--idp-teal) 6%, transparent);
   color: var(--idp-profile-ink);
 }
 
-.idp-profile-menu button.is-active {
+.idp-profile-menu button[aria-pressed="true"] {
   border-bottom-color: var(--idp-teal);
+  color: var(--idp-profile-ink);
 }
 
 .idp-profile-toolbar button:focus-visible,
@@ -113,7 +110,7 @@
     flex-basis: 100%;
   }
 
-  .idp-profile-menu button {
+  .idp-profile-toolbar button {
     padding-inline: .5rem;
   }
 }

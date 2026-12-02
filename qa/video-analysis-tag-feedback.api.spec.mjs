@@ -3,6 +3,9 @@ import { renderCodingTemplateBuilder } from "../src/modules/video-analysis/compo
 import { renderUnitPicker } from "../src/modules/video-analysis/components/UnitOutcomeTags.js";
 import { renderMiniGamePrinciplePicker } from "../src/modules/video-analysis/components/MiniGamePrinciplePicker.js";
 import { renderTagButtonFeedback, runTagButtonAction } from "../src/modules/video-analysis/services/tagButtonFeedbackService.js";
+import { codingHotkeyFromEvent, formatCodingHotkey } from "../src/modules/video-analysis/services/codingHotkeys.js";
+import { findButtonByHotkey, templateHotkeyIssues } from "../src/modules/video-analysis/services/codingTemplateService.js";
+import { handleVideoAnalysisShortcut } from "../src/modules/video-analysis/services/keyboardShortcutService.js";
 
 function createStore() {
   let state = {
@@ -34,6 +37,50 @@ test("tag panel keeps only an unfinished duration recording active", () => {
   expect(renderCodingTemplateBuilder(state)).toContain('class="video-analysis-code-button is-active"');
   state.codingSession.openTag = null;
   expect(renderCodingTemplateBuilder(state)).not.toContain('class="video-analysis-code-button is-active"');
+});
+
+test("shortcuts distinguish modifiers and reject visible duplicates and reserved keys", () => {
+  const template = { buttons: [
+    { id: "legacy", hotkey: "b", group: "Outcome" },
+    { id: "plain", hotkey: "B", group: "Sub-phase" },
+    { id: "mac", hotkey: "COMMAND + b", group: "Sub-phase" },
+    { id: "ctrl", hotkey: "Ctrl+B", group: "Sub-phase" },
+    { id: "browser", hotkey: "cmd+h", group: "Sub-phase" },
+  ] };
+  expect(formatCodingHotkey(" command + b ")).toBe("CMD+B");
+  expect(codingHotkeyFromEvent({ key: "B", metaKey: true })).toBe("cmd+b");
+  expect(codingHotkeyFromEvent({ key: "b", ctrlKey: true, metaKey: true })).toBe("");
+  expect(codingHotkeyFromEvent({ key: "b", ctrlKey: true, shiftKey: true })).toBe("");
+  expect(findButtonByHotkey(template, "b")?.id).toBe("plain");
+  expect(findButtonByHotkey(template, "CMD+B")?.id).toBe("mac");
+  expect(findButtonByHotkey(template, "CTRL+B")?.id).toBe("ctrl");
+  expect(findButtonByHotkey(template, "CMD+H")).toBeNull();
+  expect(templateHotkeyIssues(template, "plain")).toEqual([]);
+  expect(templateHotkeyIssues(template, "browser")[0].type).toBe("reserved");
+  template.buttons.push({ id: "duplicate", hotkey: "meta+b", group: "Sub-phase" });
+  expect(templateHotkeyIssues(template, "mac")[0].type).toBe("duplicate");
+  expect(findButtonByHotkey(template, "cmd+b")).toBeNull();
+});
+
+test("tag shortcuts ignore repeats, input fields and unrelated modifiers", () => {
+  const target = {};
+  const dispatched = [];
+  const template = { buttons: [{ id: "transition", hotkey: "o" }, { id: "press", hotkey: "ctrl+b" }] };
+  const env = {
+    root: { contains: () => true },
+    getState: () => ({ template }),
+    applyCodeButton: id => dispatched.push(id),
+    trimSelectedClipByKeyboard: () => dispatched.push("trim"),
+  };
+  const press = props => handleVideoAnalysisShortcut({ target, preventDefault() {}, ...props }, env);
+  expect(press({ key: "b", ctrlKey: true })).toBe(true);
+  expect(press({ key: "b", ctrlKey: true, repeat: true })).toBe(true);
+  expect(press({ key: "b", ctrlKey: true, target: { tagName: "INPUT" } })).toBe(false);
+  expect(press({ key: "b", altKey: true })).toBe(false);
+  expect(press({ key: "b", metaKey: true })).toBe(false);
+  expect(press({ key: "o" })).toBe(true);
+  expect(press({ key: "o", ctrlKey: true })).toBe(true);
+  expect(dispatched).toEqual(["press", "transition", "trim"]);
 });
 
 test("new Unit choice is empty while an open MG selection keeps its checked choices", () => {

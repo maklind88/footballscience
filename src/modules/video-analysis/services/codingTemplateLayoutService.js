@@ -1,17 +1,6 @@
-export const reservedCodingHotkeys = Object.freeze(new Set([
-  " ",
-  "space",
-  "enter",
-  "escape",
-  "tab",
-  "i",
-  "o",
-  "p",
-  "arrowleft",
-  "arrowright",
-  "arrowup",
-  "arrowdown",
-]));
+import { codingButtonsForHotkey, codingHotkeyIssue, formatCodingHotkey, normalizeCodingHotkey } from "./codingHotkeys.js";
+
+export { reservedCodingHotkeys } from "./codingHotkeys.js";
 
 function slug(value = "") {
   return String(value || "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
@@ -20,14 +9,6 @@ function slug(value = "") {
 function normalizeGroupName(value = "") {
   const group = String(value || "").trim().replace(/\s+/g, " ");
   return group || "Custom";
-}
-
-function normalizeHotkey(value = "") {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .slice(0, 12);
 }
 
 function sortNumber(value, fallback = 0) {
@@ -150,19 +131,22 @@ export function moveCodingGroupByStep(template = {}, groupLabel = "", direction 
 
 export function templateHotkeyIssues(template = {}, buttonId = "") {
   const current = findTemplateButton(template, buttonId);
-  const hotkey = normalizeHotkey(current?.hotkey || "");
+  const hotkey = normalizeCodingHotkey(current?.hotkey);
   if (!current || !hotkey) return [];
   const issues = [];
-  if (reservedCodingHotkeys.has(hotkey)) {
-    issues.push({ type: "reserved", hotkey, message: `${hotkey === " " ? "Space" : hotkey} is reserved for player shortcuts.` });
+  const label = formatCodingHotkey(hotkey);
+  const type = codingHotkeyIssue(hotkey);
+  if (type) {
+    return [{ type, hotkey, message: type === "reserved"
+      ? `${label} is reserved for a player, browser or system shortcut.`
+      : "A hotkey must be one key, with optional CMD or CTRL." }];
   }
-  const duplicates = (template.buttons || [])
-    .filter((buttonItem) => buttonItem.id !== buttonId && normalizeHotkey(buttonItem.hotkey || "") === hotkey);
+  const duplicates = codingButtonsForHotkey(template, hotkey).filter(item => item.id !== buttonId);
   duplicates.forEach((buttonItem) => issues.push({
     type: "duplicate",
     hotkey,
     buttonId: buttonItem.id,
-    message: `${hotkey} is already used by ${buttonItem.label || "another button"}.`,
+    message: `${label} is already used by ${buttonItem.label || "another button"}.`,
   }));
   return issues;
 }

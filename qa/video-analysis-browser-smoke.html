@@ -88,7 +88,7 @@
         smartCollections,
         shareTargets: [],
       };
-      let savedCodingTemplate = null;
+      let savedCodingTemplate = window.__videoAnalysisSmokeCodingTemplate || null;
       let savedTimelines = structuredClone(window.__videoAnalysisSmokeTimelines || []);
       let collaborationSession = null;
       let collaborationParticipants = [];

@@ -2327,6 +2327,18 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   align-self: flex-start;
 }
 
+.video-analysis-code-window-dock .video-analysis-code-button.has-hotkey-chord {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.video-analysis-code-window-dock .video-analysis-code-button.has-hotkey-chord kbd {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .video-analysis-code-window-dock .video-analysis-code-button__meta small {
   padding: 2px 5px;
   font-size: 8px;

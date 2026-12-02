@@ -1119,7 +1119,8 @@ test("coding tag panel builder creates custom timeline tag buttons", async () =>
   expect(renamedButton.label).toBe("Jump press");
   expect(renamedButton.value).toBe("Jump press");
 
-  const conflictingHotkey = service.updateCodingButtonField(renamed, customButton.id, "hotkey", "z");
+  const visibleHotkey = service.updateCodingButtonField(renamed, "subPhase-build-up", "hotkey", "z");
+  const conflictingHotkey = service.updateCodingButtonField(visibleHotkey, customButton.id, "hotkey", "z");
   expect(service.templateHotkeyIssues(conflictingHotkey, customButton.id).map((issue) => issue.type)).toContain("duplicate");
 
   const colored = service.updateCodingButtonField(renamed, customButton.id, "color", "#d92d20");

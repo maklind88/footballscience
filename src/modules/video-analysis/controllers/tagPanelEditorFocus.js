@@ -1,3 +1,5 @@
+import { codingHotkeyFromEvent, codingHotkeyIssue, formatCodingHotkey } from "../services/codingHotkeys.js";
+
 const editor = ".video-analysis-template-overlay__panel";
 const pressedButton = '[data-video-analysis-template-select-button][aria-pressed="true"]';
 const closeButton = ".video-analysis-template-close";
@@ -66,6 +68,17 @@ export function handleTagPanelEditorKeydown(event, panel) {
     event.preventDefault();
     event.stopPropagation();
     panel.querySelector(closeButton)?.click();
+    return true;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.target.matches?.('[data-video-analysis-button-field$=":hotkey"]')) {
+    const hotkey = codingHotkeyFromEvent(event);
+    if (!hotkey || codingHotkeyIssue(hotkey)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) {
+      event.target.value = formatCodingHotkey(hotkey);
+      event.target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     return true;
   }
   if (event.key === "Enter" && event.target.matches?.('[data-video-analysis-template-builder-field="newGroupName"]')) {

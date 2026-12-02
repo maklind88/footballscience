@@ -1,4 +1,5 @@
 import { templateHotkeyIssues } from "../services/codingTemplateService.js";
+import { formatCodingHotkey } from "../services/codingHotkeys.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
@@ -72,7 +73,7 @@ function renderCodeButtonPreview(item = {}) {
       <span class="video-analysis-code-button__label">${escapeHtml(item.label)}</span>
       <span class="video-analysis-code-button__meta">
         <small>${escapeHtml(behaviorMetaLabel(behavior, durationSeconds))}</small>
-        ${item.hotkey ? `<kbd>${escapeHtml(item.hotkey)}</kbd>` : ""}
+        ${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
       </span>
     </div>
   `;
@@ -164,7 +165,7 @@ function renderButtonReorderList(group = {}, selectedButtonId = "") {
                 ${playerHeaderIcon("gripVertical")}
                 <span class="video-analysis-builder-button-color" aria-hidden="true"></span>
                 <strong>${escapeHtml(item.label)}</strong>
-                ${item.hotkey ? `<kbd>${escapeHtml(item.hotkey)}</kbd>` : ""}
+                ${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
               </button>
           </article>
         `).join("")}
@@ -233,9 +234,9 @@ function renderButtonInspector(state, selectedButton, buttons) {
         <legend>Appearance</legend>
         <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--identity">
         <label>Button name<input type="text" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:label" value="${escapeHtml(selectedButton.label)}"></label>
-        <label>Hotkey<input type="text" maxlength="12" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:hotkey" value="${escapeHtml(selectedButton.hotkey || "")}"></label>
+        <label>Hotkey<input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-video-analysis-button-field="${escapeHtml(selectedButton.id)}:hotkey" value="${escapeHtml(formatCodingHotkey(selectedButton.hotkey))}"${issues.length ? ' aria-invalid="true" aria-describedby="tag-editor-hotkey-warning"' : ""}></label>
         </div>
-      ${issues.length ? `<div class="video-analysis-hotkey-warning">${issues.map((issue) => `<span>${escapeHtml(issue.message)}</span>`).join("")}</div>` : ""}
+      ${issues.length ? `<div id="tag-editor-hotkey-warning" class="video-analysis-hotkey-warning">${issues.map((issue) => `<span>${escapeHtml(issue.message)}</span>`).join("")}</div>` : ""}
       <div class="video-analysis-builder-colors">
         <span>Button color</span>
         <div class="video-analysis-color-presets" role="group" aria-label="Button color">

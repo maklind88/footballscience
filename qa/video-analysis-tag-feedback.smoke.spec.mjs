@@ -67,11 +67,60 @@ test("keyboard coding uses the same temporary confirmation", async ({ page }) =>
   await page.locator('[data-video-analysis-template-select-group="Sub-phase"]').click();
   await page.locator('[data-video-analysis-template-select-button="subPhase-build-up"]').click();
   await page.locator('input[data-video-analysis-button-field="subPhase-build-up:hotkey"]').fill("b");
+  await expect(page.getByRole("textbox", { name: "Hotkey", exact: true })).toHaveValue("B");
   await page.locator('.video-analysis-template-close').click();
   await page.keyboard.press("b");
   await expectConfirmedThenNeutral(page, buildUp);
   expect(await writes(page)).toHaveLength(1);
   await expect(page.locator(`${panel} .is-active`)).toHaveCount(0);
+});
+
+test("separate CMD, CTRL and plain keys display in capitals and tag after reload", async ({ page }) => {
+  await openPlayer(page);
+  await page.locator('[data-video-analysis-panel-mode="edit"]').click();
+  const dialog = page.getByRole("dialog", { name: "Tag panel editor" });
+  const field = dialog.getByRole("textbox", { name: "Hotkey", exact: true });
+  const select = id => dialog.locator(`[data-video-analysis-template-select-button="${id}"]`).click();
+  const rows = dialog.locator("[data-video-analysis-template-button-list]");
+  const preview = dialog.locator(".video-analysis-builder-preview");
+  await select("subPhase-build-up");
+  await field.fill("b");
+  await expect(field).toHaveValue("B");
+  await select("subPhase-high-press");
+  await field.press("Meta+b");
+  await expect(field).toHaveValue("CMD+B");
+  await expect(preview.locator("kbd")).toHaveText("CMD+B");
+  await expect(rows.locator('[data-video-analysis-template-select-button="subPhase-high-press"] kbd')).toHaveText("CMD+B");
+  await select("subPhase-creating-phase");
+  await field.fill("cmd+h");
+  await expect(dialog.locator(".video-analysis-hotkey-warning")).toContainText("reserved");
+  await field.fill("command + b");
+  await expect(dialog.locator(".video-analysis-hotkey-warning")).toContainText("already used by High Press");
+  await field.press("Control+b");
+  await expect(field).toHaveValue("CTRL+B");
+  await expect(dialog.locator(".video-analysis-hotkey-warning")).toHaveCount(0);
+  expect(await writes(page)).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Save panel" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Saved");
+  const saved = await page.evaluate(() => window.__videoAnalysisRequests.find(r => r.action === "save-coding-template")?.body.template);
+  expect(saved.buttons.filter(item => ["Build Up", "High Press", "Creating Phase"].includes(item.label)))
+    .toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Build Up", hotkey: "b" }),
+      expect.objectContaining({ label: "High Press", hotkey: "cmd+b" }),
+      expect.objectContaining({ label: "Creating Phase", hotkey: "ctrl+b" }),
+    ]));
+  await page.addInitScript(template => { window.__videoAnalysisSmokeCodingTemplate = template; }, saved);
+  await page.reload();
+  const highPress = page.locator('[data-video-analysis-code-button="subPhase-high-press"]');
+  await expect(highPress.locator("kbd")).toHaveText("CMD+B");
+  await expect(highPress).toHaveAttribute("aria-keyshortcuts", "Meta+B");
+  await expect(page.locator('[data-video-analysis-code-button="subPhase-creating-phase"] kbd')).toHaveText("CTRL+B");
+  for (const [index, key] of ["Meta+b", "Control+b", "b"].entries()) {
+    await page.keyboard.press(key);
+    await expect.poll(() => writes(page)).toHaveLength(index + 1);
+  }
+  expect((await writes(page)).map(r => r.body.clip.subPhase)).toEqual(["High Press", "Creating Phase", "Build Up"]);
 });
 
 test("players, outcomes, Units and MG launchers return to neutral", async ({ page }) => {

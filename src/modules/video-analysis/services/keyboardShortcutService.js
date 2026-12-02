@@ -1,6 +1,7 @@
 import { addClipToReviewSection } from "./reviewSessionService.js";
 import { trimClipDraft } from "./timelineService.js";
 import { findButtonByHotkey, shouldIgnoreShortcutTarget } from "./codingTemplateService.js";
+import { codingHotkeyFromEvent } from "./codingHotkeys.js";
 
 export function handleVideoAnalysisShortcut(event, handlers = {}) {
   const {
@@ -14,17 +15,20 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
     update,
   } = handlers;
   if (!root || (event.target !== root.ownerDocument?.body && !root.contains(event.target))) return false;
-  if (shouldIgnoreShortcutTarget(event.target)) return false;
+  if (event.defaultPrevented || event.isComposing || event.altKey || (event.metaKey && event.ctrlKey)) return false;
+  if (shouldIgnoreShortcutTarget(event.target)
+    || event.target?.closest?.('dialog[open], [role="dialog"][aria-modal="true"]')) return false;
   const key = String(event.key || "");
   // Let the focused clip button activate natively instead of saving a new tag.
   if (key === "Enter" && event.target?.closest?.(".video-analysis-clip-block[data-video-analysis-seek]")) return false;
   const lowerKey = key.toLowerCase();
-  if ((event.metaKey || event.ctrlKey) && lowerKey === "f") {
+  const modified = event.metaKey || event.ctrlKey;
+  if (modified && !event.shiftKey && lowerKey === "f") {
     event.preventDefault();
     root.querySelector('[data-video-analysis-filter="search"]')?.focus();
     return true;
   }
-  if ((event.metaKey || event.ctrlKey) && lowerKey === "l") {
+  if (modified && !event.shiftKey && lowerKey === "l") {
     event.preventDefault();
     const selectedClipId = getState().selectedClipId;
     if (selectedClipId) {
@@ -36,12 +40,7 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
     }
     return true;
   }
-  if (key === " ") {
-    event.preventDefault();
-    togglePlayback();
-    return true;
-  }
-  if ((event.metaKey || event.ctrlKey) && (lowerKey === "i" || lowerKey === "o")) {
+  if (modified && (lowerKey === "i" || lowerKey === "o")) {
     event.preventDefault();
     const deltaMs = lowerKey === "i"
       ? (event.shiftKey ? 1000 : -1000)
@@ -50,6 +49,20 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
       edge: lowerKey === "i" ? "start" : "end",
       deltaMs,
     });
+    return true;
+  }
+  const hotkey = codingHotkeyFromEvent(event);
+  const button = hotkey ? findButtonByHotkey(getState().template, hotkey) : null;
+  if (button) {
+    event.preventDefault();
+    event.stopPropagation?.();
+    if (!event.repeat) applyCodeButton(button.id);
+    return true;
+  }
+  if (modified) return false;
+  if (key === " ") {
+    event.preventDefault();
+    togglePlayback();
     return true;
   }
   if (lowerKey === "i" || lowerKey === "o") {
@@ -84,12 +97,6 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
       ...state,
       draft: trimClipDraft(state.draft, key === "ArrowLeft" ? "start" : "end", key === "ArrowLeft" ? -100 : 100),
     }));
-    return true;
-  }
-  const button = findButtonByHotkey(getState().template, lowerKey);
-  if (button) {
-    event.preventDefault();
-    applyCodeButton(button.id);
     return true;
   }
   return false;

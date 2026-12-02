@@ -3,6 +3,7 @@ import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { groupCodingTemplateButtons, rebuildTemplateFromGroups } from "./codingTemplateLayoutService.js";
 import { withPhaseForSubPhase } from "./footballLanguageService.js";
 import { clearExclusiveCodingValues } from "./exclusiveCodingLinkService.js";
+import { codingButtonsForHotkey, codingHotkeyIssue, normalizeCodingHotkey } from "./codingHotkeys.js";
 
 export {
   groupCodingTemplateButtons,
@@ -53,14 +54,6 @@ function slug(value = "") {
 function normalizeColor(value = "", fallback = "#143522") {
   const color = String(value || "").trim();
   return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
-}
-
-function normalizeHotkey(value = "") {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .slice(0, 12);
 }
 
 function behaviorSettings(behavior = defaultButtonBehavior) {
@@ -124,7 +117,7 @@ function button(id, type, label, value, hotkey = "", group = type, options = {})
     buttonType: options.buttonType || buttonTypeByField[type] || type,
     label,
     value,
-    hotkey: normalizeHotkey(hotkey),
+    hotkey: normalizeCodingHotkey(hotkey),
     group,
     groupId: options.groupId || slug(group),
     groupSortOrder: Number(options.groupSortOrder ?? 0),
@@ -251,7 +244,7 @@ export function removeCodingButtonFromTemplate(template = {}, buttonId = "") {
 export function updateCodingButtonField(template = {}, buttonId = "", fieldName = "", value = "") {
   const numericFields = new Set(["defaultDurationMs", "startOffsetMs", "endOffsetMs"]);
   const normalizedValue = fieldName === "hotkey"
-    ? normalizeHotkey(value)
+    ? normalizeCodingHotkey(value)
     : fieldName === "color"
       ? normalizeColor(value)
       : value;
@@ -305,11 +298,10 @@ export function findTemplateButton(template = {}, buttonId = "") {
 }
 
 export function findButtonByHotkey(template = {}, key = "") {
-  const normalized = String(key || "").toLowerCase();
-  return (template.buttons || []).find((item) => (
-    String(item.hotkey || "").toLowerCase() === normalized
-    && (item.targetField || item.type) !== "phase"
-  )) || null;
+  const hotkey = normalizeCodingHotkey(key);
+  if (!hotkey || codingHotkeyIssue(hotkey)) return null;
+  const matches = codingButtonsForHotkey(template, hotkey);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function applyCodingButtonToDraft(draft = {}, template = {}, button = {}) {

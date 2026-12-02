@@ -102,37 +102,37 @@ function clipKey(clip = {}) {
   return normalizeText(clip.id || clip.clipInstanceId);
 }
 
-function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false, canShare = false) {
+function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
-  const principles = principleLabels(clip);
+  const title = tacticalTitle(clip);
+  const source = sourceTitle(clip);
+  const clipLabel = escapeHtml(`${title}, ${source}`);
+  const metadata = [eventTypeLabel(clip), dateLabel(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
+  const tags = [...principleLabels(clip), clip.outcome].filter(Boolean);
+  const showShare = canShare && clip.clipInstanceId;
   return `
     <article class="idp-clip-bank-row${selected ? " is-selected" : ""}">
-      <label class="idp-clip-bank-row__select" aria-label="Select clip">
-        <input type="checkbox" data-idp-clip-select="${escapeHtml(id)}" ${selected ? "checked" : ""}>
-        <span>${escapeHtml(String(index + 1).padStart(2, "0"))}</span>
+      <label class="idp-clip-bank-row__select">
+        <input type="checkbox" data-idp-clip-select="${escapeHtml(id)}"
+          aria-label="Select clip: ${clipLabel}" ${selected ? "checked" : ""}>
       </label>
-      <button type="button" class="idp-clip-bank-row__body" data-idp-clip-play="${escapeHtml(id)}" title="Play clip">
-        <strong>${escapeHtml(tacticalTitle(clip))}</strong>
-        <span>${escapeHtml(sourceTitle(clip))}</span>
-        <small>${escapeHtml([dateLabel(clip), eventTypeLabel(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · "))}</small>
-      </button>
-      <div class="idp-clip-bank-row__meta">
-        ${principles.map((label) => `<span>${escapeHtml(label)}</span>`).join("")}
-        ${clip.outcome ? `<span>${escapeHtml(clip.outcome)}</span>` : ""}
-      </div>
-      <div class="idp-clip-bank-row__actions">
-        <button
-          type="button"
-          class="idp-clip-bank-play"
-          data-idp-clip-play="${escapeHtml(id)}"
-          title="Play clip"
-          aria-label="Play clip"
-        >
+      <button type="button" class="idp-clip-bank-row__body" data-idp-clip-play="${escapeHtml(id)}"
+        aria-label="Play clip: ${clipLabel}">
+        <span class="idp-clip-bank-play" aria-hidden="true">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M8 5v14l11-7L8 5Z"></path>
           </svg>
-        </button>
-        ${canShare && clip.clipInstanceId ? `
+          Play
+        </span>
+        <span class="idp-clip-bank-row__details">
+          <strong>${escapeHtml(title)}</strong>
+          <span class="idp-clip-bank-row__source">${escapeHtml(source)}</span>
+          <small>${escapeHtml(metadata)}</small>
+          ${tags.length ? `<span class="idp-clip-bank-row__meta">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("")}</span>` : ""}
+        </span>
+      </button>
+      ${showShare || canEdit ? `<div class="idp-clip-bank-row__actions">
+        ${showShare ? `
           <button type="button" class="idp-share-record-button idp-share-icon-button"
             data-idp-clip-share="${escapeHtml(id)}" aria-label="Share clip with player"
           >${renderPlayerShareIcon()}</button>
@@ -152,7 +152,7 @@ function renderClipCard(clip = {}, index = 0, selected = false, canEdit = false,
             </svg>
           </button>
         ` : ""}
-      </div>
+      </div>` : ""}
     </article>
   `;
 }
@@ -167,27 +167,26 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
   const selectedIds = new Set(Array.isArray(ui.selectedClipBankIds) ? ui.selectedClipBankIds : []);
   const selectedCount = clips.filter((clip) => selectedIds.has(clipKey(clip))).length;
   const visibleClips = filteredClips.slice(0, 24);
-  const countLabel = normalizedQuery
-    ? `${filteredClips.length} of ${clips.length} clips`
-    : `${clips.length} clips`;
+  const totalLabel = `${clips.length} ${clips.length === 1 ? "clip" : "clips"}`;
+  const countLabel = normalizedQuery ? `${filteredClips.length} of ${totalLabel}` : totalLabel;
   return `
     <article class="idp-filmstrip-panel idp-clip-bank-organizer">
-      <div class="idp-section-head idp-clip-bank-head">
+      <header class="idp-clip-bank-head">
         <div>
-          <span>Clip Bank</span>
-          <strong aria-live="polite">${escapeHtml(countLabel)}</strong>
+          <h2>Clip Bank</h2>
+          <span aria-live="polite">${escapeHtml(countLabel)}</span>
         </div>
         <div class="idp-clip-bank-actions">
-          ${selectedCount ? `<button type="button" data-idp-clip-play-selected>Open selected (${escapeHtml(String(selectedCount))})</button>` : ""}
           <label class="idp-clip-bank-search">
-            <span>Search clips</span>
-            <input type="search" data-idp-clip-search value="${escapeHtml(query)}" placeholder="Search clips, date or principle" autocomplete="off" spellcheck="false">
+            <span class="idp-search-icon" aria-hidden="true"></span>
+            <input type="search" data-idp-clip-search value="${escapeHtml(query)}" placeholder="Search clips, date or principle" aria-label="Search clips" autocomplete="off" spellcheck="false">
           </label>
+          ${selectedCount ? `<button type="button" data-idp-clip-play-selected>Open selected (${escapeHtml(String(selectedCount))})</button>` : ""}
         </div>
-      </div>
+      </header>
       <div class="idp-clip-bank-list">
         ${visibleClips.length
-          ? visibleClips.map((clip, index) => renderClipCard(clip, index, selectedIds.has(clipKey(clip)), canEdit, canShare)).join("")
+          ? visibleClips.map((clip) => renderClipCard(clip, selectedIds.has(clipKey(clip)), canEdit, canShare)).join("")
           : `<div class="idp-clip-bank-empty" role="status">${clips.length ? "No clips match this search." : "No clips yet"}</div>`}
       </div>
       ${filteredClips.length > visibleClips.length ? `<div class="idp-clip-bank-more">${escapeHtml(String(filteredClips.length - visibleClips.length))} more clips in this player bank.</div>` : ""}

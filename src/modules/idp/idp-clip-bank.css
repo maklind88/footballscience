@@ -1,52 +1,43 @@
 .idp-clip-bank-organizer {
   align-content: start;
   align-self: start;
-  overflow: hidden;
+  gap: 14px;
+  overflow: visible;
 }
 
 .idp-clip-bank-head {
   align-items: center;
-  gap: 16px;
+  display: flex;
   flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
 }
 
-.idp-clip-bank-head > div:first-child > span {
-  color: var(--idp-ink, #142033);
-  font-size: 1rem;
-  font-weight: 700;
-  text-transform: none;
+.idp-clip-bank-head h2 {
+  color: var(--idp-profile-ink, #142033);
+  font-size: 1.1rem;
+  line-height: 1.2;
+  margin: 0;
 }
 
-.idp-clip-bank-head > div:first-child > strong {
-  color: var(--idp-muted, #667085);
-  font-size: .78rem;
-  font-weight: 500;
-  margin-top: 4px;
-}
-
-.idp-clip-bank-head small {
+.idp-clip-bank-head [aria-live] {
   color: #667085;
   display: block;
-  font-size: 12px;
-  font-weight: 700;
-  margin-top: 3px;
+  font-size: .78rem;
+  margin-top: 4px;
 }
 
 .idp-clip-bank-actions {
   align-items: center;
   display: flex;
+  flex: 1 1 300px;
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
-  margin-left: auto;
-  width: min(100%, 36rem);
-  max-width: 100%;
   min-width: 0;
 }
 
 .idp-clip-bank-actions button,
-.idp-clip-bank-play,
-.idp-clip-bank-remove,
 .idp-clip-preview-header button,
 .idp-clip-preview-footer button,
 .idp-clip-preview-sidebar > header button {
@@ -63,7 +54,6 @@
   padding: 7px 11px;
 }
 
-.idp-clip-bank-actions button[disabled],
 .idp-clip-preview-footer button[disabled] {
   background: #eef2f7;
   color: #98a2b3;
@@ -71,40 +61,42 @@
 }
 
 .idp-clip-bank-search {
+  align-items: center;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 8px;
+  cursor: text;
   display: grid;
-  gap: 6px;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 18rem;
+  gap: 8px;
+  grid-template-columns: 16px minmax(0, 1fr);
   margin: 0;
-  width: min(100%, 26rem);
+  max-width: 26rem;
+  min-height: 40px;
   min-width: 0;
+  padding: 0 10px;
 }
 
-.idp-clip-bank-search span {
-  color: #667085;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  white-space: nowrap;
+.idp-clip-bank-search:focus-within {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.13);
 }
 
 .idp-clip-bank-search input {
   appearance: none;
-  background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  border-radius: 7px;
+  background: transparent;
+  border: 0;
   color: #0f172a;
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  min-height: 40px;
+  font-size: .84rem;
+  min-height: 38px;
   min-width: 0;
-  padding: 7px 10px;
+  outline: none;
+  padding: 0;
 }
 
-.idp-clip-bank-search input:focus {
-  border-color: rgba(37, 99, 235, 0.45);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-  outline: none;
+.idp-clip-bank-search .idp-search-icon {
+  color: #667085;
 }
 
 .idp-clip-bank-empty {
@@ -120,12 +112,6 @@
   box-sizing: border-box;
 }
 
-body.is-dark-mode .idp-clip-bank-search input {
-  background: #20262c;
-  border-color: #36414b;
-  color: #edf1f5;
-}
-
 .idp-clip-bank-list {
   display: grid;
   gap: 8px;
@@ -133,119 +119,125 @@ body.is-dark-mode .idp-clip-bank-search input {
 
 .idp-clip-bank-row {
   align-items: center;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 10px;
   display: grid;
-  gap: 10px;
-  grid-template-columns: 48px minmax(160px, 1fr) minmax(120px, 0.7fr) auto;
-  min-height: 64px;
-  padding: 8px;
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  gap: 12px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-height: 78px;
+  padding: 12px;
+  transition: background 140ms ease, border-color 140ms ease;
 }
 
 .idp-clip-bank-row.is-selected {
-  background: rgba(239, 246, 255, 0.92);
-  border-color: rgba(37, 99, 235, 0.45);
-  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.08);
+  background: #f0f9f7;
+  border-color: rgba(15, 118, 110, 0.42);
 }
 
 .idp-clip-bank-row__select {
-  align-items: center;
   cursor: pointer;
   display: grid;
-  justify-items: center;
+  min-height: 44px;
+  place-items: center;
 }
 
 .idp-clip-bank-row__select input {
-  accent-color: #2563eb;
+  accent-color: #0f766e;
   height: 16px;
-  margin: 0 0 5px;
+  margin: 0;
   width: 16px;
 }
 
-.idp-clip-bank-row__select span {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 900;
-}
-
 .idp-clip-bank-row__body {
+  align-items: center;
   appearance: none;
   background: transparent;
   border: 0;
+  border-radius: 6px;
   cursor: pointer;
   display: grid;
-  gap: 2px;
+  font: inherit;
+  gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr);
   min-width: 0;
   padding: 0;
   text-align: left;
 }
 
-.idp-clip-bank-row__body strong {
-  color: #0f172a;
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 1.1;
+.idp-clip-bank-row__body:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 4px;
 }
 
-.idp-clip-bank-row__body span,
-.idp-clip-bank-row__body small {
+.idp-clip-bank-row__details {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.idp-clip-bank-row__details strong {
+  color: #0f172a;
+  font-size: .95rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.idp-clip-bank-row__source {
+  color: #475467;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.idp-clip-bank-row__details small {
   color: #667085;
-  font-size: 12px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .idp-clip-bank-row__meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  justify-content: flex-end;
+  margin-top: 3px;
 }
 
 .idp-clip-bank-row__meta span {
   background: #f2f4f7;
   border-radius: 999px;
   color: #344054;
-  font-size: 11px;
-  font-weight: 850;
-  line-height: 1;
-  padding: 5px 7px;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
 }
 
 .idp-clip-bank-row__actions {
   align-items: center;
-  background: rgba(248, 250, 252, 0.9);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 999px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  display: inline-flex;
+  display: flex;
   gap: 4px;
   justify-content: flex-end;
-  padding: 3px;
+}
+
+.idp-clip-bank-row__actions button {
+  height: 40px;
+  width: 40px;
 }
 
 .idp-clip-bank-play {
   align-items: center;
-  background: #0f172a;
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+  background: #0f766e;
+  border-radius: 8px;
   color: #fff;
   display: inline-flex;
-  height: 34px;
+  font-size: .8rem;
+  font-weight: 750;
+  gap: 4px;
   justify-content: center;
-  min-width: 34px;
-  padding: 0;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
-  width: 34px;
+  min-height: 44px;
+  padding: 0 10px;
+  transition: background-color 160ms ease;
 }
 
 .idp-clip-bank-play svg {
@@ -256,39 +248,20 @@ body.is-dark-mode .idp-clip-bank-search input {
   width: 15px;
 }
 
-.idp-clip-bank-play:hover,
-.idp-clip-bank-play:focus-visible {
-  background: #175cd3;
-  border-color: #175cd3;
-  box-shadow: 0 12px 26px rgba(23, 92, 211, 0.22), 0 0 0 4px rgba(23, 92, 211, 0.1);
-  color: #fff;
-  outline: none;
-  transform: translateY(-1px);
-}
-
-.idp-clip-bank-play:active {
-  box-shadow: 0 7px 16px rgba(23, 92, 211, 0.18), 0 0 0 3px rgba(23, 92, 211, 0.08);
-  transform: translateY(0);
+.idp-clip-bank-row__body:is(:hover, :focus-visible) .idp-clip-bank-play {
+  background: #115e59;
 }
 
 .idp-clip-bank-remove {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(180, 35, 24, 0.16);
-  box-shadow: 0 8px 18px rgba(16, 24, 40, 0.035);
-  color: #b42318;
-  display: inline-flex;
-  height: 34px;
-  justify-content: center;
-  min-width: 34px;
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #667085;
+  cursor: pointer;
+  display: grid;
   padding: 0;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
-  width: 34px;
+  place-items: center;
 }
 
 .idp-clip-bank-remove svg {
@@ -308,19 +281,14 @@ body.is-dark-mode .idp-clip-bank-search input {
   stroke: none;
 }
 
-.idp-clip-bank-remove:hover,
-.idp-clip-bank-remove:focus-visible {
-  background: #b42318;
-  border-color: #b42318;
-  box-shadow: 0 12px 26px rgba(180, 35, 24, 0.24), 0 0 0 4px rgba(180, 35, 24, 0.1);
-  color: #fff;
-  outline: none;
-  transform: translateY(-1px);
+.idp-clip-bank-remove:is(:hover, :focus-visible) {
+  background: #fef3f2;
+  color: #b42318;
 }
 
-.idp-clip-bank-remove:active {
-  box-shadow: 0 7px 16px rgba(180, 35, 24, 0.18), 0 0 0 3px rgba(180, 35, 24, 0.08);
-  transform: translateY(0);
+.idp-clip-bank-remove:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .idp-clip-bank-more {
@@ -674,26 +642,31 @@ body.is-dark-mode .idp-clip-bank-search input {
 
 @media (max-width: 760px) {
   .idp-clip-bank-actions {
-    width: 100%;
+    flex-basis: 100%;
   }
 
   .idp-clip-bank-search {
-    grid-template-columns: 1fr;
-    width: 100%;
+    flex-basis: 100%;
+    max-width: none;
   }
 
   .idp-clip-bank-row {
-    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    grid-template-columns: 26px minmax(0, 1fr);
+    padding: 10px;
+  }
+
+  .idp-clip-bank-row__body {
+    gap: 10px;
   }
 
   .idp-clip-bank-row__actions {
-    grid-column: 3;
-    grid-row: 1;
+    grid-column: 2;
   }
 
-  .idp-clip-bank-row__meta {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
+  .idp-clip-bank-row__actions button {
+    height: 44px;
+    width: 44px;
   }
 
   .idp-clip-preview-layer {

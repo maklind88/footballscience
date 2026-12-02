@@ -31,6 +31,7 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.getByRole("status")).toHaveText("No clips yet");
     await expect(bank.getByText("0 clips", { exact: true })).toHaveCount(1);
     await expect(bank.getByRole("searchbox", { name: "Search clips" })).toBeVisible();
+    await expect(bank.getByRole("heading", { name: "Clip Bank" })).toBeVisible();
     await expect(bank.getByRole("button", { name: "Log observation" })).toHaveCount(0);
     await expect(bank.locator(".idp-clip-bank-head").getByRole("searchbox")).toHaveCount(1);
     const headBox = await bank.locator(".idp-clip-bank-head").boundingBox();
@@ -51,11 +52,31 @@ for (const width of [1450, 768, 390]) {
     await testInfo.attach(`empty-clips-${width}.png`, { body: await bank.screenshot(), contentType: "image/png" });
 
     clipBank = [
-      { id: "clip-1", playerId: "p1", videoTitle: "Crossing practice", startMs: 1000, endMs: 8000 },
+      { id: "clip-1", playerId: "p1", videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 8000 },
       { id: "clip-2", playerId: "p1", videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
     ];
     await openBank();
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
+    const crossing = bank.locator(".idp-clip-bank-row").filter({ hasText: "Crossing practice" });
+    const play = crossing.getByRole("button", { name: "Play clip: Attacking the box, Crossing practice" });
+    await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
+    await expect(play.getByText("Play", { exact: true })).toBeVisible();
+    await expect(play.getByText("Positive", { exact: true })).toBeVisible();
+    const playBox = await play.locator(".idp-clip-bank-play").boundingBox();
+    const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
+    const remove = crossing.getByRole("button", { name: "Remove clip from Clip Bank" });
+    const removeBox = await remove.boundingBox();
+    expect(detailsBox.x).toBeGreaterThan(playBox.x + playBox.width);
+    expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(width);
+    if (width <= 760) {
+      expect(removeBox.y).toBeGreaterThan(detailsBox.y + detailsBox.height);
+      expect(removeBox.height).toBeGreaterThanOrEqual(44);
+    }
+    await play.getByText("Attacking the box", { exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
+    await expect(preview.locator(".idp-clip-preview-header")).toContainText("Crossing practice");
+    await preview.getByRole("button", { name: "Close preview" }).click();
+    await expect(preview).toBeHidden();
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').first().check();
     await expect(bank.getByRole("button", { name: "Open selected (1)" })).toBeVisible();
     await expect(bank.getByRole("searchbox")).toBeVisible();
@@ -159,6 +180,7 @@ test("shares a previewed Clip Bank video only to the profile player", async ({ p
   });
   await page.locator('[data-idp-player="test-player"]').click();
   await page.getByRole("button", { name: "Clip Bank", exact: true }).click();
+  await expect(page.getByText("1 clip", { exact: true })).toBeVisible();
   const trigger = page.getByRole("button", { name: "Share clip with player" });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Share clip", exact: true });

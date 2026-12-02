@@ -109,6 +109,9 @@ for (const viewport of [
         teams: [{ id: "team-riverside-first", clubId: "club-riverside", name: clubName, shortName: "RFC", logoUrl, status: "active" }],
         memberships: [],
       }));
+      localStorage.setItem("football-schedule-v1", JSON.stringify({
+        events: [{ id: "theme-scheduled-training", date: "2026-11-30", type: "training", title: "Training" }],
+      }));
       localStorage.setItem("football-session-planner-v3", JSON.stringify({
         selectedDate: date,
         sessions: {
@@ -151,6 +154,18 @@ for (const viewport of [
       await expectDateHeaderFits(root, viewport.width >= 1100 ? 7 : viewport.width === 540 ? 5 : 3);
       const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
+      const restDate = root.locator('[data-session-date="2026-12-02"]');
+      const trainingDate = root.locator('[data-session-date="2026-11-30"]');
+      const mutedDateColor = dark ? color(196, 201, 209) : color(110, 110, 115);
+      await expect(restDate).not.toHaveClass(/has-session/);
+      for (const part of ["span", "strong", "em"]) {
+        await expect(restDate.locator(part)).toHaveCSS("color", mutedDateColor);
+        await expectReadable(restDate.locator(part));
+      }
+      await expect(trainingDate).toHaveClass(/has-session/);
+      await expect(trainingDate.locator("strong")).not.toHaveCSS("color", mutedDateColor);
+      expect(await trainingDate.evaluate((day) => getComputedStyle(day, "::after").content)).toBe('""');
+      expect(await restDate.evaluate((day) => getComputedStyle(day, "::after").content)).toBe("none");
       await expect(root.locator(".session-block-button.is-active")).toHaveCSS("background-color", selectedBackground);
       await expect(exercises.locator(".session-block-button")).toHaveCount(2);
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
@@ -266,7 +281,9 @@ for (const viewport of [
       await dialog.getByRole("button", { name: "Close print preview" }).click();
       await expect(dialog).toHaveCount(0);
 
-      await root.locator('[data-session-date="2026-12-02"]').click();
+      await restDate.click();
+      await expect(restDate).toHaveCSS("background-color", selectedBackground);
+      await expect(restDate.locator("strong")).not.toHaveCSS("color", mutedDateColor);
       await expect(root.locator(".session-builder-title-input")).toHaveCount(0);
       await expect(exercises.locator(".session-block-empty")).toHaveText(/No exercises planned/);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);

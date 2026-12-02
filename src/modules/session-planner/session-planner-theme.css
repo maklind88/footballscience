@@ -194,6 +194,10 @@
   letter-spacing: 0;
 }
 
+#sessionPlannerWorkspace .session-date-pill:not(.has-session, .is-active) :is(span, strong, em) {
+  color: var(--fs-text-muted) !important;
+}
+
 #sessionPlannerWorkspace :is(.session-date-nav-button, .session-date-today-button) {
   min-height: 44px;
   height: 44px;

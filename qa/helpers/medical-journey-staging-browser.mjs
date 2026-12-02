@@ -192,5 +192,7 @@ export async function verifyStagingJourneyViews(page, fixture, recordId) {
   }, { day, playerId: player.id, recordId });
   requireProof(observed.matches && observed.selected, 'Sessions did not select the accepted recommendation identity/date');
   const panel = page.getByRole('region', { name: 'Medical availability for selected session', exact: true });
-  await expect(panel.locator('.is-availability-50 small')).toHaveText(String(observed.bucket));
+  const bucket = panel.locator('.is-availability-50 small');
+  if (observed.bucket > 0) await expect(bucket).toHaveText(String(observed.bucket));
+  else await expect(bucket).toHaveCount(0);
 }

@@ -382,6 +382,9 @@
 }
 
 #sessionPlannerWorkspace .session-medical-summary {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: .25rem;
 }
 
@@ -612,9 +615,10 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
-@container session-overview (min-width: 14.25rem) {
-  #sessionPlannerWorkspace .session-blocks-card .session-medical-summary {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(2.5rem, 1.25fr);
+@container session-overview (max-width: 13.25rem) {
+  #sessionPlannerWorkspace .session-medical-summary:has(> :nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
 }
 

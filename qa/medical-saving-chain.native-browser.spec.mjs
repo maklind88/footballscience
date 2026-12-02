@@ -50,8 +50,12 @@ async function inspectMedical(page, date, expected) {
 async function inspectSessions(page, date, expected) {
   await page.getByRole('button', { name: 'Sessions', exact: true }).click();
   await page.locator(`[data-session-date="${date}"]`).click();
-  await expect(bucket(page)).toHaveText(expected ? '1' : '0');
-  if (expected) await expect(availability(page)).toContainText('1 limited');
+  if (expected) {
+    await expect(bucket(page)).toHaveText('1');
+    await expect(availability(page)).toContainText('1 limited');
+  } else {
+    await expect(bucket(page)).toHaveCount(0);
+  }
 }
 
 test('committed Medical recommendation is visible in either cold-open order under cache pressure', async ({ browser, baseURL }, info) => {

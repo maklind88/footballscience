@@ -84,7 +84,23 @@ for (const viewport of [
     const logoUrl = "data:image/svg+xml," + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#145" d="M0 0h10v10H0z"/></svg>',
     );
-    await page.addInitScript(({ date, clubName, logoUrl }) => {
+    const participation = viewport.width === 1418 ? [0, 0, 0, 10] :
+      viewport.width === 540 ? [] : viewport.width === 320 ? [100] : availabilityFills.map(([level]) => level);
+    await page.addInitScript(({ date, clubName, logoUrl, participation }) => {
+      const players = participation.map((_, index) => ({
+        id: `theme-player-${index}`, name: `Theme player ${index}`,
+        position: "Midfielder", rosterType: "squad", countsInSquad: true, status: "available",
+      }));
+      localStorage.setItem("football-player-profiles-v1", JSON.stringify({
+        schemaVersion: 3, rosterVersion: "theme-qa", players, removedPlayerIds: [],
+      }));
+      localStorage.setItem("football-medical-team-v1", JSON.stringify({
+        selectedDate: date, rosterVersion: "theme-qa", players, injuryPlans: [],
+        records: players.map((player, index) => ({
+          id: `availability-${player.id}`, playerId: player.id, date,
+          participation: participation[index], createdAt: `${date}T08:00:00Z`,
+        })),
+      }));
       localStorage.setItem("football-platform-structure-v1", JSON.stringify({
         version: 1,
         activeClubId: "club-riverside",
@@ -105,7 +121,7 @@ for (const viewport of [
           },
         },
       }));
-    }, { date, clubName, logoUrl });
+    }, { date, clubName, logoUrl, participation });
     await page.goto("/?workspace=session-planner");
 
     const root = page.locator("#sessionPlannerWorkspace");
@@ -154,19 +170,29 @@ for (const viewport of [
         await expectReadable(root.locator(selector).first());
       }
       await expectReadable(root.locator(".session-builder-focus-input"), "::placeholder");
+      const buckets = overview.locator(".session-medical-bucket");
+      const levels = [...new Set(participation)];
+      await expect(buckets.locator("strong")).toHaveText(levels.map((level) => `${level}%`));
+      await expect(buckets.locator("small")).toHaveText(levels.map((level) => String(
+        participation.filter((value) => value === level).length,
+      )));
+      await expect(overview.locator(".session-medical-summary")).toHaveCount(levels.length ? 1 : 0);
       for (const [level, light, darkFill] of availabilityFills) {
-        const bucket = root.locator(`.session-medical-bucket.is-availability-${level}`);
+        if (!levels.includes(level)) continue;
+        const bucket = buckets.and(overview.locator(`.is-availability-${level}`));
         await expect(bucket).toHaveCSS("background-color", color(...(dark ? darkFill : light)));
         await expectReadable(bucket.locator("strong"));
       }
-      const fullBucket = overview.locator(".session-medical-bucket.is-availability-100");
-      expect(await fullBucket.evaluate((bucket) => {
+      expect(await buckets.evaluateAll((tiles) => tiles.every((tile) => {
         const content = document.createRange();
-        content.selectNodeContents(bucket.querySelector("strong"));
+        content.selectNodeContents(tile.querySelector("strong"));
         const label = content.getBoundingClientRect();
-        const bounds = bucket.getBoundingClientRect();
-        return label.left >= bounds.left + 1 && label.right <= bounds.right - 1;
-      })).toBe(true);
+        const bounds = tile.getBoundingClientRect();
+        return Math.abs(bounds.width - tiles[0].getBoundingClientRect().width) < 1
+          && Math.abs(bounds.height - tiles[0].getBoundingClientRect().height) < 1
+          && label.left >= bounds.left + 1
+          && label.right <= bounds.right - 1;
+      }))).toBe(true);
 
       await add.focus();
       await page.keyboard.press("Shift+Tab");

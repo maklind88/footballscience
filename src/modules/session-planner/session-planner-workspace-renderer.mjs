@@ -81,10 +81,12 @@ export function createSessionPlannerWorkspaceRenderer({
   }
 
   function renderMedicalAvailability(availability = {}) {
-    const buckets = [0, 10, 25, 50, 75, 100].map((participation) => ({
-      participation,
-      count: (availability.all ?? []).filter((item) => item.record && item.participation === participation).length,
-    }));
+    const buckets = [0, 10, 25, 50, 75, 100]
+      .map((participation) => ({
+        participation,
+        count: (availability.all ?? []).filter((item) => item.record && item.participation === participation).length,
+      }))
+      .filter((bucket) => bucket.count > 0);
     const summaryParts = [
       `${availability.available?.length ?? 0} available`,
       `${availability.limited?.length ?? 0} limited`,
@@ -101,18 +103,16 @@ export function createSessionPlannerWorkspaceRenderer({
           <strong>${escapeHtml(summaryLabel)}</strong>
         </div>
       </header>
-      <div class="session-medical-summary">
-        ${buckets
-          .map(
-            (bucket) => `
-<span class="session-medical-bucket is-availability-${bucket.participation}${bucket.count ? " has-count" : ""}">
-<strong>${bucket.participation}%</strong>
-<small>${bucket.count}</small>
-</span>
-`
-          )
-          .join("")}
-      </div>
+      ${buckets.length ? `
+        <div class="session-medical-summary">
+          ${buckets.map(({ participation, count }) => `
+            <span class="session-medical-bucket is-availability-${participation} has-count">
+              <strong>${participation}%</strong>
+              <small>${count}</small>
+            </span>
+          `).join("")}
+        </div>
+      ` : ""}
     </section>
   `;
   }

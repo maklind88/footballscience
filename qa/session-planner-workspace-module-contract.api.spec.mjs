@@ -142,7 +142,9 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   });
   expect(medicalAvailability).toContain("Medical availability");
   expect(medicalAvailability).toContain("1 available · 1 limited · 1 not set");
-  expect(medicalAvailability).toContain("is-availability-75 has-count");
+  expect([...medicalAvailability.matchAll(/is-availability-(\d+) has-count/g)].map(([, level]) => level)).toEqual(["75", "100"]);
+  expect(renderer.renderMedicalAvailability({ unconfirmed: [{}] })).toContain("1 not set");
+  expect(renderer.renderMedicalAvailability({ unconfirmed: [{}] })).not.toContain("session-medical-summary");
 });
 
 for (const [startDate, endDate] of [["2028-02-20", "2028-03-18"], ["2026-12-20", "2027-01-16"], ["2026-03-01", "2026-03-28"]]) {

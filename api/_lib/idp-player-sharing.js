@@ -109,6 +109,20 @@ function projectSharingCard(value) {
   } : null;
 }
 
+function projectObservationDetails(item) {
+  const details = { observedAt: boundedText(item.observedAt, 40) };
+  if (!revisionNumber(item.revision, 1)) return details;
+  details.revision = item.revision;
+  const seenAt = item.playerSeenAt;
+  if (seenAt === null || (typeof seenAt === "string" &&
+      /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(seenAt) &&
+      Number.isFinite(Date.parse(seenAt)) &&
+      new Date(`${seenAt.slice(0, 10)}T00:00:00Z`).toISOString().slice(0, 10) === seenAt.slice(0, 10))) {
+    details.playerSeenAt = seenAt;
+  }
+  return details;
+}
+
 function projectSharingRecords(value, focusIds, kind) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 48).flatMap(item => {
@@ -116,7 +130,7 @@ function projectSharingRecords(value, focusIds, kind) {
     if (!card || (item.focusId !== null && !focusIds.has(item.focusId))) return [];
     const details = kind === "goal"
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
-      : { observedAt: boundedText(item.observedAt, 40), ...(revisionNumber(item.revision, 1) ? { revision: item.revision } : {}) };
+      : projectObservationDetails(item);
     return [{ ...card, ...details, focusId: item.focusId }];
   });
 }

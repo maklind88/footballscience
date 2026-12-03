@@ -115,6 +115,28 @@ test("Staff sees an observation timestamp only on the matching visible publicati
   expect((await read({ ...item, visible: false }, current)).payload.sharing.item).not.toHaveProperty("playerSeenAt");
 });
 
+test("player observation receipts distinguish known unread, seen, and unavailable", () => {
+  const publishedAt = "2026-12-01T16:00:00Z";
+  const seenAt = "2026-12-01T17:35:04.123456+00:00";
+  const card = { id: observation, focusId: null, title: "Coach note", publishedAt, revision: 3 };
+  const project = (item) => sharing.projectIdpPlayerSharing({
+    observations: [item],
+    goals: [{ ...item, id: goal }],
+  });
+
+  const seen = project({ ...card, playerSeenAt: seenAt, readerId: actor.id });
+  expect(seen.observations[0]).toHaveProperty("playerSeenAt", seenAt);
+  expect(seen.observations[0]).not.toHaveProperty("readerId");
+  expect(seen.goals[0]).not.toHaveProperty("playerSeenAt");
+  expect(project({ ...card, playerSeenAt: null }).observations[0]).toHaveProperty("playerSeenAt", null);
+  expect(project(card).observations[0]).not.toHaveProperty("playerSeenAt");
+  expect(project({ ...card, focusId: goal, playerSeenAt: seenAt }).observations).toEqual([]);
+  expect(project({ ...card, revision: undefined, playerSeenAt: seenAt }).observations[0]).not.toHaveProperty("playerSeenAt");
+  for (const invalid of [42, {}, "", "2026-12-01", "2026-02-30T12:00:00Z", "2026-12-01T17:35:04"]) {
+    expect(project({ ...card, playerSeenAt: invalid }).observations[0]).not.toHaveProperty("playerSeenAt");
+  }
+});
+
 test("exercise sharing uses the saved board and the verified coach scope", async () => {
   const calls = [];
   const query = new URLSearchParams({ playerId: "courage-player" });

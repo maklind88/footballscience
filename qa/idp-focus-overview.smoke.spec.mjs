@@ -114,6 +114,9 @@ for (const width of [1450, 768, 390]) {
 
 test("single and read-only focus overviews do not invent or lose focuses", async ({ page }) => {
   const { writes } = await mount(page, { rows: [focuses[0]], canEdit: false });
+  const overview = page.getByRole("region", { name: "Development focuses" });
+  await expect(overview.getByRole("heading", { name: /^Development focuses/ })).toHaveCount(0);
+  await expect(overview.locator(":scope > :first-child")).toHaveClass("idp-focus-card-grid");
   await expect(page.locator(".idp-focus-card")).toHaveCount(1);
   await expect(page.locator(".idp-development-slot-empty h3")).toHaveText(["Supporting focus", "Personal focus"]);
   await expect(page.locator("[data-idp-edit-focus]")).toHaveCount(0);
@@ -149,11 +152,12 @@ test("each empty slot opens a blank focus form with the right priority", async (
 });
 
 test("a draft stays in its slot alongside an active focus of the same type", async ({ page }) => {
-  await mount(page, { rows: [focuses[0], { ...focuses[0], id: "draft-focus", status: "Draft" }] });
+  await mount(page, { rows: [focuses[0], { ...focuses[0], id: "draft-focus", status: "Draft" }, { ...focuses[1], status: "Draft" }] });
   const main = page.locator('[data-idp-focus-slot="main"]');
   await expect(main.locator('[data-idp-select-focus="main-focus"]')).toBeVisible();
   await expect(main.locator('[data-idp-select-focus="draft-focus"]')).toBeVisible();
-  await expect(page.locator(".idp-development-slot-empty")).toHaveCount(2);
+  await expect(page.locator(".idp-development-slot-empty")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add focus", exact: true })).toBeVisible();
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);
 });
 

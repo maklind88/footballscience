@@ -10,29 +10,11 @@
   color: var(--focus-text);
   letter-spacing: 0;
 }
-.idp-focus-overview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.idp-focus-overview-head h2 {
-  font-size: 16px;
-  line-height: 1.4;
-  margin: 0;
-}
-.idp-focus-overview-head h2 span {
-  color: var(--focus-muted);
-  font-size: 13px;
-  font-weight: 500;
-  margin-left: 6px;
-}
-.idp-focus-overview-head > button {
+.idp-focus-overview-add {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-self: end;
   gap: 6px;
-  flex-shrink: 0;
   min-height: 36px;
   border: 1px solid var(--focus-border);
   border-radius: 6px;

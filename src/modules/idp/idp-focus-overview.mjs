@@ -64,9 +64,7 @@ export function renderFocusOverview(detail, { selectedId = "", expandedId = "", 
   }
   const canAddToFilledSlot = slots.some(({ level, focuses }) => focuses.length && available.includes(level));
   return `<section class="idp-focus-overview idp-current-focus-card" aria-label="Development focuses">
-    <header class="idp-focus-overview-head"><h2>Development focuses <span>${active.length}</span></h2>
-      ${canAddToFilledSlot ? '<button type="button" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}
-    </header>
+    ${canAddToFilledSlot ? '<button type="button" class="idp-focus-overview-add" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}
     <div class="idp-focus-card-grid">${slots.map(({ level, focuses }) => `<div class="idp-focus-slot" data-idp-focus-slot="${level}">
       ${focuses.length ? focuses.map(card).join("") : renderEmptyDevelopmentSlot({
         label: focusLevels[level], buttonLabel: "Add focus", action: available.includes(level) ? "new-focus" : "", defaultValue: level,

@@ -21,6 +21,11 @@ for (const [width, expectedColumns, overallStatus] of [
       evidenceCount: 1,
       newClipCount: 2,
     };
+    const comparisonRow = {
+      ...dashboardRow,
+      profile: { ...profile, playerId: "p2", playerName: "Another Player" },
+      overallStatus: overallStatus === "On Track" ? "New Clips To Review" : "On Track",
+    };
     await page.route("**/__idp-refresh-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<!doctype html><html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
@@ -28,7 +33,7 @@ for (const [width, expectedColumns, overallStatus] of [
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       if (action === "sync") syncReads += 1;
-      const payload = action === "dashboard" ? { players: [dashboardRow] }
+      const payload = action === "dashboard" ? { players: [dashboardRow, comparisonRow] }
         : action === "player" ? { profile, evidence, focuses: [] } : {};
       return route.fulfill({ json: { ...payload, sync: { revision } } });
     });
@@ -64,9 +69,15 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(coach.locator("strong")).toBeInViewport({ ratio: 1 });
     const nameBox = await player.getByText("Test Player", { exact: true }).boundingBox();
     const badge = status.locator(".idp-status-pill");
+    const comparisonBadge = page.locator('[data-idp-player="p2"] .idp-overview-status .idp-status-pill');
     await expect(badge).toHaveText(overallStatus);
+    await expect(comparisonBadge).toHaveText(comparisonRow.overallStatus);
     await expect(badge).toBeInViewport({ ratio: 1 });
     const badgeBox = await badge.boundingBox();
+    const comparisonBadgeBox = await comparisonBadge.boundingBox();
+    expect(badgeBox.x).toBeCloseTo((await status.boundingBox()).x);
+    expect(badgeBox.x).toBeCloseTo(comparisonBadgeBox.x);
+    expect(badgeBox.width).not.toBeCloseTo(comparisonBadgeBox.width);
     const focusBox = await focus.boundingBox();
     const coachBox = await coach.boundingBox();
     const search = page.locator(".idp-toolbar > .idp-search-box");
@@ -95,7 +106,7 @@ for (const [width, expectedColumns, overallStatus] of [
       expect(focusBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width);
       expect(coachBox.x).toBeGreaterThan(focusBox.x + focusBox.width);
       const headingBox = await page.locator(".idp-overview-status-heading").boundingBox();
-      expect(Math.abs(headingBox.x + headingBox.width / 2 - (badgeBox.x + badgeBox.width / 2))).toBeLessThan(2);
+      expect(headingBox.x).toBeCloseTo(badgeBox.x);
       const coachHeading = page.locator(".idp-overview-coach-heading");
       await expect(coachHeading).toHaveCSS("text-align", "right");
       const coachHeadingBox = await coachHeading.boundingBox();

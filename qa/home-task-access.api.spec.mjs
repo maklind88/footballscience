@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
@@ -150,6 +151,26 @@ async function withAppState(databaseMode, exercise, tasks = seedRows) {
 function expectScopedMetadata(metadata, value, revision) {
   expect(metadata).toMatchObject({ revision, updatedBy: "", hash: sha256(value), size: Buffer.byteLength(value) });
 }
+
+test("the Home route starts when CommonJS cannot require ES modules", () => {
+  const result = spawnSync(process.execPath, ["--no-experimental-require-module", "--eval", `
+    const assert = require("node:assert/strict");
+    const handler = require("./api/app-state.js");
+    const headers = new Map();
+    const response = {
+      setHeader(name, value) { headers.set(name.toLowerCase(), value); },
+      end() {},
+    };
+    handler({ method: "GET", url: "/api/app-state?keys=football-dashboard-tasks-v1", headers: {} }, response)
+      .then(() => {
+        assert.equal(response.statusCode, 401);
+        assert.equal(headers.get("cache-control"), "private, no-store");
+        assert.equal(headers.get("cdn-cache-control"), "no-store");
+      })
+      .catch(error => { console.error(error); process.exitCode = 1; });
+  `], { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 5_000 });
+  expect(result.status, String(result.error || result.stderr)).toBe(0);
+});
 
 for (const databaseMode of [false, true]) {
   test(`Home reads return only the actor's private and assigned work (${databaseMode ? "database" : "Storage"})`, async () => {

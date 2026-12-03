@@ -1,5 +1,15 @@
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
-const { canViewHomeTask, homeTasksStorageKey, normalizeHomeTask, projectHomeTasksValue } = require("../../src/modules/home/tasks.mjs");
+const homeTasksStorageKey = "football-dashboard-tasks-v1";
+const homeTaskPolicyUnavailable = "Home tasks are temporarily unavailable. Local changes were retained.";
+let homeTaskPolicyPromise;
+
+function loadHomeTaskPolicy() {
+  homeTaskPolicyPromise ??= import("../../src/modules/home/tasks.mjs").catch((error) => {
+    console.error("[app-state] Home task policy could not load.", { code: error?.code || "IMPORT_FAILED" });
+    return null;
+  });
+  return homeTaskPolicyPromise;
+}
 
 function readList(value) {
   try {
@@ -23,7 +33,7 @@ function conflict(currentRevision) {
     reason: "Home tasks changed on the server. Your local changes were retained for review." };
 }
 
-function updateTask(current, incoming) {
+function updateTask(current, incoming, normalizeHomeTask) {
   const currentTask = normalizeHomeTask(current);
   const next = normalizeHomeTask(incoming);
   if (["assignedTo", "createdBy", "scope", "title", "note"].some(field => currentTask[field] !== next[field])) return null;
@@ -31,7 +41,7 @@ function updateTask(current, incoming) {
   return { ...current, status: next.status, completedAt: next.status === "done" ? next.completedAt || new Date().toISOString() : "" };
 }
 
-function protectHomeTaskWrite(actor, rawValue, { removed, previousEntry, clientBaseRevision, batchSeed, databaseEnabled }) {
+async function protectHomeTaskWrite(actor, rawValue, { removed, previousEntry, clientBaseRevision, batchSeed, databaseEnabled }) {
   if (removed || actor.status !== "active" || !hasModulePermission({ role: actor.appMetadataRole }, "home", "write")) {
     return denied();
   }
@@ -45,6 +55,10 @@ function protectHomeTaskWrite(actor, rawValue, { removed, previousEntry, clientB
   if (!current) return { ok: false, status: 409, currentRevision, reason: "Saved Home tasks could not be verified. Local changes were retained." };
   const incoming = readList(rawValue);
   if (!incoming) return { ok: false, status: 400, reason: "Home tasks must be a list." };
+
+  const policy = await loadHomeTaskPolicy();
+  if (!policy) return { ok: false, status: 503, skipSeed: batchSeed, reason: homeTaskPolicyUnavailable };
+  const { canViewHomeTask, normalizeHomeTask } = policy;
 
   const records = new Map();
   const preserved = [];
@@ -68,7 +82,7 @@ function protectHomeTaskWrite(actor, rawValue, { removed, previousEntry, clientB
         if (visible) return denied();
         continue;
       }
-      const next = updateTask(previous, task);
+      const next = updateTask(previous, task, normalizeHomeTask);
       if (!visible || !next) return denied();
       replacements.set(id, next);
       continue;
@@ -84,10 +98,13 @@ function protectHomeTaskWrite(actor, rawValue, { removed, previousEntry, clientB
   return { ok: true, value: JSON.stringify([...replacements.values(), ...preserved]) };
 }
 
-function projectHomeTaskEntry(actor, entry) {
+async function projectHomeTaskEntry(actor, entry) {
   if (entry.key !== homeTasksStorageKey) return entry;
+  const policy = await loadHomeTaskPolicy();
+  if (!policy) return null;
+  const { projectHomeTasksValue } = policy;
   return { ...entry, value: projectHomeTasksValue(entry.value, actor.status === "active" ? actor.id : ""),
     hash: "", updatedBy: "" };
 }
 
-module.exports = { homeTasksStorageKey, protectHomeTaskWrite, projectHomeTaskEntry };
+module.exports = { homeTasksStorageKey, homeTaskPolicyUnavailable, protectHomeTaskWrite, projectHomeTaskEntry };

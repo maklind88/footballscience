@@ -1653,9 +1653,11 @@ test("idp renderer separates the overview from the player development profile", 
   expect(goalsHtml).toMatch(/<\/nav>\s*<\/div>\s*<section class="idp-profile-subpage idp-profile-goals-page">/);
 
   const assignmentHtml = renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "ownership" } }, staffOptions);
+  expect(assignmentHtml).toContain('class="idp-form-dialog idp-assign-coach-dialog"');
   expect(assignmentHtml).toContain("data-idp-assign-owner");
   expect(assignmentHtml).toContain("Assign IDP Coach");
-  expect(assignmentHtml).toContain("Primary IDP Coach");
+  expect(assignmentHtml).toContain('name="focusId" value=""');
+  expect(assignmentHtml).not.toContain("idp-assignment-focus-note");
   expect(assignmentHtml).toContain("Save assignment");
   expect(assignmentHtml).not.toContain("Video Analyst");
   const focusFormHtml = renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "focus" } }, staffOptions);

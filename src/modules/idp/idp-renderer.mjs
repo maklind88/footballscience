@@ -167,7 +167,7 @@ function staffSelectOptions(options = {}, selectedOwnerId = "") {
     selectedMissing ? `<option value="" selected>Choose IDP coach</option>` : "",
     ...staff.map((user) => {
       const id = getUserId(user);
-      const label = `${formatStaffName(id, options)} · Coach`;
+      const label = formatStaffName(id, options);
       return `<option value="${escapeHtml(id)}" ${id === selected ? "selected" : ""}>${escapeHtml(label)}</option>`;
     }),
   ].join("");
@@ -1240,15 +1240,14 @@ function renderOwnershipForm(detail = {}, focus = null, options = {}) {
   return `
     <form class="idp-action-form" data-idp-assign-owner>
       <input type="hidden" name="focusId" value="${escapeHtml(focusId)}">
-      <label>
-        <span>Primary IDP Coach</span>
-        <select name="ownerId">${staffSelectOptions(options, selectedOwnerId)}</select>
-      </label>
-      <div class="idp-form-note">This coach owns the player's IDP follow-up. The active focus owner is updated at the same time.</div>
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit">Save assignment</button>
+      <div class="idp-form-dialog-body">
+        <label>
+          <span>IDP Coach</span>
+          <select name="ownerId"${focusId ? ' aria-describedby="idp-assignment-focus-note"' : ""}>${staffSelectOptions(options, selectedOwnerId)}</select>
+        </label>
+        ${focusId ? '<p class="idp-assignment-note" id="idp-assignment-focus-note">Saving also updates the coach for the selected focus.</p>' : ""}
       </div>
+      ${renderFormDialogFooter("Save assignment")}
     </form>
   `;
 }
@@ -1267,7 +1266,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const hasSavedFocus = Boolean(focus?.id && !String(focus.id).startsWith("legacy-focus-"));
   const copy = {
     "new-focus": ["Add development focus"],
-    ownership: ["Assign IDP Coach", "Choose who owns this player's development follow-up."],
+    ownership: ["Assign IDP Coach"],
     focus: [hasSavedFocus ? "Edit focus" : "Create focus"],
     goal: ["Create development goal"],
     "edit-goal": ["Edit development goal"],
@@ -1280,6 +1279,12 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const [title, description] = copy[mode] || copy.focus;
   if (mode === "new-focus") return renderFocusDialog(title, null, state.playerDetail, state.ui?.actionDefault);
   if (mode === "focus" || !copy[mode]) return renderFocusDialog(title, focus, state.playerDetail);
+  if (mode === "ownership") {
+    return renderFormDialog({
+      title, playerName: profile.playerName, className: "idp-assign-coach-dialog",
+      form: renderOwnershipForm(state.playerDetail, focus, options),
+    });
+  }
   if (["goal", "leadership-goal", "edit-goal"].includes(mode)) {
     return renderFormDialog({
       title, playerName: profile.playerName,
@@ -1294,11 +1299,9 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       title, playerName: profile.playerName, form: observationForm, className: "idp-observation-dialog",
     });
   }
-  const form = mode === "ownership"
-    ? renderOwnershipForm(state.playerDetail, focus, options)
-    : mode === "goal-checkin"
-      ? renderGoalCheckinForm(editingGoal)
-      : renderReviewForm(focus, state.playerDetail);
+  const form = mode === "goal-checkin"
+    ? renderGoalCheckinForm(editingGoal)
+    : renderReviewForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">

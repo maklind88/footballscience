@@ -265,9 +265,9 @@ function paint(activeRuntime = runtime) {
     restoreIdpActionTrigger(root, activeRuntime.focusDialogTrigger);
     activeRuntime.focusDialogTrigger = null;
   }
-  if (activeRuntime.observationDialogTrigger && !root.querySelector(".idp-observation-dialog")) {
-    restoreIdpActionTrigger(root, activeRuntime.observationDialogTrigger);
-    activeRuntime.observationDialogTrigger = null;
+  if (activeRuntime.formDialogTrigger && !root.querySelector("[data-idp-form-dialog]")) {
+    restoreIdpActionTrigger(root, activeRuntime.formDialogTrigger);
+    activeRuntime.formDialogTrigger = null;
   }
   mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
@@ -629,7 +629,7 @@ export function handleClick(event) {
   const editEvidenceTrigger = event?.target?.closest?.("[data-idp-edit-evidence]");
   if (editEvidenceTrigger) {
     event?.preventDefault?.();
-    if (runtime) runtime.observationDialogTrigger = editEvidenceTrigger;
+    if (runtime) runtime.formDialogTrigger = editEvidenceTrigger;
     runtime?.store.setState({
       ui: {
         actionMode: "edit-evidence",
@@ -699,7 +699,9 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
-    if (runtime && actionTrigger.dataset.idpAction === "evidence") runtime.observationDialogTrigger = actionTrigger;
+    if (runtime && ["evidence", "ownership"].includes(actionTrigger.dataset.idpAction)) {
+      runtime.formDialogTrigger = actionTrigger;
+    }
     runtime?.store.setState({
       ui: {
         actionMode: actionTrigger.dataset.idpAction || "",
@@ -746,12 +748,15 @@ export function handleSubmit(event) {
     }
     return;
   }
+  if (form.matches("[data-idp-assign-owner]")) {
+    if (canEdit(runtime?.context)) {
+      void saveIdpDialogForm(form, runtime.actions.assignOwner, "Could not save the assignment. Please try again.").catch(setError);
+    }
+    return;
+  }
   const formData = new FormData(form);
   if (form.matches("[data-idp-complete-review]")) {
     runAction(() => runtime?.actions.completeReview(formData));
-  }
-  if (form.matches("[data-idp-assign-owner]")) {
-    runAction(() => runtime?.actions.assignOwner(formData));
   }
   if (form.matches("[data-idp-add-goal-checkin]")) {
     runAction(() => runtime?.actions.addGoalCheckin(formData));

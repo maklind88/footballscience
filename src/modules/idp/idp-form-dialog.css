@@ -115,7 +115,7 @@ body.is-dark-mode .idp-form-dialog .idp-action-form :is(input, select, textarea)
 body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea):focus-visible { outline-color: #69dacf; }
 
 @media (max-width: 640px) {
-  .idp-form-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .idp-form-dialog { width: min(var(--dialog-width, 760px), calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
   .idp-goal-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .idp-form-dialog-header,
   .idp-form-dialog-body,
@@ -146,7 +146,12 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea):focus-vi
 
 .idp-observation-dialog .idp-form-note { margin: 0; color: var(--idp-muted); }
 
+.idp-assign-coach-dialog { --dialog-width: 460px; }
+.idp-assign-coach-dialog .idp-form-dialog-body { gap: 10px; }
+.idp-assignment-note { margin: 0; color: var(--idp-muted); font-size: .82rem; line-height: 1.4; }
+
 @media (max-width: 520px) {
   .idp-observation-fields { grid-template-columns: minmax(0, 1fr); }
   .idp-observation-dialog .idp-action-form :is(select, textarea) { font-size: 1rem; }
+  .idp-assign-coach-dialog .idp-action-form select { font-size: 1rem; }
 }

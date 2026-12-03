@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const width of [1450, 390]) {
   test(`multiple focus and independent exercise flow at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
-    const profile = { playerId: "p1", playerName: "Ryan Williams", position: "Defender" };
+    const profile = { playerId: "p1", playerName: "Ryan Williams", position: "Defender", ownerId: "coach-1" };
     const focuses = [{ id: "main-focus", rowVersion: 1, focusLevel: "main", title: "Crossing", category: "Technical", status: "Active" }];
     const goals = [];
     const evidence = [];
@@ -12,6 +12,7 @@ for (const width of [1450, 390]) {
     let rejectDelete = false;
     let rejectGoalUpdate = true;
     let rejectObservation = true;
+    let rejectAssignment = true;
     await page.route("**/__idp-focus-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/session-planner-overrides.css"><link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
     await page.route("**/api/idp**", async (route) => {
       const request = route.request();
@@ -21,6 +22,16 @@ for (const width of [1450, 390]) {
       }
       const body = request.postDataJSON();
       writes.push(body);
+      if (body.action === "assign-owner") {
+        if (rejectAssignment) {
+          rejectAssignment = false;
+          return route.fulfill({ status: 503, json: { reason: "Coach assignment temporarily unavailable." } });
+        }
+        const { focusId, ownerId } = body.ownership;
+        profile.ownerId = ownerId;
+        focuses.find((focus) => focus.id === focusId).ownerId = ownerId;
+        return route.fulfill({ json: { profile, ownerId } });
+      }
       if (body.action === "create-focus") {
         const focus = { ...body.focus, id: "secondary-focus", rowVersion: 1 };
         focuses.unshift(focus);
@@ -90,7 +101,16 @@ for (const width of [1450, 390]) {
       root.addEventListener("input", module.handleInput);
       root.addEventListener("change", module.handleChange);
       root.addEventListener("submit", module.handleSubmit);
-      module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true });
+      module.render({
+        ui: { idpWorkspace: root },
+        win: window,
+        canEdit: () => true,
+        users: [
+          { id: "coach-1", name: "Alex Smith", role: "coach" },
+          { id: "coach-2", name: "Jamie Jones", role: "coach" },
+          { id: "analyst-1", name: "Video Analyst", role: "analyst" },
+        ],
+      });
     });
     await page.locator('[data-idp-player="p1"]').click();
     const supportingSlot = page.locator('[data-idp-focus-slot="secondary"]');
@@ -111,6 +131,42 @@ for (const width of [1450, 390]) {
 
     if (width === 390) await page.setViewportSize({ width, height: 440 });
     const actions = page.getByLabel("Open quick actions");
+    const assignCoach = page.getByRole("menuitem", { name: "Assign Coach", exact: true });
+    await actions.click();
+    await assignCoach.click();
+    const assignment = page.getByRole("dialog", { name: "Assign IDP Coach", exact: true });
+    const coach = assignment.getByRole("combobox", { name: "IDP Coach", exact: true });
+    const saveAssignment = assignment.getByRole("button", { name: "Save assignment", exact: true });
+    const assignmentBox = await assignment.boundingBox();
+    expect(assignmentBox.x + assignmentBox.width / 2).toBeCloseTo(width / 2);
+    await expect(saveAssignment).toBeInViewport({ ratio: 1 });
+    await expect(coach).toHaveValue("coach-1");
+    await expect(coach.locator("option")).toHaveText(["Unassigned", "Alex Smith", "Jamie Jones"]);
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
+    await actions.click();
+    await assignCoach.click();
+    await coach.selectOption("coach-2");
+    await saveAssignment.click();
+    await expect(assignment.getByRole("alert")).toHaveText("Coach assignment temporarily unavailable.");
+    await expect(coach).toHaveValue("coach-2");
+    await saveAssignment.click();
+    await expect(assignment).toHaveCount(0);
+    const profileHeader = page.locator(".idp-header.is-player-context");
+    await expect(profileHeader).toContainText("Jamie Jones");
+    await actions.click();
+    await assignCoach.click();
+    await expect(coach).toHaveValue("coach-2");
+    await coach.selectOption({ label: "Unassigned" });
+    await saveAssignment.click();
+    await expect(assignment).toHaveCount(0);
+    await expect(profileHeader).toContainText("Unassigned");
+    expect(writes.filter((write) => write.action === "assign-owner").map((write) => write.ownership)).toEqual([
+      { playerId: "p1", focusId: "main-focus", ownerId: "coach-2" },
+      { playerId: "p1", focusId: "main-focus", ownerId: "coach-2" },
+      { playerId: "p1", focusId: "main-focus", ownerId: "" },
+    ]);
+
     const addObservation = page.getByRole("menuitem", { name: "Add Observation", exact: true });
     await actions.click();
     await addObservation.click();
@@ -309,7 +365,7 @@ for (const width of [1450, 390]) {
     expect(interventions.map((item) => item.id)).toEqual(["exercise-2"]);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
     expect(writes.every((write) => [
-      "create-focus", "add-evidence", "update-evidence", "create-goal", "update-goal",
+      "assign-owner", "create-focus", "add-evidence", "update-evidence", "create-goal", "update-goal",
       "create-intervention", "update-intervention", "archive-intervention",
     ].includes(write.action))).toBe(true);
   });

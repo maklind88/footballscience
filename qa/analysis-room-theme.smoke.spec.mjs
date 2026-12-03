@@ -9,7 +9,16 @@ const cssColor = (channels) => `${"rgb"}(${channels.join(", ")})`;
 
 async function expectContrast(locator, pseudo = null) {
   const ratio = await locator.evaluate((element, pseudo) => {
-    const channels = (value) => value.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0];
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const sample = canvas.getContext("2d", { willReadFrequently: true });
+    const channels = (value) => {
+      sample.clearRect(0, 0, 1, 1);
+      sample.fillStyle = value;
+      sample.fillRect(0, 0, 1, 1);
+      const [r, g, b, alpha] = sample.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, alpha / 255];
+    };
     const blend = ([r, g, b, alpha = 1], base) => [r, g, b].map((channel, i) => alpha * channel + (1 - alpha) * base[i]);
     const luminance = (color) => color.map((channel) => {
       const linear = channel / 255;
@@ -102,10 +111,14 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         if (name === "Overview") {
           const actualDay = room.locator(".video-analysis-calendar-day:not(.is-empty, .is-today, .has-items)").first();
           await expect(actualDay).toHaveCSS("background-color", panelColor);
-          const refresh = room.getByRole("button", { name: "Refresh", exact: true });
-          await expect(refresh).toHaveCSS("background-color", panelColor);
+          const search = room.getByRole("searchbox", { name: "Search day, video, match, team or date" });
+          await expectContrast(search, "::placeholder");
+          await search.fill("Training");
+          const results = room.getByRole("region", { name: "Search results", exact: true });
+          const refresh = results.getByRole("button", { name: "Refresh", exact: true });
+          await expectContrast(refresh);
           await expect(refresh).toHaveCSS("box-shadow", "none");
-          await expectContrast(room.getByRole("searchbox"), "::placeholder");
+          await search.clear();
           const today = room.getByRole("button", { name: "Today", exact: true });
           await expectContrast(today);
           const month = room.locator(headingSelector);
@@ -118,9 +131,10 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         if (name === "Clip Library") {
           await expectContrast(room.getByRole("searchbox", { name: "Search clips", exact: false }), "::placeholder");
           await expectContrast(room.getByRole("searchbox", { name: "Natural language clip query" }), "::placeholder");
+          await expectContrast(room.getByRole("button", { name: "Clear filters", exact: true }));
         }
         if (name === "FS Player") {
-          await expectContrast(room.locator(".video-analysis-timeline-view-select > span"));
+          await expectContrast(room.locator(".video-analysis-timeline-view-select").getByText("Timeline", { exact: true }));
           await expectContrast(room.getByRole("button", { name: "Load local match video", exact: true }));
           if (dark) {
             await expect(room.locator(".video-analysis-lane__label").first()).toHaveCSS("box-shadow", "none");

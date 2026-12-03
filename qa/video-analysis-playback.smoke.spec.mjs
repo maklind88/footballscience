@@ -939,8 +939,11 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(library.locator(".video-analysis-clip-library-hero")).toHaveCount(0);
   const filters = library.getByRole("region", { name: "Clip library filters", exact: true });
   const search = filters.getByRole("searchbox", { name: "Search clips" });
+  const clearFilters = filters.getByRole("button", { name: "Clear filters", exact: true });
   await expect(filters.locator('.video-analysis-clip-library__search > svg[aria-hidden="true"]')).toBeVisible();
   await expect(search).toHaveCSS("padding-inline-start", "34px");
+  await expect(clearFilters).toHaveCSS("width", "36px");
+  await expect(clearFilters.locator('svg[aria-hidden="true"]')).toBeVisible();
   await expect(filters.getByRole("combobox")).toHaveCount(3);
   await expect(filters.locator('[data-video-analysis-filter="outcome"]')).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
@@ -953,7 +956,8 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await search.fill("under pressure");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await expect(library.locator(".video-analysis-clip-library-card")).toContainText("Build Up");
-  await filters.getByRole("button", { name: "Clear", exact: true }).click();
+  await clearFilters.click();
+  await expect(search).toHaveValue("");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
 
   await page.locator('[data-video-analysis-clip-library-select="clip-build-third"]').check({ force: true });
@@ -986,14 +990,14 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await page.locator('[data-video-analysis-filter="miniGamePrincipleId"]').selectOption("third-player");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await expect(page.locator(".video-analysis-clip-library-card")).toContainText("Third Player");
-  await page.locator("[data-video-analysis-clear-filters]").click();
+  await clearFilters.click();
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
 
   await library.getByRole("button", { name: "Positive review", exact: true }).click();
   await expect(library.getByText("Outcome filter: Positive", { exact: true })).toBeVisible();
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveAttribute("data-video-analysis-clip", "clip-build-third");
-  await filters.getByRole("button", { name: "Clear", exact: true }).click();
+  await clearFilters.click();
   await expect(library.getByText("Outcome filter: Positive", { exact: true })).toHaveCount(0);
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await library.getByRole("button", { name: "Outcome", exact: true }).click();

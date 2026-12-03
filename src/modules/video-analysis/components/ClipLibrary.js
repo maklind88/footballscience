@@ -45,20 +45,22 @@ function renderFilters(state = {}) {
   const filters = state.filters || {};
   return `
     <section class="video-analysis-clip-library-toolbar" aria-label="Clip library filters">
-      <div class="video-analysis-clip-library__search">
-        ${playerHeaderIcon("search")}
-        <input type="search" placeholder="Search clips" aria-label="Search clips" title="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
+      <div class="video-analysis-clip-library-toolbar__fields">
+        <div class="video-analysis-clip-library__search">
+          ${playerHeaderIcon("search")}
+          <input type="search" placeholder="Search clips" aria-label="Search clips" title="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
+        </div>
+        <select data-video-analysis-filter="subPhase">
+          <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
+        </select>
+        <select data-video-analysis-filter="playerId">
+          <option value="">All players</option>${optionList(state.players || [], filters.playerId, (player) => player.id, (player) => player.name)}
+        </select>
+        <select data-video-analysis-filter="miniGamePrincipleId">
+          <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
+        </select>
       </div>
-      <select data-video-analysis-filter="subPhase">
-        <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
-      </select>
-      <select data-video-analysis-filter="playerId">
-        <option value="">All players</option>${optionList(state.players || [], filters.playerId, (player) => player.id, (player) => player.name)}
-      </select>
-      <select data-video-analysis-filter="miniGamePrincipleId">
-        <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
-      </select>
-      <button type="button" data-video-analysis-clear-filters>Clear</button>
+      <button type="button" class="video-analysis-clip-library-toolbar__clear" data-video-analysis-clear-filters aria-label="Clear filters" title="Clear filters">${playerHeaderIcon("undo2")}</button>
     </section>
   `;
 }

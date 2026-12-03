@@ -289,10 +289,6 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(.video
   color: var(--fs-control-selection-text) !important;
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library-toolbar {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
-}
-
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library {
   grid-template-columns: minmax(0, 1fr);
 }

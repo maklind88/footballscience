@@ -3934,9 +3934,24 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-clip-library-toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, 1fr)) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 8px;
   padding: 10px;
+}
+
+.video-analysis-clip-library-toolbar__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: 8px;
+}
+
+.video-analysis-clip-library-toolbar .video-analysis-clip-library-toolbar__clear {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
 
 .video-analysis-clip-library-toolbar input,

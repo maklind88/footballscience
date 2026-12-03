@@ -506,6 +506,7 @@ for (const viewport of [
           actionsSideBySide: actions.every((button) => button.top === previewButton.top) &&
             plus.right < previewButton.left && previewButton.right < editButton.left,
           actionsFitWidth: actions.every((button) => button.left >= frame.left && button.right <= frame.right),
+          visualActionsAtRightEdge: Math.abs(frame.right - editButton.right) < 1,
           goalsFit: goals.length === 2 && goals.every((goal) => goal.top >= frame.top && goal.bottom <= frame.bottom),
         };
       });
@@ -521,6 +522,7 @@ for (const viewport of [
         actionsSameSize: true,
         actionsSideBySide: true,
         actionsFitWidth: true,
+        visualActionsAtRightEdge: true,
       });
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });

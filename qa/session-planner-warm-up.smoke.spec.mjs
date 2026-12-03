@@ -84,6 +84,12 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   const builder = root.locator(".session-warm-up-builder");
   await expect(builderSections).toHaveText(warmUpSections);
+  const exerciseVisual = root.getByRole("region", { name: "Exercise visual", exact: true });
+  expect(await exerciseVisual.evaluate((visual) => {
+    const preview = visual.querySelector(".session-media-preview").getBoundingClientRect();
+    const actions = visual.querySelector(".session-media-actions").getBoundingClientRect();
+    return Math.abs(preview.right - actions.right);
+  })).toBeLessThan(1);
   await expect(builder.getByText("Post Session Notes", { exact: true })).toBeVisible();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
   const minutes = header.getByRole("spinbutton", { name: "Minutes", exact: true });

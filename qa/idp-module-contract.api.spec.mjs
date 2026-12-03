@@ -1482,7 +1482,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).not.toContain("idp-focus-coach-cue");
   expect(profileHtml).toContain("idp-coach-assist");
   expect(profileHtml).toContain("Coach Assist");
-  expect(profileHtml).toContain('<strong>No focus set</strong>');
+  expect(profileHtml).toContain('<small id="idp-coach-assist-status">No focus set</small>');
   expect(profileHtml).not.toContain("Recommended next step");
   expect(profileHtml).not.toContain("idp-coach-assist-stats");
   expect(profileHtml).not.toContain("Collect match and training evidence");

@@ -478,6 +478,7 @@ export function handleClick(event) {
   const profileViewTrigger = event?.target?.closest?.("[data-idp-profile-view]");
   if (profileViewTrigger) {
     event?.preventDefault?.();
+    activeHeaderDisclosure?.removeAttribute("open");
     revokePreviewUrl(runtime);
     const requestedProfileView = profileViewTrigger.dataset.idpProfileView || "";
     const profileView = ["clip-bank", "player-board", "goals", "history"].includes(requestedProfileView) ? requestedProfileView : "development";

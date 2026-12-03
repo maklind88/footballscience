@@ -663,29 +663,33 @@ function buildFocusAreaSummary(focus = null) {
   return cleaned || summary;
 }
 
-function hasCurrentFocus(focus = null) {
+function hasSavedCurrentFocus(focus = null) {
+  const id = normalizeText(focus?.id, "");
   const title = normalizeText(focus?.title, "");
-  return Boolean(title && !/^create current focus$/i.test(title));
+  return Boolean(id && !id.startsWith("legacy-") && title && !/^create current focus$/i.test(title));
 }
 
 function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive = false) {
   if (idpInactive) return { status: "IDP paused in Squad Room" };
 
   const openGoals = { label: "Open goals", profileView: "goals" };
-  if (!hasCurrentFocus(focus)) {
+  if (!hasSavedCurrentFocus(focus)) {
     return { status: "No focus set", action: { label: "Create focus", action: "focus" }, fallback: openGoals };
   }
 
   const observations = detail.evidence?.length || 0;
-  const clips = detail.clipBank?.filter((clip) => !["Archived", "Hidden"].includes(clip.status))?.length || 0;
-  const addObservation = { label: "Add observation", action: "evidence" };
-  const openClipBank = { label: "Open clip bank", profileView: "clip-bank" };
-  if (!observations) {
-    return { status: "No observations yet", action: addObservation, fallback: clips ? openClipBank : null };
+  const clips = detail.clipBank || [];
+  const pendingClips = clips.filter((clip) => clip.status === "New").length;
+  const reviewClips = { label: "Review clips", profileView: "clip-bank" };
+  if (pendingClips) {
+    return { status: `${pendingClips} new ${pendingClips === 1 ? "clip" : "clips"}`, action: reviewClips };
   }
 
-  if (clips) {
-    return { status: `${clips} ${clips === 1 ? "clip" : "clips"} available`, action: openClipBank };
+  const addObservation = { label: "Add observation", action: "evidence" };
+  const availableClips = clips.some((clip) => !["Archived", "Hidden"].includes(clip.status));
+  const openClipBank = availableClips ? { label: "Open Clip Bank", profileView: "clip-bank" } : null;
+  if (!observations) {
+    return { status: "No observations yet", action: addObservation, fallback: openClipBank };
   }
 
   const review = upcomingReviewLabel(profile, focus);
@@ -693,37 +697,39 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
     return {
       status: review || "Ready for review",
       action: { label: "Complete review", action: "review" },
+      fallback: openClipBank,
     };
   }
 
   return {
     status: `${observations} ${observations === 1 ? "observation" : "observations"} recorded`,
     action: addObservation,
-    fallback: openGoals,
+    fallback: openClipBank || openGoals,
   };
 }
 
-function renderAssistAction(action = null, canEdit = false) {
-  if (!action) return "";
-  if (action.profileView) {
-    return `<button type="button" data-idp-profile-view="${escapeHtml(action.profileView)}">${escapeHtml(action.label)}</button>`;
-  }
-  if (action.action && canEdit) {
-    return `<button type="button" data-idp-action="${escapeHtml(action.action)}">${escapeHtml(action.label)}</button>`;
-  }
-  return "";
+function renderAssistAction(action = null, status = "", canEdit = false) {
+  if (!action || (!action.profileView && !canEdit)) return "";
+  const target = action.profileView
+    ? `data-idp-profile-view="${escapeHtml(action.profileView)}"${action.profileView === "clip-bank" ? " data-idp-clip-status" : ""}`
+    : `data-idp-action="${escapeHtml(action.action)}"`;
+  return `<button type="button" ${target} aria-labelledby="idp-coach-assist-label" aria-describedby="idp-coach-assist-status">
+    <span>
+      <strong id="idp-coach-assist-label">${escapeHtml(action.label)}</strong>
+      <small id="idp-coach-assist-status">${escapeHtml(status)}</small>
+    </span>
+  </button>`;
 }
 
 function renderCoachAssist(detail = {}, profile = {}, focus = null, idpInactive = false, canEdit = false) {
   const assist = buildCoachAssist(detail, profile, focus, idpInactive);
-  const button = renderAssistAction(assist.action, canEdit) || renderAssistAction(assist.fallback, canEdit);
+  const button = renderAssistAction(assist.action, assist.status, canEdit) || renderAssistAction(assist.fallback, assist.status, canEdit);
   return `
     <details class="idp-coach-assist">
       <summary aria-label="Open Coach Assist">Coach Assist</summary>
       <div class="idp-coach-assist-popover" role="group" aria-label="Coach assistance">
         <div class="idp-coach-assist-card">
-          <strong>${escapeHtml(assist.status)}</strong>
-          ${button}
+          ${button || `<strong>${escapeHtml(assist.status)}</strong>`}
         </div>
       </div>
     </details>

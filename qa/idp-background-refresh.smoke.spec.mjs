@@ -203,7 +203,7 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(actions).toBeInViewport({ ratio: 1 });
     await assist.click();
     await expect(assistPanel).toBeInViewport({ ratio: 1 });
-    await expect(assistPanel.locator("strong")).toHaveText("No focus set");
+    await expect(assistPanel.getByText("No focus set", { exact: true })).toBeVisible();
     await expect(assistPanel.getByRole("button")).toHaveCount(1);
     await assistPanel.getByRole("button", { name: "Create focus", exact: true }).click();
     const focusDialog = page.getByRole("dialog", { name: "Create focus", exact: true });

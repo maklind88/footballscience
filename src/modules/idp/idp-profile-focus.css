@@ -166,7 +166,9 @@
   --coach-assist-border: #dbe1e6;
   --coach-assist-ink: #172033;
   --coach-assist-accent: #0f766e;
-  --coach-assist-action-ink: #fff;
+  --coach-assist-muted: #526274;
+  --coach-assist-row: #f4f8f7;
+  --coach-assist-row-hover: #e7f2ef;
 }
 
 .idp-coach-assist summary {
@@ -220,17 +222,12 @@
 }
 
 .idp-coach-assist-card {
-  align-items: center;
   background: var(--coach-assist-surface);
   border: 1px solid var(--coach-assist-border);
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: 0 12px 28px rgba(16, 24, 40, .12);
   color: var(--coach-assist-ink);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  justify-content: space-between;
-  padding: 12px;
+  padding: 5px;
 }
 
 .idp-focus-strengths > span {
@@ -242,26 +239,45 @@
 }
 
 .idp-coach-assist-card > strong {
+  display: block;
+  padding: 7px;
   font-size: .84rem;
   font-weight: 650;
   line-height: 1.35;
 }
 
 .idp-coach-assist-card > button {
-  background: var(--coach-assist-accent);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--coach-assist-action-ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--coach-assist-row);
+  color: var(--coach-assist-ink);
   cursor: pointer;
   font: inherit;
-  font-size: .78rem;
-  font-weight: 700;
-  min-height: 36px;
-  padding: 7px 10px;
+  text-align: start;
+}
+
+.idp-coach-assist-card > button > span { display: grid; gap: 3px; }
+.idp-coach-assist-card button strong { font-size: .875rem; line-height: 1.25; }
+.idp-coach-assist-card button small { color: var(--coach-assist-muted); font-size: .78rem; line-height: 1.3; }
+.idp-coach-assist-card > button::after {
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 2px;
+  border: solid var(--coach-assist-accent);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: rotate(-45deg);
 }
 
 .idp-coach-assist-card > button:hover {
-  background: color-mix(in srgb, var(--coach-assist-accent) 88%, var(--coach-assist-ink));
+  background: var(--coach-assist-row-hover);
 }
 
 .idp-coach-assist summary:focus-visible,
@@ -326,7 +342,9 @@ body.is-dark-mode .idp-coach-assist {
   --coach-assist-border: #475569;
   --coach-assist-ink: #e5e7eb;
   --coach-assist-accent: #5eead4;
-  --coach-assist-action-ink: #06231f;
+  --coach-assist-muted: #bac8d6;
+  --coach-assist-row: #222e43;
+  --coach-assist-row-hover: #283c47;
 }
 
 .idp-player-profile .idp-profile-actions-deck {

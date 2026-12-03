@@ -6,13 +6,14 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, clipBank = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
     focuses: structuredClone(rows),
     goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
     evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note", createdAt: "2026-09-08T18:00:00Z" }],
+    clipBank,
     interventions: [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
   };
   const initial = structuredClone(detail);
@@ -36,6 +37,7 @@ async function mount(page, { rows = focuses, goals, evidence, canEdit = true, co
     const module = await import("/src/modules/idp/index.mjs");
     const root = document.getElementById("idpWorkspace");
     root.addEventListener("click", module.handleClick);
+    root.addEventListener("input", module.handleInput);
     root.addEventListener("change", module.handleChange);
     root.addEventListener("submit", module.handleSubmit);
     module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => editable,
@@ -44,6 +46,62 @@ async function mount(page, { rows = focuses, goals, evidence, canEdit = true, co
   await page.locator('[data-idp-player="p1"]').click();
   await expect(page.locator(".idp-focus-overview")).toBeVisible();
   return { writes, detail, initial };
+}
+
+for (const [width, canEdit] of [[1450, true], [390, false]]) {
+  test(`Coach Assist prioritizes new clips at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    const { detail, writes } = await mount(page, {
+      evidence: [],
+      canEdit,
+      clipBank: [
+        { id: "new-clip", status: "New", videoTitle: "Pending clip from training" },
+        { id: "reviewed-clip", status: "Reviewed", videoTitle: "Reviewed match clip" },
+        { id: "linked-clip", status: "Linked To Focus", videoTitle: "Linked match clip" },
+        { id: "archived-clip", status: "Archived", videoTitle: "Archived clip" },
+      ],
+    });
+    const assist = page.getByLabel("Open Coach Assist", { exact: true });
+    const panel = page.getByRole("group", { name: "Coach assistance", exact: true });
+    await assist.click();
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    const reviewClips = panel.getByRole("button", { name: "Review clips", exact: true });
+    await expect(reviewClips).toHaveAccessibleDescription("1 new clip");
+    await expect(panel.getByRole("button")).toHaveCount(1);
+    await reviewClips.press("Enter");
+    const clipBankTab = page.getByRole("button", { name: "Clip Bank", exact: true });
+    await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
+    await expect(clipBankTab).toBeFocused();
+    await expect(panel).toBeHidden();
+    const reviewedClip = page.getByRole("button", { name: /^Play clip:.*Reviewed match clip/ });
+    await expect(reviewedClip).toBeVisible();
+    const clipSearch = page.getByRole("searchbox", { name: "Search clips" });
+    await clipSearch.fill("No matching clip");
+    await expect(reviewedClip).toHaveCount(0);
+    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await assist.click();
+    await reviewClips.click();
+    await expect(clipSearch).toHaveValue("");
+    await expect(reviewedClip).toBeVisible();
+
+    detail.clipBank[0].status = "Reviewed";
+    await page.getByRole("button", { name: "Squad", exact: true }).click();
+    await page.getByRole("button", { name: "Player One", exact: true }).click();
+    await expect(page.locator(".idp-current-focus-card")).toContainText(focuses[0].title);
+    await assist.click();
+    await expect(reviewClips).toHaveCount(0);
+    const nextAction = panel.getByRole("button", { name: canEdit ? "Add observation" : "Open Clip Bank", exact: true });
+    await expect(nextAction).toHaveAccessibleDescription("No observations yet");
+    await nextAction.click();
+    if (canEdit) {
+      const observation = page.getByRole("dialog", { name: "Add observation", exact: true });
+      await expect(observation).toBeVisible();
+      await observation.getByRole("button", { name: "Cancel", exact: true }).click();
+    } else {
+      await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(writes).toEqual([]);
+  });
 }
 
 for (const width of [1450, 768, 390]) {

@@ -118,30 +118,11 @@
   font-weight: 700;
 }
 
-#sessionPlannerWorkspace .session-gk-join-field {
-  display: grid;
-  gap: .35rem;
-  min-width: 0;
-}
-
-#sessionPlannerWorkspace :is(.session-gk-join-field > span, .session-gk-exercise-details dt, .session-gk-timing-metrics dt) {
+#sessionPlannerWorkspace :is(.session-gk-exercise-details dt, .session-gk-timing-metrics dt) {
   color: var(--fs-text-muted);
   font-size: .75rem;
   font-weight: 650;
   line-height: 1.3;
-}
-
-#sessionPlannerWorkspace .session-gk-join-field select {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.35rem;
-  padding: .45rem .55rem;
-  border: 1px solid var(--fs-input-border);
-  border-radius: 8px;
-  background: var(--fs-input-bg);
-  color: var(--fs-text);
-  font: inherit;
-  font-size: .8125rem;
 }
 
 #sessionPlannerWorkspace .session-gk-timing-metrics {

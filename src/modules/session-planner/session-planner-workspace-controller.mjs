@@ -1,6 +1,6 @@
 import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
 import { isGoalkeeperOnlyDateShell } from "./session-goalkeeper-plan.mjs";
-import { getTeamGoalkeeperRequirements, updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
+import { getTeamGoalkeeperAvailability, updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
 import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
 import { createSessionPlannerGoalkeeperSelection } from "./session-planner-goalkeeper-selection.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
@@ -227,6 +227,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
   const goalkeeperPlan = bindSessionGoalkeeperPlan({
     workspace: ui?.sessionPlannerWorkspace,
     getSession: getSessionPlannerSelectedSession,
+    getGoalkeeperAvailability: getGoalkeeperPlanningAvailability,
     ensureSession: ensureSessionPlannerSelectedSession,
     canEdit: canEditSessionPlanner,
     write: () => writeSessionPlannerState({ goalkeeperPlan: true }),
@@ -642,32 +643,35 @@ setSessionPlannerTacticalClickSuppression(false);
 clearSessionPlannerTacticalSelection();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
-function getGoalkeeperPlanningAvailability(date) {
-  const goalkeepers = getSessionPlannerAvailabilityItems(date).filter(({ player, record, participation }) =>
+function getGoalkeeperPlanningAvailability(session) {
+  const goalkeepers = getSessionPlannerAvailabilityItems(session.date).filter(({ player }) =>
     !isTemporaryPlayerProfile(player) &&
-    getSessionPlannerPlayerBoardPlayerRoleProfile(player).roleKey === "goalkeeper" &&
-    (!record || participation > 0)
+    getSessionPlannerPlayerBoardPlayerRoleProfile(player).roleKey === "goalkeeper"
   );
-  return {
-    availableGoalkeepers: goalkeepers.length,
-    unconfirmedGoalkeepers: goalkeepers.filter(({ record }) => !record).length,
-  };
+  return getTeamGoalkeeperAvailability(session.blocks, goalkeepers);
 }
 
 function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
   if (!canEditSessionPlanner() || goalkeeperPlan.getMode() !== "team") return;
   const session = getSessionPlannerSelectedSession();
-  const block = session.blocks.find((candidate) => candidate.id === blockId);
-  if (!block || isSessionPlannerWarmUpBlock(block)) return;
+  const blockIndex = session.blocks.findIndex((candidate) => candidate.id === blockId);
+  if (blockIndex < 0) return;
 
-  const { availableGoalkeepers } = getGoalkeeperPlanningAvailability(session.date);
-  const requirement = updateTeamGoalkeeperRequirement(session.blocks, blockId, delta, availableGoalkeepers);
+  const availability = getGoalkeeperPlanningAvailability(session);
+  const requirement = updateTeamGoalkeeperRequirement(session.blocks, blockId, delta, availability);
   if (!requirement) return;
 
   const restoreFocus = document.activeElement === control;
-  block.goalkeeperRequirement = requirement;
-  markSessionPlannerBlockFieldsUpdated(block, ["goalkeeperRequirement"]);
-  writeSessionPlannerState();
+  const previousBlock = session.blocks[blockIndex];
+  const updatedBlock = { ...previousBlock, goalkeeperRequirement: requirement };
+  markSessionPlannerBlockFieldsUpdated(updatedBlock, ["goalkeeperRequirement"]);
+  session.blocks[blockIndex] = updatedBlock;
+  if (!writeSessionPlannerState()) {
+    const currentBlocks = getSessionPlannerSelectedSession().blocks;
+    const currentIndex = currentBlocks.findIndex((block) => block.id === blockId);
+    if (currentIndex >= 0) currentBlocks[currentIndex] = previousBlock;
+    showSessionPlannerToast("The goalkeeper request could not be saved. Try again.", "warning");
+  }
   renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 
   if (restoreFocus) {
@@ -2981,8 +2985,7 @@ block,
 historyContext: getSessionPlannerHistoryPanelContext(),
 isAdmin,
 canManageWarmUp: canEditWarmUp(),
-goalkeeperRequirements: getTeamGoalkeeperRequirements(session.blocks),
-...getGoalkeeperPlanningAvailability(session.date),
+goalkeeperAvailability: getGoalkeeperPlanningAvailability(session),
 leaderboardAwardAction,
 selectedDate: local.sessionPlannerState.selectedDate,
 selectedDateLabel,

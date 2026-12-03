@@ -1,12 +1,14 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const formatMinutes = (minutes) => `${minuteNumber.format(minutes)} min`;
 const formatGoalkeeperBlockLabel = (index) => `GK Block ${index + 1}`;
 
-function getTeamTimeline(blocks = [], goalkeeperRequirements) {
+function getTeamTimeline(blocks = [], goalkeeperAvailability) {
+  const requirements = getTeamGoalkeeperRequirements(blocks, goalkeeperAvailability);
   let start = 0;
   return blocks.map((block, index) => {
     const minutes = Number(block.minutes);
@@ -14,8 +16,8 @@ function getTeamTimeline(blocks = [], goalkeeperRequirements) {
     const title = block.title || label;
     const row = {
       id: block.id, label, title, start,
-      name: title === label ? label : `${label} · ${title}`,
-      goalkeeperRequirement: goalkeeperRequirements?.get(block.id),
+      goalkeeperRequirement: requirements.get(block.id),
+      ...goalkeeperAvailability?.get(block.id),
     };
     start += Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
     return row;
@@ -27,13 +29,13 @@ export function getGoalkeeperPlanView({
   date = session.date || "",
   selectedBlockId = "",
   editable = false,
-  goalkeeperRequirements,
-  availableGoalkeepers,
-  unconfirmedGoalkeepers,
+  goalkeeperAvailability,
 } = {}) {
   const plan = normalizeGoalkeeperPlan(session.goalkeeperPlan);
-  const teamTimeline = getTeamTimeline(session.blocks, goalkeeperRequirements);
-  const handover = teamTimeline.find((row) => row.id === plan.joinBlockId);
+  const teamTimeline = getTeamTimeline(session.blocks, goalkeeperAvailability);
+  const handover = teamTimeline.find(({ goalkeeperRequirement, available }) =>
+    available > 0 && goalkeeperRequirement?.count >= available
+  );
   const totalMinutes = plan.blocks.reduce((sum, block) => sum + block.minutes, 0);
   return {
     plan,
@@ -41,11 +43,8 @@ export function getGoalkeeperPlanView({
     editable,
     handover,
     teamTimeline,
-    availableGoalkeepers,
-    unconfirmedGoalkeepers,
     totalMinutes,
     blockLimit: goalkeeperPlanLimits.blocks,
-    staleLink: Boolean(plan.joinBlockId && !handover),
     selectedBlock: plan.blocks.find((block) => block.id === selectedBlockId) || plan.blocks[0],
   };
 }
@@ -168,37 +167,14 @@ export function renderGoalkeeperExerciseEditor(view) {
   `;
 }
 
-function renderHandoverControl({ date, plan, editable, teamTimeline, handover, staleLink }) {
-  if (!editable) {
-    const name = handover?.name || (staleLink ? "Linked team block removed" : "No team block selected");
-    return `<div class="session-gk-join-field"><span>Join at team block</span><strong>${escapeHtml(name)}</strong></div>`;
-  }
-  return `
-    <label class="session-builder-field session-gk-join-field">
-      <span>Join at team block</span>
-      <select data-session-gk-join data-session-gk-date="${escapeHtml(date)}"${!teamTimeline.length && !staleLink ? " disabled" : ""}>
-        <option value="">No team block selected</option>
-        ${staleLink ? `<option value="${escapeHtml(plan.joinBlockId)}" selected disabled>Linked team block removed</option>` : ""}
-        ${teamTimeline.map((row) => `
-          <option value="${escapeHtml(row.id)}"${row.id === plan.joinBlockId ? " selected" : ""}>
-            ${escapeHtml(row.name)}
-          </option>
-        `).join("")}
-      </select>
-    </label>
-  `;
-}
-
 export function formatGoalkeeperHandoverTime(handover) {
   return handover ? formatMinutes(handover.start) : "—";
 }
 
-function renderTimingSummary({ handover, staleLink, teamTimeline, totalMinutes, editable }) {
+function renderTimingSummary({ handover, teamTimeline, totalMinutes }) {
   const remaining = handover ? handover.start - totalMinutes : 0;
-  const headline = staleLink
-    ? (editable ? "The linked team block was removed. Choose a new block." : "The linked team block was removed.")
-    : !teamTimeline.length ? "No team exercises are planned for this day."
-    : !handover ? (editable ? "Choose where the goalkeepers join the team." : "A team handover has not been set.")
+  const headline = !teamTimeline.length ? "No team exercises are planned for this day."
+    : !handover ? "The handover is set when a Team block requests all available goalkeepers."
     : remaining < 0 ? `GK plan runs ${formatMinutes(-remaining)} past the handover.`
     : remaining > 0 ? `${formatMinutes(remaining)} available before joining.`
     : "GK plan fits the time before joining.";
@@ -207,7 +183,7 @@ function renderTimingSummary({ handover, staleLink, teamTimeline, totalMinutes, 
       <div><dt>GK planned</dt><dd>${formatMinutes(totalMinutes)}</dd></div>
       <div><dt>Time before joining</dt><dd>${formatGoalkeeperHandoverTime(handover)}</dd></div>
     </dl>
-    <p class="session-gk-timing-message${staleLink || remaining < 0 ? " is-warning" : ""}">${escapeHtml(headline)}</p>
+    <p class="session-gk-timing-message${remaining < 0 ? " is-warning" : ""}">${escapeHtml(headline)}</p>
   `;
 }
 
@@ -219,14 +195,13 @@ function renderTeamTimeline(view) {
       <ol>
         ${view.teamTimeline.map((row) => {
           const isHandover = row.id === view.handover?.id;
-          const requirement = row.goalkeeperRequirement;
-          const { availableGoalkeepers, unconfirmedGoalkeepers } = view;
-          const hasShortfall = requirement && Number.isInteger(availableGoalkeepers) && requirement.count > availableGoalkeepers;
+          const { goalkeeperRequirement: requirement, available, unconfirmed } = row;
+          const hasShortfall = requirement && Number.isInteger(available) && requirement.count > available;
           const detail = requirement ? [
             `${requirement.count} requested`,
-            Number.isInteger(availableGoalkeepers) ? `Planning limit ${availableGoalkeepers}` : "",
-            unconfirmedGoalkeepers > 0
-              ? `${unconfirmedGoalkeepers} medical ${unconfirmedGoalkeepers === 1 ? "status" : "statuses"} not set`
+            Number.isInteger(available) ? `Planning limit ${available}` : "",
+            unconfirmed > 0
+              ? `${unconfirmed} medical ${unconfirmed === 1 ? "status" : "statuses"} not set`
               : "",
           ].filter(Boolean).join(" · ") : "";
           return `
@@ -250,8 +225,7 @@ export function renderGoalkeeperTimingPanel(view) {
   return `
     <aside class="session-card session-tools-card session-gk-timing-card" aria-labelledby="sessionGoalkeeperTimingTitle">
       <h2 id="sessionGoalkeeperTimingTitle">Join the team</h2>
-      ${renderHandoverControl(view)}
-      <div data-session-gk-timing-summary data-session-gk-editable="${view.editable}" aria-live="polite" aria-atomic="true">
+      <div data-session-gk-timing-summary aria-live="polite" aria-atomic="true">
         ${renderTimingSummary(view)}
       </div>
       ${renderTeamTimeline(view)}
@@ -259,10 +233,10 @@ export function renderGoalkeeperTimingPanel(view) {
   `;
 }
 
-export function refreshGoalkeeperEditorOverview(workspace, session) {
+export function refreshGoalkeeperEditorOverview(workspace, session, goalkeeperAvailability) {
   const summary = workspace?.querySelector("[data-session-gk-timing-summary]");
   if (!summary) return;
-  const view = getGoalkeeperPlanView({ session, editable: summary.dataset.sessionGkEditable === "true" });
+  const view = getGoalkeeperPlanView({ session, goalkeeperAvailability });
   const blocksById = new Map(view.plan.blocks.map((block) => [block.id, block]));
   for (const button of workspace.querySelectorAll("[data-session-gk-block]")) {
     const block = blocksById.get(button.dataset.sessionGkBlock);
@@ -277,10 +251,6 @@ export function refreshGoalkeeperEditorOverview(workspace, session) {
   }
   const nextSummary = renderTimingSummary(view);
   if (summary.innerHTML.trim() !== nextSummary.trim()) summary.innerHTML = nextSummary;
-  for (const row of workspace.querySelectorAll("[data-session-gk-team-row]")) {
-    const isHandover = row.dataset.sessionGkTeamRow === view.handover?.id;
-    if (isHandover) row.setAttribute("aria-current", "true");
-    else row.removeAttribute("aria-current");
-    row.querySelector("[data-session-gk-team-join-marker]").hidden = !isHandover;
-  }
+  const timeline = workspace.querySelector(".session-gk-team-timeline");
+  if (timeline) timeline.outerHTML = renderTeamTimeline(view);
 }

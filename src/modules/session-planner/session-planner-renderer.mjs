@@ -1,4 +1,5 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
@@ -306,9 +307,7 @@ ${listOptions
 
   function renderBlockList(session = { blocks: [] }, {
     canManageWarmUp = false,
-    goalkeeperRequirements,
-    availableGoalkeepers,
-    unconfirmedGoalkeepers,
+    goalkeeperAvailability,
   } = {}) {
     if (!session.blocks.length) {
       const scheduledEvent = getScheduleSessionEventForDate(session.date);
@@ -318,6 +317,7 @@ ${listOptions
     }
 
     const isAdmin = canEdit();
+    const goalkeeperRequirements = getTeamGoalkeeperRequirements(session.blocks, goalkeeperAvailability);
     return session.blocks
       .map((block, index) => {
         const isSelected = block.id === session.selectedBlockId;
@@ -345,8 +345,7 @@ ${listOptions
           </button>
           ${isWarmUp ? "" : renderGoalkeeperRequest(block, blockTitle, {
             requirement: goalkeeperRequirements?.get(block.id),
-            available: availableGoalkeepers,
-            unconfirmed: unconfirmedGoalkeepers,
+            ...goalkeeperAvailability?.get(block.id),
             editable: isAdmin,
           })}
           ${

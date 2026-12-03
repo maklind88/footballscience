@@ -8,6 +8,7 @@ const drillFields = ["title", "minutes", "objective", "setup", "equipment"];
 export function bindSessionGoalkeeperPlan({
   workspace,
   getSession,
+  getGoalkeeperAvailability,
   ensureSession,
   canEdit,
   write,
@@ -163,21 +164,17 @@ export function bindSessionGoalkeeperPlan({
     event.target.form?.requestSubmit();
   }
 
+  function refreshOverview() {
+    const session = getSession();
+    refreshGoalkeeperEditorOverview(workspace, session, getGoalkeeperAvailability(session));
+  }
+
   function handleChange(event) {
     if (mode !== "gk") return;
     const input = event.target;
-    if (input.matches?.("[data-session-gk-join]")) {
-      const session = getSession();
-      if (!editedSession(input.dataset.sessionGkDate) ||
-          (input.value && !session.blocks.some((block) => block.id === input.value))) return;
-      const plan = normalizeGoalkeeperPlan(session.goalkeeperPlan);
-      if (!savePlan({ ...plan, joinBlockId: input.value })) input.value = plan.joinBlockId;
-      refreshGoalkeeperEditorOverview(workspace, getSession());
-      return;
-    }
     if (!input.matches?.("[data-session-gk-field]")) return;
     const form = input.closest("[data-session-gk-form]");
-    if (form && saveDrillFields(form, [input])) refreshGoalkeeperEditorOverview(workspace, getSession());
+    if (form && saveDrillFields(form, [input])) refreshOverview();
   }
 
   function handleSubmit(event) {
@@ -185,7 +182,7 @@ export function bindSessionGoalkeeperPlan({
     if (!form.matches?.("[data-session-gk-form]")) return;
     event.preventDefault();
     if (saveDrillFields(form, form.querySelectorAll("[data-session-gk-field]"))) {
-      refreshGoalkeeperEditorOverview(workspace, getSession());
+      refreshOverview();
     }
   }
 

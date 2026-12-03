@@ -10,6 +10,7 @@
 
 #sessionPlannerWorkspace .session-planner-grid {
   --session-visual-panel-top-padding: .3rem;
+  --session-visual-inset: .125rem;
   grid-template-columns: minmax(0, .7fr) minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
@@ -20,7 +21,7 @@
 
 #sessionPlannerWorkspace .session-tool-panel:has(> .session-media-drop) {
   padding-block-start: var(--session-visual-panel-top-padding);
-  padding-inline: .5rem;
+  padding-inline: .25rem;
 }
 
 #sessionPlannerWorkspace .session-media-drop {
@@ -33,14 +34,14 @@
 }
 
 #sessionPlannerWorkspace .session-media-preview > .session-visual-board:not(.has-uploaded-image) {
-  --session-visual-runoff: .25rem;
+  --session-visual-runoff: var(--session-visual-inset);
   background: transparent;
 }
 
 #sessionPlannerWorkspace .session-media-actions {
   display: flex;
   justify-content: flex-end;
-  margin-inline: .25rem;
+  margin-inline: var(--session-visual-inset);
 }
 
 #sessionPlannerWorkspace .session-media-actions > button {
@@ -809,7 +810,14 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 
   #sessionPlannerWorkspace .session-media-actions {
+    position: relative;
+    z-index: 1;
     align-items: center;
+  }
+
+  /* Share the empty corners above an upright pitch with the aligned toolbar. */
+  #sessionPlannerWorkspace .session-media-preview:has(> .session-visual-board-mode-full:not(.session-visual-board-landscape, .has-uploaded-image)) {
+    margin-block-start: -.75rem;
   }
 
   #sessionPlannerWorkspace .session-media-drop {

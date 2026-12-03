@@ -500,7 +500,8 @@ for (const viewport of [
         const pitch = preview.querySelector(".session-pitch-diagram").getBoundingClientRect();
         const [previewButton, editButton] = [...panel.querySelectorAll(".session-media-actions button")]
           .map((button) => button.getBoundingClientRect());
-        const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")];
+        const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")].map((goal) => goal.getBoundingClientRect());
+        const actions = [previewButton, editButton];
         const topGoal = preview.querySelector(".session-pitch-goal-top").getBoundingClientRect();
         return {
           left: pitch.left - frame.left,
@@ -508,27 +509,28 @@ for (const viewport of [
           panelLeft: pitch.left - panelBounds.left,
           panelRight: panelBounds.right - pitch.right,
           topGoalGap: topGoal.top - panelBounds.top,
-          actionsUsableSize: [previewButton, editButton].every((button) => button.width >= 36 && button.height >= 36),
-          actionsAbovePitch: previewButton.bottom <= frame.top && editButton.bottom <= frame.top,
+          actionsUsableSize: actions.every((button) => button.width >= 36 && button.height >= 36),
+          actionsAbovePitch: actions.every((button) => button.bottom <= pitch.top),
+          actionsClearOfGoals: actions.every((button) => goals.every((goal) =>
+            button.right <= goal.left || button.left >= goal.right || button.bottom <= goal.top || button.top >= goal.bottom
+          )),
           actionsSameSize: Math.abs(previewButton.width - previewButton.height) < 1 &&
             previewButton.width === editButton.width && previewButton.height === editButton.height,
           actionsSideBySide: previewButton.top === editButton.top && previewButton.right < editButton.left,
           actionsRightAligned: Math.abs(editButton.right - pitch.right) < 1,
-          goalsFit: goals.length === 2 && goals.every((goal) => {
-            const bounds = goal.getBoundingClientRect();
-            return bounds.top >= frame.top && bounds.bottom <= frame.bottom;
-          }),
+          goalsFit: goals.length === 2 && goals.every((goal) => goal.top >= frame.top && goal.bottom <= frame.bottom),
         };
       });
       expect(pitchLayout.left).toBeCloseTo(pitchLayout.right, 0);
-      expect(pitchLayout.left).toBeLessThanOrEqual(5);
+      expect(pitchLayout.left).toBeLessThanOrEqual(3);
       expect(pitchLayout.panelLeft).toBeCloseTo(pitchLayout.panelRight, 0);
-      expect(pitchLayout.panelLeft).toBeLessThanOrEqual(14);
-      expect(pitchLayout.topGoalGap).toBeLessThanOrEqual(54);
+      expect(pitchLayout.panelLeft).toBeLessThanOrEqual(8);
+      expect(pitchLayout.topGoalGap).toBeLessThanOrEqual(viewport.width >= 1181 ? 44 : 54);
       expect(pitchLayout).toMatchObject({
         goalsFit: true,
         actionsUsableSize: true,
         actionsAbovePitch: true,
+        actionsClearOfGoals: true,
         actionsSameSize: true,
         actionsSideBySide: true,
         actionsRightAligned: true,

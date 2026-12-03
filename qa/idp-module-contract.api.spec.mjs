@@ -2342,8 +2342,8 @@ test("idp clip bank is a date-sorted organizer with play queue metadata", () => 
   expect(html).toContain("Build Up / In Possession");
   expect(html).toContain("Counterpress 5s");
   expect(html).toContain("data-idp-clip-preview-video");
-  expect(html).toContain("idp-clip-preview-sidebar");
-  expect(html).toContain("My Clips");
+  expect(html).toContain("idp-clip-preview-queue-popover");
+  expect(html).toContain("<summary>Clips <span>2</span></summary>");
   expect(html).toContain("2 clips · 30s");
   expect(html).toContain("data-idp-clip-preview-jump=\"1\"");
   expect(html).toContain("idp-clip-preview-item is-active");
@@ -2384,7 +2384,7 @@ test("idp clip play starts the selected queue in marking order", () => {
   expect(indexSource).toContain("reconnectClipPreviewLocalFile(runtime)");
 });
 
-test("idp clip preview keeps the review queue visible when the local file is missing", () => {
+test("idp single clip preview keeps clip context and reconnect when the local file is missing", () => {
   const html = renderIdpClipPreviewOverlay({
     clipBank: [
       {
@@ -2407,13 +2407,12 @@ test("idp clip preview keeps the review queue visible when the local file is mis
   });
 
   expect(html).toContain("Local video is not linked on this device yet.");
-  expect(html).toContain("The clip metadata is central, but playback needs the local file on this device.");
   expect(html).toContain("data-idp-clip-preview-reconnect");
   expect(html).toContain("Reconnect local file");
-  expect(html).toContain("idp-clip-preview-sidebar");
-  expect(html).toContain("My Clips");
+  expect(html).toContain("data-idp-clip-preview-close");
+  expect(html).not.toContain("idp-clip-preview-queue-popover");
   expect(html).toContain("Build Up / In Possession");
-  expect(html).toContain("Match · NCC - Louisville · 2026-06-27");
+  expect(html).toContain("NCC - Louisville · 2026-06-27");
 });
 
 test("idp clip bank search preserves typed spaces through workspace rerenders", () => {

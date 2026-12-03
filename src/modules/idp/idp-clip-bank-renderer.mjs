@@ -202,6 +202,38 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
   `;
 }
 
+function renderClipPreviewQueue(clips, activeIndex) {
+  if (clips.length < 2) return "";
+  const seconds = Math.round(clips.reduce((total, clip) => total + durationMs(clip), 0) / 1000);
+  return `
+    <details class="idp-clip-preview-queue">
+      <summary>Clips <span>${clips.length}</span></summary>
+      <div class="idp-clip-preview-queue-popover">
+        <header>${clips.length} clips · ${seconds}s</header>
+        <div class="idp-clip-preview-list">
+          ${clips.map((clip, index) => {
+            const active = index === activeIndex;
+            const principles = principleLabels(clip);
+            return `
+              <button type="button" class="idp-clip-preview-item${active ? " is-active" : ""}" data-idp-clip-preview-jump="${index}"${active ? ' aria-current="true"' : ""}>
+                <span class="idp-clip-preview-item__order">${index + 1}</span>
+                <span class="idp-clip-preview-item__body">
+                  <strong>${escapeHtml(tacticalTitle(clip))}</strong>
+                  <small>${escapeHtml([sourceMeta(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · "))}</small>
+                  ${principles.length || clip.outcome ? `<span class="idp-clip-preview-item__tags">
+                    ${principles.map((label) => `<i>${escapeHtml(label)}</i>`).join("")}
+                    ${clip.outcome ? `<i>${escapeHtml(clip.outcome)}</i>` : ""}
+                  </span>` : ""}
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    </details>
+  `;
+}
+
 export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
   if (!ui.clipPreviewOpen) return "";
   const clips = sortClipBankItems(detail.clipBank || []);
@@ -213,71 +245,51 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
   const url = normalizeText(ui.clipPreviewObjectUrl);
   const ready = ui.clipPreviewStatus === "ready" && url;
   const canReconnect = new Set(["browser-unplayable", "error", "missing", "missing-file", "missing-handle", "missing-metadata", "permission-needed"]).has(normalizeText(ui.clipPreviewStatus));
-  const totalQueueDuration = queueClips.reduce((total, clip) => total + durationMs(clip), 0);
+  const hasQueue = queueClips.length > 1;
   return `
     <div class="idp-clip-preview-layer" data-idp-clip-preview-layer>
       <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" aria-label="Player Clip Bank review player">
         <main class="idp-clip-preview-stage">
           <header class="idp-clip-preview-header">
-            <div>
-              <span>${escapeHtml(`${activeIndex + 1} of ${Math.max(1, queueClips.length || queueIds.length)} clips`)}</span>
-              <strong>${escapeHtml(tacticalTitle(activeClip))}</strong>
+            <div class="idp-clip-preview-identity">
+              <div class="idp-clip-preview-title">
+                <strong>${escapeHtml(tacticalTitle(activeClip))}</strong>
+                ${hasQueue ? `<span>${activeIndex + 1} of ${queueClips.length} clips</span>` : ""}
+              </div>
               <small>${escapeHtml([sourceTitle(activeClip), dateLabel(activeClip), formatClipTime(activeClip.startMs), durationLabel(activeClip)].filter(Boolean).join(" · "))}</small>
+            </div>
+            <div class="idp-clip-preview-header-actions">
+              ${renderClipPreviewQueue(queueClips, activeIndex)}
+              <button type="button" data-idp-clip-preview-close aria-label="Close preview">Close</button>
             </div>
           </header>
           <div class="idp-clip-preview-video-wrap">
             ${ready
               ? `<video data-idp-clip-preview-video playsinline src="${escapeHtml(url)}" data-start-ms="${escapeHtml(String(timeValue(activeClip.startMs)))}" data-end-ms="${escapeHtml(String(timeValue(activeClip.endMs)))}"></video>`
               : `<div class="idp-clip-preview-status">
-                  <strong>${escapeHtml(ui.clipPreviewMessage || "Connecting local video")}</strong>
-                  <span>The clip metadata is central, but playback needs the local file on this device.</span>
+                  <strong role="status">${escapeHtml(ui.clipPreviewMessage || "Connecting local video")}</strong>
                   ${canReconnect ? `<button type="button" data-idp-clip-preview-reconnect>Reconnect local file</button>` : ""}
                 </div>`}
           </div>
           <footer class="idp-clip-preview-footer">
-            <div class="idp-clip-preview-progress">
-              <span data-idp-clip-preview-progress-bar></span>
+            <div class="idp-clip-preview-timeline">
+              <div class="idp-clip-preview-progress"><span data-idp-clip-preview-progress-bar></span></div>
+              <strong data-idp-clip-preview-time>${escapeHtml(`0:00 / ${durationLabel(activeClip) || "0s"}`)}</strong>
             </div>
             <div class="idp-clip-preview-controls">
-              <button type="button" data-idp-clip-preview-prev ${activeIndex <= 0 ? "disabled" : ""}>Previous</button>
-              <button type="button" class="idp-clip-preview-play" data-idp-clip-preview-toggle ${ready ? "" : "disabled"}>
-                <span data-idp-clip-preview-toggle-label>Play</span>
-              </button>
-              <button type="button" data-idp-clip-preview-next ${activeIndex >= queueIds.length - 1 ? "disabled" : ""}>Next</button>
+              <div class="idp-clip-preview-transport">
+                ${hasQueue ? `<button type="button" data-idp-clip-preview-prev ${activeIndex <= 0 ? "disabled" : ""}>Previous</button>` : ""}
+                <button type="button" class="idp-clip-preview-play" data-idp-clip-preview-toggle ${ready ? "" : "disabled"}>
+                  <span data-idp-clip-preview-toggle-label>Play</span>
+                </button>
+                ${hasQueue ? `<button type="button" data-idp-clip-preview-next ${activeIndex >= queueIds.length - 1 ? "disabled" : ""}>Next</button>` : ""}
+              </div>
               <div class="idp-clip-preview-speeds" aria-label="Playback speed">
                 ${[0.5, 1, 1.5, 2, 3].map((speed) => `<button type="button" class="${speed === 1 ? "is-active" : ""}" data-idp-clip-preview-speed="${escapeHtml(String(speed))}" ${ready ? "" : "disabled"}>${escapeHtml(`${speed}x`)}</button>`).join("")}
               </div>
-              <strong data-idp-clip-preview-time>${escapeHtml(`0:00 / ${durationLabel(activeClip) || "0s"}`)}</strong>
             </div>
           </footer>
         </main>
-        <aside class="idp-clip-preview-sidebar">
-          <header>
-            <div>
-              <strong>My Clips</strong>
-              <span>${escapeHtml(`${queueClips.length || queueIds.length} clips · ${Math.round(totalQueueDuration / 1000)}s`)}</span>
-            </div>
-            <button type="button" data-idp-clip-preview-close aria-label="Close preview">Close</button>
-          </header>
-          <div class="idp-clip-preview-list">
-            ${queueClips.map((clip, index) => {
-              const principles = principleLabels(clip);
-              return `
-                <button type="button" class="idp-clip-preview-item${index === activeIndex ? " is-active" : ""}" data-idp-clip-preview-jump="${escapeHtml(String(index))}">
-                  <span class="idp-clip-preview-item__order">${escapeHtml(String(index + 1))}</span>
-                  <span class="idp-clip-preview-item__body">
-                    <strong>${escapeHtml(tacticalTitle(clip))}</strong>
-                    <small>${escapeHtml([sourceMeta(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · "))}</small>
-                    ${principles.length || clip.outcome ? `<span class="idp-clip-preview-item__tags">
-                      ${principles.map((label) => `<i>${escapeHtml(label)}</i>`).join("")}
-                      ${clip.outcome ? `<i>${escapeHtml(clip.outcome)}</i>` : ""}
-                    </span>` : ""}
-                  </span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-        </aside>
       </section>
     </div>
   `;

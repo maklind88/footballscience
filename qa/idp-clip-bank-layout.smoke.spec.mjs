@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
 
 for (const width of [1450, 768, 390]) {
   test(`IDP clip bank empty and filtered layouts at ${width}px`, async ({ page }, testInfo) => {
@@ -52,7 +54,7 @@ for (const width of [1450, 768, 390]) {
     await testInfo.attach(`empty-clips-${width}.png`, { body: await bank.screenshot(), contentType: "image/png" });
 
     clipBank = [
-      { id: "clip-1", playerId: "p1", videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 8000 },
+      { id: "clip-1", playerId: "p1", videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 4000 },
       { id: "clip-2", playerId: "p1", videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
     ];
     await openBank();
@@ -82,6 +84,46 @@ for (const width of [1450, 768, 390]) {
     await play.getByText("Attacking the box", { exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Crossing practice");
+    await expect(preview.locator(".idp-clip-preview-queue")).toHaveCount(0);
+    const reconnectPreview = preview.getByRole("button", { name: "Reconnect local file", exact: true });
+    await expect(reconnectPreview).toBeInViewport({ ratio: 1 });
+    await expect(preview.getByRole("button", { name: "Close preview" })).toBeInViewport({ ratio: 1 });
+    const screen = preview.locator(".idp-clip-preview-video-wrap");
+    const screenBox = await screen.boundingBox();
+    const previewBox = await preview.boundingBox();
+    expect(Math.abs(screenBox.width - previewBox.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(screenBox.x + screenBox.width / 2 - width / 2)).toBeLessThan(2);
+    expect(screenBox.height / previewBox.height).toBeGreaterThan(.72);
+
+    if (width === 1450) {
+      const encoded = execFileSync(ffmpegPath, [
+        "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15",
+        "-t", "5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
+      ]).toString("base64");
+      await page.evaluate(async (base64) => {
+        const directory = await navigator.storage.getDirectory();
+        const handle = await directory.getFileHandle("clip-preview.mp4", { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(Uint8Array.from(atob(base64), (character) => character.charCodeAt(0)));
+        await writable.close();
+        window.showOpenFilePicker = async () => [handle];
+      }, encoded);
+      await reconnectPreview.click();
+      const video = preview.locator("video[data-idp-clip-preview-video]");
+      await expect.poll(() => video.evaluate((element) => element.readyState)).toBeGreaterThanOrEqual(2);
+      expect(await video.evaluate((element) => element.videoWidth)).toBe(320);
+      await expect(video).toHaveCSS("object-fit", "contain");
+      const startPlayback = preview.getByRole("button", { name: "Play", exact: true });
+      if (await video.evaluate((element) => element.paused)) await startPlayback.click();
+      await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(1.1);
+      await preview.getByRole("button", { name: "2x", exact: true }).click();
+      expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
+      await page.setViewportSize({ width: 390, height: 756 });
+      await expect(video).toBeInViewport({ ratio: 1 });
+      await expect(preview.getByRole("button", { name: "Close preview" })).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => video.evaluate((element) => element.paused && element.currentTime >= 4)).toBe(true);
+      await page.setViewportSize({ width, height: 850 });
+    }
     await preview.getByRole("button", { name: "Close preview" }).click();
     await expect(preview).toBeHidden();
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').first().check();
@@ -96,6 +138,18 @@ for (const width of [1450, 768, 390]) {
     await expect(bank).toContainText("0 of 2 clips");
     await bank.getByRole("searchbox").fill("");
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
+    await bank.locator('.idp-clip-bank-row input[type="checkbox"]').last().check();
+    await bank.getByRole("button", { name: "Open selected (2)" }).click();
+    const clipQueue = preview.locator(".idp-clip-preview-queue");
+    const beforeQueue = await screen.boundingBox();
+    await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeHidden();
+    await clipQueue.locator("summary").click();
+    await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeInViewport({ ratio: 1 });
+    expect((await screen.boundingBox()).height).toBeCloseTo(beforeQueue.height);
+    await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
+    await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
 
     clipBank = Array.from({ length: 28 }, (_, index) => ({
       id: `clip-${index + 1}`,

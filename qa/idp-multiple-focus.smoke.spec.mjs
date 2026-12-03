@@ -225,11 +225,26 @@ for (const width of [1450, 390]) {
     await expect(category).toBeVisible();
     await expect(category).toHaveValue("Psychological");
     await expect(goalForm.locator('[name="title"]')).toHaveValue("Scan before three receptions");
+    const goalOptions = goalForm.locator(".idp-goal-more");
+    const moreGoalOptions = goalOptions.locator("summary");
+    const baseline = goalOptions.getByRole("spinbutton", { name: "Baseline", exact: true });
+    await moreGoalOptions.click();
+    await baseline.fill("1.234");
+    await moreGoalOptions.click();
+    await expect(baseline).toBeHidden();
+    await goalForm.locator('button[type="submit"]').click();
+    await expect(baseline).toBeVisible();
+    expect(writes.filter((write) => write.action === "create-goal")).toHaveLength(0);
+    await baseline.fill("1.25");
+    await goalOptions.getByRole("textbox", { name: "Unit", exact: true }).fill("receptions");
+    await moreGoalOptions.click();
     await goalForm.locator('button[type="submit"]').click();
     const supportingGoals = page.getByRole("region", { name: "Supporting goal", exact: true });
     await expect(supportingGoals.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
     await expect(supportingGoals.locator(".idp-development-slot-empty")).toHaveCount(0);
-    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", goalRole: "supporting", category: "Psychological" });
+    expect(goals[0]).toMatchObject({
+      focusId: "secondary-focus", goalRole: "supporting", category: "Psychological", baselineValue: "1.25", unit: "receptions",
+    });
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
@@ -249,15 +264,18 @@ for (const width of [1450, 390]) {
     await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
     const editGoal = page.getByRole("dialog", { name: "Edit development goal" });
     await expect(editGoal.getByLabel("Focus (optional)")).toHaveValue("secondary-focus");
-    await editGoal.getByLabel("Why it matters").fill("See the forward pass earlier.");
+    await moreGoalOptions.click();
+    await expect(baseline).toHaveValue("1.25");
+    await editGoal.getByRole("textbox", { name: "Why it matters", exact: true }).fill("See the forward pass earlier.");
+    await moreGoalOptions.click();
     await editGoal.getByLabel("Target", { exact: true }).fill("0");
     await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
     await expect(editGoal.getByRole("alert")).toBeVisible();
-    await expect(editGoal.getByLabel("Why it matters")).toHaveValue("See the forward pass earlier.");
+    await expect(editGoal.locator('[name="description"]')).toHaveValue("See the forward pass earlier.");
     await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
     await expect(editGoal).toHaveCount(0);
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("See the forward pass earlier.");
-    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", rowVersion: 2, targetValue: 0 });
+    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", rowVersion: 2, targetValue: 0, baselineValue: "1.25", unit: "receptions" });
     await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(editGoal.getByLabel("Target", { exact: true })).toHaveValue("0");
     await editGoal.getByRole("button", { name: "Cancel", exact: true }).click();

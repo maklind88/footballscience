@@ -11,6 +11,10 @@ export function mountIdpFormDialog(root) {
     const { left, top, right, bottom } = dialog.getBoundingClientRect();
     if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) closeButton.click();
   });
+  dialog.addEventListener("invalid", (event) => {
+    const options = event.target.closest("details");
+    if (options) options.open = true;
+  }, true);
   dialog.showModal();
 }
 

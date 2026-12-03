@@ -94,23 +94,33 @@ for (const width of [1450, 390]) {
     await expect(dialog.getByRole("combobox", { name: "Category", exact: true })).toBeVisible();
     const goalInput = dialog.getByLabel("Goal", { exact: true });
     const focusSelect = dialog.getByLabel("Focus (optional)");
+    const metric = dialog.getByRole("textbox", { name: "Metric", exact: true });
     await expect(goalInput).toHaveValue("");
     await expect(focusSelect).toHaveValue(focus.id);
+    await expect(metric).toHaveValue("Coach observations");
+    await expect(dialog.getByRole("spinbutton", { name: "Target", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("combobox", { name: "Cadence", exact: true })).toBeVisible();
+    const advanced = dialog.locator(".idp-goal-more");
+    await expect(advanced.locator("summary")).toHaveText("More options");
+    await expect(advanced.locator('[name="metricType"]')).toBeHidden();
     const dialogBox = await dialog.boundingBox();
     const focusBox = await focusSelect.boundingBox();
     expect(Math.abs(dialogBox.x + dialogBox.width / 2 - width / 2)).toBeLessThan(2);
     expect(focusBox.x + focusBox.width).toBeLessThan(dialogBox.x + dialogBox.width);
     expect((await goalInput.boundingBox()).y).toBeLessThan(focusBox.y);
+    expect((await goalInput.boundingBox()).width).toBeGreaterThan(dialogBox.width * .85);
     const save = dialog.getByRole("button", { name: "Save goal", exact: true });
     await expect(save).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 1 });
+    await testInfo.attach(`goal-form-${width}.png`, { body: await dialog.screenshot(), contentType: "image/png" });
+    await advanced.locator("summary").click();
+    await expect(advanced.getByRole("combobox", { name: "Metric type", exact: true })).toBeVisible();
     const fields = dialog.locator(".idp-goal-dialog-body");
     if (width === 390) {
       expect(await fields.evaluate((node) => node.scrollHeight)).toBeGreaterThan(await fields.evaluate((node) => node.clientHeight));
       await fields.evaluate((node) => { node.scrollTop = node.scrollHeight; });
       await expect(save).toBeInViewport({ ratio: 1 });
     }
-    await testInfo.attach(`goal-form-${width}.png`, { body: await dialog.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     if (width === 390) await page.setViewportSize({ width, height: 850 });

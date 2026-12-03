@@ -194,11 +194,21 @@ export function createClipIntelligenceController(options = {}) {
         state.matrix || {},
         state.matrix?.selectedRow,
         state.matrix?.selectedColumn,
-      );
+      ).slice(0, 500);
+      if (!results.length) return { ...state, message: "No analysis clips to select." };
       return {
         ...state,
-        clipLibrary: { ...(state.clipLibrary || {}), selectedClipIds: results.slice(0, 500).map((clip) => clip.id) },
-        message: `${Math.min(results.length, 500)} analysis clips selected.`,
+        activeAnalysisRoomTab: "match-report",
+        clipLibrary: {
+          ...state.clipLibrary,
+          analysisResults: results,
+          selectedClipIds: results.map(clip => clip.id),
+          previewClipId: "",
+          previewQueueIds: [],
+          previewActiveIndex: 0,
+          outputMode: "",
+        },
+        message: `${results.length} analysis clips selected.`,
       };
     });
   }
@@ -207,7 +217,7 @@ export function createClipIntelligenceController(options = {}) {
     const run = getRuntime();
     if (!run) return;
     const state = run.store.getState();
-    const output = createAnalysisReportPresentation(state, currentClips(state));
+    const output = createAnalysisReportPresentation({ ...state, clipLibrary: {} }, currentClips(state));
     const firstItem = presentationQueue(output.current)[0];
     run.store.update((current) => ({
       ...current,

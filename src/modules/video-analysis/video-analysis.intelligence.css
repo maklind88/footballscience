@@ -1,11 +1,12 @@
 #analysisRoomWorkspace .video-analysis-intelligence {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  margin: 0 10px 10px;
-  border-top: 1px solid #d9e2dc;
-  border-bottom: 1px solid #d9e2dc;
-  padding: 12px 0;
-  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--fs-border, #d9e2dc);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--fs-panel-bg-strong, #fff);
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-header,
@@ -21,7 +22,7 @@
   gap: 12px;
 }
 
-#analysisRoomWorkspace .video-analysis-intelligence-header h3,
+#analysisRoomWorkspace .video-analysis-intelligence-header h2,
 #analysisRoomWorkspace .video-analysis-intelligence-header p,
 #analysisRoomWorkspace .video-analysis-intelligence-drilldown p,
 #analysisRoomWorkspace .video-analysis-intelligence-comparison p,
@@ -30,8 +31,12 @@
   margin: 0;
 }
 
-#analysisRoomWorkspace .video-analysis-intelligence-header h3 {
-  font-size: 16px;
+#analysisRoomWorkspace .video-analysis-intelligence-header h2 {
+  font-size: 18px;
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence .video-analysis-clip-library-saved {
+  justify-content: flex-start;
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-status {
@@ -92,6 +97,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-query input {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   font-size: 13px;
@@ -172,14 +178,19 @@
   padding-right: 24px;
 }
 
+#analysisRoomWorkspace .video-analysis-intelligence-matrix-viewport {
+  min-width: 0;
+  max-height: 430px;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+
 #analysisRoomWorkspace .video-analysis-intelligence .video-analysis-matrix {
   display: grid;
   grid-template-columns: minmax(128px, 180px) repeat(var(--matrix-columns), minmax(88px, 1fr));
   width: max-content;
   min-width: 100%;
-  max-height: 430px;
   padding: 0;
-  overflow: auto;
   gap: 1px;
   background: #dce4df;
 }
@@ -402,6 +413,10 @@
 }
 
 @media (max-width: 620px) {
+  #analysisRoomWorkspace .video-analysis-intelligence-actions {
+    flex-wrap: wrap;
+  }
+
   #analysisRoomWorkspace .video-analysis-intelligence-header,
   #analysisRoomWorkspace .video-analysis-intelligence-drilldown > header {
     align-items: flex-start;

@@ -307,7 +307,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 @media (max-width: 760px) {
   .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     width: 100%;
   }
 
@@ -343,6 +343,18 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 }
 
 @media (max-width: 620px) {
+  .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tab {
+    grid-column: span 2;
+  }
+
+  .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tab:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+
   .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library__search {
     grid-column: 1 / -1;
   }

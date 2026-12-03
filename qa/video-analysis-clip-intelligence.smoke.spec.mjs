@@ -87,38 +87,76 @@ async function openIntelligence(page) {
       nativePlaybackReady: true,
       players: [{ id: "player-ks", name: "KS" }, { id: "player-mb", name: "MB" }],
       clips,
+      savedSearches: [{ id: "saved-analysis", title: "Saved analysis", search_json: {
+        intelligence: { queryText: "Positive High Press" },
+      } }],
     };
   }, { clips, matchId, videoId });
-  await page.goto("/qa/video-analysis-browser-smoke.html", { waitUntil: "domcontentloaded" });
+  await page.goto("/qa/video-analysis-browser-smoke.html?workspace=1", { waitUntil: "domcontentloaded" });
 }
 
 test("Clip Intelligence runs natural queries, cohort comparison and report output", async ({ page }, testInfo) => {
   await openIntelligence(page);
+  const nav = page.getByRole("navigation", { name: "Analysis Room sections" });
+  const libraryTab = nav.getByRole("button", { name: "Clip Library", exact: true });
+  const intelligenceTab = nav.getByRole("button", { name: "Clip Intelligence", exact: true });
   const panel = page.locator("[data-video-analysis-intelligence]");
+  await expect(nav.getByRole("button")).toHaveText(["Overview", "FS Player", "Playlists", "Clip Library", "Clip Intelligence"]);
+  await expect(libraryTab).toHaveAttribute("aria-current", "page");
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Saved analysis" })).toHaveCount(0);
+  await intelligenceTab.click();
   await expect(panel).toBeVisible();
+  await expect(intelligenceTab).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-video-analysis-clip-library]")).toHaveCount(0);
   await expect(panel).toContainText("Phase x Outcome");
 
   const query = page.locator("[data-video-analysis-intelligence-query]");
+  await panel.getByRole("button", { name: "Saved analysis" }).click();
+  await expect(query).toHaveValue("Positive High Press");
+  await expect(panel.locator(".video-analysis-intelligence-status")).toContainText("1 results");
   await query.fill("Visa positiv hög press med KS");
   await page.locator('[data-video-analysis-intelligence-action="run"]').click();
   await expect(panel.locator(".video-analysis-intelligence-status")).toContainText("1 results");
   await expect(panel.locator(".video-analysis-intelligence-chips")).toContainText("High Press");
   await expect(panel.locator(".video-analysis-intelligence-chips")).toContainText("Positive");
-  await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(1);
-  await expect(page.locator('[data-video-analysis-clip-library-play="clip-high-positive"]')).toBeVisible();
+  await libraryTab.click();
+  await expect(page.locator('[data-video-analysis-clip="clip-high-development"]')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await intelligenceTab.click();
+  await expect(query).toHaveValue("Visa positiv hög press med KS");
+  await expect(panel.locator(".video-analysis-intelligence-status")).toContainText("1 results");
 
   await page.locator('[data-video-analysis-matrix-config="rowAxis"]').selectOption("subPhase");
   await page.locator('[data-video-analysis-matrix-config="metric"]').selectOption("duration");
   await expect(panel.locator(".video-analysis-matrix__row")).toContainText("High Press");
   await expect(panel.locator(".video-analysis-intelligence-drilldown")).toContainText("100%");
+  await panel.locator(".video-analysis-matrix-cell.has-value").click();
+  await panel.getByRole("button", { name: "Select results" }).click();
+  await expect(libraryTab).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Analysis results" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Clip organizer" })).toContainText("1 selected");
+  await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await page.locator('[data-video-analysis-clip-library-play="clip-high-positive"]').click();
+  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("0:00:12 - 0:00:27");
+  await page.locator("[data-video-analysis-clip-library-preview-close]").click();
+  await page.getByRole("button", { name: "Back to search" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search clips", exact: true })).toBeVisible();
+  await intelligenceTab.click();
 
   await query.fill("Jämför hög press med build up");
   await page.locator('[data-video-analysis-intelligence-action="run"]').click();
   await expect(panel.locator(".video-analysis-intelligence-comparison")).toBeVisible();
   await expect(panel.locator(".video-analysis-intelligence-comparison")).toContainText("High Press");
   await expect(panel.locator(".video-analysis-intelligence-comparison")).toContainText("Build Up");
-  await expect(page.locator('[data-video-analysis-clip-library-open-source="3a4e615e-f3e7-4fc7-bb70-a02db63c9152"]').first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("clip-intelligence-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(panel.getByRole("button", { name: "Build analysis report" })).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCSS("overflow-x", "auto");
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await panel.getByRole("button", { name: "Select results" }).click();
+  await expect(page.locator('[data-video-analysis-clip-library-open-source="3a4e615e-f3e7-4fc7-bb70-a02db63c9152"]').first()).toBeVisible();
+  await intelligenceTab.click();
 
   await page.locator('[data-video-analysis-intelligence-action="report"]').click();
   await expect(page.locator("[data-video-analysis-report-summary]")).toBeVisible();

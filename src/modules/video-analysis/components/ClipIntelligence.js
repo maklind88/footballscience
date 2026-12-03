@@ -8,6 +8,7 @@ import {
 } from "../services/clipAnalyticsService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
+import { renderClipSavedSearches } from "./ClipSavedSearches.js";
 
 const matrixModes = Object.freeze([
   { id: "phase-outcome", label: "Phase x Outcome" },
@@ -76,6 +77,7 @@ function renderMatrix(model = {}, matrix = {}) {
     return `<div class="video-analysis-intelligence-empty"><strong>No matrix values</strong></div>`;
   }
   return `
+    <div class="video-analysis-intelligence-matrix-viewport" role="region" aria-label="Clip matrix" tabindex="0">
     <div class="video-analysis-matrix" style="--matrix-columns:${Math.max(1, model.columns.length)}">
       <div class="video-analysis-matrix__corner">${escapeHtml(`${model.rowAxis} / ${model.columnAxis}`)}</div>
       ${model.columns.map((column) => `<div class="video-analysis-matrix__column" title="${escapeHtml(column)}">${escapeHtml(column)}</div>`).join("")}
@@ -89,6 +91,7 @@ function renderMatrix(model = {}, matrix = {}) {
           matrix.selectedRow === row.label && matrix.selectedColumn === column,
         )).join("")}
       `).join("")}
+    </div>
     </div>
   `;
 }
@@ -167,9 +170,9 @@ export function renderClipIntelligence(state = {}) {
   const drilldown = buildMatrixDrilldown(results, matrix);
   const comparison = buildCohortComparison(corpus, intelligence.cohortA, intelligence.cohortB);
   return `
-    <section class="video-analysis-intelligence" data-video-analysis-intelligence>
+    <section class="video-analysis-intelligence" data-video-analysis-intelligence aria-labelledby="clip-intelligence-heading">
       <header class="video-analysis-intelligence-header">
-        <div><p class="video-analysis-kicker">Find</p><h3>Clip Intelligence</h3></div>
+        <h2 id="clip-intelligence-heading">Clip Intelligence</h2>
         ${renderCorpusStatus(intelligence, results.length)}
       </header>
       <div class="video-analysis-intelligence-query">
@@ -180,6 +183,7 @@ export function renderClipIntelligence(state = {}) {
         <button type="button" data-video-analysis-intelligence-action="set-b" title="Set current query as cohort B">Set B</button>
         <button type="button" data-video-analysis-intelligence-action="load">Refresh corpus</button>
       </div>
+      ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave: Boolean(intelligence.queryText?.trim()) })}
       ${intelligence.error ? `<p class="video-analysis-intelligence-error">${escapeHtml(intelligence.error)}</p>` : ""}
       ${renderQueryChips(intelligence)}
       <div class="video-analysis-intelligence-modebar">
@@ -194,7 +198,7 @@ export function renderClipIntelligence(state = {}) {
         ${renderComparison(comparison)}
       </div>
       <footer class="video-analysis-intelligence-actions">
-        <button type="button" data-video-analysis-intelligence-action="select-results" ${results.length ? "" : "disabled"}>Select results</button>
+        <button type="button" data-video-analysis-intelligence-action="select-results" ${drilldown.clipCount ? "" : "disabled"}>Select results</button>
         <button type="button" class="is-primary" data-video-analysis-intelligence-action="report" ${results.length || comparison ? "" : "disabled"}>Build analysis report</button>
       </footer>
     </section>

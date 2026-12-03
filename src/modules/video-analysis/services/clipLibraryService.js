@@ -11,6 +11,10 @@ export const clipLibraryGroupModes = Object.freeze([
   { id: "outcome", label: "Outcome" },
 ]);
 
+export function clipsForClipLibrary(state = {}) {
+  return state.clipLibrary?.analysisResults ?? state.clips ?? [];
+}
+
 export function clipStartMs(clip = {}) {
   return Math.max(0, Math.round(Number(clip.startMs ?? clip.start_ms ?? 0)));
 }

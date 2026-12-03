@@ -10,7 +10,7 @@ import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleServic
 import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
-import { renderClipIntelligence } from "./ClipIntelligence.js";
+import { renderClipSavedSearches } from "./ClipSavedSearches.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 
@@ -70,20 +70,6 @@ function renderGroupModeButton(mode = {}, active = "subPhase") {
     <button type="button" class="${mode.id === active ? "is-active" : ""}" data-video-analysis-clip-library-group="${escapeHtml(mode.id)}">
       ${escapeHtml(mode.label)}
     </button>
-  `;
-}
-
-function renderSavedSearches(searches = [], activeOutcome = "") {
-  return `
-    <div class="video-analysis-clip-library-saved">
-      ${activeOutcome ? `<span class="video-analysis-clip-library-active-outcome">Outcome filter: ${escapeHtml(activeOutcome)}</span>` : ""}
-      <button type="button" data-video-analysis-save-search>Save search</button>
-      ${searches.slice(0, 6).map((search) => `
-        <button type="button" data-video-analysis-apply-search="${escapeHtml(search.id || search.title)}">
-          ${escapeHtml(search.title || "Saved search")}
-        </button>
-      `).join("")}
-    </div>
   `;
 }
 
@@ -253,16 +239,19 @@ export function renderClipLibrary(state = {}) {
   const previewClips = Array.isArray(state.allClips) ? state.allClips : clips;
   const groupBy = state.clipLibrary?.groupBy || "subPhase";
   const groups = buildClipLibraryGroups(clips, groupBy);
+  const analysisResults = Array.isArray(state.clipLibrary?.analysisResults);
   return `
     <section class="video-analysis-clip-library" aria-label="Clip library" data-video-analysis-clip-library>
-      ${renderFilters(state)}
+      ${analysisResults ? `<section class="video-analysis-clip-library-controls" aria-label="Analysis results">
+        <strong>Clip Intelligence results</strong>
+        <div class="video-analysis-clip-library-saved"><button type="button" data-video-analysis-clip-library-clear-analysis>Back to search</button></div>
+      </section>` : renderFilters(state)}
       <section class="video-analysis-clip-library-controls">
         <div class="video-analysis-mode-toggle" role="group" aria-label="Group clips by">
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
-        ${renderSavedSearches(state.savedSearches || [], state.filters?.outcome)}
+        ${analysisResults ? "" : renderClipSavedSearches(state.savedSearches || [], { outcome: state.filters?.outcome })}
       </section>
-      ${renderClipIntelligence(state)}
       ${renderOrganizer(state)}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">

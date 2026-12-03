@@ -15,7 +15,9 @@ import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE
 import { handlePlayerHeaderClick, handlePlayerHeaderKeydown } from "./controllers/playerHeaderController.js";
 import {
   activeAnalysisRoomTab,
+  analysisRoomTabLabel,
   renderAnalysisRoomHeader,
+  renderClipIntelligenceWorkspace,
   renderClipLibraryWorkspace,
   renderPresentationWorkspace,
   renderTeamPerformanceWorkspace,
@@ -55,9 +57,9 @@ import {
   updateTimelineClipSelection,
   validateTimelineMerge,
 } from "./services/clipEditingService.js";
-import { buildClipLibraryClipOrder, clipEndMs, clipMatchesLibraryGroup, clipStartMs } from "./services/clipLibraryService.js";
-import { filterClipsForMatrix, savedSearchTitle } from "./services/clipIntelligenceService.js";
-import { clipsForIntelligenceState, resolveMatrixConfig } from "./services/clipAnalyticsService.js";
+import { buildClipLibraryClipOrder, clipEndMs, clipMatchesLibraryGroup, clipsForClipLibrary, clipStartMs } from "./services/clipLibraryService.js";
+import { savedSearchTitle } from "./services/clipIntelligenceService.js";
+import { resolveMatrixConfig } from "./services/clipAnalyticsService.js";
 import { clipMatchesActiveVideo } from "./services/clipAnalysisFactService.js";
 import { phaseForSubPhase } from "./services/footballLanguageService.js";
 import {
@@ -1673,21 +1675,13 @@ function paint(root, state) {
   const focusedMgPrincipleSearch = Boolean(root.querySelector("[data-video-analysis-mg-principle-search]:focus"));
   const { selectionStart, selectionEnd, selectionDirection } = root.ownerDocument?.activeElement || {};
   const activeTabId = activeAnalysisRoomTab(state);
-  const sourceClips = activeTabId === "match-report"
-    ? clipsForIntelligenceState({ ...state, allClips: state.clips })
-    : state.clips || [];
-  const visibleClips = filterClipsForMatrix(
-    sourceClips,
-    state.matrix || {},
-    state.matrix?.selectedRow,
-    state.matrix?.selectedColumn
-  );
-  const displayState = { ...state, clips: visibleClips, allClips: sourceClips };
+  const sourceClips = activeTabId === "match-report" ? clipsForClipLibrary(state) : state.clips || [];
+  const displayState = { ...state, clips: sourceClips, allClips: sourceClips };
   syncFsPlayerGestureContainment(runtime?.context || {}, state);
   root.innerHTML = `
     <section class="analysis-room-shell">
       ${renderAnalysisRoomHeader(runtime?.context || {}, activeTabId)}
-      <section class="analysis-room-tab-panel" aria-label="${escapeHtml(activeTabId === "team-performance" ? "Team Performance" : activeTabId === "presentation" ? "Playlists" : activeTabId === "match-report" ? "Clip Library" : activeTabId === "overview" ? "Overview" : "FS Player")}">
+      <section class="analysis-room-tab-panel" aria-label="${escapeHtml(analysisRoomTabLabel(activeTabId))}">
         <section class="video-analysis-shell">
           ${state.message || state.error ? `
             <div class="video-analysis-notifications" aria-live="polite">
@@ -1707,7 +1701,9 @@ function paint(root, state) {
                 ? renderPresentationWorkspace(state)
                 : activeTabId === "match-report"
                   ? renderClipLibraryWorkspace(displayState)
-                  : renderFsPlayerWorkspace(displayState)}
+                  : activeTabId === "clip-intelligence"
+                    ? renderClipIntelligenceWorkspace(displayState)
+                    : renderFsPlayerWorkspace(displayState)}
           `}
         </section>
       </section>
@@ -1998,7 +1994,7 @@ function clipLibraryPreviewPatch(state = {}, clipIds = [], activeIndex = 0) {
   const queueIds = clipIds.map((id) => String(id || "")).filter(Boolean);
   const safeIndex = Math.min(Math.max(0, activeIndex), Math.max(0, queueIds.length - 1));
   const clipId = queueIds[safeIndex] || queueIds[0] || "";
-  const clip = selectedClipFromPresentationSources(state, clipId);
+  const clip = clipsForClipLibrary(state).find(item => item.id === clipId);
   return {
     selectedClipId: clipId,
     clipLibrary: {
@@ -2018,9 +2014,7 @@ function orderedSelectedClipLibraryClips(state = {}) {
   const selectedIds = new Set((Array.isArray(state.clipLibrary?.selectedClipIds) ? state.clipLibrary.selectedClipIds : [])
     .map((id) => String(id || ""))
     .filter(Boolean));
-  const source = state.intelligence?.active
-    ? clipsForIntelligenceState(state)
-    : (Array.isArray(state.allClips) && state.allClips.length ? state.allClips : state.clips || []);
+  const source = clipsForClipLibrary(state);
   const orderedIds = buildClipLibraryClipOrder(source, state.clipLibrary?.groupBy || "subPhase");
   const byId = new Map(source.map((clip) => [String(clip.id || ""), clip]));
   const visible = orderedIds.filter((id) => selectedIds.has(id)).map((id) => byId.get(id)).filter(Boolean);
@@ -2033,7 +2027,7 @@ function orderedSelectedClipLibraryClips(state = {}) {
 
 function presentationFromClipLibrarySelection(state = {}, kind = "playlist") {
   if (kind === "report") {
-    return createAnalysisReportPresentation(state, currentClipsForReport(state));
+    return createAnalysisReportPresentation({ ...state, intelligence: {}, matrix: {} }, clipsForClipLibrary(state));
   }
   const clips = orderedSelectedClipLibraryClips(state);
   let current = createDefaultPresentation();
@@ -2051,17 +2045,11 @@ function presentationFromClipLibrarySelection(state = {}, kind = "playlist") {
   return { current, activeSectionId: "opening", clips };
 }
 
-function currentClipsForReport(state = {}) {
-  return state.intelligence?.corpus?.length
-    ? state.intelligence.corpus
-    : (Array.isArray(state.allClips) && state.allClips.length ? state.allClips : state.clips || []);
-}
-
 function setupClipLibraryPreview(root, state = {}) {
   const previewClipId = String(state.clipLibrary?.previewClipId || "");
   const video = root?.querySelector?.("[data-video-analysis-clip-library-video]");
   if (!previewClipId || !video || video.dataset.videoAnalysisPreviewStarted === "1") return;
-  const clip = selectedClipFromPresentationSources(state, previewClipId);
+  const clip = clipsForClipLibrary(state).find(item => item.id === previewClipId);
   if (!clip?.id) return;
   const startSeconds = clipStartMs(clip) / 1000;
   const endSeconds = Math.max(startSeconds + 0.1, clipEndMs(clip) / 1000);
@@ -4512,7 +4500,7 @@ export function handleClick(event, context = {}) {
       libraryController().openLibraryView(context);
       return true;
     }
-    if (tabId === "fs-player" || tabId === "presentation" || tabId === "match-report") {
+    if (["fs-player", "presentation", "match-report", "clip-intelligence"].includes(tabId)) {
       if (tabId !== "fs-player") pauseFsPlayerPlayback(context);
       run.store.update((state) => ({
         ...state,
@@ -4523,7 +4511,7 @@ export function handleClick(event, context = {}) {
         error: "",
       }));
       if (tabId === "presentation") { playlistLibrary(context).load(); loadPresentationSources(null, { silent: true }); }
-      if (tabId === "match-report") loadClips(null);
+      if (tabId === "match-report" || tabId === "clip-intelligence") loadClips(null);
       return true;
     }
     return true;
@@ -5394,7 +5382,7 @@ export function handleClick(event, context = {}) {
   if (clipLibraryPlayButton) {
     const clipId = clipLibraryPlayButton.dataset.videoAnalysisClipLibraryPlay || "";
     run.store.update((state) => {
-      const clip = clipsForIntelligenceState(state).find((entry) => String(entry.id || "") === clipId);
+      const clip = clipsForClipLibrary(state).find((entry) => String(entry.id || "") === clipId);
       if (!clipMatchesActiveVideo(clip, state)) {
         return { ...state, message: "Open this clip source before playback." };
       }
@@ -5425,16 +5413,9 @@ export function handleClick(event, context = {}) {
         .map((id) => String(id || ""))
         .filter(Boolean));
       if (!selectedIds.size) return { ...state, message: "Select clips first." };
-      const visibleClips = filterClipsForMatrix(
-        clipsForIntelligenceState(state),
-        state.matrix || {},
-        state.matrix?.selectedRow,
-        state.matrix?.selectedColumn
-      );
-      const orderedVisibleIds = buildClipLibraryClipOrder(visibleClips, state.clipLibrary?.groupBy || "subPhase");
-      const hiddenSelectedIds = [...selectedIds].filter((id) => !orderedVisibleIds.includes(id));
-      const orderedIds = [...orderedVisibleIds.filter((id) => selectedIds.has(id)), ...hiddenSelectedIds];
-      const clipsById = new Map(clipsForIntelligenceState(state).map((clip) => [String(clip.id || ""), clip]));
+      const clips = clipsForClipLibrary(state);
+      const orderedIds = buildClipLibraryClipOrder(clips, state.clipLibrary?.groupBy || "subPhase").filter(id => selectedIds.has(id));
+      const clipsById = new Map(clips.map((clip) => [String(clip.id || ""), clip]));
       const queueIds = orderedIds.filter((id) => clipMatchesActiveVideo(clipsById.get(id), state));
       if (!queueIds.length) return { ...state, message: "Open a selected clip source before playback." };
       return {
@@ -5493,11 +5474,13 @@ export function handleClick(event, context = {}) {
     loadPresentationSources(null, { silent: true });
     return true;
   }
-  if (target.closest("[data-video-analysis-clip-library-clear-selected]")) {
+  const clearAnalysisResults = target.closest("[data-video-analysis-clip-library-clear-analysis]");
+  if (clearAnalysisResults || target.closest("[data-video-analysis-clip-library-clear-selected]")) {
     run.store.update((state) => ({
       ...state,
       clipLibrary: {
         ...(state.clipLibrary || {}),
+        ...(clearAnalysisResults ? { analysisResults: null } : {}),
         selectedClipIds: [],
         outputMode: "",
       },
@@ -5602,7 +5585,6 @@ export function handleClick(event, context = {}) {
   }
   if (target.closest("[data-video-analysis-clear-filters]")) {
     loadClips({ search: "", phase: "", subPhase: "", playerId: "", ownerId: "", tag: "", miniGamePrincipleId: "", outcome: "", unit: "", descriptorValue: "" });
-    run.store.update((state) => ({ ...state, matrix: { ...(state.matrix || {}), selectedRow: "", selectedColumn: "" } }));
     return true;
   }
   const clipLibraryGroupButton = target.closest("[data-video-analysis-clip-library-group]");
@@ -5621,13 +5603,7 @@ export function handleClick(event, context = {}) {
     const groupBy = clipLibraryAddGroupButton.dataset.videoAnalysisClipLibraryAddGroup || "subPhase";
     const value = clipLibraryAddGroupButton.dataset.videoAnalysisClipLibraryGroupValue || "";
     run.store.update((state) => {
-      const visible = filterClipsForMatrix(
-        clipsForIntelligenceState(state),
-        state.matrix || {},
-        state.matrix?.selectedRow,
-        state.matrix?.selectedColumn
-      );
-      const clips = visible.filter((clip) => clipMatchesLibraryGroup(clip, groupBy, value));
+      const clips = clipsForClipLibrary(state).filter((clip) => clipMatchesLibraryGroup(clip, groupBy, value));
       const sectionId = state.presentation?.activeSectionId || state.presentation?.current?.sections?.[0]?.id || "";
       const current = addClipsToPresentation(state.presentation?.current || createDefaultPresentation(), sectionId, clips);
       const firstItem = presentationQueue(current).find((item) => item.clipId === clips[0]?.id);
@@ -5692,19 +5668,18 @@ export function handleClick(event, context = {}) {
   }
   if (target.closest("[data-video-analysis-save-search]")) {
     const state = run.store.getState();
-    const queryText = String(state.intelligence?.queryText || "").trim();
+    const queryText = state.activeAnalysisRoomTab === "clip-intelligence" ? String(state.intelligence?.queryText || "").trim() : "";
     const search = {
       title: (queryText || savedSearchTitle(state.filters)).slice(0, 180),
-      search: {
-        ...state.filters,
+      search: queryText ? {
         matrix: state.matrix,
-        intelligence: queryText ? {
+        intelligence: {
           queryText,
           querySpec: state.intelligence?.querySpec || {},
           cohortA: state.intelligence?.cohortA || null,
           cohortB: state.intelligence?.cohortB || null,
-        } : null,
-      },
+        },
+      } : { ...state.filters },
     };
     run.clips.saveSearch(search).then((payload) => {
       run.store.update((current) => ({

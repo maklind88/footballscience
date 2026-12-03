@@ -52,7 +52,8 @@ const views = [
   ["Overview", ".video-analysis-calendar-overview", ".video-analysis-calendar-overview__header h2"],
   ["FS Player", ".video-analysis-player__bar", ".video-analysis-player__bar h2"],
   ["Playlists", ".video-analysis-playlist-library", ".video-analysis-playlist-library h2"],
-  ["Clip Library", ".video-analysis-clip-library-toolbar", ".video-analysis-intelligence-header h3"],
+  ["Clip Library", ".video-analysis-clip-library-toolbar", ".video-analysis-clip-library-organizer strong"],
+  ["Clip Intelligence", ".video-analysis-intelligence", ".video-analysis-intelligence-header h2"],
 ];
 
 for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
@@ -64,7 +65,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
     const tabs = room.locator(".analysis-room-tabs");
     const profile = page.locator("#profileMenuButton");
     const theme = page.getByLabel("Theme mode", { exact: true });
-    await expect(tabs.getByRole("button")).toHaveCount(4);
+    await expect(tabs.getByRole("button")).toHaveCount(5);
 
     for (const mode of ["light", "dark"]) {
       const dark = mode === "dark";
@@ -130,8 +131,10 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         }
         if (name === "Clip Library") {
           await expectContrast(room.getByRole("searchbox", { name: "Search clips", exact: false }), "::placeholder");
-          await expectContrast(room.getByRole("searchbox", { name: "Natural language clip query" }), "::placeholder");
           await expectContrast(room.getByRole("button", { name: "Clear filters", exact: true }));
+        }
+        if (name === "Clip Intelligence") {
+          await expectContrast(room.getByRole("searchbox", { name: "Natural language clip query" }), "::placeholder");
         }
         if (name === "FS Player") {
           await expectContrast(room.locator(".video-analysis-timeline-view-select").getByText("Timeline", { exact: true }));

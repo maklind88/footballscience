@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { applySessionDateChange, sessionDateValue } from "../src/modules/session-planner/session-save-protocol.mjs";
-import { cloneScheduleState } from "../src/modules/schedule/schedule-state.mjs";
+import { cloneScheduleEvent, cloneScheduleState } from "../src/modules/schedule/schedule-state.mjs";
 import { saveMedicalFixtureBaseline } from "./helpers/medical-central-baseline.mjs";
 const require = createRequire(import.meta.url);
 const { decodeSessionStateValue, encodeSessionStateValue } = require("../api/_lib/session-state-transport.js");
@@ -3778,7 +3778,8 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     initScript: () => { window.__qaNativeGetItem = Storage.prototype.getItem; },
   });
   try {
-    const draft = await tab.page.evaluate((key) => {
+    const privateEvent = cloneScheduleEvent({ id: "private-org-a", date: "2026-09-28", title: "Private A", type: "training" });
+    const draft = await tab.page.evaluate(({ key, privateEvent }) => {
       const bridge = window.footballScienceCentralState, original = bridge.syncKey;
       bridge.syncKey = async (...args) => {
         const result = await original(...args);
@@ -3786,11 +3787,11 @@ test(`Schedule pending ownership survives account changes and the owner can retr
         return result;
       };
       const value = JSON.parse(localStorage.getItem(key) || '{"events":[]}');
-      value.events = [{ id: "private-org-a", date: "2026-09-28", title: "Private A", type: "training", time: "", note: "" }];
+      value.events = [privateEvent];
       const raw = JSON.stringify(value);
       localStorage.setItem(key, raw);
       return raw;
-    }, scheduleStateKey);
+    }, { key: scheduleStateKey, privateEvent });
     await expect.poll(() => heldA).toBe(true);
     const aEntry = await tab.page.evaluate(({ key, manifestKey }) => JSON.parse(localStorage.getItem(manifestKey)).entries[key],
       { key: scheduleStateKey, manifestKey: dataSafetyManifestKey });

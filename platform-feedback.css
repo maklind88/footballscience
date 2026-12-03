@@ -1,10 +1,12 @@
 .staff-desktop-notifications {
   width: min(28rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
   box-sizing: border-box;
   padding: 1.25rem;
-  color: var(--ink, #17191d);
-  background: var(--panel, #fff);
-  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  color: var(--fs-text, #17191d);
+  background: var(--fs-panel-bg-strong, #fff);
+  border: 1px solid var(--fs-border-strong, #d7d8da);
   border-radius: 1rem;
 }
 

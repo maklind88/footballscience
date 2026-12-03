@@ -143,7 +143,7 @@ export function createSessionPlannerWorkspaceRenderer({
     <section class="session-medical-availability" aria-label="Medical availability for selected session">
       <header>
         <div>
-          <span>Medical availability</span>
+          <span>Availability</span>
           <strong>${escapeHtml(summaryLabel)}</strong>
         </div>
       </header>

@@ -142,7 +142,7 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
     limited: [{ participation: 75 }],
     unconfirmed: [{ participation: 100 }],
   });
-  expect(medicalAvailability).toContain("Medical availability");
+  expect(medicalAvailability).toContain("<span>Availability</span>");
   expect(medicalAvailability).toContain("1 available · 1 limited · 1 not set");
   expect([...medicalAvailability.matchAll(/is-availability-(\d+) has-count/g)].map(([, level]) => level)).toEqual(["75", "100"]);
   expect(renderer.renderMedicalAvailability({ unconfirmed: [{}] })).toContain("1 not set");

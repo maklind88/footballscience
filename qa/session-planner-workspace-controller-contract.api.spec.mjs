@@ -6,6 +6,7 @@ import {
   createSessionPlannerLeaderboardAwardAction,
   createSessionPlannerWorkspaceController,
 } from "../src/modules/session-planner/index.mjs";
+import { createSessionPlannerMedicalAvailabilitySelectors } from "../src/modules/session-planner/session-planner-medical-availability-selectors.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -99,6 +100,12 @@ function createWorkspaceNavigationHarness(options = {}) {
     parseScheduleDateValue: (dateValue) => new Date(`${dateValue}T12:00:00.000Z`),
     readSessionPlannerState: () => state,
     renderSessionPlannerToast: noop,
+    sessionPlannerMedicalAvailabilitySelectors: createSessionPlannerMedicalAvailabilitySelectors({
+      getMedicalAvailabilityItems: (dateValue) => {
+        calls.push(["availability", dateValue]);
+        return [];
+      },
+    }),
     sessionPlannerWorkspaceRenderer: { renderWorkspace: () => "" },
     setSessionPlannerExerciseLibrary: () => calls.push("library-set"),
     setLocalState: (patch) => Object.assign(local, patch),
@@ -256,6 +263,7 @@ test("Session Planner date and block navigation stays read-only and keeps board 
   expect(state.selectedDate).toBe("2026-05-02");
   expect(state.sessions["2026-05-02"]).toBeUndefined();
   expect(calls).not.toContain("write");
+  expect(calls).toContainEqual(["availability", "2026-05-02"]);
   expect(calls).toContainEqual(["baseline", "tactical", ""]);
   expect(calls).toContainEqual(["baseline", "player", ""]);
 
@@ -266,6 +274,7 @@ test("Session Planner date and block navigation stays read-only and keeps board 
 
   expect(state.sessions["2026-05-01"].selectedBlockId).toBe("block-2");
   expect(calls).not.toContain("write");
+  expect(calls).toContainEqual(["availability", "2026-05-01"]);
   expect(calls).toContainEqual(["baseline", "tactical", "block-2"]);
   expect(calls).toContainEqual(["baseline", "player", "block-2"]);
 });

@@ -113,13 +113,14 @@ test("timeline does not inflate short clips or shift clips at the end of the mat
 test("Enter activates focused timeline clips without invoking the save shortcut", () => {
   let saved = 0;
   let prevented = 0;
-  const clipTarget = { closest: selector => selector.startsWith(".video-analysis-clip-block") ? {} : null };
+  const clipTarget = { closest: selector => selector === ".video-analysis-clip-block[data-video-analysis-seek]" ? {} : null };
   const root = { contains: () => true };
-  const handlers = { root, saveDraftClip: () => { saved += 1; } };
+  const handlers = { root, getState: matchState, saveDraftClip: () => { saved += 1; } };
   const event = { key: "Enter", target: clipTarget, preventDefault: () => { prevented += 1; } };
   expect(handleVideoAnalysisShortcut(event, handlers)).toBe(false);
   expect(saved).toBe(0);
   expect(prevented).toBe(0);
   expect(handleVideoAnalysisShortcut({ ...event, target: { closest: () => null } }, handlers)).toBe(true);
   expect(saved).toBe(1);
+  expect(prevented).toBe(1);
 });

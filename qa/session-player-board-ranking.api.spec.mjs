@@ -137,15 +137,19 @@ test("Session Planner Player Board can tidy selected player tokens without chang
   const clickControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-click-controller.mjs");
   const playerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
   const overrideSource = readProjectFile("session-planner-overrides.css");
+  const playerBoardStylePath = "src/modules/session-planner/session-planner-player-board.css";
+  const playerBoardStyleSource = readProjectFile(playerBoardStylePath);
   const runtimeSource = `${accessorsSource}\n${runtimeBindingsSource}\n${delegatesSource}\n${workspaceControllerSource}\n${tidyHelpersSource}\n${clickControllerSource}`;
 
   expect(playerBoardRendererSource).toContain("data-session-player-board-tidy-selected");
+  expect(playerBoardRendererSource).toContain('class="session-player-board-tool-button is-tidy"');
   expect(runtimeSource).toContain("function tidySelectedSessionPlannerPlayerBoardPlayers");
   expect(runtimeSource).toContain("tidyPlayerBoardSelectedPlayers");
   expect(runtimeSource).toContain("getTidiedPlayerBoardPositions");
   expect(runtimeSource).toContain("relaxTidyEntries");
   expect(runtimeSource).toContain("\"tidySelectedSessionPlannerPlayerBoardPlayers\"");
-  expect(overrideSource).toContain(".session-player-board-tool-button.is-tidy");
+  expect(overrideSource).toContain(`@import url("./${playerBoardStylePath}");`);
+  expect(playerBoardStyleSource).toMatch(/\.session-player-board-modal\s+\.session-player-board-tool-button\s*\{/);
 });
 
 test("Session Planner Player Board Smart Align preserves rough shape with symmetric spacing", async () => {

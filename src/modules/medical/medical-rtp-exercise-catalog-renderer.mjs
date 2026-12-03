@@ -13,7 +13,7 @@ export function createMedicalRtpExerciseCatalogRenderer({ escapeHtml: e = defaul
     const areas = getMedicalExerciseBodyAreas(exercise);
     return `<article class="medical-rtp-exercise-catalog-card" data-medical-rtp-exercise="${e(exercise.id)}" data-search="${e(getMedicalRtpExerciseBankSearchText(exercise))}" data-phase="${e(exercise.phases.join(" "))}" data-body="${e(areas.join("|"))}" data-tissue="${e(exercise.tissueTypes.join(" "))}" data-risk="${e(exercise.riskLevel)}" data-media="${media ? "video" : medicalIndividualProtocols[exercise.id] ? "protocol" : "none"}">
 ${renderMedicalExerciseMedia(exercise, e)}
-<div class="medical-rtp-exercise-catalog-body"><header><span>${e(areas.slice(0, 2).join(" / "))}</span><strong>${e(exercise.name)}</strong></header>
+<div class="medical-rtp-exercise-catalog-body"><header><strong>${e(exercise.name)}</strong><span>${e(areas.slice(0, 2).join(" / "))}</span></header>
 <p>${e(exercise.equipment.join(" / "))}</p>
 <footer><small>${e(phaseLabels[exercise.phases[0]] || "Clinical review")}</small><button type="button" data-medical-exercise-detail="${e(exercise.id)}" aria-label="View ${e(exercise.name)}">View exercise</button></footer></div></article>`;
   };
@@ -21,15 +21,20 @@ ${renderMedicalExerciseMedia(exercise, e)}
   const renderExerciseCatalog = ({ targets = [], selectedPlanId = "", canEdit = false } = {}) => {
     const exercises = getMedicalRtpExerciseCatalogItems().sort((a, b) => Number(Boolean(getMedicalExerciseDemonstration(b))) - Number(Boolean(getMedicalExerciseDemonstration(a))));
     return `<section class="medical-rtp-exercise-catalog" data-medical-rtp-exercise-catalog aria-label="RTP Exercise Bank">
-<div class="medical-exercise-target"><label><span>Player / injury</span><select data-medical-exercise-target aria-label="Player / injury" ${canEdit ? "" : "disabled"}><option value="">Browse without assigning</option>${targets.map(target => `<option value="${e(target.id)}"${target.id === selectedPlanId ? " selected" : ""}>${e(target.label)}</option>`).join("")}</select></label><span data-medical-exercise-feedback role="status"></span></div>
+<div class="medical-exercise-toolbar">
+<label class="medical-exercise-search"><span>Search exercises</span><span class="medical-exercise-search-field"><img src="/src/modules/medical/icons/search.svg" alt="" width="18" height="18"><input type="search" data-medical-rtp-exercise-search aria-label="Search exercises" placeholder="Exercise, body area or equipment" /></span></label>
+<div class="medical-exercise-target"><label><span>Player program</span><select data-medical-exercise-target aria-label="Player / injury" ${canEdit ? "" : "disabled"}><option value="">Browse without assigning</option>${targets.map(target => `<option value="${e(target.id)}"${target.id === selectedPlanId ? " selected" : ""}>${e(target.label)}</option>`).join("")}</select></label></div>
+<span data-medical-exercise-feedback role="status"></span>
+</div>
 <div data-medical-exercise-browse>
+<div class="medical-exercise-filter-bar">
 <form class="medical-rtp-exercise-controls" data-medical-rtp-exercise-controls>
-<label class="medical-rtp-library-search"><span>Search exercises</span><input type="search" data-medical-rtp-exercise-search aria-label="Search exercises" placeholder="Exercise, body area or equipment" /></label>
 ${renderSelect("Body area", "body", [...new Set(exercises.flatMap(getMedicalExerciseBodyAreas))].sort())}
 ${renderSelect("Stage", "phase", medicalRtpExerciseBankFilterOptions.phases)}
 ${renderSelect("Demonstration", "media", ["video", "protocol"])}
 </form>
-<div class="medical-rtp-library-meta" role="status"><span><strong data-medical-rtp-exercise-count>${exercises.length}</strong> exercises and clinical plans</span></div>
+<div class="medical-exercise-result-count" role="status"><strong data-medical-rtp-exercise-count>${exercises.length}</strong> results</div>
+</div>
 <div class="medical-rtp-exercise-catalog-grid">${exercises.map(renderCard).join("")}</div>
 <div class="medical-empty-inline" data-medical-rtp-exercise-empty hidden>No exercises match these filters.</div>
 </div><div data-medical-exercise-details hidden></div></section>`;

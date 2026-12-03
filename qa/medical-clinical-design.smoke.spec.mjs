@@ -292,6 +292,47 @@ async function expectPageFits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+for (const width of [1418, 820, 390, 320]) {
+  test(`Medical exercise bank toolbar and cards stay clear at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+    const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+    const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    const search = bank.getByRole("searchbox", { name: "Search exercises" });
+    const target = bank.getByLabel("Player / injury");
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      await expectDialogFits(page, bank);
+      const searchBox = await search.boundingBox();
+      const targetBox = await target.boundingBox();
+      if (width > 820) expect(Math.abs(searchBox.y - targetBox.y)).toBeLessThanOrEqual(2);
+      else expect(targetBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+      await expect(bank.locator(".medical-exercise-search-field img")).toBeVisible();
+      const poster = bank.locator(".medical-rtp-exercise-catalog-card > .medical-exercise-media").first();
+      const bounds = await poster.boundingBox();
+      expect(Math.abs(bounds.width / bounds.height - 16 / 9)).toBeLessThan(0.02);
+      await expect(poster.locator(".medical-exercise-media-caption")).toBeHidden();
+      await search.scrollIntoViewIfNeeded();
+      await expect.poll(() => poster.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`exercise-bank-${width}-${dark ? "dark" : "light"}.png`) });
+    }
+    await target.selectOption("qa-design-case");
+    await search.fill("step-down");
+    await bank.getByLabel("Body area", { exact: true }).selectOption("knee");
+    await expect(bank.locator("[data-medical-rtp-exercise-count]")).toHaveText("1");
+    await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).press("Enter");
+    await expect(search).toBeHidden();
+    await expect(target).toHaveValue("qa-design-case");
+    await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
+    await expect(search).toHaveValue("step-down");
+    await search.fill("no-such-exercise-qa");
+    await expect(bank.locator("[data-medical-rtp-exercise-empty]")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
+  });
+}
+
 for (const width of [1418, 390]) {
   test(`Medical History search stays last and works at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });

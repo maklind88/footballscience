@@ -8761,12 +8761,9 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
   await expect(page.locator(".squad-command-title .squad-command-list-summary")).toHaveCount(0);
   await expect(page.locator(".squad-command-actions [data-player-profile-new-open]")).toBeVisible();
   await expect(page.locator(".squad-command-tools [data-player-profile-new-open]")).toHaveCount(0);
-  await expect(page.locator('[data-squad-roster-section="squad"] .squad-roster-section-head')).toContainText(
-    "Squad List"
-  );
-  await expect(page.locator('[data-squad-roster-section="squad"] .squad-roster-section-head')).toContainText(
-    /\d+ players?/
-  );
+  const squadList = page.locator('[data-squad-roster-section="squad"]');
+  await expect(squadList.locator(":scope > .squad-roster-section-head")).toHaveCount(0);
+  await expect(squadList.locator(":scope > .squad-table-wrap .squad-table thead")).toBeVisible();
   await expect(page.locator(".squad-command-tools .squad-command-list-summary")).toHaveCount(0);
   await expect(page.locator(".squad-table thead").first()).toContainText("Age");
   await expect(page.locator(".squad-table thead").first()).not.toContainText("Medical");

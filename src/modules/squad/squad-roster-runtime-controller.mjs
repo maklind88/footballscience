@@ -76,8 +76,6 @@ export function createSquadRosterRuntimeController(options = {}) {
         });
 
     listPanel.innerHTML = options.renderRosterSections?.(visiblePlayers, {
-      rosterSummary: options.getRosterSummary?.(options.getPlayers?.() || []),
-      visibleSummary: options.getRosterSummary?.(visiblePlayers),
       medicalStateReady: true,
       includeTrainingAvailability,
       medicalSnapshotContext,

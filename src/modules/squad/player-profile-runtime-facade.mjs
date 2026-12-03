@@ -214,7 +214,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     ensurePlayerProfilesState,
     getMedicalSnapshot: (...args) => squadMedicalStatusService.getPlayerProfileMedicalSnapshot(...args),
     getPlayers: () => getProfilesState()?.players || [],
-    getRosterSummary: deps.getPlayerProfilesRosterSummary,
     getTemporaryPlayerProfiles: getAllTemporaryPlayerProfiles,
     getVisiblePlayerProfiles,
     getWorkspace: () => ui.playerProfilesWorkspace,
@@ -316,8 +315,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     syncPlayerProfilesFromMedicalTrainingGuests({ medicalStateReady: true });
     const visiblePlayers = getVisiblePlayerProfiles();
     const selectedPlayer = getSelectedPlayerProfile();
-    const rosterSummary = deps.getPlayerProfilesRosterSummary(getProfilesState().players);
-    const visibleSummary = deps.getPlayerProfilesRosterSummary(visiblePlayers);
     const platformStructure = deps.getPlatformStructureState();
     const currentPlatformUser = deps.getCurrentPlatformUser();
     const squadTeam = deps.getPlatformTeamDisplayTeam(currentPlatformUser, platformStructure);
@@ -329,8 +326,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       includeTrainingAvailability: false,
     });
     const rosterSectionsMarkup = renderSquadRosterSections(visiblePlayers, {
-      rosterSummary,
-      visibleSummary,
       medicalStateReady: true,
       includeTrainingAvailability: false,
       medicalSnapshotContext,

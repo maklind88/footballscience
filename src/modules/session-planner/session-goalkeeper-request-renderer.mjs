@@ -1,8 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
-import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 
 export function renderTeamGoalkeeperRequest(block, { requirement, available, unconfirmed, editable = false } = {}) {
-  if (!block || isSessionPlannerWarmUpBlock(block) || (!editable && !requirement)) return "";
+  if (!block || (!editable && !requirement)) return "";
   const title = escapeHtml(block.title || block.label || "Empty block");
   const count = requirement?.count ?? 0;
   const hasShortfall = Number.isInteger(available) && count > available;

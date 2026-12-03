@@ -16,8 +16,8 @@ export function getTeamGoalkeeperAvailability(blocks, goalkeepers) {
   const unconfirmed = goalkeepers.filter(({ record }) => !record).length;
   let blockNumber = 0;
   for (const block of blocks) {
-    if (!block?.id || isSessionPlannerWarmUpBlock(block)) continue;
-    blockNumber += 1;
+    if (!block?.id) continue;
+    if (!isSessionPlannerWarmUpBlock(block)) blockNumber += 1;
     const { min } = getSessionPlannerMedicalBlockRule(block, blockNumber);
     const available = goalkeepers.filter(({ record, participation }) => record && participation >= min).length;
     availability.set(block.id, { available, unconfirmed });
@@ -29,7 +29,7 @@ export function getTeamGoalkeeperRequirements(blocks = [], availability) {
   const requirements = new Map();
   let defaultCount;
   for (const block of blocks) {
-    if (!block?.id || isSessionPlannerWarmUpBlock(block)) continue;
+    if (!block?.id) continue;
     const requirement = normalizeTeamGoalkeeperRequirement(block.goalkeeperRequirement);
     if (requirement) {
       requirements.set(block.id, { count: requirement.count, inherited: false });

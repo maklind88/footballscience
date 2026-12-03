@@ -53,7 +53,16 @@
 }
 
 #sessionPlannerWorkspace .session-media-goalkeeper-controls {
-  gap: .3rem;
+  gap: .125rem;
+  border-radius: 7px;
+  background: var(--fs-control-muted);
+}
+
+#sessionPlannerWorkspace .session-media-toolbar .session-media-goalkeeper-controls button {
+  width: 1.875rem;
+  min-block-size: 1.875rem;
+  border-color: transparent !important;
+  background: transparent !important;
 }
 
 #sessionPlannerWorkspace .session-media-toolbar button {

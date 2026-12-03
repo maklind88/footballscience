@@ -30,8 +30,8 @@ test("reaching the eligible count fills later Team blocks until another anchor, 
     ["5", { count: 3, inherited: false }],
     ["6", { count: 3, inherited: true }],
   ]);
-  const limits = (available) => new Map(blocks.slice(1).map(({ id }) => [id, { available }]));
-  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, limits(4))).toBeUndefined();
+  const limits = (available) => new Map(blocks.map(({ id }) => [id, { available }]));
+  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, limits(4))).toEqual({ count: 1, inherit: false });
   expect(updateTeamGoalkeeperRequirement(blocks, "missing", 1, limits(4))).toBeUndefined();
   expect(updateTeamGoalkeeperRequirement(blocks, "3", -1, limits(4))).toBeUndefined();
   expect(updateTeamGoalkeeperRequirement(blocks, "4", 1, limits(4))).toBeUndefined();
@@ -48,6 +48,7 @@ test("medical block limits cap inherited requests and determine the first positi
   const blocks = [warmUp, block("one", requirement(2)), block("two", requirement(3, true)), block("three")];
   const availability = getTeamGoalkeeperAvailability(blocks, keepers);
   expect([...availability]).toEqual([
+    ["warm-up", { available: 3, unconfirmed: 1 }],
     ["one", { available: 3, unconfirmed: 1 }],
     ["two", { available: 2, unconfirmed: 1 }],
     ["three", { available: 1, unconfirmed: 1 }],
@@ -66,6 +67,27 @@ test("medical block limits cap inherited requests and determine the first positi
   expect(view(blocks, [{ record: null, participation: 100 }]).handover).toBeUndefined();
   expect(view([block("one", requirement(3))]).handover).toMatchObject({ id: "one", start: 0 });
   expect(view([block("one", requirement(0))]).handover).toBeUndefined();
+});
+
+test("Warm Up can start the handover while later requests follow their own medical caps", () => {
+  const keepers = [50, 25, 10, 0].map((participation) => ({ record: {}, participation }));
+  const blocks = [{ ...warmUp, ...requirement(2) }, block("one"), block("two"), block("three")];
+  const availability = getTeamGoalkeeperAvailability(blocks, keepers);
+  const next = updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, availability);
+  expect(next).toEqual({ count: 3, inherit: true });
+  blocks[0] = { ...warmUp, goalkeeperRequirement: next };
+  expect([...getTeamGoalkeeperRequirements(blocks, availability)]).toEqual([
+    ["warm-up", { count: 3, inherited: false }],
+    ["one", { count: 2, inherited: true }],
+    ["two", { count: 1, inherited: true }],
+    ["three", { count: 0, inherited: true }],
+  ]);
+  expect(getGoalkeeperPlanView({
+    session: { blocks }, goalkeeperAvailability: availability,
+  }).handover).toMatchObject({ id: "warm-up", start: 0 });
+  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, availability)).toBeUndefined();
+  expect(merge(state(warmUp), state(blocks[0]), state(warmUp)).next.session.blocks[0])
+    .toMatchObject(requirement(3, true));
 });
 
 test("block normalization and local merges keep the optional field and its own edit clock", () => {

@@ -304,7 +304,27 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(exercises).toBeVisible();
   await expect(exercises.locator("[data-session-team-gk-count]")).toHaveCount(0);
   await block("warm-up").click();
-  await expect(stepper).toHaveCount(0);
+  await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Activation");
+  await expect(stepper).toHaveText("− GK 0 +");
+  await expect(button("warm-up", -1)).toHaveAttribute("aria-disabled", "true");
+  await button("warm-up", 1).click();
+  await expect(count("warm-up")).toHaveText("GK 1");
+  await expect(count("team-1")).toHaveCount(0);
+  await button("warm-up", 1).click();
+  await expect(button("warm-up", 1)).toHaveAttribute("aria-disabled", "true");
+  await expect(count("team-1")).toHaveText("GK 2");
+  await expect.poll(requests).toEqual([{ count: 2, inherit: true }, null, null, null, null]);
+  await gkMode.click();
+  await expect(timeline("warm-up")).toContainText("2 GK");
+  await expect(timeline("warm-up")).toHaveAttribute("aria-current", "true");
+  await expect(planningTime).toHaveText("GK 0 min");
+  await teamMode.click();
+  await button("warm-up", -1).click();
+  await button("warm-up", -1).click();
+  await expect(button("warm-up", -1)).toHaveAttribute("aria-disabled", "true");
+  await expect(count("team-1")).toHaveCount(0);
+  const warmUpCleared = { count: 0, inherit: false };
+  await expect.poll(requests).toEqual([warmUpCleared, null, null, null, null]);
   await expect(count("team-2")).toHaveCount(0);
   await block("team-2").click();
   await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
@@ -324,7 +344,7 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(count("team-1")).toHaveCount(0);
   await expect(count("team-3")).toHaveText("GK 1");
   await expect(count("team-4")).toHaveText("GK 1");
-  await expect.poll(requests).toEqual([null, null, { count: 2, inherit: true }, null, null]);
+  await expect.poll(requests).toEqual([warmUpCleared, null, { count: 2, inherit: true }, null, null]);
 
   await block("team-3").click();
   await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 3");
@@ -334,7 +354,7 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(button("team-3", -1)).toBeFocused();
   await expect(count("team-3")).toHaveText("GK 0");
   await expect(count("team-4")).toHaveText("GK 1");
-  await expect.poll(requests).toEqual([null, null, { count: 2, inherit: true }, { count: 0, inherit: false }, null]);
+  await expect.poll(requests).toEqual([warmUpCleared, null, { count: 2, inherit: true }, { count: 0, inherit: false }, null]);
 
   await gkMode.click();
   await expect(timeline("team-1")).not.toContainText(/\d GK/);

@@ -518,7 +518,10 @@ for (const viewport of [
         const pitch = preview.querySelector(".session-pitch-diagram").getBoundingClientRect();
         const actions = [...panel.querySelectorAll(".session-media-toolbar button")]
           .map((button) => button.getBoundingClientRect());
-        const [, plus, previewButton, editButton] = actions;
+        const [minus, plus, previewButton, editButton] = actions;
+        const keeperButtons = [minus, plus];
+        const visualButtons = [previewButton, editButton];
+        const centerY = (rect) => rect.top + rect.height / 2;
         const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")].map((goal) => goal.getBoundingClientRect());
         const topGoal = preview.querySelector(".session-pitch-goal-top").getBoundingClientRect();
         return {
@@ -527,11 +530,14 @@ for (const viewport of [
           panelLeft: pitch.left - panelBounds.left,
           panelRight: panelBounds.right - pitch.right,
           topGoalGap: topGoal.top - panelBounds.top,
-          actionsUsableSize: actions.every((button) => button.width >= 36 && button.height >= 36),
+          actionsUsableSize: visualButtons.every((button) => button.width >= 36 && button.height >= 36),
+          keeperControlsCompact: keeperButtons.every((button) =>
+            button.width >= 24 && button.height >= 24 &&
+            button.width < previewButton.width && button.height < previewButton.height),
           actionsBelowPitch: actions.every((button) => button.top >= frame.bottom),
-          actionsSameSize: actions.every((button) => Math.abs(button.width - button.height) < 1 &&
+          visualActionsSameSize: visualButtons.every((button) => Math.abs(button.width - button.height) < 1 &&
             button.width === previewButton.width && button.height === previewButton.height),
-          actionsSideBySide: actions.every((button) => button.top === previewButton.top) &&
+          actionsSideBySide: actions.every((button) => Math.abs(centerY(button) - centerY(previewButton)) < 1) &&
             plus.right < previewButton.left && previewButton.right < editButton.left,
           actionsFitWidth: actions.every((button) => button.left >= frame.left && button.right <= frame.right),
           visualActionsAtRightEdge: Math.abs(frame.right - editButton.right) < 1,
@@ -547,7 +553,8 @@ for (const viewport of [
         goalsFit: true,
         actionsUsableSize: true,
         actionsBelowPitch: true,
-        actionsSameSize: true,
+        visualActionsSameSize: true,
+        keeperControlsCompact: true,
         actionsSideBySide: true,
         actionsFitWidth: true,
         visualActionsAtRightEdge: true,

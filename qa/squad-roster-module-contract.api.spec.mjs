@@ -77,15 +77,12 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   });
 
   const markup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
-    rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
   });
 
   expect(markup).toContain("squad-roster-section");
-  expect(markup).toContain("Squad List");
-  expect(markup).toContain("<span>1 player</span>");
-  expect(renderer.getRosterListSummary({ squadCount: 1 }, { squadCount: 2 })).toBe("1 of 2 players");
+  expect(markup).not.toContain("Squad List");
+  expect(markup).toMatch(/data-squad-roster-section="squad">\s*<div class="squad-table-wrap">/);
   expect(markup).toContain('data-player-profile-select="p1"');
   expect(markup).toContain('class="squad-table-player" data-label="Player"');
   expect(markup).toContain('class="squad-table-season" data-label="Season"');
@@ -130,8 +127,6 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   medicalSnapshotCalls.length = 0;
   const pendingContext = { latestManualLogByPlayerId: new Map() };
   const pendingMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
-    rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
     includeTrainingAvailability: false,
     medicalSnapshotContext: pendingContext,
@@ -153,8 +148,6 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
     },
   };
   const hydratedMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
-    rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
     medicalSnapshotsByPlayerId: new Map([
       ["p1", hydratedSnapshot],
@@ -244,8 +237,6 @@ test("Squad roster renderer defaults training guests to hidden", () => {
   });
 
   const markup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
-    rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 1 },
   });
 
   expect(markup).toContain("Training guests");
@@ -254,5 +245,7 @@ test("Squad roster renderer defaults training guests to hidden", () => {
   expect(markup).toContain("Show 1");
   expect(markup).not.toContain("Guest Player");
   expect(renderer.renderRosterSections([squadPlayer])).not.toContain("Training guests");
-  expect(renderer.renderRosterSections([])).toContain("No players found. Adjust the search or filters.");
+  const emptyMarkup = renderer.renderRosterSections([]);
+  expect(emptyMarkup).toContain("No players found. Adjust the search or filters.");
+  expect(emptyMarkup).not.toContain("squad-roster-section-head");
 });

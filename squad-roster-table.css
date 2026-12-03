@@ -142,8 +142,11 @@
 
 .platform-player-profiles-view .squad-roster-section .squad-table-wrap {
   border: 0;
-  border-top: 1px solid var(--fs-border) !important;
   border-radius: 0;
+}
+
+.platform-player-profiles-view .squad-roster-section-head + .squad-table-wrap {
+  border-top: 1px solid var(--fs-border) !important;
 }
 
 .platform-player-profiles-view .squad-table th {

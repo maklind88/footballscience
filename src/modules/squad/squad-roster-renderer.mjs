@@ -23,7 +23,6 @@ function getExpectedReturnLabel(statusKey, medicalSnapshot) {
 
 export function createSquadRosterRenderer({
   escapeHtml = defaultEscapeHtml,
-  getAllPlayerProfiles = () => [],
   getAllTemporaryPlayerProfiles,
   getPlayerProfileDisplayAgeValue,
   getPlayerProfileEffectiveStatusFromSnapshot,
@@ -31,7 +30,6 @@ export function createSquadRosterRenderer({
   getPlayerProfileMedicalSnapshot,
   getPlayerProfileOption,
   getPlayerProfileRosterLabel,
-  getPlayerProfileRosterSummary,
   getPlayerProfileRosterTypeOption,
   getPlayerProfileTemporaryWindowLabel,
   getSelectedPlayerId,
@@ -215,31 +213,25 @@ export function createSquadRosterRenderer({
     const toggleLabel = isCollapsed ? `Show ${players.length}` : "Hide";
     return `
     <section class="squad-roster-section is-${escapeHtml(key)}${isCollapsed ? " is-collapsed" : ""}" data-squad-roster-section="${escapeHtml(key)}">
-      <header class="squad-roster-section-head">
-        <div>
-          <h2>${escapeHtml(section.title || "Squad")}</h2>
-          <span>${escapeHtml(section.subtitle || `${players.length} visible`)}</span>
-        </div>
-        ${
-          section.collapsible
-            ? `<button type="button" class="squad-roster-pill is-temporary squad-roster-section-toggle" style="margin-left:auto;border:0;cursor:pointer;" data-squad-temporary-toggle aria-expanded="${isCollapsed ? "false" : "true"}">${escapeHtml(toggleLabel)}</button>`
-            : ""
-        }
-      </header>
+      ${section.title ? `
+        <header class="squad-roster-section-head">
+          <div>
+            <h2>${escapeHtml(section.title)}</h2>
+            <span>${escapeHtml(section.subtitle)}</span>
+          </div>
+          ${
+            section.collapsible
+              ? `<button type="button" class="squad-roster-pill is-temporary squad-roster-section-toggle" style="margin-left:auto;border:0;cursor:pointer;" data-squad-temporary-toggle aria-expanded="${isCollapsed ? "false" : "true"}">${escapeHtml(toggleLabel)}</button>`
+              : ""
+          }
+        </header>
+      ` : ""}
       ${isCollapsed ? "" : renderPlayerTable(players, section.emptyText, options)}
     </section>
   `;
   };
 
-  const getRosterListSummary = (visibleSummary = {}, rosterSummary = {}) => {
-    const visible = visibleSummary.squadCount || 0;
-    const total = rosterSummary.squadCount || 0;
-    const players = total === 1 ? "player" : "players";
-    return visible === total ? `${total} ${players}` : `${visible} of ${total} ${players}`;
-  };
-
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {
-    const rosterSummary = summaries.rosterSummary || getPlayerProfileRosterSummary(getAllPlayerProfiles());
     const renderOptions = {
       medicalStateReady: summaries.medicalStateReady === true,
       includeTrainingAvailability: summaries.includeTrainingAvailability !== false,
@@ -261,16 +253,12 @@ export function createSquadRosterRenderer({
       });
       renderOptions.medicalSnapshotsByPlayerId = matchedSnapshots;
     }
-    const visibleSummary = (matchedPlayers === visiblePlayers && summaries.visibleSummary) || getPlayerProfileRosterSummary(matchedPlayers);
-    const listSummary = getRosterListSummary(visibleSummary, rosterSummary);
     const squadPlayers = matchedPlayers.filter(playerProfileCountsInSquad);
     const matchedPlayerIds = new Set(matchedPlayers.map((player) => player.id));
     const temporaryPlayers = getAllTemporaryPlayerProfiles().filter((player) => matchedPlayerIds.has(player.id));
     if (!squadPlayers.length && !temporaryPlayers.length) {
       return renderRosterSection({
         key: "empty",
-        title: "Squad List",
-        subtitle: listSummary,
         players: [],
         emptyText: "No players found. Adjust the search or filters.",
       }, renderOptions);
@@ -279,8 +267,6 @@ export function createSquadRosterRenderer({
       squadPlayers.length
         ? renderRosterSection({
             key: "squad",
-            title: "Squad List",
-            subtitle: listSummary,
             players: squadPlayers,
           }, renderOptions)
         : "",
@@ -308,7 +294,6 @@ export function createSquadRosterRenderer({
     renderPlayerRow,
     renderPlayerTable,
     renderRosterSection,
-    getRosterListSummary,
     renderRosterSections,
   };
 }

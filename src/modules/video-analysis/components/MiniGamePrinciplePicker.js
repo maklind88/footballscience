@@ -96,23 +96,18 @@ export function selectedMiniGamePrincipleIds(state = {}) {
 export function renderMiniGamePrincipleLauncher(state = {}, hotkey = "") {
   const shortcut = codingHotkeyMarkup(hotkey);
   return `
-    <section class="video-analysis-code-group video-analysis-mg-principle-launcher">
-      <div class="video-analysis-code-group__header">
-        <span>MG Principle</span>
-      </div>
-      <button
-        type="button"
-        class="video-analysis-code-button video-analysis-mg-picker-button"
-        data-video-analysis-mg-principles-open
-        style="--video-analysis-button-color: #d97706"
-        aria-haspopup="dialog"
-        ${shortcut.attribute}
-      >
-        <span class="video-analysis-code-button__label">MG Principle</span>
-        ${shortcut.badge}
-        ${renderTagButtonFeedback(state, "mg")}
-      </button>
-    </section>
+    <button
+      type="button"
+      class="video-analysis-code-button video-analysis-mg-picker-button"
+      data-video-analysis-mg-principles-open
+      style="--video-analysis-button-color: #d97706"
+      aria-haspopup="dialog"
+      ${shortcut.attribute}
+    >
+      <span class="video-analysis-code-button__label">MG Principle</span>
+      ${shortcut.badge}
+      ${renderTagButtonFeedback(state, "mg")}
+    </button>
   `;
 }
 

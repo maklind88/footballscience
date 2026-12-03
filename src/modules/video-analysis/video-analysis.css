@@ -2210,34 +2210,15 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 .video-analysis-code-window-dock .video-analysis-moment-tag-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 4px;
+  gap: 4px;
   min-width: 0;
-  border-block-start: 1px solid var(--fs-code-line, var(--fs-border, #e4e9e6));
-  padding-block-start: 6px;
-}
-
-.video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group {
-  min-width: 0;
-}
-
-.video-analysis-code-window-dock .video-analysis-outcome-launcher {
-  grid-column: 1 / -1;
 }
 
 .video-analysis-outcome-buttons {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
-}
-
-.video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group__header {
-  min-width: 0;
-}
-
-.video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group__header span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .video-analysis-code-window-dock .video-analysis-mg-picker-button,

@@ -12,23 +12,18 @@ function unitEditorDraftOptions(state = {}) {
 export function renderUnitLauncher(state = {}, hotkey = "") {
   const shortcut = codingHotkeyMarkup(hotkey);
   return `
-    <section class="video-analysis-code-group video-analysis-unit-launcher">
-      <div class="video-analysis-code-group__header">
-        <span>Unit</span>
-      </div>
-      <button
-        type="button"
-        class="video-analysis-code-button video-analysis-unit-picker-button"
-        data-video-analysis-unit-open
-        style="--video-analysis-button-color: #0f766e"
-        aria-haspopup="dialog"
-        ${shortcut.attribute}
-      >
-        <span class="video-analysis-code-button__label">Unit</span>
-        ${shortcut.badge}
-        ${renderTagButtonFeedback(state, "unit")}
-      </button>
-    </section>
+    <button
+      type="button"
+      class="video-analysis-code-button video-analysis-unit-picker-button"
+      data-video-analysis-unit-open
+      style="--video-analysis-button-color: #0f766e"
+      aria-haspopup="dialog"
+      ${shortcut.attribute}
+    >
+      <span class="video-analysis-code-button__label">Unit</span>
+      ${shortcut.badge}
+      ${renderTagButtonFeedback(state, "unit")}
+    </button>
   `;
 }
 
@@ -47,15 +42,10 @@ function renderOutcomeButton(state, name, color, hotkey) {
 
 export function renderOutcomeTagLauncher(state = {}, hotkeys = {}) {
   return `
-    <section class="video-analysis-code-group video-analysis-outcome-launcher">
-      <div class="video-analysis-code-group__header">
-        <span>Outcome</span>
-      </div>
-      <div class="video-analysis-outcome-buttons">
-        ${renderOutcomeButton(state, "Positive", "#18805b", hotkeys.Positive)}
-        ${renderOutcomeButton(state, "Development", "#b45309", hotkeys.Development)}
-      </div>
-    </section>
+    <div class="video-analysis-outcome-buttons" role="group" aria-label="Outcome">
+      ${renderOutcomeButton(state, "Positive", "#18805b", hotkeys.Positive)}
+      ${renderOutcomeButton(state, "Development", "#b45309", hotkeys.Development)}
+    </div>
   `;
 }
 

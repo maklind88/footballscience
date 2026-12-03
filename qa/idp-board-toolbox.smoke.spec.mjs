@@ -12,9 +12,9 @@ async function expectUprightPitch(pitch) {
   expect(topBox.y + topBox.height).toBeLessThan(bottomBox.y);
 }
 
-for (const width of [1450, 390]) {
+for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, height: 850 }]) {
   test(`IDP toolbox, material, drawing and history at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 850 });
+    await page.setViewportSize({ width, height });
     const profile = { playerId: "p1", playerName: "Ashley Sanchez" };
     const interventions = [];
     const errors = [];
@@ -69,8 +69,14 @@ for (const width of [1450, 390]) {
         return {
           ratio: pitch.width / pitch.height,
           width: pitch.width,
+          height: pitch.height,
           pitchTop: pitch.top,
           toolbarBottom: toolbar.bottom,
+          toolbarRight: toolbar.right,
+          toolbarTop: toolbar.top,
+          stageLeft: stage.left,
+          stageTop: stage.top,
+          rightInset: stage.right - pitch.right,
           stageWidth: stage.width,
           modalWidth: modal.getBoundingClientRect().width,
           fitsStage: pitch.left >= stage.left - 1 && pitch.right <= stage.right + 1
@@ -79,9 +85,16 @@ for (const width of [1450, 390]) {
       });
       expect(fit.ratio).toBeCloseTo(ratio, 1);
       expect(fit.fitsStage).toBe(true);
-      expect(fit.toolbarBottom).toBeLessThanOrEqual(fit.pitchTop + 1);
-      expect(fit.stageWidth).toBeGreaterThan(fit.modalWidth * .9);
-      if (mode === "full-wide" && width === 390) expect(fit.width).toBeGreaterThan(fit.modalWidth * .8);
+      if (width === 390) {
+        expect(fit.toolbarBottom).toBeLessThanOrEqual(fit.pitchTop + 1);
+        expect(fit.stageWidth).toBeGreaterThan(fit.modalWidth * .9);
+        if (mode === "full-wide") expect(fit.width).toBeGreaterThan(fit.modalWidth * .8);
+      } else {
+        expect(fit.stageLeft).toBeGreaterThan(fit.toolbarRight);
+        expect(fit.stageTop).toBeCloseTo(fit.toolbarTop, 0);
+        expect(fit.rightInset).toBeLessThan(30);
+        if (mode === "full") expect(fit.height).toBeGreaterThan(height * .78);
+      }
     }
     await modal.getByRole("tab", { name: "Players", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
@@ -178,6 +191,11 @@ for (const width of [1450, 390]) {
     await page.locator("[data-idp-board-open]").click();
     await expect(pitchView).toHaveValue("full");
     await expect(page.locator(".session-tactical-cone").last()).toBeVisible();
+    const timeline = modal.getByRole("group", { name: "Exercise animation" });
+    await expect(timeline.getByRole("button", { name: "Next frame", exact: true })).toBeInViewport();
+    if (width > 860) {
+      expect(await timeline.evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBeLessThanOrEqual(1);
+    }
     expect(errors).toEqual([]);
   });
 }

@@ -1,10 +1,20 @@
 .idp-profile-player-board-page .session-tacticalboard-modal.idp-board-editor {
+  --idp-board-height: min(calc(100dvh - 16px), 1100px);
+  --idp-pitch-ratio: 65 / 105;
   width: min(calc(100vw - 16px), 1680px);
-  height: min(calc(100dvh - 16px), 1100px);
-  max-height: min(calc(100dvh - 16px), 1100px);
+  height: var(--idp-board-height);
+  max-height: var(--idp-board-height);
   padding: clamp(10px, 1.25vw, 18px);
   gap: 4px;
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.idp-profile-player-board-page .session-visual-modal.has-readonly-playback {
+  height: min(92dvh, 960px);
+  max-height: 92dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
 }
 
 .idp-board-editor .session-library-modal-head {
@@ -49,7 +59,6 @@
 }
 
 .idp-board-editor .session-tacticalboard-canvas-wrap .session-visual-board-editor {
-  --idp-pitch-ratio: 65 / 105;
   --session-visual-runoff: clamp(6px, .9cqw, 12px);
   width: min(100cqw, calc(100cqh * var(--idp-pitch-ratio)));
   aspect-ratio: var(--idp-pitch-ratio);
@@ -57,10 +66,9 @@
   justify-self: center;
 }
 
-.idp-board-editor .session-visual-board.session-visual-board-landscape { --idp-pitch-ratio: 105 / 65; }
-.idp-board-editor .session-visual-board.session-visual-board-mode-attacking-half,
-.idp-board-editor .session-visual-board.session-visual-board-mode-defending-half { --idp-pitch-ratio: 65 / 52.5; }
-.idp-board-editor .session-visual-board.session-visual-board-mode-goalkeeper { --idp-pitch-ratio: 65 / 33; }
+.idp-board-editor:has(.session-visual-board-editor.session-visual-board-landscape) { --idp-pitch-ratio: 105 / 65; }
+.idp-board-editor:has(.session-visual-board-editor:is(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half)) { --idp-pitch-ratio: 65 / 52.5; }
+.idp-board-editor:has(.session-visual-board-editor.session-visual-board-mode-goalkeeper) { --idp-pitch-ratio: 65 / 33; }
 
 .idp-board-editor .session-tacticalboard-canvas-wrap .session-visual-board-surface {
   inset: var(--session-visual-runoff) calc(var(--session-visual-runoff) * var(--idp-pitch-ratio));
@@ -309,7 +317,6 @@ body.is-dark-mode .idp-board-editor .session-library-modal-head h2,
 body.is-dark-mode .idp-board-editor .session-library-modal-head > div > span,
 body.is-dark-mode .idp-board-editor .session-tacticalboard-settings label > span { color: var(--idp-ink); }
 
-body.is-dark-mode .idp-board-editor .session-tacticalboard-toolbox { border: 0; background: none; box-shadow: none; }
 body.is-dark-mode .idp-board-editor .session-tacticalboard-inspector { background: #242b28; }
 body.is-dark-mode .idp-board-editor .session-tactical-playback { color: var(--idp-ink); border-color: var(--idp-line); }
 body.is-dark-mode .idp-board-editor select,
@@ -331,6 +338,76 @@ body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed
   }
 
   .idp-board-tool-tabs { justify-self: start; }
+}
+
+@media (min-width: 860px) {
+  .idp-profile-player-board-page .session-tacticalboard-overlay { padding: 8px; }
+
+  .idp-profile-player-board-page .session-tacticalboard-modal.idp-board-editor {
+    --idp-toolbox-width: clamp(220px, 22vw, 264px);
+    /* Fit the editor around the pitch, allowing room for the header and timeline. */
+    width: min(calc(100vw - 16px), 1680px, max(690px, calc(var(--idp-toolbox-width) + 42px + (var(--idp-board-height) - 6rem) * var(--idp-pitch-ratio))));
+    padding: 10px 14px;
+  }
+
+  .idp-board-editor:not(.is-previewing-animation) .session-tacticalboard-layout {
+    grid-template-columns: var(--idp-toolbox-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .idp-board-editor .session-tacticalboard-canvas-wrap .session-visual-board-editor {
+    justify-self: end;
+  }
+
+  .idp-board-editor .session-tacticalboard-canvas-wrap { padding-block: 2px; }
+
+  .idp-board-editor .session-tacticalboard-toolbox {
+    grid-template-areas: "commands" "categories" "tools" "view";
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 10px;
+    height: 100%;
+    padding: 10px;
+    border: 1px solid var(--idp-line);
+    border-radius: 10px;
+    background: var(--idp-panel);
+    overflow: auto;
+  }
+
+  .idp-board-tool-tabs { justify-self: stretch; }
+  .idp-board-tool-tabs button { flex: 1; }
+
+  .idp-board-tool-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0;
+    overflow: visible;
+  }
+
+  .idp-board-tool-grid .session-tactical-tool-button { min-width: 0; min-height: 50px; }
+  .idp-board-tool-grid .session-tactical-tool-label { white-space: normal; text-align: center; }
+
+  .idp-board-view-actions { display: grid; justify-self: stretch; }
+  .idp-board-editor .idp-board-view-actions select { width: 100%; max-width: none; }
+
+  .idp-board-editor .session-tacticalboard-inspector {
+    position: static;
+    width: 100%;
+    max-height: none;
+    margin-top: 6px;
+    box-shadow: none;
+  }
+
+  .idp-board-editor .session-tactical-playback { flex-wrap: nowrap; gap: 5px; }
+  .idp-board-editor .session-tactical-playback button { width: 30px; height: 30px; }
+  .idp-board-editor .session-tactical-playback :is(.session-tactical-next-frame, .session-tactical-reset-animation) { width: auto; }
+  .idp-board-editor .session-tactical-playhead { flex-basis: 3rem; min-width: 2.5rem; }
+  .idp-board-editor .session-tactical-playback output { flex-basis: auto; padding-inline: 3px; white-space: nowrap; }
+  .idp-board-editor .session-tactical-playback select { width: 3.4rem; }
+  .idp-board-editor .session-tactical-frame-navigation { flex-basis: 5.8rem; min-width: 5.4rem; }
+  .idp-board-editor .session-tactical-frame-navigation select { flex-basis: 3.4rem; }
+  .idp-board-editor .session-tactical-playback-frames { height: 34px; }
 }
 
 @media (max-width: 620px) {

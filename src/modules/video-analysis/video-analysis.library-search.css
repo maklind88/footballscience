@@ -2,12 +2,12 @@
   min-width: 0;
 }
 
-.video-analysis-library-search__query {
+:is(.video-analysis-library-search__query, .video-analysis-clip-library__search) {
   position: relative;
   min-width: 0;
 }
 
-.video-analysis-library-search__query > svg {
+:is(.video-analysis-library-search__query, .video-analysis-clip-library__search) > svg {
   position: absolute;
   inset-inline-start: 11px;
   inset-block-start: 50%;

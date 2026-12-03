@@ -347,7 +347,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 }
 
 @media (max-width: 620px) {
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library-toolbar input {
+  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library__search {
     grid-column: 1 / -1;
   }
 

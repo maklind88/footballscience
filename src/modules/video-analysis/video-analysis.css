@@ -3952,6 +3952,12 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   font-size: 13px;
 }
 
+.video-analysis-clip-library__search input {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline-start: 34px;
+}
+
 .video-analysis-clip-library-toolbar button,
 .video-analysis-clip-library-saved button,
 .video-analysis-clip-library-group header button,

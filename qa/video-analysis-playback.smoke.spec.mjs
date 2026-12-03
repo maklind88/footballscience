@@ -938,6 +938,9 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(library.locator(":scope > :first-child")).toHaveAttribute("aria-label", "Clip library filters");
   await expect(library.locator(".video-analysis-clip-library-hero")).toHaveCount(0);
   const filters = library.getByRole("region", { name: "Clip library filters", exact: true });
+  const search = filters.getByRole("searchbox", { name: "Search clips" });
+  await expect(filters.locator('.video-analysis-clip-library__search > svg[aria-hidden="true"]')).toBeVisible();
+  await expect(search).toHaveCSS("padding-inline-start", "34px");
   await expect(filters.getByRole("combobox")).toHaveCount(3);
   await expect(filters.locator('[data-video-analysis-filter="outcome"]')).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
@@ -946,6 +949,12 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toBeDisabled();
   await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
+
+  await search.fill("under pressure");
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await expect(library.locator(".video-analysis-clip-library-card")).toContainText("Build Up");
+  await filters.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
 
   await page.locator('[data-video-analysis-clip-library-select="clip-build-third"]').check({ force: true });
   await page.locator('[data-video-analysis-clip-library-select="clip-press-counter"]').check({ force: true });

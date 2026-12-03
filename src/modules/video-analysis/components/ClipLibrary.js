@@ -11,6 +11,7 @@ import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
 import { renderClipIntelligence } from "./ClipIntelligence.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 
 function primaryPlayerLabel(clip = {}) {
@@ -44,7 +45,10 @@ function renderFilters(state = {}) {
   const filters = state.filters || {};
   return `
     <section class="video-analysis-clip-library-toolbar" aria-label="Clip library filters">
-      <input type="search" placeholder="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
+      <div class="video-analysis-clip-library__search">
+        ${playerHeaderIcon("search")}
+        <input type="search" placeholder="Search clips" aria-label="Search clips" title="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
+      </div>
       <select data-video-analysis-filter="subPhase">
         <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
       </select>

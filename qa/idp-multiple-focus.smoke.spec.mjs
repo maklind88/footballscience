@@ -99,17 +99,27 @@ for (const width of [1450, 390]) {
     await expect(goalForm.locator('[name="focusId"]')).toHaveValue("main-focus");
     await goalForm.locator('[name="focusId"]').selectOption("secondary-focus");
     await goalForm.locator('[name="title"]').fill("Scan before three receptions");
+    const category = goalForm.locator('[name="category"]');
+    await expect(category).toBeVisible();
+    await category.selectOption("Psychological");
+    await goalForm.getByLabel("Goal type").selectOption("leadership");
+    await expect(category).toBeHidden();
+    await goalForm.getByLabel("Goal type").selectOption("supporting");
+    await expect(category).toBeVisible();
+    await expect(category).toHaveValue("Psychological");
+    await expect(goalForm.locator('[name="title"]')).toHaveValue("Scan before three receptions");
     await goalForm.locator('button[type="submit"]').click();
     const supportingGoals = page.getByRole("region", { name: "Supporting goal", exact: true });
     await expect(supportingGoals.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
     await expect(supportingGoals.locator(".idp-development-slot-empty")).toHaveCount(0);
-    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", goalRole: "supporting" });
+    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", goalRole: "supporting", category: "Psychological" });
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
 
     await page.getByRole("button", { name: "Add goal (Leadership goal)", exact: true }).click();
     await expect(goalForm.getByLabel("Goal type")).toHaveValue("leadership");
+    await expect(category).toBeHidden();
     await expect(goalForm.locator('[name="focusId"]')).toHaveValue("");
     await expect(goalForm.locator('[name="focusId"] option[value="main-focus"]')).toHaveCount(1);
     await goalForm.locator('[name="title"]').fill("Call the trigger for the press");

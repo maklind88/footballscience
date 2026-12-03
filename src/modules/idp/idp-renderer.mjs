@@ -21,6 +21,8 @@ import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-p
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
 
+const goalCategories = idpDevelopmentCategories.filter((category) => category !== "Leadership");
+
 const defaultUiState = Object.freeze({
   selectedPlayerId: "",
   statusFilter: "All",
@@ -1116,11 +1118,11 @@ function goalFormValue(value = "") {
 
 function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", initialRole = "") {
   const goalId = goal?.id || "";
-  const isLeadership = mode === "leadership-goal" || goal?.goalRole === "leadership" || goal?.category === "Leadership";
-  const preferredRole = idpGoalRoles.includes(initialRole) ? initialRole : "";
-  const selectedRole = goal?.goalRole || (isLeadership ? "leadership" : preferredRole || "supporting");
-  const focusCategory = preferredRole && focus?.category === "Leadership" ? "Tactical" : focus?.category;
-  const selectedCategory = goal?.category || (isLeadership ? "Leadership" : focusCategory || "Tactical");
+  const preferredRole = mode === "leadership-goal" ? "leadership" : initialRole;
+  const selectedRole = goalSlotRole(goal || { goalRole: preferredRole });
+  const isLeadership = selectedRole === "leadership";
+  const category = goal?.category || focus?.category;
+  const selectedCategory = goalCategories.includes(category) ? category : "Tactical";
   const defaultFocusId = !isLeadership && focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const focusId = goal ? goal.focusId || "" : defaultFocusId;
   return `
@@ -1137,13 +1139,13 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
             <span>Why it matters</span>
             <textarea name="description" rows="3" placeholder="What should change in the player's game?">${escapeHtml(goal?.description || "")}</textarea>
           </label>
-          <label>
+          <label class="idp-goal-role-field">
             <span>Goal type</span>
             <select name="goalRole">${optionList(idpGoalRoles, selectedRole, goalRoleLabel)}</select>
           </label>
-          <label>
+          <label class="idp-goal-category-field">
             <span>Category</span>
-            <select name="category">${optionList(idpDevelopmentCategories, selectedCategory)}</select>
+            <select name="category">${optionList(goalCategories, selectedCategory)}</select>
           </label>
           ${renderFocusSelect(detail, focusId)}
         </div>

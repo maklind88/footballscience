@@ -559,12 +559,17 @@ export function createIdpActions({ store, api, context = {} }) {
     const detail = store.getState().playerDetail;
     const focusId = persistedFocusId({ id: formData.get("focusId") || "" });
     const goalId = persistedGoalId({ id: formData.get("goalId") || "" });
+    const selectedRole = formData.get("goalRole") || "supporting";
+    const isLeadership = selectedRole === "leadership";
+    const existing = detail?.goals?.find((goal) => goal.id === goalId);
+    const keepLeadership = isLeadership && (existing?.goalRole === "leadership" || existing?.category === "Leadership");
+    const category = formData.get("category") || "Tactical";
     const payload = {
       id: goalId,
       playerId,
       focusId,
-      goalRole: formData.get("goalRole") || "supporting",
-      category: formData.get("category") || "Tactical",
+      goalRole: keepLeadership ? existing.goalRole : selectedRole,
+      category: keepLeadership ? existing.category : isLeadership ? "Leadership" : category,
       title: formData.get("title") || "",
       description: formData.get("description") || "",
       metricLabel: formData.get("metricLabel") || "Coach observation",

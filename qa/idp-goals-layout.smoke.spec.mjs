@@ -91,6 +91,7 @@ for (const width of [1450, 390]) {
     const dialog = page.getByRole("dialog", { name: "Create development goal" });
     await expect(dialog.getByRole("heading", { name: "Create development goal" })).toBeFocused();
     await expect(dialog.getByLabel("Goal type")).toHaveValue("primary");
+    await expect(dialog.getByRole("combobox", { name: "Category", exact: true })).toBeVisible();
     const goalInput = dialog.getByLabel("Goal", { exact: true });
     const focusSelect = dialog.getByLabel("Focus (optional)");
     await expect(goalInput).toHaveValue("");
@@ -129,6 +130,11 @@ for (const width of [1450, 390]) {
     const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
     await expect(leadership).toContainText("Organise the midfield before the restart");
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
+    await leadership.getByRole("button", { name: "Edit", exact: true }).click();
+    const editLeadership = page.getByRole("dialog", { name: "Edit development goal" });
+    await expect(editLeadership.getByLabel("Goal type")).toHaveValue("leadership");
+    await expect(editLeadership.locator('[name="category"]')).toBeHidden();
+    await editLeadership.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });

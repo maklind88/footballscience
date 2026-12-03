@@ -75,6 +75,8 @@
 
 .idp-goal-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .idp-goal-fields > :is(.idp-form-wide, .idp-focus-select) { grid-column: 1 / -1; }
+.idp-goal-fields:has(.idp-goal-role-field option[value="leadership"]:checked) > .idp-goal-role-field { grid-column: 1 / -1; }
+.idp-goal-fields:has(.idp-goal-role-field option[value="leadership"]:checked) > .idp-goal-category-field { display: none; }
 .idp-goal-dialog .idp-goal-form label { min-width: 0; gap: 4px; }
 .idp-goal-dialog .idp-goal-form label span { font-size: .8rem; font-weight: 650; text-transform: none; }
 

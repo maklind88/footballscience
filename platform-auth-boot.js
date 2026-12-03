@@ -73,6 +73,7 @@
   const SESSION_PLANNER_BLOCK_MERGE_FIELD_SET = new Set(SESSION_PLANNER_BLOCK_MERGE_FIELDS);
   const PERIODIZATION_STATE_KEY = "football-periodization-v2";
   const SCHEDULE_STATE_KEY = "football-schedule-v1";
+  const HOME_TASKS_STATE_KEY = "football-dashboard-tasks-v1";
   const CENTRAL_STATE_KEYS = new Set([
     WORKSPACE_HUB_STATE_KEY,
     PLATFORM_STRUCTURE_STATE_KEY,
@@ -85,7 +86,7 @@
     "football-session-exercise-library-backup-v1",
     "football-session-exercise-library-folders-v1",
     "football-session-exercise-library-folders-backup-v1",
-    "football-dashboard-tasks-v1",
+    HOME_TASKS_STATE_KEY,
     "football-dashboard-notification-seen-v1",
     "football-dashboard-tutorial-prefs-v1",
     "football-dashboard-news-seen-v1",
@@ -1121,7 +1122,7 @@ async function getActiveAccessToken() {
     ) {
       return false;
     }
-    if (options.forceApply) {
+    if (options.forceApply && !(key === HOME_TASKS_STATE_KEY && pendingEntry.pendingCentralSync)) {
       return true;
     }
     if (

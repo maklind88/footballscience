@@ -2,10 +2,12 @@ import { createSnapshotCompatibleReader } from './snapshot-compatible-reader.mjs
 import { encodeSnapshotReview } from './snapshot-history-format.mjs';
 import { createSnapshotRecoveryDrafts } from './snapshot-recovery-draft-service.mjs';
 import { mountSnapshotRecoveryDraftPanel } from './snapshot-recovery-draft-panel.mjs';
+import { homeTasksStorageKey, projectHomeTasksValue } from '../modules/home/tasks.mjs';
 
 export async function openSnapshotHistory({win,documentRef:doc=win.document,indexedDB=win.indexedDB,
   databaseName,storeName='snapshots',getScope,protectedStorageKeys,storageLabels={},canPrepareRecoveryDraft=()=>false}) {
   const scope=getScope();
+  const actorId=win.platformAuthStore?.getCurrentUser?.()?.id;
   if(!scope||!doc?.body||doc.querySelector('dialog[data-snapshot-history]'))return;
   const focus=doc.activeElement,keys=new Set(protectedStorageKeys);
   let invalid=false, generation=0, requestSequence=0, selectedSource='legacy';
@@ -74,8 +76,9 @@ export async function openSnapshotHistory({win,documentRef:doc=win.document,inde
         summary.textContent=Object.hasOwn(storageLabels,key)?storageLabels[key]:'Saved module';details.append(summary);
         details.addEventListener('toggle',()=>{
           if(!details.open||details.dataset.loaded||!current())return;
-          details.dataset.loaded='true';const pre=doc.createElement('pre');pre.textContent=value.slice(0,20000);details.append(pre);
-          if(value.length>20000){const note=doc.createElement('p');note.textContent='Preview shortened. Download the review file for the complete copy.';details.append(note);}
+          const preview=key===homeTasksStorageKey?projectHomeTasksValue(value,actorId):value;
+          details.dataset.loaded='true';const pre=doc.createElement('pre');pre.textContent=preview.slice(0,20000);details.append(pre);
+          if(preview.length>20000){const note=doc.createElement('p');note.textContent='Preview shortened. Download the review file for the complete copy.';details.append(note);}
         });section.append(details);
       }
       const download=doc.createElement('button');download.type='button';download.textContent='Download review file';
@@ -88,7 +91,7 @@ export async function openSnapshotHistory({win,documentRef:doc=win.document,inde
           status.textContent='This copy changed or could not be verified. Close and reopen the review.';return;
         }
         try{
-          const text=encodeSnapshotReview(copy,scope,keys);
+          const text=encodeSnapshotReview(copy,scope,keys,actorId);
           if(!current())return;
           const url=win.URL.createObjectURL(new win.Blob([text],{type:'application/json'}));
           const link=doc.createElement('a');link.href=url;link.download=`football-science-review-${row.createdAt.replace(/[^0-9T]/g,'-')}.json`;

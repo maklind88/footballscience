@@ -19,6 +19,18 @@ function parseTaskTime(value) {
   return Number.isFinite(time) ? time : 0;
 }
 
+export function canViewHomeTask(task, actorId) {
+  if (!actorId || ![task?.id, task?.title, task?.createdBy, task?.assignedTo].every(value =>
+    typeof value === "string" && value.trim())) return false;
+  if (task.scope === "personal") return task.createdBy === actorId && task.assignedTo === actorId;
+  if (![undefined, null, "", "team"].includes(task.scope)) return false;
+  return task.createdBy === actorId || task.assignedTo === actorId;
+}
+
+export function projectHomeTasksValue(rawValue, actorId) {
+  return JSON.stringify(parseHomeTasksPayload(rawValue).filter(task => canViewHomeTask(task, actorId)));
+}
+
 export function parseHomeTasksPayload(rawValue) {
   if (Array.isArray(rawValue)) {
     return rawValue;

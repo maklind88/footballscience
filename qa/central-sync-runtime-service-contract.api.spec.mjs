@@ -651,6 +651,7 @@ function createServiceHarness(options = {}) {
         hydrating: Boolean(options.hydrating),
         metadata: {
           "football-schedule-v1": { revision },
+          "football-dashboard-tasks-v1": { revision },
           "football-dashboard-presentation-mode-v1": { revision },
           "football-session-planner-v1": { revision },
           "football-set-pieces-room-v1": { revision },
@@ -1343,33 +1344,31 @@ test("central sync runtime persists the acknowledged revision after a conflict r
   });
 });
 
-test("central sync runtime preserves a conflicted Schedule edit instead of force-hydrating it away", async () => {
-  const value = "{\"events\":[{\"id\":\"training-1\"}]}";
-  const harness = createServiceHarness({
-    syncResult: { ok: false, conflict: true, status: 409, currentRevision: 10 },
-  });
-  harness.rawValues.set("football-schedule-v1", value);
+for (const [name, key, draft] of [
+  ["Schedule", "football-schedule-v1", { events: [{ id: "training-1" }] }],
+  ["Home", "football-dashboard-tasks-v1", [
+    { id: "task-1", title: "Local task", scope: "personal", createdBy: "coach-1", assignedTo: "coach-1" },
+  ]],
+]) {
+  test(`central sync runtime preserves a conflicted ${name} edit instead of force-hydrating it away`, async () => {
+    const value = JSON.stringify(draft);
+    const harness = createServiceHarness({
+      syncResult: { ok: false, conflict: true, status: 409, currentRevision: 10 },
+      hydrateResult: true,
+      onHydrate: ({ rawValues }) => rawValues.set(key, "newer server value"),
+    });
+    harness.rawValues.set(key, value);
 
-  harness.service.queueCentralStateWrite("football-schedule-v1", value);
-  await harness.service.flushCentralStateWrites();
+    harness.service.queueCentralStateWrite(key, value);
+    await harness.service.flushCentralStateWrites();
 
-  expect(harness.syncCalls).toEqual([
-    {
-      key: "football-schedule-v1",
-      value,
-      options: { removed: false, baseRevision: 7 },
-    },
-  ]);
-  expect(harness.manifest.entries["football-schedule-v1"]).toMatchObject({
-    pendingCentralSync: true,
+    expect(harness.syncCalls).toEqual([{ key, value, options: { removed: false, baseRevision: 7 } }]);
+    expect(harness.manifest.entries[key]).toMatchObject({ pendingCentralSync: true });
+    expect(harness.rawValues.get(key)).toBe(value);
+    expect(harness.autosaveStatuses).toContainEqual([key, "issue", "Sync needs attention"]);
+    expect(harness.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
   });
-  expect(harness.rawValues.get("football-schedule-v1")).toBe(value);
-  expect(harness.autosaveStatuses).toContainEqual([
-    "football-schedule-v1",
-    "issue",
-    "Sync needs attention",
-  ]);
-});
+}
 
 test("central sync runtime serializes overlapping Schedule generations and advances the second base revision", async () => {
   const firstValue = "{\"events\":[{\"id\":\"training-a\"}]}";

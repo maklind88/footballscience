@@ -1,4 +1,5 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
+import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
 
 export function createCentralSyncRuntimeService(deps = {}) {
   const {
@@ -781,8 +782,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
             flushIssue = finishAcknowledgedWrite(write, retryResult) || flushIssue;
             continue;
           }
-          if (write.key === scheduleStorageKey) {
-            // Schedule is a shared revision-guarded blob. A forced hydration
+          if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey) {
+            // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.
           } else if (write.key !== sessionPlannerStorageKey && !write.retainedGeneration) {

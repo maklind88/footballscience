@@ -250,3 +250,38 @@ test('clinical content stays out of the shared preview while the admin export pr
   const content=JSON.parse(await readFile(await (await promise).path(),'utf8'));
   expect(content.versions[0]).toEqual(await page.evaluate(()=>row));
 });
+
+test('historical Home previews and downloads preserve the stored copy and show only this participant', async ({ page }) => {
+  await isolated(page);
+  const key = 'football-dashboard-tasks-v1';
+  await page.evaluate(async homeKey => {
+    window.platformAuthStore = { getCurrentUser: () => ({ id: 'actor-a' }) };
+    row.storage[homeKey] = JSON.stringify([
+      { id: 'my-private', title: 'My private task', scope: 'personal', createdBy: 'actor-a', assignedTo: 'actor-a' },
+      { id: 'peer-private', title: 'Peer private task', scope: 'personal', createdBy: 'actor-b', assignedTo: 'actor-b' },
+    ]);
+    row.saveContext.entries[homeKey] = { principalScope: scope, pendingCentralSync: false, serverRevision: 3 };
+    viewOptions.protectedStorageKeys.push(homeKey);
+    viewOptions.storageLabels[homeKey] = 'Home tasks';
+    await put(row);
+    await historyModule.openSnapshotHistory(viewOptions);
+  }, key);
+  const dialog = page.getByRole('dialog', { name: 'Saved browser copies' });
+  await dialog.locator('summary').filter({ hasText: 'Home tasks' }).click();
+  await expect(dialog.locator('pre')).toContainText('My private task');
+  await expect(dialog).not.toContainText('Peer private task');
+
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download review file' }).click();
+  const exported = JSON.parse(await readFile(await (await download).path(), 'utf8')).versions[0];
+  expect(JSON.parse(exported.storage[key]).map(task => task.id)).toEqual(['my-private']);
+  const stored = await page.evaluate(async homeKey => {
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction('snapshots', 'readonly').objectStore('snapshots').get(row.id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return JSON.parse(record.storage[homeKey]).map(task => task.id);
+  }, key);
+  expect(stored).toEqual(['my-private', 'peer-private']);
+});

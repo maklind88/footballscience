@@ -1,3 +1,5 @@
+import { homeTasksStorageKey, projectHomeTasksValue } from '../modules/home/tasks.mjs';
+
 // A whole-platform copy is exportable only when every part has the same owner.
 // Unknown/legacy recovery formats stay with their module's recovery flow.
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -15,8 +17,19 @@ export function isReviewableSnapshot(row, scope, allowedKeys) {
   return Object.entries(row.storage).every(([key,value]) => allowedKeys.has(key) && typeof value === 'string' &&
     row.saveContext.entries[key]?.principalScope === scope);
 }
-export function encodeSnapshotReview(row, scope, allowedKeys) {
+export function encodeSnapshotReview(row, scope, allowedKeys, actorId) {
   if (!isReviewableSnapshot(row, scope, allowedKeys)) throw new Error('This copy cannot be verified for this account.');
+  const originalHomeTasks = row.storage[homeTasksStorageKey];
+  const projectedHomeTasks = originalHomeTasks === undefined ? undefined : projectHomeTasksValue(originalHomeTasks, actorId);
+  if (projectedHomeTasks !== originalHomeTasks) {
+    const storage = { ...row.storage, [homeTasksStorageKey]: projectedHomeTasks };
+    const entries = { ...row.saveContext.entries, [homeTasksStorageKey]: { ...row.saveContext.entries[homeTasksStorageKey] } };
+    delete entries[homeTasksStorageKey].hash;
+    const summary = Object.entries(storage).map(([key, value]) => ({ key, size: value.length }));
+    row = { ...row, storage, saveContext: { ...row.saveContext, entries }, summary: {
+      keyCount: summary.length, totalBytes: summary.reduce((total, entry) => total + entry.size, 0), entries: summary,
+    } };
+  }
   // Deliberately lacks the legacy importer's top-level storage/keys properties.
   return JSON.stringify({ schema:'football-science-snapshot-review-v1', purpose:'review-only', scope, versions:[row] });
 }

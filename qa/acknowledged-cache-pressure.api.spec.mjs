@@ -1,28 +1,55 @@
 import { test, expect } from '@playwright/test';
 import { createAcknowledgedCacheHarness } from './helpers/acknowledged-cache-pressure-harness.mjs';
 
-for (const key of ['football-dashboard-tasks-v1', 'football-schedule-v1', 'football-periodization-v2',
+const homeKey = 'football-dashboard-tasks-v1';
+const ownTask = { id: 'own-task', title: 'Synthetic own task', scope: 'personal', createdBy: 'qa-owner', assignedTo: 'qa-owner' };
+
+for (const key of [homeKey, 'football-schedule-v1', 'football-periodization-v2',
   'football-dashboard-presentation-mode-v1', 'football-medical-team-v1', 'football-session-planner-v3']) {
   test(`verified merged content remains visible with a full native cache: ${key}`, async () => {
     const h = createAcknowledgedCacheHarness(key);
-    h.win.localStorage.setItem(key, 'original edit');
+    const original = key === homeKey ? JSON.stringify([ownTask]) : 'original edit';
+    h.win.platformAuthStore = { getCurrentUser: () => ({ id: 'qa-owner' }) };
+    h.win.localStorage.setItem(key, original);
     h.fail();
     await h.sync.flushCentralStateWrites();
     expect(h.calls).toHaveLength(1);
     expect(h.views).toEqual([{ key, value: 'server merged content' }]);
     expect(h.safety.rawGetItem(key)).toBe('server merged content');
-    expect(h.disk.get(key)).toBe('original edit');
+    expect(h.disk.get(key)).toBe(original);
     expect(h.cache.get(key)).toMatchObject({ durable: false, serverBacked: true });
     expect(h.safety.readManifest().entries[key].pendingCentralSync).toBe(false);
     const backup = h.safety.createBackupEnvelope('test');
-    expect(backup.storage[key]).toBe('original edit');
-    expect(backup.saveContext.entries[key].hash).toBe(h.safety.hashString('original edit'));
+    expect(backup.storage[key]).toBe(original);
+    expect(backup.saveContext.entries[key].hash).toBe(h.safety.hashString(original));
     expect(() => h.win.localStorage.setItem(key, 'unconfirmed successor')).toThrow();
     expect(h.safety.rawGetItem(key)).toBe('server merged content');
     await h.sync.flushCentralStateWrites();
     expect(h.calls).toHaveLength(1);
   });
 }
+
+test('backup export includes only visible Home tasks from a legacy or separated local cache', () => {
+  const h = createAcknowledgedCacheHarness(homeKey);
+  const otherTask = { id: 'other-task', title: 'Synthetic other account private task', scope: 'personal',
+    createdBy: 'qa-colleague', assignedTo: 'qa-colleague' };
+  const rawTasks = JSON.stringify([ownTask, otherTask]);
+  let user = { id: 'qa-owner' };
+  h.win.platformAuthStore = { getCurrentUser: () => user };
+  h.disk.set(homeKey, rawTasks);
+  h.cache.set(homeKey, { value: JSON.stringify([ownTask]), source: 'central-readonly-baseline', durable: false });
+
+  const backup = h.safety.createBackupEnvelope('manual-export');
+  expect(JSON.parse(backup.storage[homeKey])).toEqual([ownTask]);
+  expect(backup.recoverySeparations).toContain(homeKey);
+  expect(JSON.stringify(backup)).not.toContain(otherTask.title);
+
+  user = null;
+  const signedOut = h.safety.createBackupEnvelope('manual-export');
+  expect(JSON.parse(signedOut.storage[homeKey])).toEqual([]);
+  expect(JSON.stringify(signedOut)).not.toContain(ownTask.title);
+  expect(h.disk.get(homeKey)).toBe(rawTasks);
+});
 
 for (const status of [403, 409, 503]) {
   test(`an unaccepted response never becomes a server-backed cache (${status})`, async () => {

@@ -13,6 +13,7 @@ const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js"
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
 const { operationIdentity, findSessionReceipt, commitSessionReceipt, sessionEventId } = require("./_lib/session-save-receipts.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
+const { homeTasksStorageKey, protectHomeTaskWrite, projectHomeTaskEntry } = require("./_lib/home-task-authorization.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
 const warmUpAccess = require("./_lib/session-warm-up-access.js");
@@ -2966,6 +2967,10 @@ async function appendDataSafetyWriteAudit(actor, previousEntry, nextEntry, merge
 }
 
 async function authorizeStateWrite(actor, key, rawValue, removed = false, context = {}) {
+  if (key === homeTasksStorageKey) {
+    return protectHomeTaskWrite(actor, rawValue, { ...context, removed, databaseEnabled: isAppStateDatabaseEnabled() });
+  }
+
   if (key === PLATFORM_APPEARANCE_KEY && removed) {
     return { ok: false, status: 403, reason: "Platform Appearance settings cannot be removed. Publish defaults instead." };
   }
@@ -3107,6 +3112,11 @@ async function checkWarmUpAccess(actor, accessConfig) {
 function filterStateEntriesForActor(actor, entries = {}) {
   const accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]);
   return Object.entries(entries).reduce((filtered, [key, value]) => {
+    if (key === homeTasksStorageKey) {
+      filtered[key] = projectHomeTaskEntry(actor, { key, value }).value;
+      return filtered;
+    }
+
     if (key === WORKSPACE_HUB_KEY) {
       filtered[key] = sanitizeWorkspaceHubRead(value, accessConfig);
       return filtered;
@@ -3155,7 +3165,7 @@ function filterStateMetadataForEntries(metadata = {}, entries = {}) {
     filtered[key] = {
       ...(baseMetadata.removed === true ? { removed: true } : {}),
       updatedAt: baseMetadata.updatedAt || "",
-      updatedBy: baseMetadata.updatedBy || "",
+      updatedBy: key === homeTasksStorageKey ? "" : baseMetadata.updatedBy || "",
       revision: getStateEntryRevision(baseMetadata),
       organizationId: baseMetadata.organizationId || "global",
       moduleId: baseMetadata.moduleId || dataSafetyRegistry.getByKey(key)?.moduleId || "",
@@ -3530,6 +3540,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
     const authorization = await authorizeStateWrite(actor, normalizedKey, rawValue, false, {
       previousEntry,
       clientBaseRevision,
+      batchSeed: true,
     });
     if (!authorization.ok) {
       // A batch entries write is used to seed a device's locally-cached state
@@ -3541,7 +3552,8 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
       // failed state. Skip only pure role/workspace access denials and keep
       // processing the remaining keys; genuine content-safety or write
       // failures for keys the actor can access still abort as before.
-      if (isBatchSeedAccessDenial(authorization)) {
+      if (isBatchSeedAccessDenial(authorization) ||
+          (normalizedKey === homeTasksStorageKey && (authorization.skipSeed || authorization.status === 403))) {
         skipped.push({ key: normalizedKey, reason: authorization.reason });
         continue;
       }
@@ -3602,7 +3614,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
     }
     results.push({
       key: persistedEntry.key,
-      metadata: getStateEntryMetadata(persistedEntry),
+      metadata: getStateEntryMetadata(projectHomeTaskEntry(actor, persistedEntry)),
       merged: Boolean(authorization.merged),
       revision: persistedEntry.revision,
     });
@@ -3649,6 +3661,7 @@ async function sendSessionsOfflineGrant(req, res) {
 
 module.exports = async (req, res) => {
   sendCorsHeaders(res);
+  res.setHeader("Cache-Control", "private, no-store");
 
   if (req.method === "OPTIONS") {
     res.statusCode = 200;
@@ -3970,10 +3983,11 @@ module.exports = async (req, res) => {
     }
 
     const entry = normalizeStateEntry(key, authorization.value, actor, false, previousEntry);
+    const visibleEntry = projectHomeTaskEntry(actor, entry);
     // Verify the reply fits before committing, not after a durable write has succeeded.
     const responseValue = sessionChange || setPieceChange
       ? undefined
-      : await measure("receipt", () => encodeSessionStateValue(req, key, entry.value));
+      : await measure("receipt", () => encodeSessionStateValue(req, key, visibleEntry.value));
     const dateReceipt = sessionChange ? {
       id: sessionChange.id, date: sessionChange.date,
       value: sessionProtocol.sessionDateValue(JSON.parse(entry.value), sessionChange.date),
@@ -4061,7 +4075,7 @@ module.exports = async (req, res) => {
       ok: true,
       key: persistedEntry.key,
       updatedAt: persistedEntry.updatedAt,
-      updatedBy: persistedEntry.updatedBy,
+      updatedBy: visibleEntry.updatedBy,
       revision: persistedEntry.revision,
       organizationId: persistedEntry.organizationId,
       moduleId: persistedEntry.moduleId,
@@ -4070,7 +4084,7 @@ module.exports = async (req, res) => {
       ...(libraryChange ? { libraryChange: { id: libraryChange.id } } : {}),
       ...(dateReceipt ? { sessionChange: encodedReceipt } : {}),
       ...(setPieceReceipt ? { setPieceChange: setPieceReceipt } : {}),
-      metadata: getStateEntryMetadata(persistedEntry),
+      metadata: getStateEntryMetadata(projectHomeTaskEntry(actor, persistedEntry)),
       merged: Boolean(authorization.merged),
     });
   } catch (error) {

@@ -664,6 +664,8 @@ async function getCurrentActor(authHeader) {
   const needsLegacyImageMigration = Boolean(findLegacyProfileImageDataUrl(user.user_metadata));
   const migratedUser = needsLegacyImageMigration ? await migrateLegacyProfileImageForRawUser(user) : null;
   const actor = normalizePlatformUser(migratedUser || user);
+  const appRole = typeof user.app_metadata?.role === "string" ? user.app_metadata.role.trim().toLowerCase() : "";
+  actor.appMetadataRole = ROLE_LOOKUP.has(ROLE_ALIAS_MAP[appRole] || appRole) ? normalizeRole(appRole) : "";
   const previewOwnerId = getEnvValue("PLATFORM_PREVIEW_OWNER_USER_ID").toLowerCase();
   actor.canPreviewWorkspaces =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(previewOwnerId) &&

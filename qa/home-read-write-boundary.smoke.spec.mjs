@@ -4,6 +4,44 @@ import { installSetPiecesCentralFixture, qaCoach } from "./helpers/set-pieces-ce
 const seenKey = "football-dashboard-notification-seen-v1";
 const tasksKey = "football-dashboard-tasks-v1";
 
+test("forced central refresh retains an unconfirmed Home task after another account saves", async ({ page }) => {
+  await installSetPiecesCentralFixture(page);
+  const own = { id: "qa-own", title: "Earlier saved task", scope: "personal", status: "open",
+    createdBy: qaCoach.id, assignedTo: qaCoach.id };
+  const localDraft = JSON.stringify([{ ...own, status: "done", completedAt: "2026-12-03T16:00:00Z" }]);
+  let centralValue = JSON.stringify([own]);
+  let revision = 10;
+  const homeWrites = [];
+  await page.route("**/api/app-state**", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { ok: true,
+      entries: { [tasksKey]: centralValue }, metadata: { [tasksKey]: { revision } }, absentKeys: [],
+    } });
+    const body = route.request().postDataJSON();
+    if (body.key === tasksKey) homeWrites.push(body);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated());
+  await page.evaluate(({ key, draft }) => {
+    const manifestKey = "football-data-safety-v1";
+    const manifest = JSON.parse(window.__setPiecesNativeGet.call(localStorage, manifestKey) || "{}");
+    const entries = { ...manifest.entries, [key]: { principalScope: window.footballScienceCentralState.getReadScope(),
+      pendingCentralSync: true, pendingBaseRevision: 10, serverRevision: 10, writes: 1 } };
+    window.__setPiecesNativeSet.call(localStorage, key, draft);
+    window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify({ ...manifest, entries }));
+  }, { key: tasksKey, draft: localDraft });
+  centralValue = JSON.stringify([own, { ...own, id: "qa-delegated", title: "New assignment", scope: "team", createdBy: "qa-peer" }]);
+  revision = 11;
+
+  const result = await page.evaluate(async key => {
+    const refreshed = await window.footballScienceCentralState.hydrate({ forceApply: true, fresh: true });
+    return { refreshed, draft: window.__setPiecesNativeGet.call(localStorage, key),
+      pending: JSON.parse(localStorage.getItem("football-data-safety-v1")).entries[key].pendingCentralSync };
+  }, tasksKey);
+  expect(result).toEqual({ refreshed: true, draft: localDraft, pending: true });
+  expect(homeWrites.every(write => write.value !== localDraft)).toBe(true);
+});
+
 for (const quotaFull of [false, true]) {
 test(`Home boot, central refresh, storage events and reload do not write an unchanged notification cursor (Home cache full: ${quotaFull})`, async ({ page }) => {
   await installSetPiecesCentralFixture(page);

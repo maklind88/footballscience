@@ -8,9 +8,12 @@ test('a real full browser cache does not hide acknowledged merged work', async (
     const { createAcknowledgedCacheHarness } = await import('/qa/helpers/acknowledged-cache-pressure-harness.mjs');
     const key = 'football-dashboard-tasks-v1', nativeSet = Storage.prototype.setItem, nativeGet = Storage.prototype.getItem;
     const serverValue = 'acknowledged content '.repeat(16000);
+    const original = JSON.stringify([{ id: 'home-original', title: 'Synthetic Home task', scope: 'personal',
+      createdBy: 'qa-owner', assignedTo: 'qa-owner' }]);
     const h = createAcknowledgedCacheHarness(key, { storage: localStorage, storageConstructor: Storage,
       send: () => ({ ok: true, revision: 8, value: serverValue }) });
-    h.win.localStorage.setItem(key, 'original edit');
+    h.win.platformAuthStore = { getCurrentUser: () => ({ id: 'qa-owner' }) };
+    h.win.localStorage.setItem(key, original);
     nativeSet.call(localStorage, 'qa-reserve', 'x'.repeat(16000));
     let quotaErrors = 0, count = 0;
     for (const chunk of [262144, 16384, 1024]) {
@@ -24,13 +27,13 @@ test('a real full browser cache does not hide acknowledged merged work', async (
     await h.sync.flushCentralStateWrites();
     const backup = h.safety.createBackupEnvelope('test');
     return { quotaErrors, calls: h.calls.length, visible: h.views[0]?.value === serverValue,
-      cached: h.safety.rawGetItem(key) === serverValue, disk: nativeGet.call(localStorage, key),
+      cached: h.safety.rawGetItem(key) === serverValue, diskRetained: nativeGet.call(localStorage, key) === original,
       durable: h.cache.get(key)?.durable, serverBacked: h.cache.get(key)?.serverBacked,
       pending: h.safety.readManifest().entries[key].pendingCentralSync,
       oldMetadata: backup.saveContext.entries[key].hash === h.safety.hashString(backup.storage[key]),
       entriesUnchanged: beforeEntries === localStorage.length };
   });
-  expect(result).toEqual({ quotaErrors: 3, calls: 1, visible: true, cached: true, disk: 'original edit',
+  expect(result).toEqual({ quotaErrors: 3, calls: 1, visible: true, cached: true, diskRetained: true,
     durable: false, serverBacked: true, pending: false, oldMetadata: true, entriesUnchanged: true });
 });
 

@@ -1,3 +1,5 @@
+import { canViewHomeTask } from "./tasks.mjs";
+
 export const dashboardTaskStorageKey = "football-dashboard-tasks-v1";
 export const dashboardTutorialPrefsStorageKey = "football-dashboard-tutorial-prefs-v1";
 export const dashboardNewsSeenStorageKey = "football-dashboard-news-seen-v1";
@@ -143,8 +145,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
 
   function readTasks() {
     const parsed = readJson(taskStorageKey, []);
+    const actorId = getCurrentUser()?.id;
     return Array.isArray(parsed)
       ? parsed
+          .filter(task => canViewHomeTask(task, actorId))
           .map(normalizeTask)
           .filter((task) => task.title && task.assignedTo)
           .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt))

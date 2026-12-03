@@ -140,6 +140,30 @@ test("Home dashboard runtime preserves legacy task create/update/remove behavior
   expect(controller.readTasks()).toEqual([]);
 });
 
+test("Home dashboard reads only the current participant's tasks from an older shared cache", () => {
+  let user = { id: "coach-1" };
+  const { controller, storage } = createRuntime({ getCurrentUser: () => user });
+  const records = [
+    { id: "own-personal", scope: "personal", createdBy: "coach-1", assignedTo: "coach-1" },
+    { id: "other-personal", scope: "personal", createdBy: "coach-2", assignedTo: "coach-2" },
+    { id: "delegated", scope: "team", createdBy: "coach-1", assignedTo: "coach-2" },
+    { id: "assigned-legacy", createdBy: "coach-3", assignedTo: "coach-1" },
+    { id: "other-assignment", scope: "team", createdBy: "coach-3", assignedTo: "coach-4" },
+    { id: "invalid-personal", scope: "personal", createdBy: "coach-2", assignedTo: "coach-1" },
+    { id: "ambiguous-personal", scope: "personal", assignedTo: "coach-1" },
+    { scope: "personal", createdBy: "coach-1", assignedTo: "coach-1" },
+  ].map(task => ({ ...task, title: "Synthetic task", createdAt: "2026-05-07T12:00:00.000Z" }));
+  storage.set(dashboardTaskStorageKey, records);
+
+  const visibleIds = () => controller.readTasks().map(task => task.id).sort();
+  expect(visibleIds()).toEqual(["assigned-legacy", "delegated", "own-personal"]);
+  user = { id: "coach-2" };
+  expect(visibleIds()).toEqual(["delegated", "other-personal"]);
+  user = null;
+  expect(visibleIds()).toEqual([]);
+  expect(storage.get(dashboardTaskStorageKey)).toEqual(records);
+});
+
 test("Home dashboard runtime renders Home from active users, tasks, and appearance state", () => {
   const {
     calls,

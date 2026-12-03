@@ -7,6 +7,7 @@ import { createLocalDatabaseConnection } from "./local-database-connection.mjs";
 import { canEditSessionPlanner } from "./platform-runtime-accessors.mjs";
 import { findRetainedCompactSnapshot } from "./snapshot-history-compatibility.mjs";
 import { withSnapshotHistoryLock } from "./snapshot-history-lock.mjs";
+import { homeTasksStorageKey, projectHomeTasksValue } from "../modules/home/tasks.mjs";
 
 export function createDataSafetyRuntimeService(deps = {}) {
   const {
@@ -428,6 +429,18 @@ export function createDataSafetyRuntimeService(deps = {}) {
     queueStatusRefresh();
   }
 
+  function projectBackupValue(key, value) {
+    if (key !== homeTasksStorageKey || value === null) return value;
+    return projectHomeTasksValue(value, win.platformAuthStore?.getCurrentUser?.()?.id);
+  }
+
+  function projectBackupStorage(storage) {
+    if (Object.hasOwn(storage, homeTasksStorageKey)) {
+      storage[homeTasksStorageKey] = projectBackupValue(homeTasksStorageKey, storage[homeTasksStorageKey]);
+    }
+    return storage;
+  }
+
   function collectStorageData() {
     const storage = getStorage();
     const data = {};
@@ -445,22 +458,28 @@ export function createDataSafetyRuntimeService(deps = {}) {
       if (value === null && cachedInfo?.value !== undefined && cachedInfo.durable !== true) {
         return;
       }
-      if (value !== null) data[key] = value;
+      if (value !== null) {
+        data[key] = value;
+      }
     });
     return data;
   }
 
   function createBackupEnvelope(reason = "manual") {
-    const storage = collectStorageData();
+    const exported = reason === "manual" || reason === "manual-export";
+    const storage = exported ? projectBackupStorage(collectStorageData()) : collectStorageData();
     const manifest = readManifest();
     const recoverySeparations = [...protectedStorageKeySet].filter((key) =>
       getCentralCachedValueInfo(key).source === "central-readonly-baseline" ||
       (key === "football-medical-team-v1" && manifest.entries[key]?.pendingCentralSync));
-    const recoveryState = Object.fromEntries(recoverySeparations.map((key) => [key, {
-      value: nativeGetItem?.call(getStorage(), key) ?? null,
-      entry: manifest.entries[key] || null,
-      marker: key === "football-medical-team-v1" ? nativeGetItem?.call(getStorage(), `${storageKey}:medical-recovery`) ?? null : null,
-    }]));
+    const recoveryState = Object.fromEntries(recoverySeparations.map((key) => {
+      const value = nativeGetItem?.call(getStorage(), key) ?? null;
+      return [key, {
+        value: exported ? projectBackupValue(key, value) : value,
+        entry: manifest.entries[key] || null,
+        marker: key === "football-medical-team-v1" ? nativeGetItem?.call(getStorage(), `${storageKey}:medical-recovery`) ?? null : null,
+      }];
+    }));
     const entries = Object.entries(storage).map(([key, value]) => ({
       key,
       label: getStorageLabel(key),
@@ -1011,7 +1030,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
         handleWriteError(key, new Error(message));
         refreshStatus();
       },
-      collect: collectStorageData,
+      collect: () => projectBackupStorage(collectStorageData()),
       createBackup: createBackupEnvelope,
       exportBackup,
       importBackupFile,

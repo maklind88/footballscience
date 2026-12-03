@@ -129,12 +129,12 @@ function renderCalendarEvent(item = {}) {
   `;
 }
 
-function renderCalendarDay(date = "", items = []) {
+function renderCalendarDay(date = "", items = [], isSelected = false) {
   const day = Number(String(date).slice(-2)) || "";
   const isToday = date === currentIsoDate();
   const preview = items.slice(0, 2);
   return `
-    <div class="video-analysis-calendar-day${items.length ? " has-items" : ""}${isToday ? " is-today" : ""}" aria-label="${escapeHtml(`${isToday ? "Today, " : ""}${formatDate(date)}`)}">
+    <div class="video-analysis-calendar-day${items.length ? " has-items" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}" aria-label="${escapeHtml(`${isSelected ? "Selected date, " : ""}${isToday ? "Today, " : ""}${formatDate(date)}`)}">
       <span class="video-analysis-calendar-day__number">${escapeHtml(String(day))}</span>
       ${preview.map((item) => renderCalendarEvent(item)).join("")}
       ${items.length > preview.length ? `<span class="video-analysis-calendar-more">+${items.length - preview.length}</span>` : ""}
@@ -166,7 +166,15 @@ function renderCalendarOverview(allItems = [], filters = {}) {
           <p class="video-analysis-kicker">Video calendar</p>
           <h2>${escapeHtml(monthLabel(`${month}-01`))}</h2>
         </div>
-        <div class="video-analysis-calendar-actions" aria-label="Calendar month navigation">
+        <div class="video-analysis-calendar-actions" role="group" aria-label="Calendar navigation">
+          <input
+            class="video-analysis-calendar-date"
+            type="date"
+            value="${escapeHtml(filters.date || "")}"
+            data-video-analysis-library-filter="date"
+            aria-label="Go to date"
+            title="Go to date"
+          >
           <button type="button" data-video-analysis-calendar-month="${escapeHtml(previousMonth)}" aria-label="Previous month">
             <span aria-hidden="true">&#8249;</span>
           </button>
@@ -181,7 +189,7 @@ function renderCalendarOverview(allItems = [], filters = {}) {
       </div>
       <div class="video-analysis-calendar-month" role="list">
         ${cells.map((date) => date
-          ? renderCalendarDay(date, itemsByDate.get(date) || [])
+          ? renderCalendarDay(date, itemsByDate.get(date) || [], date === filters.date)
           : `<div class="video-analysis-calendar-day is-empty" aria-hidden="true"></div>`).join("")}
       </div>
     </section>
@@ -203,12 +211,6 @@ function renderLibrarySearch(library, visibleItems, state) {
         >
       </div>
       <div class="video-analysis-library-search__filters">
-        <input
-          type="date"
-          value="${escapeHtml(library.filters?.date || "")}"
-          data-video-analysis-library-filter="date"
-          aria-label="Filter by date"
-        >
         <select data-video-analysis-library-filter="type" aria-label="Filter by type">
           <option value="all" ${!library.filters?.type || library.filters?.type === "all" ? "selected" : ""}>All</option>
           <option value="match" ${library.filters?.type === "match" ? "selected" : ""}>Matches</option>

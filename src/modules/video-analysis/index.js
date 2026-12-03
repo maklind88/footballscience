@@ -4718,6 +4718,7 @@ export function handleClick(event, context = {}) {
         ...(state.library || {}),
         filters: {
           ...(state.library?.filters || {}),
+          date: "",
           calendarMonth: calendarMonthButton.dataset.videoAnalysisCalendarMonth || "",
         },
       },
@@ -5779,11 +5780,16 @@ export function handleInput(event, context = {}) {
   if (libraryFilter) {
     revealVideoLibrarySearch(libraryFilter);
     const key = libraryFilter.dataset.videoAnalysisLibraryFilter;
+    const value = libraryFilter.value;
     run.store.update((state) => ({
       ...state,
       library: {
         ...(state.library || {}),
-        filters: { ...(state.library?.filters || {}), [key]: libraryFilter.value },
+        filters: {
+          ...(state.library?.filters || {}),
+          [key]: value,
+          ...(key === "date" && value ? { calendarMonth: value.slice(0, -3) } : {}),
+        },
       },
     }));
     return true;

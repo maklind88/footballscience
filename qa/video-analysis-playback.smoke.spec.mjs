@@ -353,7 +353,7 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   const calendar = page.getByRole("region", { name: "Video calendar overview" });
   const results = page.getByRole("region", { name: "Search results" });
   const query = bar.getByRole("searchbox");
-  const date = bar.getByLabel("Filter by date");
+  const date = calendar.getByLabel("Go to date");
   const type = bar.getByRole("combobox", { name: "Filter by type" });
   const refresh = bar.getByRole("button", { name: "Refresh" });
   await expect(calendar).toContainText("MD+2 Training");
@@ -408,6 +408,8 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   await query.fill("");
   await type.selectOption("training");
   await date.fill("2026-06-02");
+  await expect(results).toBeHidden();
+  await query.click();
   await expect(results.getByRole("button", { name: /MD\+2 Training.*Needs video/ })).toBeVisible();
   await expect(results.getByRole("status")).toHaveText("1 result");
   await page.screenshot({ path: testInfo.outputPath("overview-search-mobile.png") });
@@ -424,6 +426,46 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   await query.press("Enter");
   await expect(page.getByRole("button", { name: "FS Player", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".video-analysis-player")).toBeVisible();
+});
+
+test("Overview jumps to a selected date from the calendar header", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await installFixedDate(page);
+  await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
+  const calendar = page.getByRole("region", { name: "Video calendar overview" });
+  const date = calendar.getByLabel("Go to date");
+  const previous = calendar.getByRole("button", { name: "Previous month" });
+  const results = page.getByRole("region", { name: "Search results" });
+  const month = calendar.getByRole("heading");
+  await expect(month).toHaveText("Jun 2026");
+  await expect(page.locator('input[data-video-analysis-library-filter="date"]')).toHaveCount(1);
+  await date.fill("2026-05-31");
+  await expect(month).toHaveText("May 2026");
+  const selected = calendar.locator(".video-analysis-calendar-day.is-selected");
+  await expect(selected).toHaveAttribute("aria-label", "Selected date, 31/05/2026");
+  await expect(selected.getByRole("button", { name: /Angel City/ })).toBeVisible();
+  await expect(results).toBeHidden();
+  for (const width of [1418, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    const controls = calendar.getByRole("group", { name: "Calendar navigation" });
+    expect(await controls.evaluate(group => {
+      const [date, previous, today, next] = [...group.children].map(el => el.getBoundingClientRect());
+      const calendar = group.closest("section");
+      return date.width >= 100 && date.right < previous.left && previous.right < today.left
+        && today.right < next.left && next.right <= calendar.getBoundingClientRect().right
+        && group.scrollWidth <= group.clientWidth && calendar.scrollWidth <= calendar.clientWidth;
+    })).toBe(true);
+    await calendar.screenshot({ path: testInfo.outputPath(`calendar-date-${width}.png`) });
+  }
+  await previous.click();
+  await expect(month).toHaveText("Apr 2026");
+  await expect(date).toHaveValue("");
+  await expect(selected).toHaveCount(0);
+  await date.fill("2026-05-31");
+  await calendar.getByRole("button", { name: "Today" }).click();
+  await expect(month).toHaveText("Jun 2026");
+  await expect(date).toHaveValue("");
+  await expect(calendar.locator(".is-today")).toHaveAttribute("aria-label", "Today, 15/06/2026");
 });
 
 test("Video Analysis shows a schedule-aware library and autosaves day links", async ({ page }) => {
@@ -454,8 +496,12 @@ test("Video Analysis shows a schedule-aware library and autosaves day links", as
 
   await page.locator('[data-video-analysis-library-filter="search"]').fill("");
   await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
-  await expect(page.locator(".video-analysis-library-row")).toHaveCount(1);
-  await expect(page.locator(".video-analysis-library-row")).toContainText("MD+2 Training");
+  const selectedDay = page.getByLabel("Selected date, 02/06/2026");
+  await expect(selectedDay.getByRole("button", { name: /Angel City.*1 clips/ })).toBeVisible();
+  await page.getByRole("searchbox").click();
+  const matches = page.getByRole("region", { name: "Search results" });
+  await expect(matches.getByRole("status")).toHaveText("1 result");
+  await expect(matches.getByRole("button", { name: /Angel City.*Training.*1 clips/ })).toBeVisible();
 });
 
 test("Video Analysis renders the FS Player Timeline module with lanes and clip blocks", async ({ page }) => {

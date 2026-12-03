@@ -142,6 +142,12 @@
   box-shadow: none;
 }
 
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-day.is-selected {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
+  background: var(--fs-control-selection);
+}
+
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-day.is-today .video-analysis-calendar-day__number {
   background: var(--fs-control-selection);
   color: var(--fs-control-selection-text) !important;
@@ -161,7 +167,7 @@
 
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library :is(
   .video-analysis-library-search__query input, .video-analysis-library-search__filters > *,
-  .video-analysis-calendar-actions button
+  .video-analysis-calendar-actions button, .video-analysis-calendar-date
 ) {
   min-width: 0;
   min-height: 40px;
@@ -170,7 +176,8 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library :is(
-  .video-analysis-library-search__filters > button, .video-analysis-calendar-actions button
+  .video-analysis-library-search__filters > button, .video-analysis-calendar-actions button,
+  .video-analysis-calendar-date
 ) {
   border-color: var(--fs-border-strong);
   background: var(--fs-button-bg);
@@ -332,12 +339,12 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 
   .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     justify-self: stretch;
     gap: .375rem;
   }
 
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters > :is(input, select) {
+  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters > select {
     width: 100%;
   }
 
@@ -349,6 +356,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 
   .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions {
     width: auto;
+    max-width: 100%;
     margin-inline-start: auto;
   }
 }
@@ -370,14 +378,6 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 
   .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tab {
     padding-inline: .125rem;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library-search__filters > input {
-    grid-column: 1 / -1;
   }
 }
 

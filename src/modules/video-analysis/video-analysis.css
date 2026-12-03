@@ -44,6 +44,7 @@
 
 .video-analysis-calendar-overview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   overflow-x: auto;
   border: 1px solid #d8ded7;
@@ -77,6 +78,7 @@
 
 .video-analysis-calendar-actions button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   min-height: 34px;
@@ -92,10 +94,23 @@
   transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
-.video-analysis-calendar-actions button:first-child,
-.video-analysis-calendar-actions button:last-of-type {
+.video-analysis-calendar-actions button[aria-label] {
   width: 34px;
   padding: 0;
+}
+
+.video-analysis-calendar-date {
+  box-sizing: border-box;
+  width: 144px;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid #cfd8d1;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: #fff;
+  color: #17201b;
+  font: inherit;
+  font-size: 13px;
 }
 
 .video-analysis-calendar-actions button span {
@@ -112,7 +127,7 @@
   transform: translateY(-1px);
 }
 
-.video-analysis-calendar-actions button:focus-visible {
+.video-analysis-calendar-actions :is(button, input):focus-visible {
   outline: 2px solid #d7ba68;
   outline-offset: 2px;
 }
@@ -166,6 +181,10 @@
   border-color: #123522;
   background: #f6fbf7;
   box-shadow: inset 0 0 0 1px #123522;
+}
+
+.video-analysis-calendar-day.is-selected {
+  box-shadow: inset 0 0 0 2px #0062cc;
 }
 
 .video-analysis-calendar-day__number {
@@ -296,7 +315,6 @@
   min-width: 0;
 }
 
-.video-analysis-library-search__filters input,
 .video-analysis-library-search__filters select {
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -322,10 +340,6 @@
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
-}
-
-.video-analysis-library-search__filters [type="date"] {
-  width: 142px;
 }
 
 .video-analysis-library-search__filters select {
@@ -6861,7 +6875,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
     justify-self: stretch;
   }
 
-  .video-analysis-library-search__filters input,
   .video-analysis-library-search__filters select,
   .video-analysis-library-search__filters button,
   .video-analysis-presentation-source-filters input,

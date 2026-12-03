@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -385,7 +386,7 @@ for (const width of [1418, 390]) {
 for (const width of [1418, 390, 320]) {
   test(`Medical videos play in place and stop without clinical writes at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({ contentType: "text/html", body: "<title>Isolated player fixture</title><body>Video fixture</body>" }));
+    await installMedicalVideoFixture(page);
     await openMedical(page);
     await page.locator('[data-medical-ops-tab="programs"]').click();
     await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
@@ -403,9 +404,27 @@ for (const width of [1418, 390, 320]) {
     await expect(bank.locator("iframe")).toHaveCount(0);
     await bank.locator("[data-medical-exercise-play]").click();
     const player = bank.locator("[data-medical-exercise-video]");
-    await expect(player).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/Pivfr1P-_qc?playsinline=1&autoplay=0");
+    await expect(player).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/Pivfr1P-_qc?playsinline=1&autoplay=0&controls=0&enablejsapi=1&rel=0&origin=${encodeURIComponent(new URL(page.url()).origin)}`);
     await expect(player).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
     await expect(player).toBeFocused();
+    const controls = bank.getByRole("group", { name: "Video controls" });
+    await expect(controls.getByRole("button")).toHaveCount(3);
+    await expect(controls.getByRole("button", { name: "Play video", exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => window.medicalVideoFixtures[0].calls)).toEqual([]);
+    await controls.getByRole("button", { name: "Play video", exact: true }).press("Enter");
+    await expect(controls.getByRole("button", { name: "Pause video", exact: true })).toBeVisible();
+    await controls.getByRole("button", { name: "Mute video", exact: true }).click();
+    await expect(controls.getByRole("button", { name: "Unmute video", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await controls.getByRole("button", { name: "Unmute video", exact: true }).click();
+    await controls.getByRole("button", { name: "Pause video", exact: true }).click();
+    await controls.getByRole("button", { name: "Play video", exact: true }).click();
+    await controls.getByRole("button", { name: "Stop video", exact: true }).click();
+    await expect(controls.getByRole("button", { name: "Play video", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.medicalVideoFixtures[0].calls)).toEqual(["play", "mute", "unmute", "pause", "play", "pause", "seek:0"]);
+    await expect(bank.locator("[data-medical-exercise-details] a")).toHaveCount(0);
+    await expect(bank.locator(".medical-exercise-match-note")).toBeHidden();
+    await bank.getByText("Load and progression reference", { exact: true }).click();
+    await expect(bank.locator(".medical-exercise-match-note")).toBeVisible();
     const bounds = await player.boundingBox();
     expect(bounds.width).toBeGreaterThanOrEqual(200);
     expect(bounds.height).toBeGreaterThanOrEqual(200);
@@ -414,6 +433,7 @@ for (const width of [1418, 390, 320]) {
     await page.screenshot({ path: testInfo.outputPath(`rtp-video-${width}.png`) });
     await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
     await expect(player).toHaveCount(0);
+    expect(await page.evaluate(() => window.medicalVideoFixtures[0].calls.at(-1))).toBe("destroy");
     await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
     await bank.locator("[data-medical-exercise-play]").click();
     await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).click();
@@ -429,6 +449,56 @@ for (const width of [1418, 390, 320]) {
     expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
   });
 }
+
+test("Medical video failure stays inside the platform and can be retried without writes", async ({ page }) => {
+  await installMedicalVideoFixture(page);
+  await openMedical(page);
+  const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+  const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+  await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+  await bank.locator("[data-medical-exercise-play]").click();
+  await expect(bank.getByRole("button", { name: "Play video", exact: true })).toBeEnabled();
+  await page.evaluate(() => window.medicalVideoFixtures[0].events.onAutoplayBlocked());
+  await expect(bank.locator("[data-medical-video-status]")).toContainText("Playback blocked by browser");
+  await bank.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect(bank.locator("[data-medical-video-status]")).toBeEmpty();
+  await page.evaluate(() => window.medicalVideoFixtures[0].events.onError({ data: 150 }));
+  await expect(bank.locator("[data-medical-video-status]")).toHaveText("Video unavailable. Try again.");
+  await expect(bank.getByRole("button", { name: "Play video", exact: true })).toBeDisabled();
+  await expect(bank.locator("[data-medical-exercise-details] a")).toHaveCount(0);
+  await bank.getByRole("button", { name: "Retry video", exact: true }).click();
+  await expect(bank.getByRole("button", { name: "Play video", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.medicalVideoFixtures[0].calls)).toEqual(["play", "destroy"]);
+  // A workspace rerender must dispose the player even without the close button.
+  await bank.locator("[data-medical-exercise-details]").evaluate(node => node.replaceChildren());
+  await expect.poll(() => page.evaluate(() => window.medicalVideoFixtures[1].calls)).toEqual(["destroy"]);
+  expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
+});
+
+test("Medical video script failure can be retried and closing while loading never revives playback", async ({ page }) => {
+  await installMedicalVideoFixture(page);
+  const abort = route => route.abort();
+  await page.route("https://www.youtube.com/iframe_api", abort);
+  await openMedical(page);
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
+  const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+  await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
+  await bank.locator("[data-medical-exercise-play]").click();
+  await expect(bank.locator("[data-medical-video-status]")).toHaveText("Video unavailable. Try again.");
+  await page.unroute("https://www.youtube.com/iframe_api", abort);
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  await page.route("https://www.youtube.com/iframe_api", async route => { await delay; await route.fallback(); });
+  await bank.getByRole("button", { name: "Retry video", exact: true }).click();
+  await expect(bank.locator("[data-medical-video-status]")).toHaveText("Loading video...");
+  await bank.getByRole("button", { name: "Close Exercise Bank", exact: true }).click();
+  release();
+  await expect.poll(() => page.evaluate(() => window.medicalVideoFixtures)).toEqual([]);
+  await expect(bank.locator("[data-medical-exercise-video]")).toHaveCount(0);
+});
 
 test("Medical exercise browsing never assigns without an explicit player and preserves unfinished drafts", async ({ page }) => {
   await openMedical(page);

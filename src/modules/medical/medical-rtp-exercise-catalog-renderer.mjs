@@ -15,7 +15,7 @@ export function createMedicalRtpExerciseCatalogRenderer({ escapeHtml: e = defaul
 ${renderMedicalExerciseMedia(exercise, e)}
 <div class="medical-rtp-exercise-catalog-body"><header><span>${e(areas.slice(0, 2).join(" / "))}</span><strong>${e(exercise.name)}</strong></header>
 <p>${e(exercise.equipment.join(" / "))}</p>
-<footer><small>${media ? e(media.source) : e(phaseLabels[exercise.phases[0]] || "Clinical review")}</small><button type="button" data-medical-exercise-detail="${e(exercise.id)}" aria-label="View ${e(exercise.name)}">View exercise</button></footer></div></article>`;
+<footer><small>${e(phaseLabels[exercise.phases[0]] || "Clinical review")}</small><button type="button" data-medical-exercise-detail="${e(exercise.id)}" aria-label="View ${e(exercise.name)}">View exercise</button></footer></div></article>`;
   };
 
   const renderExerciseCatalog = ({ targets = [], selectedPlanId = "", canEdit = false } = {}) => {
@@ -41,12 +41,10 @@ ${renderSelect("Demonstration", "media", ["video", "protocol"])}
     return `<button type="button" class="medical-exercise-back" data-medical-exercise-back>Back to exercises</button>
 <header class="medical-exercise-detail-heading"><span>${e(getMedicalExerciseBodyAreas(exercise).join(" / "))}</span><h3 tabindex="-1">${e(exercise.name)}</h3><p>${e(exercise.intent)}</p></header>
 <div class="medical-exercise-detail-layout"><div><div data-medical-exercise-player>${renderMedicalExerciseMedia(exercise, e, { detail: true })}</div>
-${media ? `<p class="medical-exercise-source">${e(media.title)} / <a href="${e(media.sourceUrl)}" target="_blank" rel="noopener noreferrer">${e(media.source)}</a></p><p class="medical-exercise-match-note">${e(media.matchNote || "Movement example only; the prescribed variation and dose take precedence.")}</p><p class="medical-exercise-video-fallback"><a href="https://www.youtube.com/watch?v=${media.videoId}" target="_blank" rel="noopener noreferrer">Open on YouTube</a><span> if playback is unavailable here.</span></p>` : ""}
-<p class="medical-exercise-caution">Clinical staff must confirm suitability, restrictions and dose for this injury.</p>
 <dl class="medical-exercise-facts"><dt>Equipment</dt><dd>${e(exercise.equipment.join(", ") || "None specified")}</dd><dt>Training stage</dt><dd>${e(exercise.phases.map(phase => phaseLabels[phase] || phase).join(" / "))}</dd></dl>
 </div><div class="medical-exercise-detail-notes">
 <section><h4>Stop or review if</h4>${list(exercise.holdRules)}</section>
-<details><summary>Load and progression reference</summary><dl class="medical-exercise-facts"><dt>Catalogue dose, not a prescription</dt><dd>${e(exercise.dosage)}</dd><dt>Make easier</dt><dd>${e(exercise.regression)}</dd><dt>Progress after review</dt><dd>${e(exercise.progression)}</dd></dl></details>
+<details><summary>Load and progression reference</summary>${media ? `<p class="medical-exercise-match-note">${e(media.matchNote || "Movement example only; the prescribed variation and dose take precedence.")}</p>` : ""}<p class="medical-exercise-caution">Clinical staff must confirm suitability, restrictions and dose for this injury.</p><dl class="medical-exercise-facts"><dt>Catalogue dose, not a prescription</dt><dd>${e(exercise.dosage)}</dd><dt>Make easier</dt><dd>${e(exercise.regression)}</dd><dt>Progress after review</dt><dd>${e(exercise.progression)}</dd></dl></details>
 <button type="button" class="medical-exercise-use" data-medical-exercise-use="${e(exercise.id)}" ${canEdit ? "" : "disabled"}>Choose for program</button>
 </div></div>`;
   };

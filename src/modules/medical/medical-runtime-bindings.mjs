@@ -4,6 +4,7 @@ import { shareMedicalParticipation } from "./medical-player-participation.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
 import { createMedicalExerciseWorkflow } from "./medical-rtp-exercise-workflow.mjs";
+import { stopMedicalExerciseVideos } from "./medical-exercise-video-controller.mjs";
 import { updateMedicalProgramExercise } from "./medical-program-exercise-update.mjs";
 import { MEDICAL_RTP_LIBRARY_PAGE_SIZE } from "./medical-rtp-library-renderer.mjs";
 import {
@@ -213,6 +214,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   };
 
   const closeMedicalRtpExerciseOverlay = () => {
+    stopMedicalExerciseVideos(workspaceElement);
     queryWorkspaceAll(workspaceElement, "[data-medical-rtp-exercise-overlay]").forEach((overlay) => {
       overlay.querySelectorAll?.("[data-medical-exercise-video]").forEach(video => video.remove());
       overlay.hidden = true;

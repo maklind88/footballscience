@@ -67,7 +67,14 @@
   border: 0;
   background: #111111;
 }
-#medicalTeamWorkspace :is(.medical-exercise-match-note, .medical-exercise-video-fallback) { font-size: 0.8125rem; line-height: 1.5; }
+#medicalTeamWorkspace .medical-exercise-match-note { font-size: 0.8125rem; line-height: 1.5; }
+#medicalTeamWorkspace .medical-video-controls { display: flex; justify-content: center; gap: 0.5rem; padding: 0.5rem; border-bottom: 1px solid var(--medical-border, #d9dde3); }
+#medicalTeamWorkspace .medical-video-controls button { display: grid; place-items: center; width: 44px; height: 44px; min-width: 44px; padding: 0; border: 1px solid var(--medical-border, #d9dde3); border-radius: 6px; background: var(--medical-surface, #fff); }
+#medicalTeamWorkspace .medical-video-controls button:hover:not(:disabled) { background: var(--medical-surface-muted, #f2f3f5); }
+#medicalTeamWorkspace .medical-video-controls button:focus-visible { outline: 2px solid var(--medical-accent, #0066cc); outline-offset: 2px; }
+#medicalTeamWorkspace .medical-video-controls img { display: block; width: 20px; height: 20px; }
+body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-video-controls img { filter: invert(1); }
+#medicalTeamWorkspace .medical-video-status:empty { display: none; }
 #medicalTeamWorkspace .medical-exercise-media img {
   width: 100%;
   height: 100%;
@@ -145,8 +152,6 @@
 #medicalTeamWorkspace .medical-exercise-facts dt { font-size: 0.8rem; color: var(--medical-muted); }
 #medicalTeamWorkspace .medical-exercise-facts dd { margin: 0 0 0.65rem; font-size: 0.9rem; line-height: 1.5; }
 #medicalTeamWorkspace .medical-exercise-caution { padding: 0.75rem 0; border-top: 1px solid var(--medical-line); }
-#medicalTeamWorkspace .medical-exercise-source { line-height: 1.5; }
-#medicalTeamWorkspace .medical-exercise-source a { color: var(--medical-action, #0066cc); }
 #medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-exercise-use { width: 100%; background: var(--medical-action, #0066cc); color: #ffffff; margin-top: 1rem; }
 #medicalTeamWorkspace .medical-exercise-use:disabled { opacity: 0.5; cursor: not-allowed; }
 #medicalTeamWorkspace .medical-program-workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }

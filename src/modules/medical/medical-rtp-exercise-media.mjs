@@ -56,8 +56,12 @@ export function renderMedicalExerciseMedia(exercise, escapeHtml, { detail = fals
 </button>`;
 }
 
-export function renderMedicalExercisePlayer(exercise, escapeHtml) {
+export function renderMedicalExercisePlayer(exercise, escapeHtml, origin = "https://footballscience.xyz") {
   const media = getMedicalExerciseDemonstration(exercise);
   if (!media || !/^[a-zA-Z0-9_-]{11}$/.test(media.videoId)) return "";
-  return `<iframe class="medical-exercise-video" data-medical-exercise-video title="${escapeHtml(media.title)}" src="https://www.youtube-nocookie.com/embed/${media.videoId}?playsinline=1&amp;autoplay=0" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  const pageOrigin = new URL(origin).origin;
+  const button = (action, label, icon) => `<button type="button" data-medical-video-action="${action}" aria-label="${label}" title="${label}" disabled><img src="/src/modules/medical/icons/${icon}.svg" width="20" height="20" alt="" /></button>`;
+  return `<iframe class="medical-exercise-video" data-medical-exercise-video title="${escapeHtml(media.title)}" src="https://www.youtube-nocookie.com/embed/${media.videoId}?playsinline=1&amp;autoplay=0&amp;controls=0&amp;enablejsapi=1&amp;rel=0&amp;origin=${encodeURIComponent(pageOrigin)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+<div class="medical-video-controls" data-medical-video-controls role="group" aria-label="Video controls">${button("play", "Play video", "play")}${button("stop", "Stop video", "square")}${button("sound", "Mute video", "volume-2")}</div>
+<p class="medical-video-status" data-medical-video-status role="status">Loading video...</p><button type="button" data-medical-video-retry hidden>Retry video</button>`;
 }

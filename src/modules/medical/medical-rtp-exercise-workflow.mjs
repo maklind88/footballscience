@@ -1,6 +1,6 @@
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
-import { renderMedicalExercisePlayer } from "./medical-rtp-exercise-media.mjs";
+import { mountMedicalExerciseVideo, stopMedicalExerciseVideos } from "./medical-exercise-video-controller.mjs";
 
 const phaseLabels = { rehab: "Rehab", modified: "Modified team", full: "Field exposure", match: "Match return" };
 
@@ -48,8 +48,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       const slot = play.closest("[data-medical-exercise-player]");
       if (exercise && slot) {
         const escape = value => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-        slot.innerHTML = renderMedicalExercisePlayer(exercise, escape);
-        slot.querySelector("iframe")?.focus();
+        await mountMedicalExerciseVideo(slot, exercise, escape, workspace);
       }
       return true;
     }
@@ -61,6 +60,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       const root = catalog();
       if (!exercise || !root) return true;
       lastExerciseId = exercise.id;
+      stopMedicalExerciseVideos(workspace);
       root.querySelector("[data-medical-exercise-browse]").hidden = true;
       const details = root.querySelector("[data-medical-exercise-details]");
       details.innerHTML = renderer.renderExerciseDetails(exercise, { canEdit: canEdit() });
@@ -72,6 +72,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     }
     if (event.target.closest("[data-medical-exercise-back]")) {
       event.preventDefault();
+      stopMedicalExerciseVideos(workspace);
       const root = catalog();
       root.querySelector("[data-medical-exercise-browse]").hidden = false;
       const details = root.querySelector("[data-medical-exercise-details]");

@@ -34,7 +34,9 @@ test("RTP demonstrations are exact catalogue mappings with provenance and privac
     expect(media.videoId).toMatch(/^[a-zA-Z0-9_-]{11}$/);
     expect(new URL(media.sourceUrl).protocol).toBe("https:");
     const markup = createMedicalRtpExerciseCatalogRenderer().renderExerciseDetails(item, { canEdit: true });
-    expect(markup).toContain('rel="noopener noreferrer"');
+    expect(markup).not.toContain("<a ");
+    expect(markup).not.toContain("medical-exercise-source");
+    expect(markup).not.toContain("Open on YouTube");
     expect(markup).toContain('referrerpolicy="no-referrer"');
     expect(markup).not.toContain("<iframe");
     expect(markup).toContain("Catalogue dose, not a prescription");
@@ -73,12 +75,31 @@ test("RTP embeds use fixed public IDs, no autoplay and origin-only referrers", (
     const markup = renderMedicalExercisePlayer({ id, patientName: "PRIVATE", url: "https://bad.example" }, String);
     expect(markup).toContain(`https://www.youtube-nocookie.com/embed/${medicalExerciseDemonstrations[id].videoId}?playsinline=1&amp;autoplay=0`);
     expect(markup).toContain('referrerpolicy="strict-origin-when-cross-origin"');
-    expect(markup).not.toMatch(/PRIVATE|bad.example|enablejsapi/);
+    expect(markup).not.toMatch(/PRIVATE|bad.example/);
+    expect(markup).toContain("controls=0&amp;enablejsapi=1&amp;rel=0&amp;origin=https%3A%2F%2Ffootballscience.xyz");
+    expect(markup.match(/data-medical-video-action=/g)).toHaveLength(3);
+    expect(markup).toContain('aria-label="Stop video"');
+    expect(markup).toContain('aria-label="Mute video"');
+    expect(markup).toContain('allow="autoplay; encrypted-media; picture-in-picture; fullscreen"');
   }
   expect(renderMedicalExercisePlayer({ id: '<script>"' }, String)).toBe("");
   const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url)));
   const csp = config.headers.flatMap(entry => entry.headers).find(header => header.key === "Content-Security-Policy").value;
   expect(csp.match(/frame-src ([^;]+)/)[1].split(" ")).toEqual(["'self'", "https://ncskunk-harris.github.io", "https://www.youtube-nocookie.com"]);
+  expect(csp.match(/script-src ([^;]+)/)[1].split(" ")).toEqual(["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://www.youtube.com/iframe_api", "https://www.youtube.com/s/player/"]);
+  const local = renderMedicalExercisePlayer({ id: "single-leg-step-down-control" }, String, "http://127.0.0.1:5084/private?player=SECRET");
+  expect(local).toContain("origin=http%3A%2F%2F127.0.0.1%3A5084");
+  expect(local).not.toContain("SECRET");
+});
+
+test("Video variants and clinical cautions remain in a closed reference disclosure", () => {
+  const renderer = createMedicalRtpExerciseCatalogRenderer();
+  const item = getMedicalRtpExerciseCatalogItems().find(item => item.id === "achilles-energy-storage-hop");
+  const html = renderer.renderExerciseDetails(item);
+  expect(html).toMatch(/<details><summary>Load and progression reference<\/summary><p class="medical-exercise-match-note">Two-foot elastic rebound component only/);
+  expect(html).toContain("Clinical staff must confirm suitability");
+  expect(html).not.toContain("Your Rehab Physio");
+  expect(renderer.renderExerciseCatalog()).not.toContain("UCSF Sports Medicine");
 });
 
 test("RTP exercise edits retain identity, other exercises, board drawings and legacy references", () => {

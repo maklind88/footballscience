@@ -8765,7 +8765,7 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
     "Squad List"
   );
   await expect(page.locator('[data-squad-roster-section="squad"] .squad-roster-section-head')).toContainText(
-    /\d+\/\d+ squad/
+    /\d+ players?/
   );
   await expect(page.locator(".squad-command-tools .squad-command-list-summary")).toHaveCount(0);
   await expect(page.locator(".squad-table thead").first()).toContainText("Age");

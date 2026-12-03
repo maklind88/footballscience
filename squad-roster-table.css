@@ -1,5 +1,6 @@
 .squad-table {
   table-layout: fixed;
+  min-width: 44rem;
 }
 
 .squad-table th:nth-child(1) {
@@ -7,27 +8,24 @@
 }
 
 .squad-table th:nth-child(2) {
-  width: 6%;
+  width: 5%;
 }
 
 .squad-table th:nth-child(3) {
-  width: 11%;
+  width: 10%;
 }
 
 .squad-table th:nth-child(4) {
-  width: 13%;
+  width: 17%;
 }
 
 .squad-table th:nth-child(5) {
-  width: 23%;
+  width: 17%;
 }
 
-.squad-table th:nth-child(6) {
-  width: 12%;
-}
-
+.squad-table th:nth-child(6),
 .squad-table th:nth-child(7) {
-  width: 12%;
+  width: 14%;
 }
 
 .squad-recent-period {
@@ -44,79 +42,64 @@
 }
 
 .squad-availability-cell {
-  --availability-color: #1f7a55;
+  --availability-color: var(--fs-success);
   display: grid;
-  gap: 0.22rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-areas: "value track" "detail detail";
+  gap: .28rem .5rem;
   min-width: 0;
+  max-width: 11rem;
+  align-items: center;
   align-content: center;
 }
 
-.squad-table-season .squad-availability-cell,
-.squad-table-recent .squad-availability-cell {
-  grid-template-rows: minmax(0.86rem, auto) 0.36rem minmax(0.78rem, auto);
-}
-
 .squad-availability-cell strong {
-  color: #15231d;
-  font-size: 0.86rem;
+  grid-area: value;
+  color: var(--fs-text-strong);
+  font-size: .9rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .squad-availability-track {
-  width: min(5.7rem, 100%);
-  height: 0.36rem;
+  grid-area: track;
+  height: .25rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(29, 29, 31, 0.1);
+  background: var(--fs-border-strong);
 }
 
 .squad-availability-track i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--availability-color), color-mix(in srgb, var(--availability-color) 72%, white));
+  background: var(--availability-color);
 }
 
 .squad-availability-cell small {
-  overflow: hidden;
-  color: #6e6e73;
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.squad-availability-cell.is-high {
-  --availability-color: #1f8f5f;
+  grid-area: detail;
+  color: var(--fs-text-muted);
+  font-size: .72rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .squad-availability-cell.is-medium {
-  --availability-color: #c28218;
+  --availability-color: var(--fs-warning);
 }
 
 .squad-availability-cell.is-low {
-  --availability-color: #c84a31;
+  --availability-color: var(--fs-danger);
 }
 
 .squad-availability-cell.is-empty {
-  --availability-color: #9aa1a9;
+  grid-template-areas: "value detail";
 }
 
 .squad-availability-cell.is-empty strong {
-  color: #7a7f86;
-}
-
-body.is-dark-mode .platform-player-profiles-view .squad-availability-cell strong {
-  color: var(--ink);
-}
-
-body.is-dark-mode .platform-player-profiles-view .squad-availability-cell small {
-  color: #94a3b8;
-}
-
-body.is-dark-mode .platform-player-profiles-view .squad-availability-track {
-  background: rgba(148, 163, 184, 0.24);
+  color: var(--fs-text-muted);
+  font-weight: 500;
 }
 
 /* Squad Room experience layer: calm desktop density, stable dialogs and true mobile rows. */
@@ -128,8 +111,171 @@ body.is-dark-mode .platform-player-profiles-view .squad-availability-track {
 }
 
 .platform-player-profiles-view .squad-table-wrap {
-  scrollbar-gutter: stable;
   overscroll-behavior-inline: contain;
+}
+
+.platform-player-profiles-view .squad-roster-section {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--fs-border);
+  border-radius: .75rem;
+  background: var(--fs-panel-bg-strong);
+}
+
+.platform-player-profiles-view .squad-roster-section-head {
+  padding: .84rem .95rem;
+}
+
+.platform-player-profiles-view .squad-roster-section-head h2 {
+  font-size: 1.02rem;
+}
+
+.platform-player-profiles-view .squad-roster-section-head span {
+  min-height: 0;
+  padding: .3rem .5rem;
+  background: var(--fs-control-muted) !important;
+  border: 0;
+  color: var(--fs-text-muted) !important;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.platform-player-profiles-view .squad-roster-section .squad-table-wrap {
+  border: 0;
+  border-top: 1px solid var(--fs-border) !important;
+  border-radius: 0;
+}
+
+.platform-player-profiles-view .squad-table th {
+  padding-block: .63rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+
+.platform-player-profiles-view .squad-player-row > td {
+  padding-block: .52rem;
+  border-bottom-color: var(--fs-border);
+}
+
+.platform-player-profiles-view .squad-player-cell {
+  gap: .65rem;
+}
+
+.platform-player-profiles-view .squad-player-cell strong {
+  font-size: .9rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.platform-player-profiles-view .squad-player-cell small {
+  margin-top: .12rem;
+  font-size: .72rem;
+  font-weight: 500;
+}
+
+.platform-player-profiles-view .squad-player-avatar {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .55rem;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+}
+
+.platform-player-profiles-view .squad-player-avatar img {
+  object-fit: cover;
+  object-position: center 30%;
+  background: transparent;
+}
+
+.platform-player-profiles-view .squad-roster-section .squad-age-cell {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+  font-size: .79rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.platform-player-profiles-view .squad-table .squad-role-stack span {
+  border-radius: .3rem;
+}
+
+.platform-player-profiles-view .squad-roster-section .squad-table :is(.squad-status-pill, .squad-idp-cell .squad-option-pill) {
+  min-height: 0;
+  padding: 0;
+  justify-content: flex-start;
+  background: transparent !important;
+  color: var(--fs-text-strong) !important;
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.platform-player-profiles-view .squad-table .squad-status-pill {
+  gap: .42rem;
+}
+
+.platform-player-profiles-view .squad-table .squad-status-pill::before {
+  content: "";
+  flex: 0 0 .41rem;
+  width: .41rem;
+  height: .41rem;
+  border-radius: 50%;
+  background: var(--squad-status-dot, var(--fs-text-subtle));
+}
+
+.squad-table .squad-status-pill.is-available {
+  --squad-status-dot: var(--fs-success);
+}
+
+.squad-table .squad-status-pill:is(.is-managed, .is-rehab) {
+  --squad-status-dot: var(--fs-warning);
+}
+
+.squad-table .squad-status-pill:is(.is-injured, .is-unavailable, .is-suspended) {
+  --squad-status-dot: var(--fs-danger);
+}
+
+.squad-table .squad-status-pill.is-national-team {
+  --squad-status-dot: var(--fs-info);
+}
+
+.platform-player-profiles-view .squad-table .squad-idp-cell small {
+  max-width: 100%;
+  font-size: .72rem;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 821px) {
+  .platform-player-profiles-view .squad-player-row:last-child > td {
+    border-bottom: 0;
+  }
+
+  .platform-player-profiles-view .squad-table :is(th, td):first-child {
+    padding-inline-start: .95rem;
+  }
+
+  .platform-player-profiles-view .squad-table :is(th:nth-child(6), .squad-table-season) {
+    border-inline-start: 1px solid var(--fs-border);
+  }
+
+  .platform-player-profiles-view .squad-player-cell {
+    grid-template-columns: auto minmax(0, 1fr) .45rem;
+  }
+
+  .platform-player-profiles-view .squad-player-cell::after {
+    content: "";
+    width: .34rem;
+    height: .34rem;
+    border: solid var(--fs-text-subtle);
+    border-width: 1px 1px 0 0;
+    transform: rotate(45deg);
+  }
 }
 
 .platform-player-profiles-view .squad-player-row {
@@ -322,10 +468,6 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
 }
 
 @media (max-width: 820px) {
-  .platform-player-profiles-view {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-
   .platform-player-profiles-view .squad-table-wrap {
     overflow: visible;
     border: 0;
@@ -355,13 +497,13 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
 
   .platform-player-profiles-view .squad-player-row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
-      "player age"
-      "roles status"
-      "idp idp"
-      "season recent";
-    gap: 0.58rem 0.75rem;
+      "player player player age"
+      "roles roles status status"
+      "idp idp idp idp"
+      "season season recent recent";
+    gap: .58rem .35rem;
     min-width: 0;
     padding: 0.72rem;
     border: 1px solid var(--fs-border);
@@ -390,8 +532,17 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
 
   .platform-player-profiles-view .squad-table-age {
     grid-area: age;
-    align-self: start;
+    align-self: center;
     justify-self: end;
+    text-align: right;
+  }
+
+  .platform-player-profiles-view .squad-table-age::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: .15rem;
+    color: var(--fs-text-muted);
+    font-size: .64rem;
   }
 
   .platform-player-profiles-view .squad-table-roles {
@@ -411,8 +562,9 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
     border-top: 1px solid rgba(29, 29, 31, 0.07);
   }
 
-  .platform-player-profiles-view .squad-table-season,
-  .platform-player-profiles-view .squad-table-recent {
+  .platform-player-profiles-view .squad-player-row > :is(.squad-table-season, .squad-table-recent) {
+    display: grid;
+    grid-template-rows: min-content 1fr auto;
     min-width: 0;
     padding: 0.5rem;
     border: 1px solid rgba(29, 29, 31, 0.08);
@@ -440,12 +592,14 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
     margin-bottom: 0.38rem;
     color: var(--fs-text-muted);
     font-size: 0.62rem;
-    font-weight: 950;
+    font-weight: 750;
     text-transform: uppercase;
   }
 
-  .platform-player-profiles-view .squad-availability-track {
-    width: 100%;
+  .platform-player-profiles-view :is(.squad-table-season, .squad-table-recent) .squad-availability-cell {
+    grid-row: 3;
+    min-height: 2rem;
+    align-content: start;
   }
 
   .platform-player-profiles-view .squad-idp-cell {
@@ -660,7 +814,7 @@ body .platform-player-profiles-view.is-active {
 }
 
 .platform-player-profiles-view .squad-player-row.is-selected {
-  background: var(--fs-control-selection) !important;
+  background: color-mix(in srgb, var(--fs-control-action) 7%, var(--fs-panel-bg-strong)) !important;
 }
 
 .platform-player-profiles-view .squad-table-status .squad-status-stack {
@@ -668,13 +822,19 @@ body .platform-player-profiles-view.is-active {
   max-width: 100%;
 }
 
-.platform-player-profiles-view .squad-table-status .squad-return-date {
+.platform-player-profiles-view .squad-roster-section .squad-table-status .squad-return-date {
   display: block;
   max-width: 100%;
   min-width: 0;
-  padding-block: .2rem;
-  font-size: .68rem;
+  min-height: 0;
+  padding: .13rem 0 0 0;
+  border: 0;
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+  font-size: .72rem;
+  font-weight: 500;
   line-height: 1.25;
+  letter-spacing: normal;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -701,7 +861,28 @@ body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
 }
 
 @media (max-width: 820px) {
-  .platform-player-profiles-view .squad-table-wrap {
+  .platform-player-profiles-view .squad-roster-section {
+    gap: .5rem;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .platform-player-profiles-view .squad-roster-section-head {
+    padding: .15rem .1rem;
+  }
+
+  .platform-player-profiles-view .squad-list-panel {
+    --squad-bottom-clearance: calc(var(--platform-rail-chat-mobile-bottom, 5.35rem) + 3.75rem);
+    padding-bottom: var(--squad-bottom-clearance);
+  }
+
+  .platform-player-profiles-view .squad-roster-section-toggle {
+    scroll-margin-bottom: var(--squad-bottom-clearance);
+  }
+
+  .platform-player-profiles-view .squad-roster-section .squad-table-wrap {
+    border-top: 0 !important;
     background: transparent !important;
   }
 

@@ -77,7 +77,8 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
   await root.getByRole("button", { name: "Add exercise" }).click();
   const menu = root.getByRole("menu");
-  await expect(menu.getByRole("button")).toHaveCount(2);
+  await expect(menu.getByRole("group", { name: "Warm Up", exact: true }).getByRole("button")).toHaveCount(2);
+  await expect(menu.getByRole("group", { name: "Exercises", exact: true })).toHaveCount(0);
   await menu.locator("[data-session-add-warm-up]").click();
   await expect.poll(() => server.sessions.sessions[date].blocks.length).toBe(2);
   const form = root.locator(".session-warm-up-builder");

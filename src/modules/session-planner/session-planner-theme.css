@@ -1,4 +1,5 @@
 @import url("./session-planner-exercise-cards.css");
+@import url("./session-planner-add-menu.css");
 @import url("./session-goalkeeper-plan.css");
 @import url("./session-goalkeeper-print.css");
 
@@ -197,7 +198,7 @@
 #sessionPlannerWorkspace :is(
   .session-date-nav-button, .session-date-today-button, .session-date-pill, .session-add-block-button,
   .session-print-open-button, .session-block-button, .session-builder-action-button:not(.session-builder-action-button-danger),
-  .session-block-order-controls button, .session-multiselect-trigger, .session-add-menu button, .session-multiselect-clear,
+  .session-block-order-controls button, .session-multiselect-trigger, .session-multiselect-clear,
   .session-multiselect-option,
   .session-media-toolbar button, .session-media-upload-button, [data-session-review-local],
   .session-library-modal-head button:where(:not(.session-player-board-color-button, .session-player-board-tool-button)),
@@ -211,7 +212,7 @@
 
 #sessionPlannerWorkspace :is(
   .session-date-nav-button, .session-date-today-button, .session-print-open-button,
-  .session-block-button, .session-builder-action-button, .session-multiselect-trigger, .session-add-menu button,
+  .session-block-button, .session-builder-action-button, .session-multiselect-trigger,
   .session-media-toolbar button, .session-media-upload-button, .session-history-toggle
 ):not(:disabled, [aria-disabled="true"]):hover,
 #sessionPlannerWorkspace .session-date-pill:not(.is-active):hover {
@@ -771,48 +772,6 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   }
 }
 
-#sessionPlannerWorkspace .session-add-menu button {
-  grid-template-columns: 1.85rem minmax(0, 1fr);
-  align-items: center;
-  column-gap: .6rem;
-  padding-inline: .65rem;
-}
-
-#sessionPlannerWorkspace .session-add-menu-copy {
-  display: grid;
-  gap: .08rem;
-}
-
-#sessionPlannerWorkspace .session-add-menu-icon {
-  display: grid;
-  place-items: center;
-  inline-size: 1.85rem;
-  block-size: 1.85rem;
-  border-radius: 7px;
-  background: var(--fs-info-soft);
-  color: var(--fs-info);
-}
-
-#sessionPlannerWorkspace .session-add-menu :is([data-session-add-warm-up], [data-session-open-warm-up-library]) .session-add-menu-icon {
-  background: var(--fs-success-soft);
-  color: var(--fs-success);
-}
-
-#sessionPlannerWorkspace .session-add-menu-icon svg {
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Raise the sticky overview card while its menu overlaps the exercise form. */
-#sessionPlannerWorkspace .session-planner-grid > .session-blocks-card:has(.session-add-menu) {
-  z-index: 41;
-}
-
 @media (min-width: 1181px) {
   #sessionPlannerWorkspace .session-media-toolbar:has(> .session-media-goalkeeper-controls) {
     display: grid;
@@ -825,11 +784,6 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 
   #sessionPlannerWorkspace .session-builder-toolbar {
     min-block-size: 2.5rem;
-  }
-
-  #sessionPlannerWorkspace .session-add-menu {
-    left: 0;
-    right: auto;
   }
 }
 

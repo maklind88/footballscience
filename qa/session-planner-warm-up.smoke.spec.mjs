@@ -135,6 +135,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await print.getByRole("button", { name: "Close print preview" }).click();
   await add.click();
   await expect(addWarmUp).toBeDisabled();
+  await expect(addWarmUp.getByText("Added", { exact: true })).toBeVisible();
   await add.click();
 
   await root.locator('[data-session-date="2026-12-02"]').click();

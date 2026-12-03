@@ -1,0 +1,101 @@
+#sessionPlannerWorkspace .session-add-menu {
+  inline-size: min(16.25rem, 74vw);
+  gap: 0;
+  padding: .35rem;
+  box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
+}
+
+#sessionPlannerWorkspace .session-add-menu-group {
+  display: grid;
+  gap: .125rem;
+  min-inline-size: 0;
+}
+
+#sessionPlannerWorkspace .session-add-menu-group + .session-add-menu-group {
+  margin-block-start: .25rem;
+  padding-block-start: .25rem;
+  border-block-start: 1px solid var(--fs-border);
+}
+
+#sessionPlannerWorkspace .session-add-menu-heading {
+  padding: .3rem .55rem .15rem;
+  color: var(--fs-text-muted);
+  font-size: .75rem;
+  font-weight: 690;
+}
+
+#sessionPlannerWorkspace .session-add-menu button {
+  grid-template-columns: 1.85rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: .55rem;
+  min-block-size: 2.65rem;
+  padding: .35rem .55rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fs-text);
+}
+
+#sessionPlannerWorkspace .session-add-menu button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--fs-control-selection);
+  transform: none;
+}
+
+#sessionPlannerWorkspace .session-add-menu button:disabled {
+  opacity: 1;
+  color: var(--fs-text-muted);
+  cursor: default;
+}
+
+#sessionPlannerWorkspace .session-add-menu-copy {
+  font-size: .86rem;
+  font-weight: 720;
+  line-height: 1.2;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-add-menu-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 1.85rem;
+  block-size: 1.85rem;
+  border-radius: 7px;
+  background: var(--fs-info-soft);
+  color: var(--fs-info);
+}
+
+#sessionPlannerWorkspace .session-add-menu-group.is-warm-up .session-add-menu-icon {
+  background: var(--fs-success-soft);
+  color: var(--fs-success);
+}
+
+#sessionPlannerWorkspace .session-add-menu-icon svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sessionPlannerWorkspace .session-add-menu-status {
+  padding: .2rem .35rem;
+  border-radius: 4px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: .69rem;
+  font-weight: 650;
+}
+
+/* Keep the menu above the adjacent editor when its overview card is sticky. */
+#sessionPlannerWorkspace .session-planner-grid > .session-blocks-card:has(.session-add-menu) {
+  z-index: 41;
+}
+
+@media (min-width: 1181px) {
+  #sessionPlannerWorkspace .session-add-menu {
+    inset-inline: 0 auto;
+  }
+}

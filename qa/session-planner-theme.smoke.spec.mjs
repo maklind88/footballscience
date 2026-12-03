@@ -600,12 +600,20 @@ for (const viewport of [
       await add.click();
       const addMenu = overview.getByRole("menu");
       const menuOptions = addMenu.getByRole("button");
-      await expect(menuOptions).toHaveCount(5);
-      expect(await menuOptions.evaluateAll((options) => options.every((option) => {
-        const icon = option.querySelector(".session-add-menu-icon[aria-hidden='true'] svg")?.getBoundingClientRect();
-        const label = option.querySelector(".session-add-menu-copy")?.getBoundingClientRect();
-        return icon?.width > 0 && icon.right < label?.left && label.right <= option.getBoundingClientRect().right;
-      }))).toBe(true);
+      await expect(addMenu.getByRole("group", { name: "Warm Up", exact: true }).getByRole("button"))
+        .toHaveText(["New warm-up", "Warm Up Library"]);
+      await expect(addMenu.getByRole("group", { name: "Exercises", exact: true }).getByRole("button"))
+        .toHaveText(["New exercise", "Exercise Library", "Tacticalboard"]);
+      expect(await menuOptions.evaluateAll((options) => {
+        const first = options[0].getBoundingClientRect();
+        return options.every((option) => {
+          const row = option.getBoundingClientRect();
+          const icon = option.querySelector(".session-add-menu-icon[aria-hidden='true'] svg")?.getBoundingClientRect();
+          const label = option.querySelector(".session-add-menu-copy")?.getBoundingClientRect();
+          return row.height === first.height && row.left === first.left && row.right === first.right &&
+            icon?.width > 0 && icon.right < label?.left && label.right <= row.right;
+        });
+      })).toBe(true);
       const anchor = await add.boundingBox();
       const menuBounds = await addMenu.boundingBox();
       expect(menuBounds.y).toBeGreaterThan(anchor.y + anchor.height);
@@ -629,6 +637,9 @@ for (const viewport of [
             menu.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
         });
         expect(menuCoversPhase).toBe(true);
+      }
+      if ([1418, 320].includes(viewport.width)) {
+        await addMenu.screenshot({ path: testInfo.outputPath(`${mode}-add-menu.png`), animations: "disabled" });
       }
       for (const option of await menuOptions.all()) await option.click({ trial: true });
       await add.click();

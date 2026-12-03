@@ -169,6 +169,26 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(topline).toHaveCSS("background-color", panel);
       await expectContrast(heading, ".squad-command-bar");
       await expectContrast(search, null, "::placeholder");
+      const searchIcon = view.locator(".squad-search-icon");
+      await expect(searchIcon).toBeVisible();
+      await expect(searchIcon).toHaveAttribute("aria-hidden", "true");
+      await expect.poll(async () => {
+        const sample = await searchIcon.evaluate((icon) => {
+          const input = icon.parentElement?.querySelector("input");
+          if (!icon.isConnected || !input) return null;
+          const inputStyle = getComputedStyle(input);
+          const textStart = input.getBoundingClientRect().left + parseFloat(inputStyle.paddingLeft);
+          return {
+            foreground: getComputedStyle(icon).color,
+            background: inputStyle.backgroundColor,
+            clearsText: icon.getBoundingClientRect().right < textStart,
+          };
+        });
+        return sample && {
+          hasContrast: colorRatio(sample.foreground, sample.background) >= 3,
+          clearsText: sample.clearsText,
+        };
+      }).toEqual({ hasContrast: true, clearsText: true });
       await expectContrast(add);
       if (!mobile) {
         const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {

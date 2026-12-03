@@ -95,6 +95,7 @@ ${context.canEdit ? "" : "disabled"}
 </div>
 <div class="squad-command-tools" aria-label="Squad list controls">
 <div class="squad-list-tools">
+<label class="squad-search-field">
 <input
 type="search"
 value="${escapeHtml(context.searchQuery)}"
@@ -102,6 +103,11 @@ placeholder="Search player, role, number..."
 aria-label="Search squad"
 data-player-profile-search
 />
+<svg class="squad-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="7"/>
+<path d="m16 16 4.5 4.5"/>
+</svg>
+</label>
 <select data-player-profile-role-group-filter aria-label="Filter by role group">
 <option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All groups</option>
 ${context.roleGroupOptionsMarkup || ""}

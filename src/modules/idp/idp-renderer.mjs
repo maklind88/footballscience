@@ -426,14 +426,14 @@ function daysUntil(value = "") {
   return Math.ceil((target.getTime() - today.getTime()) / 86400000);
 }
 
-function reviewUrgencyLabel(profile = {}, focus = null) {
+function upcomingReviewLabel(profile = {}, focus = null) {
   const date = profile.nextReviewOn || focus?.reviewDate || "";
   const remaining = daysUntil(date);
-  if (remaining === null) return "No review date";
+  if (remaining === null || remaining > 7) return "";
   if (remaining < 0) return "Review overdue";
   if (remaining === 0) return "Review today";
-  if (remaining <= 7) return `${remaining} days to review`;
-  return `Review ${formatShortDate(date)}`;
+  if (remaining === 1) return "Review tomorrow";
+  return `Review in ${remaining} days`;
 }
 
 function overviewStatusFilters(selected = "All") {
@@ -625,24 +625,6 @@ function pulseLevel(detail = {}) {
   return 1;
 }
 
-function buildDevelopmentObjective(profile = {}, focus = null, idpInactive = false) {
-  if (idpInactive) return "IDP is paused. Keep historical learning visible and reactivate when the player returns to full development work.";
-  const role = [profile.position, profile.role].filter(Boolean).join(" / ") || "their role";
-  const phase = [focus?.linkedPhase, focus?.linkedSubPhase].filter(Boolean).join(" / ");
-  const context = phase || focus?.category || "the current focus";
-  const description = normalizeText(focus?.description, "");
-  if (description) {
-    const title = normalizeText(focus?.title, "");
-    let cleaned = title && description.toLowerCase().startsWith(title.toLowerCase())
-      ? description.slice(title.length).replace(/^[\s,.:;-]+/, "")
-      : description;
-    cleaned = cleaned.replace(/^so the player can\s+/i, "The player can ");
-    cleaned = cleaned.replace(/^so\s+/i, "To ");
-    return cleaned || description;
-  }
-  return `Collect match and training observations for this focus, then decide the next coaching action for ${role}${context ? ` in ${context}` : ""}.`;
-}
-
 function buildFocusAreaSummary(focus = null) {
   const summary = [
     focus?.description,
@@ -667,121 +649,61 @@ function hasCurrentFocus(focus = null) {
 }
 
 function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive = false) {
+  if (idpInactive) return { status: "IDP paused in Squad Room" };
+
+  const openGoals = { label: "Open goals", profileView: "goals" };
+  if (!hasCurrentFocus(focus)) {
+    return { status: "No focus set", action: { label: "Create focus", action: "focus" }, fallback: openGoals };
+  }
+
   const observations = detail.evidence?.length || 0;
   const clips = detail.clipBank?.filter((clip) => !["Archived", "Hidden"].includes(clip.status))?.length || 0;
-  const reviewLabel = reviewUrgencyLabel(profile, focus);
-  const role = [profile.position, profile.role].filter(Boolean).join(" / ") || "this player";
-  const focusTitle = normalizeText(focus?.title, "");
-  const hasActiveFocus = hasCurrentFocus(focus);
-  const reviewIsClose = /overdue|today|days to review/i.test(reviewLabel);
-  const stats = [
-    { label: "Observations", value: String(observations) },
-    { label: "Clips", value: String(clips) },
-    { label: "Review", value: reviewLabel },
-  ];
-
-  if (idpInactive) {
-    return {
-      eyebrow: "Coach Assist",
-      title: "IDP is paused from Squad Room",
-      body: "Keep the learning context visible, monitor availability and reactivate the plan when the player is ready for full development work.",
-      primary: null,
-      secondary: null,
-      stats,
-    };
-  }
-
-  if (!hasActiveFocus) {
-    return {
-      eyebrow: "Recommended next step",
-      title: "Define one behaviour before you collect more",
-      body: `Choose the exact ${role} behaviour the staff wants to improve, then connect every observation and clip to that focus.`,
-      primary: { label: "Create focus", action: "focus" },
-      secondary: { label: "Open goals", profileView: "goals" },
-      stats,
-    };
-  }
-
+  const addObservation = { label: "Add observation", action: "evidence" };
+  const openClipBank = { label: "Open clip bank", profileView: "clip-bank" };
   if (!observations) {
-    return {
-      eyebrow: "Recommended next step",
-      title: "Capture the first real observation",
-      body: `Use one match or training moment to check whether "${focusTitle}" is actually visible in the player's context.`,
-      primary: { label: "Add observation", action: "evidence" },
-      secondary: clips ? { label: "Open clip bank", profileView: "clip-bank" } : null,
-      stats,
-    };
+    return { status: "No observations yet", action: addObservation, fallback: clips ? openClipBank : null };
   }
 
   if (clips) {
-    return {
-      eyebrow: "Recommended next step",
-      title: `${clips} clip${clips === 1 ? "" : "s"} can sharpen the coaching message`,
-      body: "Open the Clip Bank, pick the clearest moment and connect it to the coaching conversation before the next review.",
-      primary: { label: "Open clip bank", profileView: "clip-bank" },
-      secondary: { label: "Add observation", action: "evidence" },
-      stats,
-    };
+    return { status: `${clips} ${clips === 1 ? "clip" : "clips"} available`, action: openClipBank };
   }
 
-  if (reviewIsClose || observations >= 3) {
+  const review = upcomingReviewLabel(profile, focus);
+  if (review || observations >= 3) {
     return {
-      eyebrow: "Recommended next step",
-      title: reviewIsClose ? reviewLabel : "Turn the observations into a decision",
-      body: "Use the captured pattern to decide whether to continue this focus, adjust the coaching message or move the player to the next development target.",
-      primary: { label: "Complete review", action: "review" },
-      secondary: { label: "Add observation", action: "evidence" },
-      stats,
+      status: review || "Ready for review",
+      action: { label: "Complete review", action: "review" },
     };
   }
 
   return {
-    eyebrow: "Recommended next step",
-    title: "Add one more observation before changing the plan",
-    body: coachLabel(buildDevelopmentObjective(profile, focus, idpInactive)),
-    primary: { label: "Add observation", action: "evidence" },
-    secondary: { label: "Open goals", profileView: "goals" },
-    stats,
+    status: `${observations} ${observations === 1 ? "observation" : "observations"} recorded`,
+    action: addObservation,
+    fallback: openGoals,
   };
 }
 
-function renderAssistAction(action = null, canEdit = false, className = "") {
+function renderAssistAction(action = null, canEdit = false) {
   if (!action) return "";
-  const classes = className ? ` class="${escapeHtml(className)}"` : "";
   if (action.profileView) {
-    return `<button type="button"${classes} data-idp-profile-view="${escapeHtml(action.profileView)}">${escapeHtml(action.label)}</button>`;
+    return `<button type="button" data-idp-profile-view="${escapeHtml(action.profileView)}">${escapeHtml(action.label)}</button>`;
   }
   if (action.action && canEdit) {
-    return `<button type="button"${classes} data-idp-action="${escapeHtml(action.action)}">${escapeHtml(action.label)}</button>`;
+    return `<button type="button" data-idp-action="${escapeHtml(action.action)}">${escapeHtml(action.label)}</button>`;
   }
   return "";
 }
 
 function renderCoachAssist(detail = {}, profile = {}, focus = null, idpInactive = false, canEdit = false) {
   const assist = buildCoachAssist(detail, profile, focus, idpInactive);
-  const primaryAction = renderAssistAction(assist.primary, canEdit, "is-primary");
-  const secondaryAction = renderAssistAction(assist.secondary, canEdit, "");
-  const actions = [primaryAction, secondaryAction].filter(Boolean).join("");
+  const button = renderAssistAction(assist.action, canEdit) || renderAssistAction(assist.fallback, canEdit);
   return `
     <details class="idp-coach-assist">
-      <summary aria-label="Open Coach Assist">
-        <span class="idp-coach-assist-mark" aria-hidden="true">?</span>
-        <span>Coach Assist</span>
-      </summary>
+      <summary aria-label="Open Coach Assist">Coach Assist</summary>
       <div class="idp-coach-assist-popover" role="group" aria-label="Coach assistance">
         <div class="idp-coach-assist-card">
-          <span>${escapeHtml(assist.eyebrow)}</span>
-          <strong>${escapeHtml(assist.title)}</strong>
-          <p>${escapeHtml(assist.body)}</p>
-          <div class="idp-coach-assist-stats" aria-label="Development context">
-            ${assist.stats.map((item) => `
-              <span>
-                <em>${escapeHtml(item.label)}</em>
-                <strong>${escapeHtml(item.value)}</strong>
-              </span>
-            `).join("")}
-          </div>
-          ${actions ? `<div class="idp-coach-assist-actions">${actions}</div>` : ""}
+          <strong>${escapeHtml(assist.status)}</strong>
+          ${button}
         </div>
       </div>
     </details>

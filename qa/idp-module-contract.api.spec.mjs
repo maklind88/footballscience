@@ -1492,7 +1492,9 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).not.toContain("idp-focus-coach-cue");
   expect(profileHtml).toContain("idp-coach-assist");
   expect(profileHtml).toContain("Coach Assist");
-  expect(profileHtml).toContain("Recommended next step");
+  expect(profileHtml).toContain('<strong>No focus set</strong>');
+  expect(profileHtml).not.toContain("Recommended next step");
+  expect(profileHtml).not.toContain("idp-coach-assist-stats");
   expect(profileHtml).not.toContain("Collect match and training evidence");
   expect(profileHtml).not.toContain("data-idp-board-open");
   expect(profileHtml).not.toContain("idp-player-board-boardbar");
@@ -2812,6 +2814,7 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(html).toMatch(/idp-profile-header-meta">\s*<span>Forward \/ ST<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Unassigned<\/strong><\/span>/);
   expect(html).not.toContain("idp-profile-stage");
   expect(html).toContain("IDP is inactive from Squad Room");
+  expect(html).toMatch(/class="idp-coach-assist-card">\s*<strong>IDP paused in Squad Room<\/strong>\s*<\/div>/);
   expect(html).toContain("No Active IDP");
   expect(html.match(/class="idp-development-slot-empty"/g)).toHaveLength(3);
   expect(html).not.toContain('data-idp-action="new-focus"');

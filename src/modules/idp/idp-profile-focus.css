@@ -161,22 +161,29 @@
   white-space: nowrap;
 }
 
+.idp-coach-assist {
+  --coach-assist-surface: #fff;
+  --coach-assist-border: #dbe1e6;
+  --coach-assist-ink: #172033;
+  --coach-assist-accent: #0f766e;
+  --coach-assist-action-ink: #fff;
+}
+
 .idp-coach-assist summary {
   align-items: center;
-  background: rgba(255, 255, 255, .78);
-  border: 1px solid rgba(20, 32, 51, .1);
+  background: var(--coach-assist-surface);
+  border: 1px solid var(--coach-assist-border);
   border-radius: 8px;
-  color: #172033;
+  color: var(--coach-assist-ink);
   cursor: pointer;
   display: flex;
   font-size: .8125rem;
   font-weight: 700;
-  gap: 7px;
+  gap: 10px;
   line-height: 1;
   list-style: none;
   min-height: 40px;
-  padding: 0 10px;
-  transition: border-color .16s ease;
+  padding: 0 12px;
   white-space: nowrap;
 }
 
@@ -184,52 +191,48 @@
   display: none;
 }
 
+.idp-coach-assist summary::after {
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-block-start: -3px;
+  transform: rotate(45deg);
+}
+
+.idp-coach-assist[open] summary::after {
+  margin-block-start: 3px;
+  transform: rotate(225deg);
+}
+
 .idp-coach-assist summary:hover,
 .idp-coach-assist[open] summary {
-  border-color: rgba(15, 118, 110, .34);
-}
-
-.idp-coach-assist summary:focus-visible {
-  outline: 2px solid #0f766e;
-  outline-offset: 2px;
-}
-
-.idp-coach-assist-mark {
-  align-items: center;
-  background: #e8f4f1;
-  border-radius: 50%;
-  color: #115e59;
-  display: inline-flex;
-  font-size: .75rem;
-  font-weight: 800;
-  height: 20px;
-  justify-content: center;
-  line-height: 1;
-  width: 20px;
+  border-color: var(--coach-assist-accent);
 }
 
 .idp-coach-assist-popover {
   inset-inline-end: 0;
   position: absolute;
   top: calc(100% + 8px);
-  width: min(370px, calc(100vw - 44px));
+  width: min(320px, calc(100vw - 44px));
   z-index: 90;
 }
 
 .idp-coach-assist-card {
-  backdrop-filter: blur(26px);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, .96), rgba(245, 249, 255, .88)),
-    radial-gradient(circle at 92% 0, rgba(15, 118, 110, .08), transparent 34%);
-  border: 1px solid rgba(20, 32, 51, .1);
+  align-items: center;
+  background: var(--coach-assist-surface);
+  border: 1px solid var(--coach-assist-border);
   border-radius: 8px;
-  box-shadow: 0 24px 60px rgba(16, 24, 40, .16);
-  display: grid;
-  gap: 11px;
-  padding: 14px;
+  box-shadow: 0 12px 28px rgba(16, 24, 40, .12);
+  color: var(--coach-assist-ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  justify-content: space-between;
+  padding: 12px;
 }
 
-.idp-coach-assist-card > span,
 .idp-focus-strengths > span {
   color: #667085;
   font-size: .68rem;
@@ -239,87 +242,32 @@
 }
 
 .idp-coach-assist-card > strong {
-  color: #172033;
-  font-size: 1rem;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
-.idp-coach-assist-card p {
-  color: #42526a;
   font-size: .84rem;
-  font-weight: 700;
-  line-height: 1.45;
-  margin: 0;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
-.idp-coach-assist-stats {
-  display: grid;
-  gap: 7px;
-  grid-template-columns: minmax(106px, 1fr) minmax(62px, .55fr) minmax(132px, 1.25fr);
-}
-
-.idp-coach-assist-stats span {
-  background: rgba(255, 255, 255, .74);
-  border: 1px solid rgba(20, 32, 51, .08);
-  border-radius: 8px;
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 8px;
-}
-
-.idp-coach-assist-stats em {
-  color: #667085;
-  font-size: .62rem;
-  font-style: normal;
-  font-weight: 950;
-  line-height: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.idp-coach-assist-stats strong {
-  color: #172033;
-  font-size: .78rem;
-  font-weight: 900;
-  line-height: 1.1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.idp-coach-assist-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.idp-coach-assist-actions button {
-  background: rgba(255, 255, 255, .82);
-  border: 1px solid rgba(20, 32, 51, .1);
-  border-radius: 8px;
-  color: #172033;
+.idp-coach-assist-card > button {
+  background: var(--coach-assist-accent);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--coach-assist-action-ink);
   cursor: pointer;
+  font: inherit;
   font-size: .78rem;
-  font-weight: 900;
-  min-height: 34px;
-  padding: 8px 11px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 7px 10px;
 }
 
-.idp-coach-assist-actions button.is-primary {
-  background: #0f766e;
-  border-color: #0f766e;
-  color: #fff;
+.idp-coach-assist-card > button:hover {
+  background: color-mix(in srgb, var(--coach-assist-accent) 88%, var(--coach-assist-ink));
 }
 
-.idp-coach-assist-actions button:hover,
-.idp-coach-assist-actions button:focus-visible {
-  border-color: rgba(36, 87, 166, .35);
-  box-shadow: 0 10px 22px rgba(36, 87, 166, .11);
-  outline: none;
+.idp-coach-assist summary:focus-visible,
+.idp-coach-assist-card > button:focus-visible {
+  outline: 2px solid var(--coach-assist-accent);
+  outline-offset: 2px;
 }
 
 .idp-focus-strengths {
@@ -360,36 +308,25 @@ body.is-dark-mode .idp-focus-story.idp-focus-clarity-card {
 
 body.is-dark-mode .idp-focus-meta span,
 body.is-dark-mode .idp-current-focus-grid span,
-body.is-dark-mode .idp-coach-assist summary,
-body.is-dark-mode .idp-coach-assist-card,
-body.is-dark-mode .idp-coach-assist-stats span,
 body.is-dark-mode .idp-focus-story.idp-focus-clarity-card .idp-criteria-node {
   background: rgba(15, 23, 42, .72);
   border-color: rgba(148, 163, 184, .16);
 }
 
-body.is-dark-mode .idp-coach-assist summary,
-body.is-dark-mode .idp-current-focus-grid strong,
-body.is-dark-mode .idp-coach-assist-card > strong,
-body.is-dark-mode .idp-coach-assist-stats strong,
-body.is-dark-mode .idp-coach-assist-actions button {
+body.is-dark-mode .idp-current-focus-grid strong {
   color: #e5e7eb;
 }
 
-body.is-dark-mode .idp-current-focus-body p,
-body.is-dark-mode .idp-coach-assist-card p {
+body.is-dark-mode .idp-current-focus-body p {
   color: #cbd5e1;
 }
 
-body.is-dark-mode .idp-coach-assist-actions button {
-  background: rgba(17, 24, 39, .82);
-  border-color: rgba(148, 163, 184, .18);
-}
-
-body.is-dark-mode .idp-coach-assist-actions button.is-primary {
-  background: #14b8a6;
-  border-color: #14b8a6;
-  color: #06231f;
+body.is-dark-mode .idp-coach-assist {
+  --coach-assist-surface: #172033;
+  --coach-assist-border: #475569;
+  --coach-assist-ink: #e5e7eb;
+  --coach-assist-accent: #5eead4;
+  --coach-assist-action-ink: #06231f;
 }
 
 .idp-player-profile .idp-profile-actions-deck {
@@ -542,16 +479,12 @@ body.is-dark-mode .idp-player-profile .idp-profile-actions-deck .idp-action-rail
 
 @media (max-width: 760px) {
   .idp-coach-assist-popover {
-    width: min(370px, 100%);
+    width: min(320px, 100%);
   }
 }
 
 @media (max-width: 520px) {
   .idp-current-focus-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .idp-coach-assist-stats {
     grid-template-columns: 1fr;
   }
 }

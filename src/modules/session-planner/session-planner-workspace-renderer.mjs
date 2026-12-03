@@ -38,14 +38,17 @@ function renderAddMenuOption(icon, title, description) {
   `;
 }
 
+const BUILDER_TEXT_ROWS = 3;
+const BUILDER_MATERIAL_ROWS = 2;
+
 export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}) {
   return `
 ${renderField(block, "phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
 ${renderField(block, "subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
-${renderField(block, "objective", "Objective", { rows: 3 })}
-${renderField(block, "why", "Why", { rows: 3 })}
-${renderField(block, "organization", "Organization", { rows: 3 })}
-${renderField(block, "material", "Measure & Material", { rows: 2 })}
+${renderField(block, "objective", "Objective", { rows: BUILDER_TEXT_ROWS })}
+${renderField(block, "why", "Why", { rows: BUILDER_TEXT_ROWS })}
+${renderField(block, "organization", "Organization", { rows: BUILDER_TEXT_ROWS })}
+${renderField(block, "material", "Measure & Material", { rows: BUILDER_MATERIAL_ROWS })}
 ${renderField(block, "principles", "Principles & Coaching Points", { rows: 5 })}
   `;
 }
@@ -361,14 +364,14 @@ export function createSessionPlannerWorkspaceRenderer({
   function renderWarmUpBuilderFields(block, editable) {
     const legacyOrganization = String(block.organization ?? "").trim();
     return `
-      ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: 4 })}
+      ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: BUILDER_TEXT_ROWS })}
       ${legacyOrganization ? `
         <section class="session-field-readonly session-field-long">
           <span>Previous organization</span>
           <p>${escapeHtml(legacyOrganization).replaceAll("\n", "<br>")}</p>
         </section>
       ` : ""}
-      ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: 2 })}
+      ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: BUILDER_MATERIAL_ROWS })}
     `;
   }
 

@@ -24,6 +24,20 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   const addWarmUp = root.locator("[data-session-add-warm-up]");
   const total = root.getByLabel("Total training time");
   const header = root.locator(".session-builder-head");
+  const getFieldLayout = async (keys) => {
+    const fields = root.locator(".session-builder-fields textarea");
+    await root.locator(`.session-builder-fields textarea[data-session-field="${keys[0]}"][style*="height:"]`)
+      .waitFor({ state: "attached" });
+    return fields.evaluateAll((fields, keys) => keys.map((key) => {
+      const field = fields.find((field) => field.dataset.sessionField === key);
+      const rect = field.getBoundingClientRect();
+      const style = getComputedStyle(field);
+      return {
+        width: Math.round(rect.width), height: Math.round(rect.height),
+        rows: field.rows, padding: style.padding, radius: style.borderRadius, font: style.font,
+      };
+    }), keys);
+  };
   const getToolbarLayout = () => header.locator(".session-builder-toolbar").evaluate((toolbar) => {
     const bounds = toolbar.getBoundingClientRect();
     return [...toolbar.querySelectorAll("input, button")].map((control) => {
@@ -34,6 +48,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
   const blockToolbarLayout = await getToolbarLayout();
+  const blockFieldLayout = await getFieldLayout(["organization", "material"]);
   await add.click();
   await addWarmUp.click();
   await expect(rows.first()).toContainText("Warm Up");
@@ -62,6 +77,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(header.getByRole("button", { name: "Delete", exact: true }).locator("svg")).toBeVisible();
   await expect(header.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
   expect(await getToolbarLayout()).toEqual(blockToolbarLayout);
+  expect(await getFieldLayout(["focus", "material"])).toEqual(blockFieldLayout);
   const title = header.locator(".session-builder-title-input").and(header.getByRole("textbox", { name: "Name", exact: true }));
   await expect(title).toHaveValue("Warm Up");
   await title.fill("Activation");
@@ -157,7 +173,9 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await page.setViewportSize({ width: 390, height: 844 });
   await rows.nth(1).locator(".session-block-button").click();
   const mobileBlockToolbarLayout = await getToolbarLayout();
+  const mobileBlockFieldLayout = await getFieldLayout(["organization", "material"]);
   await rows.first().locator(".session-block-button").click();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
   expect(await getToolbarLayout()).toEqual(mobileBlockToolbarLayout);
+  expect(await getFieldLayout(["focus", "material"])).toEqual(mobileBlockFieldLayout);
 });

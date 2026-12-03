@@ -119,6 +119,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   const pitch = dialog.locator("[data-session-player-board]");
   const tokens = pitch.locator("[data-session-player-board-token]");
   const auto = tools.locator("[data-session-player-board-auto-select]");
+  const palette = dialog.locator(".session-library-modal-head").getByRole("region", { name: "Player board colours" });
+  const swatches = palette.locator("[data-session-player-board-color]");
+  const clear = palette.getByRole("button", { name: "Clear", exact: true });
+  await expect(palette).toBeInViewport();
+  await expect(clear).toBeDisabled();
+  await expect(swatches.first()).toBeDisabled();
+  const swatchFills = await swatches.evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
+  expect(swatchFills.length).toBeGreaterThan(1);
+  expect(new Set(swatchFills).size).toBe(swatchFills.length);
   const warnings = dialog.locator(".session-player-board-warnings");
   await expectReadable(dialog.getByRole("heading", { name: exerciseTitle, exact: true }));
   await expect(close).toBeInViewport();
@@ -180,6 +189,12 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   if (compact) {
     await tokens.first().click();
     await expect(dialog.locator("[data-session-player-board-selected-count]")).toHaveText("1 selected");
+    await expect(clear).toBeEnabled();
+    await expect(swatches.first()).toBeEnabled();
+    await swatches.first().click();
+    await expect(tokens.first()).toHaveClass(/has-custom-color/);
+    await clear.click();
+    await expect(tokens.first()).not.toHaveClass(/has-custom-color/);
   }
   await close.click();
   await expect(dialog).toHaveCount(0);

@@ -169,7 +169,8 @@
   .session-block-order-controls button, .session-multiselect-trigger, .session-add-menu button, .session-multiselect-clear,
   .session-multiselect-option,
   .session-media-actions button, .session-media-upload-button, [data-session-review-local],
-  .session-library-modal-head button, .session-print-control select, .session-history-toggle
+  .session-library-modal-head button:where(:not(.session-player-board-color-button, .session-player-board-tool-button)),
+  .session-print-control select, .session-history-toggle
 ) {
   border: 1px solid var(--fs-border-strong) !important;
   border-radius: 8px;

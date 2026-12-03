@@ -534,14 +534,6 @@ const autoModeOptions = getAutoModeOptions()
 `<option value="${escapeHtml(option.key)}"${option.key === autoMode ? " selected" : ""}>${escapeHtml(option.label)}</option>`
 )
 .join("");
-const colorButtons = getColorOptions()
-.map((option) => {
-const value = escapeHtml(option.value);
-const text = escapeHtml(getPlayerBoardTextColor(option.value));
-const label = escapeHtml(option.label);
-return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${escapeHtml(`Set selected players ${option.label}`)}" ${selectedDisabled}></button>`;
-})
-.join("");
 return `
     <div class="session-player-board-tools" data-session-player-board-tools>
       <section class="session-player-board-tool-group" aria-label="Teams">
@@ -563,14 +555,27 @@ return `
           <button type="button" class="session-player-board-tool-button is-priority" data-session-player-board-prioritize ${selectedDisabled}>Prioritize</button>
         </form>
       </section>
-      <section class="session-player-board-tool-group" aria-label="Player board colours">
-        <h3>Colour</h3>
-        <div class="session-player-board-color-tools">
-          ${colorButtons}
-          <button type="button" class="session-player-board-tool-button" data-session-player-board-clear-colors ${selectedDisabled}>Clear</button>
-        </div>
-      </section>
     </div>
+  `;
+}
+
+function renderPlayerBoardColours() {
+  const selectedDisabled = getSelectedColorIds().length ? "" : "disabled";
+  const colourButtons = getColorOptions().map((option) => {
+    const value = escapeHtml(option.value);
+    const text = escapeHtml(getPlayerBoardTextColor(option.value));
+    const label = escapeHtml(option.label);
+    const accessibleLabel = escapeHtml(`Set selected players ${option.label}`);
+    return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${accessibleLabel}" ${selectedDisabled}></button>`;
+  }).join("");
+  return `
+    <section class="session-player-board-header-palette" aria-label="Player board colours">
+      <h3>Colour</h3>
+      <div class="session-player-board-color-tools">
+        ${colourButtons}
+        <button type="button" class="session-player-board-tool-button" data-session-player-board-clear-colors ${selectedDisabled}>Clear</button>
+      </div>
+    </section>
   `;
 }
 
@@ -707,6 +712,7 @@ return `
               ${renderPlayerBoardAvailableCount(boardPlayers, block)}
             </div>
           </div>
+          ${renderPlayerBoardColours()}
           <div class="session-player-board-header-buttons">
             ${awardAction}
             <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>

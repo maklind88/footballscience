@@ -195,7 +195,12 @@ test("Video Analysis pauses FS Player and ignores shortcuts after leaving Analys
     buffer: h264Mp4Fixture,
   });
   await expect(page.locator("[data-video-analysis-video]")).toBeVisible();
+  const linkNotice = page.locator(".video-analysis-toast");
+  await expect(linkNotice).toHaveText("Video metadata saved.");
   await markVideoMetadataReady(page, 120);
+  await expect(page.locator(".video-analysis-player__meta")).toContainText("Native playback ready");
+  // File linking and dismissing its notice redraw the player and can resume an already-playing video.
+  await expect(linkNotice).toHaveCount(0);
 
   await page.keyboard.press("Space");
   await expect.poll(() => page.evaluate(() => window.__videoPlayCalls)).toBe(1);

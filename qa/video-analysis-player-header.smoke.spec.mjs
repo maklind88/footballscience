@@ -29,6 +29,7 @@ for (const width of [1388, 390]) {
     const camera = page.getByRole("button", { name: "Cameras and media", exact: true });
     const settings = page.getByRole("button", { name: "Settings", exact: true });
     const panel = page.locator("[data-video-analysis-media-production]");
+    const modal = panel.and(page.locator("dialog:modal"));
     const menu = page.getByRole("menu", { name: "Player settings" });
     await expect(panel).toBeHidden();
     const a = await camera.boundingBox(), b = await settings.boundingBox();
@@ -55,7 +56,7 @@ for (const width of [1388, 390]) {
     await expect(panel).toBeVisible();
     await expect(camera).toHaveAttribute("aria-expanded", "true");
     await expect(camera).toHaveAttribute("aria-haspopup", "dialog");
-    expect(await panel.evaluate(el => el.matches(":modal"))).toBe(true);
+    await expect(modal).toBeVisible();
     expect(await page.locator(".video-analysis-player").boundingBox()).toEqual(playerBox);
     const cameraBox = await panel.boundingBox();
     expect(cameraBox.x).toBeGreaterThanOrEqual(0);
@@ -68,6 +69,7 @@ for (const width of [1388, 390]) {
     await expect(panel).toBeHidden();
     await expect(camera).toBeFocused();
     await camera.click();
+    await expect(modal).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(camera).toBeFocused();

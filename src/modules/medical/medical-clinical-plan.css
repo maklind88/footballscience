@@ -180,6 +180,15 @@
   background: transparent;
 }
 
+#medicalTeamWorkspace .medical-program-list-panel > header {
+  justify-content: flex-start;
+  align-items: flex-end;
+}
+
+#medicalTeamWorkspace .medical-program-list-panel > header > small {
+  align-self: auto;
+}
+
 #medicalTeamWorkspace .medical-program-list-panel > header,
 #medicalTeamWorkspace .medical-program-detail-head,
 #medicalTeamWorkspace .medical-programs-resource-bar,

@@ -7,6 +7,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 const percentages = [0, 10, 25, 50, 75, 100];
+
+for (const width of [1418, 390, 320]) {
+  test(`Medical active program count sits beside its heading at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openMedical(page);
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    const header = page.locator(".medical-program-list-panel > header");
+    const heading = header.getByText("Player programs", { exact: true });
+    const count = header.locator(":scope > small");
+    await expect(count).toHaveText("1 active");
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      const titleBox = await heading.boundingBox();
+      const countBox = await count.boundingBox();
+      expect(countBox.x - (titleBox.x + titleBox.width)).toBeGreaterThanOrEqual(4);
+      expect(countBox.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(20);
+      expect(Math.abs((countBox.y + countBox.height) - (titleBox.y + titleBox.height))).toBeLessThanOrEqual(3);
+      expect(countBox.x + countBox.width).toBeLessThanOrEqual(width);
+      await expectPageFits(page);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`program-heading-${width}.png`) });
+  });
+}
 const percentageColors = [
   "rgb(166, 63, 53)", "rgb(242, 180, 176)", "rgb(240, 162, 75)",
   "rgb(246, 220, 117)", "rgb(194, 221, 165)", "rgb(31, 91, 69)",

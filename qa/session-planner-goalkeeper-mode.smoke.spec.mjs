@@ -133,6 +133,9 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   await expect(planningTime.locator('span + svg[aria-hidden="true"][focusable="false"]')).toBeVisible();
   await expect(teamRows).toHaveCount(0);
   await expect(goalkeeperRows).toHaveCount(0);
+  const builder = root.locator(".session-gk-builder");
+  await expect(builder.locator(":scope > .session-empty-state")).toHaveText("Add a block to start building this session.");
+  await expect(builder.getByRole("heading")).toHaveCount(0);
   await addGoalkeeper.click();
   await expect(currentBlockLabel).toHaveText("GK Block 1");
   await expect(exerciseLabels).toHaveText(["GK Block 1"]);

@@ -761,8 +761,8 @@ return `
             ${renderSessionPlannerPlayerBoardCustomPersonEditor(block)}
           </div>
           <footer class="session-player-board-footer-controls">
-            ${renderPlayerBoardColours(selectedDisabled)}
             ${renderPlayerBoardFormation(selectedDisabled)}
+            ${renderPlayerBoardColours(selectedDisabled)}
           </footer>
         </div>
         ${renderSessionPlannerSelectionAssistantOverlay(block, boardPlayers)}

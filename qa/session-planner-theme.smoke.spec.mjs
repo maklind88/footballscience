@@ -188,6 +188,7 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     const header = board.querySelector(".session-library-modal-head").getBoundingClientRect();
     const boardbar = board.querySelector(".session-player-board-boardbar").getBoundingClientRect();
     const pitch = board.querySelector("[data-session-player-board]").getBoundingClientRect();
+    const footer = board.querySelector(".session-player-board-footer-controls").getBoundingClientRect();
     const colours = board.querySelector('[aria-label="Player board colours"]').getBoundingClientRect();
     const formation = board.querySelector('[aria-label="Formation"]').getBoundingClientRect();
     const controls = [...board.querySelectorAll("button, select, input")]
@@ -198,16 +199,24 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
       controlsFit: controls.every((control) => control.left >= modal.left - 1 && control.right <= modal.right + 1),
       actionsBelowHeader: boardbar.top >= header.bottom - 1,
       pitchBelowActions: pitch.top >= boardbar.bottom - 1,
-      coloursBelowPitch: colours.top >= pitch.bottom - 1,
-      formationBelowColours: formation.top >= colours.bottom - 1,
+      footerBelowPitch: Math.min(colours.top, formation.top) >= pitch.bottom - 1,
+      formationAtLeftEdge: Math.abs(formation.left - footer.left) < 1,
+      coloursAtRightEdge: Math.abs(colours.right - footer.right) < 1,
+      groupsSideBySide: formation.right < colours.left && Math.abs(
+        formation.top + formation.height / 2 - colours.top - colours.height / 2,
+      ) < 1,
+      groupsStacked: colours.top >= formation.bottom,
     };
   })).toEqual({
     withinViewport: true,
     controlsFit: true,
     actionsBelowHeader: true,
     pitchBelowActions: true,
-    coloursBelowPitch: true,
-    formationBelowColours: true,
+    footerBelowPitch: true,
+    formationAtLeftEdge: true,
+    coloursAtRightEdge: true,
+    groupsSideBySide: !compact,
+    groupsStacked: compact,
   });
 
   const empty = pitch.getByText("No players available for this block", { exact: true });

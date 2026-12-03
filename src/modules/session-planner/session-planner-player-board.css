@@ -240,9 +240,15 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 }
 
 .session-player-board-footer-controls {
-  display: grid;
-  gap: .4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
   min-width: 0;
+}
+
+.session-player-board-footer-controls > .session-player-board-tool-group:last-child {
+  margin-inline-start: auto;
 }
 
 .session-player-board-footer-controls h3 {

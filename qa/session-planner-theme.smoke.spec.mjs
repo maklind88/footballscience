@@ -43,15 +43,29 @@ const availabilityFills = [
   [100, [220, 252, 231], [21, 128, 61, 0.24]],
 ];
 
-async function expectTotalTimeAtRowEnd(overview, minutes) {
+async function expectOverviewHeading(overview, minutes, matchDay = "") {
+  const heading = overview.locator(".session-overview-heading");
+  const badge = heading.locator(".session-matchday-chip");
+  if (matchDay) await expect(badge).toHaveText(matchDay);
+  else await expect(badge).toHaveCount(0);
+
   const time = overview.getByRole("group", { name: "Total training time", exact: true });
   await expect(time).toHaveText(`${minutes} min`);
   await expect(time).toHaveAttribute("title", "Total training time");
   await expect(time.locator('svg[aria-hidden="true"][focusable="false"]')).toBeVisible();
   await expectReadable(time.locator("b"));
-  const rightGap = await time.evaluate((chip) =>
-    chip.parentElement.getBoundingClientRect().right - chip.getBoundingClientRect().right);
-  expect(Math.abs(rightGap)).toBeLessThanOrEqual(1);
+  const timeBox = await time.boundingBox();
+  const headingBox = await heading.boundingBox();
+  expect(timeBox.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height);
+  expect(timeBox.x).toBeCloseTo(headingBox.x, 0);
+  if (matchDay) {
+    const titleBox = await heading.getByRole("heading", { level: 2 }).boundingBox();
+    const badgeBox = await badge.boundingBox();
+    expect(badgeBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+    expect(badgeBox.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(12);
+    expect(badgeBox.y + badgeBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(headingBox.x + headingBox.width + 1);
+  }
 }
 
 async function expectFlatControls(root) {
@@ -271,7 +285,8 @@ for (const viewport of [
     const exerciseTitle = viewport.width === 1280
       ? "Passing under pressure with quick switches, third-player runs and finishing from wide areas"
       : "Passing under pressure";
-    await page.addInitScript(({ date, clubName, logoUrl, participation, exerciseTitle }) => {
+    const sessionTitle = viewport.width === 320 ? "Training and individual development on the pitch" : "Training";
+    await page.addInitScript(({ date, clubName, logoUrl, participation, exerciseTitle, sessionTitle }) => {
       const players = participation.map((_, index) => ({
         id: `theme-player-${index}`, name: `Theme player ${index}`,
         position: "Midfielder", rosterType: "squad", countsInSquad: true, status: "available",
@@ -316,7 +331,7 @@ for (const viewport of [
         selectedDate: date,
         sessions: {
           [date]: {
-            id: "theme-session", date, title: "Training", selectedBlockId: "theme-block-one",
+            id: "theme-session", date, title: sessionTitle, selectedBlockId: "theme-block-one",
             blocks: [
               { id: "theme-block-one", title: exerciseTitle, phase: "In Possession", minutes: 15, diagram: "half-pitch" },
               { id: "theme-block-two", title: "Small-sided game", minutes: 20, diagram: "half-pitch" },
@@ -324,7 +339,7 @@ for (const viewport of [
           },
         },
       }));
-    }, { date, clubName, logoUrl, participation, exerciseTitle });
+    }, { date, clubName, logoUrl, participation, exerciseTitle, sessionTitle });
     await page.goto("/?workspace=session-planner");
 
     const root = page.locator("#sessionPlannerWorkspace");
@@ -372,8 +387,8 @@ for (const viewport of [
       await expect(exercises.locator(".session-block-button")).toHaveCount(2);
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
       await expect(overview).toHaveCSS("box-shadow", "none");
-      await expect(overview.locator(".session-planner-summary-chips > .session-matchday-chip")).toHaveText("MD-1");
-      await expectTotalTimeAtRowEnd(overview, 35);
+      await expect(overview.getByRole("heading", { name: sessionTitle, level: 2 })).toBeVisible();
+      await expectOverviewHeading(overview, 35, "MD-1");
       const periodizationDetails = periodization.locator(".periodization-day-detail:not(.is-empty)");
       await expect(periodizationDetails.locator("small:visible")).toHaveText(["Video", "Phase", "Load", "Pitch"]);
       await expect(periodizationDetails.locator("strong")).toHaveText([
@@ -689,8 +704,7 @@ for (const viewport of [
       await expect(restDate.locator("strong")).not.toHaveCSS("color", mutedDateColor);
       await expect(root.locator(".session-builder-title-input")).toHaveCount(0);
       await expect(exercises.locator(".session-block-empty")).toHaveText(/No exercises planned/);
-      await expect(overview.locator(".session-planner-summary-chips > .session-matchday-chip")).toHaveCount(0);
-      await expectTotalTimeAtRowEnd(overview, 0);
+      await expectOverviewHeading(overview, 0);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await root.locator(`[data-session-date="${date}"]`).click();
       await expect(title).toHaveValue(exerciseTitle);

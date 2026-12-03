@@ -88,6 +88,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect(root.getByLabel("Total training time")).toContainText("45 min");
   await expect(form).toHaveCount(0);
   await goalkeeperMode.click();
+  await expect(root.getByLabel("Total goalkeeper training time")).toHaveText("GK total 0 min");
   await expect(teamRows).toHaveCount(0);
   await expect(goalkeeperRows).toHaveCount(0);
   await addGoalkeeper.click();

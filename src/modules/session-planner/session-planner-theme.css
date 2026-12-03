@@ -296,7 +296,6 @@
 
 #sessionPlannerWorkspace .session-blocks-card .session-total-time-chip {
   min-height: 0;
-  margin-inline-start: auto;
   padding: 0;
   background: transparent;
   color: var(--fs-text-muted);

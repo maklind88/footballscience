@@ -411,21 +411,23 @@ export function createSessionPlannerWorkspaceRenderer({
         <div class="session-card-head">
           <div>
             <span>${escapeHtml(selectedDateLabel)}</span>
-            <h2 class="session-overview-title${sessionTitleSizeClass}">${escapeHtml(sessionTitle)}</h2>
-            <div class="session-planner-summary-chips">
-              ${matchDayChipLabel ? `<strong class="session-matchday-chip">${escapeHtml(matchDayChipLabel)}</strong>` : ""}
-              ${goalkeeperView ? `
-                <strong class="session-total-time-chip" aria-label="Total goalkeeper training time">
-                  <span>GK total</span>
-                  <b data-session-gk-total>${goalkeeperView.totalMinutes} min</b>
-                </strong>
-              ` : `
-                <strong class="session-total-time-chip" role="group" aria-label="Total training time" title="Total training time">
-                  ${renderSessionPlannerActionIcon("clock")}
-                  <b>${sessionTotalMinutes || 0} min</b>
-                </strong>
-              `}
+            <div class="session-overview-heading">
+              <h2 class="session-overview-title${sessionTitleSizeClass}">${escapeHtml(sessionTitle)}</h2>
+              <div class="session-planner-summary-chips">
+                ${matchDayChipLabel ? `<strong class="session-matchday-chip">${escapeHtml(matchDayChipLabel)}</strong>` : ""}
+              </div>
             </div>
+            ${goalkeeperView ? `
+              <strong class="session-total-time-chip" aria-label="Total goalkeeper training time">
+                <span>GK total</span>
+                <b data-session-gk-total>${goalkeeperView.totalMinutes} min</b>
+              </strong>
+            ` : `
+              <strong class="session-total-time-chip" role="group" aria-label="Total training time" title="Total training time">
+                ${renderSessionPlannerActionIcon("clock")}
+                <b>${sessionTotalMinutes || 0} min</b>
+              </strong>
+            `}
           </div>
           <div class="session-card-actions">
             ${goalkeeperView ? (isAdmin ? `

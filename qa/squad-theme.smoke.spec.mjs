@@ -191,12 +191,15 @@ for (const width of [1440, 1024, 390, 320]) {
       }).toEqual({ hasContrast: true, clearsText: true });
       await expectContrast(add);
       if (!mobile) {
-        const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {
-          const { color, backgroundColor } = getComputedStyle(header);
-          return [color, backgroundColor];
-        }));
-        expect(headerColors.length).toBeGreaterThanOrEqual(7);
-        expect(Math.min(...headerColors.map(([fg, bg]) => colorRatio(fg, bg)))).toBeGreaterThanOrEqual(4.5);
+        // Availability hydration can replace the roster between locating headers and reading their styles.
+        await expect(async () => {
+          const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {
+            const { color, backgroundColor } = getComputedStyle(header);
+            return [color, backgroundColor];
+          }));
+          expect(headerColors.length).toBeGreaterThanOrEqual(7);
+          expect(Math.min(...headerColors.map(([fg, bg]) => colorRatio(fg, bg)))).toBeGreaterThanOrEqual(4.5);
+        }).toPass({ timeout: 10_000 });
       }
       const day = view.locator(`[data-player-profile-select="${injured}"]`);
       const badge = day.locator(".squad-return-date");

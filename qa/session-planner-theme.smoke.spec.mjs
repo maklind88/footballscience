@@ -457,11 +457,14 @@ for (const viewport of [
       await expect(exercisePreview).toHaveCSS("background-color", color(0, 0, 0, 0));
       const pitchLayout = await exercisePreview.evaluate((preview) => {
         const frame = preview.getBoundingClientRect();
+        const panel = preview.closest(".session-tool-panel").getBoundingClientRect();
         const pitch = preview.querySelector(".session-pitch-diagram").getBoundingClientRect();
         const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")];
         return {
           left: pitch.left - frame.left,
           right: frame.right - pitch.right,
+          panelLeft: pitch.left - panel.left,
+          panelRight: panel.right - pitch.right,
           goalsFit: goals.length === 2 && goals.every((goal) => {
             const bounds = goal.getBoundingClientRect();
             return bounds.top >= frame.top && bounds.bottom <= frame.bottom;
@@ -470,6 +473,8 @@ for (const viewport of [
       });
       expect(pitchLayout.left).toBeCloseTo(pitchLayout.right, 0);
       expect(pitchLayout.left).toBeLessThanOrEqual(5);
+      expect(pitchLayout.panelLeft).toBeCloseTo(pitchLayout.panelRight, 0);
+      expect(pitchLayout.panelLeft).toBeLessThanOrEqual(14);
       expect(pitchLayout.goalsFit).toBe(true);
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });

@@ -17,6 +17,10 @@
   min-width: 0;
 }
 
+#sessionPlannerWorkspace .session-tool-panel:has(> .session-media-drop) {
+  padding-inline: .5rem;
+}
+
 #sessionPlannerWorkspace .session-media-preview {
   border: 0;
   background: transparent;

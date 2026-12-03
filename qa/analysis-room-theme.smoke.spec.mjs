@@ -62,6 +62,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.goto("/?workspace=analysis-room");
     const room = page.locator("#analysisRoomWorkspace");
+    await expect(room.locator(".analysis-room-header")).toBeVisible({ timeout: 25_000 });
     const tabs = room.locator(".analysis-room-tabs");
     const profile = page.locator("#profileMenuButton");
     const theme = page.getByLabel("Theme mode", { exact: true });

@@ -1,0 +1,136 @@
+.idp-action-layer.is-focus-editor {
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(15 23 42 / .4);
+  backdrop-filter: none;
+}
+
+.idp-action-layer > .idp-focus-dialog {
+  --idp-ink: #142033;
+  --idp-muted: #475467;
+  --idp-line: #dce2e9;
+  --focus-surface: #fff;
+  --focus-subtle: #f5f7fa;
+  --focus-ring: #0f766e;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, 680px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--idp-line);
+  border-radius: 14px;
+  background: var(--focus-surface);
+  color: var(--idp-ink);
+  box-shadow: 0 20px 70px #10182838;
+}
+
+.idp-action-layer .idp-focus-dialog > header {
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--idp-line);
+  border-radius: 0;
+  background: var(--focus-surface);
+  color: var(--idp-ink);
+  overflow-wrap: anywhere;
+}
+
+.idp-focus-dialog header h2 { margin: 0; font-size: clamp(1.125rem, 3vw, 1.4rem); line-height: 1.25; }
+.idp-focus-dialog header h2:focus { outline: none; }
+.idp-focus-dialog header p {
+  margin: 4px 0 0;
+  color: var(--idp-muted);
+  font-size: .875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.idp-focus-dialog .idp-dialog-close { background: var(--focus-subtle); color: var(--idp-ink); font-size: 1.15rem; }
+.idp-focus-dialog .idp-focus-form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 0;
+}
+
+.idp-focus-form-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.idp-focus-form-body > .idp-form-wide { grid-column: 1 / -1; }
+.idp-focus-dialog .idp-focus-form label { min-width: 0; gap: 4px; }
+.idp-focus-dialog .idp-focus-form label span { font-size: .8rem; font-weight: 650; text-transform: none; }
+.idp-focus-dialog .idp-focus-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  background: var(--focus-surface);
+}
+.idp-focus-dialog .idp-focus-form textarea { min-height: 84px; padding: 8px 9px; resize: vertical; }
+.idp-focus-dialog .idp-focus-form select { text-overflow: ellipsis; }
+
+.idp-focus-management { padding-block: 2px; }
+.idp-focus-management summary {
+  padding: 6px 0;
+  color: var(--idp-muted);
+  cursor: pointer;
+  font-size: .83rem;
+  font-weight: 650;
+}
+.idp-focus-management-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 2px; }
+
+.idp-focus-form-footer { padding: 11px 20px; border-top: 1px solid var(--idp-line); }
+.idp-focus-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.idp-focus-dialog .idp-focus-form-actions button { min-height: 40px; padding: 0 16px; font-size: .875rem; font-weight: 700; }
+.idp-focus-dialog .idp-focus-form .idp-secondary-action {
+  border: 1px solid var(--idp-line);
+  background: var(--focus-subtle);
+  color: var(--idp-ink);
+}
+.idp-focus-dialog .idp-focus-form-footer [data-idp-focus-save-error] {
+  margin: 0 0 8px;
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.idp-focus-dialog :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+body.is-dark-mode .idp-action-layer > .idp-focus-dialog {
+  --idp-ink: #edf2f7;
+  --idp-muted: #c2cbd8;
+  --idp-line: #475569;
+  --idp-red: #fda7a0;
+  --idp-teal: #0f766e;
+  --focus-surface: #172033;
+  --focus-subtle: #222e43;
+  --focus-ring: #69dacf;
+  color-scheme: dark;
+}
+body.is-dark-mode .idp-focus-dialog .idp-gm-field summary { color: var(--focus-ring); }
+body.is-dark-mode .idp-focus-dialog .idp-focus-form .idp-danger-action { color: var(--idp-red); }
+
+@media (max-width: 640px) {
+  .idp-action-layer.is-focus-editor { padding: 8px; }
+  .idp-action-layer > .idp-focus-dialog { max-height: calc(100dvh - 16px); }
+  .idp-action-layer .idp-focus-dialog > header,
+  .idp-focus-form-body,
+  .idp-focus-form-footer { padding-inline: 14px; }
+  .idp-focus-dialog .idp-focus-form :is(input, select, textarea) { font-size: 1rem; }
+  .idp-focus-dialog .idp-focus-form-actions button { min-height: 44px; }
+}
+
+@media (max-width: 360px) {
+  .idp-focus-form-body { grid-template-columns: minmax(0, 1fr); }
+}

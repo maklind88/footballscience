@@ -1025,54 +1025,64 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
   `;
 }
 
-function renderFocusForm(focus = null, detail = {}, initialLevel = "") {
+function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
-  const hasSavedFocus = Boolean(focusId);
   return `
-    <form class="idp-action-form" data-idp-create-focus>
-      <input type="hidden" name="focusId" value="${escapeHtml(focusId)}">
-      <input type="hidden" name="rowVersion" value="${escapeHtml(focus?.rowVersion || 1)}">
-      ${renderFocusLevelSelect(detail, focus, initialLevel)}
-      <label>
-        <span>Focus</span>
-        <input name="title" value="${escapeHtml(focus?.title || "")}" placeholder="Current focus" required>
-      </label>
-      <label>
-        <span>Category</span>
-        <select name="category">${optionList(idpDevelopmentCategories, focus?.category || "Tactical")}</select>
-      </label>
-      <label class="idp-form-wide">
-        <span>Focus areas</span>
-        <textarea name="description" rows="4" placeholder="What should the player work on right now?">${escapeHtml(focus?.description || "")}</textarea>
-      </label>
-      ${renderGameModelField(focus, detail.profile)}
-      <label>
-        <span>Status</span>
-        <select name="status">${optionList(idpFocusStatuses, focus?.status || "Active", coachLabel)}</select>
-      </label>
-      <label>
-        <span>Review date</span>
-        <input name="reviewDate" type="date" value="${escapeHtml(focus?.reviewDate || "")}">
-      </label>
-      ${hasSavedFocus ? `
-        <div class="idp-focus-lifecycle-panel">
+    <section class="idp-action-layer is-focus-editor" data-idp-action-layer role="presentation">
+      <article class="idp-action-dialog idp-focus-dialog" data-idp-focus-dialog role="dialog" aria-modal="true" aria-labelledby="idp-focus-dialog-title">
+        <header>
           <div>
-            <span>Focus lifecycle</span>
-            <strong>Ready to move this focus out of the active plan?</strong>
-            <p>Archive keeps the development story intact and opens space for a new current focus. Delete removes it from the active IDP view when it should not be used anymore.</p>
+            <h2 id="idp-focus-dialog-title" tabindex="-1">${escapeHtml(title)}</h2>
+            <p>${escapeHtml(detail.profile?.playerName || "Player")}</p>
           </div>
-          <div class="idp-focus-lifecycle-actions">
-            <button type="button" class="idp-secondary-action" data-idp-archive-focus="${escapeHtml(focusId)}">Archive focus</button>
-            <button type="button" class="idp-danger-action" data-idp-delete-focus="${escapeHtml(focusId)}">Delete focus</button>
+          <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">&times;</button>
+        </header>
+        <form class="idp-action-form idp-focus-form" data-idp-create-focus>
+          <input type="hidden" name="focusId" value="${escapeHtml(focusId)}">
+          <input type="hidden" name="rowVersion" value="${escapeHtml(focus?.rowVersion || 1)}">
+          <div class="idp-focus-form-body">
+            <label class="idp-form-wide">
+              <span>Focus</span>
+              <input name="title" value="${escapeHtml(focus?.title || "")}" placeholder="What should the player work on?" required>
+            </label>
+            <label class="idp-form-wide">
+              <span>Focus areas</span>
+              <textarea name="description" rows="4" placeholder="Add the coaching details">${escapeHtml(focus?.description || "")}</textarea>
+            </label>
+            ${renderFocusLevelSelect(detail, focus, initialLevel)}
+            <label>
+              <span>Category</span>
+              <select name="category">${optionList(idpDevelopmentCategories, focus?.category || "Tactical")}</select>
+            </label>
+            <label>
+              <span>Status</span>
+              <select name="status">${optionList(idpFocusStatuses, focus?.status || "Active", coachLabel)}</select>
+            </label>
+            <label>
+              <span>Review date</span>
+              <input name="reviewDate" type="date" value="${escapeHtml(focus?.reviewDate || "")}">
+            </label>
+            ${renderGameModelField(focus, detail.profile)}
+            ${focusId ? `
+              <details class="idp-form-wide idp-focus-management">
+                <summary>Manage focus</summary>
+                <div class="idp-focus-management-actions">
+                  <button type="button" class="idp-secondary-action" data-idp-archive-focus="${escapeHtml(focusId)}">Archive focus</button>
+                  <button type="button" class="idp-danger-action" data-idp-delete-focus="${escapeHtml(focusId)}">Delete focus</button>
+                </div>
+              </details>
+            ` : ""}
           </div>
-        </div>
-      ` : ""}
-      <p class="idp-form-wide" role="alert" tabindex="-1" data-idp-focus-save-error hidden></p>
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit">Save focus</button>
-      </div>
-    </form>
+          <footer class="idp-focus-form-footer">
+            <p role="alert" tabindex="-1" data-idp-focus-save-error hidden></p>
+            <div class="idp-focus-form-actions">
+              <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
+              <button type="submit">Save focus</button>
+            </div>
+          </footer>
+        </form>
+      </article>
+    </section>
   `;
 }
 
@@ -1262,11 +1272,9 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     : null;
   const hasSavedFocus = Boolean(focus?.id && !String(focus.id).startsWith("legacy-focus-"));
   const copy = {
-    "new-focus": ["Add development focus", ""],
+    "new-focus": ["Add development focus"],
     ownership: ["Assign IDP Coach", "Choose who owns this player's development follow-up."],
-    focus: hasSavedFocus
-      ? ["Update focus", "Change the player's current development priority, status, and review date."]
-      : ["Create focus", "Set the player's current development priority, status, and review date."],
+    focus: [hasSavedFocus ? "Edit focus" : "Create focus"],
     goal: ["Create development goal"],
     "edit-goal": ["Edit development goal"],
     "goal-checkin": ["Goal check-in", "Log the latest progress signal for this goal."],
@@ -1276,6 +1284,8 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     review: ["Complete review", "Close the current review loop and set the next action."],
   };
   const [title, description] = copy[mode] || copy.focus;
+  if (mode === "new-focus") return renderFocusDialog(title, null, state.playerDetail, state.ui?.actionDefault);
+  if (mode === "focus" || !copy[mode]) return renderFocusDialog(title, focus, state.playerDetail);
   if (["goal", "leadership-goal", "edit-goal"].includes(mode)) {
     return `<dialog class="idp-goal-dialog" data-idp-goal-dialog aria-labelledby="idp-goal-title">
       <header class="idp-goal-dialog-header">
@@ -1298,11 +1308,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
         ? renderEvidenceForm(focus, editingEvidence, state.playerDetail)
       : mode === "goal-checkin"
         ? renderGoalCheckinForm(editingGoal)
-        : mode === "review"
-          ? renderReviewForm(focus, state.playerDetail)
-          : mode === "new-focus"
-            ? renderFocusForm(null, state.playerDetail, state.ui?.actionDefault)
-            : renderFocusForm(focus, state.playerDetail);
+        : renderReviewForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">

@@ -25,6 +25,38 @@ export function renderFocusLevelSelect(detail, focus, initialLevel = "") {
   </select></label>`;
 }
 
+export function mountIdpFocusDialog(dialog) {
+  const heading = dialog.querySelector("h2");
+  heading.focus({ preventScroll: true });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.querySelector("[data-idp-close-action]").click();
+    }
+    if (event.key !== "Tab") return;
+    const controls = [...dialog.querySelectorAll("button, input, select, textarea, summary")]
+      .filter((control) => control.tabIndex >= 0 && !control.disabled && control.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    const active = dialog.ownerDocument.activeElement;
+    if (event.shiftKey ? active === first || !controls.includes(active) : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  });
+}
+
+export function restoreIdpFocusDialogTrigger(root, trigger) {
+  if (!root || !trigger) return;
+  const attribute = trigger.hasAttribute("data-idp-edit-focus") ? "data-idp-edit-focus" : "data-idp-action";
+  const next = [...root.querySelectorAll(`[${attribute}]`)].find((element) =>
+    element.getAttribute(attribute) === trigger.getAttribute(attribute)
+    && element.dataset.idpActionDefault === trigger.dataset.idpActionDefault);
+  const closedMenu = next?.closest("details:not([open])");
+  (closedMenu?.querySelector("summary") || next)?.focus({ preventScroll: true });
+}
+
 export function saveIdpFocusForm(form, save) {
   if (form.dataset.saving === "true") return;
   const formData = new FormData(form);
@@ -45,6 +77,7 @@ export function saveIdpFocusForm(form, save) {
   if (feedback) feedback.hidden = true;
   form.dataset.saving = "true";
   submit.disabled = true;
+  submit.textContent = "Saving…";
   Promise.resolve().then(() => save(formData)).catch((error) => {
     if (!form.isConnected || !feedback) return;
     feedback.textContent = error?.message || "Focus could not be saved. Please try again.";
@@ -53,5 +86,6 @@ export function saveIdpFocusForm(form, save) {
   }).finally(() => {
     delete form.dataset.saving;
     submit.disabled = false;
+    submit.textContent = "Save focus";
   });
 }

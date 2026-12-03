@@ -1,5 +1,5 @@
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
-import { saveIdpFocusForm } from "./idp-focus-controls.mjs";
+import { mountIdpFocusDialog, restoreIdpFocusDialogTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpGoalDialog, saveIdpGoalForm } from "./idp-goal-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
@@ -251,11 +251,18 @@ function paint(activeRuntime = runtime) {
     void syncStaffPlayerFeedbackStatus(activeRuntime);
     return;
   }
+  const previousFocusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
   mountIdpGoalDialog(root);
+  const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
+  if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);
+  if (previousFocusDialog && !focusDialog) {
+    restoreIdpFocusDialogTrigger(root, activeRuntime.focusDialogTrigger);
+    activeRuntime.focusDialogTrigger = null;
+  }
   mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
   void syncStaffPlayerFeedbackStatus(activeRuntime);
@@ -713,6 +720,7 @@ export function handleClick(event) {
   }
   const editFocusTrigger = event?.target?.closest?.("[data-idp-edit-focus]");
   if (editFocusTrigger) {
+    if (runtime) runtime.focusDialogTrigger = editFocusTrigger;
     runtime?.store.setState({ ui: { selectedFocusId: editFocusTrigger.dataset.idpEditFocus || "", actionMode: "focus", error: "", message: "" } });
     return;
   }
@@ -726,6 +734,9 @@ export function handleClick(event) {
   }
   const actionTrigger = event?.target?.closest?.("[data-idp-action]");
   if (actionTrigger) {
+    if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
+      runtime.focusDialogTrigger = actionTrigger;
+    }
     runtime?.store.setState({
       ui: {
         actionMode: actionTrigger.dataset.idpAction || "",

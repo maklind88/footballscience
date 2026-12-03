@@ -1686,7 +1686,8 @@ test("idp renderer separates the overview from the player development profile", 
     },
   };
   const savedFocusFormHtml = renderIdpWorkspace({ ...savedFocusState, ui: { ...savedFocusState.ui, actionMode: "focus" } }, staffOptions);
-  expect(savedFocusFormHtml).toContain("Focus lifecycle");
+  expect(savedFocusFormHtml).toContain("data-idp-focus-dialog");
+  expect(savedFocusFormHtml).toContain("<summary>Manage focus</summary>");
   expect(savedFocusFormHtml).toContain('data-idp-archive-focus="11111111-1111-4111-8111-111111111111"');
   expect(savedFocusFormHtml).toContain('data-idp-delete-focus="11111111-1111-4111-8111-111111111111"');
   expect(savedFocusFormHtml).toContain("Archive focus");

@@ -328,20 +328,30 @@ test("changing team during Sessions payload encoding never sends the old team's 
   try {
     const result = await tab.page.evaluate(async (key) => {
       const bridge = window.footballScienceCentralState, user = window.platformAuthStore.getCurrentUser();
-      const originalTeam = user.teamId;
       const scope = JSON.stringify(["sessions-actor-team-v1", user.id, user.clubId || "", user.teamId || ""]);
       const NativeBlob = window.Blob;
+      let restoreTeam = () => {};
+      let scopeChangedDuringEncoding = false;
       window.Blob = class extends NativeBlob {
-        constructor(...args) { super(...args); if (String(args[0]?.[0]).includes("session-date-change-v1")) user.teamId = "other-team"; }
+        constructor(...args) {
+          super(...args);
+          if (scopeChangedDuringEncoding || !String(args[0]?.[0]).includes("session-date-change-v1")) return;
+          // The startup profile refresh can replace the actor object during async staging.
+          const actor = window.platformAuthStore.getCurrentUser();
+          const originalTeam = actor.teamId, originalScope = bridge.getReadScope();
+          restoreTeam = () => { actor.teamId = originalTeam; };
+          actor.teamId = "other-team";
+          scopeChangedDuringEncoding = bridge.getReadScope() !== originalScope;
+        }
       };
       try {
         const result = await bridge.syncKey(key, JSON.stringify({ sessions: { "2026-09-10": { date: "2026-09-10", title: "Private draft", blocks: [] } } }));
         const { createSessionSaveStore } = await import("/src/modules/session-planner/session-save-store.mjs");
         const rows = await createSessionSaveStore().list(scope);
-        return { ok: result.ok, reason: result.reason, pending: rows.length };
-      } finally { window.Blob = NativeBlob; user.teamId = originalTeam; }
+        return { ok: result.ok, reason: result.reason, pending: rows.length, scopeChangedDuringEncoding };
+      } finally { window.Blob = NativeBlob; restoreTeam(); }
     }, sessionPlannerStateKey);
-    expect(result).toMatchObject({ ok: false, pending: 1 });
+    expect(result).toMatchObject({ ok: false, pending: 1, scopeChangedDuringEncoding: true });
     expect(result.reason).toContain("Account or team changed");
     expect(writes.filter((row) => row.key === sessionPlannerStateKey)).toEqual([]);
   } finally { await closeCentralStateContext(tab.context); }

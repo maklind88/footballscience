@@ -175,13 +175,16 @@ export async function verifyStagingJourneyViews(page, fixture, recordId) {
     return recordId ? r?.id === recordId && r?.date === day && r?.participation === 50 : !r;
   }, { day, playerId: player.id, recordId }), 'Medical did not display the accepted recommendation identity');
   await page.getByRole('button', { name: 'Sessions', exact: true }).click();
-  for (let step = 0; step < 12; step++) {
-    const target = page.locator(`[data-session-date="${day}"]`);
-    if (await target.count()) { await target.click(); break; }
-    const dates = await page.locator('[data-session-date]').evaluateAll(nodes => nodes.map(n => n.dataset.sessionDate).sort());
-    requireProof(dates.length > 1, 'Session navigation unavailable');
-    await page.locator(`[data-session-date="${day < dates[0] ? dates[0] : dates.at(-1)}"]`).click();
+  const navigation = page.getByRole('group', { name: 'Session date navigation', exact: true });
+  const firstDate = await navigation.locator('[data-session-date]').first().getAttribute('data-session-date');
+  const weekLength = 7 * 24 * 60 * 60 * 1000;
+  const weeks = Math.floor((Date.parse(day) - Date.parse(firstDate)) / weekLength);
+  requireProof(Number.isFinite(weeks), 'Session navigation unavailable');
+  if (weeks !== 0) {
+    const weekButton = navigation.getByRole('button', { name: weeks < 0 ? 'Previous week' : 'Next week', exact: true });
+    for (let step = 0; step < Math.abs(weeks); step++) await weekButton.click();
   }
+  await navigation.locator(`[data-session-date="${day}"]`).click();
   const observed = await page.evaluate(async ({ day, playerId, recordId }) => {
     const sessions = await import('/src/modules/session-planner/session-planner-runtime-accessors.mjs');
     const availability = sessions.getSessionPlannerMedicalAvailability(day);

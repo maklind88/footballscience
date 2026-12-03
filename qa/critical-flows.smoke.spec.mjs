@@ -8936,7 +8936,10 @@ test("Academy Squad add is available for session planning without Medical cleara
   await expect(guestRow).toContainText("Academy training");
   await expect(guestRow).not.toContainText("Squad depth");
   await expect(squadSection.locator(".squad-player-row", { hasText: playerName })).toHaveCount(0);
-  await page.locator("[data-player-profile-roster-filter]").selectOption("squad");
+  const rosterFilter = page.getByLabel("Filter by roster type");
+  await rosterFilter.selectOption("squad");
+  await expect(guestSection).toHaveCount(0);
+  await rosterFilter.selectOption("academy");
   await expect(guestSection).toBeVisible();
   await expect(guestRow).toBeVisible();
   await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
@@ -8945,6 +8948,9 @@ test("Academy Squad add is available for session planning without Medical cleara
   await expect(guestSection.locator(".squad-player-row", { hasText: playerName })).toHaveCount(0);
   await guestToggle.click();
   await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(guestRow).toBeVisible();
+  await rosterFilter.selectOption("all");
+  await expect(squadSection).toBeVisible();
   await expect(guestRow).toBeVisible();
   const squadBox = await squadSection.boundingBox();
   const guestBox = await guestSection.boundingBox();

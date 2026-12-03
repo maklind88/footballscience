@@ -26,7 +26,7 @@ export async function verifyIdpGameModelForms(page, openIdp) {
   await workspace.locator(`[data-idp-player="${profile.playerId}"]`).click({ timeout: 25_000 });
   const form = workspace.locator('[data-idp-create-focus]');
 
-  await workspace.getByRole('button', { name: 'Add focus', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Add focus (Supporting focus)', exact: true }).click();
   await openGameModelPicker(form, 'Use Game Model action');
   await form.getByRole('button', { name: /Use action: Find the free third player/ }).click();
   await expect(form.getByRole('textbox', { name: 'Focus', exact: true })).toHaveValue('Find the free third player');

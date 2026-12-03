@@ -140,12 +140,14 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').last().check();
     await bank.getByRole("button", { name: "Open selected (2)" }).click();
+    await expect(reconnectPreview).toBeVisible();
     const clipQueue = preview.locator(".idp-clip-preview-queue");
-    const beforeQueue = await screen.boundingBox();
+    const screenHeight = () => screen.evaluate((element) => element.getBoundingClientRect().height);
+    const beforeQueue = await screenHeight();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeHidden();
     await clipQueue.locator("summary").click();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeInViewport({ ratio: 1 });
-    expect((await screen.boundingBox()).height).toBeCloseTo(beforeQueue.height);
+    expect(await screenHeight()).toBeCloseTo(beforeQueue);
     await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
     await page.keyboard.press("Escape");

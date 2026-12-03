@@ -179,8 +179,9 @@ test("Leaderboard is authenticated, tenant-bound, internally consistent, and rea
 
   const month = new Date().toISOString().slice(0, 7);
   const params = new URLSearchParams({ month, teamId });
-  const directResponse = await sanitizedApiRequest("leaderboard", () => page.request.get(`${expectedOrigin}/api/leaderboard?${params}`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const leaderboardUrl = `${expectedOrigin}/api/leaderboard?${params}`;
+  const directResponse = await sanitizedApiRequest("leaderboard", () => page.request.get(leaderboardUrl, {
+    headers: stagingQaHeaders(leaderboardUrl, { Authorization: `Bearer ${token}` }),
     maxRedirects: 0,
   }));
   const direct = await directResponse.json().catch(() => null);

@@ -604,10 +604,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const libraryPending = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
     const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
+    const isOffline = navigatorRef?.onLine === false;
     ui.dataSafetyStatus.classList.toggle("is-error", Boolean(error || centralError));
     ui.dataSafetyStatus.classList.toggle(
       "is-backed-up",
-      Boolean((centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt) && !hasPendingCentralSync && !error && !centralError)
+      Boolean((centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt) && !isOffline && !hasPendingCentralSync && !error && !centralError)
     );
     if (centralError) {
       ui.dataSafetyStatus.textContent = "Sync needs attention";
@@ -629,21 +630,29 @@ export function createDataSafetyRuntimeService(deps = {}) {
       ui.dataSafetyStatus.title = "Localhost cache only.";
       return;
     }
+    const lastChecked = fetchedTime ? `Last checked for updates ${fetchedTime}.` : "";
+    if (isOffline) {
+      ui.dataSafetyStatus.textContent = hasPendingCentralSync ? "Offline · Sync pending" : "Offline";
+      const detail = hasPendingCentralSync ? "Waiting for server confirmation." : "Updates are unavailable while offline.";
+      ui.dataSafetyStatus.title = [detail, lastChecked].filter(Boolean).join(" ");
+      return;
+    }
     if (hasPendingCentralSync) {
       ui.dataSafetyStatus.textContent = savedTime ? `Sync pending ${savedTime}` : "Sync pending";
       ui.dataSafetyStatus.title = "Waiting for central confirmation. Keep this page open if local saving has failed.";
       return;
     }
     if (centralTime) {
-      ui.dataSafetyStatus.textContent = centralSavedTime ? `Saved ${centralSavedTime}` : "Up to date";
+      const lastRead = fetchedTime ? `Last checked ${fetchedTime}` : `Last sync ${centralTime}`;
+      ui.dataSafetyStatus.textContent = centralSavedTime ? `Saved ${centralSavedTime}` : lastRead;
       ui.dataSafetyStatus.title = [
         centralSavedTime ? `Changes saved to server ${centralSavedTime}.` : "No pending changes.",
-        fetchedTime ? `Last checked for updates ${fetchedTime}.` : "",
+        lastChecked,
       ].filter(Boolean).join(" ");
       return;
     }
     if (snapshotTime) {
-      ui.dataSafetyStatus.textContent = `Central cache ${snapshotTime}`;
+      ui.dataSafetyStatus.textContent = `Local snapshot ${snapshotTime}`;
       ui.dataSafetyStatus.title = "Browser cache snapshot exists.";
       return;
     }

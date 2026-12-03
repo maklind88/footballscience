@@ -65,6 +65,7 @@ function createHarness(options = {}) {
   const queuedWrites = [];
   let timerId = 0;
   const dataSafetyStatus = createStatusElement();
+  const navigatorRef = { onLine: true, storage: { persist: () => Promise.resolve(true) } };
   const win = {
     crypto: { randomUUID },
     localStorage,
@@ -116,9 +117,7 @@ function createHarness(options = {}) {
       body: { appendChild: () => {} },
       createElement: () => ({ click: () => {}, remove: () => {} }),
     },
-    navigatorRef: {
-      storage: { persist: () => Promise.resolve(true) },
-    },
+    navigatorRef,
     storageConstructor: StorageConstructor,
     blobConstructor: class BlobMock {
       constructor(parts, options) {
@@ -159,7 +158,7 @@ function createHarness(options = {}) {
     getCentralStateWriteSuppressionKeys: () => options.suppressionKeys || new Set(),
     queueCentralStateWrite: (...args) => { queuedWrites.push(args); return options.onQueue?.(...args); },
   });
-  return { centralCache, centralCacheInfo, dataSafetyStatus, localStorage, queuedWrites, service, timers, win };
+  return { centralCache, centralCacheInfo, dataSafetyStatus, localStorage, navigatorRef, queuedWrites, service, timers, win };
 }
 
 test("a central reload persists user DOM edits before enabling normalization suppression", async () => {
@@ -547,7 +546,7 @@ test("background reads do not appear as saves or move the last saved time", () =
   const centralStatus = { hydrated: true, lastSyncedAt: "10:00", lastFetchedAt: "10:00", lastSavedAt: "" };
   const h = createHarness({ centralStatus, formatTime: (value) => value || "" });
   h.service.refreshStatus();
-  expect(h.dataSafetyStatus.textContent).toBe("Up to date");
+  expect(h.dataSafetyStatus.textContent).toBe("Last checked 10:00");
   expect(h.dataSafetyStatus.title).toContain("Last checked for updates 10:00");
   centralStatus.lastSavedAt = "10:01";
   h.service.refreshStatus();
@@ -556,6 +555,36 @@ test("background reads do not appear as saves or move the last saved time", () =
   h.service.refreshStatus();
   expect(h.dataSafetyStatus.textContent).toBe("Saved 10:01");
   expect(h.dataSafetyStatus.title).toContain("Last checked for updates 10:04");
+  expect(h.queuedWrites).toEqual([]);
+});
+
+test("offline and reconnect show the last verified check without clearing pending writes or failures", () => {
+  const centralStatus = { hydrated: true, lastSyncedAt: "10:00", lastFetchedAt: "10:00" };
+  const h = createHarness({ centralStatus, formatTime: (value) => value || "" });
+  h.service.install();
+  h.navigatorRef.onLine = false;
+  h.service.refreshStatus();
+  expect(h.dataSafetyStatus.textContent).toBe("Offline");
+  expect(h.dataSafetyStatus.title).toContain("Last checked for updates 10:00");
+  expect(h.dataSafetyStatus.toggles).toContainEqual(["is-backed-up", false]);
+
+  h.navigatorRef.onLine = true;
+  h.service.refreshStatus();
+  expect(h.dataSafetyStatus.textContent).toBe("Last checked 10:00");
+
+  h.navigatorRef.onLine = false;
+  h.localStorage.values.set("football-data-safety-v1", JSON.stringify({
+    lastSavedAt: "10:03", entries: { "football-schedule-v1": { pendingCentralSync: true } },
+  }));
+  h.service.refreshStatus();
+  expect(h.dataSafetyStatus.textContent).toBe("Offline · Sync pending");
+  expect(h.dataSafetyStatus.title).toContain("Waiting for server confirmation.");
+
+  centralStatus.lastWriteError = "The server could not save the change.";
+  h.service.refreshStatus();
+  expect(h.dataSafetyStatus.textContent).toBe("Sync needs attention");
+  expect(h.dataSafetyStatus.title).toBe(centralStatus.lastWriteError);
+  expect(h.service.readManifest().entries["football-schedule-v1"].pendingCentralSync).toBe(true);
   expect(h.queuedWrites).toEqual([]);
 });
 

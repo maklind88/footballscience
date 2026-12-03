@@ -128,9 +128,12 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
   }, true);
 
+  win.addEventListener("offline", () => deps.refreshDataSafetyStatus?.());
+
   win.addEventListener("online", () => {
     // Reconnect is an explicit recovery trigger; obtain current read proof before replay.
     callAsync(deps.refreshCentralStateFromSource || asyncNoop, "online", { force: true });
+    deps.refreshDataSafetyStatus?.();
   });
 
   win.addEventListener("focus", () => {

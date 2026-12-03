@@ -174,7 +174,7 @@ export function createChatPushClient(options = {}) {
     });
     const payload = await parseJsonResponse(response);
     if (!response.ok || payload?.ok === false) {
-      throw new Error(payload?.reason || "Push notification request failed.");
+      throw Object.assign(new Error(payload?.reason || "Push notification request failed."), { status: response.status });
     }
     return payload;
   }

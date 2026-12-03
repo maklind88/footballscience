@@ -22,6 +22,7 @@
   --platform-rail-item-size: 3.05rem;
   --platform-rail-item-gap: 0.42rem;
   --platform-rail-chat-slot-top: calc(50vh + 10.55rem);
+  --platform-workspace-dialog-layer: 260;
 }
 
 .platform-sidebar {
@@ -725,6 +726,15 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
 
   .platform-nav {
     gap: .125rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .platform-nav-more-menu {
+    position: fixed;
+    top: 1rem;
+    bottom: auto;
+    left: calc(var(--platform-sidebar-width, 5.45rem) + .5rem);
   }
 
   .platform-nav > .platform-nav-item,
@@ -755,6 +765,11 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     --platform-rail-item-gap: 0.38rem;
     --platform-rail-chat-mobile-right: max(0.85rem, env(safe-area-inset-right));
     --platform-rail-chat-mobile-bottom: calc(5.35rem + env(safe-area-inset-bottom));
+    --platform-mobile-rail-height: calc(4.7rem + env(safe-area-inset-bottom));
+  }
+
+  html:has(.coach-platform:not([hidden])) {
+    scroll-padding-bottom: var(--platform-mobile-rail-height);
   }
 
   .coach-platform,
@@ -766,10 +781,10 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   .coach-platform.is-sidebar-collapsed .platform-sidebar {
     position: fixed;
     inset: auto 0 0 0;
-    height: 4.7rem;
+    height: var(--platform-mobile-rail-height);
     min-height: 0;
     grid-template-rows: 1fr;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 0.45rem 0.7rem calc(0.45rem + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--fs-nav-border);
@@ -780,6 +795,15 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   }
 
   .platform-sidebar-head {
+    grid-template-columns: auto;
+    align-self: center;
+  }
+
+  .platform-sidebar-head .platform-brand-home {
+    width: 2.75rem;
+  }
+
+  .platform-sidebar-toggle {
     display: none;
   }
 
@@ -822,6 +846,10 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     min-height: calc(100vh - 4.9rem);
   }
 
+  .platform-main {
+    padding-block-end: var(--platform-mobile-rail-height);
+  }
+
   .platform-content {
     --platform-page-pad-x: 0.75rem;
     --platform-page-pad-y: 0.65rem;
@@ -861,6 +889,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     bottom: calc(100% + 0.72rem);
     left: auto;
     width: min(20rem, calc(100vw - 1.4rem));
+    max-height: calc(100dvh - var(--platform-mobile-rail-height) - .5rem);
   }
 
 }

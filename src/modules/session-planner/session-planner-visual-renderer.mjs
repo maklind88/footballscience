@@ -692,6 +692,12 @@ return `
 }
 function renderSessionPlannerActionIcon(name) {
 const icons = {
+clock: `
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+    `,
 print: `
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M6 8V3h12v5m0 9h2a1 1 0 0 0 1-1v-6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a1 1 0 0 0 1 1h2m0-3h12v7H6Z"></path>

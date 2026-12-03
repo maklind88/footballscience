@@ -427,8 +427,8 @@ export function createSessionPlannerWorkspaceRenderer({
                   <b data-session-gk-total>${goalkeeperView.totalMinutes} min</b>
                 </strong>
               ` : `
-                <strong class="session-total-time-chip" aria-label="Total training time">
-                  <span>Total time</span>
+                <strong class="session-total-time-chip" role="group" aria-label="Total training time" title="Total training time">
+                  ${renderSessionPlannerActionIcon("clock")}
                   <b>${sessionTotalMinutes || 0} min</b>
                 </strong>
               `}

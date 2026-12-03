@@ -286,8 +286,10 @@
 
 #sessionPlannerWorkspace .session-blocks-card .session-total-time-chip {
   min-height: 0;
+  margin-inline-start: auto;
   padding: 0;
   background: transparent;
+  color: var(--fs-text-muted);
 }
 
 #sessionPlannerWorkspace .session-blocks-card .session-total-time-chip :is(span, b) {
@@ -611,7 +613,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   color: var(--fs-control-action) !important;
 }
 
-#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print]) svg {
+#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print], .session-total-time-chip) svg {
   width: 1.1rem;
   height: 1.1rem;
   fill: none;

@@ -43,6 +43,17 @@ const availabilityFills = [
   [100, [220, 252, 231], [21, 128, 61, 0.24]],
 ];
 
+async function expectTotalTimeAtRowEnd(overview, minutes) {
+  const time = overview.getByRole("group", { name: "Total training time", exact: true });
+  await expect(time).toHaveText(`${minutes} min`);
+  await expect(time).toHaveAttribute("title", "Total training time");
+  await expect(time.locator('svg[aria-hidden="true"][focusable="false"]')).toBeVisible();
+  await expectReadable(time.locator("b"));
+  const rightGap = await time.evaluate((chip) =>
+    chip.parentElement.getBoundingClientRect().right - chip.getBoundingClientRect().right);
+  expect(Math.abs(rightGap)).toBeLessThanOrEqual(1);
+}
+
 async function expectFlatControls(root) {
   const withShadows = await root.evaluate((element) => Array.from(element.querySelectorAll(
     "button, input, textarea, select, summary, [role=dialog], .session-card, .session-detail-card, .session-medical-bucket",
@@ -289,6 +300,7 @@ for (const viewport of [
         days: {
           [date]: {
             sessionType: "Training",
+            matchDay: "Match Day -1",
             preTrainingVideo: "Breaking the first line and creating options behind it",
             matchPhases: ["In Possession"],
             subPhases: ["Build Up", "Creating Phase"],
@@ -360,6 +372,8 @@ for (const viewport of [
       await expect(exercises.locator(".session-block-button")).toHaveCount(2);
       await expect(overview.getByText("Tue 1 Dec", { exact: true })).toBeVisible();
       await expect(overview).toHaveCSS("box-shadow", "none");
+      await expect(overview.locator(".session-planner-summary-chips > .session-matchday-chip")).toHaveText("MD-1");
+      await expectTotalTimeAtRowEnd(overview, 35);
       const periodizationDetails = periodization.locator(".periodization-day-detail:not(.is-empty)");
       await expect(periodizationDetails.locator("small:visible")).toHaveText(["Video", "Phase", "Load", "Pitch"]);
       await expect(periodizationDetails.locator("strong")).toHaveText([
@@ -646,6 +660,8 @@ for (const viewport of [
       await expect(restDate.locator("strong")).not.toHaveCSS("color", mutedDateColor);
       await expect(root.locator(".session-builder-title-input")).toHaveCount(0);
       await expect(exercises.locator(".session-block-empty")).toHaveText(/No exercises planned/);
+      await expect(overview.locator(".session-planner-summary-chips > .session-matchday-chip")).toHaveCount(0);
+      await expectTotalTimeAtRowEnd(overview, 0);
       await expect.poll(() => root.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await root.locator(`[data-session-date="${date}"]`).click();
       await expect(title).toHaveValue(exerciseTitle);

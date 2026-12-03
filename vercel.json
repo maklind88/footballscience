@@ -117,6 +117,10 @@
     {
       "path": "/api/staff-notification-dispatch",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/player-app?operation=rpe-reminder-dispatch",
+      "schedule": "* * * * *"
     }
   ]
 }

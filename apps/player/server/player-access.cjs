@@ -90,4 +90,4 @@ async function saveOwnAuthUser(config, auth, body) {
   return { ok: true, user: { id: user.id, firstName, lastName, profileImageUrl } };
 }
 
-module.exports = { authorizationHeader, playerConfig, playerDay, playerRoute, readBoundPlayer, rejectPlayer, saveOwnAuthUser };
+module.exports = { authorizationHeader, playerConfig, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer, saveOwnAuthUser };

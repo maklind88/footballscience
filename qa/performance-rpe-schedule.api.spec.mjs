@@ -25,9 +25,16 @@ test("scheduled RPE uses local session timing and a 48 elapsed hour response win
   expect(check({ ...training, time: "23:30" }, "2026-12-02T06:30:00Z")).toBe(true);
 });
 
-test("a missing start opens the next local day; spring and autumn clock changes stay safe", () => {
-  expect(check({ ...training, time: "" }, "2026-12-02T04:59:59Z")).toBe(false);
-  expect(check({ ...training, time: "" }, "2026-12-02T05:00:00Z")).toBe(true);
+test("a missing start opens the same local day and keeps its previous cutoff", () => {
+  const untimed = { ...training, time: "" };
+  expect(check(untimed, "2026-12-01T04:59:59Z")).toBe(false);
+  expect(check(untimed, "2026-12-01T05:00:00Z")).toBe(true);
+  expect(check(untimed, "2026-12-02T04:59:59Z")).toBe(true);
+  expect(check(untimed, "2026-12-04T04:59:59Z")).toBe(true);
+  expect(check(untimed, "2026-12-04T05:00:00Z")).toBe(false);
+});
+
+test("spring and autumn clock changes stay safe", () => {
   const beforeSpringGap = { ...training, date: "2026-03-08", time: "01:30" };
   expect(check(beforeSpringGap, "2026-03-08T08:29:59Z")).toBe(false);
   expect(check(beforeSpringGap, "2026-03-08T08:30:00Z")).toBe(true);
@@ -108,7 +115,9 @@ test("Home returns only today's team sessions to a bound Squad player", async ()
   }
 
   const upcoming = await readPortal();
-  expect(upcoming.rpe.filter(({ date }) => date === today)).toEqual([]);
+  expect(upcoming.rpe.filter(({ date }) => date === today)).toEqual([
+    { activityId: "untimed", date: today, type: "training", title: "Gym", rating: null },
+  ]);
   expect(upcoming.todaySchedule).toEqual({ date: today, activities: [
     { time: "10:00", type: "training", title: "Training" },
     { time: "17:00", type: "match", title: "Match" },

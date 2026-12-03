@@ -37,4 +37,4 @@ function mergeScheduledRpeEntries(assigned, stored, scheduled, week, end) {
   return [...byActivity.values()];
 }
 
-module.exports = { activityTitle, assignedRpeEntries, mergeScheduledRpeEntries, scheduledRpeActivities };
+module.exports = { activityTitle, assignedRating, assignedRpeEntries, mergeScheduledRpeEntries, scheduledRpeActivities };

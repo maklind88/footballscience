@@ -23,6 +23,10 @@ function localDateTime(date, time) {
   return Math.max(...candidates.filter((timestamp) => Number.isFinite(timestamp) && localTimeAsUtc(timestamp) === wallTime));
 }
 
+function followingDate(date) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + day).toISOString().slice(0, 10);
+}
+
 function scheduledRpeOpening(activity) {
   if (!activity || !estimatedDelay.has(activity.type) || activity.archivedAt || activity.deletedAt ||
       activity.cancelledAt || activity.canceledAt || activity.cancelled || activity.canceled ||
@@ -33,8 +37,7 @@ function scheduledRpeOpening(activity) {
   const utcDay = new Date(`${date}T00:00:00Z`);
   if (!Number.isFinite(utcDay.getTime()) || utcDay.toISOString().slice(0, 10) !== date) return NaN;
   if (time == null || time === "") {
-    const followingDate = new Date(utcDay.getTime() + day).toISOString().slice(0, 10);
-    return localDateTime(followingDate, "00:00");
+    return localDateTime(date, "00:00");
   }
   if (typeof time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
   return localDateTime(date, time) + estimatedDelay.get(activity.type);
@@ -42,8 +45,12 @@ function scheduledRpeOpening(activity) {
 
 function canRateScheduledActivity(activity, now = new Date()) {
   const opensAt = scheduledRpeOpening(activity);
+  if (!Number.isFinite(opensAt)) return false;
+  // Keep the former answer cutoff for untimed sessions when opening earlier.
+  const windowStart = activity.time == null || activity.time === ""
+    ? localDateTime(followingDate(activity.date), "00:00") : opensAt;
   const timestamp = Number(now);
-  return timestamp >= opensAt && timestamp < opensAt + responseWindow;
+  return timestamp >= opensAt && timestamp < windowStart + responseWindow;
 }
 
-module.exports = { canRateScheduledActivity };
+module.exports = { canRateScheduledActivity, scheduledRpeOpening, localDateTime };

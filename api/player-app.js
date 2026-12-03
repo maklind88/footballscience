@@ -5,6 +5,7 @@ const { createInvitationRegistrationHandler, createInvitationActivationHandler }
 
 const { listPlayerVideos, openPlayerVideo } = require("../apps/player/server/video.cjs");
 const idpPitch = require("../apps/player/server/idp-pitch.cjs");
+const rpeReminders = require("../apps/player/server/rpe-reminders.cjs");
 
 const route = "/api/player-app";
 const operations = new Map([
@@ -16,6 +17,8 @@ const operations = new Map([
   ["account-invite-activation", { methods: ["POST"], handler: createInvitationActivationHandler() }],
   ["account-setup", { methods: ["PATCH"], handler: require("../apps/player/server/account-setup.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
+  ["rpe-reminder-status", { methods: ["POST"], handler: rpeReminders.status }],
+  ["rpe-reminder-dispatch", { methods: ["GET"], handler: rpeReminders.dispatch }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["position-focus", { methods: ["GET"], handler: require("../apps/player/server/position-focus.cjs") }],
   ["medical-participation", { methods: ["GET"], handler: require("../apps/player/server/medical-participation.cjs") }],

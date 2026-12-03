@@ -60,7 +60,8 @@ for (const width of [1450, 768, 390]) {
     const crossing = bank.locator(".idp-clip-bank-row").filter({ hasText: "Crossing practice" });
     const play = crossing.getByRole("button", { name: "Play clip: Attacking the box, Crossing practice" });
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
-    await expect(play.getByText("Play", { exact: true })).toBeVisible();
+    await expect(play.locator(".idp-clip-bank-play svg")).toBeVisible();
+    if (width > 760) await expect(play.getByText("Play", { exact: true })).toBeVisible();
     await expect(play.getByText("Positive", { exact: true })).toBeVisible();
     const playBox = await play.locator(".idp-clip-bank-play").boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
@@ -68,9 +69,15 @@ for (const width of [1450, 768, 390]) {
     const removeBox = await remove.boundingBox();
     expect(detailsBox.x).toBeGreaterThan(playBox.x + playBox.width);
     expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(width);
-    if (width <= 760) {
-      expect(removeBox.y).toBeGreaterThan(detailsBox.y + detailsBox.height);
+    if (width === 390) {
+      expect(removeBox.x).toBeGreaterThan(detailsBox.x + detailsBox.width);
+      expect(Math.abs(removeBox.y - playBox.y)).toBeLessThan(2);
       expect(removeBox.height).toBeGreaterThanOrEqual(44);
+      expect(playBox.height).toBeGreaterThanOrEqual(44);
+    } else {
+      const identity = await play.locator(".idp-clip-bank-row__identity").boundingBox();
+      const timing = await play.locator(".idp-clip-bank-row__timing").boundingBox();
+      expect(timing.x).toBeGreaterThan(identity.x + identity.width);
     }
     await play.getByText("Attacking the box", { exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
@@ -89,6 +96,33 @@ for (const width of [1450, 768, 390]) {
     await expect(bank).toContainText("0 of 2 clips");
     await bank.getByRole("searchbox").fill("");
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
+
+    clipBank = Array.from({ length: 28 }, (_, index) => ({
+      id: `clip-${index + 1}`,
+      playerId: "p1",
+      videoTitle: `Training session ${index + 1} — first-team progression against high pressure`,
+      subPhase: "Receive beyond the first line while keeping the next passing lane open",
+      matchDate: `2026-11-${String(index + 1).padStart(2, "0")}`,
+      outcome: "Positive",
+      miniGamePrinciples: ["Create a free player behind the first line", "Find the third player", "Keep the far side available"].map((label) => ({ label })),
+      startMs: 2_624_000,
+      endMs: 2_639_000,
+    }));
+    await openBank();
+    const rows = bank.locator(".idp-clip-bank-row");
+    await expect(bank.getByText("28 clips", { exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(24);
+    await expect(rows.first().getByText("+2", { exact: true })).toHaveAttribute("title", "Find the third player · Keep the far side available");
+    const rowBounds = await rows.evaluateAll((items) => items.map((el) => {
+      const { left, right, height } = el.getBoundingClientRect();
+      return { left, right, height, overflow: el.scrollWidth - el.clientWidth };
+    }));
+    const heightLimit = width === 390 ? 102 : 58;
+    expect(Math.max(...rowBounds.map(({ height }) => height))).toBeLessThanOrEqual(heightLimit);
+    expect(rowBounds.filter(({ left, right, overflow }) => left < 0 || right > width || overflow > 1)).toEqual([]);
+    await bank.getByRole("searchbox").fill("Training session 1 —");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("2026-11-01");
   });
 }
 

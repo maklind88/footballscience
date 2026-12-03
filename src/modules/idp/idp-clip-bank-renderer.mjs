@@ -107,8 +107,10 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const title = tacticalTitle(clip);
   const source = sourceTitle(clip);
   const clipLabel = escapeHtml(`${title}, ${source}`);
-  const metadata = [eventTypeLabel(clip), dateLabel(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
-  const tags = [...principleLabels(clip), clip.outcome].filter(Boolean);
+  const sourceLine = `${eventTypeLabel(clip)} · ${source}`;
+  const metadata = [dateLabel(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
+  const [principle, ...morePrinciples] = principleLabels(clip);
+  const outcome = normalizeText(clip.outcome);
   const showShare = canShare && clip.clipInstanceId;
   return `
     <article class="idp-clip-bank-row${selected ? " is-selected" : ""}">
@@ -122,13 +124,19 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M8 5v14l11-7L8 5Z"></path>
           </svg>
-          Play
+          <span>Play</span>
         </span>
         <span class="idp-clip-bank-row__details">
-          <strong>${escapeHtml(title)}</strong>
-          <span class="idp-clip-bank-row__source">${escapeHtml(source)}</span>
-          <small>${escapeHtml(metadata)}</small>
-          ${tags.length ? `<span class="idp-clip-bank-row__meta">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("")}</span>` : ""}
+          <span class="idp-clip-bank-row__identity">
+            <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
+            <span class="idp-clip-bank-row__source" title="${escapeHtml(sourceLine)}">${escapeHtml(sourceLine)}</span>
+          </span>
+          <small class="idp-clip-bank-row__timing">${escapeHtml(metadata)}</small>
+          ${outcome || principle ? `<span class="idp-clip-bank-row__meta">
+            ${outcome ? `<span class="is-outcome" title="${escapeHtml(outcome)}">${escapeHtml(outcome)}</span>` : ""}
+            ${principle ? `<span title="${escapeHtml(principle)}">${escapeHtml(principle)}</span>` : ""}
+            ${morePrinciples.length ? `<span class="is-principle-count" title="${escapeHtml(morePrinciples.join(" · "))}">+${morePrinciples.length}</span>` : ""}
+          </span>` : ""}
         </span>
       </button>
       ${showShare || canEdit ? `<div class="idp-clip-bank-row__actions">

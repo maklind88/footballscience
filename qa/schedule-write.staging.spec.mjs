@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createIsolatedStagingProbe } from "./helpers/isolated-staging-probe.mjs";
 import { createScheduleProbeFixture, showScheduleDateInPlanner } from "./helpers/live-schedule-probe.mjs";
+import { guardScheduleStagingRoute } from "./helpers/schedule-staging-route-guard.mjs";
 import { createScheduleStagingWriteGuard } from "./helpers/schedule-staging-write-guard.mjs";
 import { scheduleStorageKey } from "../src/modules/schedule/schedule-state.mjs";
 
@@ -82,59 +83,6 @@ async function findEmptyDay(page) {
   throw new Error("No empty staging Schedule date was visible.");
 }
 
-async function guardedContextRoute(route, { qa, guard, operation, report }) {
-  const request = route.request();
-  const url = new URL(request.url());
-  const method = request.method();
-  const readOnly = ["GET", "HEAD", "OPTIONS"].includes(method);
-  const stageAuth = url.origin === qa.backend && /^\/auth\/v1\/(user|token)$/.test(url.pathname);
-  if (readOnly && stageAuth) return route.continue();
-  if (method === "GET" && url.href === "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js") {
-    const response = await route.fetch({ maxRedirects: 0, timeout: 20000 });
-    if (response.ok()) return route.fulfill({ response });
-    return route.abort("blockedbyclient");
-  }
-
-  let phase = "staging authentication";
-  try {
-    if (readOnly && url.origin === qa.origin) {
-      return route.fulfill({ response: await qa.fetchRoute(route) });
-    }
-    if (method === "POST" && (stageAuth && url.pathname.endsWith("/token") ||
-        url.origin === qa.origin && url.pathname === "/api/client-config" && !url.search)) {
-      await qa.identity();
-      const response = await qa.fetchRoute(route, { timeout: 40000 });
-      return route.fulfill({ response });
-    }
-    if (method !== "POST" || url.origin !== qa.origin || url.pathname !== centralPath || url.search || !operation()) {
-      return route.abort("blockedbyclient");
-    }
-    phase = "Schedule request envelope";
-    const body = request.postDataJSON();
-    if (body?.key !== scheduleStorageKey) {
-      report.blockedUnrelated += 1;
-      return route.abort("blockedbyclient");
-    }
-    phase = "Schedule target identity";
-    await qa.identity();
-    phase = "Schedule central revision";
-    const authorization = await request.headerValue("authorization");
-    const current = await centralSchedule(qa, authorization);
-    phase = "owned Schedule change";
-    const payload = guard.prepare(body, current, operation());
-    phase = "Schedule database response";
-    report.forwarded += 1;
-    const response = await qa.fetchRoute(route, { postData: payload, timeout: 45000 });
-    if (response.ok() && /(?:^|,)\s*database;dur=/.test(response.headers()["server-timing"] || "")) {
-      report.databaseReceipts += 1;
-    }
-    return route.fulfill({ response });
-  } catch {
-    report.refused.push(phase);
-    return route.abort("blockedbyclient");
-  }
-}
-
 async function authenticate(qa, page, handle) {
   await page.context().route("**/*", handle);
   await qa.identity();
@@ -160,8 +108,10 @@ const scheduleTest = test.extend({
     const qa = await createIsolatedStagingProbe();
     const guard = createScheduleStagingWriteGuard();
     let operation = "";
-    const report = { forwarded: 0, databaseReceipts: 0, refused: [], blockedUnrelated: 0 };
-    const handle = route => guardedContextRoute(route, { qa, guard, operation: () => operation, report });
+    const report = { forwarded: 0, databaseReceipts: 0, refused: [], blockedUnrelated: 0, refusedPassiveReads: 0 };
+    const handle = route => guardScheduleStagingRoute(route, {
+      qa, guard, operation: () => operation, report, readSchedule: centralSchedule,
+    });
     const signIn = page => authenticate(qa, page, handle);
     const getCurrentUser = page => page.evaluate(() => {
       const user = window.platformAuthStore?.getCurrentUser?.();
@@ -203,6 +153,7 @@ const scheduleTest = test.extend({
     await qa.identity();
     expect(report).toMatchObject({ forwarded: 2, databaseReceipts: 2, refused: [] });
     console.log(`Schedule QA blocked ${report.blockedUnrelated} unrelated background writes.`);
+    console.log(`Schedule QA declined ${report.refusedPassiveReads} passive reads.`);
     console.log("Schedule QA isolation: staging database accepted exactly one owned create and cleanup.");
   }, { timeout: 270_000 }],
 });

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createIsolatedStagingProbe } from "./helpers/isolated-staging-probe.mjs";
+import { guardScheduleStagingRoute } from "./helpers/schedule-staging-route-guard.mjs";
 import { createScheduleStagingWriteGuard } from "./helpers/schedule-staging-write-guard.mjs";
+import { fetchStagingQaRoute } from "../scripts/lib/staging-qa-auth.mjs";
 import { createDefaultScheduleState, scheduleStorageKey } from "../src/modules/schedule/schedule-state.mjs";
 
 const stage = "https://staging.footballscience.xyz";
@@ -130,4 +132,102 @@ test("stale revisions, other records, notes, duplicate dates and unexpected comm
   const compromised = { ...state, events: [existing, { ...owned, note: "Edited externally" }] };
   expect(() => guard.prepare(body(schedule, revision + 1), { state: compromised, revision: revision + 1 }, "cleanup"))
     .toThrow("outside the run-owned");
+});
+
+function fixtureRoute(path, {
+  method = "GET", origin = stage, status = 200, headers = {}, data, cancelled = false,
+} = {}) {
+  const actions = [];
+  const request = {
+    url: () => origin + path,
+    method: () => method,
+    headers: () => headers,
+    allHeaders: async () => headers,
+    headerValue: async name => headers[name],
+    postDataJSON: () => data,
+  };
+  return {
+    actions,
+    request: () => request,
+    async fetch(options) {
+      actions.push(["fetch", options]);
+      if (cancelled) throw new Error("Browser context closed");
+      return {
+        status: () => status,
+        ok: () => status >= 200 && status < 300,
+        headers: () => ({ "server-timing": "database;dur=1" }),
+      };
+    },
+    async fulfill() { actions.push(["fulfill"]); },
+    async abort(reason) {
+      actions.push(["abort", reason]);
+      if (cancelled) throw new Error("Browser context closed");
+    },
+  };
+}
+
+function fixtureGuard(identity = async () => {}) {
+  const guard = createScheduleStagingWriteGuard();
+  guard.arm({ title, date });
+  const report = { forwarded: 0, databaseReceipts: 0, refused: [], blockedUnrelated: 0, refusedPassiveReads: 0 };
+  const qa = {
+    origin: stage,
+    backend: `https://${stageRef}.supabase.co`,
+    identity,
+    fetchRoute: (route, options) => fetchStagingQaRoute(route, options, { VERCEL_OIDC_TOKEN: "synthetic-staging-oidc" }),
+  };
+  return {
+    report,
+    handle: route => guardScheduleStagingRoute(route, {
+      qa, guard, report, operation: () => "create",
+      readSchedule: async (_probe, authorization) => {
+        if (authorization !== "Bearer synthetic-staff-session") throw new Error("Missing staging authorization");
+        return current;
+      },
+    }),
+  };
+}
+
+test("cancelled or redirected passive staging reads are blocked without counting as failed authentication", async () => {
+  const fixture = fixtureGuard();
+  for (const options of [{ cancelled: true }, { status: 307 }]) {
+    const route = fixtureRoute("/optional-asset.css", options);
+    await fixture.handle(route);
+    expect(route.actions).toEqual([
+      ["fetch", { headers: { "x-vercel-trusted-oidc-idp-token": "synthetic-staging-oidc" }, maxRedirects: 0 }],
+      ["abort", "blockedbyclient"],
+    ]);
+  }
+  expect(fixture.report).toMatchObject({ refused: [], refusedPassiveReads: 2, forwarded: 0, databaseReceipts: 0 });
+});
+
+test("staging authentication and writes still fail closed when target identity cannot be proved", async () => {
+  const fixture = fixtureGuard(async () => { throw new Error("Staging identity changed"); });
+  const auth = fixtureRoute("/api/client-config", { method: "POST" });
+  const write = fixtureRoute("/api/app-state", { method: "POST", data: body({ ...schedule, events: [existing, owned] }) });
+  await fixture.handle(auth);
+  await fixture.handle(write);
+  expect(auth.actions).toEqual([["abort", "blockedbyclient"]]);
+  expect(write.actions).toEqual([["abort", "blockedbyclient"]]);
+  expect(fixture.report).toMatchObject({ refused: ["staging authentication", "Schedule target identity"], forwarded: 0 });
+});
+
+test("the probe blocks active Chat reads and writes outside staging and only counts a guarded Schedule receipt", async () => {
+  const fixture = fixtureGuard();
+  const data = body({ ...schedule, events: [existing, owned] });
+  const activeChat = fixtureRoute("/api/chat", { headers: { "x-footballscience-chat-active": "active" } });
+  const outsideStage = fixtureRoute("/api/app-state", { origin: live, method: "POST", data });
+  const missingAuthorization = fixtureRoute("/api/app-state", { method: "POST", data });
+  for (const route of [activeChat, outsideStage, missingAuthorization]) {
+    await fixture.handle(route);
+    expect(route.actions).toEqual([["abort", "blockedbyclient"]]);
+  }
+  const authorized = fixtureRoute("/api/app-state", {
+    method: "POST", data, headers: { authorization: "Bearer synthetic-staff-session" },
+  });
+  await fixture.handle(authorized);
+  expect(authorized.actions.map(([action]) => action)).toEqual(["fetch", "fulfill"]);
+  expect(fixture.report).toMatchObject({
+    blockedUnrelated: 1, refused: ["Schedule central revision"], forwarded: 1, databaseReceipts: 1,
+  });
 });

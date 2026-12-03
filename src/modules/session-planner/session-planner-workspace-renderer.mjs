@@ -307,7 +307,8 @@ export function createSessionPlannerWorkspaceRenderer({
             </div>
             ${editable ? `
               <div class="session-builder-action-row">
-                <button type="button" class="session-builder-action-button session-builder-action-button-save" ${saveTrigger}>Save</button>
+                <button type="button" class="session-builder-action-button session-builder-action-button-save"
+                  ${saveTrigger}${isWarmUp ? ' title="Save to Warm Up Library"' : ""}>Save</button>
                 <button type="button" class="session-builder-action-button session-builder-action-icon" ${libraryTrigger} aria-label="${libraryLabel}" title="${libraryLabel}">
                   ${renderSetPieceToolIcon("library")}
                 </button>
@@ -460,11 +461,6 @@ export function createSessionPlannerWorkspaceRenderer({
                   ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary, { editable })}
                 </div>
                 ${renderSessionPlannerPostSessionNotesCard(block, { editable })}
-                ${isWarmUp && canEditWarmUp ? `
-                  <div class="session-builder-action-row session-builder-template-actions">
-                    <button type="button" class="session-builder-action-button" data-session-save-warm-up-template>Save as template</button>
-                  </div>
-                ` : ""}
               </section>
             `
             : `<p class="session-empty-state">Add a block to start building this session.</p>`

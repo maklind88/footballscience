@@ -102,7 +102,6 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
     objective: "Accelerate from a stable posture", phase: "In Possession", subPhase: "Build Up",
     postSessionNotes: "Allow more rest.",
   });
-  await form.getByRole("button", { name: "Save as template" }).click();
   await expect.poll(() => JSON.parse(server.library)).toMatchObject([
     regularExercise, {
       exerciseKind: "warm-up", title: "Speed prep", material: "Six cones",

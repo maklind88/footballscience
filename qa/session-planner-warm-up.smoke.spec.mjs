@@ -80,7 +80,9 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(header.getByRole("spinbutton", { name: "Minutes", exact: true })).toHaveValue("12");
   await expect(header.getByRole("button", { name: "Warm Up Library", exact: true }).locator("svg")).toBeVisible();
   await expect(header.getByRole("button", { name: "Delete", exact: true }).locator("svg")).toBeVisible();
-  await expect(header.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
+  const saveWarmUp = header.getByRole("button", { name: "Save", exact: true });
+  await expect(saveWarmUp).toHaveAttribute("title", "Save to Warm Up Library");
+  await expect(builder.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
   expect(await getToolbarLayout()).toEqual(blockToolbarLayout);
   expect(await getFieldLayout(fieldKeys)).toEqual(blockFieldLayout);
   const title = header.locator(".session-builder-title-input").and(header.getByRole("textbox", { name: "Name", exact: true }));
@@ -103,8 +105,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await organization.fill("Two lanes of four");
   await builder.getByText("Post Session Notes", { exact: true }).click();
   await reflection.fill("Increase the first rest interval.");
-  await root.getByRole("button", { name: "Save", exact: true }).click();
-  await builder.getByRole("button", { name: "Save as template", exact: true }).click();
+  await saveWarmUp.click();
   await expect(rows.first()).toContainText("Activation");
   const originalId = await rows.first().locator("[data-session-block-id]").getAttribute("data-session-block-id");
 
@@ -162,10 +163,19 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await builder.getByText("Post Session Notes", { exact: true }).click();
   await expect(reflection).toHaveValue("");
   await warmUpText.fill("Adjustments for Wednesday");
-  await builder.getByRole("button", { name: "Save", exact: true }).click();
+  await warmUpText.blur();
   await builder.getByRole("button", { name: "Warm Up Library", exact: true }).click();
   await expect(warmUpLibrary.getByText("Dynamic mobility", { exact: false })).toBeVisible();
   await expect(warmUpLibrary.getByText("Adjustments for Wednesday", { exact: false })).toHaveCount(0);
+  await warmUpLibrary.getByRole("button", { name: "Close library" }).click();
+
+  await title.fill("Wednesday activation");
+  await saveWarmUp.click();
+  await header.getByRole("button", { name: "Warm Up Library", exact: true }).click();
+  await expect(warmUpLibrary.getByText("Wednesday activation", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Adjustments for Wednesday", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Activation", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Dynamic mobility", { exact: false })).toBeVisible();
   await warmUpLibrary.getByRole("button", { name: "Close library" }).click();
 
   await root.locator('[data-session-date="2026-12-01"]').click();

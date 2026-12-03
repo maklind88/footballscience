@@ -4,6 +4,7 @@ import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkee
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const formatMinutes = (minutes) => `${minuteNumber.format(minutes)} min`;
+const formatGoalkeeperBlockLabel = (index) => `GK Block ${index + 1}`;
 
 function getTeamTimeline(blocks = []) {
   let start = 0;
@@ -61,7 +62,7 @@ export function renderGoalkeeperExerciseList(view) {
             <div class="session-gk-block-row">
               <button type="button" class="session-block-button session-gk-block${selected ? " is-active" : ""}"
                 data-session-gk-block="${escapeHtml(block.id)}" aria-pressed="${selected}">
-                <span>GK ${index + 1}</span>
+                <span>${formatGoalkeeperBlockLabel(index)}</span>
                 <strong data-session-gk-drill-title>${escapeHtml(block.title)}</strong>
                 <small data-session-gk-drill-minutes>${formatMinutes(block.minutes)}</small>
               </button>
@@ -90,7 +91,7 @@ function renderEditableExercise(view) {
       data-session-gk-date="${escapeHtml(date)}" data-session-gk-id="${escapeHtml(block.id)}">
       <header class="session-builder-head">
         <div class="session-builder-toolbar">
-          <span class="session-builder-block-label">GK ${plan.blocks.indexOf(block) + 1}</span>
+          <span class="session-builder-block-label">${formatGoalkeeperBlockLabel(plan.blocks.indexOf(block))}</span>
           <div class="session-builder-action-row">
             <button type="submit" class="session-builder-action-button session-builder-action-button-save">Save</button>
             <button type="button" class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"

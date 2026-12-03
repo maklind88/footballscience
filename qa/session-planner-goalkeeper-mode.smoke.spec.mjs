@@ -73,6 +73,8 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   const goalkeeperRows = root.locator("[data-session-gk-block]");
   const addGoalkeeper = root.locator("[data-session-gk-add]");
   const form = root.locator("[data-session-gk-form]");
+  const currentBlockLabel = form.locator(".session-builder-block-label");
+  const exerciseLabels = root.locator("[data-session-gk-block] > span");
   const field = (name) => form.locator(`[data-session-gk-field="${name}"]`);
   const join = root.locator("[data-session-gk-join]");
   const timing = root.locator("[data-session-gk-timing-summary]");
@@ -86,6 +88,8 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect(teamRows).toHaveCount(0);
   await expect(goalkeeperRows).toHaveCount(0);
   await addGoalkeeper.click();
+  await expect(currentBlockLabel).toHaveText("GK Block 1");
+  await expect(exerciseLabels).toHaveText(["GK Block 1"]);
   await field("title").fill("Footwork and set");
   await field("minutes").fill("8");
   await field("setup").fill("Two stations with three reps");
@@ -143,8 +147,12 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await addGoalkeeper.click();
   await expect.poll(() => readPlan().blocks.length).toBe(2);
   const secondDrillId = readPlan().blocks[1].id;
+  await expect(currentBlockLabel).toHaveText("GK Block 2");
+  await expect(exerciseLabels).toHaveText(["GK Block 1", "GK Block 2"]);
   await root.locator(`[data-session-gk-move="${secondDrillId}"][data-session-gk-direction="-1"]`).click();
   await expect.poll(() => readPlan().blocks.map((block) => block.id)).toEqual([secondDrillId, drillId]);
+  await expect(currentBlockLabel).toHaveText("GK Block 1");
+  await expect(root.locator(`[data-session-gk-block="${drillId}"] > span`)).toHaveText("GK Block 2");
   await expect(timing).toContainText("8 min past the handover");
 
   await teamMode.click();

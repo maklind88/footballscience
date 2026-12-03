@@ -46,13 +46,23 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
       };
     }), keys);
   };
-  const getToolbarLayout = () => header.locator(".session-builder-toolbar").evaluate((toolbar) => {
-    const bounds = toolbar.getBoundingClientRect();
-    return [...toolbar.querySelectorAll("input, button")].map((control) => {
-      const rect = control.getBoundingClientRect();
-      return [rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height].map(Math.round);
-    });
-  });
+  const getToolbarLayout = async () => {
+    const toolbar = header.locator(".session-builder-toolbar");
+    let layout = [];
+    await expect.poll(async () => {
+      layout = await toolbar.evaluateAll((toolbars) => {
+        if (toolbars.length !== 1) return [];
+        const [toolbar] = toolbars;
+        const bounds = toolbar.getBoundingClientRect();
+        return [...toolbar.querySelectorAll("input, button")].map((control) => {
+          const rect = control.getBoundingClientRect();
+          return [rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height].map(Math.round);
+        });
+      });
+      return layout.length === 4 && layout.every(([, , width, height]) => width > 0 && height > 0);
+    }, { message: "Wait for the four Sessions toolbar controls to have rendered dimensions" }).toBe(true);
+    return layout;
+  };
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
   const blockToolbarLayout = await getToolbarLayout();

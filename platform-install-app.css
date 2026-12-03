@@ -32,7 +32,7 @@
   position: fixed;
   right: clamp(1rem, 3vw, 1.6rem);
   bottom: clamp(1rem, 3vw, 1.6rem);
-  z-index: 270;
+  z-index: calc(var(--platform-workspace-dialog-layer, 260) - 30);
   width: min(25rem, calc(100vw - 2rem));
   border-color: rgba(47, 143, 107, .28);
   box-shadow: 0 26px 76px rgba(5, 17, 12, .24);
@@ -262,13 +262,18 @@ body.is-dark-mode .platform-install-modal-backdrop {
   background: rgba(2, 6, 12, .7);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .platform-install-card.is-prompt {
-    right: .75rem;
-    bottom: .75rem;
-    width: calc(100vw - 1.5rem);
+    --install-prompt-bottom: calc(var(--platform-mobile-rail-height, 4.7rem) + .75rem);
+    right: max(.75rem, env(safe-area-inset-right));
+    bottom: var(--install-prompt-bottom);
+    width: min(25rem, calc(100vw - 1.5rem));
+    max-block-size: calc(100dvh - var(--install-prompt-bottom) - .75rem);
+    overflow: auto;
   }
+}
 
+@media (max-width: 760px) {
   .platform-install-actions {
     display: grid;
     grid-template-columns: 1fr;

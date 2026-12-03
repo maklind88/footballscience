@@ -1676,7 +1676,7 @@
   justify-content: center;
   padding: 20px;
   position: fixed;
-  z-index: 90;
+  z-index: var(--platform-workspace-dialog-layer, 260);
 }
 
 .idp-action-dialog {
@@ -1685,7 +1685,7 @@
   border-radius: 8px;
   box-shadow: 0 24px 80px rgba(15, 23, 42, .28);
   color: var(--idp-ink);
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   overflow: auto;
   padding: 18px;
   width: min(560px, calc(100vw - 32px));

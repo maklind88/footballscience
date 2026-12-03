@@ -8,6 +8,22 @@ test.beforeEach(async ({ page }) => {
 
 const percentages = [0, 10, 25, 50, 75, 100];
 
+test("Medical quick recommendations have accessible labels without hover explanations", async ({ page }) => {
+  await openMedical(page);
+  const buttons = page.locator(".medical-quick-rec-button");
+  expect(await buttons.count()).toBeGreaterThan(6);
+  await expect(page.locator(".medical-quick-rec-button[title]")).toHaveCount(0);
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveAttribute("aria-label", /recommendation/);
+  }
+  const recommendation = page.getByRole("button", { name: "Design Player 2 25% training recommendation", exact: true });
+  await recommendation.hover();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await recommendation.click();
+  await expect(recommendation).toHaveClass(/is-active/);
+  await expect(page.locator(".medical-quick-rec-button[title]")).toHaveCount(0);
+});
+
 for (const width of [1418, 390, 320]) {
   test(`Medical active program count sits beside its heading at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

@@ -131,7 +131,6 @@ type="button"
 class="medical-quick-rec-button medical-quick-clear"
 data-medical-quick-clear="${escapeHtml(player.id)}"
 aria-label="Clear ${escapeHtml(player.name)} manual recommendation for ${escapeHtml(formatMedicalDateLabel(selectedDate, "long"))}"
-title="Clear manual recommendation"
 >Clear</button>
 ` : ""}
 ${medicalParticipationOptions
@@ -144,7 +143,6 @@ class="medical-quick-rec-button medical-quick-${escapeHtml(statusKey)}${record?.
 data-medical-quick-recommend="${escapeHtml(player.id)}"
 data-medical-quick-participation="${participation}"
 aria-label="${escapeHtml(player.name)} ${participation}% ${escapeHtml(activityContext.activityLabel.toLowerCase())} recommendation"
-title="${escapeHtml(label)}"
 ${canRecommend ? "" : "disabled"}
 >${participation}%</button>
 `;

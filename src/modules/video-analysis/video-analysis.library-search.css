@@ -1,5 +1,5 @@
 .video-analysis-library-search {
-  position: relative;
+  min-width: 0;
 }
 
 .video-analysis-library-search__query {
@@ -12,15 +12,44 @@
   inset-inline-start: 11px;
   inset-block-start: 50%;
   transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
   color: var(--fs-text-muted, #59665e);
   pointer-events: none;
+}
+
+.video-analysis-library-search__query input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--fs-border-strong, #cfd8d1);
+  border-radius: 6px;
+  padding: 0 10px 0 34px;
+  color: var(--fs-text-strong, #17201b);
+  background: var(--fs-control-muted, #f5f7f6);
+  font: inherit;
+  font-size: 13px;
+}
+
+.video-analysis-library-search__query input::placeholder {
+  color: var(--fs-text-muted, #59665e);
+  opacity: 1;
+}
+
+.video-analysis-library-search__query input:focus {
+  border-color: var(--fs-control-action, #245fba);
+  outline: 1px solid var(--fs-control-action, #245fba);
+  outline-offset: 0;
+  background: var(--fs-panel-bg-strong, #fff);
 }
 
 .video-analysis-library-archive:not([hidden]) {
   position: absolute;
   z-index: 12;
-  inset-inline: 0;
+  inset-inline-end: 0;
   inset-block-end: calc(100% + 6px);
+  box-sizing: border-box;
+  inline-size: min(100%, 540px);
   display: flex;
   flex-direction: column;
   max-block-size: min(390px, var(--video-library-results-height, 50dvh));
@@ -58,6 +87,42 @@
 .video-analysis-library-archive__empty {
   color: var(--fs-text-muted, #59665e);
   font-size: 12px;
+}
+
+.video-analysis-library-search__filters {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--fs-border, #d8ded7);
+}
+
+.video-analysis-library-search__filters > * {
+  min-height: 34px;
+  border: 1px solid var(--fs-border, #d8ded7);
+  border-radius: 6px;
+  color: var(--fs-text-strong, #17201b);
+  background: var(--fs-button-bg, #fff);
+  font: inherit;
+  font-size: 13px;
+}
+
+.video-analysis-library-search__filters select {
+  padding-inline: 8px;
+}
+
+.video-analysis-library-search__filters button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.video-analysis-library-search__filters button:hover {
+  background: var(--fs-button-bg-hover, #edf3f5);
 }
 
 .video-analysis-library-archive__empty {

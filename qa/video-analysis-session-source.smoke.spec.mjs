@@ -26,7 +26,8 @@ const header = page => page.locator(".video-analysis-player h2");
 const tagCount = (page, count) => expect(timeline(page)).toHaveAttribute("data-video-analysis-timeline-clip-count", String(count));
 async function openDay(page, day) {
   await page.getByRole("searchbox", { name: "Search day, video, match, team or date" }).fill(day.match_date);
-  await page.locator(`[data-video-analysis-open-library-item="match:${day.id}"]`).first().click({ timeout: 10000 });
+  const results = page.getByRole("region", { name: "Search results" });
+  await results.locator(`[data-video-analysis-open-library-item="match:${day.id}"]`).click();
 }
 const overview = page => page.getByRole("button", { name: "Overview", exact: true }).click();
 

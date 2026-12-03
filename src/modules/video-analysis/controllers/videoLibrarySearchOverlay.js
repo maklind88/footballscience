@@ -6,7 +6,8 @@ const linkSelector = "[data-video-library-day-link]";
 const bindings = new WeakMap();
 
 function positionSearchResults(bar, results) {
-  const { top, bottom } = bar.getBoundingClientRect();
+  const header = bar.closest(".video-analysis-calendar-overview__header");
+  const { top, bottom } = header.getBoundingClientRect();
   const above = top - 16;
   const below = bar.ownerDocument.documentElement.clientHeight - bottom - 16;
   const dropDown = above < 300 && below > above;

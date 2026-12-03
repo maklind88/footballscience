@@ -142,7 +142,8 @@ function renderCalendarDay(date = "", items = [], isSelected = false) {
   `;
 }
 
-function renderCalendarOverview(allItems = [], filters = {}) {
+function renderCalendarOverview(allItems, visibleItems, state) {
+  const filters = state.library?.filters || {};
   const month = isoMonth(filters.calendarMonth) || currentIsoMonth();
   const todayMonth = currentIsoMonth();
   const previousMonth = addMonths(month, -1);
@@ -166,6 +167,7 @@ function renderCalendarOverview(allItems = [], filters = {}) {
           <p class="video-analysis-kicker">Video calendar</p>
           <h2>${escapeHtml(monthLabel(`${month}-01`))}</h2>
         </div>
+        ${renderLibrarySearch(filters, visibleItems, state)}
         <div class="video-analysis-calendar-actions" role="group" aria-label="Calendar navigation">
           <input
             class="video-analysis-calendar-date"
@@ -196,29 +198,21 @@ function renderCalendarOverview(allItems = [], filters = {}) {
   `;
 }
 
-function renderLibrarySearch(library, visibleItems, state) {
+function renderLibrarySearch(filters, visibleItems, state) {
   return `
     <section class="video-analysis-library-search" data-video-library-search aria-label="Search videos and match days">
       <div class="video-analysis-library-search__query">
         ${playerHeaderIcon("search")}
         <input
           type="search"
-          placeholder="Search day, video, match, team or date"
-          value="${escapeHtml(library.filters?.search || "")}"
+          placeholder="Search videos"
+          value="${escapeHtml(filters.search || "")}"
           data-video-analysis-library-filter="search"
           aria-label="Search day, video, match, team or date"
           aria-controls="video-library-search-results"
         >
       </div>
-      <div class="video-analysis-library-search__filters">
-        <select data-video-analysis-library-filter="type" aria-label="Filter by type">
-          <option value="all" ${!library.filters?.type || library.filters?.type === "all" ? "selected" : ""}>All</option>
-          <option value="match" ${library.filters?.type === "match" ? "selected" : ""}>Matches</option>
-          <option value="training" ${library.filters?.type === "training" ? "selected" : ""}>Training</option>
-        </select>
-        <button type="button" data-video-analysis-library-refresh>Refresh</button>
-      </div>
-      ${renderSearchResults(visibleItems, state)}
+      ${renderSearchResults(visibleItems, filters.type, state)}
     </section>
   `;
 }
@@ -247,7 +241,7 @@ function renderLibraryRow(item = {}, state = {}) {
   `;
 }
 
-function renderSearchResults(items, state) {
+function renderSearchResults(items, type, state) {
   const displayed = items.slice(0, SEARCH_RESULT_LIMIT);
   const count = displayed.length < items.length ? `${displayed.length} of ${items.length}` : String(items.length);
   return `<section id="video-library-search-results" class="video-analysis-library-archive" aria-label="Search results" hidden>
@@ -256,6 +250,14 @@ function renderSearchResults(items, state) {
       <span role="status">${count} ${items.length === 1 ? "result" : "results"}</span>
       <button type="button" data-video-library-search-close aria-label="Close search results" title="Close search results">${playerHeaderIcon("x")}</button>
     </header>
+    <div class="video-analysis-library-search__filters">
+      <select data-video-analysis-library-filter="type" aria-label="Filter by type">
+        <option value="all" ${!type || type === "all" ? "selected" : ""}>All types</option>
+        <option value="match" ${type === "match" ? "selected" : ""}>Matches</option>
+        <option value="training" ${type === "training" ? "selected" : ""}>Training</option>
+      </select>
+      <button type="button" data-video-analysis-library-refresh aria-label="Refresh" title="Refresh">${playerHeaderIcon("refreshCw")}</button>
+    </div>
     <div class="video-analysis-library__list">
       ${displayed.length ? displayed.map((item) => renderLibraryRow(item, state)).join("") : '<p class="video-analysis-library-archive__empty">No matches or training sessions found.</p>'}
     </div>
@@ -268,8 +270,7 @@ export function renderVideoLibrary(state = {}) {
   const visibleItems = filterVideoLibraryItems(allItems, library.filters || {});
   return `
     <section class="video-analysis-library" data-video-analysis-library>
-      ${renderCalendarOverview(allItems, library.filters || {})}
-      ${renderLibrarySearch(library, visibleItems, state)}
+      ${renderCalendarOverview(allItems, visibleItems, state)}
     </section>
   `;
 }

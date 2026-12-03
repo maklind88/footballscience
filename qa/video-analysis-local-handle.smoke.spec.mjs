@@ -30,7 +30,7 @@ async function clearHandleDatabase(page) {
 async function openScheduleTrainingDay(page) {
   await expect(page.locator("[data-video-analysis-library]")).toBeVisible();
   await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
-  const scheduleDay = page.locator('[data-video-analysis-open-library-item="schedule:schedule-training-1"]').first();
+  const scheduleDay = page.getByLabel("Selected date, 02/06/2026").getByRole("button", { name: /MD\+2 Training/ });
   await expect(scheduleDay).toBeVisible();
   await scheduleDay.click();
 }

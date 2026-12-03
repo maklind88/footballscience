@@ -87,7 +87,7 @@ async function installFixedDate(page, fixedIso = "2026-06-15T12:00:00.000Z") {
 async function openScheduleDayForLocalVideo(page) {
   await expect(page.locator("[data-video-analysis-library]")).toBeVisible();
   await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
-  const scheduleDay = page.locator('[data-video-analysis-open-library-item="schedule:schedule-training-1"]').first();
+  const scheduleDay = page.getByLabel("Selected date, 02/06/2026").getByRole("button", { name: /MD\+2 Training/ });
   await expect(scheduleDay).toBeVisible();
   await scheduleDay.click();
   await expect(page.locator("[data-video-analysis-file]")).toHaveCount(1);
@@ -345,7 +345,7 @@ test("Video Analysis tries native H264 MP4 playback before offering bridge prepa
   await expect(page.locator(".video-analysis-error[role='alert'] [data-video-analysis-prepare-playback]")).toBeVisible();
 });
 
-test("Overview opens a search overlay from the toolbar below the calendar", async ({ page }, testInfo) => {
+test("Overview opens a compact search overlay from the calendar header", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 766 });
   await installFixedDate(page);
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
@@ -356,8 +356,12 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   const date = calendar.getByLabel("Go to date");
   const type = bar.getByRole("combobox", { name: "Filter by type" });
   const refresh = bar.getByRole("button", { name: "Refresh" });
+  const header = calendar.locator(".video-analysis-calendar-overview__header");
   await expect(calendar).toContainText("MD+2 Training");
   await expect(results).toBeHidden();
+  await expect(type).toBeHidden();
+  await expect(refresh).toBeHidden();
+  await expect(query).not.toBeFocused();
   await query.click();
   await expect(results.getByRole("button", { name: /Angel City.*clips/ })).toBeVisible();
   await query.fill("31 May");
@@ -373,38 +377,34 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   await query.fill("zz-no-such-video-zz");
   await expect(results).toContainText("No matches or training sessions found.");
   await expect(results.getByRole("status")).toHaveText("0 results");
-  const layout = () => bar.evaluate(el => {
-    const [search, filters, results] = el.children;
-    const barRect = el.getBoundingClientRect();
-    const calendarRect = el.previousElementSibling.getBoundingClientRect();
-    const resultsRect = results.getBoundingClientRect();
-    const left = search.getBoundingClientRect();
-    const right = filters.getBoundingClientRect();
-    const style = getComputedStyle(el);
-    const edge = el.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+  const layout = () => header.evaluate(el => {
+    const rect = selector => el.querySelector(selector).getBoundingClientRect();
+    const bounds = el.getBoundingClientRect();
+    const title = rect("h2");
+    const search = rect('input[type="search"]');
+    const date = rect('input[type="date"]');
+    const results = rect("#video-library-search-results");
+    const navigation = rect(".video-analysis-calendar-actions");
     return {
-      gap: right.left - left.right,
-      centerOffset: (right.top + right.bottom - left.top - left.bottom) / 2,
-      stacked: right.top >= left.bottom,
-      inset: edge - right.right,
-      overflow: el.scrollWidth > el.clientWidth,
-      belowCalendar: calendarRect.bottom < barRect.top,
-      overlayAbove: resultsRect.bottom < barRect.top && resultsRect.top >= 0,
+      compact: search.width >= 135 && search.width <= 230,
+      afterTitle: search.left > title.right,
+      beforeDate: search.right < date.left,
+      centerOffset: (date.top + date.bottom - search.top - search.bottom) / 2,
+      stacked: date.top >= search.bottom,
+      overlayAligned: Math.abs(results.right - bounds.right) <= 1 && results.left >= bounds.left - 1,
+      overlayBelow: results.top >= bounds.bottom && results.bottom <= document.documentElement.clientHeight,
+      fits: navigation.right <= bounds.right && el.scrollWidth <= el.clientWidth,
     };
   });
   const desktop = await layout();
-  expect(desktop.gap).toBeGreaterThan(0);
-  expect(desktop.belowCalendar && desktop.overlayAbove).toBe(true);
+  expect(desktop.compact && desktop.afterTitle && desktop.beforeDate).toBe(true);
+  expect(desktop.overlayAligned && desktop.overlayBelow && desktop.fits).toBe(true);
   expect(desktop.centerOffset).toBeCloseTo(0, 0);
-  expect(desktop.inset).toBeCloseTo(0, 0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const control of [query, date, type, refresh]) await expect(control).toBeVisible();
   const mobile = await layout();
-  expect(mobile.belowCalendar && mobile.overlayAbove).toBe(true);
-  expect(mobile.stacked).toBe(true);
-  expect(mobile.inset).toBeCloseTo(0, 0);
-  expect(mobile.overflow).toBe(false);
+  expect(mobile.stacked && mobile.overlayAligned && mobile.overlayBelow && mobile.fits).toBe(true);
   await query.fill("");
   await type.selectOption("training");
   await date.fill("2026-06-02");
@@ -415,7 +415,8 @@ test("Overview opens a search overlay from the toolbar below the calendar", asyn
   await page.screenshot({ path: testInfo.outputPath("overview-search-mobile.png") });
   await page.setViewportSize({ width: 320, height: 640 });
   await query.scrollIntoViewIfNeeded();
-  expect((await layout()).overflow).toBe(false);
+  const small = await layout();
+  expect(small.stacked && small.overlayAligned && small.overlayBelow && small.fits).toBe(true);
   expect(await results.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1418, height: 766 });
   await query.scrollIntoViewIfNeeded();
@@ -473,12 +474,7 @@ test("Video Analysis shows a schedule-aware library and autosaves day links", as
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1", { waitUntil: "domcontentloaded" });
 
   await expect(page.locator("[data-video-analysis-library]")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => {
-    const library = document.querySelector("[data-video-analysis-library]");
-    const search = library?.querySelector(".video-analysis-library-search");
-    const calendar = library?.querySelector(".video-analysis-calendar-overview");
-    return Boolean(search && calendar && (calendar.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING));
-  })).toBe(true);
+  await expect(page.locator(".video-analysis-calendar-overview").getByRole("searchbox")).toBeVisible();
   await expect(page.locator(".video-analysis-calendar-overview")).toContainText("Jun 2026");
   await expect(page.locator(".video-analysis-calendar-day.is-today")).toHaveAttribute("aria-label", "Today, 15/06/2026");
   await expect(page.locator(".video-analysis-calendar-overview")).toContainText("MD+2 Training");
@@ -540,19 +536,21 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
     const deck = document.querySelector(".video-analysis-fs-player-deck")?.getBoundingClientRect();
     const timeline = document.querySelector(".video-analysis-fs-player-timeline")?.getBoundingClientRect();
     const ruler = document.querySelector(".video-analysis-timeline-ruler")?.getBoundingClientRect();
+    const track = document.querySelector(".video-analysis-lane__track")?.getBoundingClientRect();
     return Boolean(
       workspace
         && code
         && deck
         && timeline
         && ruler
+        && track
         && code.left < deck.left
         && Math.abs(timeline.left - code.left) < 8
         && Math.abs(timeline.right - deck.right) < 8
         && timeline.top >= deck.bottom
         && timeline.top - deck.bottom <= 16
         && ruler.left < deck.left
-        && Math.abs(ruler.left - timeline.left - 207) < 3
+        && Math.abs(ruler.left - track.left) <= 1
         && Math.abs(ruler.right - deck.right) < 8
     );
   })).toBe(true);
@@ -1670,6 +1668,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
     const canvas = document.querySelector(".video-analysis-fs-player-timeline .video-analysis-timeline-canvas")?.getBoundingClientRect();
     const ruler = document.querySelector(".video-analysis-fs-player-timeline .video-analysis-timeline-ruler")?.getBoundingClientRect();
     const label = document.querySelector(".video-analysis-fs-player-timeline .video-analysis-lane__label")?.getBoundingClientRect();
+    const track = document.querySelector(".video-analysis-fs-player-timeline .video-analysis-lane__track")?.getBoundingClientRect();
     return {
       canvasWidth: canvas?.width ?? 0,
       codeLeft: code?.left ?? 0,
@@ -1683,6 +1682,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
       scrollClientWidth: timelineScroll?.clientWidth ?? 0,
       scrollLeft: scroll?.left ?? 0,
       scrollWidth: scroll?.width ?? 0,
+      trackLeft: track?.left ?? 0,
       videoLeft: videoFrame?.left ?? 0,
       videoRight: videoFrame?.right ?? 0,
       videoWidth: videoFrame?.width ?? 0,
@@ -1694,7 +1694,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
   expect(Math.abs(timelineLayout.scrollLeft - timelineLayout.frameLeft)).toBeLessThanOrEqual(3);
   expect(Math.abs(timelineLayout.scrollWidth - timelineLayout.frameWidth)).toBeLessThanOrEqual(3);
   expect(timelineLayout.rulerLeft).toBeLessThan(timelineLayout.videoLeft);
-  expect(Math.abs(timelineLayout.rulerLeft - timelineLayout.frameLeft - 207)).toBeLessThanOrEqual(3);
+  expect(Math.abs(timelineLayout.rulerLeft - timelineLayout.trackLeft)).toBeLessThanOrEqual(1);
   expect(Math.abs(timelineLayout.rulerRight - timelineLayout.videoRight)).toBeLessThanOrEqual(3);
   expect(timelineLayout.labelRight).toBeLessThanOrEqual(timelineLayout.rulerLeft + 1);
   expect(timelineLayout.canvasWidth).toBeGreaterThanOrEqual(timelineLayout.scrollClientWidth - 2);

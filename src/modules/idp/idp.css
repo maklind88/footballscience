@@ -944,10 +944,29 @@
 }
 
 .idp-overview-player {
-  align-items: center;
-  display: flex;
-  gap: 10px;
   min-width: 0;
+}
+
+.idp-overview-player-button {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: inherit;
+}
+
+.idp-overview-player-button:focus-visible,
+.idp-status-pill[data-idp-clip-status]:focus-visible {
+  outline: 2px solid var(--idp-cobalt);
+  outline-offset: 2px;
 }
 
 .idp-overview-focus {
@@ -1038,6 +1057,29 @@
 .idp-status-pill.is-info {
   background: rgba(36, 87, 166, .13);
   color: var(--idp-cobalt);
+}
+
+.idp-status-pill[data-idp-clip-status] {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  gap: 5px;
+  min-height: 24px;
+}
+
+.idp-status-pill[data-idp-clip-status]::after {
+  border-block-start: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  content: "";
+  flex: 0 0 5px;
+  height: 5px;
+  transform: rotate(45deg);
+}
+
+.idp-status-pill[data-idp-clip-status]:hover {
+  text-decoration: underline;
+  text-underline-offset: .15em;
 }
 
 .idp-status-pill.is-neutral {
@@ -3413,7 +3455,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
     width: 30px;
   }
 
-  .idp-overview-player {
+  .idp-overview-player-button {
     gap: 8px;
   }
 }

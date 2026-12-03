@@ -127,6 +127,11 @@ function scrollWorkspaceTop(activeRuntime = runtime) {
   scroll();
 }
 
+function focusClipBankTab(activeRuntime = runtime) {
+  getRoot(activeRuntime?.context)?.querySelector('.idp-profile-menu [data-idp-profile-view="clip-bank"][aria-pressed="true"]')
+    ?.focus({ preventScroll: true });
+}
+
 function shouldRunSyncCheck(activeRuntime) {
   const root = getRoot(activeRuntime?.context);
   if (!root || root.isConnected === false) return false;
@@ -478,9 +483,11 @@ export function handleClick(event) {
     revokePreviewUrl(runtime);
     const requestedProfileView = profileViewTrigger.dataset.idpProfileView || "";
     const profileView = ["clip-bank", "player-board", "goals", "history"].includes(requestedProfileView) ? requestedProfileView : "development";
+    const fromClipStatus = profileViewTrigger.hasAttribute("data-idp-clip-status");
     runtime?.store.setState({
       ui: {
         profileView,
+        ...(fromClipStatus ? { clipBankSearchQuery: "" } : {}),
         actionMode: "",
         editEvidenceId: "",
         editGoalId: "",
@@ -496,7 +503,21 @@ export function handleClick(event) {
         message: "",
       },
     });
+    if (fromClipStatus) focusClipBankTab();
     scrollWorkspaceTop(runtime);
+    return;
+  }
+  const playerTrigger = event?.target?.closest?.("[data-idp-player]");
+  if (playerTrigger) {
+    revokePreviewUrl(runtime);
+    const fromClipStatus = Boolean(event.target.closest("[data-idp-clip-status]"));
+    const playerId = playerTrigger.dataset.idpPlayer || "";
+    runAction(async () => {
+      await runtime?.actions.selectPlayer(playerId, { profileView: fromClipStatus ? "clip-bank" : "development" });
+      if (runtime?.store.getState().ui.selectedPlayerId !== playerId) return;
+      if (fromClipStatus) focusClipBankTab();
+      scrollWorkspaceTop(runtime);
+    });
     return;
   }
   const openFilterMenu = runtime?.store.getState?.()?.ui?.openFilterMenu || "";
@@ -694,15 +715,6 @@ export function handleClick(event) {
   const statusFilterTrigger = event?.target?.closest?.("[data-idp-status-filter]");
   if (statusFilterTrigger) {
     runtime?.store.setState({ ui: { statusFilter: statusFilterTrigger.dataset.idpStatusFilter || "All" } });
-    return;
-  }
-  const playerTrigger = event?.target?.closest?.("[data-idp-player]");
-  if (playerTrigger) {
-    revokePreviewUrl(runtime);
-    runAction(async () => {
-      await runtime?.actions.selectPlayer(playerTrigger.dataset.idpPlayer || "");
-      scrollWorkspaceTop(runtime);
-    });
     return;
   }
   const refreshTrigger = event?.target?.closest?.("[data-idp-refresh]");

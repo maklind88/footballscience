@@ -33,8 +33,11 @@ for (const [width, expectedColumns, overallStatus] of [
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       if (action === "sync") syncReads += 1;
+      const clipBank = overallStatus === "New Clips To Review"
+        ? [{ id: "pending-clip", playerId: "p1", phase: "In Possession", videoTitle: "Test Player training clip", status: "New" }]
+        : [];
       const payload = action === "dashboard" ? { players: [dashboardRow, comparisonRow] }
-        : action === "player" ? { profile, evidence, focuses: [] } : {};
+        : action === "player" ? { profile, evidence, focuses: [], clipBank } : {};
       return route.fulfill({ json: { ...payload, sync: { revision } } });
     });
     await page.goto("/__idp-refresh-test");
@@ -138,13 +141,40 @@ for (const [width, expectedColumns, overallStatus] of [
     await filterButton.click();
     await page.getByRole("option", { name: /All IDP Coaches/ }).click();
     await expect(row).toBeVisible();
-    await row.click();
+    const bankShortcut = row.getByRole("button", { name: /New Clips To Review/ });
+    const clipBankTab = page.getByRole("button", { name: "Clip Bank", exact: true });
+    const clipSearch = page.getByRole("searchbox", { name: "Search clips" });
+    const clip = page.locator(".idp-clip-bank-row").filter({ hasText: "Test Player training clip" });
+    if (overallStatus === "New Clips To Review") {
+      if (width === 390) await bankShortcut.press("Enter");
+      else await bankShortcut.click();
+      await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
+      await expect(clipBankTab).toBeFocused();
+      await expect(clip).toBeVisible();
+      await clipSearch.fill("No matching clip");
+      await page.getByRole("button", { name: "Squad", exact: true }).click();
+      await bankShortcut.click();
+      await expect(clipSearch).toHaveValue("");
+      await expect(clip).toBeVisible();
+      await page.getByRole("button", { name: "Squad", exact: true }).click();
+    } else {
+      await expect(bankShortcut).toHaveCount(0);
+    }
+    await row.getByRole("button", { name: "Test Player", exact: true }).click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Player Profile", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
     const header = page.locator(".idp-header.is-player-context");
     await expect(header.getByRole("heading", { name: "Test Player" })).toBeVisible();
     const headerStatus = header.locator(".idp-profile-header-status");
     await expect(headerStatus).toHaveText(overallStatus);
+    if (overallStatus === "New Clips To Review") {
+      await header.getByRole("button", { name: /New Clips To Review/ }).press("Space");
+      await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
+      await expect(clipBankTab).toBeFocused();
+      await expect(clip).toBeVisible();
+      await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    }
     await expect(header.locator(".idp-profile-header-meta > span").first()).toHaveText("Goalkeeper");
     await expect(header.locator(".idp-profile-header-coach")).toHaveText("IDP Coach Test Coach");
     const assist = header.locator('summary[aria-label="Open Coach Assist"]');

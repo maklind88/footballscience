@@ -230,6 +230,15 @@ function statusTone(status = "") {
   return "neutral";
 }
 
+function renderPlayerStatusBadge(status, playerName, { inProfile = false } = {}) {
+  const label = escapeHtml(coachLabel(status));
+  const classes = `idp-status-pill${inProfile ? " idp-profile-header-status" : ""} is-${statusTone(status)}`;
+  if (status !== "New Clips To Review") return `<span class="${classes}">${label}</span>`;
+  const profileView = inProfile ? ' data-idp-profile-view="clip-bank"' : "";
+  return `<button type="button" class="${classes}" data-idp-clip-status${profileView}
+    aria-label="${label} for ${escapeHtml(playerName)}. Open Clip Bank." title="Open Clip Bank">${label}</button>`;
+}
+
 function isInactiveIdpProfile(profile = {}) {
   return normalizeText(profile.status, "").toLowerCase() === "none";
 }
@@ -340,8 +349,8 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
     const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
     const ownerId = primaryOwnerId(profile, focus || {});
     const playerSummary = state.dashboardPlayers?.find((entry) => entry.profile?.playerId === profile.playerId);
-    const status = coachLabel(idpInactive ? "No Active IDP"
-      : playerSummary?.overallStatus || activeFocus(detail)?.status || "No Active Focus");
+    const status = idpInactive ? "No Active IDP"
+      : playerSummary?.overallStatus || activeFocus(detail)?.status || "No Active Focus";
     const position = profilePositionLabel(profile);
     const ownerLabel = formatStaffName(ownerId, options);
     const headerActions = [
@@ -355,7 +364,7 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
           <div>
             <div class="idp-profile-header-name">
               <h1>${escapeHtml(profile.playerName || "Player")}</h1>
-              <span class="idp-status-pill idp-profile-header-status is-${statusTone(status)}">${escapeHtml(status)}</span>
+              ${renderPlayerStatusBadge(status, profile.playerName || "Player", { inProfile: true })}
             </div>
             <div class="idp-profile-header-meta">
               <span>${escapeHtml(position)}</span>
@@ -490,23 +499,25 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
     const idpInactive = isInactiveIdpProfile(profile);
     const tone = statusTone(entry.overallStatus);
     return `
-      <button type="button" class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" data-idp-player="${escapeHtml(profile.playerId)}">
-        <span class="idp-overview-player">
-          ${renderOverviewPlayerAvatar(profile)}
-          <strong>${escapeHtml(playerName)}</strong>
+      <div class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" role="row" data-idp-player="${escapeHtml(profile.playerId)}">
+        <span class="idp-overview-player" role="cell">
+          <button type="button" class="idp-overview-player-button" aria-label="${escapeHtml(playerName)}">
+            ${renderOverviewPlayerAvatar(profile)}
+            <strong>${escapeHtml(playerName)}</strong>
+          </button>
         </span>
-        <span class="idp-overview-status">
-          <span class="idp-status-pill is-${escapeHtml(tone)}">${escapeHtml(coachLabel(entry.overallStatus))}</span>
+        <span class="idp-overview-status" role="cell">
+          ${renderPlayerStatusBadge(entry.overallStatus, playerName)}
         </span>
-        <span class="idp-overview-focus">
+        <span class="idp-overview-focus" role="cell">
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>
           <em>${escapeHtml(idpInactive ? "Inactive from Squad Room" : focus.category || "Tactical")}</em>
         </span>
-        <span class="idp-overview-coach">
+        <span class="idp-overview-coach" role="cell">
           <small>IDP Coach</small>
           <strong>${escapeHtml(formatStaffName(ownerId, options))}</strong>
         </span>
-      </button>
+      </div>
     `;
   }).join("");
 }
@@ -1312,12 +1323,12 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
       </div>
       <div class="idp-overview-table" role="table" aria-label="Player development overview">
         <div class="idp-overview-row is-header" role="row">
-          <span>Player</span>
-          <span class="idp-overview-status-heading">Status</span>
-          <span>Current Focus</span>
-          <span class="idp-overview-coach-heading">IDP Coach</span>
+          <span role="columnheader">Player</span>
+          <span class="idp-overview-status-heading" role="columnheader">Status</span>
+          <span role="columnheader">Current Focus</span>
+          <span class="idp-overview-coach-heading" role="columnheader">IDP Coach</span>
         </div>
-        <div class="idp-overview-rows">
+        <div class="idp-overview-rows" role="rowgroup">
           ${renderOverviewRows({ ...state, ui: normalizedUi }, dashboard, options)}
         </div>
       </div>

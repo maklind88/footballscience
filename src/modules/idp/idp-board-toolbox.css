@@ -1,6 +1,5 @@
 .idp-profile-player-board-page .session-tacticalboard-modal.idp-board-editor {
   --idp-board-height: min(calc(100dvh - 16px), 1100px);
-  --idp-pitch-ratio: 65 / 105;
   width: min(calc(100vw - 16px), 1680px);
   height: var(--idp-board-height);
   max-height: var(--idp-board-height);
@@ -92,17 +91,11 @@
   justify-self: center;
 }
 
-.idp-board-editor:has(.session-visual-board-editor.session-visual-board-landscape) { --idp-pitch-ratio: 105 / 65; }
-.idp-board-editor:has(.session-visual-board-editor:is(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half)) { --idp-pitch-ratio: 65 / 52.5; }
-.idp-board-editor:has(.session-visual-board-editor.session-visual-board-mode-goalkeeper) { --idp-pitch-ratio: 65 / 33; }
-
-.idp-board-editor .session-tacticalboard-canvas-wrap .session-visual-board-surface {
-  inset: var(--session-visual-runoff) calc(var(--session-visual-runoff) * var(--idp-pitch-ratio));
+.idp-board-editor .session-visual-board-editor.has-uploaded-image .session-visual-board-surface {
+  inset: 0;
   width: auto;
   height: auto;
 }
-
-.idp-board-editor .session-visual-board-editor.has-uploaded-image .session-visual-board-surface { inset: 0; }
 
 .idp-board-editor .session-tacticalboard-toolbox {
   display: grid;

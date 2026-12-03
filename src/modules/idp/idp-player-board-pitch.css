@@ -1,0 +1,68 @@
+.idp-profile-player-board-page :is(.session-visual-board, .idp-board-editor) {
+  --idp-pitch-ratio: 65 / 105;
+}
+
+.idp-profile-player-board-page :is(
+  .session-visual-board-landscape,
+  .idp-board-editor:has(.session-visual-board-editor.session-visual-board-landscape)
+) {
+  --idp-pitch-ratio: 105 / 65;
+}
+
+.idp-profile-player-board-page :is(
+  .session-visual-board-mode-attacking-half,
+  .session-visual-board-mode-defending-half,
+  .idp-board-editor:has(.session-visual-board-editor:is(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half))
+) {
+  --idp-pitch-ratio: 65 / 52.5;
+}
+
+.idp-profile-player-board-page :is(
+  .session-visual-board-mode-goalkeeper,
+  .idp-board-editor:has(.session-visual-board-editor.session-visual-board-mode-goalkeeper)
+) {
+  --idp-pitch-ratio: 65 / 33;
+}
+
+.idp-profile-player-board-page .session-visual-board:not(.has-uploaded-image) {
+  container-type: size;
+}
+
+.idp-player-board-pitch-preview .session-visual-board:not(.has-uploaded-image) {
+  min-height: 0;
+}
+
+.idp-profile-player-board-page .session-visual-board:not(.has-uploaded-image) > .session-visual-board-surface {
+  /* The goal image extends about 8% of the pitch width behind each goal line. */
+  --idp-goal-line-inset: 8cqw;
+  --idp-pitch-top: var(--idp-goal-line-inset);
+  --idp-pitch-bottom: var(--idp-goal-line-inset);
+  --idp-touchline-inset: calc((var(--idp-pitch-top) + var(--idp-pitch-bottom)) * (var(--idp-pitch-ratio)) / 2);
+  inset: var(--idp-pitch-top) var(--idp-touchline-inset) var(--idp-pitch-bottom);
+  width: auto;
+  height: auto;
+}
+
+.idp-profile-player-board-page :is(.session-visual-board-mode-attacking-half, .session-visual-board-mode-goalkeeper):not(.has-uploaded-image) > .session-visual-board-surface {
+  --idp-pitch-bottom: var(--session-visual-runoff);
+}
+
+.idp-profile-player-board-page .session-visual-board-mode-defending-half:not(.has-uploaded-image) > .session-visual-board-surface {
+  --idp-pitch-top: var(--session-visual-runoff);
+}
+
+.idp-profile-player-board-page .session-visual-board-landscape:not(.has-uploaded-image) > .session-visual-board-surface {
+  --idp-goal-line-inset: 8cqh;
+  inset: calc(var(--idp-goal-line-inset) / (var(--idp-pitch-ratio))) var(--idp-goal-line-inset);
+}
+
+.idp-profile-player-board-page .session-pitch-diagram > .session-pitch-goal-photo {
+  height: auto;
+  aspect-ratio: 960 / 575;
+}
+
+.idp-profile-player-board-page .session-pitch-diagram-landscape > .session-pitch-goal-photo {
+  width: auto;
+  height: calc(var(--session-pitch-goal-width) * 1.34);
+  aspect-ratio: 575 / 960;
+}

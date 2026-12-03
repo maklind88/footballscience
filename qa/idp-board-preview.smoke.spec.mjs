@@ -99,6 +99,10 @@ for (const width of [1450, 390]) {
     await expect(frame).toHaveText("Frame 1 / 2");
     await expect.poll(() => pitchPosition(attacker(startBoard))).toBeCloseTo(20, 1);
     await expect(startBoard.locator(".session-visual-board-surface")).toBeInViewport({ ratio: .95 });
+    const previewGoal = startBoard.locator(".session-pitch-goal-top");
+    await expect(previewGoal).toBeInViewport({ ratio: .98 });
+    const previewGoalBox = await previewGoal.boundingBox();
+    expect(previewGoalBox.height / previewGoalBox.width).toBeCloseTo(960 / 575, 2);
     await expect(dialog.locator("[data-idp-board-save], [data-session-tactical-tool]")).toHaveCount(0);
     await expect(play).toBeInViewport();
 
@@ -108,6 +112,11 @@ for (const width of [1450, 390]) {
     });
     await expect(animation).toBeVisible();
     await expect.poll(() => pitchPosition(attacker(animation))).toBeCloseTo(30, 1);
+    const animatedGoal = animation.locator(".session-pitch-goal-top");
+    await expect(animatedGoal).toBeInViewport({ ratio: .98 });
+    const animatedGoalBox = await animatedGoal.boundingBox();
+    expect(animatedGoalBox.width).toBeCloseTo(previewGoalBox.width, 1);
+    expect(animatedGoalBox.height).toBeCloseTo(previewGoalBox.height, 1);
 
     const speed = playback.getByLabel("Playback speed");
     await speed.focus();

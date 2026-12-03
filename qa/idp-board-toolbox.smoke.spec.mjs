@@ -1,15 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-async function expectUprightPitch(pitch) {
-  await expect(pitch).toHaveClass(/\bsession-pitch-diagram-mode-full\b/);
-  const top = pitch.locator(".session-pitch-goal-top");
-  const bottom = pitch.locator(".session-pitch-goal-bottom");
-  await expect(top).toBeVisible();
-  await expect(bottom).toBeVisible();
-  const topBox = await top.boundingBox();
-  const bottomBox = await bottom.boundingBox();
-  expect(topBox.x + topBox.width / 2).toBeCloseTo(bottomBox.x + bottomBox.width / 2);
-  expect(topBox.y + topBox.height).toBeLessThan(bottomBox.y);
+async function expectPitchGoals(pitch, mode, ends, landscape = false) {
+  await expect(pitch).toHaveClass(new RegExp(`\\bsession-pitch-diagram-mode-${mode}\\b`));
+  await expect(pitch.locator(".session-pitch-goal-photo:visible")).toHaveCount(ends.length);
+  const board = await pitch.evaluate((node) => node.closest(".session-visual-board").getBoundingClientRect().toJSON());
+  const field = await pitch.boundingBox();
+  for (const end of ends) {
+    const box = await pitch.locator(`.session-pitch-goal-${end}`).boundingBox();
+    const mouthSpan = landscape ? box.height : box.width;
+    const photoDepth = landscape ? box.width : box.height;
+    const fieldSpan = landscape ? field.height : field.width;
+    const middle = landscape ? box.y + box.height / 2 : box.x + box.width / 2;
+    const fieldMiddle = landscape ? field.y + field.height / 2 : field.x + field.width / 2;
+    const after = end === "bottom";
+    const postBase = (landscape ? box.x : box.y) + photoDepth * (after ? .12 : .88);
+    const goalLine = landscape ? field.x + (after ? field.width : 0) : field.y + (after ? field.height : 0);
+    expect(mouthSpan / photoDepth).toBeCloseTo(960 / 575, 2);
+    expect(mouthSpan / fieldSpan).toBeCloseTo(.151, 2);
+    expect(Math.abs(middle - fieldMiddle)).toBeLessThan(1);
+    expect(Math.abs(postBase - goalLine)).toBeLessThan(3);
+    expect(box.x).toBeGreaterThanOrEqual(board.left);
+    expect(box.y).toBeGreaterThanOrEqual(board.top);
+    expect(box.x + box.width).toBeLessThanOrEqual(board.right);
+    expect(box.y + box.height).toBeLessThanOrEqual(board.bottom);
+  }
 }
 
 for (const { width, height } of [
@@ -45,7 +59,7 @@ for (const { width, height } of [
     });
     await page.locator('[data-idp-player="p1"]').click();
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
-    await expectUprightPitch(page.locator(".idp-player-board-pitch-preview .session-pitch-diagram"));
+    await expectPitchGoals(page.locator(".idp-player-board-pitch-preview .session-pitch-diagram"), "full", ["top", "bottom"]);
     await page.locator("[data-idp-board-new]").click();
     const modal = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
     const canvas = modal.locator("[data-session-tactical-canvas]");
@@ -53,7 +67,6 @@ for (const { width, height } of [
     const pitchView = modal.locator("[data-session-tactical-pitch-mode]");
     await expect(pitchView).toBeVisible();
     await expect(pitchView).toHaveValue("full");
-    await expectUprightPitch(canvas.locator(".session-pitch-diagram"));
     const settingsMenu = modal.locator("details.idp-board-settings-menu");
     const settingsToggle = settingsMenu.locator(":scope > summary");
     const widthSetting = settingsMenu.locator("label:has([data-session-tactical-width])");
@@ -68,17 +81,25 @@ for (const { width, height } of [
     await expect(settingsMenu.locator("[data-session-tactical-color]")).toBeVisible();
     await expect(widthSetting).toBeHidden();
     await settingsToggle.click();
-    for (const [mode, ratio] of [["full", 65 / 105], ["full-wide", 105 / 65]]) {
+    for (const [mode, ratio, ends] of [
+      ["full", 65 / 105, ["top", "bottom"]],
+      ["full-wide", 105 / 65, ["top", "bottom"]],
+      ["attacking-half", 65 / 52.5, ["top"]],
+      ["defending-half", 65 / 52.5, ["bottom"]],
+      ["goalkeeper", 65 / 33, ["top"]],
+    ]) {
       await pitchView.selectOption(mode);
+      await expectPitchGoals(canvas.locator(".session-pitch-diagram"), mode, ends, mode === "full-wide");
       const fit = await canvas.evaluate((surface) => {
         const pitch = surface.getBoundingClientRect();
+        const board = surface.closest(".session-visual-board").getBoundingClientRect();
         const stage = surface.closest("[data-session-tactical-canvas-wrap]").getBoundingClientRect();
         const modal = surface.closest(".idp-board-editor");
         const toolbar = modal.querySelector(".session-tacticalboard-toolbox").getBoundingClientRect();
         return {
           ratio: pitch.width / pitch.height,
           width: pitch.width,
-          height: pitch.height,
+          boardHeight: board.height,
           pitchTop: pitch.top,
           toolbarBottom: toolbar.bottom,
           toolbarRight: toolbar.right,
@@ -104,9 +125,11 @@ for (const { width, height } of [
         expect(fit.stageTop).toBeCloseTo(fit.toolbarTop, 0);
         expect(fit.pitchMidpoint).toBeCloseTo(fit.stageMidpoint, 0);
         expect(fit.modalWidth).toBeGreaterThan(width * .75);
-        if (mode === "full") expect(fit.height).toBeGreaterThan(height * (width === 1418 ? .78 : .72));
+        if (mode === "full") expect(fit.boardHeight).toBeGreaterThan(height * (width === 1418 ? .78 : .72));
       }
     }
+    await page.screenshot({ path: testInfo.outputPath(`goalkeeper-box-${width}.png`) });
+    await pitchView.selectOption("full-wide");
     await modal.getByRole("tab", { name: "Players", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toBeFocused();

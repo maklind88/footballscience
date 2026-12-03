@@ -1,46 +1,21 @@
-import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { geometryFromDrag, pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
-import { clipDrawingTools, MAX_CLIP_DRAWINGS } from "./timeline.clip-drawing.model.js";
+import { MAX_CLIP_DRAWINGS } from "./timeline.clip-drawing.model.js";
+import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
 
-const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus" };
-const toolButton = (key, label, icon, pressed = "") =>
-  `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${pressed}>${playerHeaderIcon(icon)}</button>`;
+const sameFrame = (drawing, atMs) => Math.abs(drawing.atMs - atMs) <= 17;
 
-export const renderClipDrawToggle = () => toolButton("toggle", "Draw", "paintbrush", 'aria-expanded="false" aria-controls="clip-drawing-tools" disabled');
-
-export function renderClipDrawingOverlay(canEdit) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
-    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
-      ${clipDrawingTools.map(tool => toolButton(`tool="${tool}"`, tool[0].toUpperCase() + tool.slice(1), icons[tool], 'aria-pressed="false"')).join("")}
-      ${toolButton("undo", "Undo drawing", "undo2")}
-    </div>` : ""}`;
-}
-
-function shapeMarkup({ tool, geometry }, rect) {
-  const x = value => Number((value * rect.width / 100).toFixed(3));
-  const y = value => Number((value * rect.height / 100).toFixed(3));
-  if (tool === "spotlight") {
-    return `<ellipse class="is-spotlight" cx="${x(geometry.cx)}" cy="${y(geometry.cy)}" rx="${x(geometry.rx)}" ry="${y(geometry.ry)}"/>`;
-  }
-  const x1 = x(geometry.x1), y1 = y(geometry.y1), x2 = x(geometry.x2), y2 = y(geometry.y2);
-  const line = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-  if (tool !== "arrow") return line;
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  const wing = direction => {
-    const a = angle + direction * Math.PI / 5;
-    const size = Math.min(14, Math.hypot(x2 - x1, y2 - y1) * .8);
-    return `${x2 - size * Math.cos(a)},${y2 - size * Math.sin(a)}`;
-  };
-  return `${line}<polyline points="${wing(-1)} ${x2},${y2} ${wing(1)}"/>`;
-}
-
-export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, changeDrawings, canDraw, onStart, pause }) {
+export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, changeDrawings, canDraw, onStart, pause, seekTo }) {
   const video = dialog.querySelector("[data-video-analysis-clip-preview]");
   const svg = dialog.querySelector("[data-clip-drawing-overlay]");
   const toggle = dialog.querySelector("[data-clip-drawing-toggle]");
   const controls = dialog.querySelector("[data-clip-drawing-tools]");
+  const markers = dialog.querySelector("[data-clip-drawing-markers]");
   const undo = controls?.querySelector("[data-clip-drawing-undo]");
+  const time = controls?.querySelector("[data-clip-drawing-time]");
+  const toolButtons = controls?.querySelectorAll("[data-clip-drawing-tool]");
+  const previous = controls?.querySelector('[data-clip-drawing-jump="previous"]');
+  const next = controls?.querySelector('[data-clip-drawing-jump="next"]');
   const win = dialog.ownerDocument.defaultView;
   const events = new win.AbortController();
   const presented = new Set();
@@ -49,6 +24,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   let drag = null;
   let rect = null;
   let lastMarkup = "";
+  let lastMarkers = "";
   const listen = (node, name, listener) => node?.addEventListener(name, listener, { signal: events.signal });
   const atFrame = () => Math.round(video.currentTime * 1000);
   const durationHas = atMs => {
@@ -58,25 +34,45 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const drawingsForSource = sourceId => sourceId
     ? getDrawings().filter(drawing => drawing.sourceId === sourceId && durationHas(drawing.atMs)) : [];
 
+  function paintMarkers(moments, range) {
+    const markup = range ? moments.map(atMs => {
+      const percent = Math.max(0, (atMs - range.start) * 100 / (range.end - range.start));
+      return `<i style="left:${percent.toFixed(4)}%"></i>`;
+    }).join("") : "";
+    if (markup !== lastMarkers) { markers.innerHTML = markup; lastMarkers = markup; }
+  }
+
   function paint() {
-    const sourceId = video.readyState >= 2 && !video.seeking ? getSourceId() : "";
+    const sourceId = video.readyState >= 1 ? getSourceId() : "";
+    const hasFrame = Boolean(sourceId && rect && video.readyState >= 2 && !video.seeking);
+    const atMs = atFrame();
+    const range = getRange();
+    const sourceDrawings = drawingsForSource(sourceId);
+    const moments = [...new Set(sourceDrawings.map(item => item.atMs))].sort((a, b) => a - b);
+    const visible = hasFrame && video.paused ? sourceDrawings.filter(item => sameFrame(item, atMs)) : [];
+    const available = hasFrame && Boolean(range) && canDraw();
+    const navigating = open && available && video.paused;
+    const editing = navigating && durationHas(atMs);
     if (toggle) {
-      toggle.disabled = !sourceId || !canDraw() || !durationHas(atFrame());
+      toggle.disabled = !available;
       toggle.title = !sourceId ? "Connect the original video to draw" : "Draw";
     }
-    const editing = open && sourceId && canDraw() && video.paused && durationHas(atFrame());
-    svg.classList.toggle("is-drawing", Boolean(editing));
+    svg.classList.toggle("is-drawing", editing);
+    paintMarkers(moments, range);
     if (controls) {
       controls.hidden = !open;
-      undo.disabled = !editing || !getDrawings().length;
-      for (const button of controls.querySelectorAll("[data-clip-drawing-tool]")) {
+      undo.disabled = !editing || !visible.length;
+      const elapsed = range ? Math.max(0, (atMs - range.start) / 1000) : 0;
+      time.textContent = `${elapsed.toFixed(2)} s`;
+      previous.disabled = !navigating || !moments.some(moment => moment < atMs);
+      next.disabled = !navigating || !moments.some(moment => moment > atMs);
+      for (const button of toolButtons) {
         button.disabled = !editing || getDrawings().length >= MAX_CLIP_DRAWINGS;
         button.setAttribute("aria-pressed", String(button.dataset.clipDrawingTool === tool));
       }
     }
-    const drawings = video.paused ? drawingsForSource(sourceId).filter(item => Math.abs(item.atMs - atFrame()) <= 17) : [];
-    if (drag && editing && drag.geometry) drawings.push({ tool, geometry: drag.geometry });
-    const markup = rect ? drawings.map(item => shapeMarkup(item, rect)).join("") : "";
+    if (drag && editing && drag.geometry) visible.push({ tool, geometry: drag.geometry });
+    const markup = rect && visible.length ? clipDrawingMarkup(visible, rect) : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }
   }
 
@@ -116,13 +112,32 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     open = true;
     toggle.setAttribute("aria-expanded", "true");
     paint();
+    const selected = [...toolButtons].find(button => !button.disabled && button.dataset.clipDrawingTool === tool);
+    (selected || controls.querySelector("[data-clip-drawing-done]")).focus({ preventScroll: true });
   });
   listen(controls, "click", event => {
+    if (event.target.closest("[data-clip-drawing-done]")) {
+      dismiss();
+      toggle.focus({ preventScroll: true });
+      return;
+    }
     const button = event.target.closest("[data-clip-drawing-tool]");
     if (button) { drag = null; tool = button.dataset.clipDrawingTool; paint(); }
     if (event.target.closest("[data-clip-drawing-undo]") && !undo.disabled) {
-      changeDrawings(getDrawings().slice(0, -1));
+      const drawings = getDrawings();
+      const index = drawings.findLastIndex(item => item.sourceId === getSourceId() && durationHas(item.atMs) && sameFrame(item, atFrame()));
+      if (index >= 0) changeDrawings(drawings.filter((_, i) => i !== index));
       paint();
+    }
+    const jump = event.target.closest("[data-clip-drawing-jump]");
+    if (jump && !jump.disabled) {
+      const moments = drawingsForSource(getSourceId()).map(item => item.atMs).sort((a, b) => a - b);
+      const atMs = atFrame();
+      const target = jump === previous ? moments.findLast(moment => moment < atMs) : moments.find(moment => moment > atMs);
+      if (target !== undefined) {
+        seekTo(target);
+        controls.querySelector("[data-clip-drawing-done]").focus({ preventScroll: true });
+      }
     }
   });
   listen(svg, "pointerdown", event => {
@@ -144,9 +159,10 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     paint();
   });
   listen(svg, "lostpointercapture", () => { drag = null; paint(); });
-  for (const event of ["play", "seeking", "emptied"]) listen(video, event, () => { dismiss(); paint(); });
+  for (const event of ["play", "emptied", "error"]) listen(video, event, () => { dismiss(); paint(); });
+  listen(video, "seeking", () => { drag = null; paint(); });
   for (const event of ["loadeddata", "resize"]) listen(video, event, size);
-  for (const event of ["pause", "seeked", "error"]) listen(video, event, paint);
+  for (const event of ["pause", "seeked", "ended"]) listen(video, event, paint);
   const observer = new win.ResizeObserver(size);
   observer.observe(video);
   size();

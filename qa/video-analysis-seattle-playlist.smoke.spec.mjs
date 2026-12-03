@@ -37,7 +37,7 @@ async function drawOnClip(page, review, tool, offsetMs, { finished = true } = {}
   await page.mouse.move(box.x + box.width * .53, box.y + box.height * .42, { steps: 8 });
   await page.mouse.up();
   const atMs = await preview.evaluate(video => Math.round(video.currentTime * 1000));
-  await expect(overlay.locator(tool === "Spotlight" ? "ellipse" : "line")).toHaveCount(1);
+  await expect(overlay.locator(tool === "Spotlight" ? ".is-spotlight" : "line")).toHaveCount(1);
   if (finished) await draw.click();
   return atMs;
 }
@@ -106,6 +106,12 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   await review.getByRole("button", { name: "Undo drawing", exact: true }).click();
   await expect(review.locator("[data-clip-drawing-overlay] ellipse")).toHaveCount(0);
   drawingTimes.push(await drawOnClip(page, review, "Spotlight", 1000));
+  const draw = review.getByRole("button", { name: "Draw", exact: true });
+  await draw.click();
+  await expect(review.locator("[data-clip-drawing-overlay] rect[mask]")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("seattle-draw-desktop.png") });
+  await review.getByRole("button", { name: "Done drawing", exact: true }).click();
+  await expect(draw).toBeFocused();
   await queue.nth(2).click();
   await page.setViewportSize({ width: 390, height: 844 });
   drawingTimes.push(await drawOnClip(page, review, "Line", 1100, { finished: false }));
@@ -191,7 +197,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
     await expect(queue.nth(index)).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => preview.evaluate(video => ({ at: Math.round(video.currentTime * 1000), paused: video.paused, seeking: video.seeking })))
       .toEqual({ at: atMs, paused: true, seeking: false });
-    await expect(review.locator("[data-clip-drawing-overlay]").locator(["polyline", "ellipse", "line"][index])).toHaveCount(1);
+    await expect(review.locator("[data-clip-drawing-overlay]").locator(["polyline", ".is-spotlight", "line"][index])).toHaveCount(1);
     if (!index) await page.screenshot({ path: info.outputPath("seattle-present-drawing.png") });
     await preview.evaluate(video => { video.playbackRate = 4; });
     await review.getByRole("button", { name: "Play clip", exact: true }).click();
@@ -203,12 +209,29 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
 
   // A drawing added from Playlists belongs to this playlist, even if it shares a source clip.
   await queue.first().click();
-  const later = await drawOnClip(page, review, "Line", 2200);
+  const later = await drawOnClip(page, review, "Line", 2200, { finished: false });
+  const marks = review.locator("[data-clip-drawing-markers] i");
+  await expect(marks).toHaveCount(2);
+  const prevDrawing = review.getByRole("button", { name: "Previous drawing", exact: true });
+  const nextDrawing = review.getByRole("button", { name: "Next drawing", exact: true });
+  await expect(nextDrawing).toBeDisabled();
+  await prevDrawing.click();
+  await expect(draw).toHaveAttribute("aria-expanded", "true");
+  await expect(review.locator("[data-clip-drawing-overlay] polyline")).toHaveCount(1);
+  expect(await preview.evaluate(video => Math.round(video.currentTime * 1000))).toBe(drawingTimes[0]);
+  await review.getByRole("button", { name: "Undo drawing", exact: true }).click();
+  await expect(marks).toHaveCount(1);
+  await expect(review.locator("[data-clip-drawing-overlay] polyline")).toHaveCount(0);
+  await expect(review.getByRole("button", { name: "Undo drawing", exact: true })).toBeDisabled();
+  await nextDrawing.click();
+  await expect(review.locator("[data-clip-drawing-overlay] line")).toHaveCount(1);
+  expect(await preview.evaluate(video => Math.round(video.currentTime * 1000))).toBe(later);
+  await drawOnClip(page, review, "Arrow", 900);
   await review.getByRole("button", { name: "Save playlist", exact: true }).click();
   await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
   const edited = await readTimelines(page);
   expect(edited[0].rows.find(item => item.label === name).query.clipEdits[order[0]].drawings).toMatchObject([
-    { tool: "arrow", atMs: drawingTimes[0] }, { tool: "line", atMs: later },
+    { tool: "line", atMs: later }, { tool: "arrow", atMs: drawingTimes[0] },
   ]);
   expect(edited[0].rows.find(item => item.id === existingRow.id)).toEqual(snapshot[0].rows.find(item => item.id === existingRow.id));
   await page.screenshot({ path: info.outputPath("seattle-playlist-reopened.png") });

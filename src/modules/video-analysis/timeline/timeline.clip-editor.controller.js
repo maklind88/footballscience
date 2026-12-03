@@ -267,6 +267,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
         && dialog.querySelector("[data-clip-review-close-confirm]").hidden,
       onStart: disablePairOverlay,
       pause: preview.pause,
+      seekTo: preview.seekTo,
     });
     pairToggle?.addEventListener("click", () => drawing?.dismiss());
     sources.restore(clip, isCurrent).then(() => {

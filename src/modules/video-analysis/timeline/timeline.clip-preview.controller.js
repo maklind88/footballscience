@@ -200,6 +200,7 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     updateRange,
     refresh,
     pause: stop,
+    seekTo,
     restart() { stop(); if (range) { seekTo(range.start); void start(); } },
     range: () => range,
     setBusy(value) { locked = value; if (value) stop(); updateTransport(); },

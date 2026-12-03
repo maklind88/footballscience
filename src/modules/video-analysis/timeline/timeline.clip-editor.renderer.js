@@ -9,7 +9,7 @@ import { renderClipReview } from "./timeline.clip-review.js";
 import { renderClipPrinciples, renderClipPrincipleTool } from "./timeline.clip-principles.js";
 import { renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools } from "./timeline.playlist.controller.js";
 import { renderPlayerPairTool, renderPlayerPairOverlay } from "./timeline.player-pair.view.js";
-import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.controller.js";
+import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.view.js";
 import { formatClipSeconds } from "./timeline.clip-timing.js";
 
 export function formatClipEditorTime(ms = 0) {
@@ -75,7 +75,10 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         </div>
         <div class="video-analysis-clip-editor__transport" role="group" aria-label="Clip playback">
           <button type="button" data-clip-preview-play aria-label="Play clip" title="Play clip" disabled>${playerHeaderIcon("play")}</button>
-          <input type="range" data-clip-preview-seek aria-label="Clip position" min="0" max="${end - start}" step="1" value="0" disabled>
+          <div class="video-analysis-clip-drawing__track">
+            <input type="range" data-clip-preview-seek aria-label="Clip position" min="0" max="${end - start}" step="1" value="0" disabled>
+            <div class="video-analysis-clip-drawing__marks" data-clip-drawing-markers aria-hidden="true"></div>
+          </div>
           <output data-clip-preview-time aria-live="off"></output>
         </div>
       </section>

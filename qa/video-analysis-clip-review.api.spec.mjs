@@ -51,7 +51,7 @@ test("a single clip uses the same numbered strip with no unrelated clips", () =>
   expect(html.match(/data-clip-review-select=/g)).toHaveLength(1);
   expect(html).toContain('data-clip-review-select="a"');
   expect(html).toContain('aria-pressed="true"');
-  expect(html).toContain("0:00:01 - 0:00:03");
+  expect(html).toContain("0:00:01 &ndash; 0:00:03");
   expect(html).toContain('title="Previous clip" disabled');
   expect(html).toContain('title="Next clip" disabled');
   expect(renderClipReview(null, "a")).toBe("");

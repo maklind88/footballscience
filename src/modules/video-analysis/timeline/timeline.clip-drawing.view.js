@@ -1,0 +1,50 @@
+import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { clipDrawingTools } from "./timeline.clip-drawing.model.js";
+
+const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus" };
+const toolButton = (key, label, icon, attrs = "", text = "") =>
+  `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${attrs}>${playerHeaderIcon(icon)}${text}</button>`;
+
+export function renderClipDrawToggle() {
+  return toolButton("toggle", "Draw", "paintbrush", 'aria-expanded="false" aria-controls="clip-drawing-tools" disabled', '<span>Draw</span>');
+}
+
+export function renderClipDrawingOverlay(canEdit) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
+    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
+      <div class="video-analysis-clip-drawing__group" role="group" aria-label="Shapes">
+        ${clipDrawingTools.map(tool => toolButton(`tool="${tool}"`, tool[0].toUpperCase() + tool.slice(1), icons[tool], 'aria-pressed="false"')).join("")}
+        ${toolButton("undo", "Undo drawing", "undo2")}
+      </div>
+      <div class="video-analysis-clip-drawing__group" role="group" aria-label="Drawing moments">
+        ${toolButton('jump="previous"', "Previous drawing", "chevronLeft")}
+        <span class="video-analysis-clip-drawing__time" data-clip-drawing-time aria-label="Position in clip"></span>
+        ${toolButton('jump="next"', "Next drawing", "chevronRight")}
+      </div>
+      ${toolButton("done", "Done drawing", "x")}
+    </div>` : ""}`;
+}
+
+export function clipDrawingMarkup(drawings, rect) {
+  const x = value => Number((value * rect.width / 100).toFixed(3));
+  const y = value => Number((value * rect.height / 100).toFixed(3));
+  const ellipse = (geometry, attrs) => `<ellipse ${attrs} cx="${x(geometry.cx)}" cy="${y(geometry.cy)}" rx="${x(geometry.rx)}" ry="${y(geometry.ry)}"/>`;
+  const spotlights = drawings.filter(item => item.tool === "spotlight");
+  const fullRect = `width="${rect.width}" height="${rect.height}" stroke="none"`;
+  const dim = spotlights.length ? `<defs><mask id="clip-drawing-spotlight-mask" maskUnits="userSpaceOnUse" x="0" y="0" ${fullRect}>
+    <rect ${fullRect} fill="white"/>${spotlights.map(item => ellipse(item.geometry, 'fill="black" stroke="none"')).join("")}
+    </mask></defs><rect ${fullRect} fill="black" opacity=".46" mask="url(#clip-drawing-spotlight-mask)"/>` : "";
+  return dim + drawings.map(({ tool, geometry }) => {
+    if (tool === "spotlight") return ellipse(geometry, 'class="is-spotlight"');
+    const x1 = x(geometry.x1), y1 = y(geometry.y1), x2 = x(geometry.x2), y2 = y(geometry.y2);
+    const line = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    if (tool !== "arrow") return line;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const size = Math.min(Math.max(13, rect.width * .015), Math.hypot(x2 - x1, y2 - y1) * .65);
+    const wing = direction => {
+      const a = angle + direction * Math.PI / 5;
+      return `${x2 - size * Math.cos(a)},${y2 - size * Math.sin(a)}`;
+    };
+    return `${line}<polyline points="${wing(-1)} ${x2},${y2} ${wing(1)}"/>`;
+  }).join("");
+}

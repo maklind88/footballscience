@@ -231,6 +231,24 @@
   color: inherit;
 }
 
-#sessionPlannerWorkspace .session-gk-team-timeline [data-session-gk-team-join-marker] {
+#sessionPlannerWorkspace .session-gk-team-markers {
+  display: grid;
+  justify-items: end;
+  gap: .2rem;
   font-size: .6875rem;
+  line-height: 1.25;
+}
+
+#sessionPlannerWorkspace .session-gk-team-required {
+  padding: .12rem .25rem;
+  border-radius: 4px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#sessionPlannerWorkspace .session-gk-team-required.is-over-available {
+  background: var(--fs-warning-soft);
 }

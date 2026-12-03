@@ -6,13 +6,17 @@ const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const formatMinutes = (minutes) => `${minuteNumber.format(minutes)} min`;
 const formatGoalkeeperBlockLabel = (index) => `GK Block ${index + 1}`;
 
-function getTeamTimeline(blocks = []) {
+function getTeamTimeline(blocks = [], goalkeeperRequirements) {
   let start = 0;
   return blocks.map((block, index) => {
     const minutes = Number(block.minutes);
     const label = block.label || `Block ${index + 1}`;
     const title = block.title || label;
-    const row = { id: block.id, label, title, start, name: title === label ? label : `${label} · ${title}` };
+    const row = {
+      id: block.id, label, title, start,
+      name: title === label ? label : `${label} · ${title}`,
+      goalkeeperRequirement: goalkeeperRequirements?.get(block.id),
+    };
     start += Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
     return row;
   });
@@ -23,9 +27,12 @@ export function getGoalkeeperPlanView({
   date = session.date || "",
   selectedBlockId = "",
   editable = false,
+  goalkeeperRequirements,
+  availableGoalkeepers,
+  unconfirmedGoalkeepers,
 } = {}) {
   const plan = normalizeGoalkeeperPlan(session.goalkeeperPlan);
-  const teamTimeline = getTeamTimeline(session.blocks);
+  const teamTimeline = getTeamTimeline(session.blocks, goalkeeperRequirements);
   const handover = teamTimeline.find((row) => row.id === plan.joinBlockId);
   const totalMinutes = plan.blocks.reduce((sum, block) => sum + block.minutes, 0);
   return {
@@ -34,6 +41,8 @@ export function getGoalkeeperPlanView({
     editable,
     handover,
     teamTimeline,
+    availableGoalkeepers,
+    unconfirmedGoalkeepers,
     totalMinutes,
     blockLimit: goalkeeperPlanLimits.blocks,
     staleLink: Boolean(plan.joinBlockId && !handover),
@@ -206,11 +215,25 @@ function renderTeamTimeline(view) {
       <ol>
         ${view.teamTimeline.map((row) => {
           const isHandover = row.id === view.handover?.id;
+          const requirement = row.goalkeeperRequirement;
+          const { availableGoalkeepers, unconfirmedGoalkeepers } = view;
+          const hasShortfall = requirement && Number.isInteger(availableGoalkeepers) && requirement.count > availableGoalkeepers;
+          const detail = requirement ? [
+            `${requirement.count} requested`,
+            Number.isInteger(availableGoalkeepers) ? `Planning limit ${availableGoalkeepers}` : "",
+            unconfirmedGoalkeepers > 0
+              ? `${unconfirmedGoalkeepers} medical ${unconfirmedGoalkeepers === 1 ? "status" : "statuses"} not set`
+              : "",
+          ].filter(Boolean).join(" · ") : "";
           return `
             <li data-session-gk-team-row="${escapeHtml(row.id)}"${isHandover ? ' aria-current="true"' : ""}>
               <span class="session-gk-team-offset">${formatMinutes(row.start)}</span>
               <div><strong>${escapeHtml(row.title)}</strong>${row.label === row.title ? "" : `<small>${escapeHtml(row.label)}</small>`}</div>
-              <b data-session-gk-team-join-marker${isHandover ? "" : " hidden"}>Join</b>
+              <div class="session-gk-team-markers">
+                ${requirement ? `<span class="session-gk-team-required${hasShortfall ? " is-over-available" : ""}" data-session-gk-team-required
+                  title="${escapeHtml(detail)}">${requirement.count} GK</span>` : ""}
+                <b data-session-gk-team-join-marker${isHandover ? "" : " hidden"}>Join</b>
+              </div>
             </li>
           `;
         }).join("")}

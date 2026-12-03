@@ -1,5 +1,6 @@
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 import { normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 
 function defaultFormatDateValue(value = new Date()) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -54,10 +55,11 @@ function defaultNormalizeBlockFieldMeta(source = {}) {
 export function createSessionPlannerStateMergeHelpers(options = {}) {
   const blockDeletionTombstoneKey = options.blockDeletionTombstoneKey || "blockDeletionTombstones";
   const blockFieldUpdatedAtKey = options.blockFieldUpdatedAtKey || "fieldUpdatedAt";
-  const blockMergeFields = Array.isArray(options.blockMergeFields) ? options.blockMergeFields : [];
+  const configuredMergeFields = Array.isArray(options.blockMergeFields) ? options.blockMergeFields : [];
+  const blockMergeFields = new Set([...configuredMergeFields, "goalkeeperRequirement"]);
   const blockMergeFieldSet = options.blockMergeFieldSet instanceof Set
-    ? options.blockMergeFieldSet
-    : new Set(blockMergeFields);
+    ? new Set([...options.blockMergeFieldSet, "goalkeeperRequirement"])
+    : blockMergeFields;
   const blockReductionGuardKey = options.blockReductionGuardKey || "blockReductionGuard";
   const blockReductionGuardMaxAgeMs = Number.isFinite(Number(options.blockReductionGuardMaxAgeMs))
     ? Number(options.blockReductionGuardMaxAgeMs)
@@ -279,12 +281,18 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
       const incomingTimestamp = getSessionPlannerBlockFieldUpdatedAtMs(incoming, field);
       const existingValue = existing[field];
       const incomingValue = incoming[field];
+      if (field === "goalkeeperRequirement" && !Object.hasOwn(incoming, field)) {
+        if (Object.hasOwn(existing, field)) merged[field] = cloneSessionPlannerBlockMergeValue(existingValue);
+        if (existingTimestamp) mergedMeta[field] = new Date(existingTimestamp).toISOString();
+        return;
+      }
       if (existingTimestamp && (!incomingTimestamp || existingTimestamp > incomingTimestamp)) {
         merged[field] = cloneSessionPlannerBlockMergeValue(existingValue);
         mergedMeta[field] = new Date(existingTimestamp).toISOString();
         return;
       }
-      if (!existingTimestamp && !incomingTimestamp && isSessionPlannerBlockFieldEmptyValue(incomingValue) && !isSessionPlannerBlockFieldEmptyValue(existingValue)) {
+      if (field !== "goalkeeperRequirement" && !existingTimestamp && !incomingTimestamp &&
+          isSessionPlannerBlockFieldEmptyValue(incomingValue) && !isSessionPlannerBlockFieldEmptyValue(existingValue)) {
         merged[field] = cloneSessionPlannerBlockMergeValue(existingValue);
         return;
       }
@@ -442,6 +450,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
       ) {
         merged.sessions[dateValue] = {
           ...backupSessionWithoutDeletedBlocks,
+          blocks: preserveOmittedTeamGoalkeeperRequirements(backupSessionWithoutDeletedBlocks.blocks, currentSession?.blocks),
           ...(currentSession?.goalkeeperPlan ? { goalkeeperPlan: currentSession.goalkeeperPlan } : {}),
         };
         recoveredSessions += 1;

@@ -1,0 +1,111 @@
+import { expect, test } from "@playwright/test";
+import {
+  getTeamGoalkeeperRequirements,
+  updateTeamGoalkeeperRequirement,
+} from "../src/modules/session-planner/session-goalkeeper-requirements.mjs";
+import { restoreSessionWithGoalkeeperPlan } from "../src/modules/session-planner/session-goalkeeper-plan.mjs";
+import { createSessionPlannerBlockHelpers } from "../src/modules/session-planner/session-planner-block-helpers.mjs";
+import { createSessionPlannerStateMergeHelpers } from "../src/modules/session-planner/session-planner-state-merge-helpers.mjs";
+import { applySessionDateChange, createSessionDateChanges } from "../src/modules/session-planner/session-save-protocol.mjs";
+
+const date = "2026-12-02";
+const warmUp = { id: "warm-up", label: "Warm Up", minutes: 15 };
+const block = (id, fields = {}) => ({ id, title: "Team training", minutes: 20, ...fields });
+const requirement = (count, inherit = false) => ({ goalkeeperRequirement: { count, inherit } });
+const state = (...blocks) => ({ sessions: { [date]: { date, blocks } } });
+const merge = (before, after, current, options) =>
+  applySessionDateChange(current, createSessionDateChanges(before, after, () => "gk-requirement-test")[0], options);
+
+test("reaching the eligible count fills later Team blocks until another anchor, with local overrides", () => {
+  const blocks = [
+    warmUp, block("1"), block("2", requirement(4, true)), block("3", requirement(0)),
+    block("4"), block("5", requirement(3, true)), block("6", { goalkeeperRequirement: null }),
+  ];
+  expect([...getTeamGoalkeeperRequirements(blocks)]).toEqual([
+    ["2", { count: 4, inherited: false }],
+    ["3", { count: 0, inherited: false }],
+    ["4", { count: 4, inherited: true }],
+    ["5", { count: 3, inherited: false }],
+    ["6", { count: 3, inherited: true }],
+  ]);
+  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, 4)).toBeUndefined();
+  expect(updateTeamGoalkeeperRequirement(blocks, "missing", 1, 4)).toBeUndefined();
+  expect(updateTeamGoalkeeperRequirement(blocks, "3", -1, 4)).toBeUndefined();
+  expect(updateTeamGoalkeeperRequirement(blocks, "4", 1, 4)).toBeUndefined();
+  expect(updateTeamGoalkeeperRequirement(blocks, "4", -1, 4)).toEqual({ count: 3, inherit: false });
+  expect(updateTeamGoalkeeperRequirement(blocks, "4", -1, 3)).toEqual({ count: 3, inherit: false });
+  expect(updateTeamGoalkeeperRequirement(blocks, "5", 1, 4)).toEqual({ count: 4, inherit: true });
+  expect(updateTeamGoalkeeperRequirement(blocks, "1", 1, 0)).toBeUndefined();
+  expect(getTeamGoalkeeperRequirements(blocks).get("4").count).toBe(4);
+});
+
+test("block normalization and local merges keep the optional field and its own edit clock", () => {
+  const blockHelpers = createSessionPlannerBlockHelpers({ blockMergeFields: ["title"] });
+  const mergeHelpers = createSessionPlannerStateMergeHelpers({
+    createBlock: blockHelpers.createBlock,
+    normalizeBlockFieldMeta: blockHelpers.normalizeBlockFieldMeta,
+    blockMergeFields: ["title"],
+  });
+  const original = blockHelpers.createBlock(block("one", requirement(4, true)));
+  mergeHelpers.markSessionPlannerBlockFieldsUpdated(original, ["goalkeeperRequirement"]);
+  expect(original.fieldUpdatedAt.goalkeeperRequirement).toBe(original.updatedAt);
+  expect(blockHelpers.createBlock(original).goalkeeperRequirement).toEqual({ count: 4, inherit: true });
+  const legacy = block("one", { title: "Older editor changed the title" });
+  expect(mergeHelpers.mergeSessionPlannerBlockForWrite(original, legacy)).toMatchObject({
+    title: legacy.title,
+    ...requirement(4, true),
+    fieldUpdatedAt: original.fieldUpdatedAt,
+  });
+  const cleared = { ...original, goalkeeperRequirement: null };
+  expect(mergeHelpers.mergeSessionPlannerBlockForWrite(original, cleared).goalkeeperRequirement).toBeNull();
+  expect(mergeHelpers.mergeSessionPlannerBlockForWrite(legacy, legacy)).not.toHaveProperty("goalkeeperRequirement");
+  expect(blockHelpers.createBlock(block("invalid", requirement(-1)))).not.toHaveProperty("goalkeeperRequirement");
+});
+
+test("session date commands keep goalkeeper counts during concurrent Team edits and legacy omissions", () => {
+  const prior = state(block("one", requirement(2)));
+  const newerCount = state(block("one", requirement(3, true)));
+  const legacy = state(block("one", { title: "Updated Team exercise" }));
+  for (const baseline of [prior, state(block("one"))]) {
+    const result = merge(baseline, legacy, newerCount);
+    expect(result.ok).toBe(true);
+    expect(result.next.session.blocks[0]).toMatchObject({
+      title: "Updated Team exercise", ...requirement(3, true),
+    });
+  }
+  const direct = merge(state(block("one")), newerCount, legacy);
+  expect(direct.ok).toBe(true);
+  expect(direct.next.session.blocks[0]).toMatchObject({
+    title: "Updated Team exercise", ...requirement(3, true),
+  });
+});
+
+test("conflicting goalkeeper edits are atomic and malformed counts are rejected", () => {
+  const prior = state(block("one", requirement(2)));
+  const local = state(block("one", requirement(2, true)));
+  const central = state(block("one", requirement(3)));
+  const conflict = merge(prior, local, central);
+  expect(conflict.ok).toBe(false);
+  expect(conflict.state).toBe(central);
+  expect(conflict.conflicts).toEqual([`${date}.session.blocks.one.goalkeeperRequirement`]);
+  expect(merge(prior, local, central, { preferLocalOnConflict: true }).next.session.blocks[0])
+    .toMatchObject(requirement(2, true));
+  for (const invalid of [-1, 1.5, "3", Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => merge(prior, state(block("one", requirement(invalid))), prior))
+      .toThrow("Invalid goalkeeper requirement.");
+  }
+  const cleared = merge(prior, state(block("one", { goalkeeperRequirement: null })), prior);
+  expect(cleared.ok).toBe(true);
+  expect(cleared.next.session.blocks[0].goalkeeperRequirement).toBeNull();
+});
+
+test("legacy Team snapshots keep saved requests on surviving blocks and explicit versions restore their value", () => {
+  const current = state(block("one", requirement(4, true)), block("two", requirement(2))).sessions[date];
+  const snapshot = state(block("one", { title: "Historical title" })).sessions[date];
+  expect(restoreSessionWithGoalkeeperPlan(current, snapshot, date).blocks).toEqual([
+    block("one", { title: "Historical title", ...requirement(4, true) }),
+  ]);
+  expect(restoreSessionWithGoalkeeperPlan(current, {
+    ...snapshot, blocks: [block("one", { goalkeeperRequirement: null })],
+  }, date).blocks[0].goalkeeperRequirement).toBeNull();
+});

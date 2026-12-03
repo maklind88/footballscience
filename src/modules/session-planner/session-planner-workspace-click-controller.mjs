@@ -72,6 +72,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     jumpToToday = () => {},
     scrollDateStrip = () => {},
     selectDate = () => {},
+    changeGoalkeeperRequirement = () => {},
     moveBlock = () => {},
     deleteBlock = () => {},
     selectBlock = () => {},
@@ -239,6 +240,11 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-today]", () => jumpToToday())) return;
     if (callIfClosest(event, "[data-session-scroll-dates]", (el) => scrollDateStrip(Number(el.dataset.sessionScrollDates) || 0))) return;
     if (callIfClosest(event, "[data-session-date]", (el) => selectDate(el.dataset.sessionDate))) return;
+    if (callIfClosest(event, "[data-session-team-gk-count]", (el) => {
+      if (el.getAttribute("aria-disabled") !== "true") {
+        changeGoalkeeperRequirement(el.dataset.sessionTeamGkCount, Number(el.dataset.sessionTeamGkDelta), el);
+      }
+    })) return;
     if (callIfClosest(event, "[data-session-move-block]", (el) => moveBlock(el.dataset.sessionMoveBlock, Number(el.dataset.sessionMoveDirection) || 0))) return;
     if (callIfClosest(event, "[data-session-delete-block]", (el) => deleteBlock(el.dataset.sessionDeleteBlock))) return;
     if (callIfClosest(event, "[data-session-block-id]", (el) => selectBlock(el.dataset.sessionBlockId))) return;

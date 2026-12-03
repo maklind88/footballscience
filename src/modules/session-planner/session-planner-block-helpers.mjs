@@ -1,3 +1,5 @@
+import { normalizeTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
+
 function defaultClamp(value, min, max) {
   const number = Number(value);
   if (!Number.isFinite(number)) {
@@ -131,7 +133,7 @@ export function createSessionPlannerBlockHelpers(options = {}) {
       return {};
     }
     return Object.entries(source).reduce((normalizedMeta, [field, timestampValue]) => {
-      if (!blockMergeFieldSet.has(field)) {
+      if (!blockMergeFieldSet.has(field) && field !== "goalkeeperRequirement") {
         return normalizedMeta;
       }
       const timestamp = normalizeSessionPlannerTimestamp(timestampValue);
@@ -167,6 +169,7 @@ export function createSessionPlannerBlockHelpers(options = {}) {
     const tacticalElements = Array.isArray(overrides.tacticalElements)
       ? overrides.tacticalElements.map(cloneTacticalElement)
       : [];
+    const goalkeeperRequirement = normalizeTeamGoalkeeperRequirement(overrides.goalkeeperRequirement);
     return {
       id: overrides.id || createStableId("session-block"),
       label: overrides.label || "Block",
@@ -178,6 +181,7 @@ export function createSessionPlannerBlockHelpers(options = {}) {
       phase: formatMultiValue(overrides.phase),
       subPhase: formatMultiValue(overrides.subPhase),
       minutes: Number.isFinite(Number(overrides.minutes)) ? Number(overrides.minutes) : 0,
+      ...(goalkeeperRequirement === undefined ? {} : { goalkeeperRequirement }),
       time: overrides.time || "",
       intensity: Number.isFinite(Number(overrides.intensity)) ? clamp(Number(overrides.intensity), 1, 5) : 3,
       pitchSize: overrides.pitchSize || "",

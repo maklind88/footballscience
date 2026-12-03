@@ -1,3 +1,5 @@
+import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
+
 export const goalkeeperPlanLimits = Object.freeze({ blocks: 40, title: 160, minutes: 180, text: 4000 });
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -73,7 +75,12 @@ export function isGoalkeeperOnlyDateShell(session, date) {
 export function restoreSessionWithGoalkeeperPlan(current, snapshot, date, { undoGoalkeeperCreation = false } = {}) {
   if (snapshot) {
     const preservePlan = current?.goalkeeperPlan && !Object.hasOwn(snapshot, "goalkeeperPlan");
-    return { ...snapshot, date, ...(preservePlan ? { goalkeeperPlan: current.goalkeeperPlan } : {}) };
+    const blocks = preserveOmittedTeamGoalkeeperRequirements(snapshot.blocks, current?.blocks);
+    return {
+      ...snapshot, date,
+      ...(blocks === snapshot.blocks ? {} : { blocks }),
+      ...(preservePlan ? { goalkeeperPlan: current.goalkeeperPlan } : {}),
+    };
   }
   if (undoGoalkeeperCreation && current) return { ...current, goalkeeperPlan: normalizeGoalkeeperPlan() };
   return current?.goalkeeperPlan ? { ...emptyTeamSession(date), goalkeeperPlan: current.goalkeeperPlan } : null;

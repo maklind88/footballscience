@@ -277,7 +277,39 @@ ${listOptions
   `;
   }
 
-  function renderBlockList(session = { blocks: [] }, { canManageWarmUp = false } = {}) {
+  function renderGoalkeeperRequest(block, blockTitle, { requirement, available, unconfirmed, editable }) {
+    if (!editable && !requirement) return "";
+    const count = requirement?.count ?? 0;
+    const hasShortfall = Number.isInteger(available) && count > available;
+    const detail = [
+      `${count} requested`,
+      Number.isInteger(available) ? `Planning limit ${available}` : "",
+      unconfirmed > 0 ? `${unconfirmed} medical ${unconfirmed === 1 ? "status" : "statuses"} not set` : "",
+      requirement?.inherited ? "Inherited goalkeeper request" : "",
+    ].filter(Boolean).join(" · ");
+    return `
+      <div class="session-block-gk-count${requirement ? " is-configured" : ""}${editable ? " is-editable" : ""}"
+        role="group" aria-label="Goalkeepers requested for ${escapeHtml(blockTitle)}"
+        aria-description="${escapeHtml(detail)}" title="${escapeHtml(detail)}">
+        ${editable ? `
+          <button type="button" data-session-team-gk-count="${escapeHtml(block.id)}" data-session-team-gk-delta="-1"
+            aria-label="Request one fewer goalkeeper for ${escapeHtml(blockTitle)}" aria-disabled="${count <= 0}">−</button>
+        ` : ""}
+        <span class="session-block-gk-value${hasShortfall ? " is-over-available" : ""}" data-session-team-gk-value>GK ${count}</span>
+        ${editable ? `
+          <button type="button" data-session-team-gk-count="${escapeHtml(block.id)}" data-session-team-gk-delta="1"
+            aria-label="Request one more goalkeeper for ${escapeHtml(blockTitle)}" aria-disabled="${!Number.isInteger(available) || count >= available}">+</button>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  function renderBlockList(session = { blocks: [] }, {
+    canManageWarmUp = false,
+    goalkeeperRequirements,
+    availableGoalkeepers,
+    unconfirmedGoalkeepers,
+  } = {}) {
     if (!session.blocks.length) {
       const scheduledEvent = getScheduleSessionEventForDate(session.date);
       return `
@@ -311,6 +343,12 @@ ${listOptions
             <strong>${escapeHtml(isWarmUp ? blockTitle : block.title || "Empty block")}</strong>
             <small>${escapeHtml(meta || "Ready to build")}</small>
           </button>
+          ${isWarmUp ? "" : renderGoalkeeperRequest(block, blockTitle, {
+            requirement: goalkeeperRequirements?.get(block.id),
+            available: availableGoalkeepers,
+            unconfirmed: unconfirmedGoalkeepers,
+            editable: isAdmin,
+          })}
           ${
             canEditRow
               ? `

@@ -213,3 +213,17 @@ test("Session Planner app runtime composition keeps block creation and local UI 
     })
   ).not.toThrow();
 });
+
+test("Exercise Library templates omit date-specific goalkeeper requirements", () => {
+  const composition = createSessionPlannerAppRuntimeComposition(createComposerDeps());
+  const block = composition.createSessionPlannerBlock({
+    title: "Pressing wave",
+    goalkeeperRequirement: { count: 3, inherit: true },
+    fieldUpdatedAt: { goalkeeperRequirement: "2026-12-02T14:00:00.000Z" },
+  });
+  const exercise = composition.createSessionPlannerLibraryExercise(block);
+  expect(exercise.title).toBe(block.title);
+  expect(exercise).not.toHaveProperty("goalkeeperRequirement");
+  expect(exercise.fieldUpdatedAt).not.toHaveProperty("goalkeeperRequirement");
+  expect(block.goalkeeperRequirement).toEqual({ count: 3, inherit: true });
+});

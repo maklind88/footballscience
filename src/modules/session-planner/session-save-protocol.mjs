@@ -1,6 +1,7 @@
 import {
   isGoalkeeperOnlyDateShell, isValidGoalkeeperPlan, normalizeGoalkeeperPlan, preserveOmittedGoalkeeperObjectives,
 } from "./session-goalkeeper-plan.mjs";
+import { isValidTeamGoalkeeperRequirement, preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 
 export const sessionSaveSchema = "session-date-change-v1";
@@ -60,6 +61,8 @@ export function validateSessionDateChange(change) {
     const blocks = value.session?.blocks || [];
     if (!Array.isArray(blocks) || blocks.length > 200 || blocks.some((block) => !object(block) || typeof block.id !== "string" || !block.id) ||
         new Set(blocks.map((block) => block.id)).size !== blocks.length) throw new Error("Invalid session blocks.");
+    if (blocks.some((block) => Object.hasOwn(block, "goalkeeperRequirement") &&
+        !isValidTeamGoalkeeperRequirement(block.goalkeeperRequirement))) throw new Error("Invalid goalkeeper requirement.");
     if (value.session && Object.hasOwn(value.session, "goalkeeperPlan") &&
         !isValidGoalkeeperPlan(value.session.goalkeeperPlan)) throw new Error("Invalid goalkeeper plan.");
   }
@@ -109,7 +112,8 @@ function mergeValue(before, after, current, conflicts, path, preferLocalOnConfli
   if (path.endsWith(".blocks") && [before, after, current].every(Array.isArray)) {
     return mergeBlocks(before, after, current, conflicts, path, preferLocalOnConflict);
   }
-  if (object(after) && object(current) && (object(before) || before === undefined || before === null)) {
+  if (!path.endsWith(".goalkeeperRequirement") && object(after) && object(current) &&
+      (object(before) || before === undefined || before === null)) {
     if (path.endsWith(".session.goalkeeperPlan") && before == null) before = normalizeGoalkeeperPlan();
     const merged = {};
     for (const key of new Set([...Object.keys(before || {}), ...Object.keys(after), ...Object.keys(current)])) {
@@ -140,9 +144,15 @@ export function applySessionDateChange(state, input, options = {}) {
   const previousPlan = change.before.session?.goalkeeperPlan;
   const incomingPlan = change.after.session.goalkeeperPlan;
   const requestedPlan = preserveOmittedGoalkeeperObjectives(incomingPlan ?? previousPlan, previousPlan);
-  const requested = requestedPlan === incomingPlan
+  const incomingBlocks = change.after.session.blocks;
+  const requestedBlocks = preserveOmittedTeamGoalkeeperRequirements(incomingBlocks, change.before.session?.blocks);
+  const requested = requestedPlan === incomingPlan && requestedBlocks === incomingBlocks
     ? change.after
-    : { ...change.after, session: { ...change.after.session, goalkeeperPlan: requestedPlan } };
+    : { ...change.after, session: {
+      ...change.after.session,
+      ...(requestedPlan === incomingPlan ? {} : { goalkeeperPlan: requestedPlan }),
+      blocks: requestedBlocks,
+    } };
   const after = change.before.session ? requested : mergeGoalkeeperOnlyDateShell(requested, current, change.date);
   const central = change.before.session ? current : mergeGoalkeeperOnlyDateShell(current, requested, change.date);
   const next = mergeValue(change.before, after, central, conflicts, change.date, preferLocalOnConflict);

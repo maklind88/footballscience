@@ -129,7 +129,12 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     sortOptions: deps.sessionPlannerLibrarySortOptions,
   });
   const exerciseLibraryStateAdapter = createExerciseLibraryStateAdapter({
-    createBlock: createSessionPlannerBlock,
+    createBlock: (source) => {
+      const exercise = createSessionPlannerBlock(source);
+      delete exercise.goalkeeperRequirement;
+      delete exercise[deps.sessionPlannerBlockFieldUpdatedAtKey || "fieldUpdatedAt"].goalkeeperRequirement;
+      return exercise;
+    },
     createStableId: createSessionPlannerStableId,
     normalizeTimestamp: normalizeSessionPlannerTimestamp,
     getNow: getSessionPlannerLibraryNow,

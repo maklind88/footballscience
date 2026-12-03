@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import transport from "../api/_lib/session-state-transport.js";
+import { defaultMedicalPlayers } from "../src/modules/medical/medical-default-roster.mjs";
 import { applySessionDateChange, sessionDateValue } from "../src/modules/session-planner/session-save-protocol.mjs";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
@@ -7,7 +8,7 @@ const sessionKey = "football-session-planner-v3";
 const date = "2026-12-01";
 const otherDate = "2026-12-02";
 
-async function useSessionsCentralFixture(page, sessions) {
+async function useSessionsCentralFixture(page, sessions, supportingEntries = {}) {
   const auth = await installSetPiecesCentralFixture(page);
   auth.actor.app_metadata.role = "coach";
   const server = { state: { selectedDate: date, sessions: structuredClone(sessions) }, revision: 10, writes: [] };
@@ -17,12 +18,13 @@ async function useSessionsCentralFixture(page, sessions) {
     const request = route.request();
     if (request.method() === "GET") {
       const keys = new URL(request.url()).searchParams.get("keys")?.split(",") || [sessionKey];
-      const includeSessions = keys.includes(sessionKey);
+      const stateEntries = { ...supportingEntries, [sessionKey]: JSON.stringify(server.state) };
+      const presentKeys = keys.filter((key) => Object.hasOwn(stateEntries, key));
       return route.fulfill({ json: {
         ok: true,
-        entries: includeSessions ? { [sessionKey]: JSON.stringify(server.state) } : {},
-        metadata: includeSessions ? { [sessionKey]: metadata() } : {},
-        absentKeys: keys.filter((key) => key !== sessionKey),
+        entries: Object.fromEntries(presentKeys.map((key) => [key, stateEntries[key]])),
+        metadata: Object.fromEntries(presentKeys.map((key) => [key, metadata()])),
+        absentKeys: keys.filter((key) => !Object.hasOwn(stateEntries, key)),
       } });
     }
     const body = request.postDataJSON();
@@ -194,4 +196,113 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect(timing).toContainText("The linked team block was removed");
   expect(readPlan().blocks.map((block) => block.id)).toEqual([secondDrillId, drillId]);
   expect(server.writes.every((change) => change.date === date)).toBe(true);
+});
+
+test("Team requests goalkeepers by block and GK mode reads saved defaults and overrides", async ({ page }) => {
+  const makeBlocks = () => [
+    { id: "warm-up", label: "Warm Up", title: "Activation", minutes: 10 },
+    ...Array.from({ length: 4 }, (_, index) => {
+      const number = index + 1;
+      return { id: `team-${number}`, label: `Block ${number}`, title: `Exercise ${number}`, minutes: 15 };
+    }),
+  ];
+  const sessions = Object.fromEntries([date, otherDate].map((day) => [
+    day, { id: `session-${day}`, date: day, title: "Training", blocks: makeBlocks() },
+  ]));
+  const players = [
+    { id: "keeper-full", name: "First Keeper", position: "GK", participation: 100 },
+    { id: "keeper-limited", name: "Second Keeper", position: "GK", participation: 50 },
+    { id: "keeper-unknown", name: "Third Keeper", position: "GK", participation: null },
+    { id: "keeper-out", name: "Fourth Keeper", position: "GK", participation: 0 },
+    { id: "regular-defender", name: "Defender", position: "CB", participation: 100 },
+  ].map((player) => ({
+    ...player, primaryRole: player.position, rosterType: "squad", countsInSquad: true, status: "available",
+  }));
+  const rosterVersion = "qa-gk-requests";
+  const server = await useSessionsCentralFixture(page, sessions, {
+    "football-player-profiles-v1": JSON.stringify({
+      schemaVersion: 3, rosterVersion, players, removedPlayerIds: defaultMedicalPlayers.map(({ id }) => id),
+    }),
+    "football-medical-team-v1": JSON.stringify({
+      rosterVersion, selectedDate: date, players, injuryPlans: [],
+      records: [date, otherDate].flatMap((day) => players
+        .filter((player) => player.participation !== null)
+        .map((player) => ({
+          id: `availability-${day}-${player.id}`, playerId: player.id, date: day,
+          participation: player.participation, createdAt: `${day}T08:00:00Z`,
+        }))),
+    }),
+  });
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady &&
+    window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+  if (await intro.isVisible()) await intro.click();
+
+  const root = page.locator("#sessionPlannerWorkspace");
+  const button = (id, delta) => root.locator(`[data-session-team-gk-count="${id}"][data-session-team-gk-delta="${delta}"]`);
+  const block = (id) => root.locator(`[data-session-block-id="${id}"]`);
+  const row = (id) => root.locator(".session-block-row").filter({ has: page.locator(`[data-session-block-id="${id}"]`) });
+  const count = (id) => row(id).locator("[data-session-team-gk-value]");
+  const timeline = (id) => root.locator(`[data-session-gk-team-row="${id}"]`);
+  const requests = () => server.state.sessions[date].blocks
+    .map((item) => item.goalkeeperRequirement ?? null);
+  const teamMode = root.locator('[data-session-training-mode="team"]');
+  const gkMode = root.locator('[data-session-training-mode="gk"]');
+
+  await expect(root.getByRole("region", { name: "Exercises", exact: true })).toBeVisible();
+  await expect(row("warm-up").locator("[data-session-team-gk-count]")).toHaveCount(0);
+  await expect(count("team-2")).toContainText("0");
+  await row("team-2").hover();
+  await expect(row("team-2").getByRole("group", { name: "Goalkeepers requested for Exercise 2" }))
+    .toHaveAttribute("title", /Planning limit 3.*1 medical status not set/);
+  await button("team-2", 1).click();
+  await expect(count("team-2")).toContainText("1");
+  await expect(count("team-3")).toContainText("0");
+  await button("team-2", 1).click();
+  await expect(count("team-2")).toContainText("2");
+  await expect(count("team-3")).toContainText("0");
+  await button("team-2", 1).click();
+  await expect(button("team-2", 1)).toHaveAttribute("aria-disabled", "true");
+  await expect(count("team-1")).toContainText("0");
+  await expect(count("team-3")).toContainText("3");
+  await expect(count("team-4")).toContainText("3");
+  await expect.poll(requests).toEqual([null, null, { count: 3, inherit: true }, null, null]);
+
+  await block("team-3").click();
+  await button("team-3", -1).focus();
+  await button("team-3", -1).press("Enter");
+  await expect(button("team-3", -1)).toBeFocused();
+  await expect(count("team-3")).toContainText("2");
+  await expect(count("team-4")).toContainText("3");
+  await expect.poll(requests).toEqual([null, null, { count: 3, inherit: true }, { count: 2, inherit: false }, null]);
+
+  await gkMode.click();
+  await expect(timeline("team-1")).not.toContainText(/\d GK/);
+  await expect(timeline("team-2")).toContainText("3 GK");
+  await expect(timeline("team-3")).toContainText("2 GK");
+  await expect(timeline("team-4")).toContainText("3 GK");
+  await root.locator(`[data-session-date="${otherDate}"]`).click();
+  await expect(timeline("team-4")).not.toContainText(/\d GK/);
+  await expect(timeline("team-3")).not.toContainText(/\d GK/);
+
+  await page.reload();
+  await page.waitForFunction(() => window.__footballScienceAppReady &&
+    window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  if (await intro.isVisible()) await intro.click();
+  await root.locator(`[data-session-date="${date}"]`).click();
+  if (!(await timeline("team-3").isVisible())) await gkMode.click();
+  await expect(timeline("team-3")).toContainText("2 GK");
+  await expect(timeline("team-4")).toContainText("3 GK");
+  await teamMode.click();
+  await root.getByRole("button", { name: "Add exercise", exact: true }).click();
+  await root.locator("[data-session-add-new]").click();
+  const lastRow = root.getByRole("region", { name: "Exercises", exact: true }).locator(".session-block-row").last();
+  await expect(lastRow).toContainText("Block 5");
+  await expect(lastRow.locator("[data-session-team-gk-value]")).toContainText("3");
+  await expect.poll(() => server.state.sessions[date].blocks).toHaveLength(6);
+  expect(server.state.sessions[otherDate]).toEqual(sessions[otherDate]);
+  expect(server.state.sessions[date]).not.toHaveProperty("goalkeeperPlan");
 });

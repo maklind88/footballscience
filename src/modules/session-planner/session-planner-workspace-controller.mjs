@@ -1,5 +1,6 @@
 import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
 import { isGoalkeeperOnlyDateShell } from "./session-goalkeeper-plan.mjs";
+import { getTeamGoalkeeperRequirements, updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
 import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
 import { createSessionPlannerGoalkeeperSelection } from "./session-planner-goalkeeper-selection.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
@@ -641,6 +642,42 @@ setSessionPlannerTacticalClickSuppression(false);
 clearSessionPlannerTacticalSelection();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
+function getGoalkeeperPlanningAvailability(date) {
+  const goalkeepers = getSessionPlannerAvailabilityItems(date).filter(({ player, record, participation }) =>
+    !isTemporaryPlayerProfile(player) &&
+    getSessionPlannerPlayerBoardPlayerRoleProfile(player).roleKey === "goalkeeper" &&
+    (!record || participation > 0)
+  );
+  return {
+    availableGoalkeepers: goalkeepers.length,
+    unconfirmedGoalkeepers: goalkeepers.filter(({ record }) => !record).length,
+  };
+}
+
+function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
+  if (!canEditSessionPlanner() || goalkeeperPlan.getMode() !== "team") return;
+  const session = getSessionPlannerSelectedSession();
+  const block = session.blocks.find((candidate) => candidate.id === blockId);
+  if (!block || isSessionPlannerWarmUpBlock(block)) return;
+
+  const { availableGoalkeepers } = getGoalkeeperPlanningAvailability(session.date);
+  const requirement = updateTeamGoalkeeperRequirement(session.blocks, blockId, delta, availableGoalkeepers);
+  if (!requirement) return;
+
+  const restoreFocus = document.activeElement === control;
+  block.goalkeeperRequirement = requirement;
+  markSessionPlannerBlockFieldsUpdated(block, ["goalkeeperRequirement"]);
+  writeSessionPlannerState();
+  renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+
+  if (restoreFocus) {
+    const nextControl = [...ui.sessionPlannerWorkspace.querySelectorAll("[data-session-team-gk-count]")].find(
+      (button) => button.dataset.sessionTeamGkCount === blockId && Number(button.dataset.sessionTeamGkDelta) === delta
+    );
+    nextControl?.focus({ preventScroll: true });
+  }
+}
+
 function getSessionPlannerGoalkeeperSelectionContext(block) {
   const session = getSessionPlannerSelectedSession();
   const user = getPlatformAuthStore?.()?.getCurrentUser?.();
@@ -2944,6 +2981,8 @@ block,
 historyContext: getSessionPlannerHistoryPanelContext(),
 isAdmin,
 canManageWarmUp: canEditWarmUp(),
+goalkeeperRequirements: getTeamGoalkeeperRequirements(session.blocks),
+...getGoalkeeperPlanningAvailability(session.date),
 leaderboardAwardAction,
 selectedDate: local.sessionPlannerState.selectedDate,
 selectedDateLabel,
@@ -2984,6 +3023,7 @@ let profileWorkspaceFlashTimer = null;
     selectSessionPlannerBlock,
     addSessionPlannerBlock,
     renumberSessionPlannerExerciseBlocks,
+    changeSessionPlannerGoalkeeperRequirement,
     moveSessionPlannerBlock,
     reorderSessionPlannerBlock,
     getSessionPlannerBlockDropPlacement,

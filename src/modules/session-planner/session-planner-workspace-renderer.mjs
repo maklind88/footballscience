@@ -371,13 +371,19 @@ export function createSessionPlannerWorkspaceRenderer({
     sessionTotalMinutes = 0,
     trainingMode = "team",
     selectedGoalkeeperBlockId = "",
+    goalkeeperRequirements,
+    availableGoalkeepers,
+    unconfirmedGoalkeepers,
   } = {}) => {
     const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
     const isWarmUp = isSessionPlannerWarmUpBlock(block);
     const canEditWarmUp = isAdmin || canManageWarmUp;
     const editable = isWarmUp ? canEditWarmUp : isAdmin;
+    const goalkeeperRequests = { goalkeeperRequirements, availableGoalkeepers, unconfirmedGoalkeepers };
     const goalkeeperView = trainingMode === "gk"
-      ? getGoalkeeperPlanView({ session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin })
+      ? getGoalkeeperPlanView({
+          session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin, ...goalkeeperRequests,
+        })
       : null;
     const matchDayChipLabel = formatSessionPlannerMatchDayLabel(sessionMatchDayLabel);
     const sessionTitleLength = String(sessionTitle).trim().length;
@@ -476,7 +482,7 @@ ${
         <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
           <h3 id="sessionExerciseListTitle">Exercises</h3>
           <div class="session-block-list">
-            ${renderSessionPlannerBlockList(session, { canManageWarmUp })}
+            ${renderSessionPlannerBlockList(session, { canManageWarmUp, ...goalkeeperRequests })}
           </div>
         </section>
         `}

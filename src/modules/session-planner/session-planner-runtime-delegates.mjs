@@ -42,6 +42,7 @@ export const sessionPlannerRuntimeDelegateMethodNames = Object.freeze([
   "selectSessionPlannerBlock",
   "addSessionPlannerBlock",
   "renumberSessionPlannerExerciseBlocks",
+  "changeSessionPlannerGoalkeeperRequirement",
   "moveSessionPlannerBlock",
   "reorderSessionPlannerBlock",
   "getSessionPlannerBlockDropPlacement",

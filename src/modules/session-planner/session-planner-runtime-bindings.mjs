@@ -128,6 +128,7 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     jumpToToday: runtimeDelegates.jumpSessionPlannerToToday,
     scrollDateStrip: runtimeDelegates.scrollSessionPlannerDateStrip,
     selectDate: runtimeDelegates.selectSessionPlannerDate,
+    changeGoalkeeperRequirement: runtimeDelegates.changeSessionPlannerGoalkeeperRequirement,
     moveBlock: runtimeDelegates.moveSessionPlannerBlock,
     deleteBlock: runtimeDelegates.deleteSessionPlannerBlock,
     selectBlock: runtimeDelegates.selectSessionPlannerBlock,

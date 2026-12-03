@@ -109,6 +109,21 @@ test("keyboard coding uses the same temporary confirmation", async ({ page }) =>
   await expect(page.locator(`${panel} .is-active`)).toHaveCount(0);
 });
 
+test("a panel binding takes precedence while the moment action gets another displayed key", async ({ page }) => {
+  await openPlayer(page);
+  await page.locator('[data-video-analysis-panel-mode="edit"]').click();
+  await page.locator('[data-video-analysis-template-select-button="subPhase-build-up"]').click();
+  await page.getByRole("textbox", { name: "Hotkey", exact: true }).fill("m");
+  await page.locator(".video-analysis-template-close").click();
+  const mg = page.locator("[data-video-analysis-mg-principles-open]");
+  await expect(mg.locator("kbd")).toHaveText("3");
+  await page.keyboard.press("m");
+  await expect.poll(() => writes(page)).toHaveLength(1);
+  await expect(page.getByRole("dialog", { name: "MG Principles" })).toBeHidden();
+  await page.keyboard.press("3");
+  await expect(page.getByRole("dialog", { name: "MG Principles" })).toBeVisible();
+});
+
 test("separate CMD, CTRL and plain keys display in capitals and tag after reload", async ({ page }) => {
   await openPlayer(page);
   await page.locator('[data-video-analysis-panel-mode="edit"]').click();
@@ -167,20 +182,59 @@ test("players, outcomes, Units and MG launchers return to neutral", async ({ pag
   await expect(page.locator(".video-analysis-unit-chip.is-active")).toHaveCount(0);
   await page.locator('[data-video-analysis-unit-tag="Midfield"]').click();
   await expectConfirmedThenNeutral(page, "[data-video-analysis-unit-open]");
-  await expect(page.locator("[data-video-analysis-unit-open]")).toHaveText("Unit");
+  await expect(page.locator("[data-video-analysis-unit-open] .video-analysis-code-button__label")).toHaveText("Unit");
   await page.locator("[data-video-analysis-unit-open]").click();
   await expect(page.locator(".video-analysis-unit-chip.is-active")).toHaveCount(0);
   await page.locator('[data-video-analysis-unit-close][aria-label="Close"]').click();
-  await page.locator("[data-video-analysis-mg-principles-open]").click();
+  await expect(page.locator("[data-video-analysis-mg-principles-open] kbd")).toHaveText("M");
+  await page.keyboard.press("m");
   await expect(page.locator(".video-analysis-mg-principle-chip.is-active")).toHaveCount(0);
   await page.locator('[data-video-analysis-mg-principle-toggle="drive-past-press"]').first().click();
   await expect(page.locator('[data-video-analysis-mg-principle-toggle="drive-past-press"]').first()).toHaveAttribute("aria-pressed", "true");
   await page.locator("[data-video-analysis-mg-principles-apply]").click();
-  await expect(page.locator("[data-video-analysis-mg-principles-open]")).toHaveText("MG Principle");
+  await expect(page.locator("[data-video-analysis-mg-principles-open] .video-analysis-code-button__label")).toHaveText("MG Principle");
   await expect(page.locator(`${panel} .is-active`)).toHaveCount(0);
-  expect((await writes(page)).map(r => r.body.clip.metadata.clipKind)).toEqual(["player", "outcome", "unit", "miniGamePrinciple"]);
+  expect((await writes(page)).map(r => r.body.clip.metadata.clipKind)).toEqual(["player", "player", "unit", "miniGamePrinciple"]);
+  expect((await writes(page))[1].body.clip).toMatchObject({ id: expect.any(String), outcome: "Development" });
   await page.locator("[data-video-analysis-mg-principles-open]").click();
   await expect(page.locator(".video-analysis-mg-principle-chip.is-active")).toHaveCount(0);
+});
+
+test("Outcome shortcuts classify the same sub-phase clip without creating another tag", async ({ page }) => {
+  await openPlayer(page);
+  await expect(page.getByRole("button", { name: "Mark clip as Positive" })).toHaveAttribute("aria-keyshortcuts", "1");
+  await expect(page.getByRole("button", { name: "Mark clip as Development" })).toHaveAttribute("aria-keyshortcuts", "2");
+  await page.keyboard.press("1");
+  await expect(page.locator(".video-analysis-notifications")).toContainText("Select a clip");
+  expect(await writes(page)).toEqual([]);
+  await page.locator(buildUp).click();
+  await expect(page.locator(buildUp).locator('[data-feedback-state="confirmed"]')).toBeVisible();
+  expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
+  for (const [key, label, revision] of [["1", "Positive", 1], ["2", "Development", 2]]) {
+    await page.keyboard.press(key);
+    await expect(page.locator(".video-analysis-notifications")).toContainText(`Clip marked ${label}.`);
+    const saved = (await writes(page)).at(-1);
+    expect(saved.action).toBe("save-clip");
+    expect(saved.body.clip).toMatchObject({
+      id: expect.any(String), expectedRevision: revision, startMs: 121000, endMs: 136000,
+      subPhase: "Build Up", outcome: label, metadata: { clipKind: "subPhase" },
+    });
+    await expect(page.locator(`[data-video-analysis-seek="${saved.body.clip.id}"]`)).toHaveAttribute("title", new RegExp(`Outcome: ${label}`));
+  }
+  await page.keyboard.press("2");
+  expect(await writes(page)).toHaveLength(3);
+  expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
+
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, ...args) => String(url).includes("action=save-clip")
+      ? Promise.resolve(Response.json({ ok: false, reason: "Clip changed. Reload and try again." }, { status: 409 }))
+      : original(url, ...args);
+  });
+  await page.keyboard.press("1");
+  await expect(page.locator(".video-analysis-notifications")).toContainText("Clip changed. Reload and try again.");
+  const clip = (await writes(page)).at(-1).body.clip;
+  await expect(page.locator(`[data-video-analysis-seek="${clip.id}"]`)).toHaveAttribute("title", /Outcome: Development/);
 });
 
 test("failed tag save does not show success or leave an active button", async ({ page }) => {

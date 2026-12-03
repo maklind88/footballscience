@@ -2209,8 +2209,8 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-code-window-dock .video-analysis-moment-tag-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 4px;
   min-width: 0;
   border-block-start: 1px solid var(--fs-code-line, var(--fs-border, #e4e9e6));
   padding-block-start: 6px;
@@ -2218,6 +2218,16 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group {
   min-width: 0;
+}
+
+.video-analysis-code-window-dock .video-analysis-outcome-launcher {
+  grid-column: 1 / -1;
+}
+
+.video-analysis-outcome-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-code-group__header {
@@ -6715,6 +6725,10 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   .video-analysis-fs-player-workstation {
     --video-analysis-fs-player-code-width: 82px;
     gap: 8px;
+  }
+
+  .video-analysis-code-window-dock :is(.video-analysis-moment-tag-row, .video-analysis-outcome-buttons) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .video-analysis-fs-player-deck .video-analysis-player__bar,

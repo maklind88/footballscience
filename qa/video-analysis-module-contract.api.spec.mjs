@@ -836,8 +836,9 @@ test("player, phase, and sub-phase tags stay separate clip instances", async () 
   ]);
 });
 
-test("unit and outcome quick tags stay separate from sub-phase timeline lanes", async () => {
+test("unit tags and historical standalone outcomes do not become sub-phase lanes", async () => {
   const clipService = await import(pathToFileURL(path.join(moduleDir, "services/clipInstanceService.js")).href);
+  const interaction = await import(pathToFileURL(path.join(moduleDir, "services/codingInteractionService.js")).href);
   const timelineService = await import(pathToFileURL(path.join(moduleDir, "timeline/timeline.service.js")).href);
   const state = {
     match: { id: "match-1" },
@@ -850,21 +851,18 @@ test("unit and outcome quick tags stay separate from sub-phase timeline lanes", 
     },
   };
 
-  const unitOnly = clipService.buildUnitOnlyClipPayload(state, "Midfield", 12000, 15000, { momentKey: "video-1:12000" });
-  const outcomeOnly = clipService.buildOutcomeOnlyClipPayload(state, "Development", 12000, 15000, { momentKey: "video-1:12000" });
+  const unitOnly = { ...clipService.buildUnitOnlyClipPayload(state, "Midfield", 12000, 15000, { momentKey: "video-1:12000" }), id: "unit-1" };
+  const outcomeOnly = {
+    id: "legacy-outcome", matchId: "match-1", videoId: "video-1", startMs: 12000, endMs: 27000,
+    phase: "Outcome", subPhase: "Outcome", outcome: "Development",
+    metadata: { clipKind: "outcome", labelOnly: true },
+  };
 
   expect(unitOnly).toMatchObject({
     phase: "Unit",
     subPhase: "Unit",
     descriptors: [{ type: "unit", value: "Midfield" }],
     metadata: { clipKind: "unit", labelOnly: true, momentKey: "video-1:12000" },
-  });
-  expect(outcomeOnly).toMatchObject({
-    phase: "Outcome",
-    subPhase: "Outcome",
-    outcome: "Development",
-    labels: [{ type: "outcome", value: "Development" }],
-    metadata: { clipKind: "outcome", labelOnly: true, momentKey: "video-1:12000" },
   });
   expect(clipService.isUnitOnlyClip(unitOnly)).toBe(true);
   expect(clipService.isOutcomeOnlyClip(outcomeOnly)).toBe(true);
@@ -880,6 +878,12 @@ test("unit and outcome quick tags stay separate from sub-phase timeline lanes", 
   const allIndex = timelineService.buildTimelineIndex([unitOnly, outcomeOnly], "all");
   expect(allIndex.clipCount).toBe(1);
   expect(allIndex.lanes.map((lane) => `${lane.label}:${lane.clipCount}`)).toEqual(["Unit / Midfield:1"]);
+
+  const otherVideo = { ...unitOnly, id: "other-video", videoId: "previous-video" };
+  const scoped = { ...state, selectedClipId: outcomeOnly.id, clips: [outcomeOnly, otherVideo, unitOnly] };
+  expect(interaction.resolveOutcomeTargetClip(scoped, 12000)).toBe(unitOnly);
+  expect(interaction.resolveOutcomeTargetClip(scoped, 0)).toBeNull();
+  expect(interaction.resolveOutcomeTargetClip({ ...scoped, clips: [outcomeOnly, otherVideo] }, 12000)).toBeNull();
 });
 
 test("legacy phase clips do not appear as Phase lanes in sub-phase timeline", async () => {

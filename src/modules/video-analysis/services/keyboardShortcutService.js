@@ -1,11 +1,12 @@
 import { addClipToReviewSection } from "./reviewSessionService.js";
 import { trimClipDraft } from "./timelineService.js";
 import { findButtonByHotkey, shouldIgnoreShortcutTarget } from "./codingTemplateService.js";
-import { codingHotkeyFromEvent } from "./codingHotkeys.js";
+import { codingHotkeyFromEvent, momentHotkeysForTemplate } from "./codingHotkeys.js";
 
 export function handleVideoAnalysisShortcut(event, handlers = {}) {
   const {
     applyCodeButton,
+    applyMomentAction,
     getCurrentMs,
     getState,
     root,
@@ -52,11 +53,20 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
     return true;
   }
   const hotkey = codingHotkeyFromEvent(event);
-  const button = hotkey ? findButtonByHotkey(getState().template, hotkey) : null;
+  const template = getState().template || {};
+  const button = hotkey ? findButtonByHotkey(template, hotkey) : null;
   if (button) {
     event.preventDefault();
     event.stopPropagation?.();
     if (!event.repeat) applyCodeButton(button.id);
+    return true;
+  }
+  const action = hotkey && Object.entries(momentHotkeysForTemplate(template))
+    .find(([, binding]) => binding === hotkey)?.[0];
+  if (action && applyMomentAction) {
+    event.preventDefault();
+    event.stopPropagation?.();
+    if (!event.repeat) applyMomentAction(action);
     return true;
   }
   if (modified) return false;

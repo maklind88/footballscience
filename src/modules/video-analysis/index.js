@@ -28,6 +28,7 @@ import { createPresenterController } from "./controllers/presenterController.js"
 import { createThumbnailController } from "./controllers/thumbnailController.js";
 import { createClipIntelligenceController } from "./controllers/clipIntelligenceController.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
+import { videoAnalysisOutcomes } from "./constants/outcomes.js";
 import { normalizeTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
 import { createCodingTemplateRepository } from "./repositories/codingTemplateRepository.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
@@ -38,7 +39,6 @@ import { createVideoRepository } from "./repositories/videoRepository.js";
 import {
   applyCodingButtonToClip,
   buildClipPayload,
-  buildOutcomeOnlyClipPayload,
   buildPlayerOnlyClipPayload,
   buildUnitOnlyClipPayload,
   isMiniGamePrincipleOnlyClip,
@@ -86,6 +86,7 @@ import {
 import {
   findReusableSameCategoryClip,
   resolveCodingTargetClip,
+  resolveOutcomeTargetClip,
   resolveSameMomentCodingTargetClips,
   sameMomentTagWindowMs,
 } from "./services/codingInteractionService.js";
@@ -4217,68 +4218,45 @@ async function createUnitTagFromCapture(unit = "", context = {}) {
   }
 }
 
-async function applyOutcomeQuickTag(outcome = "", context = {}) {
+async function saveClipOutcome(outcome, context) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
-  const label = String(outcome || "").trim();
-  if (!state.match?.id || !state.video?.id) {
-    run.store.setState({ status: "error", message: "", error: "Link a local match or training video before tagging an outcome." });
+  if (!videoAnalysisOutcomes.includes(outcome) || state.status === "saving-clip") return false;
+  const target = resolveOutcomeTargetClip(state, currentPlayheadMs(context, state));
+  if (!target) {
+    run.store.setState({ message: "", error: "Select a clip or move the playhead onto a clip to set its outcome." });
     return false;
   }
-  const currentMs = currentPlayheadMs(context, state);
-  const durationMs = defaultMomentTagDurationMs(state);
-  const momentKey = momentKeyForTagAction(state, currentMs);
-  let outcomeClip = null;
-  try {
-    outcomeClip = buildOutcomeOnlyClipPayload(state, label, currentMs, durationMs, {
-      momentKey,
-      metadata: { source: "outcome-button" },
-    });
-  } catch (error) {
-    run.store.setState({ status: "error", message: "", error: error.message || "Could not tag outcome." });
-    return false;
+  const message = `Clip marked ${outcome}.`;
+  if (target.outcome === outcome) {
+    run.store.setState({ status: "ready", message, error: "" });
+    return true;
   }
-  run.store.update((current) => ({
-    ...current,
-    status: "saving-clip",
-    codingSession: {
-      ...(current.codingSession || {}),
-      mode: "instant",
-      lastOutcomeTag: label,
-    },
-    timeline: {
-      ...(current.timeline || {}),
-      playheadMs: currentMs,
-    },
-    message: `${label} tagged.`,
-    error: "",
-  }));
+  const nextClip = { ...target, outcome };
+  const isCurrent = () => isSameVideoSession(state, run.store.getState());
+  run.store.setState({ status: "saving-clip", message: "", error: "" });
   try {
-    const payload = await run.clips.save(toApiClipPayload(outcomeClip));
-    const savedClip = normalizeClipInstance(payload?.clip || outcomeClip);
+    const payload = await run.clips.save(toApiClipPayload(nextClip));
+    if (!isCurrent()) return false;
+    const savedClip = normalizeClipInstance(payload?.clip || nextClip);
     run.store.update((current) => ({
       ...replaceClipInState(current, savedClip),
       status: "ready",
-      selectedClipId: savedClip.id || current.selectedClipId,
-      codingSession: {
-        ...(current.codingSession || {}),
-        mode: "instant",
-        lastOutcomeTag: label,
-        lastClipId: savedClip.id || current.codingSession?.lastClipId || "",
-      },
-      timeline: {
-        ...(current.timeline || {}),
-        playheadMs: currentMs,
-      },
-      message: `${label} outcome tag created.`,
+      message,
       error: "",
     }));
-    await loadClips();
     return true;
   } catch (error) {
-    run.store.setState({ status: "error", message: "", error: error.message || "Could not tag outcome for this moment." });
+    if (isCurrent()) run.store.setState({ status: "error", message: "", error: error.message || "Could not save the clip outcome." });
     return false;
   }
+}
+
+function applyMomentAction(action, context) {
+  if (action === "mg") return openMiniGamePrincipleCapture(context);
+  if (action === "unit") return openUnitCapture(context);
+  const { store } = ensureRuntime(context);
+  return runTagButtonAction(store, `outcome:${action}`, () => saveClipOutcome(action, context));
 }
 
 async function applyCodeButton(buttonId = "", context = {}) {
@@ -4286,6 +4264,8 @@ async function applyCodeButton(buttonId = "", context = {}) {
   const state = run.store.getState();
   const button = findTemplateButton(state.template, buttonId);
   if (!button) return false;
+  const targetField = canonicalCodingTargetField(button.targetField || button.type || "");
+  if (targetField === "outcome") return applyMomentAction(button.value, context);
   const currentMs = currentPlayheadMs(context, state);
   const action = buildCodingButtonAction(state, button, currentMs);
   if (!action.shouldCreateClip && button.appliesLabel) {
@@ -4303,7 +4283,6 @@ async function applyCodeButton(buttonId = "", context = {}) {
     message: action.message,
     error: "",
   };
-  const targetField = canonicalCodingTargetField(button.targetField || button.type || "");
   if (action.shouldCreateClip && state.match?.id && state.video?.id) {
     if (targetField === "subPhase") {
       const startMs = Math.max(0, Math.round(Number(action.nextDraft?.startMs ?? currentMs)));
@@ -4951,7 +4930,7 @@ export function handleClick(event, context = {}) {
     return true;
   }
   if (target.closest("[data-video-analysis-unit-open]")) {
-    return openUnitCapture(context);
+    return applyMomentAction("unit", context);
   }
   if (target.closest("[data-video-analysis-unit-edit-open]")) {
     return openUnitEditor(context);
@@ -4981,11 +4960,11 @@ export function handleClick(event, context = {}) {
   }
   const outcomeTagButton = target.closest("[data-video-analysis-outcome-tag]");
   if (outcomeTagButton) {
-    runTagButtonAction(run.store, "outcome", () => applyOutcomeQuickTag(outcomeTagButton.dataset.videoAnalysisOutcomeTag, context));
+    applyMomentAction(outcomeTagButton.dataset.videoAnalysisOutcomeTag, context);
     return true;
   }
   if (target.closest("[data-video-analysis-mg-principles-open]")) {
-    return openMiniGamePrincipleCapture(context);
+    return applyMomentAction("mg", context);
   }
   if (target.closest("[data-video-analysis-mg-principles-close]")) {
     run.store.update((state) => closeMiniGamePrinciplePickerState(state));
@@ -6304,6 +6283,7 @@ export function handleKeydown(event, context = {}) {
   if (!fsPlayerShortcutsActive) return false;
   return handleVideoAnalysisShortcut(event, {
     applyCodeButton: (id) => runTagButtonAction(run.store, `code:${id}`, () => applyCodeButton(id, context)),
+    applyMomentAction: (action) => applyMomentAction(action, context),
     getCurrentMs: () => currentPlayheadMs(context, run.store.getState()),
     getState: run.store.getState,
     root,

@@ -1,6 +1,5 @@
 import { normalizeClipInstance, normalizeMs } from "../domain/clipInstance.model.js";
 import { descriptorApiKeys } from "../constants/descriptors.js";
-import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { isValidCodingSelection, splitTags } from "./taggingService.js";
 import { phaseForSubPhase, withPhaseForSubPhase } from "./footballLanguageService.js";
 import { buildMiniGamePrincipleLabels, uniqueMiniGamePrincipleIds, withMiniGamePrinciples } from "./miniGamePrincipleService.js";
@@ -240,38 +239,6 @@ export function buildUnitOnlyClipPayload(state = {}, unit = "", startMs = 0, dur
       source: "unit-button",
       ...(options.metadata && typeof options.metadata === "object" ? options.metadata : {}),
     }, unitOnlyClipKind, options.momentKey),
-  });
-}
-
-export function buildOutcomeOnlyClipPayload(state = {}, outcome = "", startMs = 0, durationMs = 15000, options = {}) {
-  if (!state.match?.id || !state.video?.id) {
-    throw new Error("Load a local video before tagging an outcome.");
-  }
-  const label = String(outcome || "").trim();
-  if (!videoAnalysisOutcomes.includes(label)) {
-    throw new Error("Choose a valid outcome.");
-  }
-  const start = normalizeMs(startMs);
-  const duration = Math.max(1000, normalizeMs(durationMs, 15000));
-  return normalizeClipInstance({
-    matchId: state.match.id,
-    videoId: state.video.id,
-    startMs: start,
-    endMs: start + duration,
-    period: state.draft?.period || "1",
-    phase: "Outcome",
-    subPhase: "Outcome",
-    outcome: label,
-    codingMode: "instant",
-    codingTemplateId: state.template?.databaseId || state.template?.id || "",
-    preRollMs: 0,
-    postRollMs: duration,
-    visibility: options.visibility || state.draft?.visibility || state.draft?.clipVisibility || "private",
-    labels: [{ type: "outcome", value: label, label, label_type: "outcome", label_value: label, label_text: label }],
-    metadata: tagMomentMetadata({
-      source: "outcome-button",
-      ...(options.metadata && typeof options.metadata === "object" ? options.metadata : {}),
-    }, outcomeOnlyClipKind, options.momentKey),
   });
 }
 

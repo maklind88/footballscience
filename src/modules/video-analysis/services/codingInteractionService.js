@@ -1,4 +1,5 @@
 import { getTimelineLaneValues } from "../timeline/timeline.selectors.js";
+import { isOutcomeOnlyClip } from "./clipInstanceService.js";
 
 const defaultTargetToleranceMs = 250;
 export const sameMomentTagWindowMs = 2000;
@@ -132,6 +133,18 @@ export function resolveSameMomentCodingTargetClips(state = {}, playheadMs = 0, o
       )
     ))
     .sort(compareSpecificClip);
+}
+
+export function resolveOutcomeTargetClip(state = {}, playheadMs = 0) {
+  if (!state.match?.id || !state.video?.id) return null;
+  const pendingArchive = new Set(state.timeline?.pendingArchiveClipIds || []);
+  const clips = codingClipsFromState(state).filter(clip =>
+    (clip.matchId || clip.match_id) === state.match.id
+    && (clip.videoId || clip.video_id) === state.video.id
+    && !pendingArchive.has(clipId(clip))
+    && !isOutcomeOnlyClip(clip)
+    && clip.phase !== "Outcome");
+  return resolveCodingTargetClip({ ...state, clips, allClips: [] }, playheadMs);
 }
 
 export function currentCodingPlayheadMs(state = {}) {

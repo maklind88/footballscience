@@ -1,6 +1,6 @@
 import { unitTagOptionsForState } from "../services/unitTagService.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { codingHotkeyMarkup, escapeHtml } from "./renderHelpers.js";
 
 function unitEditorDraftOptions(state = {}) {
   if (Array.isArray(state.codingSession?.unitEditorDraft)) {
@@ -9,7 +9,8 @@ function unitEditorDraftOptions(state = {}) {
   return unitTagOptionsForState(state);
 }
 
-export function renderUnitLauncher(state = {}) {
+export function renderUnitLauncher(state = {}, hotkey = "") {
+  const shortcut = codingHotkeyMarkup(hotkey);
   return `
     <section class="video-analysis-code-group video-analysis-unit-launcher">
       <div class="video-analysis-code-group__header">
@@ -21,30 +22,39 @@ export function renderUnitLauncher(state = {}) {
         data-video-analysis-unit-open
         style="--video-analysis-button-color: #0f766e"
         aria-haspopup="dialog"
+        ${shortcut.attribute}
       >
         <span class="video-analysis-code-button__label">Unit</span>
+        ${shortcut.badge}
         ${renderTagButtonFeedback(state, "unit")}
       </button>
     </section>
   `;
 }
 
-export function renderOutcomeTagLauncher(state = {}) {
+function renderOutcomeButton(state, name, color, hotkey) {
+  const shortcut = codingHotkeyMarkup(hotkey);
+  return `
+    <button type="button" class="video-analysis-code-button video-analysis-outcome-tag-button"
+      data-video-analysis-outcome-tag="${name}" style="--video-analysis-button-color: ${color}"
+      aria-label="Mark clip as ${name}" ${shortcut.attribute}>
+      <span class="video-analysis-code-button__label">${name}</span>
+      ${shortcut.badge}
+      ${renderTagButtonFeedback(state, `outcome:${name}`)}
+    </button>
+  `;
+}
+
+export function renderOutcomeTagLauncher(state = {}, hotkeys = {}) {
   return `
     <section class="video-analysis-code-group video-analysis-outcome-launcher">
       <div class="video-analysis-code-group__header">
         <span>Outcome</span>
       </div>
-      <button
-        type="button"
-        class="video-analysis-code-button video-analysis-outcome-tag-button"
-        data-video-analysis-outcome-tag="Development"
-        style="--video-analysis-button-color: #dc2626"
-        aria-label="Tag Development outcome at the current timestamp"
-      >
-        <span class="video-analysis-code-button__label">Development</span>
-        ${renderTagButtonFeedback(state, "outcome")}
-      </button>
+      <div class="video-analysis-outcome-buttons">
+        ${renderOutcomeButton(state, "Positive", "#18805b", hotkeys.Positive)}
+        ${renderOutcomeButton(state, "Development", "#b45309", hotkeys.Development)}
+      </div>
     </section>
   `;
 }

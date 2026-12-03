@@ -156,7 +156,8 @@ function renderClipBlock(clip = {}, window = {}, label = "", selectedClipIds = n
   const buttonColor = safeHexColor(button?.color) || safeHexColor(rowColor);
   const principles = clipMiniGamePrincipleLabels(clip).filter(value => value !== label).join(" + ");
   const description = [label, `${formatClipEditorTime(startMs)} - ${formatClipEditorTime(endMs)}`,
-    `Duration: ${(endMs - startMs) / 1000} s`, principles].filter(Boolean).join(" · ");
+    `Duration: ${(endMs - startMs) / 1000} s`, outcome !== "Neutral" ? `Outcome: ${outcome}` : "", principles]
+    .filter(Boolean).join(" · ");
   return `
     <button type="button" class="video-analysis-clip-block${outcomeClass(outcome)}${selected ? " is-selected" : ""}${categorySelected ? " is-category-selected" : ""}"
       style="${clipBlockStyle(clip, window.durationMs, { windowStartMs: window.startMs, windowDurationMs: window.durationMs })}${hitInsets}${buttonColor ? `--video-analysis-clip-color:${escapeHtml(buttonColor)};` : ""}"

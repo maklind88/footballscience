@@ -2,7 +2,7 @@ import { miniGamePrinciplePickerGroups, miniGamePrinciplePickerIds } from "../co
 import { resolveCurrentCodingTargetClip } from "../services/codingInteractionService.js";
 import { clipMiniGamePrincipleIds, uniqueMiniGamePrincipleIds } from "../services/miniGamePrincipleService.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { codingHotkeyMarkup, escapeHtml } from "./renderHelpers.js";
 
 const pickerPrincipleIds = new Set(miniGamePrinciplePickerIds);
 const pickerPrinciples = miniGamePrinciplePickerGroups.flatMap((group) => (
@@ -93,7 +93,8 @@ export function selectedMiniGamePrincipleIds(state = {}) {
   ]);
 }
 
-export function renderMiniGamePrincipleLauncher(state = {}) {
+export function renderMiniGamePrincipleLauncher(state = {}, hotkey = "") {
+  const shortcut = codingHotkeyMarkup(hotkey);
   return `
     <section class="video-analysis-code-group video-analysis-mg-principle-launcher">
       <div class="video-analysis-code-group__header">
@@ -105,8 +106,10 @@ export function renderMiniGamePrincipleLauncher(state = {}) {
         data-video-analysis-mg-principles-open
         style="--video-analysis-button-color: #d97706"
         aria-haspopup="dialog"
+        ${shortcut.attribute}
       >
         <span class="video-analysis-code-button__label">MG Principle</span>
+        ${shortcut.badge}
         ${renderTagButtonFeedback(state, "mg")}
       </button>
     </section>

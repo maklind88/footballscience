@@ -145,6 +145,14 @@
     var(--fs-timeline-grid) calc(var(--fs-timeline-guide-step, 100%) - 1px) var(--fs-timeline-guide-step, 100%));
 }
 
+#analysisRoomWorkspace .video-analysis-fs-player-timeline .video-analysis-clip-block.is-positive::after {
+  box-shadow: inset 0 2px #3deaa9, inset 0 0 0 1px #0f1d1650;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-timeline .video-analysis-clip-block.is-development::after {
+  box-shadow: inset 0 2px #ffd078, inset 0 0 0 1px #0f1d1650;
+}
+
 /* Ruler, clip tracks and scrubbing share exactly the same horizontal bounds. */
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-playhead-rail {
   right: 0;

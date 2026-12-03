@@ -1,9 +1,9 @@
-import { groupCodingTemplateButtons } from "../services/codingTemplateService.js";
+import { canonicalCodingTargetField, groupCodingTemplateButtons } from "../services/codingTemplateService.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
 import { renderMiniGamePrincipleLauncher, renderMiniGamePrinciplePicker } from "./MiniGamePrinciplePicker.js";
 import { renderPanelBuilderOverlay } from "./PanelBuilderOverlay.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { ariaCodingHotkey, codingHotkeyIssue, formatCodingHotkey, isTagPanelGroup } from "../services/codingHotkeys.js";
+import { ariaCodingHotkey, codingHotkeyIssue, formatCodingHotkey, isTagPanelGroup, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderOutcomeTagLauncher, renderUnitLauncher, renderUnitPicker } from "./UnitOutcomeTags.js";
 
@@ -16,6 +16,8 @@ function renderButton(item = {}, state = {}) {
   const active = state.codingSession?.openTag?.buttonId === item.id;
   const durationSeconds = secondsFromMs(item.defaultDurationMs ?? item.endOffsetMs ?? 15000);
   const behavior = item.buttonBehavior || "create_tag";
+  const actionLabel = canonicalCodingTargetField(item.targetField || item.type) === "outcome" ? "sets clip outcome"
+    : behavior === "create_tag" ? `creates ${durationSeconds} second tag` : behavior;
   const hotkey = codingHotkeyIssue(item.hotkey) ? "" : formatCodingHotkey(item.hotkey);
   const shortcut = ariaCodingHotkey(item.hotkey);
   return `
@@ -23,7 +25,7 @@ function renderButton(item = {}, state = {}) {
       data-video-analysis-code-button="${escapeHtml(item.id)}"
       style="--video-analysis-button-color: ${escapeHtml(item.color || "#143522")}"
       ${shortcut ? `aria-keyshortcuts="${escapeHtml(shortcut)}"` : ""}
-      aria-label="${escapeHtml(`${item.label} ${behavior === "create_tag" ? `creates ${durationSeconds} second tag` : behavior}`)}">
+      aria-label="${escapeHtml(`${item.label} ${actionLabel}`)}">
       <span class="video-analysis-code-button__label">${escapeHtml(item.label)}</span>
       ${hotkey ? `<span class="video-analysis-code-button__meta"><kbd>${escapeHtml(hotkey)}</kbd></span>` : ""}
       ${renderTagButtonFeedback(state, `code:${item.id}`)}
@@ -99,11 +101,12 @@ function renderPlayersPanel(state = {}) {
 }
 
 function renderMomentTagLaunchers(state = {}) {
+  const hotkeys = momentHotkeysForTemplate(state.template);
   return `
     <section class="video-analysis-moment-tag-row" aria-label="Moment tags">
-      ${renderMiniGamePrincipleLauncher(state)}
-      ${renderUnitLauncher(state)}
-      ${renderOutcomeTagLauncher(state)}
+      ${renderMiniGamePrincipleLauncher(state, hotkeys.mg)}
+      ${renderUnitLauncher(state, hotkeys.unit)}
+      ${renderOutcomeTagLauncher(state, hotkeys)}
     </section>
   `;
 }

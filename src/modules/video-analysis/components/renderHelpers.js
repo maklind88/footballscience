@@ -1,3 +1,5 @@
+import { ariaCodingHotkey, formatCodingHotkey } from "../services/codingHotkeys.js";
+
 export function escapeHtml(value = "") {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -14,4 +16,12 @@ export function optionList(options = [], selected = "", getValue = (item) => ite
       return `<option value="${escapeHtml(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(getLabel(option))}</option>`;
     })
     .join("");
+}
+
+export function codingHotkeyMarkup(hotkey) {
+  const shortcut = ariaCodingHotkey(hotkey);
+  return {
+    attribute: shortcut ? `aria-keyshortcuts="${escapeHtml(shortcut)}"` : "",
+    badge: shortcut ? `<span class="video-analysis-code-button__meta"><kbd>${escapeHtml(formatCodingHotkey(hotkey))}</kbd></span>` : "",
+  };
 }

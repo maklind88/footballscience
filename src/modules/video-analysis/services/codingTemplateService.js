@@ -142,6 +142,7 @@ function buttonsFromList(type, items, hotkeys = [], group = type, groupSortOrder
     return button(`${type}-${slug(value)}`, type, label, value, hotkeys[index] || "", group, {
       groupSortOrder,
       sortOrder: index,
+      ...(type === "outcome" ? { buttonBehavior: "label_current" } : {}),
     });
   });
 }

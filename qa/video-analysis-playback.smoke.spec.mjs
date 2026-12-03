@@ -2155,7 +2155,7 @@ test("Video Analysis player buttons create IDP player clips from the playhead", 
   await expect(page.locator(".video-analysis-notifications")).toContainText("Alex Morgan player tag created.");
 });
 
-test("Video Analysis Unit and Development buttons create separate moment tags", async ({ page }) => {
+test("Unit creates a moment tag while Development only updates the existing clip", async ({ page }) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoAnalysisInitialState = {
       view: "workspace",
@@ -2193,7 +2193,8 @@ test("Video Analysis Unit and Development buttons create separate moment tags", 
     const video = document.querySelector("[data-video-analysis-video]");
     Object.defineProperty(video, "currentTime", { configurable: true, value: 33 });
   });
-  await page.locator("[data-video-analysis-unit-open]").click();
+  await expect(page.locator("[data-video-analysis-unit-open] kbd")).toHaveText("U");
+  await page.keyboard.press("u");
   await expect(page.locator(".video-analysis-unit-picker-panel")).toContainText("Unit");
   await page.locator('[data-video-analysis-unit-tag="Midfield"]').click();
   await expect.poll(() => page.evaluate(() => {
@@ -2213,17 +2214,20 @@ test("Video Analysis Unit and Development buttons create separate moment tags", 
     Object.defineProperty(video, "currentTime", { configurable: true, value: 44 });
   });
   await page.locator('[data-video-analysis-outcome-tag="Development"]').click();
+  await expect(page.locator(".video-analysis-notifications")).toContainText("Clip marked Development.");
   await expect.poll(() => page.evaluate(() => {
     const request = [...(window.__videoAnalysisRequests || [])].reverse().find((item) => item.action === "save-clip");
     return request?.body?.clip || null;
   })).toMatchObject({
-    startMs: 44000,
-    endMs: 59000,
-    phase: "Outcome",
-    subPhase: "Outcome",
+    id: expect.any(String),
+    expectedRevision: 1,
+    startMs: 33000,
+    endMs: 48000,
+    phase: "Unit",
+    subPhase: "Unit",
     outcome: "Development",
-    metadata: { clipKind: "outcome", labelOnly: true },
-    labels: [{ type: "outcome", value: "Development" }],
+    metadata: { clipKind: "unit", labelOnly: true },
+    labels: [{ type: "unit", value: "Midfield" }],
   });
 });
 

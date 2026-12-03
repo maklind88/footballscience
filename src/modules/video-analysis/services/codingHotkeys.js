@@ -57,3 +57,15 @@ export function codingButtonsForHotkey(template, hotkey) {
   // Old panels can contain hidden default bindings. Do not let a hidden binding shadow an editable one.
   return visible.length ? visible : matches.filter(item => (item.targetField || item.type) !== "phase");
 }
+
+export function momentHotkeysForTemplate(template = {}) {
+  const defaults = { mg: "m", unit: "u", Positive: "1", Development: "2" };
+  const fallback = "34567890";
+  const assigned = new Set();
+  return Object.fromEntries(Object.entries(defaults).map(([action, preferred]) => {
+    const key = [preferred, ...fallback].find(candidate =>
+      !assigned.has(candidate) && !codingButtonsForHotkey(template, candidate).length) || "";
+    if (key) assigned.add(key);
+    return [action, key];
+  }));
+}

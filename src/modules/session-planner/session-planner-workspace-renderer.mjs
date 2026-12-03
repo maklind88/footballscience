@@ -233,6 +233,9 @@ export function createSessionPlannerWorkspaceRenderer({
     <aside class="session-card session-tools-card">
       <section class="session-tool-panel" aria-label="Exercise visual">
         <div class="session-media-drop">
+          <div class="session-media-preview">
+            ${renderSessionPlannerExerciseVisual(getReadonlyTacticalView(block))}
+          </div>
           <div class="session-media-actions" role="group" aria-label="Exercise visual actions">
             <button type="button" data-session-preview-visual aria-label="Preview" title="Preview">
               ${renderSessionPlannerActionIcon("eye")}
@@ -240,9 +243,6 @@ export function createSessionPlannerWorkspaceRenderer({
             <button type="button" data-session-open-tacticalboard aria-label="Edit" title="Edit">
               ${renderSessionPlannerActionIcon("pencil")}
             </button>
-          </div>
-          <div class="session-media-preview">
-            ${renderSessionPlannerExerciseVisual(getReadonlyTacticalView(block))}
           </div>
         </div>
       </section>

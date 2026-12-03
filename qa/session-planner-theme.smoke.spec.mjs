@@ -479,16 +479,6 @@ for (const viewport of [
         await expect(icon).toHaveCSS("width", "14px");
         await expect(icon).toHaveCSS("height", "14px");
       }
-      if (viewport.width >= 1181) {
-        const centerInCard = (element) => {
-          const bounds = element.getBoundingClientRect();
-          return bounds.top + bounds.height / 2 - element.closest(".session-card").getBoundingClientRect().top;
-        };
-        const saveCenter = await root.locator(".session-builder-toolbar .session-builder-action-button-save").evaluate(centerInCard);
-        for (const action of await visualActions.getByRole("button").all()) {
-          expect(await action.evaluate(centerInCard)).toBeCloseTo(saveCenter, 0);
-        }
-      }
       await expect(exerciseVisual.locator('input[type="file"]')).toHaveCount(0);
       const exercisePreview = exerciseVisual.locator(".session-media-preview");
       await expect(exercisePreview).toHaveCSS("border-top-width", "0px");
@@ -510,14 +500,11 @@ for (const viewport of [
           panelRight: panelBounds.right - pitch.right,
           topGoalGap: topGoal.top - panelBounds.top,
           actionsUsableSize: actions.every((button) => button.width >= 36 && button.height >= 36),
-          actionsAbovePitch: actions.every((button) => button.bottom <= pitch.top),
-          actionsClearOfGoals: actions.every((button) => goals.every((goal) =>
-            button.right <= goal.left || button.left >= goal.right || button.bottom <= goal.top || button.top >= goal.bottom
-          )),
+          actionsBelowPitch: actions.every((button) => button.top >= frame.bottom),
           actionsSameSize: Math.abs(previewButton.width - previewButton.height) < 1 &&
             previewButton.width === editButton.width && previewButton.height === editButton.height,
           actionsSideBySide: previewButton.top === editButton.top && previewButton.right < editButton.left,
-          actionsRightAligned: Math.abs(editButton.right - pitch.right) < 1,
+          actionsCentered: Math.abs((previewButton.left + editButton.right) / 2 - (pitch.left + pitch.right) / 2) < 1,
           goalsFit: goals.length === 2 && goals.every((goal) => goal.top >= frame.top && goal.bottom <= frame.bottom),
         };
       });
@@ -525,15 +512,14 @@ for (const viewport of [
       expect(pitchLayout.left).toBeLessThanOrEqual(3);
       expect(pitchLayout.panelLeft).toBeCloseTo(pitchLayout.panelRight, 0);
       expect(pitchLayout.panelLeft).toBeLessThanOrEqual(8);
-      expect(pitchLayout.topGoalGap).toBeLessThanOrEqual(viewport.width >= 1181 ? 44 : 54);
+      expect(pitchLayout.topGoalGap).toBeLessThanOrEqual(16);
       expect(pitchLayout).toMatchObject({
         goalsFit: true,
         actionsUsableSize: true,
-        actionsAbovePitch: true,
-        actionsClearOfGoals: true,
+        actionsBelowPitch: true,
         actionsSameSize: true,
         actionsSideBySide: true,
-        actionsRightAligned: true,
+        actionsCentered: true,
       });
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });

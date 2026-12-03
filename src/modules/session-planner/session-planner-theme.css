@@ -9,8 +9,6 @@
 }
 
 #sessionPlannerWorkspace .session-planner-grid {
-  --session-visual-panel-top-padding: .3rem;
-  --session-visual-inset: .125rem;
   grid-template-columns: minmax(0, .7fr) minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
@@ -20,12 +18,11 @@
 }
 
 #sessionPlannerWorkspace .session-tool-panel:has(> .session-media-drop) {
-  padding-block-start: var(--session-visual-panel-top-padding);
-  padding-inline: .25rem;
+  padding: .3rem .25rem .5rem;
 }
 
 #sessionPlannerWorkspace .session-media-drop {
-  row-gap: .15rem;
+  row-gap: .4rem;
 }
 
 #sessionPlannerWorkspace .session-media-preview {
@@ -34,14 +31,13 @@
 }
 
 #sessionPlannerWorkspace .session-media-preview > .session-visual-board:not(.has-uploaded-image) {
-  --session-visual-runoff: var(--session-visual-inset);
+  --session-visual-runoff: .125rem;
   background: transparent;
 }
 
 #sessionPlannerWorkspace .session-media-actions {
   display: flex;
-  justify-content: flex-end;
-  margin-inline: var(--session-visual-inset);
+  justify-content: center;
 }
 
 #sessionPlannerWorkspace .session-media-actions > button {
@@ -800,28 +796,8 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 }
 
 @media (min-width: 1181px) {
-  #sessionPlannerWorkspace .session-tools-card:has(> .session-tool-panel > .session-media-drop) {
-    /* Give the nested visual toolbar the same top inset as the builder toolbar. */
-    padding-block-start: calc(1rem - var(--session-visual-panel-top-padding) - 1px);
-  }
-
-  #sessionPlannerWorkspace :is(.session-builder-toolbar, .session-media-actions) {
+  #sessionPlannerWorkspace .session-builder-toolbar {
     min-block-size: 2.5rem;
-  }
-
-  #sessionPlannerWorkspace .session-media-actions {
-    position: relative;
-    z-index: 1;
-    align-items: center;
-  }
-
-  /* Share the empty corners above an upright pitch with the aligned toolbar. */
-  #sessionPlannerWorkspace .session-media-preview:has(> .session-visual-board-mode-full:not(.session-visual-board-landscape, .has-uploaded-image)) {
-    margin-block-start: -.75rem;
-  }
-
-  #sessionPlannerWorkspace .session-media-drop {
-    row-gap: 0;
   }
 
   #sessionPlannerWorkspace .session-add-menu {

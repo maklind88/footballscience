@@ -13,7 +13,8 @@ for (const [width, expectedColumns, overallStatus] of [
     let syncReads = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", role: "GK", ownerId: "coach-1" };
+    const coachId = "6daab1ec-ac85-4f47-9307-b34b1fd620ed";
+    const profile = { playerId: "p1", playerName: "Test Player", position: "Goalkeeper", role: "GK", ownerId: coachId };
     const dashboardRow = {
       profile,
       focus: { title: "Receive under pressure" },
@@ -23,7 +24,7 @@ for (const [width, expectedColumns, overallStatus] of [
     };
     const comparisonRow = {
       ...dashboardRow,
-      profile: { ...profile, playerId: "p2", playerName: "Another Player" },
+      profile: { ...profile, playerId: "p2", playerName: "Another Player", ownerId: "" },
       overallStatus: overallStatus === "On Track" ? "New Clips To Review" : "On Track",
     };
     await page.route("**/__idp-refresh-test", (route) => route.fulfill({
@@ -47,7 +48,7 @@ for (const [width, expectedColumns, overallStatus] of [
       const root = document.getElementById("idpWorkspace");
       const context = {
         ui: { idpWorkspace: root }, win: window, canEdit: () => true,
-        users: [{ id: "coach-1", name: "Test Coach", role: "coach" }],
+        users: [],
       };
       root.addEventListener("click", module.handleClick);
       root.addEventListener("input", module.handleInput);
@@ -61,6 +62,14 @@ for (const [width, expectedColumns, overallStatus] of [
     const focus = row.locator(".idp-overview-focus");
     const coach = row.locator(":scope > .idp-overview-coach:last-child");
     await expect(row).toBeVisible();
+    await expect(coach.locator("strong")).toHaveText("—");
+    await expect(row).not.toContainText(coachId);
+    await expect(page.locator('[data-idp-player="p2"] .idp-overview-coach strong')).toHaveText("Unassigned");
+    await page.evaluate((id) => {
+      const { module, context } = window.idpTest;
+      context.users = [{ id, name: "Test Coach", role: "coach" }];
+      module.render(context);
+    }, coachId);
     expect(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(expectedColumns);
     await expect(page.locator(".idp-overview-row.is-header > span")).toHaveText([
       "Player", "Status", "Current Focus", "IDP Coach",

@@ -123,13 +123,17 @@ function getIdpCoachUsers(options = {}) {
   return getStaffUsers(options).filter((user) => normalizeUserRole(user) === idpCoachRole);
 }
 
+function resolveStaffName(id, options) {
+  const user = getDirectoryUsers(options).find((entry) => getUserId(entry) === id);
+  if (!user) return "";
+  const formatter = typeof options.formatUserName === "function" ? options.formatUserName : defaultFormatUserName;
+  const label = normalizeText(formatter(user), defaultFormatUserName(user));
+  return label === id && isLikelyTechnicalId(id) ? "" : label;
+}
+
 function formatStaffName(ownerId = "", options = {}) {
   const id = normalizeText(ownerId, "");
-  if (!id) return "Unassigned";
-  const user = getDirectoryUsers(options).find((entry) => getUserId(entry) === id);
-  if (!user) return id;
-  const formatter = typeof options.formatUserName === "function" ? options.formatUserName : defaultFormatUserName;
-  return normalizeText(formatter(user), defaultFormatUserName(user));
+  return id ? resolveStaffName(id, options) || "—" : "Unassigned";
 }
 
 function isLikelyTechnicalId(value = "") {
@@ -139,9 +143,7 @@ function isLikelyTechnicalId(value = "") {
 function timelineActorLabel(milestone = {}, options = {}) {
   const actorId = normalizeText(milestone.createdBy || milestone.created_by, "");
   if (!actorId) return "Actor not captured";
-  const actorLabel = formatStaffName(actorId, options);
-  if (actorLabel === actorId && isLikelyTechnicalId(actorId)) return "Staff member";
-  return actorLabel;
+  return resolveStaffName(actorId, options) || (isLikelyTechnicalId(actorId) ? "Staff member" : actorId);
 }
 
 function timelineSourceLabel(value = "") {

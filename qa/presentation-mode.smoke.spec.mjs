@@ -509,10 +509,9 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="video"]')).toBeVisible();
   await expect(presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="match-squad"]')).toBeVisible();
   await expect(presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="starting-xi"]')).toBeVisible();
-  page.once("dialog", async (dialog) => {
-    await dialog.accept("Starting XI");
-  });
   await presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="starting-xi"]').click();
+  await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Starting XI");
+  await page.getByRole("button", { name: "Create slide", exact: true }).click();
   const lineupSlide = presentation.locator(".presentation-slide-lineup");
   await expect(lineupSlide).toBeVisible();
   const lineupGeometry = await lineupSlide.locator(".presentation-lineup-pitch").evaluate((pitch) => {
@@ -719,10 +718,9 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator("[data-presentation-text-box-shell][data-presentation-text-box-kind='video']")).toHaveCount(0);
   await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
   await expect(presentation.locator(".presentation-new-slide-popover")).toBeVisible();
-  page.once("dialog", async (dialog) => {
-    await dialog.accept("Question");
-  });
   await presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="media"]').click();
+  await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Question");
+  await page.getByRole("button", { name: "Create slide", exact: true }).click();
   const imageSlide = presentation.locator(".presentation-slide-info");
   await expect(imageSlide.locator(".presentation-info-media-panel.is-image.is-empty")).toBeVisible();
   await expect(imageSlide.locator(".presentation-info-media-empty-mark")).toHaveCount(0);
@@ -776,10 +774,9 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator(".presentation-slide-tabs")).not.toContainText("Question");
   await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
   await expect(presentation.locator(".presentation-new-slide-popover")).toBeVisible();
-  page.once("dialog", async (dialog) => {
-    await dialog.accept("Video Analysis");
-  });
   await presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="video"]').click();
+  await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Video Analysis");
+  await page.getByRole("button", { name: "Create slide", exact: true }).click();
   const videoSlide = presentation.locator(".presentation-slide-info");
   await expect(videoSlide.locator(".presentation-info-media-panel.is-video.is-empty")).toBeVisible();
   await expect(videoSlide.locator("[data-presentation-info-media-pick='video']")).toContainText("Choose Video");
@@ -1552,10 +1549,9 @@ test("Presentation Mode sends a complete custom slide to another date without re
   const [sourceYear, sourceMonth, sourceDay] = sourceDate.split("-").map(Number);
   const targetDate = new Date(Date.UTC(sourceYear, sourceMonth - 1, sourceDay + 1)).toISOString().slice(0, 10);
   await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
-  page.once("dialog", async (dialog) => {
-    await dialog.accept("Opponent briefing");
-  });
   await presentation.locator('.presentation-new-slide-popover [data-presentation-add-info="bullets"]').click();
+  await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Opponent briefing");
+  await page.getByRole("button", { name: "Create slide", exact: true }).click();
   const sourceSlide = presentation.locator(".presentation-slide-info");
   await expect(sourceSlide.locator(".presentation-info-title")).toHaveValue("Opponent briefing");
   const sourceSlideId = await sourceSlide.getAttribute("data-presentation-slide-id");

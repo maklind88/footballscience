@@ -320,8 +320,8 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(controlHtml).toContain("data-presentation-add-text-box");
   expect(controlHtml).toContain('data-presentation-add-media="image"');
   expect(controlHtml).toContain('data-presentation-add-media="video"');
-  expect(controlHtml).toContain("Choose local image");
-  expect(controlHtml).toContain("Choose local video");
+  expect(controlHtml).toContain("Choose an image from your device");
+  expect(controlHtml).toContain("Choose a clip from your device");
   expect(controlHtml).toContain('data-presentation-add-shape="rect"');
   expect(controlHtml).toContain("data-presentation-insert-symbol");
   expect(controlHtml).toContain("data-presentation-add-info-menu");

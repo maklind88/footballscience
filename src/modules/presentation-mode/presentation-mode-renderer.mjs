@@ -1,3 +1,4 @@
+import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
 import { renderLayoutGallery } from "./presentation-layout-gallery.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
@@ -81,10 +82,6 @@ const shapeOptions = [
   { type: "line", label: "Line" },
   { type: "arrow", label: "Arrow" },
   { type: "star", label: "Star" },
-];
-const mediaInsertOptions = [
-  { kind: "image", label: "Image", description: "Choose local image" },
-  { kind: "video", label: "Video", description: "Choose local video" },
 ];
 const slideTemplateOptions = [
   {
@@ -311,7 +308,8 @@ export function createPresentationModeRenderer(options = {}) {
           <span class="presentation-theme-button-mark" aria-hidden="true" style="--mark-a: ${escapeHtml(style.accentColor)}; --mark-b: ${escapeHtml(style.backgroundColor)};"></span>
           <strong>Theme</strong>
         </summary>
-        <div class="presentation-theme-popover" role="group" aria-label="Slide theme">
+        <div class="presentation-theme-popover presentation-menu-panel" role="group" aria-label="Slide theme">
+          ${renderMenuHeader("Theme", escapeHtml, "Choose a look for this slide, then fine-tune its colors.")}
           <div class="presentation-theme-card-grid">
             ${presentationThemeOptions
               .filter((theme) => theme.value !== "custom")
@@ -546,75 +544,10 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderInsertControl(model = {}) {
-    const quickSymbols = symbolOptions.slice(0, 10);
-    return `
-      <details class="presentation-insert-menu" data-presentation-insert-menu>
-        <summary class="presentation-tool-button presentation-insert-button" aria-label="Insert content">
-          Insert
-        </summary>
-        <div class="presentation-insert-popover" role="group" aria-label="Insert content">
-          <div class="presentation-insert-section is-primary">
-            <button type="button" data-presentation-add-text-box>
-              ${renderToolbarIcon("text", "A")}
-              <span>
-                <strong>Text</strong>
-                <small>Movable text box</small>
-              </span>
-            </button>
-            ${mediaInsertOptions
-              .map(
-                (item) => `
-                  <button type="button" data-presentation-add-media="${escapeHtml(item.kind)}">
-                    ${renderToolbarIcon(item.kind, "")}
-                    <span>
-                      <strong>${escapeHtml(item.label)}</strong>
-                      <small>${escapeHtml(item.description)}</small>
-                    </span>
-                  </button>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="presentation-insert-section">
-            <strong>Shapes</strong>
-            <div class="presentation-insert-chip-grid">
-              ${shapeOptions
-                .map(
-                  (shape) => `
-                    <button
-                      type="button"
-                      class="${model.shapeDrawTool === shape.type ? "is-active" : ""}"
-                      data-presentation-add-shape="${escapeHtml(shape.type)}"
-                      aria-label="${escapeHtml(`Draw ${shape.label}`)}"
-                    >
-                      <span class="presentation-shape-preview is-${escapeHtml(shape.type)}" aria-hidden="true"></span>
-                      <span>${escapeHtml(shape.label)}</span>
-                    </button>
-                  `
-                )
-                .join("")}
-            </div>
-          </div>
-          <div class="presentation-insert-section">
-            <strong>Symbols</strong>
-            <div class="presentation-symbol-grid is-compact" role="group" aria-label="Insert quick symbol">
-              ${quickSymbols
-                .map(
-                  (symbol) => `
-                    <button
-                      type="button"
-                      data-presentation-insert-symbol="${symbol.value}"
-                      title="${escapeHtml(`Insert ${symbol.label}`)}"
-                      aria-label="${escapeHtml(`Insert ${symbol.label}`)}"
-                    >${symbol.value}</button>
-                  `
-                )
-                .join("")}
-            </div>
-          </div>
-        </div>
-      </details>
-    `;
+    return `<details class="presentation-insert-menu" data-presentation-insert-menu>
+      <summary class="presentation-tool-button presentation-insert-button" aria-label="Insert content">Insert</summary>
+      ${renderInsertGallery({ model, shapes: shapeOptions, symbols: symbolOptions, escapeHtml })}
+    </details>`;
   }
 
   function renderNewSlideControl(model = {}) {
@@ -659,7 +592,8 @@ export function createPresentationModeRenderer(options = {}) {
           ${renderToolbarIcon(options.icon || "tool", options.iconLabel || "")}
           <span>${escapeHtml(label)}</span>
         </summary>
-        <div class="presentation-tool-popover-panel">
+        <div class="presentation-tool-popover-panel presentation-menu-panel" role="group" aria-label="${escapeHtml(`${label} tools`)}">
+          ${renderMenuHeader(label, escapeHtml)}
           ${body}
         </div>
       </details>

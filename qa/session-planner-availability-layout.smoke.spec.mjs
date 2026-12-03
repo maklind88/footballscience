@@ -28,12 +28,12 @@ for (const width of [1418, 390]) {
     });
     const meta = page.locator('.session-player-board-meta');
     const count = meta.locator('.session-player-board-available-count');
-    await expect(meta.locator(':scope > *')).toHaveText(['Block 1 (21 + 3)', '25%+']);
+    await expect(meta).toHaveText('Block 1 (21 + 3)');
     await expect(count).toHaveAttribute('aria-label', '21 outfield players + 3 goalkeepers available');
     await page.evaluate(() => {
       document.querySelector('#board').innerHTML = window.countRenderer.renderPlayerBoard({ title: 'Activation', label: 'Warm Up' });
     });
-    await expect(meta.locator(':scope > *')).toHaveText(['Warm Up (21 + 3)', '10%+']);
+    await expect(meta).toHaveText('Warm Up (21 + 3)');
     const out = page.locator('.session-player-board-warning-row.is-out');
     await expect(out.locator('strong')).toHaveText('4 Players out');
     const board = await page.locator('.session-player-board-launch').boundingBox();

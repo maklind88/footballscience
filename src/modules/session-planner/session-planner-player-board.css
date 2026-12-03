@@ -39,7 +39,7 @@
   gap: .2rem .42rem;
 }
 
-.session-player-board-panel .session-player-board-meta :is(span, strong) {
+.session-player-board-panel .session-player-board-meta span {
   min-height: auto;
   padding: 0;
   background: none;
@@ -51,15 +51,6 @@
 
 .session-player-board-block-context {
   gap: .26rem;
-}
-
-.session-player-board-panel .session-player-board-meta > strong::before {
-  content: "";
-  width: .2rem;
-  height: .2rem;
-  margin-inline-end: .42rem;
-  border-radius: 50%;
-  background: var(--fs-text-subtle);
 }
 
 .session-player-board-panel .session-player-board-meta .session-player-board-available-count {

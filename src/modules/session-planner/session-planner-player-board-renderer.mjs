@@ -600,7 +600,6 @@ return `
           <h3 class="session-tool-panel-head" id="sessionPlayerBoardPanelTitle">Player Board</h3>
           <div class="session-player-board-meta">
             <span class="session-player-board-block-context">${escapeHtml(rule.label)} ${renderPlayerBoardAvailableCount(boardPlayers, block, { parenthesized: true })}</span>
-            <strong title="Availability threshold">${escapeHtml(rule.valueLabel)}</strong>
           </div>
         </div>
         ${awardAction}

@@ -573,13 +573,14 @@ function renderPlayerBoardColours(selectedDisabled) {
   `;
 }
 
-function renderPlayerBoardAvailableCount(boardPlayers, block) {
+function renderPlayerBoardAvailableCount(boardPlayers, block, { parenthesized = false } = {}) {
   const players = boardPlayers.filter((item) =>
     !item.player?.playerBoardCustom || getPlayerBoardCustomPerson(block, item.player.id)?.kind !== "staff"
   );
   const goalkeepers = players.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
   const outfield = players.length - goalkeepers;
-  return `<span class="session-player-board-available-count" aria-label="${outfield} outfield players + ${goalkeepers} goalkeepers available" title="Outfield players + goalkeepers">${outfield} + ${goalkeepers}</span>`;
+  const count = `${outfield} + ${goalkeepers}`;
+  return `<span class="session-player-board-available-count" aria-label="${outfield} outfield players + ${goalkeepers} goalkeepers available" title="Outfield players + goalkeepers">${parenthesized ? `(${count})` : count}</span>`;
 }
 
 function renderSessionPlannerPlayerBoard(block, { awardAction = "" } = {}) {
@@ -598,9 +599,8 @@ return `
         <div class="session-player-board-panel-identity">
           <h3 class="session-tool-panel-head" id="sessionPlayerBoardPanelTitle">Player Board</h3>
           <div class="session-player-board-meta">
-            <span>${escapeHtml(rule.label)}</span>
+            <span class="session-player-board-block-context">${escapeHtml(rule.label)} ${renderPlayerBoardAvailableCount(boardPlayers, block, { parenthesized: true })}</span>
             <strong title="Availability threshold">${escapeHtml(rule.valueLabel)}</strong>
-            <small>${renderPlayerBoardAvailableCount(boardPlayers, block)}</small>
           </div>
         </div>
         ${awardAction}

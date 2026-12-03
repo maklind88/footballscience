@@ -820,13 +820,13 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   const latest = checkins[0] || {};
   const playerAttempts = detail.playerGoalAttempts?.find(({ goalId }) => goalId === goal.id);
   const progress = goalProgress(goal);
-  const role = goalRoleLabel(goal.goalRole);
-  const isLeadership = goal.goalRole === "leadership" || goal.category === "Leadership";
+  const isLeadership = goalSlotRole(goal) === "leadership";
+  const label = isLeadership ? "Leadership" : `${goalRoleLabel(goal.goalRole)} / ${goal.category || "Tactical"}`;
   return `
     <article class="idp-goal-card${isLeadership ? " is-leadership" : ""}">
       <header>
         <div>
-          <span>${escapeHtml(role)} / ${escapeHtml(goal.category || "Tactical")}</span>
+          <span>${escapeHtml(label)}</span>
           <strong>${escapeHtml(goal.title || "Development goal")}</strong>
         </div>
         <small class="idp-goal-status is-${escapeHtml(statusTone(goal.status || "active"))}">${escapeHtml(goal.status || "active")}</small>

@@ -126,11 +126,14 @@ for (const width of [1450, 390]) {
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
     await expect(placeholders).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
-    await expect(page.getByRole("region", { name: "Leadership goal", exact: true })).toContainText("Organise the midfield before the restart");
+    const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
+    await expect(leadership).toContainText("Organise the midfield before the restart");
+    await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
     await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     const preview = page.getByRole("article", { name: "Development goals" }).getByRole("region", { name: "Supporting goal" });
     await expect(preview.getByText("First touch into space", { exact: true })).toBeVisible();
     await expect(preview.getByText(goal.title, { exact: true })).toBeHidden();

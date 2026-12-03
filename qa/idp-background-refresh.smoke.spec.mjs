@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+const clipsStatus = "New Clips To Review";
+const clipsLabel = "Clips to Review";
+const clipsShortcutName = "Clips to Review for Test Player. Open Clip Bank.";
+
 for (const [width, expectedColumns, overallStatus] of [
   [1450, 4, "On Track"],
-  [1000, 4, "New Clips To Review"],
+  [1000, 4, clipsStatus],
   [850, 2, "Review Due"],
-  [390, 2, "New Clips To Review"],
+  [390, 2, clipsStatus],
 ]) {
   test(`IDP background sync preserves DOM, focus and unaffected sections at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -25,7 +29,7 @@ for (const [width, expectedColumns, overallStatus] of [
     const comparisonRow = {
       ...dashboardRow,
       profile: { ...profile, playerId: "p2", playerName: "Another Player", ownerId: "" },
-      overallStatus: overallStatus === "On Track" ? "New Clips To Review" : "On Track",
+      overallStatus: overallStatus === "On Track" ? clipsStatus : "On Track",
     };
     await page.route("**/__idp-refresh-test", (route) => route.fulfill({
       contentType: "text/html",
@@ -34,7 +38,7 @@ for (const [width, expectedColumns, overallStatus] of [
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       if (action === "sync") syncReads += 1;
-      const clipBank = overallStatus === "New Clips To Review"
+      const clipBank = overallStatus === clipsStatus
         ? [{ id: "pending-clip", playerId: "p1", phase: "In Possession", videoTitle: "Test Player training clip", status: "New" }]
         : [];
       const payload = action === "dashboard" ? { players: [dashboardRow, comparisonRow] }
@@ -83,8 +87,9 @@ for (const [width, expectedColumns, overallStatus] of [
     const nameBox = await player.getByText("Test Player", { exact: true }).boundingBox();
     const badge = status.locator(".idp-status-pill");
     const comparisonBadge = page.locator('[data-idp-player="p2"] .idp-overview-status .idp-status-pill');
-    await expect(badge).toHaveText(overallStatus);
-    await expect(comparisonBadge).toHaveText(comparisonRow.overallStatus);
+    const statusLabel = overallStatus === clipsStatus ? clipsLabel : overallStatus;
+    await expect(badge).toHaveText(statusLabel);
+    await expect(comparisonBadge).toHaveText(comparisonRow.overallStatus === clipsStatus ? clipsLabel : comparisonRow.overallStatus);
     await expect(badge).toBeInViewport({ ratio: 1 });
     const badgeBox = await badge.boundingBox();
     const comparisonBadgeBox = await comparisonBadge.boundingBox();
@@ -148,7 +153,7 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(playerButton).toBeFocused();
     await expect(row).toHaveCSS("outline-style", "solid");
     await expect(playerButton).toHaveCSS("outline-style", "none");
-    if (overallStatus === "New Clips To Review") {
+    if (overallStatus === clipsStatus) {
       await page.keyboard.press("Tab");
       await expect(badge).toBeFocused();
       await expect(badge).toHaveCSS("outline-style", "solid");
@@ -166,11 +171,11 @@ for (const [width, expectedColumns, overallStatus] of [
     await filterButton.click();
     await page.getByRole("option", { name: /All IDP Coaches/ }).click();
     await expect(row).toBeVisible();
-    const bankShortcut = row.getByRole("button", { name: /New Clips To Review/ });
+    const bankShortcut = row.getByRole("button", { name: clipsShortcutName, exact: true });
     const clipBankTab = page.getByRole("button", { name: "Clip Bank", exact: true });
     const clipSearch = page.getByRole("searchbox", { name: "Search clips" });
     const clip = page.locator(".idp-clip-bank-row").filter({ hasText: "Test Player training clip" });
-    if (overallStatus === "New Clips To Review") {
+    if (overallStatus === clipsStatus) {
       if (width === 390) await bankShortcut.press("Enter");
       else await bankShortcut.click();
       await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
@@ -194,9 +199,9 @@ for (const [width, expectedColumns, overallStatus] of [
     const header = page.locator(".idp-header.is-player-context");
     await expect(header.getByRole("heading", { name: "Test Player" })).toBeVisible();
     const headerStatus = header.locator(".idp-profile-header-status");
-    await expect(headerStatus).toHaveText(overallStatus);
-    if (overallStatus === "New Clips To Review") {
-      await header.getByRole("button", { name: /New Clips To Review/ }).press("Space");
+    await expect(headerStatus).toHaveText(statusLabel);
+    if (overallStatus === clipsStatus) {
+      await header.getByRole("button", { name: clipsShortcutName, exact: true }).press("Space");
       await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
       await expect(clipBankTab).toBeFocused();
       await expect(clip).toBeVisible();

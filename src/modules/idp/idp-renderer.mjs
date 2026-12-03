@@ -56,6 +56,7 @@ function escapeHtml(value = "") {
 
 function coachLabel(value = "") {
   return String(value ?? "")
+    .replace(/^New Clips To Review$/, "Clips to Review")
     .replace(/\bNeeds Evidence\b/g, "Needs Observation")
     .replace(/\bAdd Evidence\b/g, "Add Observation")
     .replace(/\bAdd evidence\b/g, "Add observation")

@@ -727,6 +727,7 @@ export function handleClick(event) {
     runtime?.store.setState({
       ui: {
         actionMode: actionTrigger.dataset.idpAction || "",
+        newFocusLevel: actionTrigger.dataset.idpNewFocusLevel || "",
         editEvidenceId: "",
         editGoalId: "",
         error: "",

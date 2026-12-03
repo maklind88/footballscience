@@ -9,6 +9,7 @@ export const idpInitialUiState = Object.freeze({
   profileView: "development",
   clipBankSearchQuery: "",
   actionMode: "",
+  newFocusLevel: "",
   editEvidenceId: "",
   editGoalId: "",
   message: "",

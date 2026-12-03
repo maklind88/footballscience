@@ -16,9 +16,10 @@ export function renderFocusSelect(detail, selectedId = "", { required = false, a
     </select></label>`;
 }
 
-export function renderFocusLevelSelect(detail, focus) {
+export function renderFocusLevelSelect(detail, focus, initialLevel = "") {
   const available = availableFocusLevels(detail, focus?.id);
-  const selected = focus ? focusLevel(focus) : available[0];
+  const defaultLevel = available.includes(initialLevel) ? initialLevel : available[0];
+  const selected = focus ? focusLevel(focus) : defaultLevel;
   return `<label><span>Priority</span><select name="focusLevel" required>
     ${Object.entries(focusLevels).map(([value, label]) => `<option value="${value}" ${value === selected ? "selected" : ""} ${available.includes(value) || value === selected ? "" : "disabled"}>${label}</option>`).join("")}
   </select></label>`;

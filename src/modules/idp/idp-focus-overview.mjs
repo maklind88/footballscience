@@ -49,17 +49,36 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
   </article>`;
 }
 
+function renderEmptySlot(level, canAdd) {
+  const label = focusLevels[level];
+  return `<article class="idp-focus-slot-empty">
+    <h3>${label}</h3>
+    ${canAdd
+      ? `<button type="button" data-idp-action="new-focus" data-idp-new-focus-level="${level}" aria-label="Add focus (${label})"><span aria-hidden="true">+</span> Add focus</button>`
+      : '<span>Not set</span>'}
+  </article>`;
+}
+
 export function renderFocusOverview(detail, { selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [] } = {}) {
   const focuses = orderedFocuses(detail);
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
   const active = focuses.filter((focus) => !isPrevious(focus));
   const history = focuses.filter(isPrevious);
   const card = (focus) => renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary);
+  const available = canEdit && !inactive ? availableFocusLevels(detail) : [];
+  const slots = Object.keys(focusLevels).map((level) => ({ level, focuses: [] }));
+  for (const focus of active) {
+    const slot = slots.find(({ level }) => level === focusLevel(focus)) || slots[0];
+    slot.focuses.push(focus);
+  }
+  const canAddToFilledSlot = slots.some(({ level, focuses }) => focuses.length && available.includes(level));
   return `<section class="idp-focus-overview idp-current-focus-card" aria-label="Development focuses">
     <header class="idp-focus-overview-head"><h2>Development focuses <span>${active.length}</span></h2>
-      ${canEdit && !inactive && availableFocusLevels(detail).length ? '<button type="button" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}
+      ${canAddToFilledSlot ? '<button type="button" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}
     </header>
-    ${active.length ? `<div class="idp-focus-card-grid">${active.map(card).join("")}</div>` : `<p class="idp-focus-empty">${inactive ? "No active IDP" : "No active focus yet"}</p>`}
+    <div class="idp-focus-card-grid">${slots.map(({ level, focuses }) => `<div class="idp-focus-slot" data-idp-focus-slot="${level}">
+      ${focuses.length ? focuses.map(card).join("") : renderEmptySlot(level, available.includes(level))}
+    </div>`).join("")}</div>
     ${history.length ? `<details class="idp-focus-history" ${history.some((focus) => focus.id === expandedId) ? "open" : ""}><summary>Previous focuses (${history.length})</summary><div class="idp-focus-card-grid">${history.map(card).join("")}</div></details>` : ""}
     ${strengths.length ? `<div class="idp-focus-strengths"><span>Player strengths</span><div class="idp-strength-row">${strengths.map((item) => `<span>${escape(item)}</span>`).join("")}</div></div>` : ""}
   </section>`;

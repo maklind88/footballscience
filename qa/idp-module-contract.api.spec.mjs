@@ -1453,7 +1453,9 @@ test("idp renderer separates the overview from the player development profile", 
   expect(focusCardHtml).toContain('data-idp-action="new-focus"');
   expect(focusCardHtml).not.toContain("idp-current-focus-body");
   expect(profileHtml).toContain("idp-current-focus-card");
-  expect(profileHtml).toContain("No active focus yet");
+  expect(profileHtml).toContain('data-idp-focus-slot="main"');
+  expect(profileHtml).toContain('data-idp-focus-slot="secondary"');
+  expect(profileHtml).toContain('data-idp-focus-slot="personal"');
   expect(profileHtml).not.toContain("Coach cue");
   expect(profileHtml).not.toContain("Receive under pressure so the player");
   expect(profileHtml).toContain("Player Board");
@@ -2809,7 +2811,9 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(html).toMatch(/idp-profile-header-meta">\s*<span>Forward \/ ST<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Unassigned<\/strong><\/span>/);
   expect(html).not.toContain("idp-profile-stage");
   expect(html).toContain("IDP is inactive from Squad Room");
-  expect(html).toContain("No active IDP");
+  expect(html).toContain("No Active IDP");
+  expect(html.match(/class="idp-focus-slot-empty"/g)).toHaveLength(3);
+  expect(html).not.toContain('data-idp-action="new-focus"');
   expect(html).not.toContain("Old active focus");
   expect(html).not.toContain("data-idp-action=\"focus\"");
 

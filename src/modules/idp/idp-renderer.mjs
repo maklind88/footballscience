@@ -1142,14 +1142,14 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
   `;
 }
 
-function renderFocusForm(focus = null, detail = {}) {
+function renderFocusForm(focus = null, detail = {}, initialLevel = "") {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const hasSavedFocus = Boolean(focusId);
   return `
     <form class="idp-action-form" data-idp-create-focus>
       <input type="hidden" name="focusId" value="${escapeHtml(focusId)}">
       <input type="hidden" name="rowVersion" value="${escapeHtml(focus?.rowVersion || 1)}">
-      ${renderFocusLevelSelect(detail, focus)}
+      ${renderFocusLevelSelect(detail, focus, initialLevel)}
       <label>
         <span>Focus</span>
         <input name="title" value="${escapeHtml(focus?.title || "")}" placeholder="Current focus" required>
@@ -1400,7 +1400,9 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
             ? renderGoalCheckinForm(editingGoal)
             : mode === "review"
               ? renderReviewForm(focus, state.playerDetail)
-              : renderFocusForm(mode === "new-focus" ? null : focus, state.playerDetail);
+              : mode === "new-focus"
+                ? renderFocusForm(null, state.playerDetail, state.ui?.newFocusLevel)
+                : renderFocusForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">

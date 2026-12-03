@@ -63,12 +63,14 @@ for (const width of [1450, 390]) {
       module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true });
     });
     await page.locator('[data-idp-player="p1"]').click();
-    await page.locator('[data-idp-action="new-focus"]').click();
+    const supportingSlot = page.locator('[data-idp-focus-slot="secondary"]');
+    await supportingSlot.getByRole("button", { name: "Add focus (Supporting focus)", exact: true }).click();
     const focusForm = page.locator("[data-idp-create-focus]");
     await expect(focusForm.locator('[name="focusLevel"]')).toHaveValue("secondary");
     await focusForm.locator('[name="title"]').fill("Scanning before receiving");
     await focusForm.getByRole("button", { name: "Save focus", exact: true }).click();
-    await expect(page.locator('[data-idp-select-focus="secondary-focus"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(supportingSlot.locator('[data-idp-select-focus="secondary-focus"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(supportingSlot.locator(".idp-focus-slot-empty")).toHaveCount(0);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
     await page.locator('[data-idp-select-focus="main-focus"]').click();
     await page.locator('[data-idp-edit-focus="main-focus"]').click();

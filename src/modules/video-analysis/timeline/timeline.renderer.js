@@ -94,14 +94,18 @@ function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts 
   return `
     <label class="video-analysis-timeline-view-select">
       <span>Timeline</span>
-      <select data-video-analysis-timeline-lane-select aria-label="Timeline view"${statusText ? " disabled" : ""}>
-        ${statusText ? `<option value="">${statusText}</option>` : `
-        ${activeLaneMode === "workspace" ? `<option value="workspace" selected>Custom (${escapeHtml(clipCount)})</option>` : ""}
-        ${TIMELINE_LANE_MODES.map((mode) => `
-          <option value="${escapeHtml(mode.id)}"${activeLaneMode === mode.id ? " selected" : ""}>${escapeHtml(formatTimelineModeLabel(mode, modeCounts, activeLaneMode, clipCount))}</option>
-        `).join("")}
-        `}
-      </select>
+      <span class="video-analysis-timeline-view-control${!statusText && activeLaneMode !== "all" ? " is-filtered" : ""}">
+        <select data-video-analysis-timeline-lane-select aria-label="Timeline view"${statusText ? " disabled" : ""}>
+          ${statusText ? `<option value="">${statusText}</option>` : `
+          ${activeLaneMode === "workspace" ? `<option value="workspace" selected>Custom (${escapeHtml(clipCount)})</option>` : ""}
+          ${TIMELINE_LANE_MODES.map((mode) => `
+            <option value="${escapeHtml(mode.id)}"${activeLaneMode === mode.id ? " selected" : ""}>${escapeHtml(formatTimelineModeLabel(mode, modeCounts, activeLaneMode, clipCount))}</option>
+          `).join("")}
+          `}
+        </select>
+        ${playerHeaderIcon("listFilter")}
+        ${playerHeaderIcon("chevronDown")}
+      </span>
     </label>
   `;
 }

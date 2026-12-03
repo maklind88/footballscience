@@ -31,23 +31,71 @@
   align-self: stretch;
   align-content: center;
   gap: 3px;
-  padding: 0 8px 0 10px;
+  padding: 3px 8px;
   border: 0;
   background: var(--fs-timeline-header);
   box-shadow: 1px 0 var(--fs-timeline-line);
 }
 
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-select select {
-  min-height: 25px;
-  padding: 0 5px 0 7px;
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control {
+  position: relative;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select {
+  display: block;
+  block-size: 28px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 23px 0 27px;
   border: 1px solid var(--fs-timeline-line);
-  border-radius: 4px;
+  border-radius: 6px;
   color: var(--fs-timeline-ink);
   background: var(--fs-timeline-paper);
   box-shadow: none;
-  appearance: auto;
+  appearance: none;
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control svg {
+  position: absolute;
+  inset-block-start: 50%;
+  width: 14px;
+  height: 14px;
+  color: var(--fs-timeline-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.video-analysis-timeline-view-control svg:first-of-type {
+  inset-inline-start: 8px;
+}
+
+.video-analysis-timeline-view-control svg:last-of-type {
+  inset-inline-end: 7px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control.is-filtered svg:first-of-type {
+  color: var(--fs-timeline-accent);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control.is-filtered select {
+  background: var(--fs-timeline-selection);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select:not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--fs-timeline-accent);
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select:focus-visible {
+  outline: 2px solid var(--fs-timeline-accent);
+  outline-offset: 1px;
+}
+
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select:disabled {
+  cursor: default;
 }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline [data-video-analysis-timeline-module] .video-analysis-timeline-ruler {

@@ -1,7 +1,7 @@
 export function preserveClipBrowserFocus(root) {
   const focused = root.querySelector(":focus");
   const attribute = [
-    "data-video-analysis-timeline-category-label", "data-video-analysis-seek",
+    "data-video-analysis-timeline-lane-select", "data-video-analysis-timeline-category-label", "data-video-analysis-seek",
     "data-playlist-library-open", "data-playlist-library-sort", "data-playlist-library-page",
   ].find(name => focused?.hasAttribute(name));
   if (!attribute) return () => {};

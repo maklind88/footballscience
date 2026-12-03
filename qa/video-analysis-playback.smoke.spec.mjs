@@ -1010,7 +1010,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(page.locator('[data-video-analysis-presentation-drop-section="player-focus"]')).toContainText("2");
 });
 
-test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }) => {
+test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, testInfo) => {
   await installPreloadedVideoFixture(page, () => {
     const phases = ["In Possession", "Out of Possession", "Offensive Transition", "Defensive Transition", "Set Pieces"];
     const outcomes = ["Positive", "Development", "Neutral"];
@@ -1060,14 +1060,25 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }) =
   await page.goto("/qa/video-analysis-browser-smoke.html", { waitUntil: "domcontentloaded" });
 
   const timeline = page.locator("[data-video-analysis-timeline-module]");
+  const view = timeline.getByRole("combobox", { name: "Timeline view" });
+  const viewControl = timeline.locator(".video-analysis-timeline-view-control");
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-density", "dense");
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-clip-count", "500");
   await expect(page.locator(".video-analysis-timeline-status")).toHaveCount(0);
-  await expect(page.locator("[data-video-analysis-timeline-lane-select] option").first()).toContainText("All Tags (500)");
+  await expect(view.locator("option").first()).toHaveText("All Tags (500)");
+  await expect(viewControl).not.toHaveClass(/is-filtered/);
   await expect(page.locator(".video-analysis-code-window-dock [data-video-analysis-code-window]")).toBeVisible();
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(500);
   await expect(page.locator(".video-analysis-clip-block__copy small")).toHaveCount(0);
-  await page.locator("[data-video-analysis-timeline-lane-select]").selectOption("subPhase");
+  await view.focus();
+  await view.selectOption("subPhase");
+  await expect(view).toHaveValue("subPhase");
+  await expect(view).toBeFocused();
+  await expect(viewControl).toHaveClass(/is-filtered/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(view).toHaveValue("subPhase");
+  await viewControl.screenshot({ path: testInfo.outputPath("mobile-timeline-filter.png") });
+  await page.setViewportSize({ width: 1418, height: 763 });
   const subPhaseLane = page.locator('[data-video-analysis-timeline-category-label="Build Up"]');
   await expect(subPhaseLane).toContainText("Build Up (250)");
   await expect(subPhaseLane).toContainText("0:00:14 - 1:56:41");

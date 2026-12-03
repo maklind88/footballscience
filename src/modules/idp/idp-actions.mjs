@@ -271,8 +271,11 @@ export function createIdpActions({ store, api, context = {} }) {
   async function selectPlayer(playerId, options = {}) {
     const generation = ++loadGeneration;
     const safePlayerId = normalizeText(playerId, 160);
-    const currentUi = store.getState().ui || {};
+    const { ui: currentUi, playerDetail } = store.getState();
+    const fallbackPlayer = findSquadPlayer(getSquadState(), safePlayerId);
+    const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
     store.setState({
+      ...(fallbackDetail || playerDetail?.profile?.playerId !== safePlayerId ? { playerDetail: fallbackDetail } : {}),
       ui: {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
@@ -296,21 +299,17 @@ export function createIdpActions({ store, api, context = {} }) {
         clipPreviewObjectUrl: "",
       },
     });
-    const fallbackPlayer = findSquadPlayer(getSquadState(), safePlayerId);
-    const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
-    if (fallbackPlayer) {
-      store.setState({ playerDetail: fallbackDetail });
-    }
     if (!safePlayerId) return;
     try {
       const payload = await api.loadPlayer(safePlayerId);
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
       const normalized = normalizePlayerPayload(payload, fallbackDetail);
       if (!normalized.profile.playerId && fallbackPlayer) {
-        store.setState({ playerDetail: fallbackDetail, sync: normalizeSyncPayload(payload), ui: { error: "" } });
+        store.setState({ playerDetail: fallbackDetail, ui: { error: "" } });
         return;
       }
-      store.setState({ playerDetail: normalized, sync: normalizeSyncPayload(payload), ui: { error: "" } });
+      // A player-only read cannot advance the revision of the squad status snapshot.
+      store.setState({ playerDetail: normalized, ui: { error: "" } });
     } catch (error) {
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
       if (!fallbackPlayer) store.setState({ ui: { error: error.message || "Could not load player IDP." } });

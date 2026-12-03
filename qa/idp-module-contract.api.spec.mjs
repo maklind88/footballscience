@@ -1399,7 +1399,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).toContain("<h1>Player One</h1>");
   expect(profileHtml).not.toContain("<h1>Player Development</h1>");
   expect(profileHtml).not.toContain("<p>IDP</p>");
-  expect(profileHtml).toContain('idp-profile-header-status is-warning">No Active Focus</span>');
+  expect(profileHtml).toContain('idp-profile-header-status is-info">New Clips To Review</span>');
   expect(profileHtml).toMatch(/idp-profile-header-meta">\s*<span>FW \/ 9<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Mak Lind<\/strong><\/span>/);
   expect(profileHtml).toContain("idp-player-profile-mark has-photo");
   expect(profileHtml).toContain("data:image/png;base64,abc123");
@@ -2649,11 +2649,13 @@ test("idp sync refreshes overview and selected player after an external central 
     context: { getPlayerProfilesState: () => ({ players: squadPlayers }) },
   });
 
+  await actions.selectPlayer("p1");
+  expect(store.getState().sync.revision).toBe("2026-06-15T10:00:00.000Z");
   await expect(actions.checkForExternalUpdates()).resolves.toBe(true);
 
   const state = store.getState();
   expect(dashboardLoads).toBe(1);
-  expect(playerLoads).toBe(1);
+  expect(playerLoads).toBe(2);
   expect(state.sync.revision).toBe("2026-06-15T10:05:00.000Z");
   expect(state.dashboardPlayers[0].focus.title).toBe("Distribution after teammate review");
   expect(state.playerDetail.reviews[0].progressSummary).toBe("Updated by another coach");

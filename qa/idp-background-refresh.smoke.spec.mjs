@@ -143,7 +143,8 @@ for (const [width, expectedColumns, overallStatus] of [
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
     const header = page.locator(".idp-header.is-player-context");
     await expect(header.getByRole("heading", { name: "Test Player" })).toBeVisible();
-    await expect(header.locator(".idp-profile-header-status")).toHaveText("No Active Focus");
+    const headerStatus = header.locator(".idp-profile-header-status");
+    await expect(headerStatus).toHaveText(overallStatus);
     await expect(header.locator(".idp-profile-header-meta > span").first()).toHaveText("Goalkeeper");
     await expect(header.locator(".idp-profile-header-coach")).toHaveText("IDP Coach Test Coach");
     const assist = header.locator('summary[aria-label="Open Coach Assist"]');
@@ -192,9 +193,12 @@ for (const [width, expectedColumns, overallStatus] of [
     }))).toEqual({ mutations: 0, focused: true, sameProfile: true });
 
     revision = "r2";
+    const nextStatus = overallStatus === "Review Due" ? "On Track" : "Review Due";
+    dashboardRow.overallStatus = nextStatus;
     evidence = [{ id: "e1", playerId: "p1", note: "New coach observation", type: "Coach Note" }];
     await page.clock.fastForward(30000);
     await expect(page.locator(".idp-signal-stream-panel")).toContainText("New coach observation");
+    await expect(headerStatus).toHaveText(nextStatus);
     expect(await page.evaluate(() => ({
       sameProfile: window.idpTest.profile === document.querySelector(".idp-player-profile"),
       sameMenu: window.idpTest.menu === document.querySelector(".idp-profile-menu"),
@@ -202,6 +206,8 @@ for (const [width, expectedColumns, overallStatus] of [
       focused: document.activeElement === window.idpTest.button,
     }))).toEqual({ sameProfile: true, sameMenu: true, sameFocus: true, focused: true });
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
+    await page.getByRole("button", { name: "Squad", exact: true }).click();
+    await expect(row.locator(".idp-status-pill")).toHaveText(nextStatus);
 
     await page.evaluate(() => {
       window.idpTest.mutations = 0;

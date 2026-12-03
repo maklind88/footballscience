@@ -234,11 +234,6 @@ function isInactiveIdpProfile(profile = {}) {
   return normalizeText(profile.status, "").toLowerCase() === "none";
 }
 
-function idpStatusLabel(profile = {}, focus = null) {
-  if (isInactiveIdpProfile(profile)) return "No Active IDP";
-  return focus?.status || "No Active Focus";
-}
-
 function activeFocus(detail = {}, selectedId = "") {
   if (isInactiveIdpProfile(detail.profile || {})) return null;
   return selectIdpFocus(detail, selectedId);
@@ -340,11 +335,13 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
   const detail = state.playerDetail || {};
   const profile = detail.profile || {};
   const focus = activeFocus(detail, state.ui?.selectedFocusId);
-  if (hasSelectedPlayer && profile.playerId) {
+  if (hasSelectedPlayer && profile.playerId === ui.selectedPlayerId) {
     const idpInactive = isInactiveIdpProfile(profile);
     const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
     const ownerId = primaryOwnerId(profile, focus || {});
-    const status = coachLabel(idpStatusLabel(profile, focus));
+    const playerSummary = state.dashboardPlayers?.find((entry) => entry.profile?.playerId === profile.playerId);
+    const status = coachLabel(idpInactive ? "No Active IDP"
+      : playerSummary?.overallStatus || activeFocus(detail)?.status || "No Active Focus");
     const position = profilePositionLabel(profile);
     const ownerLabel = formatStaffName(ownerId, options);
     const headerActions = [

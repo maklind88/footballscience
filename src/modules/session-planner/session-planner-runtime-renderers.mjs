@@ -49,7 +49,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     renderSessionPlannerPlayerBoard: (block, options) => sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block, options),
     renderSessionPlannerPlayerBoardOverlay: (block, options) => sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block, options),
     renderSessionPlannerPostSessionNotesCard: (block, options) => sessionPlannerRenderer.renderPostSessionNotesCard(block, options),
-    renderSessionPlannerPrintOverlay: (session) => sessionPlannerPrintRenderer.renderOverlay(session),
+    renderSessionPlannerPrintOverlay: (session, options) => sessionPlannerPrintRenderer.renderOverlay(session, options),
     renderSessionPlannerTacticalboardOverlay: (block) => sessionPlannerVisualRenderer.renderTacticalboardOverlay(block),
     renderSessionPlannerVisualPreviewOverlay: (block) => sessionPlannerVisualRenderer.renderVisualPreviewOverlay(block, { readOnlyPlayback: true }),
   });

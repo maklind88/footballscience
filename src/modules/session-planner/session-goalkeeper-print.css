@@ -1,0 +1,111 @@
+.session-gk-print-sheet {
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.session-gk-print-sheet :is(h1, h2, p, dl, dd) {
+  margin: 0;
+  color: inherit;
+}
+
+.session-gk-print-heading h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+.session-gk-print-heading p,
+.session-gk-print-sheet :is(dt, small, th) {
+  color: #475569;
+  font-weight: 650;
+}
+
+.session-gk-print-heading p {
+  margin-top: .25rem;
+}
+
+.session-gk-print-sheet :is(dt, small, th) {
+  font-size: .8rem;
+}
+
+.session-gk-print-sheet .session-gk-print-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem 1rem;
+  padding: .75rem 0;
+  margin-block: .65rem;
+  border-block: 1px solid #cbd5e1;
+  break-inside: avoid;
+}
+
+.session-gk-print-summary dd {
+  font-weight: 700;
+}
+
+.session-gk-print-block,
+.session-gk-print-requests {
+  padding-block: .75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.session-gk-print-block-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .35rem;
+  break-after: avoid;
+}
+
+.session-gk-print-block-head strong {
+  flex: none;
+}
+
+.session-gk-print-sheet h2 {
+  font-size: 1.1rem;
+  line-height: 1.25;
+  break-after: avoid;
+}
+
+.session-gk-print-fields {
+  display: grid;
+  gap: .5rem;
+}
+
+.session-gk-print-fields dt {
+  break-after: avoid;
+}
+
+.session-gk-print-fields dd {
+  white-space: pre-wrap;
+}
+
+.session-gk-print-requests table {
+  width: 100%;
+  margin-top: .4rem;
+  border-collapse: collapse;
+}
+
+.session-gk-print-requests :is(th, td) {
+  padding: .35rem .5rem .35rem 0;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: start;
+}
+
+.session-gk-print-requests tr {
+  break-inside: avoid;
+}
+
+@media print {
+  body.is-session-printing .session-print-document.session-gk-print-document {
+    width: auto !important;
+  }
+
+  .session-gk-print-sheet {
+    padding: 0;
+    font-size: 10pt;
+  }
+}

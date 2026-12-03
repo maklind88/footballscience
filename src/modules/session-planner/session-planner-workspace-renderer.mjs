@@ -429,14 +429,16 @@ export function createSessionPlannerWorkspaceRenderer({
             `}
           </div>
           <div class="session-card-actions">
+            <button type="button" class="session-print-open-button" data-session-open-print
+              aria-label="${goalkeeperView ? "Print goalkeeper plan" : "Print"}"
+              title="${goalkeeperView ? "Print goalkeeper plan" : "Print"}">
+              ${renderSessionPlannerActionIcon("print")}
+            </button>
             ${goalkeeperView ? (isAdmin ? `
               <button type="button" class="session-add-block-button" data-session-gk-add
                 aria-label="Add goalkeeper exercise" title="Add goalkeeper exercise"
                 ${goalkeeperView.plan.blocks.length >= goalkeeperView.blockLimit ? "disabled" : ""}>+</button>
             ` : "") : `
-            <button type="button" class="session-print-open-button" data-session-open-print aria-label="Print" title="Print">
-              ${renderSessionPlannerActionIcon("print")}
-            </button>
             ${
               isAdmin || (canManageWarmUp && !hasWarmUp)
                 ? `
@@ -529,7 +531,7 @@ ${
     ${renderSessionPlannerVisualPreviewOverlay(block)}
     ${renderSessionPlannerTacticalboardOverlay(block)}
     ${renderSessionPlannerPlayerBoardOverlay(block, { awardAction: renderLeaderboardAwardAction(leaderboardAwardAction) })}
-    ${renderSessionPlannerPrintOverlay(session)}
+    ${renderSessionPlannerPrintOverlay(session, { goalkeeperView })}
   `;
   };
 

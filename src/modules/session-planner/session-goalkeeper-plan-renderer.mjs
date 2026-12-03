@@ -167,6 +167,8 @@ export function renderGoalkeeperExerciseEditor(view) {
   `;
 }
 
+export { formatGoalkeeperBlockLabel, formatMinutes as formatGoalkeeperMinutes };
+
 export function formatGoalkeeperHandoverTime(handover) {
   return handover ? formatMinutes(handover.start) : "—";
 }

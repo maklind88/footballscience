@@ -1,4 +1,5 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { renderGoalkeeperPrintDocument } from "./session-goalkeeper-print-renderer.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 
 function defaultEscapeHtml(value = "") {
@@ -92,7 +93,7 @@ function renderSessionPlannerPrintPaperSelect() {
 return `
     <label class="session-print-control">
       <span>Paper</span>
-      <select data-session-print-paper>
+      <select data-session-print-paper aria-label="Paper">
         ${Object.entries(getPaperOptions())
           .map(([key, option]) => `
 <option value="${escapeHtml(key)}"${getState().printPaper === key ? " selected" : ""}>
@@ -473,17 +474,25 @@ ${renderSessionPlannerPrintBlockFlow(session)}
     </div>
   `;
 }
-function renderSessionPlannerPrintOverlay(session) {
-if (!getState().printOverlayOpen) {
-return "";
-}
-return `
+function renderSessionPlannerPrintOverlay(session, { goalkeeperView } = {}) {
+  const state = getState();
+  if (!state.printOverlayOpen) return "";
+  const documentTitle = goalkeeperView ? "Goalkeeper plan" : "Coach sheet";
+  const documentMarkup = goalkeeperView
+    ? renderGoalkeeperPrintDocument(goalkeeperView, {
+        paper: getSessionPlannerPrintPaperOption(),
+        paperKey: state.printPaper,
+        dateLabel: getSessionDateLabel(goalkeeperView.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+        matchDayLabel: getMatchDayLabel(getPeriodizationDay(goalkeeperView.date).matchDay),
+      })
+    : renderSessionPlannerPrintDocument(session);
+  return `
     <div class="session-library-overlay session-print-overlay" data-session-print-overlay>
-      <section class="session-library-modal session-print-modal" role="dialog" aria-modal="true" aria-label="Print session">
+      <section class="session-library-modal session-print-modal" role="dialog" aria-modal="true" aria-label="${goalkeeperView ? "Print goalkeeper plan" : "Print session"}">
         <header class="session-library-modal-head session-print-modal-head">
           <div>
-            <h2>Coach sheet</h2>
-            <p>${getPrintPageCount(getSessionPlannerPrintBlocks(session))} pages &middot; Landscape</p>
+            <h2>${documentTitle}</h2>
+            <p>${goalkeeperView ? "Landscape" : `${getPrintPageCount(getSessionPlannerPrintBlocks(session))} pages &middot; Landscape`}</p>
           </div>
           <div class="session-print-actions">
             <button type="button" class="session-print-primary-button" data-session-print-now>Print</button>
@@ -492,10 +501,10 @@ return `
         </header>
         <div class="session-print-controls">
           ${renderSessionPlannerPrintPaperSelect()}
-          ${renderSessionPlannerPrintSectionToggles()}
+          ${goalkeeperView ? "" : renderSessionPlannerPrintSectionToggles()}
         </div>
-        <div class="session-print-preview-scroll" role="region" aria-label="Coach sheet preview" tabindex="0">
-          ${renderSessionPlannerPrintDocument(session)}
+        <div class="session-print-preview-scroll" role="region" aria-label="${documentTitle} preview" tabindex="0">
+          ${documentMarkup}
         </div>
       </section>
     </div>

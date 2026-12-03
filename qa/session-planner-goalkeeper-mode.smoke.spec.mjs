@@ -374,3 +374,80 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   expect(server.state.sessions[otherDate]).toEqual(sessions[otherDate]);
   expect(server.state.sessions[date]).not.toHaveProperty("goalkeeperPlan");
 });
+
+test("GK mode previews and prints the day's full goalkeeper plan with the Team handover", async ({ page }, testInfo) => {
+  const longObjective = Array.from({ length: 75 }, (_, index) => `Coaching cue ${index + 1}. Recover and set before the next ball.`)
+    .join("\n").slice(0, 3850) + "\nFinal recovery cue.";
+  const server = await useSessionsCentralFixture(page, {
+    [date]: {
+      id: `session-${date}`, date, title: "Training",
+      blocks: [
+        { id: "team-activation", label: "Warm Up", title: "Team activation", minutes: 10 },
+        { id: "team-finishing", label: "Block 1", title: "Team finishing", minutes: 20, goalkeeperRequirement: { count: 1, inherit: true } },
+      ],
+      goalkeeperPlan: {
+        blocks: [
+          { id: "gk-footwork", title: "Footwork & handling", minutes: 8, objective: longObjective, setup: "Two stations", equipment: "Cones and balls" },
+          { id: "gk-saves", title: "Reactive saves", minutes: 7, objective: "Read the strike.", setup: "", equipment: "" },
+        ],
+        joinBlockId: "",
+      },
+    },
+    [otherDate]: { id: `session-${otherDate}`, date: otherDate, title: "Training", blocks: [] },
+  }, goalkeeperMedicalEntries([
+    { id: "keeper-available", name: "Available Keeper", position: "GK", participation: 100 },
+  ], [date]));
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  await page.addInitScript(() => {
+    window.print = () => { document.body.dataset.printInvoked = "true"; };
+  });
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+  if (await intro.isVisible()) await intro.click();
+
+  const root = page.locator("#sessionPlannerWorkspace");
+  await root.getByRole("button", { name: "GK mode", exact: true }).click();
+  const print = root.getByRole("button", { name: "Print goalkeeper plan", exact: true });
+  const dialog = root.getByRole("dialog", { name: "Print goalkeeper plan", exact: true });
+  const preview = dialog.getByRole("region", { name: "Goalkeeper plan preview", exact: true });
+  await expect(print.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await print.click();
+  await expect(preview.getByRole("heading", { name: "Goalkeeper plan", exact: true })).toBeVisible();
+  await expect(preview.locator(".session-gk-print-block h2")).toHaveText(["Footwork & handling", "Reactive saves"]);
+  await expect(preview.locator(".session-gk-print-block small")).toHaveText(["GK Block 1", "GK Block 2"]);
+  await expect(preview.locator(".session-gk-print-block-head strong")).toHaveText(["8 min", "7 min"]);
+  await expect(preview.locator(".session-gk-print-summary dd")).toHaveText(["15 min", "10 min · Team finishing"]);
+  await expect(preview.locator("tbody tr")).toHaveText("10 min Team finishing · Join the team 1");
+  await expect(preview.getByText("Two stations", { exact: true })).toBeVisible();
+  await expect(preview.getByText("Cones and balls", { exact: true })).toBeVisible();
+  await expect(preview.getByText(/Final recovery cue/)).toHaveCSS("white-space", "pre-wrap");
+  await expect(preview.getByText("Team activation", { exact: true })).toHaveCount(0);
+
+  await dialog.getByLabel("Paper", { exact: true }).selectOption("a4");
+  await expect(preview.locator("[data-session-print-document]")).toHaveAttribute("data-session-print-paper", "a4");
+  await dialog.getByRole("button", { name: "Print", exact: true }).click();
+  const printRoot = page.locator("body > [data-session-print-root]");
+  await expect(page.locator("body")).toHaveAttribute("data-print-invoked", "true");
+  await expect(printRoot.locator(".session-gk-print-block h2")).toHaveText(["Footwork & handling", "Reactive saves"]);
+  await expect(printRoot).toContainText("Final recovery cue.");
+  await page.pdf({ path: testInfo.outputPath("goalkeeper-plan-a4.pdf"), preferCSSPageSize: true, printBackground: true });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(printRoot).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close print preview" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await root.getByRole("button", { name: "Team mode", exact: true }).click();
+  await root.getByRole("button", { name: "Print", exact: true }).click();
+  const teamPrint = root.getByRole("dialog", { name: "Print session", exact: true });
+  await expect(teamPrint.getByRole("heading", { name: "Coach sheet", exact: true })).toBeVisible();
+  await expect(teamPrint.getByText("Footwork & handling", { exact: true })).toHaveCount(0);
+  await teamPrint.getByRole("button", { name: "Close print preview" }).click();
+
+  await root.locator(`[data-session-date="${otherDate}"]`).click();
+  await root.getByRole("button", { name: "GK mode", exact: true }).click();
+  await print.click();
+  await expect(preview.getByText("No goalkeeper exercises planned.", { exact: true })).toBeVisible();
+  await expect(preview.locator(".session-gk-print-summary dd")).toHaveText(["0 min", "Not scheduled"]);
+  expect(server.writes).toEqual([]);
+});

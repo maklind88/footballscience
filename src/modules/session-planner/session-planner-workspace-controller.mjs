@@ -2880,8 +2880,9 @@ styleElement = document.createElement("style");
 styleElement.id = "sessionPlannerPrintPageStyle";
 document.head.appendChild(styleElement);
 }
+const margin = goalkeeperPlan.getMode() === "gk" ? "12mm" : "0";
 styleElement.textContent = `
-@page { size: ${paper.pageSize}; margin: 0; }
+@page { size: ${paper.pageSize}; margin: ${margin}; }
 @media print {
   body.is-session-printing .session-print-root,
   body.is-session-printing .session-print-root *,

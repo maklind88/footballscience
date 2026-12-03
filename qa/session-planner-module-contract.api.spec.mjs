@@ -751,7 +751,7 @@ test("Session Planner app integration delegates autosave policy and block render
   expect(runtimeSource).toContain("sessionPlannerVisualRenderer.renderTacticalboardOverlay(block)");
   expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block, options)");
   expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block, options)");
-  expect(runtimeSource).toContain("sessionPlannerPrintRenderer.renderOverlay(session)");
+  expect(runtimeSource).toContain("sessionPlannerPrintRenderer.renderOverlay(session, options)");
   expect(printRenderer).toContain("function renderSessionPlannerPrintDocument(session)");
   expect(printRenderer).toContain("renderDocument: renderSessionPlannerPrintDocument");
   expect(app).not.toContain('const sessionPlannerStorageKey = "football-session-planner-v3";');

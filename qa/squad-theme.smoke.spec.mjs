@@ -7,6 +7,8 @@ test.beforeEach(async ({ page }) => {
 
 const injured = "qa-squad-theme-injured";
 const available = "qa-squad-theme-available";
+const managedGuest = "qa-squad-theme-managed-guest";
+const internationalDuty = "qa-squad-theme-international-duty";
 const cssRgb = (channels) => `${"rgb"}(${channels.join(", ")})`;
 const cssRgba = (channels) => `${"rgba"}(${channels.join(", ")})`;
 
@@ -28,13 +30,15 @@ async function openSquad(page, mode, width) {
   await page.setViewportSize({ width, height: 850 });
   await page.emulateMedia({ colorScheme: mode });
   await page.clock.setFixedTime(new Date("2026-09-15T16:00:00Z"));
-  await page.addInitScript(({ injured, available }) => {
+  await page.addInitScript(({ injured, available, managedGuest, internationalDuty }) => {
     const players = [
       { id: injured, name: "Contrast QA Injured", primaryRole: "CB" },
       { id: available, name: "Contrast QA Available", primaryRole: "CB" },
+      { id: managedGuest, name: "Status QA Managed", primaryRole: "CB", status: "managed", rosterType: "guest", countsInSquad: false },
+      { id: internationalDuty, name: "Status QA International", primaryRole: "CB", status: "national-team" },
     ].map((entry, rosterOrder) => ({
-      ...entry, position: "Defender", rosterType: "squad", countsInSquad: true,
-      rosterOrder: rosterOrder + 1, status: "available",
+      position: "Defender", rosterType: "squad", countsInSquad: true,
+      rosterOrder: rosterOrder + 1, status: "available", ...entry,
     }));
     localStorage.setItem("football-platform-theme-mode-v1", "auto");
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
@@ -52,9 +56,13 @@ async function openSquad(page, mode, width) {
         id: "qa-squad-theme-plan", playerId: injured, startDate: "2026-09-15", endDate: "2026-09-30",
         duration: 16, durationUnit: "days", status: "unavailable", participation: 0,
         rtpPhase: "medical-restriction", injuryType: "QA plan", createdAt: "2026-09-01T08:00:00Z",
+      }, {
+        id: "qa-squad-theme-expired-plan", playerId: available, startDate: "2026-08-20", endDate: "2026-09-01",
+        duration: 13, durationUnit: "days", status: "unavailable", participation: 0,
+        rtpPhase: "medical-restriction", injuryType: "Expired QA plan", createdAt: "2026-08-20T08:00:00Z",
       }],
     }));
-  }, { injured, available });
+  }, { injured, available, managedGuest, internationalDuty });
   await page.goto("/?workspace=player-profiles");
   await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
   const view = page.locator(".platform-player-profiles-view.is-active");
@@ -83,6 +91,50 @@ test("Squad shows the recent availability period, evidence count and missing dat
     await expect(cell.locator(".squad-recent-period")).toBeVisible();
     await expect(cell.locator(".squad-recent-period")).toHaveText(dateRange);
   }
+});
+
+test("Squad status filters use the displayed restriction and expected return date across both sections", async ({ page }) => {
+  const { view, search } = await openSquad(page, "light", 390);
+  const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
+  const statusFilter = view.getByLabel("Filter by status");
+  const roleFilter = view.getByLabel("Filter by role group");
+  const rosterFilter = view.getByLabel("Filter by roster type");
+  await expect(statusFilter).toHaveValue("all");
+  await view.getByRole("button", { name: "Show 1", exact: true }).click();
+  await expect(row(managedGuest)).toBeVisible();
+  await expect(row(internationalDuty)).toBeVisible();
+
+  await statusFilter.focus();
+  await statusFilter.selectOption("limited");
+  await expect(statusFilter).toBeFocused();
+  await expect(row(injured)).toBeVisible();
+  await expect(row(managedGuest)).toContainText("Managed load");
+  await expect(row(available)).toHaveCount(0);
+  await expect(row(internationalDuty)).toHaveCount(0);
+
+  await statusFilter.selectOption("return-date");
+  await expect(row(injured).locator(".squad-return-date")).toContainText("Expected back");
+  await expect(row(managedGuest)).toHaveCount(0);
+  await expect(row(available)).toHaveCount(0);
+  await roleFilter.selectOption("forward");
+  await expect(view.getByText("No players found. Adjust the search or filters.")).toBeVisible();
+  await expect(statusFilter).toHaveValue("return-date");
+  await roleFilter.selectOption("all");
+  await expect(row(injured)).toBeVisible();
+
+  await statusFilter.selectOption("limited");
+  await search.fill("Status QA Managed");
+  await expect(row(managedGuest)).toBeVisible();
+  await expect(row(injured)).toHaveCount(0);
+  await rosterFilter.selectOption("squad");
+  await expect(row(managedGuest)).toHaveCount(0);
+  await rosterFilter.selectOption("all");
+  await expect(row(managedGuest)).toBeVisible();
+
+  await search.clear();
+  await statusFilter.selectOption("all");
+  await expect(row(available)).toBeVisible();
+  await expect(row(internationalDuty)).toBeVisible();
 });
 
 for (const width of [1440, 1024, 390, 320]) {

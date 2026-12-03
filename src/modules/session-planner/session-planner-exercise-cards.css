@@ -29,10 +29,6 @@
   grid-column: 2 / -1;
 }
 
-#sessionPlannerWorkspace .session-warm-up-builder:last-child .session-builder-template-actions {
-  justify-content: flex-start;
-}
-
 @media (max-width: 1180px) {
   #sessionPlannerWorkspace .session-warm-up-builder:last-child {
     grid-column: 1 / -1;

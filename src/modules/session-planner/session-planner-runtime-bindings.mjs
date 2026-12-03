@@ -112,8 +112,10 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     restoreHistoryEntry: runtimeDelegates.restoreSessionPlannerHistoryEntry,
     setLibraryOpen: runtimeDelegates.setSessionPlannerLibraryOpen,
     openWarmUpLibrary: runtimeDelegates.openSessionPlannerWarmUpLibrary,
-    saveWarmUp: runtimeDelegates.saveSessionPlannerWarmUp,
-    saveWarmUpTemplate: () => callOptional(exerciseLibraryActions, "saveSelectedWarmUpTemplate"),
+    saveWarmUp: () => {
+      if (!runtimeDelegates.saveSessionPlannerWarmUp?.()) return;
+      return callOptional(exerciseLibraryActions, "saveSelectedWarmUpTemplate");
+    },
     selectLibraryFolder: exerciseLibrary.selectSessionPlannerLibraryFolder,
     archiveLibraryFolder: exerciseLibrary.archiveSessionPlannerExerciseLibraryFolder,
     startLibraryFolderEdit: exerciseLibrary.startSessionPlannerExerciseLibraryFolderEdit,

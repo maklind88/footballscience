@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("a Warm Up is added ahead of numbered exercises and can be saved, deleted and re-added", async ({ page }) => {
   const date = "2026-12-01";
+  const legacyDate = "2026-11-30";
+  const legacyTacticalFields = { phase: "In Possession", subPhase: "Build Up", principles: "Use the full width." };
   await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
-  await page.addInitScript((date) => {
+  await page.addInitScript(({ date, legacyDate, legacyTacticalFields }) => {
     const key = "football-session-planner-v3";
     if (localStorage.getItem(key)) return;
     const blocks = ["Passing", "Possession", "Transition", "Game"].map((title, index) => ({
@@ -11,9 +13,15 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
     }));
     localStorage.setItem(key, JSON.stringify({
       selectedDate: date,
-      sessions: { [date]: { id: "warm-up-qa-session", date, title: "Training", blocks } },
+      sessions: {
+        [date]: { id: "warm-up-qa-session", date, title: "Training", blocks },
+        [legacyDate]: {
+          id: "legacy-warm-up-session", date: legacyDate, title: "Training",
+          blocks: [{ id: "legacy-warm-up", label: "Warm Up", title: "Legacy Warm Up", minutes: 12, ...legacyTacticalFields }],
+        },
+      },
     }));
-  }, date);
+  }, { date, legacyDate, legacyTacticalFields });
   await page.goto("/?workspace=session-planner");
 
   const root = page.locator("#sessionPlannerWorkspace");
@@ -48,10 +56,11 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
   const blockToolbarLayout = await getToolbarLayout();
-  const fieldKeys = ["objective", "why", "organization", "material", "principles"];
+  const fieldKeys = ["objective", "why", "organization", "material"];
   const builderSections = root.locator(".session-builder-fields > * > span:first-child");
-  const sectionLabels = ["Phase", "Sub Phase", "Objective", "Why", "Organization", "Measure & Material", "Principles & Coaching Points"];
-  await expect(builderSections).toHaveText(sectionLabels);
+  const warmUpSections = ["Objective", "Why", "Organization", "Measure & Material"];
+  const exerciseSections = ["Phase", "Sub Phase", ...warmUpSections, "Principles & Coaching Points"];
+  await expect(builderSections).toHaveText(exerciseSections);
   const blockFieldLayout = await getFieldLayout(fieldKeys);
   await add.click();
   await addWarmUp.click();
@@ -71,20 +80,29 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(removeWarmUp).toHaveCSS("opacity", "1");
   await expect(labels).toHaveText(["Warm Up", "Block 1", "Block 2", "Block 3", "Block 4"]);
   await expect(rows.nth(1).locator('[data-session-move-direction="-1"]')).toBeDisabled();
-  await expect(total).toContainText("72 min");
+  await expect(total).toContainText("60 min");
 
   const builder = root.locator(".session-warm-up-builder");
-  await expect(builderSections).toHaveText(sectionLabels);
+  await expect(builderSections).toHaveText(warmUpSections);
   await expect(builder.getByText("Post Session Notes", { exact: true })).toBeVisible();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
-  await expect(header.getByRole("spinbutton", { name: "Minutes", exact: true })).toHaveValue("12");
+  const minutes = header.getByRole("spinbutton", { name: "Minutes", exact: true });
+  await expect(minutes).toHaveValue("");
   await expect(header.getByRole("button", { name: "Warm Up Library", exact: true }).locator("svg")).toBeVisible();
   await expect(header.getByRole("button", { name: "Delete", exact: true }).locator("svg")).toBeVisible();
-  await expect(header.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
+  const saveWarmUp = header.getByRole("button", { name: "Save", exact: true });
+  await expect(saveWarmUp).toHaveAttribute("title", "Save to Warm Up Library");
+  await expect(builder.getByRole("button", { name: "Save as template", exact: true })).toHaveCount(0);
   expect(await getToolbarLayout()).toEqual(blockToolbarLayout);
   expect(await getFieldLayout(fieldKeys)).toEqual(blockFieldLayout);
   const title = header.locator(".session-builder-title-input").and(header.getByRole("textbox", { name: "Name", exact: true }));
   await expect(title).toHaveValue("New Warm Up");
+  await page.reload();
+  await rows.first().locator(".session-block-button").click();
+  await expect(minutes).toHaveValue("");
+  await minutes.fill("12");
+  await minutes.blur();
+  await expect(total).toContainText("72 min");
   await title.fill("Activation");
   await title.press("Tab");
   await expect(rows.first()).toContainText("Activation");
@@ -103,8 +121,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await organization.fill("Two lanes of four");
   await builder.getByText("Post Session Notes", { exact: true }).click();
   await reflection.fill("Increase the first rest interval.");
-  await root.getByRole("button", { name: "Save", exact: true }).click();
-  await builder.getByRole("button", { name: "Save as template", exact: true }).click();
+  await saveWarmUp.click();
   await expect(rows.first()).toContainText("Activation");
   const originalId = await rows.first().locator("[data-session-block-id]").getAttribute("data-session-block-id");
 
@@ -142,6 +159,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await add.click();
   await addWarmUp.click();
   await expect(title).toHaveValue("New Warm Up");
+  await expect(minutes).toHaveValue("");
   await add.click();
   await root.getByRole("menu").getByRole("button", { name: /Warm Up Library/ }).click();
   const warmUpLibrary = root.getByRole("dialog", { name: "Warm Up Library" });
@@ -155,6 +173,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(warmUpLibrary.getByText("Activation", { exact: true })).toBeVisible();
   await warmUpLibrary.getByRole("button", { name: "Use", exact: true }).click();
   await expect(title).toHaveValue("Activation");
+  await expect(minutes).toHaveValue("12");
   await expect(warmUpText).toHaveValue(warmUpInstructions);
   await expect(equipment).toHaveValue("Six cones");
   await expect(objective).toHaveValue("Prepare to accelerate");
@@ -162,10 +181,19 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await builder.getByText("Post Session Notes", { exact: true }).click();
   await expect(reflection).toHaveValue("");
   await warmUpText.fill("Adjustments for Wednesday");
-  await builder.getByRole("button", { name: "Save", exact: true }).click();
+  await warmUpText.blur();
   await builder.getByRole("button", { name: "Warm Up Library", exact: true }).click();
   await expect(warmUpLibrary.getByText("Dynamic mobility", { exact: false })).toBeVisible();
   await expect(warmUpLibrary.getByText("Adjustments for Wednesday", { exact: false })).toHaveCount(0);
+  await warmUpLibrary.getByRole("button", { name: "Close library" }).click();
+
+  await title.fill("Wednesday activation");
+  await saveWarmUp.click();
+  await header.getByRole("button", { name: "Warm Up Library", exact: true }).click();
+  await expect(warmUpLibrary.getByText("Wednesday activation", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Adjustments for Wednesday", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Activation", { exact: true })).toBeVisible();
+  await expect(warmUpLibrary.getByText("Dynamic mobility", { exact: false })).toBeVisible();
   await warmUpLibrary.getByRole("button", { name: "Close library" }).click();
 
   await root.locator('[data-session-date="2026-12-01"]').click();
@@ -193,13 +221,27 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await page.reload();
   await expect(rows.first()).toContainText("New Warm Up");
   await expect(labels).toHaveText(["Warm Up", "Block 1", "Block 2", "Block 3", "Block 4", "Block 5"]);
+  await rows.first().locator(".session-block-button").click();
+  await expect(minutes).toHaveValue("");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await rows.nth(1).locator(".session-block-button").click();
   const mobileBlockToolbarLayout = await getToolbarLayout();
   const mobileBlockFieldLayout = await getFieldLayout(fieldKeys);
+  await expect(builderSections).toHaveText(exerciseSections);
   await rows.first().locator(".session-block-button").click();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
+  await expect(builderSections).toHaveText(warmUpSections);
   expect(await getToolbarLayout()).toEqual(mobileBlockToolbarLayout);
   expect(await getFieldLayout(fieldKeys)).toEqual(mobileBlockFieldLayout);
+
+  await root.locator(`[data-session-date="${legacyDate}"]`).click();
+  await expect(title).toHaveValue("Legacy Warm Up");
+  await expect(minutes).toHaveValue("12");
+  await expect(builderSections).toHaveText(warmUpSections);
+  await objective.fill("Progressive movement");
+  await saveWarmUp.click();
+  const updatedLegacyWarmUp = await page.evaluate((legacyDate) =>
+    JSON.parse(localStorage.getItem("football-session-planner-v3")).sessions[legacyDate].blocks[0], legacyDate);
+  expect(updatedLegacyWarmUp).toMatchObject({ ...legacyTacticalFields, objective: "Progressive movement" });
 });

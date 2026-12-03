@@ -12,7 +12,7 @@ import {
   getSessionPlannerMedicalBlockRule,
   isSessionPlannerWarmUpBlock,
 } from "./session-planner-medical-block-rules.mjs";
-import { newWarmUpTitle, warmUpEditableFields, warmUpFieldValue, warmUpTemplateFields } from "./session-planner-warm-up-write.mjs";
+import { newWarmUpTitle, unsetWarmUpMinutes, warmUpEditableFields, warmUpFieldValue, warmUpTemplateFields } from "./session-planner-warm-up-write.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import {
   getLeaderboardTodayValue,
@@ -350,7 +350,7 @@ const block = createSessionPlannerBlock({
 label: warmUp ? "Warm Up" : `Block ${session.blocks.length + 1}`,
 title: warmUp ? newWarmUpTitle : "New Exercise",
 focus: "",
-minutes: warmUp ? 12 : 15,
+minutes: warmUp ? unsetWarmUpMinutes : 15,
 intensity: warmUp ? 2 : 3,
 diagram: "empty",
 tacticalElements: [],
@@ -1764,7 +1764,7 @@ if (!local.sessionPlannerWarmUpLibraryOpen || !canEditWarmUp()) return;
 const session = getSessionPlannerSelectedSession();
 const warmUp = session.blocks.find(isSessionPlannerWarmUpBlock);
 const hasContent = warmUp && (
-  ![newWarmUpTitle, "Warm Up"].includes(warmUp.title) || warmUp.minutes !== 12 ||
+  ![newWarmUpTitle, "Warm Up"].includes(warmUp.title) || warmUp.minutes !== unsetWarmUpMinutes ||
   warmUpTemplateFields.some((field) => field !== "title" && field !== "minutes" && Boolean(warmUp[field]))
 );
 const changesContent = hasContent && warmUpTemplateFields.some((field) => Object.hasOwn(exercise, field) && warmUp[field] !== exercise[field]);

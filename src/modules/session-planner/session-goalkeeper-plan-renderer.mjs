@@ -148,12 +148,9 @@ export function renderGoalkeeperExerciseEditor(view) {
   const block = view.selectedBlock;
   if (!block) {
     const detail = view.editable
-      ? "Use the plus button to add the first goalkeeper exercise."
+      ? "Add a block to start building this session."
       : "No goalkeeper exercises have been planned for this day.";
-    return `
-      <div class="session-builder-identity"><h2>Goalkeeper plan</h2></div>
-      <p class="session-empty-state">${detail}</p>
-    `;
+    return `<p class="session-empty-state">${detail}</p>`;
   }
   if (view.editable) return renderEditableExercise(view);
   return `

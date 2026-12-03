@@ -242,8 +242,15 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return deps.squadRosterRenderer.renderStatusChip(statusKey, medicalSnapshot);
   }
 
+  function getRosterStatusFilter() {
+    return ui.playerProfilesWorkspace?.querySelector?.("[data-player-profile-status-filter]")?.value || "all";
+  }
+
   function renderSquadRosterSections(visiblePlayers = [], summaries = {}) {
-    return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, summaries);
+    return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, {
+      ...summaries,
+      statusFilter: getRosterStatusFilter(),
+    });
   }
 
   function renderPlayerProfilesRosterListOnly(renderOptions = {}) {
@@ -339,6 +346,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       rosterFilterOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRosterFilterOptions, deps.getPlayerProfilesRosterFilter()),
       rosterSectionsMarkup,
       searchQuery: deps.getPlayerProfilesSearchQuery(),
+      statusFilter: getRosterStatusFilter(),
       teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName, canUpload: canEdit }),
       teamName: squadTeamName,
     });

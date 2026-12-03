@@ -66,7 +66,8 @@ for (const width of [1450, 768, 390]) {
     if (width === 390) expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
     const observation = page.locator(".idp-stream-item");
     const date = observation.locator("time");
-    await expect(date).toHaveText("08/09");
+    await expect(date).toHaveText("8 Sept");
+    await expect(date).toHaveAttribute("datetime", "2026-09-08");
     const noteBox = await observation.getByText("Opened the passing lane", { exact: true }).boundingBox();
     const rowBox = await observation.boundingBox();
     const dateBox = await date.boundingBox();

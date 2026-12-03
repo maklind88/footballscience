@@ -419,6 +419,20 @@ function formatShortDate(value = "", fallback = "-") {
   return month && day ? `${day}/${month}` : text;
 }
 
+const observationDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", timeZone: "UTC",
+});
+
+function renderObservationDate(value = "") {
+  const original = normalizeText(value, "");
+  const calendarDate = original.slice(0, 10);
+  const date = new Date(`${calendarDate}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== calendarDate) {
+    return `<time>${escapeHtml(original || "--")}</time>`;
+  }
+  return `<time datetime="${calendarDate}">${observationDateFormatter.format(date)}</time>`;
+}
+
 function daysUntil(value = "") {
   const text = normalizeText(value, "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
@@ -1543,7 +1557,7 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
       <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
       <div class="idp-stream-meta">
         ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
-        <time>${escapeHtml(formatShortDate(item.createdAt, "--"))}</time>
+        ${renderObservationDate(item.createdAt)}
       </div>
     </div>
   `;

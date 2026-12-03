@@ -1588,15 +1588,15 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
   const linkedFocus = focuses.find((focus) => focus.id === item.focusId);
   return `
     <div class="idp-stream-item">
-      <time>${escapeHtml(formatShortDate(item.createdAt, "--"))}</time>
-      <div>
-        <div class="idp-stream-heading">
-          <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
-          ${renderObservationButtons(item, canEdit, canShare)}
-        </div>
-        ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
-        <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
+      <div class="idp-stream-heading">
+        <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
+        ${renderObservationButtons(item, canEdit, canShare)}
+      </div>
+      ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
+      <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
+      <div class="idp-stream-meta">
         ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
+        <time>${escapeHtml(formatShortDate(item.createdAt, "--"))}</time>
       </div>
     </div>
   `;

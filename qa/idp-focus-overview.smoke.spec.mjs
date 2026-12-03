@@ -12,7 +12,7 @@ async function mount(page, { rows = focuses, goals, evidence, canEdit = true, co
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
     focuses: structuredClone(rows),
     goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
-    evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note" }],
+    evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note", createdAt: "2026-09-08T18:00:00Z" }],
     interventions: [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
   };
   const initial = structuredClone(detail);
@@ -64,6 +64,16 @@ for (const width of [1450, 768, 390]) {
       expect(Math.max(...boxes.map((box) => box.height)) - Math.min(...boxes.map((box) => box.height))).toBeLessThan(2);
     }
     if (width === 390) expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+    const observation = page.locator(".idp-stream-item");
+    const date = observation.locator("time");
+    await expect(date).toHaveText("08/09");
+    const noteBox = await observation.getByText("Opened the passing lane", { exact: true }).boundingBox();
+    const rowBox = await observation.boundingBox();
+    const dateBox = await date.boundingBox();
+    expect(noteBox.x).toBeCloseTo(rowBox.x);
+    expect(noteBox.width).toBeCloseTo(rowBox.width);
+    expect(dateBox.y).toBeGreaterThanOrEqual(noteBox.y + noteBox.height);
+    expect(dateBox.x + dateBox.width).toBeCloseTo(rowBox.x + rowBox.width);
     await testInfo.attach(`focus-cards-light-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-light-${width}.png`) }), contentType: "image/png" });
     await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
     const selected = page.locator('[data-idp-select-focus="support-focus"]');

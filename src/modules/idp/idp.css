@@ -2654,31 +2654,33 @@ body.is-dark-mode .idp-team-mark.has-logo {
 }
 
 .idp-stream-item {
-  align-items: start;
+  align-content: start;
+  border-bottom: 1px solid rgba(17, 24, 39, .08);
   display: grid;
-  gap: 10px;
-  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 3px;
   min-height: 48px;
+  min-width: 0;
+  padding-bottom: 10px;
+}
+
+.idp-stream-meta {
+  align-items: center;
+  display: flex;
+  gap: 8px;
 }
 
 .idp-stream-item time {
   align-items: center;
-  background: rgba(36, 87, 166, .1);
-  border-radius: 8px;
+  background: #eef4ff;
+  border-radius: 6px;
   color: #2457a6;
   display: inline-flex;
   font-size: .74rem;
   font-weight: 900;
-  height: 34px;
-  justify-content: center;
-}
-
-.idp-stream-item > div {
-  border-bottom: 1px solid rgba(20, 32, 51, .1);
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  padding-bottom: 10px;
+  min-height: 24px;
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  white-space: nowrap;
 }
 
 .idp-stream-heading {
@@ -4781,15 +4783,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 .idp-film-frame span,
 .idp-film-frame small {
   color: #667085;
-}
-
-.idp-stream-item time {
-  background: #eef4ff;
-  color: #2457a6;
-}
-
-.idp-stream-item > div {
-  border-color: rgba(17, 24, 39, .08);
 }
 
 .idp-ownership-studio {

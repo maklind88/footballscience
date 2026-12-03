@@ -3592,59 +3592,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   gap: 12px;
 }
 
-.idp-profile-scouting-radar {
-  background:
-    radial-gradient(circle at 12% 8%, rgba(15, 118, 110, .1), transparent 18rem),
-    linear-gradient(135deg, rgba(255, 255, 255, .98), rgba(248, 250, 252, .9)),
-    #fff;
-  border: 1px solid var(--idp-profile-line);
-  border-radius: 8px;
-  box-shadow: 0 16px 42px rgba(16, 24, 40, .055);
-  display: grid;
-  gap: 10px;
-  padding: 12px 14px;
-}
-
-.idp-profile-scouting-radar-head {
-  align-items: start;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(12rem, .54fr) minmax(20rem, 1.46fr);
-  min-width: 0;
-}
-
-.idp-profile-scouting-radar-head > div:first-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.idp-profile-scouting-radar-head p {
-  color: var(--idp-profile-muted);
-  font-size: .72rem;
-  font-weight: 950;
-  margin: 0;
-  text-transform: uppercase;
-}
-
-.idp-profile-scouting-radar-head h2 {
-  color: #101828;
-  font-size: clamp(1.08rem, 1.42vw, 1.34rem);
-  line-height: 1.06;
-  margin: 0;
-}
-
-.idp-profile-scouting-radar-head > span,
-.idp-profile-scouting-radar-head .player-profile-scouting-radar-tools > span,
-.idp-profile-scouting-radar-head .player-profile-scouting-radar-meta {
-  color: #475467;
-  flex: 0 0 auto;
-  font-size: .72rem;
-  font-weight: 900;
-  line-height: 1.2;
-  text-align: right;
-}
-
 .player-profile-scouting-radar-meta {
   align-items: center;
   display: flex;
@@ -3893,59 +3840,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   font-weight: 800;
   padding: 11px;
   text-align: center;
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-spider-layout {
-  align-items: center;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(12rem, .54fr) minmax(20rem, 1.46fr);
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-spider {
-  display: block;
-  height: auto;
-  justify-self: center;
-  max-width: 190px;
-  width: min(100%, 190px);
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-metrics {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(auto-fit, minmax(13.25rem, 1fr));
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-metrics > div,
-.idp-profile-scouting-radar .player-profile-scouting-spider-layout > p {
-  background: rgba(248, 250, 252, .82);
-  border: 1px solid var(--idp-profile-soft-line);
-  border-radius: 8px;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: 8px 9px;
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-metrics span {
-  color: var(--idp-profile-muted);
-  font-size: .64rem;
-  font-weight: 950;
-  text-transform: uppercase;
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-metrics strong {
-  color: #0f766e;
-  font-size: .94rem;
-  line-height: 1;
-}
-
-.idp-profile-scouting-radar .player-profile-scouting-metrics small,
-.idp-profile-scouting-radar .player-profile-scouting-spider-layout > p {
-  color: #475467;
-  font-size: .7rem;
-  font-weight: 760;
-  line-height: 1.25;
 }
 
 .idp-profile-subpage-head {
@@ -4732,7 +4626,6 @@ body.is-dark-mode .idp-shell.is-profile-mode .idp-header,
 body.is-dark-mode .idp-profile-stage,
 body.is-dark-mode .idp-stage-actions-menu,
 body.is-dark-mode .idp-coach-board,
-body.is-dark-mode .idp-profile-scouting-radar,
 body.is-dark-mode .idp-profile-subpage-head,
 body.is-dark-mode .idp-profile-actions-deck,
 body.is-dark-mode .idp-action-dialog {
@@ -4772,9 +4665,7 @@ body.is-dark-mode .idp-stage-scoreboard > div,
 body.is-dark-mode .idp-stage-tags > span:not(.idp-status-pill),
 body.is-dark-mode .idp-stage-actions-menu button,
 body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button,
-body.is-dark-mode .idp-goal-card,
-body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-metrics > div,
-body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-spider-layout > p {
+body.is-dark-mode .idp-goal-card {
   background: rgba(255, 255, 255, .84);
   color: #111827;
 }
@@ -4787,8 +4678,6 @@ body.is-dark-mode .idp-latest-signal strong,
 body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button strong,
 body.is-dark-mode .idp-focus-story h3,
 body.is-dark-mode .idp-goal-card strong,
-body.is-dark-mode .idp-profile-scouting-radar-head h2,
-body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-metrics strong,
 body.is-dark-mode .idp-profile-subsection-head strong,
 body.is-dark-mode .idp-profile-experience .idp-development-objective,
 body.is-dark-mode .idp-player-voice-card blockquote,
@@ -4800,10 +4689,6 @@ body.is-dark-mode .idp-criteria-node strong {
 
 body.is-dark-mode .idp-profile-experience .idp-section-kicker,
 body.is-dark-mode .idp-profile-experience .idp-snapshot-label,
-body.is-dark-mode .idp-profile-scouting-radar-head p,
-body.is-dark-mode .idp-profile-scouting-radar-head > span,
-body.is-dark-mode .idp-profile-scouting-radar-head .player-profile-scouting-radar-tools > span,
-body.is-dark-mode .idp-profile-scouting-radar-head .player-profile-scouting-radar-meta,
 body.is-dark-mode .idp-stage-identity p,
 body.is-dark-mode .idp-stage-scoreboard span,
 body.is-dark-mode .idp-pulse-orb span,
@@ -4846,15 +4731,6 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
 
   .idp-profile-stage {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .idp-profile-scouting-radar .player-profile-scouting-spider-layout,
-  .idp-profile-scouting-radar .player-profile-scouting-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .idp-profile-scouting-radar-head {
-    grid-template-columns: 1fr;
   }
 
   .player-profile-scouting-radar-tools {
@@ -4933,10 +4809,6 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
 
   .idp-goal-metrics > span:first-child {
     grid-column: 1 / -1;
-  }
-
-  .idp-profile-scouting-radar .player-profile-scouting-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .idp-form-grid {

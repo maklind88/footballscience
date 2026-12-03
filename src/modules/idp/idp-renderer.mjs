@@ -36,10 +36,6 @@ const defaultUiState = Object.freeze({
   error: "",
   loading: false,
   selectedClipBankIds: [],
-  scoutingMetricSelections: {},
-  openScoutingMetricPickerKey: "",
-  scoutingMetricPickerSearchQueries: {},
-  scoutingSeasonSelections: {},
   idpPlayerBoardOpen: false,
   idpPlayerBoardPreviewOpen: false,
   idpPlayerBoardSelectedElementIds: [],
@@ -955,50 +951,6 @@ function renderProfileMenu(profileView = "development") {
   `;
 }
 
-function getScoutingMetricSelectionKey(profile = {}) {
-  return normalizeText(profile.playerId || profile.id || profile.playerName || profile.name, "player-profile");
-}
-
-function renderProfileScoutingRadar(profile = {}, options = {}, ui = {}) {
-  const renderSpider = typeof options.renderPlayerProfileScoutingSpider === "function"
-    ? options.renderPlayerProfileScoutingSpider
-    : null;
-  const playerName = normalizeText(profile.playerName || profile.name, "");
-  if (!renderSpider || !playerName) return "";
-  const metricSelectionKey = getScoutingMetricSelectionKey(profile);
-  const selectedMetricIds = Array.isArray(ui.scoutingMetricSelections?.[metricSelectionKey])
-    ? ui.scoutingMetricSelections[metricSelectionKey]
-    : [];
-  const metricPickerSearchQuery = normalizeText(ui.scoutingMetricPickerSearchQueries?.[metricSelectionKey], "");
-  const selectedSeason = normalizeText(ui.scoutingSeasonSelections?.[metricSelectionKey], "");
-  return renderSpider(
-    {
-      id: profile.playerId || profile.id || "",
-      name: playerName,
-      playerName,
-      number: playerSquadNumber(profile),
-      position: profile.position || "",
-      primaryRole: profile.role || profile.primaryRole || "",
-      role: profile.role || profile.primaryRole || "",
-      roleGroup: profile.roleGroup || "",
-    },
-    {
-      cardClassName: "idp-profile-scouting-radar player-profile-scouting-spider-card",
-      headerClassName: "idp-profile-scouting-radar-head",
-      kickerLabel: "NWSL Data Spider",
-      titleLabel: "Performance Radar",
-      maxMetricCount: 6,
-      metricSelectionKey,
-      selectedMetricIds,
-      showMetricPicker: true,
-      includeDatabaseMetricChoices: true,
-      metricPickerOpen: ui.openScoutingMetricPickerKey === metricSelectionKey,
-      metricPickerSearchQuery,
-      selectedSeason,
-    }
-  );
-}
-
 function renderObservationButtons(item = {}, canEdit = false, canShare = false) {
   const share = canShare ? renderIdpPlayerSharingButton("observation", item) : "";
   const canManage = canEdit && item.id;
@@ -1743,10 +1695,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
         : profileView === "player-board"
           ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {}, { canShare })
         : profileView === "goals"
-          ? `
-            ${renderProfileScoutingRadar(profile, options, state.ui || {})}
-            ${renderProfileGoalsPage(detail, canEdit && !idpInactive, options)}
-          `
+          ? renderProfileGoalsPage(detail, canEdit && !idpInactive, options)
         : profileView === "history"
           ? renderProfileHistoryPage(detail, options)
           : `

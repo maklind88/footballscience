@@ -1324,11 +1324,7 @@ test("idp renderer separates the overview from the player development profile", 
       { id: "coach-1", name: "Mak Lind", role: "coach" },
       { id: "analyst-1", name: "Video Analyst", role: "analyst" },
     ],
-    renderPlayerProfileScoutingSpider: (player, renderOptions = {}) => `
-      <article class="${renderOptions.cardClassName || ""}" data-test-scouting-radar="${player.name}">
-        <h2>${renderOptions.titleLabel || "Performance Radar"}</h2>
-      </article>
-    `,
+    renderPlayerProfileScoutingSpider: () => { throw new Error("IDP should not request the scouting radar"); },
   };
   state.dashboardPlayers[0].profile.ownerId = "coach-1";
   state.dashboardPlayers[0].profile.photoUrl = "data:image/png;base64,overview123";
@@ -1652,11 +1648,9 @@ test("idp renderer separates the overview from the player development profile", 
   expect(readOnlyGoalsHtml).not.toContain('data-idp-action-default=');
   expect((goalsHtml.match(/data-idp-profile-view="development"/g) || []).length).toBe(1);
   expect(goalsHtml).not.toContain("idp-workflow-board");
-  expect(goalsHtml).toContain('class="idp-profile-scouting-radar player-profile-scouting-spider-card"');
-  expect(goalsHtml).toContain('data-test-scouting-radar="Player One"');
-  expect((goalsHtml.match(/data-test-scouting-radar=/g) || []).length).toBe(1);
-  expect(goalsHtml.indexOf("idp-profile-scouting-radar")).toBeGreaterThan(goalsHtml.indexOf("idp-profile-menu"));
-  expect(goalsHtml.indexOf("idp-profile-scouting-radar")).toBeLessThan(goalsHtml.indexOf("idp-profile-goals-page"));
+  expect(goalsHtml).not.toContain("idp-profile-scouting-radar");
+  expect(goalsHtml).not.toContain("Performance Radar");
+  expect(goalsHtml).toMatch(/<\/nav>\s*<\/div>\s*<section class="idp-profile-subpage idp-profile-goals-page">/);
 
   const assignmentHtml = renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "ownership" } }, staffOptions);
   expect(assignmentHtml).toContain("data-idp-assign-owner");

@@ -612,66 +612,26 @@ test("platform visible click audit keeps distinct controls responsive and labell
   expect(slowClicks, "Visible click targets should resolve inside the interaction budget.").toEqual([]);
 });
 
-test("IDP scouting radar recovers from a stale local cache and paged active database", async ({ page }, testInfo) => {
-  await page.addInitScript(() => {
-    window.localStorage.setItem(
-      "football-scouting-imported-database-v1",
-      JSON.stringify({
-        source: "ui-import",
-        metrics: [{ id: "passes-per-90", label: "Passes per 90" }],
-        records: [["other-keeper-2026", "Other Keeper", "Other Team", "Other Team", "NWSL", "2026", "GK", 24, null, 500, null, null, null, null, [20]]],
-      })
-    );
+test("IDP Goals shows the goal slots directly below the profile tabs", async ({ page }) => {
+  const profileDataRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/scouting-import-nwsl-profile-data.js") {
+      profileDataRequests.push(request.url());
+    }
   });
   const runtime = await bootApp(page);
-  await page.evaluate(() => {
-    window.__footballScienceScoutingDatabase = {
-      source: "fsdb",
-      metrics: [],
-      records: [],
-      page: { mode: "fsdb", returned: 0 },
-    };
-  });
-
   await openWorkspace(page, "idp");
-  const playerButton = page.locator('[data-idp-player="ncc-2026-kailen-sheridan"]');
-  await expect(playerButton).toHaveCount(1);
-  await playerButton.click();
-  await expect(page.locator(".idp-profile-menu")).toBeVisible();
-  await expect(page.locator(".idp-profile-scouting-radar")).toHaveCount(0);
-  const focusCard = page.locator(".idp-current-focus-card");
-  await expect(focusCard.locator('[data-idp-action="evidence"]')).toHaveCount(0);
-  for (const width of [1450, 390]) {
-    await page.setViewportSize({ width, height: 800 });
-    const title = await focusCard.locator(".idp-focus-overview-head h2").boundingBox();
-    const edit = await focusCard.locator('[data-idp-action="new-focus"]').boundingBox();
-    expect(title).not.toBeNull();
-    expect(edit).not.toBeNull();
-    expect(edit.x).toBeGreaterThanOrEqual(title.x + title.width);
-    expect(edit.x + edit.width).toBeLessThanOrEqual(width);
-    await testInfo.attach(`idp-focus-${width}.png`, { body: await focusCard.screenshot(), contentType: "image/png" });
-  }
-  await page.setViewportSize({ width: 1450, height: 800 });
-  // The radar's content assertion starts after its real, lazy-loaded data arrives.
-  const startedAt = Date.now();
-  const [profileResponse] = await Promise.all([
-    page.waitForResponse((response) => new URL(response.url()).pathname === "/scouting-import-nwsl-profile-data.js"),
-    page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click(),
-  ]);
-  expect(profileResponse.ok(), "The profile dataset must be served successfully.").toBe(true);
-  expect(await profileResponse.finished(), "The profile dataset must finish downloading.").toBeNull();
-  await testInfo.attach("idp-profile-data-load.json", {
-    body: JSON.stringify({ status: profileResponse.status(), durationMs: Date.now() - startedAt }),
-    contentType: "application/json",
-  });
+  await page.locator('[data-idp-player="ncc-2026-kailen-sheridan"]').click();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
 
-  const radar = page.locator(".idp-profile-scouting-radar");
-  await expect(radar).toBeVisible();
-  await expect(radar).toContainText("2026");
-  await expect(radar).toContainText("North Carolina Courage");
-  await expect(radar).toContainText("Minutes 1,338");
-  await expect(radar).not.toContainText("No verified data");
-  await expect.poll(() => page.evaluate(() => window.__footballScienceScoutingDatabase?.source)).toBe("fsdb");
+  const profile = page.locator(".idp-profile-experience");
+  const goals = profile.locator(".idp-profile-toolbar + .idp-profile-goals-page");
+  await expect(goals).toBeVisible();
+  for (const name of ["Primary goal", "Supporting goal", "Leadership goal"]) {
+    await expect(goals.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+  await expect(profile.getByRole("heading", { name: "Performance Radar" })).toHaveCount(0);
+  expect(profileDataRequests).toEqual([]);
   expect(runtime.pageErrors).toEqual([]);
   expect(runtime.consoleErrors).toEqual([]);
 });

@@ -57,8 +57,6 @@ function normalizeContext(context = {}) {
       typeof context.getPlayerProfilesState === "function" ? context.getPlayerProfilesState : () => ({}),
     getExerciseLibrary:
       typeof context.getExerciseLibrary === "function" ? context.getExerciseLibrary : () => [],
-    renderPlayerProfileScoutingSpider:
-      typeof context.renderPlayerProfileScoutingSpider === "function" ? context.renderPlayerProfileScoutingSpider : () => "",
     canEdit: typeof context.canEdit === "function" ? context.canEdit : () => Boolean(context.canEdit),
   };
 }
@@ -178,18 +176,15 @@ function captureSearchFocus(activeRuntime = runtime) {
   const isOverviewSearch = Boolean(activeElement?.matches?.("[data-idp-search]"));
   const isClipSearch = Boolean(activeElement?.matches?.("[data-idp-clip-search]"));
   const isPlayerBoardExerciseSearch = Boolean(activeElement?.matches?.("[data-idp-board-exercise-search]"));
-  const isScoutingMetricSearch = Boolean(activeElement?.matches?.("[data-player-profile-scouting-metric-search]"));
-  if (!isOverviewSearch && !isClipSearch && !isPlayerBoardExerciseSearch && !isScoutingMetricSearch) return null;
+  if (!isOverviewSearch && !isClipSearch && !isPlayerBoardExerciseSearch) return null;
   const value = activeElement.value || "";
   return {
-    preserveValue: isClipSearch || isPlayerBoardExerciseSearch || isScoutingMetricSearch,
+    preserveValue: isClipSearch || isPlayerBoardExerciseSearch,
     selector: isClipSearch
       ? "[data-idp-clip-search]"
       : isPlayerBoardExerciseSearch
         ? "[data-idp-board-exercise-search]"
-        : isScoutingMetricSearch
-          ? "[data-player-profile-scouting-metric-search]"
-          : "[data-idp-search]",
+        : "[data-idp-search]",
     end: Number.isInteger(activeElement.selectionEnd) ? activeElement.selectionEnd : value.length,
     start: Number.isInteger(activeElement.selectionStart) ? activeElement.selectionStart : value.length,
     value,
@@ -243,7 +238,6 @@ function paint(activeRuntime = runtime) {
     teamName: activeRuntime.context.teamName,
     historyFeedback: getIdpHistoryFeedback(activeRuntime, canEdit),
     exerciseLibraryTemplates: activeRuntime.context.getExerciseLibrary?.() || [],
-    renderPlayerProfileScoutingSpider: activeRuntime.context.renderPlayerProfileScoutingSpider,
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
@@ -342,18 +336,6 @@ function isTextEntryTarget(target) {
   return Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
 }
 
-function getCheckedScoutingMetricIds(activeRuntime = runtime, selectionKey = "") {
-  const root = getRoot(activeRuntime?.context);
-  if (!root || !selectionKey) return [];
-  const escapedSelectionKey = globalThis.CSS?.escape
-    ? globalThis.CSS.escape(selectionKey)
-    : String(selectionKey).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  return [...root.querySelectorAll(`[data-player-profile-scouting-metric-key="${escapedSelectionKey}"]`)]
-    .filter((input) => input.checked)
-    .map((input) => input.dataset.playerProfileScoutingMetricToggle || "")
-    .filter(Boolean);
-}
-
 function handleClipPreviewKeyboardDown(event, activeRuntime = runtime) {
   if (!activeRuntime?.store?.getState?.()?.ui?.clipPreviewOpen || isTextEntryTarget(event?.target)) return;
   const key = String(event?.key || "");
@@ -395,20 +377,6 @@ export function handleInput(event) {
     runtime?.store.setState({ ui: { clipBankSearchQuery: target.value || "" } });
     return;
   }
-  if (target?.matches?.("[data-player-profile-scouting-metric-search]")) {
-    const selectionKey = target.dataset.playerProfileScoutingMetricSearch || "";
-    const currentQueries = runtime?.store.getState?.()?.ui?.scoutingMetricPickerSearchQueries || {};
-    runtime?.store.setState({
-      ui: {
-        openScoutingMetricPickerKey: selectionKey,
-        scoutingMetricPickerSearchQueries: {
-          ...currentQueries,
-          [selectionKey]: target.value || "",
-        },
-      },
-    });
-    return;
-  }
   if (target?.matches?.("[data-idp-search]")) {
     runtime?.store.setState({ ui: { searchQuery: target.value || "" } });
   }
@@ -418,36 +386,6 @@ export function handleChange(event) {
   if (handleGameModelChange(event, runtime?.context.getGameModelCatalog?.())) return;
   if (handleIdpPlayerBoardChange(event, runtime)) return;
   const target = event?.target;
-  const scoutingMetricToggle = target?.closest?.("[data-player-profile-scouting-metric-toggle]");
-  if (scoutingMetricToggle) {
-    const selectionKey = scoutingMetricToggle.dataset.playerProfileScoutingMetricKey || "";
-    const nextIds = getCheckedScoutingMetricIds(runtime, selectionKey).slice(0, 6);
-    const currentSelections = runtime?.store.getState?.()?.ui?.scoutingMetricSelections || {};
-    runtime?.store.setState({
-      ui: {
-        openScoutingMetricPickerKey: selectionKey,
-        scoutingMetricSelections: {
-          ...currentSelections,
-          [selectionKey]: nextIds,
-        },
-      },
-    });
-    return;
-  }
-  const scoutingSeasonSelect = target?.closest?.("[data-player-profile-scouting-season-select]");
-  if (scoutingSeasonSelect) {
-    const selectionKey = scoutingSeasonSelect.dataset.playerProfileScoutingSeasonSelect || "";
-    const currentSelections = runtime?.store.getState?.()?.ui?.scoutingSeasonSelections || {};
-    runtime?.store.setState({
-      ui: {
-        scoutingSeasonSelections: {
-          ...currentSelections,
-          [selectionKey]: scoutingSeasonSelect.value || "",
-        },
-      },
-    });
-    return;
-  }
   const clipSelect = target?.closest?.("[data-idp-clip-select]");
   if (clipSelect) {
     const id = clipSelect.dataset.idpClipSelect || "";

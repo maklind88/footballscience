@@ -1,3 +1,5 @@
+import { warmUpTemplateDetailFields } from "../session-planner/session-planner-warm-up-write.mjs";
+
 export const exerciseLibraryModuleId = "exercise-library";
 export const sessionPlannerExerciseLibraryStorageKey = "football-session-exercise-library-v1";
 export const sessionPlannerExerciseLibraryBackupStorageKey = "football-session-exercise-library-backup-v1";
@@ -222,6 +224,9 @@ export function createExerciseLibraryStateAdapter(options = {}) {
         focus: String(source.focus || "").trim(),
         material: String(source.material || "").trim(),
         minutes: Number.isFinite(minutes) ? Math.max(0, minutes) : 0,
+        ...Object.fromEntries(warmUpTemplateDetailFields
+          .filter((field) => Object.hasOwn(source, field))
+          .map((field) => [field, String(source[field] ?? "").trim()])),
         createdAt,
         createdBy,
         updatedAt,

@@ -4,6 +4,7 @@ import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-la
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
 import {
   getGoalkeeperPlanView,
   renderGoalkeeperExerciseEditor,
@@ -41,15 +42,16 @@ function renderAddMenuOption(icon, title, description) {
 const BUILDER_TEXT_ROWS = 3;
 const BUILDER_MATERIAL_ROWS = 2;
 
-export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}) {
+export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}, { editable } = {}) {
+  const field = (key, label, options) => renderField(block, key, label, { ...options, editable });
   return `
-${renderField(block, "phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
-${renderField(block, "subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
-${renderField(block, "objective", "Objective", { rows: BUILDER_TEXT_ROWS })}
-${renderField(block, "why", "Why", { rows: BUILDER_TEXT_ROWS })}
-${renderField(block, "organization", "Organization", { rows: BUILDER_TEXT_ROWS })}
-${renderField(block, "material", "Measure & Material", { rows: BUILDER_MATERIAL_ROWS })}
-${renderField(block, "principles", "Principles & Coaching Points", { rows: 5 })}
+${field("phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
+${field("subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
+${field("objective", "Objective", { rows: BUILDER_TEXT_ROWS })}
+${field("why", "Why", { rows: BUILDER_TEXT_ROWS })}
+${field("organization", "Organization", { rows: BUILDER_TEXT_ROWS })}
+${field("material", "Measure & Material", { rows: BUILDER_MATERIAL_ROWS })}
+${field("principles", "Principles & Coaching Points", { rows: 5 })}
   `;
 }
 
@@ -338,33 +340,19 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
         </div>
         <div class="session-builder-identity">
-          ${renderSessionPlannerHeaderField(block, "title", isWarmUp ? "Warm Up" : "New Exercise", {
+          ${renderSessionPlannerHeaderField(block, "title", isWarmUp ? newWarmUpTitle : "New Exercise", {
             editable,
             label: isWarmUp ? "Name" : "New Exercise",
             tag: "textarea",
             className: "session-builder-title-input",
           })}
-          ${isWarmUp ? "" : renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
+          ${renderSessionPlannerHeaderField(block, "focus", "Add the focus for this exercise.", {
             editable,
             tag: "textarea",
             className: "session-builder-focus-input",
           })}
         </div>
       </header>
-    `;
-  }
-
-  function renderWarmUpBuilderFields(block, editable) {
-    const legacyOrganization = String(block.organization ?? "").trim();
-    return `
-      ${renderSessionPlannerEditableField(block, "focus", "Set-up", { editable, rows: BUILDER_TEXT_ROWS })}
-      ${legacyOrganization ? `
-        <section class="session-field-readonly session-field-long">
-          <span>Previous organization</span>
-          <p>${escapeHtml(legacyOrganization).replaceAll("\n", "<br>")}</p>
-        </section>
-      ` : ""}
-      ${renderSessionPlannerEditableField(block, "material", "Equipment", { editable, rows: BUILDER_MATERIAL_ROWS })}
     `;
   }
 
@@ -387,6 +375,7 @@ export function createSessionPlannerWorkspaceRenderer({
     const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
     const isWarmUp = isSessionPlannerWarmUpBlock(block);
     const canEditWarmUp = isAdmin || canManageWarmUp;
+    const editable = isWarmUp ? canEditWarmUp : isAdmin;
     const goalkeeperView = trainingMode === "gk"
       ? getGoalkeeperPlanView({ session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin })
       : null;
@@ -505,19 +494,17 @@ ${
         ${
           block
             ? `
-              ${renderBuilderHeader(block, { editable: isWarmUp ? canEditWarmUp : isAdmin, isWarmUp })}
+              ${renderBuilderHeader(block, { editable, isWarmUp })}
               <section class="session-builder-main">
                 <div class="session-builder-fields">
-                  ${isWarmUp
-                    ? renderWarmUpBuilderFields(block, canEditWarmUp)
-                    : renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary)}
+                  ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary, { editable })}
                 </div>
+                ${renderSessionPlannerPostSessionNotesCard(block, { editable })}
                 ${isWarmUp && canEditWarmUp ? `
                   <div class="session-builder-action-row session-builder-template-actions">
                     <button type="button" class="session-builder-action-button" data-session-save-warm-up-template>Save as template</button>
                   </div>
                 ` : ""}
-                ${renderSessionPlannerPostSessionNotesCard(block, isWarmUp ? { editable: false, onlyExisting: true } : undefined)}
               </section>
             `
             : `<p class="session-empty-state">Add a block to start building this session.</p>`

@@ -71,7 +71,12 @@ test("delegated session commands add a blank session, edit a legacy Warm Up, and
   const before = existing([legacy, regular]);
   const edited = existing([{ ...legacy, focus: "Movement", updatedAt: now, fieldUpdatedAt: { objective: now, focus: now } }, regular]);
   expect(raw(created(before, edited))).toEqual({ action: "edit", id: legacy.id });
-  expect(raw(created(before, existing([{ ...legacy, material: "Bands", objective: "Changed unrelated field" }, regular])))).toBe(null);
+  expect(raw(created(before, existing([{
+    ...legacy, objective: "New objective", phase: "In Possession", postSessionNotes: "Repeat next session", updatedAt: now,
+    fieldUpdatedAt: { objective: now, phase: now, postSessionNotes: now },
+  }, regular])))).toEqual({ action: "edit", id: legacy.id });
+  expect(raw(created(before, existing([{ ...legacy, material: "Bands", diagram: "full-pitch" }, regular])))).toBe(null);
+  expect(raw(created(before, existing([{ ...legacy, phase: "x".repeat(4001) }, regular])))).toBe(null);
   expect(raw(created(before, existing([{ ...legacy, material: "Bands", fieldUpdatedAt: { material: now } }, regular])))).toBe(null);
   const deleted = existing();
   deleted.blockDeletionTombstones = { [date]: { [legacy.id]: now } };
@@ -87,6 +92,8 @@ test("delegated library commands can only create one owned Warm Up template and 
     minutes: 12, createdAt: now, updatedAt: now, createdBy: actor.id, updatedBy: actor.id };
   const change = createLibraryChange(key, base, [...base, template], "add-warm-up");
   expect(access.validateWarmUpTemplateAdd(change, actor.id)).toBe(true);
+  const full = { ...template, phase: "In Possession", objective: "Accelerate", organization: "Two lanes" };
+  expect(access.validateWarmUpTemplateAdd(createLibraryChange(key, base, [...base, full], "add-full"), actor.id)).toBe(true);
   const merged = JSON.parse(applyLibraryChange(base, change).value);
   expect(access.validateMergedWarmUpTemplateAdd(base, merged, template, sameLibraryRecord)).toBe(true);
   expect(access.validateMergedWarmUpTemplateAdd(merged, merged, template, sameLibraryRecord)).toBe(true);
@@ -95,6 +102,8 @@ test("delegated library commands can only create one owned Warm Up template and 
     createLibraryChange(key, base, [...base, { ...template, id: base[0].id + "-new", exerciseKind: "exercise" }], "not-warm-up"),
     createLibraryChange(key, base, [...base, { ...template, createdBy: "another-actor" }], "spoofed-author"),
     createLibraryChange(key, base, [...base, { ...template, visualImage: "arbitrary" }], "unrelated-field"),
+    createLibraryChange(key, base, [...base, { ...template, postSessionNotes: "Private reflection" }], "notes-in-template"),
+    createLibraryChange(key, base, [...base, { ...template, objective: "x".repeat(4001) }], "long-objective"),
     createLibraryChange(key, merged, [...base, { ...template, title: "Overwrite" }], "overwrite-template"),
   ]) {
     expect(access.validateWarmUpTemplateAdd(dirty, actor.id)).toBe(false);

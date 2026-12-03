@@ -42,6 +42,8 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     typeof options.updateSelectedBlockField === "function" ? options.updateSelectedBlockField : defaultNoop;
   const getReviewNotes = typeof options.getReviewNotes === "function" ? options.getReviewNotes : () => [];
   const canEdit = typeof options.canEdit === "function" ? options.canEdit : () => false;
+  const canManageWarmUp = typeof options.canManageWarmUp === "function" ? options.canManageWarmUp : canEdit;
+  const isWarmUpBlock = typeof options.isWarmUpBlock === "function" ? options.isWarmUpBlock : () => false;
   const periodizationOptionLibrary = options.periodizationOptionLibrary || {};
   const sessionPlannerMultiSelectFields = options.sessionPlannerMultiSelectFields || new Set();
   const setMultiSelectOpenField =
@@ -419,6 +421,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
       const fieldElement = getUi().sessionPlannerWorkspace?.querySelector(`[data-session-multiselect="${field}"]`);
       if (!config || !fieldElement) return;
       fieldElement.outerHTML = options.sessionPlannerRenderer.renderMultiSelectField(block, field, config.label, {
+        editable: isWarmUpBlock(block) ? canManageWarmUp() : canEdit(),
         long: false,
         listOptions: config.listOptions,
       });

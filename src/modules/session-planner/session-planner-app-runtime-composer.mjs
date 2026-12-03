@@ -184,6 +184,8 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     updateSelectedBlockField: deps.updateSelectedSessionPlannerBlockField,
     getReviewNotes: (...args) => getSessionPlannerExerciseReviewNotes(...args),
     canEdit: deps.canEditSessionPlanner,
+    canManageWarmUp: deps.canManageWarmUp,
+    isWarmUpBlock: isSessionPlannerWarmUpBlock,
     sessionPlannerMultiSelectFields,
     setMultiSelectOpenField: setSessionPlannerMultiSelectOpenField,
     sessionPlannerRenderer: {

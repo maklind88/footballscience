@@ -1,6 +1,9 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 
-export const warmUpEditableFields = Object.freeze(["title", "minutes", "focus", "material"]);
+export const newWarmUpTitle = "New Warm Up";
+export const warmUpTemplateDetailFields = Object.freeze(["phase", "subPhase", "objective", "why", "organization", "principles"]);
+export const warmUpTemplateFields = Object.freeze(["title", "minutes", "focus", "material", ...warmUpTemplateDetailFields]);
+export const warmUpEditableFields = Object.freeze([...warmUpTemplateFields, "postSessionNotes"]);
 
 export function warmUpFieldValue(field, rawValue) {
   if (field === "minutes") {
@@ -10,7 +13,7 @@ export function warmUpFieldValue(field, rawValue) {
   if (!warmUpEditableFields.includes(field)) return undefined;
   const value = String(rawValue ?? "");
   if (value.length > (field === "title" ? 160 : 4000)) return undefined;
-  return field === "title" ? value.trim() || "Warm Up" : value;
+  return field === "title" ? value.trim() || newWarmUpTitle : value;
 }
 
 function updateWarmUp(before, after, fields) {

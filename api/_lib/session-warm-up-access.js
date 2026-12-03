@@ -1,12 +1,15 @@
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { resolvePerformanceTeam } = require("./performance-load-sources.js");
 
-const warmUpFields = new Set(["title", "focus", "material", "minutes"]);
+const requiredWarmUpFields = ["title", "focus", "material", "minutes"];
+const warmUpTemplateFields = new Set([
+  ...requiredWarmUpFields, "phase", "subPhase", "objective", "why", "organization", "principles",
+]);
+const warmUpFields = new Set([...warmUpTemplateFields, "postSessionNotes"]);
 const sessionFields = new Set(["id", "date", "title", "theme", "blocks", "selectedBlockId"]);
-const templateFields = new Set(["id", "exerciseKind", ...warmUpFields, "createdAt", "createdBy", "updatedAt", "updatedBy"]);
+const templateFields = new Set(["id", "exerciseKind", ...warmUpTemplateFields, "createdAt", "createdBy", "updatedAt", "updatedBy"]);
 const blockDefaults = {
-  time: "", phase: "", subPhase: "", intensity: 2, pitchSize: "", objective: "", why: "",
-  organization: "", principles: "", libraryExerciseId: "", postSessionNotes: "",
+  time: "", intensity: 2, pitchSize: "", libraryExerciseId: "",
   diagram: "empty", tacticalPitchMode: "full", tacticalFrames: [], tacticalActiveFrameId: "",
   playerBoardLayoutMode: "auto", visualImage: "", playerBoardPositions: {}, playerBoardColors: {},
   playerBoardCustomPeople: [], tacticalElements: [],
@@ -87,9 +90,10 @@ function warmUpCreationId(date, tombstones) {
 
 function validNewWarmUp(block, date, tombstones, same) {
   if (block.id !== warmUpCreationId(date, tombstones) || block.label !== "Warm Up" ||
-      ![...warmUpFields].every((field) => validWarmUpValue(field, block[field]))) return false;
+      !requiredWarmUpFields.every((field) => validWarmUpValue(field, block[field]))) return false;
   return Object.entries(block).every(([field, value]) => {
-    if (field === "id" || field === "label" || warmUpFields.has(field)) return true;
+    if (field === "id" || field === "label") return true;
+    if (warmUpFields.has(field)) return validWarmUpValue(field, value);
     if (field === "createdAt") return timestamp(value);
     if (field === "updatedAt") return value === "" || timestamp(value);
     if (field === "fieldUpdatedAt") return validFieldStamps({}, value, same);
@@ -158,14 +162,15 @@ function matchesAuthoritativeWarmUp(currentValue, operation, date) {
 }
 
 function validateWarmUpTemplateAdd(change, actorId) {
-  if (!record(change) || change.schema !== 1 || !/^[\w-]{1,180}$/.test(change.id || "") ||
+  if (typeof actorId !== "string" || !actorId || !record(change) || change.schema !== 1 || !/^[\w-]{1,180}$/.test(change.id || "") ||
       Object.keys(change).length !== 4 || !Array.isArray(change.records) || change.records.length !== 1) return false;
   const [entry] = change.records;
   const template = entry?.after;
   return record(entry) && Object.keys(entry).length === 3 && entry.before === null && record(template) &&
     entry.id === template.id && typeof template.id === "string" && /^[\w-]{1,180}$/.test(template.id) &&
-    Object.keys(template).length === templateFields.size && Object.keys(template).every((field) => templateFields.has(field)) &&
-    template.exerciseKind === "warm-up" && [...warmUpFields].every((field) => validWarmUpValue(field, template[field])) &&
+    Object.keys(template).every((field) => templateFields.has(field)) &&
+    template.exerciseKind === "warm-up" && requiredWarmUpFields.every((field) => validWarmUpValue(field, template[field])) &&
+    Object.entries(template).every(([field, value]) => !warmUpTemplateFields.has(field) || validWarmUpValue(field, value)) &&
     template.createdBy === actorId && template.updatedBy === actorId && timestamp(template.createdAt) &&
     template.updatedAt === template.createdAt;
 }

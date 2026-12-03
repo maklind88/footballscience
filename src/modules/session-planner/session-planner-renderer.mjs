@@ -43,9 +43,9 @@ export function createSessionPlannerRenderer(options = {}) {
     const selectedSet = new Set(selectedValues);
     const listOptions = Array.isArray(renderOptions.listOptions) ? renderOptions.listOptions.map(String) : [];
     const isOpen = getMultiSelectOpenField() === key;
-    const isAdmin = canEdit();
+    const editable = renderOptions.editable ?? canEdit();
 
-    if (!isAdmin) {
+    if (!editable) {
       if (!selectedValues.length) {
         return "";
       }
@@ -234,11 +234,10 @@ ${listOptions
   `;
   }
 
-  function renderPostSessionNotesCard(block = {}, { onlyExisting = false, editable = canEdit() } = {}) {
+  function renderPostSessionNotesCard(block = {}, { editable = canEdit() } = {}) {
     const noteValue = block.postSessionNotes ?? "";
     const hasCurrentNote = Boolean(String(noteValue).trim());
     const previousNotes = getReviewNotesForBlock(block);
-    if (onlyExisting && !hasCurrentNote && !previousNotes.length) return "";
     const statusLabel = hasCurrentNote ? "Current note" : previousNotes.length ? `${previousNotes.length} previous` : "Ready after training";
 
     return `

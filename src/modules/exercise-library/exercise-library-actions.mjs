@@ -1,4 +1,5 @@
 import { isWarmUpLibraryExercise, warmUpExerciseKind, warmUpTemplateLimits } from "./exercise-library-state.mjs";
+import { newWarmUpTitle, warmUpTemplateFields } from "../session-planner/session-planner-warm-up-write.mjs";
 
 function defaultNoop() {}
 
@@ -787,12 +788,11 @@ export function createExerciseLibraryActions(options = {}) {
     const block = getSelectedBlock();
     if (!isWarmUpBlock(block)) return false;
 
-    const title = String(block.title || "").trim() || "Warm Up";
-    const focus = String(block.focus || "").trim();
-    const material = String(block.material || "").trim();
-    const minutes = Number(block.minutes ?? 0);
-    if (title.length > warmUpTemplateLimits.title || focus.length > warmUpTemplateLimits.text || material.length > warmUpTemplateLimits.text) {
-      showToast(`Use up to ${warmUpTemplateLimits.title} characters for the title and ${warmUpTemplateLimits.text} each for Set-up and Equipment.`, "warning");
+    const { title, minutes, ...details } = Object.fromEntries(warmUpTemplateFields.map((field) =>
+      [field, field === "minutes" ? Number(block.minutes ?? 0) : String(block[field] ?? "").trim()]));
+    if (title.length > warmUpTemplateLimits.title ||
+        Object.values(details).some((value) => value.length > warmUpTemplateLimits.text)) {
+      showToast(`Use up to ${warmUpTemplateLimits.title} characters for the title and ${warmUpTemplateLimits.text} per planning field.`, "warning");
       return false;
     }
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > warmUpTemplateLimits.minutes) {
@@ -805,10 +805,9 @@ export function createExerciseLibraryActions(options = {}) {
     const template = cloneExercise({
       id: createStableId("exercise"),
       exerciseKind: warmUpExerciseKind,
-      title,
-      focus,
-      material,
+      title: title || newWarmUpTitle,
       minutes,
+      ...details,
       createdAt: now,
       createdBy: userId,
       updatedAt: now,

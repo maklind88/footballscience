@@ -11,7 +11,7 @@ import {
   getSessionPlannerMedicalBlockRule,
   isSessionPlannerWarmUpBlock,
 } from "./session-planner-medical-block-rules.mjs";
-import { warmUpEditableFields, warmUpFieldValue } from "./session-planner-warm-up-write.mjs";
+import { newWarmUpTitle, warmUpEditableFields, warmUpFieldValue, warmUpTemplateFields } from "./session-planner-warm-up-write.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import {
   getLeaderboardTodayValue,
@@ -329,9 +329,10 @@ return;
 }
 const session = ensureSessionPlannerSelectedSession();
 const existingWarmUp = warmUp ? session.blocks.find(isSessionPlannerWarmUpBlock) : null;
+const templateFields = template ? warmUpTemplateFields.filter((field) => Object.hasOwn(template, field)) : [];
 if (existingWarmUp) {
 if (template) {
-const fields = warmUpEditableFields.filter((field) => existingWarmUp[field] !== template[field]);
+const fields = templateFields.filter((field) => existingWarmUp[field] !== template[field]);
 fields.forEach((field) => { existingWarmUp[field] = template[field]; });
 if (fields.length) {
 markSessionPlannerBlockFieldsUpdated(existingWarmUp, fields);
@@ -345,13 +346,13 @@ return existingWarmUp;
 const block = createSessionPlannerBlock({
 ...(warmUp ? { id: getNewWarmUpId(session) } : {}),
 label: warmUp ? "Warm Up" : `Block ${session.blocks.length + 1}`,
-title: warmUp ? "Warm Up" : "New Exercise",
+title: warmUp ? newWarmUpTitle : "New Exercise",
 focus: "",
 minutes: warmUp ? 12 : 15,
 intensity: warmUp ? 2 : 3,
 diagram: "empty",
 tacticalElements: [],
-...(warmUp && template ? Object.fromEntries(warmUpEditableFields.map((field) => [field, template[field]])) : {}),
+...(warmUp && template ? Object.fromEntries(templateFields.map((field) => [field, template[field]])) : {}),
 });
 if (warmUp) session.blocks.unshift(block);
 else session.blocks.push(block);
@@ -1721,12 +1722,15 @@ if (exercise.exerciseKind === "warm-up") {
 if (!local.sessionPlannerWarmUpLibraryOpen || !canEditWarmUp()) return;
 const session = getSessionPlannerSelectedSession();
 const warmUp = session.blocks.find(isSessionPlannerWarmUpBlock);
-const hasContent = warmUp && (warmUp.focus || warmUp.material || warmUp.title !== "Warm Up" || warmUp.minutes !== 12);
-const changesContent = hasContent && warmUpEditableFields.some((field) => warmUp[field] !== exercise[field]);
+const hasContent = warmUp && (
+  ![newWarmUpTitle, "Warm Up"].includes(warmUp.title) || warmUp.minutes !== 12 ||
+  warmUpTemplateFields.some((field) => field !== "title" && field !== "minutes" && Boolean(warmUp[field]))
+);
+const changesContent = hasContent && warmUpTemplateFields.some((field) => Object.hasOwn(exercise, field) && warmUp[field] !== exercise[field]);
 if (changesContent) {
 const confirmed = await confirmSessionPlannerAction({
 title: "Replace Warm Up?",
-message: `Use "${exercise.title}" for this session? This replaces the current name, minutes, set-up and equipment.`,
+message: `Use "${exercise.title}" for this session? This replaces the current planning fields included in the template.`,
 confirmLabel: "Use template",
 tone: "warning",
 });
@@ -1789,19 +1793,20 @@ showSessionPlannerToast(field === "minutes" ? "Enter whole minutes from 0 to 180
 return false;
 }
 }
+const syncReview = !warmUp && field === "postSessionNotes" && options.syncExerciseReview;
 const previousValue = block?.[field];
 if (!assignSessionPlannerBlockFieldValue(block, field, rawValue)) {
 return;
 }
 if (areSessionPlannerBlockFieldValuesEqual(previousValue, block[field])) {
-if (field === "postSessionNotes" && options.syncExerciseReview) {
+if (syncReview) {
 return syncSessionPlannerPostSessionNotesToLibrary(block);
 }
 return false;
 }
 markSessionPlannerBlockFieldsUpdated(block, [field]);
 const saved = warmUp ? writeWarmUpBlock(block, [field]) : writeSessionPlannerState();
-if (saved && field === "postSessionNotes" && options.syncExerciseReview) {
+if (saved && syncReview) {
 syncSessionPlannerPostSessionNotesToLibrary(block);
 }
 return saved;

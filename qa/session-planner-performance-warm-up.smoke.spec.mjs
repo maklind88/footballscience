@@ -81,18 +81,34 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await menu.locator("[data-session-add-warm-up]").click();
   await expect.poll(() => server.sessions.sessions[date].blocks.length).toBe(2);
   const form = root.locator(".session-warm-up-builder");
-  await expect(form.locator("[data-session-field]")).toHaveCount(4);
-  await form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true }).fill("Speed prep");
-  await form.getByRole("textbox", { name: "Set-up", exact: true }).fill("Progressive accelerations");
-  await form.getByRole("textbox", { name: "Equipment", exact: true }).fill("Six cones");
+  const name = form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true });
+  await expect(name).toHaveValue("New Warm Up");
+  await name.fill("Speed prep");
+  await form.getByPlaceholder("Add the focus for this exercise.").fill("Progressive accelerations");
+  await form.getByRole("textbox", { name: "Measure & Material", exact: true }).fill("Six cones");
+  await form.getByRole("textbox", { name: "Objective", exact: true }).fill("Accelerate from a stable posture");
+  await form.locator('[data-session-multiselect-toggle="phase"]').click();
+  await form.locator('[data-session-multiselect-option="phase"][data-session-multiselect-value="In Possession"]').click();
+  await expect(form.locator('[data-session-multiselect-toggle="phase"]')).toContainText("In Possession");
+  await form.locator('[data-session-multiselect-toggle="subPhase"]').click();
+  await form.locator('[data-session-multiselect-option="subPhase"][data-session-multiselect-value="Build Up"]').click();
+  await expect(form.locator('[data-session-multiselect-toggle="subPhase"]')).toContainText("Build Up");
+  await form.getByText("Post Session Notes", { exact: true }).click();
+  await form.getByRole("textbox", { name: "Coach reflection", exact: true }).fill("Allow more rest.");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => server.sessions.sessions[date].blocks[0]).toMatchObject({
     title: "Speed prep", focus: "Progressive accelerations", material: "Six cones",
+    objective: "Accelerate from a stable posture", phase: "In Possession", subPhase: "Build Up",
+    postSessionNotes: "Allow more rest.",
   });
   await form.getByRole("button", { name: "Save as template" }).click();
   await expect.poll(() => JSON.parse(server.library)).toMatchObject([
-    regularExercise, { exerciseKind: "warm-up", title: "Speed prep", material: "Six cones" },
+    regularExercise, {
+      exerciseKind: "warm-up", title: "Speed prep", material: "Six cones",
+      objective: "Accelerate from a stable posture", phase: "In Possession", subPhase: "Build Up",
+    },
   ]);
+  expect(JSON.parse(server.library)[1]).not.toHaveProperty("postSessionNotes");
   expect(server.sessions.sessions[date].blocks[1]).toEqual(normalBlock);
   await root.getByRole("button", { name: /Block 1 Pressing/ }).click();
   await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);

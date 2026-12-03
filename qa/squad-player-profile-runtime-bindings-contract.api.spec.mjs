@@ -214,6 +214,12 @@ test("Player profile runtime bindings preserve filters, search, remove, and new-
   })));
   expect(mutable.roleGroupFilter).toBe("defender");
 
+  const callsBeforeStatusFilter = calls.length;
+  workspace.listeners.change(createEvent(createTarget({
+    closest: { "[data-player-profile-status-filter]": { value: "limited" } },
+  })));
+  expect(calls.slice(callsBeforeStatusFilter)).toEqual(["render-list"]);
+
   await workspace.listeners.click(createEvent(createTarget({
     closest: { "[data-player-profile-remove]": { dataset: { playerProfileRemove: "p-1" } } },
   })));

@@ -618,6 +618,10 @@ body .platform-player-profiles-view.is-active {
   color: var(--fs-control-selection-text) !important;
 }
 
+.platform-player-profiles-view .squad-list-tools {
+  grid-template-columns: minmax(10rem, 1.5fr) repeat(3, minmax(0, 1fr));
+}
+
 .platform-player-profiles-view .squad-list-tools :is(input, select) {
   background: var(--fs-input-bg) !important;
   border-color: var(--squad-control-edge) !important;
@@ -699,6 +703,10 @@ body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
 @media (max-width: 820px) {
   .platform-player-profiles-view .squad-table-wrap {
     background: transparent !important;
+  }
+
+  .platform-player-profiles-view .squad-list-tools {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .platform-player-profiles-view .squad-list-tools :is(input, select),

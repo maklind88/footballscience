@@ -1,6 +1,7 @@
 import { squadRecentAvailabilityDays } from "./squad-training-availability-summary.mjs";
 
 const recentDateFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -14,6 +15,10 @@ function formatRecentAvailabilityPeriod(today = new Date()) {
   const start = new Date(today);
   start.setDate(start.getDate() - (squadRecentAvailabilityDays - 1));
   return `${recentDateFormatter.format(start)} – ${recentDateFormatter.format(today)}`;
+}
+
+function getExpectedReturnLabel(statusKey, medicalSnapshot) {
+  return statusKey === "injured" ? String(medicalSnapshot?.returnLabel || "").trim() : "";
 }
 
 export function createSquadRosterRenderer({
@@ -39,7 +44,7 @@ export function createSquadRosterRenderer({
 } = {}) {
   const renderStatusChip = (statusKey, medicalSnapshot = null) => {
     const option = getPlayerProfileOption(playerProfileStatusOptions, statusKey, playerProfileStatusOptions[0]);
-    const returnLabel = statusKey === "injured" ? String(medicalSnapshot?.returnLabel || "").trim() : "";
+    const returnLabel = getExpectedReturnLabel(statusKey, medicalSnapshot);
     const statusPill = `<span class="squad-status-pill is-${escapeHtml(option.tone)}">${escapeHtml(option.label)}</span>`;
     if (!returnLabel) {
       return statusPill;
@@ -130,15 +135,19 @@ export function createSquadRosterRenderer({
 
   const renderRecentPeriod = () => `<small class="squad-recent-period">${escapeHtml(formatRecentAvailabilityPeriod())}</small>`;
 
-  const renderPlayerRow = (player, options = {}, recentPeriod = renderRecentPeriod()) => {
+  const getRosterMedicalSnapshot = (player, options) => {
     const indexedMedicalSnapshot = options.medicalSnapshotsByPlayerId?.get(player.id);
     const availabilityStartDateValue = String(player.temporaryFrom || player.createdAt || "").slice(0, 10);
-    const medicalSnapshot = indexedMedicalSnapshot || getPlayerProfileMedicalSnapshot(player.id, undefined, {
-        medicalStateReady: options.medicalStateReady === true,
-        includeTrainingAvailability: options.includeTrainingAvailability !== false,
-        ...(availabilityStartDateValue ? { availabilityStartDateValue } : {}),
-        snapshotContext: options.medicalSnapshotContext,
-      });
+    return indexedMedicalSnapshot || getPlayerProfileMedicalSnapshot(player.id, undefined, {
+      medicalStateReady: options.medicalStateReady === true,
+      includeTrainingAvailability: options.includeTrainingAvailability !== false,
+      ...(availabilityStartDateValue ? { availabilityStartDateValue } : {}),
+      snapshotContext: options.medicalSnapshotContext,
+    });
+  };
+
+  const renderPlayerRow = (player, options = {}, recentPeriod = renderRecentPeriod()) => {
+    const medicalSnapshot = getRosterMedicalSnapshot(player, options);
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
     const isSelected = player.id === getSelectedPlayerId();
     const trainingAvailability = medicalSnapshot?.trainingAvailability || {};
@@ -229,17 +238,32 @@ export function createSquadRosterRenderer({
 
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {
     const rosterSummary = summaries.rosterSummary || getPlayerProfileRosterSummary(getAllPlayerProfiles());
-    const visibleSummary = summaries.visibleSummary || getPlayerProfileRosterSummary(visiblePlayers);
-    const listSummary = getRosterListSummary(visibleSummary, rosterSummary);
     const renderOptions = {
       medicalStateReady: summaries.medicalStateReady === true,
       includeTrainingAvailability: summaries.includeTrainingAvailability !== false,
       medicalSnapshotContext: summaries.medicalSnapshotContext,
       medicalSnapshotsByPlayerId: summaries.medicalSnapshotsByPlayerId,
     };
-    const squadPlayers = visiblePlayers.filter(playerProfileCountsInSquad);
-    const visiblePlayerIds = new Set(visiblePlayers.map((player) => player.id));
-    const temporaryPlayers = getAllTemporaryPlayerProfiles().filter((player) => visiblePlayerIds.has(player.id));
+    let matchedPlayers = visiblePlayers;
+    const { statusFilter } = summaries;
+    if (statusFilter === "limited" || statusFilter === "return-date") {
+      const matchedSnapshots = new Map();
+      matchedPlayers = visiblePlayers.filter((player) => {
+        const snapshot = getRosterMedicalSnapshot(player, renderOptions);
+        const statusKey = getPlayerProfileEffectiveStatusFromSnapshot(player, snapshot);
+        const matches = statusFilter === "limited"
+          ? limitedStatusKeys.has(statusKey)
+          : Boolean(getExpectedReturnLabel(statusKey, snapshot));
+        if (matches) matchedSnapshots.set(player.id, snapshot);
+        return matches;
+      });
+      renderOptions.medicalSnapshotsByPlayerId = matchedSnapshots;
+    }
+    const visibleSummary = (matchedPlayers === visiblePlayers && summaries.visibleSummary) || getPlayerProfileRosterSummary(matchedPlayers);
+    const listSummary = getRosterListSummary(visibleSummary, rosterSummary);
+    const squadPlayers = matchedPlayers.filter(playerProfileCountsInSquad);
+    const matchedPlayerIds = new Set(matchedPlayers.map((player) => player.id));
+    const temporaryPlayers = getAllTemporaryPlayerProfiles().filter((player) => matchedPlayerIds.has(player.id));
     if (!squadPlayers.length && !temporaryPlayers.length) {
       return renderRosterSection({
         key: "empty",

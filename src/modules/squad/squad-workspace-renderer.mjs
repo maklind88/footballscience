@@ -109,6 +109,11 @@ ${context.roleGroupOptionsMarkup || ""}
 <select data-player-profile-roster-filter aria-label="Filter by roster type">
 ${context.rosterFilterOptionsMarkup || ""}
 </select>
+<select data-player-profile-status-filter aria-label="Filter by status">
+<option value="all">All statuses</option>
+<option value="limited"${context.statusFilter === "limited" ? " selected" : ""}>Limited availability</option>
+<option value="return-date"${context.statusFilter === "return-date" ? " selected" : ""}>Expected return date</option>
+</select>
 </div>
 </div>
 </header>

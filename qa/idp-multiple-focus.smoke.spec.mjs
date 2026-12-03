@@ -93,7 +93,6 @@ for (const width of [1450, 390]) {
     await page.locator("[data-idp-close-action]").first().click();
     await testInfo.attach(`focus-${width}.png`, { body: await page.locator(".idp-current-focus-card").screenshot(), contentType: "image/png" });
 
-    await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
     await page.getByRole("button", { name: "Add goal (Supporting goal)", exact: true }).click();
     const goalForm = page.locator("[data-idp-save-goal]");
     await expect(goalForm.getByLabel("Goal type")).toHaveValue("supporting");
@@ -105,6 +104,9 @@ for (const width of [1450, 390]) {
     await expect(supportingGoals.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
     await expect(supportingGoals.locator(".idp-development-slot-empty")).toHaveCount(0);
     expect(goals[0]).toMatchObject({ focusId: "secondary-focus", goalRole: "supporting" });
+
+    await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
+    await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
 
     await page.getByRole("button", { name: "Add goal (Leadership goal)", exact: true }).click();
     await expect(goalForm.getByLabel("Goal type")).toHaveValue("leadership");

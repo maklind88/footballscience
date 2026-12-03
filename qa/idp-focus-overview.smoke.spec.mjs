@@ -92,9 +92,28 @@ for (const width of [1450, 768, 390]) {
     await page.locator("[data-idp-close-action]").first().click();
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
-    const latestGoal = page.locator(".idp-latest-goal-panel");
-    await expect(latestGoal.locator(":scope > .idp-section-head")).toHaveCount(0);
-    await expect(latestGoal.locator(".idp-goal-card")).toContainText("Three controlled receptions");
+    const goalsPanel = page.getByRole("article", { name: "Development goals" });
+    const slots = goalsPanel.locator("[data-idp-goal-slot]");
+    await expect(slots).toHaveCount(3);
+    await expect(goalsPanel.locator(".idp-development-slot-empty h3")).toHaveText(["Primary goal", "Leadership goal"]);
+    await expect(goalsPanel.getByRole("region", { name: "Supporting goal" })).toContainText("Three controlled receptions");
+    const observationsBox = await page.locator(".idp-signal-stream-panel").boundingBox();
+    const slotBoxes = await slots.evaluateAll((items) => items.map((item) => {
+      const card = item.querySelector(".idp-development-slot-empty, .idp-goal-card");
+      const { x, y, width, height } = card.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    for (const [index, slot] of slotBoxes.entries()) {
+      expect(Math.abs(slot.width - observationsBox.width)).toBeLessThan(1);
+      expect(slot.x).toBeCloseTo(slotBoxes[0].x);
+      if (index) expect(slot.y).toBeGreaterThan(slotBoxes[index - 1].y + slotBoxes[index - 1].height);
+    }
+    if (width === 1450) {
+      expect(slotBoxes[0].x).toBeGreaterThan(observationsBox.x + observationsBox.width);
+      expect(slotBoxes[0].y).toBeCloseTo(observationsBox.y);
+    } else {
+      expect(slotBoxes[0].y).toBeGreaterThan(observationsBox.y + observationsBox.height);
+    }
     const toolbar = page.locator(".idp-profile-toolbar");
     const menu = toolbar.getByRole("navigation", { name: "Player profile navigation" });
     const selectedTab = menu.locator('button[aria-pressed="true"]');
@@ -128,7 +147,8 @@ test("single and read-only focus overviews do not invent or lose focuses", async
   await expect(overview.getByRole("heading", { name: /^Development focuses/ })).toHaveCount(0);
   await expect(overview.locator(":scope > :first-child")).toHaveClass("idp-focus-card-grid");
   await expect(page.locator(".idp-focus-card")).toHaveCount(1);
-  await expect(page.locator(".idp-development-slot-empty h3")).toHaveText(["Supporting focus", "Personal focus"]);
+  await expect(overview.locator(".idp-development-slot-empty h3")).toHaveText(["Supporting focus", "Personal focus"]);
+  await expect(page.getByRole("button", { name: /^Add goal/ })).toHaveCount(0);
   await expect(page.locator("[data-idp-edit-focus]")).toHaveCount(0);
   await expect(page.locator('[data-idp-action="new-focus"]')).toHaveCount(0);
   await page.locator('[data-idp-select-focus="main-focus"]').click();
@@ -138,7 +158,7 @@ test("single and read-only focus overviews do not invent or lose focuses", async
 
 test("previous focuses remain accessible without filling empty active slots", async ({ page }) => {
   const { writes } = await mount(page, { rows: [{ ...focuses[0], status: "Completed" }] });
-  await expect(page.locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
+  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
   await expect(page.getByRole("button", { name: "Add focus (Main focus)" })).toBeVisible();
   await page.getByText("Previous focuses (1)", { exact: true }).click();
   await page.locator('[data-idp-select-focus="main-focus"]').click();
@@ -149,7 +169,7 @@ test("previous focuses remain accessible without filling empty active slots", as
 test("each empty slot opens a blank focus form with the right priority", async ({ page }) => {
   const { writes, detail, initial } = await mount(page, { rows: [] });
   await expect(page.locator(".idp-focus-card")).toHaveCount(0);
-  await expect(page.locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
+  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
   for (const [label, level] of [["Personal focus", "personal"], ["Supporting focus", "secondary"], ["Main focus", "main"]]) {
     await page.getByRole("button", { name: `Add focus (${label})`, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add development focus" });
@@ -166,7 +186,7 @@ test("a draft stays in its slot alongside an active focus of the same type", asy
   const main = page.locator('[data-idp-focus-slot="main"]');
   await expect(main.locator('[data-idp-select-focus="main-focus"]')).toBeVisible();
   await expect(main.locator('[data-idp-select-focus="draft-focus"]')).toBeVisible();
-  await expect(page.locator(".idp-development-slot-empty")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Add focus", exact: true })).toBeVisible();
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);
 });

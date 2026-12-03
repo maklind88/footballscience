@@ -733,15 +733,6 @@ function activeGoals(detail = {}) {
     });
 }
 
-function latestAddedGoal(detail = {}) {
-  const goals = activeGoals(detail);
-  return [...goals].sort((a, b) => {
-    const first = normalizeText(a.createdAt || a.updatedAt || "");
-    const second = normalizeText(b.createdAt || b.updatedAt || "");
-    return second.localeCompare(first) || goals.indexOf(a) - goals.indexOf(b);
-  })[0] || null;
-}
-
 function goalCheckins(detail = {}, goalId = "") {
   return newestFirst(detail.goalCheckins || [], ["checkinOn", "createdAt"])
     .filter((item) => item.goalId === goalId && item.entrySource !== "player_attempts");
@@ -844,30 +835,6 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
             <button type="button" data-idp-archive-goal="${escapeHtml(goal.id)}">Archive</button>
           </div>
         ` : ""}
-      </div>
-    </article>
-  `;
-}
-
-function renderGoalEmpty(canEdit = false) {
-  return `
-    <div class="idp-goals-empty">
-      <strong>No development goals yet</strong>
-      ${canEdit ? `
-        <div class="idp-goals-empty-actions">
-          <button type="button" data-idp-action="goal">Create Goal</button>
-        </div>
-      ` : ""}
-    </div>
-  `;
-}
-
-function renderLatestGoalPanel(detail = {}, canEdit = false, options = {}) {
-  const goal = latestAddedGoal(detail);
-  return `
-    <article class="idp-latest-goal-panel">
-      <div class="idp-latest-goal-body">
-        ${goal ? renderGoalCard(goal, detail, canEdit, options) : renderGoalEmpty(canEdit)}
       </div>
     </article>
   `;
@@ -1451,6 +1418,28 @@ function goalSlotRole(goal) {
   return idpGoalRoles.includes(goal.goalRole) ? goal.goalRole : "supporting";
 }
 
+function renderGoalSlots(goals, detail, canEdit, options, preview = false) {
+  const card = (goal) => renderGoalCard(goal, detail, canEdit, options);
+  return idpGoalRoles.map((role) => {
+    const label = `${goalRoleLabel(role)} goal`;
+    const slotGoals = goals.filter((goal) => goalSlotRole(goal) === role);
+    const ordered = preview ? newestFirst(slotGoals, ["createdAt", "updatedAt"]) : slotGoals;
+    const visible = preview ? ordered.slice(0, 1) : ordered;
+    const more = preview ? renderWorkflowMore(ordered.slice(1), card) : "";
+    const action = role === "leadership" ? "leadership-goal" : "goal";
+    return `<section aria-label="${label}" data-idp-goal-slot="${role}">
+      ${visible.length ? `<div class="idp-goals-grid">${visible.map(card).join("")}${more}</div>`
+        : renderEmptyDevelopmentSlot({ label, buttonLabel: "Add goal", action: canEdit ? action : "", defaultValue: role })}
+    </section>`;
+  }).join("");
+}
+
+function renderProfileGoalPanel(detail, canEdit, options) {
+  return `<article class="idp-goals-board idp-profile-goal-panel" aria-label="Development goals">
+    ${renderGoalSlots(activeGoals(detail), detail, canEdit, options, true)}
+  </article>`;
+}
+
 function renderProfileGoalsPage(detail = {}, canEdit = false, options = {}) {
   const goals = activeGoals(detail);
   return `
@@ -1461,15 +1450,7 @@ function renderProfileGoalsPage(detail = {}, canEdit = false, options = {}) {
         </div>
       ` : ""}
       <div class="idp-goals-board">
-        ${idpGoalRoles.map((role) => {
-          const label = `${goalRoleLabel(role)} goal`;
-          const slotGoals = goals.filter((goal) => goalSlotRole(goal) === role);
-          const action = role === "leadership" ? "leadership-goal" : "goal";
-          return `<section aria-label="${label}" data-idp-goal-slot="${role}">
-            ${slotGoals.length ? `<div class="idp-goals-grid">${slotGoals.map((goal) => renderGoalCard(goal, detail, canEdit, options)).join("")}</div>`
-              : renderEmptyDevelopmentSlot({ label, buttonLabel: "Add goal", action: canEdit ? action : "", defaultValue: role })}
-          </section>`;
-        }).join("")}
+        ${renderGoalSlots(goals, detail, canEdit, options)}
       </div>
     </section>
   `;
@@ -1740,7 +1721,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
       </section>
       <section class="idp-workflow-board">
         ${renderProfileSignalStream(detail, canEdit && !idpInactive, canShare)}
-        ${renderLatestGoalPanel(detail, canEdit && !idpInactive, options)}
+        ${renderProfileGoalPanel(detail, canEdit && !idpInactive, options)}
       </section>
       ${canEdit && !idpInactive ? renderPlayerPublication(profile.playerId, focus?.title, options, escapeHtml) : ""}
       `}

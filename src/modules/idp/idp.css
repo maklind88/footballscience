@@ -2542,26 +2542,10 @@ body.is-dark-mode .idp-team-mark.has-logo {
 
 .idp-filmstrip-panel,
 .idp-signal-stream-panel,
-.idp-latest-goal-panel,
 .idp-river-panel {
   display: grid;
   gap: 12px;
   padding: 16px;
-}
-
-.idp-latest-goal-body {
-  align-content: start;
-  display: grid;
-  min-width: 0;
-}
-
-.idp-latest-goal-panel .idp-goal-card {
-  min-height: 0;
-}
-
-.idp-latest-goal-panel .idp-goals-empty {
-  align-content: center;
-  min-height: 120px;
 }
 
 .idp-section-head {
@@ -4110,8 +4094,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   line-height: 1.1;
 }
 
-.idp-profile-subsection-head button,
-.idp-goals-empty button {
+.idp-profile-subsection-head button {
   appearance: none;
   background: #101828;
   border: 1px solid rgba(16, 24, 40, .12);
@@ -4292,8 +4275,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 .idp-goal-actions button:focus-visible,
 .idp-profile-subsection-head button:hover,
 .idp-profile-subsection-head button:focus-visible,
-.idp-goals-empty button:hover,
-.idp-goals-empty button:focus-visible,
 .idp-goals-page-actions button:hover,
 .idp-goals-page-actions button:focus-visible {
   background: #0f766e;
@@ -4302,28 +4283,11 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   outline: none;
 }
 
-.idp-goals-empty {
-  background: rgba(248, 250, 252, .78);
-  border: 1px dashed rgba(148, 163, 184, .5);
-  border-radius: 8px;
-  display: grid;
-  gap: 6px;
-  min-height: 118px;
-  padding: 16px;
-  place-content: center;
-  text-align: center;
-}
-
-.idp-goals-empty-actions,
 .idp-goals-page-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  justify-content: center;
-}
-
-.idp-goals-page-actions {
   justify-content: flex-end;
   margin-top: -2px;
 }
@@ -4345,16 +4309,6 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 .idp-goals-page-actions button:last-child {
   background: #101828;
   color: #fff;
-}
-
-.idp-goals-empty strong {
-  color: #101828;
-}
-
-.idp-goals-empty span {
-  color: #667085;
-  font-size: .82rem;
-  font-weight: 720;
 }
 
 .idp-profile-goals-page {
@@ -4870,8 +4824,7 @@ body.is-dark-mode .idp-stage-actions-menu button,
 body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button,
 body.is-dark-mode .idp-goal-card,
 body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-metrics > div,
-body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-spider-layout > p,
-body.is-dark-mode .idp-goals-empty {
+body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-spider-layout > p {
   background: rgba(255, 255, 255, .84);
   color: #111827;
 }
@@ -4884,7 +4837,6 @@ body.is-dark-mode .idp-latest-signal strong,
 body.is-dark-mode .idp-profile-actions-deck .idp-action-rail button strong,
 body.is-dark-mode .idp-focus-story h3,
 body.is-dark-mode .idp-goal-card strong,
-body.is-dark-mode .idp-goals-empty strong,
 body.is-dark-mode .idp-profile-scouting-radar-head h2,
 body.is-dark-mode .idp-profile-scouting-radar .player-profile-scouting-metrics strong,
 body.is-dark-mode .idp-profile-subsection-head strong,
@@ -5144,8 +5096,10 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   min-width: 0;
 }
 
-.idp-player-profile .idp-workflow-board > .idp-latest-goal-panel {
-  grid-template-rows: minmax(0, 1fr);
+.idp-player-profile .idp-workflow-board > .idp-profile-goal-panel {
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
 }
 
 .idp-player-profile .idp-workflow-board .idp-section-head {

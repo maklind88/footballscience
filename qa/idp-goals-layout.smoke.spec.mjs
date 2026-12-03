@@ -118,7 +118,7 @@ for (const width of [1450, 390]) {
     await testInfo.attach(`goal-single-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
     goals = [
       goal,
-      { ...goal, id: "goal-2", title: "First touch into space", category: "Technical" },
+      { ...goal, id: "goal-2", title: "First touch into space", category: "Technical", createdAt: "2026-12-01T18:00:00Z" },
       { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before the restart" },
       { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line" },
     ];
@@ -130,5 +130,11 @@ for (const width of [1450, 390]) {
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
+    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    const preview = page.getByRole("article", { name: "Development goals" }).getByRole("region", { name: "Supporting goal" });
+    await expect(preview.getByText("First touch into space", { exact: true })).toBeVisible();
+    await expect(preview.getByText(goal.title, { exact: true })).toBeHidden();
+    await preview.getByText("Show more", { exact: true }).click();
+    await expect(preview.getByText(goal.title, { exact: true })).toBeVisible();
   });
 }

@@ -34,14 +34,15 @@ function renderButton(item = {}, state = {}) {
 }
 
 function renderButtonGroup(group = "", buttons = [], state = {}) {
+  const showHeading = group !== "Sub-phase";
   const rowCounts = [1, 2, 3, 4, 5, 6]
     .map(columns => `--video-analysis-code-rows-${columns}: ${Math.max(1, Math.ceil(buttons.length / columns))}`)
     .join("; ");
   return `
-    <section class="video-analysis-code-group" data-video-analysis-code-group="${escapeHtml(group)}">
-      <div class="video-analysis-code-group__header">
+    <section class="video-analysis-code-group" data-video-analysis-code-group="${escapeHtml(group)}"${showHeading ? "" : ` aria-label="${escapeHtml(group)}"`}>
+      ${showHeading ? `<div class="video-analysis-code-group__header">
         <span>${escapeHtml(group)}</span>
-      </div>
+      </div>` : ""}
       <div class="video-analysis-code-grid" style="${rowCounts}">
         ${buttons.map((item) => renderButton(item, state)).join("")}
       </div>

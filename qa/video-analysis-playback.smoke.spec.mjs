@@ -1495,7 +1495,9 @@ test("Video Analysis Tab skips a timeline tag while deletion is still saving", a
 test("Code window fills tag buttons from top to bottom before the next column", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 763 });
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&view=workspace&workspace=1");
-  const grid = page.locator('[data-video-analysis-code-group="Sub-phase"] .video-analysis-code-grid');
+  const group = page.getByRole("region", { name: "Sub-phase", exact: true });
+  await expect(group.locator(".video-analysis-code-group__header")).toHaveCount(0);
+  const grid = group.locator(".video-analysis-code-grid");
   await expect(grid.getByRole("button", { name: /^Build With GK/ })).toBeVisible();
   const readOrder = () => grid.evaluate(el => {
     const buttons = [...el.querySelectorAll("[data-video-analysis-code-button]")].map(button => {

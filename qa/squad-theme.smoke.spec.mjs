@@ -159,6 +159,15 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(topline).toHaveCSS("background-color", panel);
       expect(await contrast(heading, topline)).toBeGreaterThanOrEqual(4.5);
       expect(await contrast(search, search, "::placeholder")).toBeGreaterThanOrEqual(4.5);
+      const searchIcon = view.locator(".squad-search-icon");
+      await expect(searchIcon).toBeVisible();
+      await expect(searchIcon).toHaveAttribute("aria-hidden", "true");
+      expect(await contrast(searchIcon, search)).toBeGreaterThanOrEqual(3);
+      expect(await searchIcon.evaluate((icon) => {
+        const input = icon.parentElement.querySelector("input");
+        const textStart = input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
+        return icon.getBoundingClientRect().right < textStart;
+      })).toBe(true);
       expect(await contrast(add, add)).toBeGreaterThanOrEqual(4.5);
       if (!mobile) {
         const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {

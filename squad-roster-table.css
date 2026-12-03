@@ -786,6 +786,27 @@ body .platform-player-profiles-view.is-active {
   box-shadow: none !important;
 }
 
+.platform-player-profiles-view .squad-search-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.platform-player-profiles-view .squad-search-field input {
+  padding-inline-start: 2.125rem;
+}
+
+.platform-player-profiles-view .squad-search-icon {
+  position: absolute;
+  inset-inline-start: .65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  color: var(--fs-text-muted);
+  pointer-events: none;
+}
+
 .platform-player-profiles-view .squad-list-tools input::placeholder {
   color: var(--fs-text-muted);
   opacity: 1;

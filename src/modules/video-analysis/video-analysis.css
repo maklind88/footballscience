@@ -2220,6 +2220,11 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   min-height: 0;
   overflow: auto;
   padding: 5px;
+  scrollbar-width: none;
+}
+
+.video-analysis-code-window-dock .video-analysis-template-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .video-analysis-code-window-dock .video-analysis-code-group {

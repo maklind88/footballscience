@@ -1537,6 +1537,37 @@ test("Code window fills tag buttons from top to bottom before the next column", 
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
 });
 
+test("Tag panel keeps player buttons reachable without a visible scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 763 });
+  await page.addInitScript(() => {
+    window.__videoAnalysisInitialState = {
+      view: "workspace",
+      players: Array.from({ length: 36 }, (_, index) => ({
+        id: `p${index + 1}`,
+        name: `Player ${index + 1}`,
+      })),
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html?workspace=1");
+
+  const panel = page.locator(".video-analysis-code-window-dock .video-analysis-template-scroll");
+  const lastPlayer = panel.locator('[data-video-analysis-player-tag="p36"]');
+  await expect(lastPlayer).toHaveCount(1);
+  await expect(panel).toHaveCSS("scrollbar-width", "none");
+  const scrollTop = () => panel.evaluate(el => el.scrollTop);
+  await expect(lastPlayer).not.toBeInViewport();
+  await panel.hover();
+  await page.mouse.wheel(0, 650);
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  await expect(lastPlayer).toBeInViewport();
+
+  await page.mouse.wheel(0, -650);
+  await expect.poll(scrollTop).toBe(0);
+  await lastPlayer.focus();
+  await expect(lastPlayer).toBeFocused();
+  await expect(lastPlayer).toBeInViewport();
+});
+
 test("Video Analysis Tag Panel creates a 15 second timeline tag from a code button", async ({ page }) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;

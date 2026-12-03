@@ -3484,12 +3484,18 @@ test("Chat compose send scrolls the sent message into view", async ({ page }) =>
   await expect(page.locator("[data-dashboard-chat-list]")).toContainText("QA visible send history 20");
 
   const chatList = page.locator("[data-dashboard-chat-list]");
-  await chatList.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await expect.poll(() => chatList.evaluate((element) => element.scrollTop)).toBe(0);
-
+  await expect(chatList.getByText("QA visible send history 20", { exact: true })).toBeInViewport();
   await page.locator("[data-dashboard-chat-input]").fill(messageText);
+  await chatList.hover();
+  const historyHeight = await chatList.evaluate((element) => element.scrollHeight);
+  await expect.poll(async () => {
+    await page.mouse.wheel(0, -historyHeight);
+    return chatList.evaluate((element) => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(element.scrollTop)));
+    }));
+  }).toBe(0);
+  await expect(chatList.getByText("QA visible send history 1", { exact: true })).toBeInViewport();
+
   await page.locator("[data-dashboard-chat-form] button[type='submit']").click();
   await expect(page.locator("[data-dashboard-chat-input]")).toHaveValue("");
   await expect(chatList).toContainText(messageText);

@@ -261,6 +261,14 @@ test("Preview retains paused playback through refresh but resets for changed sou
   expect(await storage(page)).toBe(before);
 });
 
+async function expectPreviewSideHeader(dialog, board) {
+  const title = await dialog.getByRole("heading", { name: "Passing sequence" }).boundingBox();
+  const close = await dialog.getByRole("button", { name: "Close preview" }).boundingBox();
+  expect(title.x + title.width).toBeLessThanOrEqual(board.x);
+  expect(close.x).toBeGreaterThanOrEqual(board.x + board.width);
+  expect(Math.abs(title.y - close.y)).toBeLessThan(10);
+}
+
 test("Static full-pitch preview uses the available desktop height", async ({ page }, testInfo) => {
   const viewport = { width: 1418, height: 763 };
   await page.setViewportSize(viewport);
@@ -271,7 +279,8 @@ test("Static full-pitch preview uses the available desktop height", async ({ pag
   await expect(view.locator(".session-readonly-controls")).toHaveCount(0);
 
   const board = await view.locator(".session-readonly-source .session-visual-board").boundingBox();
-  expect(board.height).toBeGreaterThanOrEqual(viewport.height * .86);
+  expect(board.height).toBeGreaterThanOrEqual(viewport.height * .95);
+  await expectPreviewSideHeader(dialog, board);
   expect(board.width / board.height).toBeCloseTo(65 / 105, 2);
   expect(board.x).toBeGreaterThanOrEqual(0);
   expect(board.y).toBeGreaterThanOrEqual(0);
@@ -291,6 +300,14 @@ for (const viewport of [{ width: 1470, height: 649 }, { width: 390, height: 844 
       await seek(view, 0.5);
       const rect = await view.locator(`${animated} .session-visual-board`).boundingBox();
       expect(rect.width / rect.height).toBeCloseTo(65 / 105, 2);
+      if (!presentation && viewport.width === 1470) {
+        const dialog = page.getByRole("dialog", { name: "Exercise visual preview" });
+        await expectPreviewSideHeader(dialog, rect);
+        expect(rect.height).toBeGreaterThanOrEqual(viewport.height * .87);
+        const controls = await view.getByRole("group", { name: "Exercise playback controls" }).boundingBox();
+        expect(controls.y).toBeGreaterThanOrEqual(rect.y + rect.height - 1);
+        expect(viewport.height - (controls.y + controls.height)).toBeLessThanOrEqual(18);
+      }
       await page.screenshot({ path: testInfo.outputPath(`${presentation ? "presentation" : "preview"}-${viewport.width}.png`) });
       expect(errors).toEqual([]);
     });

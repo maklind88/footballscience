@@ -42,10 +42,15 @@ async function openSquad(page, mode, width) {
       players, removedPlayerIds: [],
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
-      players, records: [], selectedDate: "2026-09-15",
+      players,
+      records: [{
+        id: "qa-squad-theme-training", playerId: injured, date: "2026-09-14",
+        activityType: "training", status: "unavailable", participation: 0, actualParticipation: 0,
+      }],
+      selectedDate: "2026-09-15",
       injuryPlans: [{
-        id: "qa-squad-theme-plan", playerId: injured, startDate: "2026-09-01", endDate: "2026-09-30",
-        duration: 30, durationUnit: "days", status: "unavailable", participation: 0,
+        id: "qa-squad-theme-plan", playerId: injured, startDate: "2026-09-15", endDate: "2026-09-30",
+        duration: 16, durationUnit: "days", status: "unavailable", participation: 0,
         rtpPhase: "medical-restriction", injuryType: "QA plan", createdAt: "2026-09-01T08:00:00Z",
       }],
     }));
@@ -57,6 +62,28 @@ async function openSquad(page, mode, width) {
   await expect(view.locator(`[data-player-profile-select="${injured}"]`)).toBeVisible();
   return { view, search };
 }
+
+test("Squad shows the recent availability period, evidence count and missing data on desktop and mobile", async ({ page }) => {
+  const { view } = await openSquad(page, "light", 1440);
+  const recorded = view.locator(`[data-player-profile-select="${injured}"] .squad-table-recent`);
+  const missing = view.locator(`[data-player-profile-select="${available}"] .squad-table-recent`);
+  const dateRange = /2 Sept? – 15 Sept?/;
+  const headingPeriod = view.locator(".squad-table th .squad-recent-period");
+
+  await expect(headingPeriod).toBeVisible();
+  await expect(headingPeriod).toHaveText(dateRange);
+  await expect(recorded.locator(".squad-recent-period")).toBeHidden();
+  await expect(recorded.locator(".squad-availability-cell")).toHaveAttribute("title", "0% - 1 training");
+  await expect(recorded.locator(".squad-availability-cell small")).toHaveText("1 training");
+  await expect(missing.locator(".squad-availability-cell small")).toHaveText("No training data");
+  await expect(missing.locator(".squad-availability-cell strong")).toHaveText("-");
+
+  await page.setViewportSize({ width: 320, height: 850 });
+  for (const cell of [recorded, missing]) {
+    await expect(cell.locator(".squad-recent-period")).toBeVisible();
+    await expect(cell.locator(".squad-recent-period")).toHaveText(dateRange);
+  }
+});
 
 for (const width of [1440, 1024, 390, 320]) {
   for (const mode of ["light", "dark"]) {

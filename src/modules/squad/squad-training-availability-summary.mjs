@@ -1,4 +1,5 @@
 const dayMs = 24 * 60 * 60 * 1000;
+export const squadRecentAvailabilityDays = 14;
 
 function defaultFormatDateValue(date = new Date()) {
   return new Date(date).toISOString().slice(0, 10);
@@ -346,7 +347,7 @@ export function getSquadTrainingAvailabilitySummary({
   const seasonRecords = trainingOpportunities.filter((record) => record.dateValue.getUTCFullYear() === referenceYear);
   const lastTwoWeekRecords = trainingOpportunities.filter((record) => {
     const ageDays = getAgeDays(record.dateValue);
-    return ageDays >= 0 && ageDays <= 13;
+    return ageDays >= 0 && ageDays < squadRecentAvailabilityDays;
   });
   const lastTwoWeeks = buildWindow(lastTwoWeekRecords, () => true);
 

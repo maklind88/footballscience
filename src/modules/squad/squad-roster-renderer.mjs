@@ -1,3 +1,7 @@
+import { squadRecentAvailabilityDays } from "./squad-training-availability-summary.mjs";
+
+const recentDateFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -5,6 +9,12 @@ const defaultEscapeHtml = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+
+function formatRecentAvailabilityPeriod(today = new Date()) {
+  const start = new Date(today);
+  start.setDate(start.getDate() - (squadRecentAvailabilityDays - 1));
+  return `${recentDateFormatter.format(start)} – ${recentDateFormatter.format(today)}`;
+}
 
 export function createSquadRosterRenderer({
   escapeHtml = defaultEscapeHtml,
@@ -90,11 +100,6 @@ export function createSquadRosterRenderer({
   `;
   };
 
-  const getAvailabilityNumber = (item = {}) => {
-    const average = Number(item.average);
-    return Number.isFinite(average) ? Math.max(0, Math.min(100, Math.round(average))) : null;
-  };
-
   const getAvailabilityTone = (average) => {
     if (average === null) return "empty";
     if (average >= 85) return "high";
@@ -103,25 +108,29 @@ export function createSquadRosterRenderer({
   };
 
   const renderAvailabilityCell = (item = {}, emptyLabel = "No training data", options = {}) => {
-    const average = getAvailabilityNumber(item);
-    const count = Number(item.count);
+    const count = Number(item?.count);
     const cleanCount = Number.isFinite(count) && count > 0 ? Math.round(count) : 0;
+    const number = String(item?.average ?? "").trim() === "" ? NaN : Number(item.average);
+    const average = cleanCount && Number.isFinite(number)
+      ? Math.max(0, Math.min(100, Math.round(number)))
+      : null;
     const value = average === null ? "-" : `${average}%`;
     const tone = getAvailabilityTone(average);
     const width = average === null ? 0 : average;
-    const showCount = options.showCount !== false;
-    const countLabel = cleanCount ? `${cleanCount} training${cleanCount === 1 ? "" : "s"}` : emptyLabel;
-    const title = showCount ? `${value} - ${countLabel}` : average === null ? emptyLabel : value;
+    const countLabel = average === null ? emptyLabel : `${cleanCount} training${cleanCount === 1 ? "" : "s"}`;
+    const title = average === null ? emptyLabel : `${value} - ${countLabel}`;
     return `
     <div class="squad-availability-cell is-${escapeHtml(tone)}" title="${escapeHtml(title)}"${options.pending ? ' aria-busy="true"' : ""}>
       <strong>${escapeHtml(value)}</strong>
       <span class="squad-availability-track" aria-hidden="true"><i style="width:${width}%"></i></span>
-      ${showCount ? `<small>${escapeHtml(countLabel)}</small>` : ""}
+      <small>${escapeHtml(countLabel)}</small>
     </div>
   `;
   };
 
-  const renderPlayerRow = (player, options = {}) => {
+  const renderRecentPeriod = () => `<small class="squad-recent-period">${escapeHtml(formatRecentAvailabilityPeriod())}</small>`;
+
+  const renderPlayerRow = (player, options = {}, recentPeriod = renderRecentPeriod()) => {
     const indexedMedicalSnapshot = options.medicalSnapshotsByPlayerId?.get(player.id);
     const availabilityStartDateValue = String(player.temporaryFrom || player.createdAt || "").slice(0, 10);
     const medicalSnapshot = indexedMedicalSnapshot || getPlayerProfileMedicalSnapshot(player.id, undefined, {
@@ -155,12 +164,17 @@ export function createSquadRosterRenderer({
       <td class="squad-table-status" data-label="Status">${renderStatusChip(effectiveStatus, medicalSnapshot)}</td>
       <td class="squad-table-idp" data-label="IDP">${renderIdpCell(player)}</td>
       <td class="squad-table-season" data-label="Season">${renderAvailabilityCell(trainingAvailability.season, availabilityPending ? "Loading availability" : "No season data", { pending: availabilityPending })}</td>
-      <td class="squad-table-recent" data-label="Last 2 weeks">${renderAvailabilityCell(trainingAvailability.lastTwoWeeks || trainingAvailability.lastFive, availabilityPending ? "Loading availability" : "No recent data", { pending: availabilityPending, showCount: false })}</td>
+      <td class="squad-table-recent" data-label="Last 2 weeks">
+        ${recentPeriod}
+        ${renderAvailabilityCell(trainingAvailability.lastTwoWeeks || trainingAvailability.lastFive, availabilityPending ? "Loading availability" : "No training data", { pending: availabilityPending })}
+      </td>
     </tr>
   `;
   };
 
-  const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => `
+  const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => {
+    const recentPeriod = renderRecentPeriod();
+    return `
     <div class="squad-table-wrap">
       <table class="squad-table">
         <thead>
@@ -171,19 +185,20 @@ export function createSquadRosterRenderer({
             <th>Status</th>
             <th>IDP</th>
             <th>Season availability</th>
-            <th>Last 2 Weeks</th>
+            <th>Last 2 Weeks${recentPeriod}</th>
           </tr>
         </thead>
         <tbody>
           ${
             players.length
-              ? players.map((player) => renderPlayerRow(player, options)).join("")
+              ? players.map((player) => renderPlayerRow(player, options, recentPeriod)).join("")
               : `<tr class="squad-empty-table-row"><td colspan="7"><div class="squad-empty-row">${escapeHtml(emptyText)}</div></td></tr>`
           }
         </tbody>
       </table>
     </div>
   `;
+  };
 
   const renderRosterSection = (section = {}, options = {}) => {
     const players = Array.isArray(section.players) ? section.players : [];

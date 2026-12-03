@@ -30,6 +30,19 @@
   width: 12%;
 }
 
+.squad-recent-period {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--fs-text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.squad-table-recent > .squad-recent-period {
+  display: none;
+}
+
 .squad-availability-cell {
   --availability-color: #1f7a55;
   display: grid;
@@ -413,6 +426,11 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
 
   .platform-player-profiles-view .squad-table-recent {
     grid-area: recent;
+  }
+
+  .squad-table-recent > .squad-recent-period {
+    display: block;
+    margin: 0 0 0.38rem;
   }
 
   .platform-player-profiles-view .squad-table-season::before,

@@ -97,15 +97,15 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   expect(markup).toContain("<th>Status</th>");
   expect(markup).toContain("<th>IDP</th>");
   expect(markup).toContain("<th>Season availability</th>");
-  expect(markup).toContain("<th>Last 2 Weeks</th>");
+  expect(markup).toContain('<th>Last 2 Weeks<small class="squad-recent-period">');
   expect(markup).not.toContain("<th>Last 5 trainings</th>");
   expect(markup).not.toContain("<th>Profile</th>");
   expect(markup).not.toContain("% complete");
   expect(markup).toContain("82%");
   expect(markup).toContain("12 trainings");
   expect(markup).toContain("90%");
-  expect(markup).not.toContain("<small>5 trainings</small>");
-  expect(markup).not.toContain('title="90% - 5 trainings"');
+  expect(markup).toContain("<small>5 trainings</small>");
+  expect(markup).toContain('title="90% - 5 trainings"');
   expect(markup).not.toContain("squad-planning-cell");
   expect(markup).not.toContain(">Important<");
   expect(markup).toContain("Training guests");
@@ -163,6 +163,23 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   });
   expect(hydratedMarkup).toContain("88%");
   expect(medicalSnapshotCalls).toEqual([]);
+});
+
+test("Squad availability separates missing data, recorded zero and pending calculations", () => {
+  const { renderAvailabilityCell } = createSquadRosterRenderer();
+  const missing = renderAvailabilityCell({ average: null, count: 0 });
+  expect(missing).toContain('is-empty" title="No training data"');
+  expect(missing).toContain('<small>No training data</small>');
+  expect(missing).not.toContain('<strong>0%</strong>');
+
+  const zero = renderAvailabilityCell({ average: 0, count: 1 });
+  expect(zero).toContain('is-low" title="0% - 1 training"');
+  expect(zero).toContain('<strong>0%</strong>');
+  expect(zero).toContain('<small>1 training</small>');
+
+  const loading = renderAvailabilityCell(undefined, "Loading availability", { pending: true });
+  expect(loading).toContain('title="Loading availability" aria-busy="true"');
+  expect(loading).toContain('<small>Loading availability</small>');
 });
 
 test("Squad roster stylesheet turns narrow tables into labelled player cards", () => {

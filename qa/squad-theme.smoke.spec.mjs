@@ -10,12 +10,14 @@ const available = "qa-squad-theme-available";
 const managedGuest = "qa-squad-theme-managed-guest";
 const internationalDuty = "qa-squad-theme-international-duty";
 const cssRgb = (channels) => `${"rgb"}(${channels.join(", ")})`;
-const cssRgba = (channels) => `${"rgba"}(${channels.join(", ")})`;
 
 function colorRatio(fg, bg) {
-  const luminance = (value) => value.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v) / 255)
-    .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const luminance = (value) => {
+    const scale = value.startsWith("color(srgb ") ? 1 : 255;
+    return value.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v) / scale)
+      .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  };
   const values = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
   return (values[0] + .05) / (values[1] + .05);
 }
@@ -85,12 +87,18 @@ test("Squad shows the recent availability period, evidence count and missing dat
   await expect(recorded.locator(".squad-availability-cell small")).toHaveText("1 training");
   await expect(missing.locator(".squad-availability-cell small")).toHaveText("No training data");
   await expect(missing.locator(".squad-availability-cell strong")).toHaveText("-");
+  await expect(missing.locator(".squad-availability-track")).toHaveCount(0);
+  await expect(recorded.locator(".squad-availability-track")).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 850 });
   for (const cell of [recorded, missing]) {
     await expect(cell.locator(".squad-recent-period")).toBeVisible();
     await expect(cell.locator(".squad-recent-period")).toHaveText(dateRange);
   }
+  const recordedRow = view.locator(`[data-player-profile-select="${injured}"]`);
+  const seasonValue = await recordedRow.locator(".squad-table-season .squad-availability-cell strong").boundingBox();
+  const recentValue = await recorded.locator(".squad-availability-cell strong").boundingBox();
+  expect(Math.abs(seasonValue.y - recentValue.y)).toBeLessThanOrEqual(1);
 });
 
 test("Squad status filters use the displayed restriction and expected return date across both sections", async ({ page }) => {
@@ -164,9 +172,10 @@ for (const width of [1440, 1024, 390, 320]) {
       const badge = day.locator(".squad-return-date");
       const correct = view.locator(`[data-player-profile-select="${available}"] .squad-status-pill`);
       await expect(badge).toContainText("Expected back");
-      await expect(day.locator(".squad-status-pill")).toHaveCSS("background-color",
-        dark ? cssRgba([150, 37, 37, .24]) : cssRgb([253, 226, 221]));
-      await expect(correct).toHaveCSS("color", cssRgb(dark ? [142, 216, 173] : [13, 59, 42]));
+      await expect(day.locator(".squad-status-pill")).toHaveText("Injured");
+      await expect(correct).toHaveText("Available");
+      expect(await contrast(day.locator(".squad-status-pill"), day)).toBeGreaterThanOrEqual(4.5);
+      expect(await contrast(badge, day)).toBeGreaterThanOrEqual(4.5);
       const bounds = await badge.evaluate((badge) => {
         const box = badge.getBoundingClientRect();
         const cell = badge.closest("td").getBoundingClientRect();

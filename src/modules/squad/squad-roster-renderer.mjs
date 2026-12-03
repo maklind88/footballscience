@@ -121,13 +121,12 @@ export function createSquadRosterRenderer({
       : null;
     const value = average === null ? "-" : `${average}%`;
     const tone = getAvailabilityTone(average);
-    const width = average === null ? 0 : average;
     const countLabel = average === null ? emptyLabel : `${cleanCount} training${cleanCount === 1 ? "" : "s"}`;
     const title = average === null ? emptyLabel : `${value} - ${countLabel}`;
     return `
     <div class="squad-availability-cell is-${escapeHtml(tone)}" title="${escapeHtml(title)}"${options.pending ? ' aria-busy="true"' : ""}>
       <strong>${escapeHtml(value)}</strong>
-      <span class="squad-availability-track" aria-hidden="true"><i style="width:${width}%"></i></span>
+      ${average === null ? "" : `<span class="squad-availability-track" aria-hidden="true"><i style="width:${average}%"></i></span>`}
       <small>${escapeHtml(countLabel)}</small>
     </div>
   `;
@@ -233,7 +232,10 @@ export function createSquadRosterRenderer({
   };
 
   const getRosterListSummary = (visibleSummary = {}, rosterSummary = {}) => {
-    return `${visibleSummary.squadCount || 0}/${rosterSummary.squadCount || 0} squad`;
+    const visible = visibleSummary.squadCount || 0;
+    const total = rosterSummary.squadCount || 0;
+    const players = total === 1 ? "player" : "players";
+    return visible === total ? `${total} ${players}` : `${visible} of ${total} ${players}`;
   };
 
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {

@@ -84,8 +84,8 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
 
   expect(markup).toContain("squad-roster-section");
   expect(markup).toContain("Squad List");
-  expect(markup).toContain("1/1 squad");
-  expect(markup).not.toContain("1/1 squad + 1 temporary");
+  expect(markup).toContain("<span>1 player</span>");
+  expect(renderer.getRosterListSummary({ squadCount: 1 }, { squadCount: 2 })).toBe("1 of 2 players");
   expect(markup).toContain('data-player-profile-select="p1"');
   expect(markup).toContain('class="squad-table-player" data-label="Player"');
   expect(markup).toContain('class="squad-table-season" data-label="Season"');
@@ -171,11 +171,13 @@ test("Squad availability separates missing data, recorded zero and pending calcu
   expect(missing).toContain('is-empty" title="No training data"');
   expect(missing).toContain('<small>No training data</small>');
   expect(missing).not.toContain('<strong>0%</strong>');
+  expect(missing).not.toContain('squad-availability-track');
 
   const zero = renderAvailabilityCell({ average: 0, count: 1 });
   expect(zero).toContain('is-low" title="0% - 1 training"');
   expect(zero).toContain('<strong>0%</strong>');
   expect(zero).toContain('<small>1 training</small>');
+  expect(zero).toContain('squad-availability-track');
 
   const loading = renderAvailabilityCell(undefined, "Loading availability", { pending: true });
   expect(loading).toContain('title="Loading availability" aria-busy="true"');
@@ -189,8 +191,8 @@ test("Squad roster stylesheet turns narrow tables into labelled player cards", (
   expect(stylesheet).toContain("grid-template-areas:");
   expect(stylesheet).toContain("content: attr(data-label)");
   expect(stylesheet).toContain("height: 100dvh");
-  expect(stylesheet).toContain(".squad-table-season .squad-availability-cell,");
-  expect(stylesheet).toContain("grid-template-rows: minmax(0.86rem, auto) 0.36rem minmax(0.78rem, auto);");
+  expect(stylesheet).toContain('"player player player age"');
+  expect(stylesheet).toContain('grid-template-areas: "value track" "detail detail";');
 });
 
 test("Squad roster renderer defaults training guests to hidden", () => {

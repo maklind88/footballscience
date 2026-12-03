@@ -28,16 +28,18 @@ const defaultEscapeHtml = (value) =>
 const BUILDER_TEXT_ROWS = 3;
 const BUILDER_MATERIAL_ROWS = 2;
 
-export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}, { editable } = {}) {
+export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}, { editable, isWarmUp = false } = {}) {
   const field = (key, label, options) => renderField(block, key, label, { ...options, editable });
   return `
-${field("phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
-${field("subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
+${isWarmUp ? "" : `
+  ${field("phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
+  ${field("subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
+`}
 ${field("objective", "Objective", { rows: BUILDER_TEXT_ROWS })}
 ${field("why", "Why", { rows: BUILDER_TEXT_ROWS })}
 ${field("organization", "Organization", { rows: BUILDER_TEXT_ROWS })}
 ${field("material", "Measure & Material", { rows: BUILDER_MATERIAL_ROWS })}
-${field("principles", "Principles & Coaching Points", { rows: 5 })}
+${isWarmUp ? "" : field("principles", "Principles & Coaching Points", { rows: 5 })}
   `;
 }
 
@@ -458,7 +460,7 @@ export function createSessionPlannerWorkspaceRenderer({
               ${renderBuilderHeader(block, { editable, isWarmUp })}
               <section class="session-builder-main">
                 <div class="session-builder-fields">
-                  ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary, { editable })}
+                  ${renderSessionPlannerBuilderFields(renderSessionPlannerEditableField, block, periodizationOptionLibrary, { editable, isWarmUp })}
                 </div>
                 ${renderSessionPlannerPostSessionNotesCard(block, { editable })}
               </section>

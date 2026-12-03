@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("a Warm Up is added ahead of numbered exercises and can be saved, deleted and re-added", async ({ page }) => {
   const date = "2026-12-01";
+  const legacyDate = "2026-11-30";
+  const legacyTacticalFields = { phase: "In Possession", subPhase: "Build Up", principles: "Use the full width." };
   await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
-  await page.addInitScript((date) => {
+  await page.addInitScript(({ date, legacyDate, legacyTacticalFields }) => {
     const key = "football-session-planner-v3";
     if (localStorage.getItem(key)) return;
     const blocks = ["Passing", "Possession", "Transition", "Game"].map((title, index) => ({
@@ -11,9 +13,15 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
     }));
     localStorage.setItem(key, JSON.stringify({
       selectedDate: date,
-      sessions: { [date]: { id: "warm-up-qa-session", date, title: "Training", blocks } },
+      sessions: {
+        [date]: { id: "warm-up-qa-session", date, title: "Training", blocks },
+        [legacyDate]: {
+          id: "legacy-warm-up-session", date: legacyDate, title: "Training",
+          blocks: [{ id: "legacy-warm-up", label: "Warm Up", title: "Legacy Warm Up", minutes: 12, ...legacyTacticalFields }],
+        },
+      },
     }));
-  }, date);
+  }, { date, legacyDate, legacyTacticalFields });
   await page.goto("/?workspace=session-planner");
 
   const root = page.locator("#sessionPlannerWorkspace");
@@ -48,10 +56,11 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
   const blockToolbarLayout = await getToolbarLayout();
-  const fieldKeys = ["objective", "why", "organization", "material", "principles"];
+  const fieldKeys = ["objective", "why", "organization", "material"];
   const builderSections = root.locator(".session-builder-fields > * > span:first-child");
-  const sectionLabels = ["Phase", "Sub Phase", "Objective", "Why", "Organization", "Measure & Material", "Principles & Coaching Points"];
-  await expect(builderSections).toHaveText(sectionLabels);
+  const warmUpSections = ["Objective", "Why", "Organization", "Measure & Material"];
+  const exerciseSections = ["Phase", "Sub Phase", ...warmUpSections, "Principles & Coaching Points"];
+  await expect(builderSections).toHaveText(exerciseSections);
   const blockFieldLayout = await getFieldLayout(fieldKeys);
   await add.click();
   await addWarmUp.click();
@@ -74,7 +83,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(total).toContainText("72 min");
 
   const builder = root.locator(".session-warm-up-builder");
-  await expect(builderSections).toHaveText(sectionLabels);
+  await expect(builderSections).toHaveText(warmUpSections);
   await expect(builder.getByText("Post Session Notes", { exact: true })).toBeVisible();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
   await expect(header.getByRole("spinbutton", { name: "Minutes", exact: true })).toHaveValue("12");
@@ -208,8 +217,19 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await rows.nth(1).locator(".session-block-button").click();
   const mobileBlockToolbarLayout = await getToolbarLayout();
   const mobileBlockFieldLayout = await getFieldLayout(fieldKeys);
+  await expect(builderSections).toHaveText(exerciseSections);
   await rows.first().locator(".session-block-button").click();
   await expect(header.locator(".session-builder-block-label")).toHaveText("Warm Up");
+  await expect(builderSections).toHaveText(warmUpSections);
   expect(await getToolbarLayout()).toEqual(mobileBlockToolbarLayout);
   expect(await getFieldLayout(fieldKeys)).toEqual(mobileBlockFieldLayout);
+
+  await root.locator(`[data-session-date="${legacyDate}"]`).click();
+  await expect(title).toHaveValue("Legacy Warm Up");
+  await expect(builderSections).toHaveText(warmUpSections);
+  await objective.fill("Progressive movement");
+  await saveWarmUp.click();
+  const updatedLegacyWarmUp = await page.evaluate((legacyDate) =>
+    JSON.parse(localStorage.getItem("football-session-planner-v3")).sessions[legacyDate].blocks[0], legacyDate);
+  expect(updatedLegacyWarmUp).toMatchObject({ ...legacyTacticalFields, objective: "Progressive movement" });
 });

@@ -1,6 +1,7 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 
 export const newWarmUpTitle = "New Warm Up";
+export const unsetWarmUpMinutes = 0;
 export const warmUpTemplateDetailFields = Object.freeze(["phase", "subPhase", "objective", "why", "organization", "principles"]);
 export const warmUpTemplateFields = Object.freeze(["title", "minutes", "focus", "material", ...warmUpTemplateDetailFields]);
 export const warmUpEditableFields = Object.freeze([...warmUpTemplateFields, "postSessionNotes"]);

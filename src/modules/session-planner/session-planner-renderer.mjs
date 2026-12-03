@@ -1,4 +1,5 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { unsetWarmUpMinutes } from "./session-planner-warm-up-write.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { renderTeamGoalkeeperRequest } from "./session-goalkeeper-request-renderer.mjs";
 
@@ -113,7 +114,8 @@ ${listOptions
   }
 
   function renderEditableField(block = {}, key, label, renderOptions = {}) {
-    const value = block[key] ?? "";
+    const emptyWarmUpMinutes = key === "minutes" && block.minutes === unsetWarmUpMinutes && isSessionPlannerWarmUpBlock(block);
+    const value = emptyWarmUpMinutes ? "" : (block[key] ?? "");
     const isAdmin = renderOptions.editable ?? canEdit();
     const isLong = renderOptions.long ?? true;
     const rows = renderOptions.rows ?? 3;

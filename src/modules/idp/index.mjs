@@ -1,5 +1,6 @@
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
 import { saveIdpFocusForm } from "./idp-focus-controls.mjs";
+import { mountIdpGoalDialog, saveIdpGoalForm } from "./idp-goal-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
 import { renderIdpWorkspace as renderMarkup } from "./idp-renderer.mjs";
@@ -254,6 +255,7 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  mountIdpGoalDialog(root);
   mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
   void syncStaffPlayerFeedbackStatus(activeRuntime);
@@ -773,6 +775,12 @@ export function handleSubmit(event) {
     if (canEdit(runtime?.context)) saveIdpFocusForm(form, (formData) => runtime.actions.createFocus(formData));
     return;
   }
+  if (form.matches("[data-idp-save-goal]")) {
+    if (canEdit(runtime?.context)) {
+      void saveIdpGoalForm(form, (formData) => runtime.actions.saveGoal(formData)).catch(setError);
+    }
+    return;
+  }
   const formData = new FormData(form);
   if (form.matches("[data-idp-add-evidence]")) {
     runAction(() => runtime?.actions.addEvidence(formData));
@@ -785,9 +793,6 @@ export function handleSubmit(event) {
   }
   if (form.matches("[data-idp-assign-owner]")) {
     runAction(() => runtime?.actions.assignOwner(formData));
-  }
-  if (form.matches("[data-idp-save-goal]")) {
-    runAction(() => runtime?.actions.saveGoal(formData));
   }
   if (form.matches("[data-idp-add-goal-checkin]")) {
     runAction(() => runtime?.actions.addGoalCheckin(formData));

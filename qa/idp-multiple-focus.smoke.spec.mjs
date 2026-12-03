@@ -9,6 +9,7 @@ for (const width of [1450, 390]) {
     const interventions = [];
     const writes = [];
     let rejectDelete = false;
+    let rejectGoalUpdate = true;
     await page.route("**/__idp-focus-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/session-planner-overrides.css"><link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
     await page.route("**/api/idp**", async (route) => {
       const request = route.request();
@@ -26,6 +27,19 @@ for (const width of [1450, 390]) {
       if (body.action === "create-goal") {
         const goal = { ...body.goal, id: `goal-${goals.length + 1}`, rowVersion: 1 };
         goals.push(goal);
+        return route.fulfill({ json: { goal } });
+      }
+      if (body.action === "update-goal") {
+        const index = goals.findIndex((goal) => goal.id === body.goal.id);
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(Number(body.goal.rowVersion)).toBe(goals[index].rowVersion);
+        expect(body.goal.targetValue).toBe("0");
+        if (rejectGoalUpdate) {
+          rejectGoalUpdate = false;
+          return route.fulfill({ status: 503, json: { reason: "Goal save temporarily unavailable." } });
+        }
+        const goal = { ...goals[index], ...body.goal, targetValue: Number(body.goal.targetValue), rowVersion: goals[index].rowVersion + 1 };
+        goals[index] = goal;
         return route.fulfill({ json: { goal } });
       }
       if (body.action === "create-intervention") {
@@ -102,6 +116,22 @@ for (const width of [1450, 390]) {
     await expect(leadershipGoals.locator(".idp-goal-card.is-leadership")).toContainText("Call the trigger for the press");
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
     expect(goals[1]).toMatchObject({ focusId: "", goalRole: "leadership", category: "Leadership" });
+
+    await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
+    const editGoal = page.getByRole("dialog", { name: "Edit development goal" });
+    await expect(editGoal.getByLabel("Focus (optional)")).toHaveValue("secondary-focus");
+    await editGoal.getByLabel("Why it matters").fill("See the forward pass earlier.");
+    await editGoal.getByLabel("Target", { exact: true }).fill("0");
+    await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
+    await expect(editGoal.getByRole("alert")).toBeVisible();
+    await expect(editGoal.getByLabel("Why it matters")).toHaveValue("See the forward pass earlier.");
+    await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
+    await expect(editGoal).toHaveCount(0);
+    await expect(supportingGoals.locator(".idp-goal-card")).toContainText("See the forward pass earlier.");
+    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", rowVersion: 2, targetValue: 0 });
+    await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(editGoal.getByLabel("Target", { exact: true })).toHaveValue("0");
+    await editGoal.getByRole("button", { name: "Cancel", exact: true }).click();
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
     await page.locator("[data-idp-board-new]").click();
@@ -205,6 +235,6 @@ for (const width of [1450, 390]) {
     await expect(page.locator('[data-idp-board-select="exercise-2"]')).toBeVisible();
     expect(interventions.map((item) => item.id)).toEqual(["exercise-2"]);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
-    expect(writes.every((write) => ["create-focus", "create-goal", "create-intervention", "update-intervention", "archive-intervention"].includes(write.action))).toBe(true);
+    expect(writes.every((write) => ["create-focus", "create-goal", "update-goal", "create-intervention", "update-intervention", "archive-intervention"].includes(write.action))).toBe(true);
   });
 }

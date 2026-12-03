@@ -1173,49 +1173,56 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
   const defaultFocusId = !isLeadership && focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const focusId = goal ? goal.focusId || "" : defaultFocusId;
   return `
-    <form class="idp-action-form" data-idp-save-goal>
+    <form class="idp-action-form idp-goal-form" data-idp-save-goal>
       <input type="hidden" name="goalId" value="${escapeHtml(goalId)}">
-      ${renderFocusSelect(detail, focusId)}
       <input type="hidden" name="rowVersion" value="${escapeHtml(goal?.rowVersion || 1)}">
-      <label>
-        <span>Goal type</span>
-        <select name="goalRole">${optionList(idpGoalRoles, selectedRole, goalRoleLabel)}</select>
-      </label>
-      <label>
-        <span>Category</span>
-        <select name="category">${optionList(idpDevelopmentCategories, selectedCategory)}</select>
-      </label>
-      <label class="idp-form-wide">
-        <span>Goal</span>
-        <input name="title" value="${escapeHtml(goal?.title || (isLeadership ? "Own the next on-pitch action" : ""))}" placeholder="Measurable player goal" required>
-      </label>
-      <label class="idp-form-wide">
-        <span>Why it matters</span>
-        <textarea name="description" rows="3" placeholder="What should change in the player's game?">${escapeHtml(goal?.description || "")}</textarea>
-      </label>
-      <label>
-        <span>Metric</span>
-        <input name="metricLabel" value="${escapeHtml(goal?.metricLabel || (isLeadership ? "Leadership moments" : "Coach observations"))}" placeholder="Metric label">
-      </label>
-      <label>
-        <span>Metric type</span>
-        <select name="metricType">${optionList(idpGoalMetricTypes, goal?.metricType || "observation", goalMetricLabel)}</select>
-      </label>
-      <div class="idp-form-grid">
-        <label><span>Baseline</span><input name="baselineValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.baselineValue))}"></label>
-        <label><span>Current</span><input name="currentValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.currentValue))}"></label>
-        <label><span>Target</span><input name="targetValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.targetValue || (isLeadership ? 2 : 3)))}"></label>
-        <label><span>Unit</span><input name="unit" value="${escapeHtml(goal?.unit || "")}" placeholder="%, reps, /10"></label>
+      <div class="idp-goal-dialog-body">
+        <div class="idp-goal-fields">
+          <label class="idp-form-wide">
+            <span>Goal</span>
+            <input name="title" value="${escapeHtml(goal?.title || (isLeadership ? "Own the next on-pitch action" : ""))}" placeholder="Measurable player goal" required>
+          </label>
+          <label class="idp-form-wide">
+            <span>Why it matters</span>
+            <textarea name="description" rows="3" placeholder="What should change in the player's game?">${escapeHtml(goal?.description || "")}</textarea>
+          </label>
+          <label>
+            <span>Goal type</span>
+            <select name="goalRole">${optionList(idpGoalRoles, selectedRole, goalRoleLabel)}</select>
+          </label>
+          <label>
+            <span>Category</span>
+            <select name="category">${optionList(idpDevelopmentCategories, selectedCategory)}</select>
+          </label>
+          ${renderFocusSelect(detail, focusId)}
+        </div>
+        <section class="idp-goal-tracking" aria-labelledby="idp-goal-tracking-title">
+          <h3 id="idp-goal-tracking-title">Tracking</h3>
+          <div class="idp-goal-fields">
+            <label class="idp-form-wide">
+              <span>Metric</span>
+              <input name="metricLabel" value="${escapeHtml(goal?.metricLabel || (isLeadership ? "Leadership moments" : "Coach observations"))}" placeholder="Metric label">
+            </label>
+            <label><span>Metric type</span><select name="metricType">${optionList(idpGoalMetricTypes, goal?.metricType || "observation", goalMetricLabel)}</select></label>
+            <label><span>Unit</span><input name="unit" value="${escapeHtml(goal?.unit || "")}" placeholder="%, reps, /10"></label>
+            <div class="idp-goal-values idp-form-wide">
+              <label><span>Baseline</span><input name="baselineValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.baselineValue))}"></label>
+              <label><span>Current</span><input name="currentValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.currentValue))}"></label>
+              <label><span>Target</span><input name="targetValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.targetValue ?? (isLeadership ? 2 : 3)))}"></label>
+            </div>
+            <label><span>Cadence</span><select name="cadence">${optionList(idpGoalCadences, goal?.cadence || "weekly")}</select></label>
+            <label><span>Due date</span><input name="dueOn" type="date" value="${escapeHtml(goal?.dueOn || "")}"></label>
+            <label class="idp-form-wide"><span>Status</span><select name="status">${optionList(idpGoalStatuses, goal?.status || "active")}</select></label>
+          </div>
+        </section>
       </div>
-      <div class="idp-form-grid">
-        <label><span>Cadence</span><select name="cadence">${optionList(idpGoalCadences, goal?.cadence || "weekly")}</select></label>
-        <label><span>Due</span><input name="dueOn" type="date" value="${escapeHtml(goal?.dueOn || "")}"></label>
-        <label><span>Status</span><select name="status">${optionList(idpGoalStatuses, goal?.status || "active")}</select></label>
-      </div>
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit">Save goal</button>
-      </div>
+      <footer class="idp-goal-dialog-footer">
+        <p class="idp-goal-save-error" data-idp-goal-save-error role="alert" tabindex="-1" hidden></p>
+        <div class="idp-goal-dialog-actions">
+          <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
+          <button type="submit">Save goal</button>
+        </div>
+      </footer>
     </form>
   `;
 }
@@ -1293,15 +1300,27 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     focus: hasSavedFocus
       ? ["Update focus", "Change the player's current development priority, status, and review date."]
       : ["Create focus", "Set the player's current development priority, status, and review date."],
-    goal: ["Create development goal", "Set a measurable outcome or behavior that supports this player's IDP."],
-    "edit-goal": ["Edit development goal", "Adjust the target, measurement or cadence without losing goal history."],
+    goal: ["Create development goal"],
+    "edit-goal": ["Edit development goal"],
     "goal-checkin": ["Goal check-in", "Log the latest progress signal for this goal."],
-    "leadership-goal": ["Create leadership goal", "Define the player's on-pitch responsibility, communication or ownership behavior."],
+    "leadership-goal": ["Create leadership goal"],
     evidence: ["Add observation", "Capture a coach note, clip review, test result, or meeting signal for this focus."],
     "edit-evidence": ["Edit observation", "Update the coaching signal without creating a duplicate note."],
     review: ["Complete review", "Close the current review loop and set the next action."],
   };
   const [title, description] = copy[mode] || copy.focus;
+  if (["goal", "leadership-goal", "edit-goal"].includes(mode)) {
+    return `<dialog class="idp-goal-dialog" data-idp-goal-dialog aria-labelledby="idp-goal-title">
+      <header class="idp-goal-dialog-header">
+        <div>
+          <h2 id="idp-goal-title" tabindex="-1" autofocus>${escapeHtml(title)}</h2>
+          <p>${escapeHtml(profile.playerName || "Player")}</p>
+        </div>
+        <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">&times;</button>
+      </header>
+      ${renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault)}
+    </dialog>`;
+  }
   const form = mode === "edit-evidence" && !editingEvidence
     ? `<div class="idp-empty-signal">Observation no longer available.</div>`
     : mode === "ownership"
@@ -1310,17 +1329,13 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       ? renderEvidenceForm(focus, null, state.playerDetail)
       : mode === "edit-evidence"
         ? renderEvidenceForm(focus, editingEvidence, state.playerDetail)
-      : mode === "goal" || mode === "leadership-goal"
-        ? renderGoalForm(state.playerDetail, focus, null, mode, state.ui?.actionDefault)
-        : mode === "edit-goal"
-          ? renderGoalForm(state.playerDetail, focus, editingGoal, mode)
-          : mode === "goal-checkin"
-            ? renderGoalCheckinForm(editingGoal)
-            : mode === "review"
-              ? renderReviewForm(focus, state.playerDetail)
-              : mode === "new-focus"
-                ? renderFocusForm(null, state.playerDetail, state.ui?.actionDefault)
-                : renderFocusForm(focus, state.playerDetail);
+      : mode === "goal-checkin"
+        ? renderGoalCheckinForm(editingGoal)
+        : mode === "review"
+          ? renderReviewForm(focus, state.playerDetail)
+          : mode === "new-focus"
+            ? renderFocusForm(null, state.playerDetail, state.ui?.actionDefault)
+            : renderFocusForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">

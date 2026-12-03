@@ -4,6 +4,7 @@ for (const width of [1450, 390]) {
   test(`IDP goals remain readable with one or multiple goals at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     const profile = { playerId: "p1", playerName: "Carly Wickenheiser" };
+    const focus = { id: "main-focus", focusLevel: "main", status: "Active", title: "Drive ball in Zone 2, change corridor and time blindside runs into the box while keeping the far-side passing lane available" };
     const goal = {
       id: "goal-1", playerId: "p1", title: "Playing slower with more touches on the ball under pressure",
       description: "Recognise the available space before receiving and choose the next action with composure.",
@@ -26,7 +27,7 @@ for (const width of [1450, 390]) {
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : {
-        profile, focuses: [], goals, playerGoalAttempts,
+        profile, focuses: [focus], goals, playerGoalAttempts,
         goalCheckins: [
           { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", note },
           { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", note: playerCheckinNote },
@@ -85,11 +86,33 @@ for (const width of [1450, 390]) {
     if (width === 1450) expect(new Set(positions.map(({ y }) => y)).size).toBe(1);
     if (width === 390) expect(new Set(positions.map(({ x }) => x)).size).toBe(1);
 
+    if (width === 390) await page.setViewportSize({ width, height: 640 });
     await page.getByRole("button", { name: "Add goal (Primary goal)", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create development goal" });
+    await expect(dialog.getByRole("heading", { name: "Create development goal" })).toBeFocused();
     await expect(dialog.getByLabel("Goal type")).toHaveValue("primary");
-    await expect(dialog.locator('input[name="title"]')).toHaveValue("");
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    const goalInput = dialog.getByLabel("Goal", { exact: true });
+    const focusSelect = dialog.getByLabel("Focus (optional)");
+    await expect(goalInput).toHaveValue("");
+    await expect(focusSelect).toHaveValue(focus.id);
+    const dialogBox = await dialog.boundingBox();
+    const focusBox = await focusSelect.boundingBox();
+    expect(Math.abs(dialogBox.x + dialogBox.width / 2 - width / 2)).toBeLessThan(2);
+    expect(focusBox.x + focusBox.width).toBeLessThan(dialogBox.x + dialogBox.width);
+    expect((await goalInput.boundingBox()).y).toBeLessThan(focusBox.y);
+    const save = dialog.getByRole("button", { name: "Save goal", exact: true });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 1 });
+    const fields = dialog.locator(".idp-goal-dialog-body");
+    if (width === 390) {
+      expect(await fields.evaluate((node) => node.scrollHeight)).toBeGreaterThan(await fields.evaluate((node) => node.clientHeight));
+      await fields.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await expect(save).toBeInViewport({ ratio: 1 });
+    }
+    await testInfo.attach(`goal-form-${width}.png`, { body: await dialog.screenshot(), contentType: "image/png" });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    if (width === 390) await page.setViewportSize({ width, height: 850 });
     await expect(page.getByRole("button", { name: "Add goal (Leadership goal)", exact: true })).toHaveAttribute("data-idp-action", "leadership-goal");
     await assertReadable();
     await testInfo.attach(`goal-single-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });

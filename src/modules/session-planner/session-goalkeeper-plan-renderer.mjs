@@ -196,7 +196,6 @@ function renderTeamTimeline(view) {
   return `
     <section class="session-gk-team-timeline" aria-labelledby="sessionGoalkeeperTimelineTitle">
       <h3 id="sessionGoalkeeperTimelineTitle">Team timeline</h3>
-      <p>Minutes from team start, including team Warm Up.</p>
       <ol>
         ${view.teamTimeline.map((row) => {
           const isHandover = row.id === view.handover?.id;

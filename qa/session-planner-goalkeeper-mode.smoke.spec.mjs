@@ -103,6 +103,9 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   });
   const drillId = readPlan().blocks[0].id;
   await join.selectOption("possession");
+  const timeline = root.getByRole("region", { name: "Team timeline", exact: true });
+  await expect(timeline.locator("h3 + ol")).toBeVisible();
+  await expect(timeline.locator(".session-gk-team-offset")).toHaveText(["0 min", "10 min", "30 min"]);
   await expect(timing.locator("dt")).toHaveText(["GK planned", "Time before joining"]);
   await expect(timingValues).toHaveText(["8 min", "30 min"]);
   await expect(timing).toContainText("22 min available before joining.");

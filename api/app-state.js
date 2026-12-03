@@ -1191,6 +1191,7 @@ async function protectSessionPlannerStateValue(rawValue, context = {}) {
     return { ok: true, value: JSON.stringify(incomingState), merged: false };
   }
 
+  const { preserveOmittedGoalkeeperObjectives } = await import("../src/modules/session-planner/session-goalkeeper-plan.mjs");
   const incomingSessions = getSessionPlannerSessions(incomingState);
   const existingSessions = getSessionPlannerSessions(existingState);
   const blockDeletionTombstones = mergeSessionPlannerBlockDeletionTombstones(existingState, incomingState);
@@ -1209,13 +1210,17 @@ async function protectSessionPlannerStateValue(rawValue, context = {}) {
     const existingSession = existingSessions[dateValue];
     const incomingSession = incomingSessions[dateValue];
     if (existingSession && incomingSession) {
-      mergedState.sessions[dateValue] = mergeSessionPlannerSessions(
+      const mergedSession = mergeSessionPlannerSessions(
         existingSession,
         incomingSession,
         dateValue,
         canReduceSessionPlannerBlocks(incomingState, dateValue),
         getSessionPlannerDeletedBlockIds(blockDeletionTombstones, dateValue)
       );
+      if (mergedSession.goalkeeperPlan) {
+        mergedSession.goalkeeperPlan = preserveOmittedGoalkeeperObjectives(mergedSession.goalkeeperPlan, existingSession.goalkeeperPlan);
+      }
+      mergedState.sessions[dateValue] = mergedSession;
       return;
     }
 

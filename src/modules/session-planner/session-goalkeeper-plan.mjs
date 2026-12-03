@@ -18,6 +18,7 @@ export function normalizeGoalkeeperPlan(value) {
       id: block.id,
       title: boundedText(block.title, goalkeeperPlanLimits.title),
       minutes: Number.isFinite(minutes) ? Math.min(goalkeeperPlanLimits.minutes, Math.max(0, Math.trunc(minutes))) : 0,
+      ...(typeof block.objective === "string" ? { objective: boundedText(block.objective, goalkeeperPlanLimits.text) } : {}),
       setup: boundedText(block.setup, goalkeeperPlanLimits.text),
       equipment: boundedText(block.equipment, goalkeeperPlanLimits.text),
     });
@@ -30,13 +31,33 @@ export function isValidGoalkeeperPlan(value) {
       !Array.isArray(value.blocks) || value.blocks.length > goalkeeperPlanLimits.blocks) return false;
   const ids = new Set();
   return value.blocks.every((block) => {
-    if (!isRecord(block) || Object.keys(block).length !== 5 || !isBlockId(block.id) || ids.has(block.id) ||
+    if (!isRecord(block)) return false;
+    const hasObjective = Object.hasOwn(block, "objective");
+    if (Object.keys(block).length !== (hasObjective ? 6 : 5) || !isBlockId(block.id) || ids.has(block.id) ||
         !textWithin(block.title, goalkeeperPlanLimits.title) ||
+        (hasObjective && !textWithin(block.objective, goalkeeperPlanLimits.text)) ||
         !Number.isInteger(block.minutes) || block.minutes < 0 || block.minutes > goalkeeperPlanLimits.minutes ||
         !textWithin(block.setup, goalkeeperPlanLimits.text) || !textWithin(block.equipment, goalkeeperPlanLimits.text)) return false;
     ids.add(block.id);
     return true;
   });
+}
+
+// Older editors omit the field. An explicit empty string clears it.
+export function preserveOmittedGoalkeeperObjectives(plan, previousPlan) {
+  if (!Array.isArray(plan?.blocks) || !Array.isArray(previousPlan?.blocks)) return plan;
+  const objectives = new Map(previousPlan.blocks
+    .filter((block) => isBlockId(block?.id) && textWithin(block.objective, goalkeeperPlanLimits.text))
+    .map((block) => [block.id, block.objective]));
+  if (!objectives.size) return plan;
+
+  let changed = false;
+  const blocks = plan.blocks.map((block) => {
+    if (!isRecord(block) || Object.hasOwn(block, "objective") || !objectives.has(block.id)) return block;
+    changed = true;
+    return { ...block, objective: objectives.get(block.id) };
+  });
+  return changed ? { ...plan, blocks } : plan;
 }
 
 function emptyTeamSession(date) {
@@ -65,9 +86,10 @@ export function projectGoalkeeperPlanWrite(stored, date, plan) {
     throw new Error("Invalid goalkeeper plan.");
   }
   const previous = stored?.sessions?.[date] || emptyTeamSession(date);
+  const goalkeeperPlan = preserveOmittedGoalkeeperObjectives(plan, previous.goalkeeperPlan);
   return {
     ...stored,
     selectedDate: date,
-    sessions: { ...stored?.sessions, [date]: { ...previous, goalkeeperPlan: plan } },
+    sessions: { ...stored?.sessions, [date]: { ...previous, goalkeeperPlan } },
   };
 }

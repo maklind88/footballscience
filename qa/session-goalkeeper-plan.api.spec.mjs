@@ -30,6 +30,38 @@ test("GK plan normalization bounds older values without adding absent plans", ()
   expect(isValidGoalkeeperPlan(plan([drill("gk-bad", { minutes: 12.5 })]))).toBe(false);
 });
 
+test("GK objective is an optional bounded field on each drill", () => {
+  expect(normalizeGoalkeeperPlan(plan()).blocks[0]).not.toHaveProperty("objective");
+  const longObjective = "x".repeat(goalkeeperPlanLimits.text + 1);
+  const oversized = plan([drill("gk-first", { objective: longObjective })]);
+  expect(isValidGoalkeeperPlan(oversized)).toBe(false);
+  expect(isValidGoalkeeperPlan(plan([drill("gk-first", { objective: 42 })]))).toBe(false);
+  expect(isValidGoalkeeperPlan(plan([drill("gk-first", { objective: "", unknown: "" })]))).toBe(false);
+  const normalized = normalizeGoalkeeperPlan(oversized);
+  expect(normalized.blocks[0].objective).toHaveLength(goalkeeperPlanLimits.text);
+  expect(isValidGoalkeeperPlan(normalized)).toBe(true);
+});
+
+test("older GK edits preserve saved objectives and an explicit blank clears them", () => {
+  const withDrill = (fields = {}) => withTeam({ goalkeeperPlan: plan([drill("gk-first", fields)]) });
+  const before = withDrill({ objective: "Set before the shot" });
+  const current = withDrill({ objective: "Recover into the set position" });
+  const legacyEdit = withDrill({ minutes: 14 });
+  for (const baseline of [before, withDrill()]) {
+    const result = merge(baseline, legacyEdit, current);
+    expect(result.ok).toBe(true);
+    expect(result.next.session.goalkeeperPlan.blocks[0]).toMatchObject({
+      minutes: 14, objective: "Recover into the set position",
+    });
+  }
+  const cleared = merge(current, withDrill({ objective: "" }), current);
+  expect(cleared.ok).toBe(true);
+  expect(cleared.next.session.goalkeeperPlan.blocks[0].objective).toBe("");
+  const removed = merge(current, withTeam({ goalkeeperPlan: plan([]) }), current);
+  expect(removed.ok).toBe(true);
+  expect(removed.next.session.goalkeeperPlan.blocks).toEqual([]);
+});
+
 test("GK writes preserve raw team data and other dates", () => {
   const stored = withTeam({ legacy: { keep: true } });
   stored.sessions[otherDate] = { date: otherDate, blocks: [] };
@@ -51,11 +83,12 @@ test("GK plans survive Off dates and are independently recoverable from a backup
   const helpers = createSessionPlannerStateMergeHelpers({
     formatDateValue: () => date, shouldClearSessionForDate: () => true,
   });
-  const stored = withTeam({ goalkeeperPlan: plan() });
+  const savedPlan = plan([drill("gk-first", { objective: "Start balanced" })]);
+  const stored = withTeam({ goalkeeperPlan: savedPlan });
   const view = helpers.cloneSessionPlannerState(stored);
-  expect(view.sessions[date]).toMatchObject({ blocks: [], goalkeeperPlan: plan() });
+  expect(view.sessions[date]).toMatchObject({ blocks: [], goalkeeperPlan: savedPlan });
   expect(helpers.cloneSessionPlannerState(withTeam()).sessions[date]).not.toHaveProperty("goalkeeperPlan");
-  expect(helpers.mergeSessionPlannerStateFromBackup(withTeam(), stored).state.sessions[date].goalkeeperPlan).toEqual(plan());
+  expect(helpers.mergeSessionPlannerStateFromBackup(withTeam(), stored).state.sessions[date].goalkeeperPlan).toEqual(savedPlan);
   const cleared = plan([], "");
   expect(helpers.mergeSessionPlannerStateFromBackup(withTeam({ goalkeeperPlan: cleared }), stored)
     .state.sessions[date].goalkeeperPlan).toEqual(cleared);

@@ -116,6 +116,12 @@ function renderEditableExercise(view) {
       </header>
       <div class="session-builder-fields">
         <label class="session-builder-field session-builder-field-long">
+          <span>Objective</span>
+          <textarea rows="3" name="objective" data-session-gk-field="objective"
+            maxlength="${goalkeeperPlanLimits.text}">
+${escapeHtml(block.objective ?? "")}</textarea>
+        </label>
+        <label class="session-builder-field session-builder-field-long">
           <span>Set-up</span>
           <textarea rows="4" name="setup" data-session-gk-field="setup"
             maxlength="${goalkeeperPlanLimits.text}">${escapeHtml(block.setup)}</textarea>
@@ -146,6 +152,7 @@ export function renderGoalkeeperExerciseEditor(view) {
     <div class="session-builder-identity"><h2>${escapeHtml(block.title)}</h2></div>
     <dl class="session-gk-exercise-details">
       <div><dt>Minutes</dt><dd>${formatMinutes(block.minutes)}</dd></div>
+      ${block.objective ? `<div><dt>Objective</dt><dd>${escapeHtml(block.objective)}</dd></div>` : ""}
       ${block.setup ? `<div><dt>Set-up</dt><dd>${escapeHtml(block.setup)}</dd></div>` : ""}
       ${block.equipment ? `<div><dt>Equipment</dt><dd>${escapeHtml(block.equipment)}</dd></div>` : ""}
     </dl>

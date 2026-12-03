@@ -3,7 +3,7 @@ import { refreshGoalkeeperEditorOverview } from "./session-goalkeeper-plan-rende
 
 const defaultTitle = "New GK exercise";
 const titleSelector = '[data-session-gk-field="title"]';
-const drillFields = ["title", "minutes", "setup", "equipment"];
+const drillFields = ["title", "minutes", "objective", "setup", "equipment"];
 
 export function bindSessionGoalkeeperPlan({
   workspace,
@@ -116,6 +116,7 @@ export function bindSessionGoalkeeperPlan({
       } else if (field === "title") {
         next.title = input.value.trim().slice(0, goalkeeperPlanLimits.title) || defaultTitle;
       } else {
+        if (field === "objective" && !input.value && !Object.hasOwn(drill, field)) continue;
         next[field] = input.value.slice(0, goalkeeperPlanLimits.text);
       }
     }

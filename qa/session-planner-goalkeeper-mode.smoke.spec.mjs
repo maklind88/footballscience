@@ -75,6 +75,8 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   const form = root.locator("[data-session-gk-form]");
   const currentBlockLabel = form.locator(".session-builder-block-label");
   const exerciseLabels = root.locator("[data-session-gk-block] > span");
+  const objective = form.getByRole("textbox", { name: "Objective", exact: true });
+  const objectiveText = "Set before the shot.\nRecover into the next action.";
   const field = (name) => form.locator(`[data-session-gk-field="${name}"]`);
   const title = form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true });
   const join = root.locator("[data-session-gk-join]");
@@ -100,9 +102,13 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect.poll(async () => (await title.boundingBox()).height).toBeGreaterThan(oneLineHeight);
   await title.fill("Footwork and set");
   await title.press("Enter");
-  await expect.poll(() => readPlan().blocks[0].title).toBe("Footwork and set");
+  await expect.poll(() => readPlan()?.blocks[0]?.title).toBe("Footwork and set");
   await expect(goalkeeperRows.locator("[data-session-gk-drill-title]")).toHaveText("Footwork and set");
   await field("minutes").fill("8");
+  await expect(form.locator(".session-builder-fields textarea")).toHaveCount(3);
+  await expect(form.locator(".session-builder-fields textarea").first()).toHaveAccessibleName("Objective");
+  await expect(objective).toHaveValue("");
+  await objective.fill(objectiveText);
   await field("setup").fill("Two stations with three reps");
   await field("equipment").fill("Cones and balls");
   const save = form.locator('button[type="submit"]');
@@ -110,7 +116,10 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   else await field("equipment").blur();
 
   await expect.poll(readPlan).toMatchObject({
-    blocks: [{ title: "Footwork and set", minutes: 8, setup: "Two stations with three reps", equipment: "Cones and balls" }],
+    blocks: [{
+      title: "Footwork and set", minutes: 8, objective: objectiveText,
+      setup: "Two stations with three reps", equipment: "Cones and balls",
+    }],
   });
   const drillId = readPlan().blocks[0].id;
   await join.selectOption("possession");
@@ -137,6 +146,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await root.locator(`[data-session-gk-block="${drillId}"]`).click();
   await expect(title).toHaveValue("Footwork and set");
   await expect(field("minutes")).toHaveValue("8");
+  await expect(objective).toHaveValue(objectiveText);
   await expect(field("setup")).toHaveValue("Two stations with three reps");
   await expect(field("equipment")).toHaveValue("Cones and balls");
 
@@ -150,6 +160,10 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect.poll(() => server.state.sessions[date].blocks[1].minutes).toBe(25);
   await goalkeeperMode.click();
   await expect(timingValues).toHaveText(["8 min", "35 min"]);
+  await expect(objective).toHaveValue(objectiveText);
+  await objective.fill("");
+  await objective.press("Tab");
+  await expect.poll(() => readPlan().blocks[0].objective).toBe("");
 
   await teamMode.click();
   await root.locator('[data-session-block-id="possession"]').click();

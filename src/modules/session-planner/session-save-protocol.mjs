@@ -1,4 +1,6 @@
-import { isGoalkeeperOnlyDateShell, isValidGoalkeeperPlan, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import {
+  isGoalkeeperOnlyDateShell, isValidGoalkeeperPlan, normalizeGoalkeeperPlan, preserveOmittedGoalkeeperObjectives,
+} from "./session-goalkeeper-plan.mjs";
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 
 export const sessionSaveSchema = "session-date-change-v1";
@@ -134,11 +136,13 @@ export function applySessionDateChange(state, input, options = {}) {
   const current = sessionDateValue(state, change.date);
   const conflicts = [];
   const preferLocalOnConflict = options.preferLocalOnConflict === true;
-  // A pre-GK client may save a Team edit from a view that omitted the plan.
-  // Only an explicit empty plan clears goalkeeper content.
-  const requested = change.before.session?.goalkeeperPlan && !Object.hasOwn(change.after.session, "goalkeeperPlan")
-    ? { ...change.after, session: { ...change.after.session, goalkeeperPlan: change.before.session.goalkeeperPlan } }
-    : change.after;
+  // Treat fields omitted by older editors as unchanged from their baseline.
+  const previousPlan = change.before.session?.goalkeeperPlan;
+  const incomingPlan = change.after.session.goalkeeperPlan;
+  const requestedPlan = preserveOmittedGoalkeeperObjectives(incomingPlan ?? previousPlan, previousPlan);
+  const requested = requestedPlan === incomingPlan
+    ? change.after
+    : { ...change.after, session: { ...change.after.session, goalkeeperPlan: requestedPlan } };
   const after = change.before.session ? requested : mergeGoalkeeperOnlyDateShell(requested, current, change.date);
   const central = change.before.session ? current : mergeGoalkeeperOnlyDateShell(current, requested, change.date);
   const next = mergeValue(change.before, after, central, conflicts, change.date, preferLocalOnConflict);

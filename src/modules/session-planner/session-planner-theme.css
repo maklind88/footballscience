@@ -17,6 +17,16 @@
   min-width: 0;
 }
 
+#sessionPlannerWorkspace .session-media-preview {
+  border: 0;
+  background: transparent;
+}
+
+#sessionPlannerWorkspace .session-media-preview > .session-visual-board:not(.has-uploaded-image) {
+  --session-visual-runoff: .25rem;
+  background: transparent;
+}
+
 #sessionPlannerWorkspace .session-media-actions {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
 }

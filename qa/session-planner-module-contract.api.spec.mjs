@@ -456,6 +456,11 @@ test("Session Planner player board renderer owns player board, Squad Bridge, Ass
   expect(boardHeader).toContain("data-session-player-board-color=");
   expect(boardHeader).toContain("data-session-player-board-clear-colors");
   expect(toolMarkup).not.toContain("data-session-player-board-color");
+  expect(boardHeader).toContain("data-session-player-board-formation-form");
+  expect(boardHeader).toContain("data-session-player-board-formation-input");
+  expect(boardHeader).toContain("data-session-player-board-apply-formation");
+  expect(boardHeader).toContain("data-session-player-board-prioritize");
+  expect(toolMarkup).not.toContain("data-session-player-board-formation-form");
   expect(bridgeMarkup).toContain('data-session-squad-bridge-player="p1"');
 });
 

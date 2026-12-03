@@ -119,7 +119,16 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   const pitch = dialog.locator("[data-session-player-board]");
   const tokens = pitch.locator("[data-session-player-board-token]");
   const auto = tools.locator("[data-session-player-board-auto-select]");
-  const palette = dialog.locator(".session-library-modal-head").getByRole("region", { name: "Player board colours" });
+  const header = dialog.locator(".session-library-modal-head");
+  const formation = header.getByRole("region", { name: "Formation", exact: true });
+  const formationInput = formation.getByRole("textbox", { name: "Set formation, for example 3-3-1" });
+  const place = formation.getByRole("button", { name: "Place", exact: true });
+  const prioritize = formation.getByRole("button", { name: "Prioritize", exact: true });
+  await expect(formation).toBeInViewport();
+  await expect(formationInput).toBeEditable();
+  await expect(place).toBeDisabled();
+  await expect(prioritize).toBeDisabled();
+  const palette = header.getByRole("region", { name: "Player board colours" });
   const swatches = palette.locator("[data-session-player-board-color]");
   const clear = palette.getByRole("button", { name: "Clear", exact: true });
   await expect(palette).toBeInViewport();
@@ -195,6 +204,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     await expect(tokens.first()).toHaveClass(/has-custom-color/);
     await clear.click();
     await expect(tokens.first()).not.toHaveClass(/has-custom-color/);
+    await expect(place).toBeEnabled();
+    await expect(prioritize).toBeEnabled();
+    await formationInput.fill("1");
+    await place.click();
+    await expect(page.getByText("Formation 1 placed for 1 player.", { exact: true })).toBeVisible();
+    await tokens.nth(1).click({ modifiers: ["Shift"] });
+    await expect(dialog.locator("[data-session-player-board-selected-count]")).toHaveText("2 selected");
+    await prioritize.click();
+    await expect(page.getByText("Prioritized formation 1 placed for 1 player.", { exact: true })).toBeVisible();
   }
   await close.click();
   await expect(dialog).toHaveCount(0);

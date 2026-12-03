@@ -523,7 +523,6 @@ const boardPlayers = getPlayerBoardPlayers(block);
 const autoTargetCount = selectedCount || boardPlayers.length;
 const teamCount = normalizeTeamCount(getState().teamCount);
 const autoMode = normalizeAutoMode(getState().autoMode);
-const selectedDisabled = selectedCount ? "" : "disabled";
 const playersDisabled = boardPlayers.length ? "" : "disabled";
 const teamOptions = Array.from({ length: getMaxTeamCount() }, (_, index) => index + 1)
 .map((count) => `<option value="${count}"${count === teamCount ? " selected" : ""}>${count}</option>`)
@@ -547,20 +546,24 @@ return `
           <button type="button" class="session-player-board-tool-button is-assistant" data-session-selection-assistant-open ${playersDisabled}>Assistant</button>
         </div>
       </section>
-      <section class="session-player-board-tool-group" aria-label="Formation">
-        <h3>Formation</h3>
-        <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
-          <input type="text" inputmode="numeric" autocomplete="off" value="${escapeHtml(getState().formationInput)}" placeholder="Set formation" aria-label="Set formation, for example 3-3-1" data-session-player-board-formation-input />
-          <button type="submit" class="session-player-board-tool-button" data-session-player-board-apply-formation ${selectedDisabled}>Place</button>
-          <button type="button" class="session-player-board-tool-button is-priority" data-session-player-board-prioritize ${selectedDisabled}>Prioritize</button>
-        </form>
-      </section>
     </div>
   `;
 }
 
-function renderPlayerBoardColours() {
-  const selectedDisabled = getSelectedColorIds().length ? "" : "disabled";
+function renderPlayerBoardFormation(selectedDisabled) {
+  return `
+    <section class="session-player-board-header-group" aria-label="Formation">
+      <h3>Formation</h3>
+      <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
+        <input type="text" inputmode="numeric" autocomplete="off" value="${escapeHtml(getState().formationInput)}" placeholder="Set formation" aria-label="Set formation, for example 3-3-1" data-session-player-board-formation-input />
+        <button type="submit" class="session-player-board-tool-button" data-session-player-board-apply-formation ${selectedDisabled}>Place</button>
+        <button type="button" class="session-player-board-tool-button is-priority" data-session-player-board-prioritize ${selectedDisabled}>Prioritize</button>
+      </form>
+    </section>
+  `;
+}
+
+function renderPlayerBoardColours(selectedDisabled) {
   const colourButtons = getColorOptions().map((option) => {
     const value = escapeHtml(option.value);
     const text = escapeHtml(getPlayerBoardTextColor(option.value));
@@ -569,7 +572,7 @@ function renderPlayerBoardColours() {
     return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${accessibleLabel}" ${selectedDisabled}></button>`;
   }).join("");
   return `
-    <section class="session-player-board-header-palette" aria-label="Player board colours">
+    <section class="session-player-board-header-group" aria-label="Player board colours">
       <h3>Colour</h3>
       <div class="session-player-board-color-tools">
         ${colourButtons}
@@ -699,6 +702,7 @@ const warnings = getPlayerBoardWarnings(block, getState().selectedDate);
 const selectedItem = syncSelection(block);
 const labelMap = getInitialLabelMap(boardPlayers);
 const selectedIds = new Set(getState().selectedPlayerIds);
+const selectedDisabled = getSelectedColorIds().length ? "" : "disabled";
 return `
     <div class="session-library-overlay session-player-board-overlay" data-session-player-board-overlay>
       <section class="session-library-modal session-player-board-modal" role="dialog" aria-modal="true" aria-label="Player Board">
@@ -712,7 +716,10 @@ return `
               ${renderPlayerBoardAvailableCount(boardPlayers, block)}
             </div>
           </div>
-          ${renderPlayerBoardColours()}
+          <div class="session-player-board-header-controls">
+            ${renderPlayerBoardFormation(selectedDisabled)}
+            ${renderPlayerBoardColours(selectedDisabled)}
+          </div>
           <div class="session-player-board-header-buttons">
             ${awardAction}
             <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>

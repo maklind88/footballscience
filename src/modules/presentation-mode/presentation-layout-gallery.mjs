@@ -1,5 +1,5 @@
 // Display-only previews. Template availability and creation remain renderer/controller owned.
-function preview(kind) {
+export function renderLayoutPreview(kind) {
   const rect = (x,y,w,h,fill='#a9b6b0',rx=2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"/>`;
   const line = (y,w=95,x=16) => rect(x,y,w,3,'#aab7b1');
   const heading = rect(16,19,92,7,'#243b32');
@@ -33,7 +33,7 @@ export function renderLayoutGallery(templates, escapeHtml) {
     <header class="presentation-layout-gallery-header"><button type="button" class="presentation-layout-close" data-presentation-close-layouts aria-label="Close layout chooser">×</button><strong class="presentation-new-slide-heading">Choose Layout</strong><p>Start with a layout. Make it yours.</p></header>
     ${[['Compose',false],['Football',true]].map(([label,isFootball])=>{
       const items=templates.filter(t=>football.has(t.value)===isFootball);
-      return items.length?`<section class="presentation-layout-gallery-section" aria-label="${label}"><h3>${label}</h3><div class="presentation-layout-gallery-grid">${items.map(t=>`<button type="button" data-presentation-add-info="${escapeHtml(t.value)}"><span class="presentation-layout-thumbnail">${preview(t.value)}</span><span class="presentation-layout-caption"><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.description)}</small></span></button>`).join('')}</div></section>`:'';
+      return items.length?`<section class="presentation-layout-gallery-section" aria-label="${label}"><h3>${label}</h3><div class="presentation-layout-gallery-grid">${items.map(t=>`<button type="button" data-presentation-add-info="${escapeHtml(t.value)}"><span class="presentation-layout-thumbnail">${renderLayoutPreview(t.value)}</span><span class="presentation-layout-caption"><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.description)}</small></span></button>`).join('')}</div></section>`:'';
     }).join('')}
   </div>`;
 }

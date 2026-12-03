@@ -1,3 +1,4 @@
+import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
 import { normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
 import { createLineupBoardEditor } from "./presentation-lineup-board-editor.mjs";
 import { selectedDeletionTarget, syncObjectDeleteControl } from "./presentation-object-deletion.mjs";
@@ -987,6 +988,7 @@ export function createPresentationModeController(dependencies = {}) {
   const localMediaAttachments = new Map();
   const localMediaHydrationIds = new Set();
   let root = null;
+  let cancelSlideDialog = null;
   const motionPlayback = createMotionPlayback(win);
   const objectTools = createObjectTools({
     getRoot: () => root, getModel: buildModel, getTarget: () => state.activeTextTarget,
@@ -2393,6 +2395,8 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function open(dateValue = "", meetingType = "team", options = {}) {
+    cancelSlideDialog?.();
+    cancelSlideDialog = null;
     objectTools.cancel(); motionPlayback.stop();
     textEditing.leave();
     setPiecePlayback.stop({ resetFrame: false });
@@ -2432,6 +2436,8 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function close() {
+    cancelSlideDialog?.();
+    cancelSlideDialog = null;
     lineupEditor.close();
     objectTools.cancel(); motionPlayback.stop();
     textEditing.leave();
@@ -3781,17 +3787,6 @@ export function createPresentationModeController(dependencies = {}) {
     }
   }
 
-  function requestNewSlideTitle(defaultTitle = "New Slide") {
-    if (typeof win?.prompt !== "function") {
-      return defaultTitle;
-    }
-    const requestedTitle = win.prompt("Name this slide", defaultTitle);
-    if (requestedTitle === null) {
-      return "";
-    }
-    return String(requestedTitle || "").trim().slice(0, 90) || defaultTitle;
-  }
-
   function getNewSlideDefaultTitle(template = "bullets", templateDefaults = {}) {
     const matchContext = getNextMatchContext(state.dateValue);
     const opponentLabel = String(matchContext?.opponentLabel || "").trim();
@@ -3804,7 +3799,7 @@ export function createPresentationModeController(dependencies = {}) {
     return templateDefaults.title || "New Slide";
   }
 
-  function addInfoSlide(sourceSlide = null, template = "bullets") {
+  function addInfoSlide(sourceSlide = null, template = "bullets", requestedTitle = "") {
     const templateDefaults = getSlideTemplateDefaults(template);
     if (templateDefaults.layout === "set-piece" && state.meetingType !== "team") {
       return;
@@ -3817,12 +3812,28 @@ export function createPresentationModeController(dependencies = {}) {
       : [];
     const defaultSetPiecePlay = setPieceCatalog[0] || null;
     const defaultSetPieceVariant = defaultSetPiecePlay?.variants?.[0] || null;
+    if (!sourceSlide && !requestedTitle && !["set-piece", "leaderboard"].includes(templateDefaults.layout)) {
+      const dateValue = state.dateValue, meetingType = state.meetingType;
+      cancelSlideDialog?.();
+      cancelSlideDialog = openPresentationSlideDialog({
+        documentRef,
+        title: getNewSlideDefaultTitle(templateDefaults.layout, templateDefaults),
+        onSubmit: title => {
+          if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
+            throw new Error("The presentation changed. Open New Slide again.");
+          }
+          addInfoSlide(null, template, title);
+        },
+        onDone: focusActiveTextElement,
+      });
+      return;
+    }
     const nextId = `info-${state.dateValue}-${Date.now()}`;
     const title = sourceSlide
       ? `${sourceSlide.title || "Information"} Copy`
       : ["set-piece", "leaderboard"].includes(templateDefaults.layout)
         ? templateDefaults.title
-        : requestNewSlideTitle(getNewSlideDefaultTitle(templateDefaults.layout, templateDefaults));
+        : requestedTitle;
     if (!title) {
       return;
     }
@@ -4988,8 +4999,8 @@ export function createPresentationModeController(dependencies = {}) {
       handleContextAction(contextActionButton.dataset.presentationContextAction);
       return;
     }
-    if (event.target.closest("[data-presentation-close-layouts]")) {
-      const menu = event.target.closest(".presentation-new-slide-menu");
+    if (event.target.closest("[data-presentation-close-layouts], [data-presentation-close-menu]")) {
+      const menu = event.target.closest("details");
       menu?.removeAttribute("open");
       menu?.querySelector("summary")?.focus();
       return;
@@ -5063,10 +5074,10 @@ export function createPresentationModeController(dependencies = {}) {
     if (event.target.closest("[data-presentation-drag-text-field]")) {
       return;
     }
-    const toolbarSummary = event.target.closest("[data-presentation-text-toolbar] .presentation-tool-popover > summary");
+    const toolbarSummary = event.target.closest(".presentation-control-bar details > summary");
     if (toolbarSummary) {
       const currentPopover = toolbarSummary.closest("details");
-      root.querySelectorAll("[data-presentation-text-toolbar] .presentation-tool-popover[open]").forEach((popover) => {
+      root.querySelectorAll(".presentation-control-bar details[open]").forEach((popover) => {
         if (popover !== currentPopover) {
           popover.removeAttribute("open");
         }
@@ -5461,6 +5472,11 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen) {
       return;
     }
+    // Native controls own activation/navigation keys; Space must not change the
+    // slide instead of opening a menu or activating its focused button.
+    if (event.target.closest?.(".presentation-control-bar") && [" ", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(event.key)) {
+      return;
+    }
     if (isUndoShortcut(event)) {
       if (undoDeckChange()) {
         event.preventDefault();
@@ -5483,6 +5499,10 @@ export function createPresentationModeController(dependencies = {}) {
       event.preventDefault();
       return;
     }
+    if (event.key === "Escape") {
+      const menu = root?.querySelector(".presentation-control-bar details[open]");
+      if (menu) { event.preventDefault(); menu.removeAttribute("open"); menu.querySelector("summary")?.focus(); return; }
+    }
     if (event.key === "Escape" && !state.presenting && isEditableTarget(event.target)) {
       const shell = event.target.closest("[data-presentation-text-box-shell]");
       if (shell) {
@@ -5492,10 +5512,6 @@ export function createPresentationModeController(dependencies = {}) {
         setActiveTextTargetFromElement(shell);
         return;
       }
-    }
-    if (event.key === "Escape") {
-      const menu = documentRef.querySelector("#presentationModeRoot .presentation-new-slide-menu[open]");
-      if (menu) { event.preventDefault(); menu.removeAttribute("open"); menu.querySelector("summary")?.focus(); return; }
     }
     if (event.key === "Escape" && objectTools.escape()) { event.preventDefault(); return; }
     if (isEditableTarget(event.target) && (!state.presenting || !event.target.closest("[readonly][data-presentation-text-field]"))) {

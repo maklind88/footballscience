@@ -208,14 +208,20 @@ test("reconnect reads first and partial events only resume verified Sessions", (
   const win = createEventHub({ setTimeout: () => 1, setInterval: () => 1 });
   const documentRef = createEventHub({ querySelectorAll: () => [] });
   const calls = [], key = "football-session-planner-v3";
+  const statusRefreshes = [];
   let ready = false;
   bindPlatformGlobalRuntimeEvents({ win, documentRef,
     getCentralStateBridge: () => ({ isHydrated: () => false, isKeyHydrated: k => ready && k === key }),
     refreshCentralStateFromSource: (...args) => calls.push(["read", ...args]),
+    refreshDataSafetyStatus: () => statusRefreshes.push(calls.length),
     retryCentral: options => calls.push(["retry", options]),
   });
+  const initialRefreshes = statusRefreshes.length;
+  win.dispatch("offline");
+  expect(calls).toEqual([]);
   win.dispatch("online");
   expect(calls).toEqual([["read", "online", { force: true }]]);
+  expect(statusRefreshes.slice(initialRefreshes)).toEqual([0, 1]);
   win.dispatch("footballscience:central-state-partial", { detail: { readKeys: [key] } });
   expect(calls).toHaveLength(1);
   ready = true;

@@ -105,6 +105,10 @@ for (const [width, expectedColumns, overallStatus] of [
       expect(filterBox.width).toBeCloseTo(coachBox.width);
       expect(focusBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width);
       expect(coachBox.x).toBeGreaterThan(focusBox.x + focusBox.width);
+      if (width === 1450) {
+        expect(badgeBox.x - playerBox.x).toBeLessThan(searchBox.width * .22);
+        expect(focusBox.width).toBeGreaterThan(searchBox.width * .6);
+      }
       const headingBox = await page.locator(".idp-overview-status-heading").boundingBox();
       expect(headingBox.x).toBeCloseTo(badgeBox.x);
       const coachHeading = page.locator(".idp-overview-coach-heading");

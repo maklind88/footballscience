@@ -22,6 +22,7 @@ test("recovery summary keeps clinical content out of the work view without delet
   await retain(page); const before = await list(page);
   await setMode(page, "summary");
   await expect(page.getByRole("button", { name: "Open Recovery" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Recovery" })).toHaveText("Review recovery");
   await expect(page.locator("#recovery details")).toHaveCount(0);
   await expect(page.locator("#recovery")).not.toContainText(draft.records[0].comment);
   await setMode(page, "full");
@@ -44,6 +45,8 @@ test("memory-only drafts warn before leaving and stay exportable after switching
   expect(await retain(page)).toBe(false);
   await setMode(page, "summary");
   await expect(page.locator("#recovery")).toContainText("Unsaved Medical work remains in this tab");
+  await expect(page.getByRole("button", { name: "Open Recovery" })).toHaveText("Unsaved work");
+  await expect(page.getByRole("button", { name: "Open Recovery" })).toHaveAccessibleDescription(/Keep it open/);
   expect(await leavingIsBlocked(page)).toBe(true);
   await setMode(page, "full");
   await expect(page.locator("#recovery")).toContainText("browser blocked access");

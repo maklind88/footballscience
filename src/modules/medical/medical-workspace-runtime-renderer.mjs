@@ -85,8 +85,11 @@ ${teamLogoUrl
 </div>
 ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 </header>
+<div class="medical-navigation-row">
 ${renderOperationsTopMenu()}
-${canViewPrivateDetails() ? `<section class="medical-draft-recovery${showRecoveryWorkspace ? "" : " is-summary"}" data-medical-draft-recovery data-medical-recovery-mode="${showRecoveryWorkspace ? "full" : "summary"}" aria-label="${showRecoveryWorkspace ? "Medical recovery copies" : "Medical saving needs attention"}" hidden></section>` : ""}
+${canViewPrivateDetails() && !showRecoveryWorkspace ? `<section class="medical-draft-recovery is-summary" data-medical-draft-recovery data-medical-recovery-mode="summary" aria-label="Medical saving needs attention" hidden></section>` : ""}
+</div>
+${showRecoveryWorkspace ? `<section class="medical-draft-recovery" data-medical-draft-recovery data-medical-recovery-mode="full" aria-label="Medical recovery copies" hidden></section>` : ""}
 ${
   showRecoveryWorkspace ? "" : showAvailabilityWorkspace
     ? rosterRenderer.renderAvailabilityWorkspace(message)

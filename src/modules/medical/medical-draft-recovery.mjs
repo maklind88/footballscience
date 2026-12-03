@@ -140,7 +140,11 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
         : unavailable ? "Recovery storage could not be checked. Review Recovery."
           : "Medical recovery needs review. Central saving is not confirmed by recovery copies.");
       status.setAttribute("role", "status");
-      const open = node("button", "Open Recovery"); open.type = "button";
+      status.id = "medical-recovery-summary-status";
+      const open = node("button", volatile.length ? "Unsaved work" : unavailable ? "Check recovery" : "Review recovery");
+      open.type = "button";
+      open.setAttribute("aria-label", "Open Recovery");
+      open.setAttribute("aria-describedby", status.id);
       open.dataset.medicalOpsTab = "recovery";
       target.append(status, open);
       return;

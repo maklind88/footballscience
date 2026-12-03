@@ -193,19 +193,28 @@ test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) 
   await expect(page.getByRole("button", { name: "Open Recovery", exact: true })).toBeVisible();
   await expect(page.locator("[data-medical-draft-recovery] details")).toHaveCount(0);
   if (rescueUnavailable === "real-form") {
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       const summary = page.locator("[data-medical-draft-recovery]");
       await expect(summary).toBeVisible();
       const bounds = await summary.boundingBox();
       expect(bounds.x).toBeGreaterThanOrEqual(0);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-      expect(bounds.height).toBeLessThan(width === 390 ? 180 : 100);
-      await summary.screenshot({ path: `/private/tmp/medical-recovery-summary-${width}.png` });
+      expect(bounds.height).toBeLessThanOrEqual(44);
+      expect(bounds.width).toBeLessThan(180);
+      const navigation = await page.locator(".medical-navigation-row").boundingBox();
+      const tabs = await page.locator(".medical-ops-top-menu").boundingBox();
+      expect(Math.abs(bounds.x + bounds.width - navigation.x - navigation.width)).toBeLessThanOrEqual(1);
+      if (width > 700) expect(Math.abs(bounds.y - tabs.y)).toBeLessThanOrEqual(3);
+      else expect(bounds.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1);
+      await expect(summary.getByRole("button")).toHaveText("Unsaved work");
+      await expect(summary.getByRole("button")).toHaveAccessibleDescription(/Keep it open/);
+      await page.screenshot({ path: `/private/tmp/medical-recovery-summary-${width}.png` });
     }
     await page.setViewportSize({ width: 1440, height: 850 });
   }
-  await page.getByRole("button", { name: "Open Recovery", exact: true }).click();
+  await page.getByRole("button", { name: "Open Recovery", exact: true }).focus();
+  await page.keyboard.press("Enter");
   if (rescueUnavailable) {
     // A normal background reload must not discard an uncommitted working draft.
     await page.evaluate(async () => {

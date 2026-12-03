@@ -301,23 +301,64 @@
 #medicalTeamWorkspace .medical-draft-recovery button { margin: 0.35rem 0.5rem 0.65rem 0; }
 
 #medicalTeamWorkspace .medical-draft-recovery[hidden] { display: none; }
+#medicalTeamWorkspace .medical-navigation-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+#medicalTeamWorkspace .medical-navigation-row .medical-ops-top-menu {
+  flex: 1 1 auto;
+}
 #medicalTeamWorkspace .medical-draft-recovery.is-summary:not([hidden]) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.65rem 0.85rem;
-  font-size: 0.8rem;
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 #medicalTeamWorkspace .medical-draft-recovery.is-summary p {
-  flex: 1 1 16rem;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #medicalTeamWorkspace .medical-draft-recovery.is-summary button {
-  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   margin: 0;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--medical-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#medicalTeamWorkspace .medical-draft-recovery.is-summary button::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--medical-warning);
+}
+#medicalTeamWorkspace .medical-draft-recovery.is-summary button:hover {
+  background: var(--medical-surface);
+}
+#medicalTeamWorkspace .medical-draft-recovery.is-summary button:focus-visible {
+  outline: 2px solid var(--medical-warning);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  #medicalTeamWorkspace .medical-navigation-row { flex-wrap: wrap; gap: 0; }
+  #medicalTeamWorkspace .medical-navigation-row .medical-ops-top-menu { flex-basis: 100%; }
 }

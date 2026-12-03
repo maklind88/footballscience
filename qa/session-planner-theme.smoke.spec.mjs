@@ -151,7 +151,8 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   await expect(teams).toBeInViewport();
   await expect(teams.getByRole("combobox", { name: "Number of teams" })).toBeVisible();
   await expect(teams.getByRole("combobox", { name: "Auto select mode" })).toBeVisible();
-  const formation = header.getByRole("region", { name: "Formation", exact: true });
+  const footer = dialog.locator(".session-player-board-footer-controls");
+  const formation = footer.getByRole("region", { name: "Formation", exact: true });
   const formationInput = formation.getByRole("textbox", { name: "Set formation, for example 3-3-1" });
   const place = formation.getByRole("button", { name: "Place", exact: true });
   const prioritize = formation.getByRole("button", { name: "Prioritize", exact: true });
@@ -159,7 +160,7 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   await expect(formationInput).toBeEditable();
   await expect(place).toBeDisabled();
   await expect(prioritize).toBeDisabled();
-  const palette = header.getByRole("region", { name: "Player board colours" });
+  const palette = footer.getByRole("region", { name: "Player board colours" });
   const swatches = palette.locator("[data-session-player-board-color]");
   const clear = palette.getByRole("button", { name: "Clear", exact: true });
   await expect(palette).toBeInViewport();
@@ -178,21 +179,17 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
     await expect(button.locator("svg")).toHaveCSS("stroke-width", "2px");
   }
-  const warnings = dialog.locator(".session-player-board-warnings");
   await expectReadable(dialog.getByRole("heading", { name: exerciseTitle, exact: true }));
   await expect(close).toBeInViewport();
   await expect(pitch).toBeVisible();
-  await expect(warnings.locator(".is-out", { hasText: /Players? out/ })).toBeVisible();
-  const warningRows = warnings.locator(".session-player-board-warning-row");
-  const warningFills = await warningRows.evaluateAll((rows) => rows.map((row) => getComputedStyle(row).backgroundColor));
-  expect(new Set(warningFills).size).toBe(3);
-  for (const label of await warningRows.locator(":scope > span").all()) await expectReadable(label);
+  await expect(dialog.locator(".session-player-board-warnings")).toHaveCount(0);
   expect(await dialog.evaluate((board) => {
     const modal = board.getBoundingClientRect();
     const header = board.querySelector(".session-library-modal-head").getBoundingClientRect();
     const boardbar = board.querySelector(".session-player-board-boardbar").getBoundingClientRect();
     const pitch = board.querySelector("[data-session-player-board]").getBoundingClientRect();
-    const warnings = board.querySelector(".session-player-board-warnings").getBoundingClientRect();
+    const colours = board.querySelector('[aria-label="Player board colours"]').getBoundingClientRect();
+    const formation = board.querySelector('[aria-label="Formation"]').getBoundingClientRect();
     const controls = [...board.querySelectorAll("button, select, input")]
       .filter((control) => control.getClientRects().length)
       .map((control) => control.getBoundingClientRect());
@@ -201,14 +198,16 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
       controlsFit: controls.every((control) => control.left >= modal.left - 1 && control.right <= modal.right + 1),
       actionsBelowHeader: boardbar.top >= header.bottom - 1,
       pitchBelowActions: pitch.top >= boardbar.bottom - 1,
-      warningsBelowPitch: warnings.top >= pitch.bottom - 1,
+      coloursBelowPitch: colours.top >= pitch.bottom - 1,
+      formationBelowColours: formation.top >= colours.bottom - 1,
     };
   })).toEqual({
     withinViewport: true,
     controlsFit: true,
     actionsBelowHeader: true,
     pitchBelowActions: true,
-    warningsBelowPitch: true,
+    coloursBelowPitch: true,
+    formationBelowColours: true,
   });
 
   const empty = pitch.getByText("No players available for this block", { exact: true });
@@ -223,7 +222,6 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     await expect(assistantDialog).toHaveCount(0);
   } else {
     await expect(pitch).toBeInViewport();
-    await expect(warnings).toBeInViewport();
     await expect(tokens).toHaveCount(0);
     await expect(auto).toBeDisabled();
     await expect(assistant).toBeDisabled();

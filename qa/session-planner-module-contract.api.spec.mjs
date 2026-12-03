@@ -452,13 +452,15 @@ test("Session Planner player board renderer owns player board, Squad Bridge, Ass
   expect(boardHeader).toContain("data-session-player-board-team-count");
   expect(boardHeader).toContain("data-session-player-board-auto-mode");
   expect(boardHeader).toContain("data-session-selection-assistant-open");
-  expect(boardHeader).toContain('aria-label="Player board colours"');
-  expect(boardHeader).toContain("data-session-player-board-color=");
-  expect(boardHeader).toContain("data-session-player-board-clear-colors");
-  expect(boardHeader).toContain("data-session-player-board-formation-form");
-  expect(boardHeader).toContain("data-session-player-board-formation-input");
-  expect(boardHeader).toContain("data-session-player-board-apply-formation");
-  expect(boardHeader).toContain("data-session-player-board-prioritize");
+  const boardFooter = overlayMarkup.match(/<footer class="session-player-board-footer-controls">([\s\S]*?)<\/footer>/)?.[1];
+  expect(boardFooter).toContain('aria-label="Player board colours"');
+  expect(boardFooter).toContain("data-session-player-board-color=");
+  expect(boardFooter).toContain("data-session-player-board-clear-colors");
+  expect(boardFooter).toContain("data-session-player-board-formation-form");
+  expect(boardFooter).toContain("data-session-player-board-formation-input");
+  expect(boardFooter).toContain("data-session-player-board-apply-formation");
+  expect(boardFooter).toContain("data-session-player-board-prioritize");
+  expect(overlayMarkup).not.toContain("session-player-board-warnings");
   expect(bridgeMarkup).toContain('data-session-squad-bridge-player="p1"');
 });
 

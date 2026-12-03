@@ -527,7 +527,7 @@ function renderPlayerBoardTeams(playerCount, selectedCount) {
     .join("");
 
   return `
-    <section class="session-player-board-header-group" aria-label="Teams">
+    <section class="session-player-board-tool-group" aria-label="Teams">
       <h3>Teams</h3>
       <div class="session-player-board-tool-row">
         <form class="session-player-board-team-tools" data-session-player-board-auto-form>
@@ -543,7 +543,7 @@ function renderPlayerBoardTeams(playerCount, selectedCount) {
 
 function renderPlayerBoardFormation(selectedDisabled) {
   return `
-    <section class="session-player-board-header-group" aria-label="Formation">
+    <section class="session-player-board-tool-group" aria-label="Formation">
       <h3>Formation</h3>
       <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
         <input type="text" inputmode="numeric" autocomplete="off" value="${escapeHtml(getState().formationInput)}" placeholder="Set formation" aria-label="Set formation, for example 3-3-1" data-session-player-board-formation-input />
@@ -563,7 +563,7 @@ function renderPlayerBoardColours(selectedDisabled) {
     return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${accessibleLabel}" ${selectedDisabled}></button>`;
   }).join("");
   return `
-    <section class="session-player-board-header-group" aria-label="Player board colours">
+    <section class="session-player-board-tool-group" aria-label="Player board colours">
       <h3>Colour</h3>
       <div class="session-player-board-color-tools">
         ${colourButtons}
@@ -688,7 +688,6 @@ if (!getState().playerBoardOpen || !block) {
 return "";
 }
 const { boardPlayers, rule } = getPlayerBoardSummary(block);
-const warnings = getPlayerBoardWarnings(block, getState().selectedDate);
 const selectedItem = syncSelection(block);
 const labelMap = getInitialLabelMap(boardPlayers);
 const selectedIds = new Set(getState().selectedPlayerIds);
@@ -713,8 +712,6 @@ return `
           </div>
           <div class="session-player-board-header-controls">
             ${renderPlayerBoardTeams(boardPlayers.length, selectedCount)}
-            ${renderPlayerBoardFormation(selectedDisabled)}
-            ${renderPlayerBoardColours(selectedDisabled)}
           </div>
         </header>
         <div class="session-player-board-modal-layout">
@@ -763,7 +760,10 @@ return `
             }
             ${renderSessionPlannerPlayerBoardCustomPersonEditor(block)}
           </div>
-          ${warnings.hasWarnings ? renderSessionPlannerPlayerBoardWarnings(block) : ""}
+          <footer class="session-player-board-footer-controls">
+            ${renderPlayerBoardColours(selectedDisabled)}
+            ${renderPlayerBoardFormation(selectedDisabled)}
+          </footer>
         </div>
         ${renderSessionPlannerSelectionAssistantOverlay(block, boardPlayers)}
         ${renderSessionPlannerPlayerBoardProfileOverlay(selectedItem, block, rule, boardPlayers.length)}

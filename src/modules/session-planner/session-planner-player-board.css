@@ -227,7 +227,7 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 }
 
 .session-player-board-header-controls,
-.session-player-board-header-group {
+.session-player-board-tool-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -237,7 +237,16 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 
 .session-player-board-header-controls {
   grid-area: controls;
-  gap: .55rem clamp(1rem, 2vw, 1.75rem);
+}
+
+.session-player-board-footer-controls {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.session-player-board-footer-controls h3 {
+  min-inline-size: 4rem;
 }
 
 .session-player-board-modal .session-player-board-modal-layout {
@@ -247,7 +256,7 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
   overflow: auto;
 }
 
-.session-player-board-header-group h3 {
+.session-player-board-tool-group h3 {
   margin: 0;
   color: var(--fs-text-muted);
   font-size: .72rem;
@@ -469,33 +478,25 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
   line-height: 1.35;
 }
 
-.session-player-board-modal .session-player-board-warnings {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-}
-
-.session-player-board-modal .session-player-board-warning-row {
-  border-radius: 7px;
-}
-
-body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warnings {
+body.is-dark-mode .session-player-board-panel .session-player-board-warnings {
   background: transparent !important;
 }
 
-body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row {
+body.is-dark-mode .session-player-board-panel .session-player-board-warning-row {
   --board-status-color: var(--fs-border);
   background: color-mix(in srgb, var(--board-status-color) 10%, var(--fs-control-bg)) !important;
   border-color: color-mix(in srgb, var(--board-status-color) 38%, var(--fs-border)) !important;
 }
 
-body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row.is-below {
+body.is-dark-mode .session-player-board-panel .session-player-board-warning-row.is-below {
   --board-status-color: var(--fs-warning);
 }
 
-body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row.is-out {
+body.is-dark-mode .session-player-board-panel .session-player-board-warning-row.is-out {
   --board-status-color: var(--fs-danger);
 }
 
-body.is-dark-mode :is(.session-player-board-modal, .session-player-board-panel) .session-player-board-warning-row :is(span, small) {
+body.is-dark-mode .session-player-board-panel .session-player-board-warning-row :is(span, small) {
   color: var(--fs-text-muted) !important;
 }
 

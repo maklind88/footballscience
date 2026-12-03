@@ -710,9 +710,6 @@ return `
             ${awardAction}
             <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
           </div>
-          <div class="session-player-board-header-controls">
-            ${renderPlayerBoardTeams(boardPlayers.length, selectedCount)}
-          </div>
         </header>
         <div class="session-player-board-modal-layout">
           <div class="session-player-board-boardbar">
@@ -736,6 +733,7 @@ return `
                 </button>
               </div>
             </div>
+            ${renderPlayerBoardTeams(boardPlayers.length, selectedCount)}
             <div class="session-player-board-boardbar-actions">
               ${renderSessionPlannerPlayerBoardCopyTools(block)}
             </div>

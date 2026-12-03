@@ -447,11 +447,13 @@ test("Session Planner player board renderer owns player board, Squad Bridge, Ass
   expect(overlayMarkup).toContain("data-session-player-board-profile-overlay");
   expect(overlayMarkup).toContain("data-session-player-board-person-form");
   const boardHeader = overlayMarkup.match(/<header class="session-library-modal-head">([\s\S]*?)<\/header>/)?.[1];
-  expect(boardHeader).toContain('aria-label="Teams"');
-  expect(boardHeader).toContain("data-session-player-board-auto-form");
-  expect(boardHeader).toContain("data-session-player-board-team-count");
-  expect(boardHeader).toContain("data-session-player-board-auto-mode");
-  expect(boardHeader).toContain("data-session-selection-assistant-open");
+  expect(boardHeader).not.toContain('aria-label="Teams"');
+  const boardToolbar = overlayMarkup.match(/<div class="session-player-board-boardbar">([\s\S]*?)<div class="session-player-board" data-session-player-board>/)?.[1];
+  expect(boardToolbar).toContain('aria-label="Teams"');
+  expect(boardToolbar).toContain("data-session-player-board-auto-form");
+  expect(boardToolbar).toContain("data-session-player-board-team-count");
+  expect(boardToolbar).toContain("data-session-player-board-auto-mode");
+  expect(boardToolbar).toContain("data-session-selection-assistant-open");
   const boardFooter = overlayMarkup.match(/<footer class="session-player-board-footer-controls">([\s\S]*?)<\/footer>/)?.[1];
   expect(boardFooter).toContain('aria-label="Player board colours"');
   expect(boardFooter).toContain("data-session-player-board-color=");

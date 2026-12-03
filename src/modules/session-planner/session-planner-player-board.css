@@ -174,11 +174,9 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 #sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "title close"
-    "controls controls";
+  grid-template-areas: "title close";
   align-items: center;
-  gap: .65rem 1.25rem;
+  gap: 1.25rem;
   min-height: 0;
   padding: .8rem clamp(.65rem, 1.6vw, 1.3rem);
   border: 0;
@@ -226,17 +224,12 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
   color: var(--fs-control-selection-text);
 }
 
-.session-player-board-header-controls,
 .session-player-board-tool-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .35rem .55rem;
   min-width: 0;
-}
-
-.session-player-board-header-controls {
-  grid-area: controls;
 }
 
 .session-player-board-footer-controls {
@@ -363,9 +356,8 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 }
 
 .session-player-board-modal .session-player-board-boardbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: .4rem 1rem;
 }
@@ -389,8 +381,8 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 }
 
 .session-player-board-modal .session-player-board-boardbar-actions {
-  width: auto;
-  flex: 1 1 16rem;
+  justify-self: end;
+  width: min(26rem, 100%);
 }
 
 .session-player-board-modal .session-player-board-boardbar-actions .session-player-board-copy-tools {
@@ -522,6 +514,18 @@ body.is-dark-mode .session-player-board-modal .session-player-board-tool-button.
 
 body.is-dark-mode .session-player-board-modal .session-player-board-tool-button.is-auto:not(:disabled):is(:hover, :focus-visible) {
   background: var(--fs-control-action-hover) !important;
+}
+
+@media (max-width: 1100px) {
+  .session-player-board-modal .session-player-board-boardbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .session-player-board-modal .session-player-board-boardbar-actions {
+    flex: 1 1 16rem;
+  }
 }
 
 @media (max-width: 600px) {

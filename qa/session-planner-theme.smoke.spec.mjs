@@ -145,7 +145,9 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   const pitch = dialog.locator("[data-session-player-board]");
   const tokens = pitch.locator("[data-session-player-board-token]");
   const header = dialog.locator(".session-library-modal-head");
-  const teams = header.getByRole("region", { name: "Teams", exact: true });
+  const toolbar = dialog.locator(".session-player-board-boardbar");
+  const teams = toolbar.getByRole("region", { name: "Teams", exact: true });
+  await expect(header.getByRole("region", { name: "Teams", exact: true })).toHaveCount(0);
   const auto = teams.getByRole("button", { name: "Auto Select", exact: true });
   const assistant = teams.getByRole("button", { name: "Assistant", exact: true });
   await expect(teams).toBeInViewport();
@@ -183,10 +185,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   await expect(close).toBeInViewport();
   await expect(pitch).toBeVisible();
   await expect(dialog.locator(".session-player-board-warnings")).toHaveCount(0);
-  expect(await dialog.evaluate((board) => {
+  expect(await dialog.evaluate((board, compact) => {
     const modal = board.getBoundingClientRect();
     const header = board.querySelector(".session-library-modal-head").getBoundingClientRect();
     const boardbar = board.querySelector(".session-player-board-boardbar").getBoundingClientRect();
+    const selection = board.querySelector(".session-player-board-boardbar-left").getBoundingClientRect();
+    const teams = board.querySelector('[aria-label="Teams"]').getBoundingClientRect();
+    const copy = board.querySelector("[data-session-player-board-copy-form]").getBoundingClientRect();
+    const centerX = (rect) => rect.left + rect.width / 2;
+    const centerY = (rect) => rect.top + rect.height / 2;
     const pitch = board.querySelector("[data-session-player-board]").getBoundingClientRect();
     const footer = board.querySelector(".session-player-board-footer-controls").getBoundingClientRect();
     const colours = board.querySelector('[aria-label="Player board colours"]').getBoundingClientRect();
@@ -199,6 +206,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
       controlsFit: controls.every((control) => control.left >= modal.left - 1 && control.right <= modal.right + 1),
       actionsBelowHeader: boardbar.top >= header.bottom - 1,
       pitchBelowActions: pitch.top >= boardbar.bottom - 1,
+      teamsBetweenTools: compact
+        ? selection.bottom <= teams.top + 1 && teams.bottom <= copy.top + 1
+        : selection.right <= teams.left + 1 && teams.right <= copy.left + 1,
+      teamsCenteredOnDesktop: compact || (
+        Math.abs(centerX(teams) - centerX(boardbar)) < 1 &&
+        Math.abs(centerY(teams) - centerY(selection)) < 1 &&
+        Math.abs(centerY(teams) - centerY(copy)) < 1
+      ),
+      copyAtRightEdge: Math.abs(copy.right - boardbar.right) < 1,
       footerBelowPitch: Math.min(colours.top, formation.top) >= pitch.bottom - 1,
       formationAtLeftEdge: Math.abs(formation.left - footer.left) < 1,
       coloursAtRightEdge: Math.abs(colours.right - footer.right) < 1,
@@ -207,11 +223,14 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
       ) < 1,
       groupsStacked: colours.top >= formation.bottom,
     };
-  })).toEqual({
+  }, compact)).toEqual({
     withinViewport: true,
     controlsFit: true,
     actionsBelowHeader: true,
     pitchBelowActions: true,
+    teamsBetweenTools: true,
+    teamsCenteredOnDesktop: true,
+    copyAtRightEdge: true,
     footerBelowPitch: true,
     formationAtLeftEdge: true,
     coloursAtRightEdge: true,

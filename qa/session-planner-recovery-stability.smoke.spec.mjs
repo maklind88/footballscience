@@ -43,6 +43,7 @@ for (const width of [1470, 390]) {
     await pulse(page);
     await expect(page.locator(".session-date-pill.is-active")).toHaveAttribute("data-session-date", emptyDate);
     await expect(page.getByText("Add a block to start building this session.", { exact: true })).toBeVisible();
+    await expect(page.locator(".session-tools-card")).toHaveText("Add a block to draw this session.");
     await page.evaluate(() => { window.__qaSessionsRoot = document.querySelector(".session-overview-title"); });
     await pulse(page);
     expect(await page.evaluate(() => window.__qaSessionsRoot === document.querySelector(".session-overview-title"))).toBe(true);

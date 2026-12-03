@@ -224,13 +224,7 @@ export function createSessionPlannerWorkspaceRenderer({
     if (!block) {
       return `
       <aside class="session-card session-tools-card">
-        <div class="session-card-head">
-          <div>
-            <span>Detail</span>
-            <h2>Exercise Tools</h2>
-          </div>
-        </div>
-        <p class="session-empty-state">Select a block to work with media and player setup.</p>
+        <p class="session-empty-state">Add a block to draw this session.</p>
       </aside>
     `;
     }

@@ -1,6 +1,6 @@
 const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
-const { normalizePainAreas, wellnessPainAreaLabels } = require("./wellness-pain-areas.cjs");
+const { normalizePerformancePainAreas, performancePainAreaLabels } = require("./wellness-pain-areas.cjs");
 
 const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
 const playerWellnessRatings = new Set(["1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"]);
@@ -65,8 +65,8 @@ async function withReportedPainAreas(wellness, scope, week, playerId, dates, rpc
   const labelsByDate = new Map();
   for (const report of reports) {
     if (!dates.has(report?.date)) continue;
-    const areas = normalizePainAreas(report.painAreas);
-    if (areas) labelsByDate.set(report.date, areas.map((area) => wellnessPainAreaLabels[area]));
+    const areas = normalizePerformancePainAreas(report.painAreas);
+    if (areas) labelsByDate.set(report.date, areas.map((area) => performancePainAreaLabels[area]));
   }
   return wellness.map((entry) => {
     const painAreaLabels = labelsByDate.get(entry.date);

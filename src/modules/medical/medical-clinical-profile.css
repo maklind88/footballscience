@@ -1,3 +1,7 @@
+@import url("./medical-wellness-body-reports.css");
+@import url("./medical-wellness-heatmap.css");
+@import url("./medical-wellness-policy.css");
+
 #medicalTeamWorkspace .medical-profile-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

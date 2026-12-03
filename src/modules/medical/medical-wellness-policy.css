@@ -1,0 +1,50 @@
+.medical-wellness-team {
+  margin-block: 1rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--line, #d8e0ed);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.medical-wellness-team > summary,
+.medical-wellness-policy > summary {
+  cursor: pointer;
+  padding-block: .55rem;
+  font-weight: 650;
+}
+
+.medical-wellness-policy-form {
+  display: grid;
+  max-width: 44rem;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.medical-wellness-policy-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 9px;
+  min-width: 0;
+  border: 1px solid var(--line, #d8e0ed);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.medical-wellness-policy-form label { display: flex; align-items: center; gap: 6px; }
+.medical-wellness-policy-form input[type="number"] { width: 5rem; }
+.medical-wellness-policy-form fieldset > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }
+.medical-wellness-policy-form > button { justify-self: start; }
+.medical-wellness-policy-form > p { margin: 0; }
+
+.medical-wellness-inbox { margin-block: 8px 16px; }
+.medical-wellness-inbox ul { list-style: none; margin: 0; padding: 0; }
+.medical-wellness-inbox li {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line, #d8e0ed);
+}
+.medical-wellness-inbox li span { flex-basis: min(100%, 20ch); flex-grow: 1; }
+.medical-wellness-inbox time { color: var(--muted, #536581); }

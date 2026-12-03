@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { parseJsonBody, readConfig, sendJson, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 const { appendAuditLog } = require("./audit-log.js");
 const { handleMedicalParticipationShare } = require("./medical-player-participation.js");
+const { handleMedicalWellnessReview } = require("./medical-wellness-review.js");
 
 const MEDICAL_DATABASE_SCHEMA = "footballscience-medical-database-v1";
 const MEDICAL_SYNC_TABLE = "medical_state_sync_events";
@@ -545,6 +546,9 @@ async function handleMedicalPost(req, res, actor) {
 }
 
 async function handleMedicalDatabaseRequest(req, res, actor) {
+  if (new URL(req.url || "", "http://localhost").searchParams.get("view") === "wellness-body-review") {
+    return handleMedicalWellnessReview(req, res, actor);
+  }
   if (req.method === "GET") {
     return sendJson(res, 200, medicalDatabaseStatus(actor));
   }

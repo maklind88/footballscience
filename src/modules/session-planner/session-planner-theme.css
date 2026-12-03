@@ -48,6 +48,10 @@
   gap: .45rem 1rem;
 }
 
+#sessionPlannerWorkspace .session-media-toolbar > .session-media-actions {
+  margin-inline-start: auto;
+}
+
 #sessionPlannerWorkspace .session-media-goalkeeper-controls {
   gap: .3rem;
 }
@@ -769,15 +773,6 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 }
 
 @media (min-width: 1181px) {
-  #sessionPlannerWorkspace .session-media-toolbar:has(> .session-media-goalkeeper-controls) {
-    display: grid;
-    grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
-  }
-
-  #sessionPlannerWorkspace .session-media-goalkeeper-controls {
-    justify-self: end;
-  }
-
   #sessionPlannerWorkspace .session-builder-toolbar {
     min-block-size: 2.5rem;
   }

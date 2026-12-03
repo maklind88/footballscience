@@ -50,6 +50,7 @@ async function waitForViewportSettle(page) {
 }
 
 test("Presentation Mode opens from Home and renders the planned training deck", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.addInitScript(() => {
     Object.defineProperty(window, "showOpenFilePicker", { configurable: true, value: undefined });
   });

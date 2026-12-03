@@ -55,8 +55,6 @@ export function createSessionPlannerPlayerBoardRenderer(options = {}) {
   const getPlayerBoardWarnings = typeof options.getPlayerBoardWarnings === "function" ? options.getPlayerBoardWarnings : () => ({ rule: { label: "Availability", valueLabel: "available" }, available: [], belowLimit: [], unavailable: [], unconfirmed: [], hasWarnings: false });
   const formatPlayerWarningNames = typeof options.formatPlayerWarningNames === "function" ? options.formatPlayerWarningNames : () => "No players";
   const getSelectedColorIds = typeof options.getSelectedColorIds === "function" ? options.getSelectedColorIds : () => [];
-  const getSelectedBlock = typeof options.getSelectedBlock === "function" ? options.getSelectedBlock : () => null;
-  const getPlayerBoardPlayers = typeof options.getPlayerBoardPlayers === "function" ? options.getPlayerBoardPlayers : () => [];
   const normalizeTeamCount = typeof options.normalizeTeamCount === "function" ? options.normalizeTeamCount : (value) => Number(value) || 1;
   const normalizeAutoMode = typeof options.normalizeAutoMode === "function" ? options.normalizeAutoMode : (value) => String(value || "balanced");
   const getPlayerBoardTextColor = typeof options.getPlayerBoardTextColor === "function" ? options.getPlayerBoardTextColor : () => "#1d1d1f";
@@ -518,37 +516,28 @@ return `
         </button>
 	  `;
 }
-function renderSessionPlannerPlayerBoardTools() {
-const selectedCount = getSelectedColorIds().length;
-const block = getSelectedBlock();
-const boardPlayers = getPlayerBoardPlayers(block);
-const autoTargetCount = selectedCount || boardPlayers.length;
-const teamCount = normalizeTeamCount(getState().teamCount);
-const autoMode = normalizeAutoMode(getState().autoMode);
-const playersDisabled = boardPlayers.length ? "" : "disabled";
-const teamOptions = Array.from({ length: getMaxTeamCount() }, (_, index) => index + 1)
-.map((count) => `<option value="${count}"${count === teamCount ? " selected" : ""}>${count}</option>`)
-.join("");
-const autoModeOptions = getAutoModeOptions()
-.map(
-(option) =>
-`<option value="${escapeHtml(option.key)}"${option.key === autoMode ? " selected" : ""}>${escapeHtml(option.label)}</option>`
-)
-.join("");
-return `
-    <div class="session-player-board-tools" data-session-player-board-tools>
-      <section class="session-player-board-tool-group" aria-label="Teams">
-        <h3>Teams</h3>
-        <div class="session-player-board-tool-row">
-          <form class="session-player-board-team-tools" data-session-player-board-auto-form>
-            <select data-session-player-board-team-count aria-label="Number of teams" title="Number of teams">${teamOptions}</select>
-            <select data-session-player-board-auto-mode aria-label="Auto select mode" title="Auto select mode">${autoModeOptions}</select>
-            <button type="submit" class="session-player-board-tool-button is-auto" data-session-player-board-auto-select ${autoTargetCount ? "" : "disabled"}>Auto Select</button>
-          </form>
-          <button type="button" class="session-player-board-tool-button is-assistant" data-session-selection-assistant-open ${playersDisabled}>Assistant</button>
-        </div>
-      </section>
-    </div>
+function renderPlayerBoardTeams(playerCount, selectedCount) {
+  const teamCount = normalizeTeamCount(getState().teamCount);
+  const autoMode = normalizeAutoMode(getState().autoMode);
+  const teamOptions = Array.from({ length: getMaxTeamCount() }, (_, index) => index + 1)
+    .map((count) => `<option value="${count}"${count === teamCount ? " selected" : ""}>${count}</option>`)
+    .join("");
+  const autoModeOptions = getAutoModeOptions()
+    .map((option) => `<option value="${escapeHtml(option.key)}"${option.key === autoMode ? " selected" : ""}>${escapeHtml(option.label)}</option>`)
+    .join("");
+
+  return `
+    <section class="session-player-board-header-group" aria-label="Teams">
+      <h3>Teams</h3>
+      <div class="session-player-board-tool-row">
+        <form class="session-player-board-team-tools" data-session-player-board-auto-form>
+          <select data-session-player-board-team-count aria-label="Number of teams" title="Number of teams">${teamOptions}</select>
+          <select data-session-player-board-auto-mode aria-label="Auto select mode" title="Auto select mode">${autoModeOptions}</select>
+          <button type="submit" class="session-player-board-tool-button is-auto" data-session-player-board-auto-select ${selectedCount || playerCount ? "" : "disabled"}>Auto Select</button>
+        </form>
+        <button type="button" class="session-player-board-tool-button is-assistant" data-session-selection-assistant-open ${playerCount ? "" : "disabled"}>Assistant</button>
+      </div>
+    </section>
   `;
 }
 
@@ -704,7 +693,8 @@ const warnings = getPlayerBoardWarnings(block, getState().selectedDate);
 const selectedItem = syncSelection(block);
 const labelMap = getInitialLabelMap(boardPlayers);
 const selectedIds = new Set(getState().selectedPlayerIds);
-const selectedDisabled = getSelectedColorIds().length ? "" : "disabled";
+const selectedCount = getSelectedColorIds().length;
+const selectedDisabled = selectedCount ? "" : "disabled";
 return `
     <div class="session-library-overlay session-player-board-overlay" data-session-player-board-overlay>
       <section class="session-library-modal session-player-board-modal" role="dialog" aria-modal="true" aria-label="Player Board">
@@ -718,17 +708,17 @@ return `
               ${renderPlayerBoardAvailableCount(boardPlayers, block)}
             </div>
           </div>
-          <div class="session-player-board-header-controls">
-            ${renderPlayerBoardFormation(selectedDisabled)}
-            ${renderPlayerBoardColours(selectedDisabled)}
-          </div>
           <div class="session-player-board-header-buttons">
             ${awardAction}
             <button type="button" class="session-library-close-button" data-session-close-player-board aria-label="Close Player Board">Close</button>
           </div>
+          <div class="session-player-board-header-controls">
+            ${renderPlayerBoardTeams(boardPlayers.length, selectedCount)}
+            ${renderPlayerBoardFormation(selectedDisabled)}
+            ${renderPlayerBoardColours(selectedDisabled)}
+          </div>
         </header>
         <div class="session-player-board-modal-layout">
-          ${renderSessionPlannerPlayerBoardTools()}
           <div class="session-player-board-boardbar">
             <div class="session-player-board-boardbar-left">
               <small data-session-player-board-selected-count>${selectedIds.size} selected</small>
@@ -796,7 +786,6 @@ return `
     renderPlayerBoardProfile: renderSessionPlannerPlayerBoardProfile,
     renderPlayerBoardProfileOverlay: renderSessionPlannerPlayerBoardProfileOverlay,
     renderPlayerBoardCopyTools: renderSessionPlannerPlayerBoardCopyTools,
-    renderPlayerBoardTools: renderSessionPlannerPlayerBoardTools,
     renderPlayerBoard: renderSessionPlannerPlayerBoard,
     renderPlayerBoardCustomPersonEditor: renderSessionPlannerPlayerBoardCustomPersonEditor,
     renderPlayerBoardOverlay: renderSessionPlannerPlayerBoardOverlay,

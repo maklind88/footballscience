@@ -178,8 +178,10 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 
 #sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "title controls close";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title close"
+    "controls controls";
   align-items: center;
   gap: .65rem 1.25rem;
   min-height: 0;
@@ -240,41 +242,17 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
 
 .session-player-board-header-controls {
   grid-area: controls;
-  justify-content: center;
-  gap: .55rem 1.25rem;
+  gap: .55rem clamp(1rem, 2vw, 1.75rem);
 }
 
 .session-player-board-modal .session-player-board-modal-layout {
-  grid-template-rows: max-content max-content minmax(17rem, 1fr) max-content;
+  grid-template-rows: max-content minmax(17rem, 1fr) max-content;
   gap: .55rem;
   padding: .6rem clamp(.6rem, 1.6vw, 1.3rem);
   overflow: auto;
 }
 
-.session-player-board-modal .session-player-board-tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  grid-area: auto;
-  gap: .65rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.session-player-board-tool-group {
-  display: grid;
-  align-content: start;
-  gap: .38rem;
-  min-width: 0;
-  padding: .58rem .65rem;
-  border: 1px solid var(--fs-border);
-  border-radius: 7px;
-  background: var(--fs-control-bg);
-}
-
-:is(.session-player-board-tool-group, .session-player-board-header-group) h3 {
+.session-player-board-header-group h3 {
   margin: 0;
   color: var(--fs-text-muted);
   font-size: .72rem;
@@ -544,29 +522,15 @@ body.is-dark-mode .session-player-board-modal .session-player-board-tool-button.
   background: var(--fs-control-action-hover) !important;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 600px) {
   #sessionPlannerWorkspace .session-player-board-modal > .session-library-modal-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "title close"
-      "controls controls";
     gap: .65rem;
     align-items: start;
   }
 
-  .session-player-board-header-controls {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 600px) {
   .session-player-board-modal .session-player-board-header-buttons > button {
     min-height: 2.1rem;
     padding-inline: .55rem;
     font-size: .74rem;
-  }
-
-  .session-player-board-modal .session-player-board-tool-group {
-    padding: .45rem .55rem;
   }
 }

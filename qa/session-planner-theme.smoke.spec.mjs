@@ -115,11 +115,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   await openLabel.click();
   const dialog = root.getByRole("dialog", { name: "Player Board", exact: true });
   const close = dialog.getByRole("button", { name: "Close Player Board" });
-  const tools = dialog.locator("[data-session-player-board-tools]");
   const pitch = dialog.locator("[data-session-player-board]");
   const tokens = pitch.locator("[data-session-player-board-token]");
-  const auto = tools.locator("[data-session-player-board-auto-select]");
   const header = dialog.locator(".session-library-modal-head");
+  const teams = header.getByRole("region", { name: "Teams", exact: true });
+  const auto = teams.getByRole("button", { name: "Auto Select", exact: true });
+  const assistant = teams.getByRole("button", { name: "Assistant", exact: true });
+  await expect(teams).toBeInViewport();
+  await expect(teams.getByRole("combobox", { name: "Number of teams" })).toBeVisible();
+  await expect(teams.getByRole("combobox", { name: "Auto select mode" })).toBeVisible();
   const formation = header.getByRole("region", { name: "Formation", exact: true });
   const formationInput = formation.getByRole("textbox", { name: "Set formation, for example 3-3-1" });
   const place = formation.getByRole("button", { name: "Place", exact: true });
@@ -159,8 +163,6 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   expect(await dialog.evaluate((board) => {
     const modal = board.getBoundingClientRect();
     const header = board.querySelector(".session-library-modal-head").getBoundingClientRect();
-    const toolGroups = [...board.querySelector("[data-session-player-board-tools]").children]
-      .map((group) => group.getBoundingClientRect());
     const boardbar = board.querySelector(".session-player-board-boardbar").getBoundingClientRect();
     const pitch = board.querySelector("[data-session-player-board]").getBoundingClientRect();
     const warnings = board.querySelector(".session-player-board-warnings").getBoundingClientRect();
@@ -170,16 +172,14 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     return {
       withinViewport: modal.left >= 0 && modal.right <= innerWidth + 1,
       controlsFit: controls.every((control) => control.left >= modal.left - 1 && control.right <= modal.right + 1),
-      toolsBelowHeader: toolGroups.every((group) => group.top >= header.bottom - 1),
-      actionsBelowTools: toolGroups.every((group) => boardbar.top >= group.bottom - 1),
+      actionsBelowHeader: boardbar.top >= header.bottom - 1,
       pitchBelowActions: pitch.top >= boardbar.bottom - 1,
       warningsBelowPitch: warnings.top >= pitch.bottom - 1,
     };
   })).toEqual({
     withinViewport: true,
     controlsFit: true,
-    toolsBelowHeader: true,
-    actionsBelowTools: true,
+    actionsBelowHeader: true,
     pitchBelowActions: true,
     warningsBelowPitch: true,
   });
@@ -189,11 +189,17 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     await expect(tokens.first()).toBeVisible();
     await expect(empty).toHaveCount(0);
     await expect(auto).toBeEnabled();
+    await assistant.click();
+    const assistantDialog = page.getByRole("dialog", { name: "Selection Assistant", exact: true });
+    await expect(assistantDialog).toBeVisible();
+    await assistantDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(assistantDialog).toHaveCount(0);
   } else {
     await expect(pitch).toBeInViewport();
     await expect(warnings).toBeInViewport();
     await expect(tokens).toHaveCount(0);
     await expect(auto).toBeDisabled();
+    await expect(assistant).toBeDisabled();
     await expectReadable(empty);
     await expect(pitch.getByText(/\d+%/)).toBeVisible();
     const stage = await pitch.boundingBox();

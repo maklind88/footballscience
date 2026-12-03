@@ -219,8 +219,6 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     getPlayerBoardWarnings: deps.getSessionPlannerPlayerBoardWarnings,
     formatPlayerWarningNames: formatSessionPlannerPlayerWarningNames,
     getSelectedColorIds: deps.getSessionPlannerPlayerBoardSelectedColorIds,
-    getSelectedBlock: deps.getSessionPlannerSelectedBlock,
-    getPlayerBoardPlayers: deps.getSessionPlannerPlayerBoardPlayers,
     normalizeTeamCount: normalizeSessionPlannerPlayerBoardTeamCount,
     normalizeAutoMode: normalizeSessionPlannerPlayerBoardAutoMode,
     getPlayerBoardTextColor: getSessionPlannerPlayerBoardTextColor,

@@ -22,8 +22,30 @@
 @import url("./video-analysis.calendar-date-picker.css");
 @import url("./video-analysis.tag-panel-editor.css");
 
+#analysisRoomWorkspace .analysis-room-shell:has(.video-analysis-calendar-overview) {
+  min-block-size: calc(100dvh - 2 * var(--platform-page-pad-y, 0px) - var(--video-calendar-rail-space, 0px));
+  grid-template-rows: auto 1fr;
+}
+
+#analysisRoomWorkspace .analysis-room-tab-panel:has(.video-analysis-calendar-overview) {
+  display: grid;
+}
+
+#analysisRoomWorkspace .video-analysis-shell:has(> .video-analysis-library) {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 820px) {
+  .platform-content > .platform-analysis-room-view:has(.video-analysis-calendar-overview) {
+    --video-calendar-rail-space: calc(4.9rem + env(safe-area-inset-bottom, 0px));
+    padding-block-end: calc(var(--platform-page-pad-y, 0px) + var(--video-calendar-rail-space));
+  }
+}
+
 .video-analysis-library {
   display: grid;
+  flex: 1;
   gap: 10px;
   min-width: 0;
   background: transparent;
@@ -46,6 +68,7 @@
 .video-analysis-calendar-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
   gap: 10px;
   border: 1px solid #d8ded7;
   border-radius: 8px;

@@ -430,6 +430,63 @@ test("Overview opens a compact search overlay from the calendar header", async (
   await expect(page.locator(".video-analysis-player")).toBeVisible();
 });
 
+test("Overview uses spare height for calendar weeks without squeezing them on short screens", async ({ page }, testInfo) => {
+  await installFixedDate(page, "2026-12-02T12:00:00.000Z");
+  await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
+  await page.addStyleTag({ url: "/styles.css" });
+  await page.addStyleTag({ url: "/platform-navigation.css" });
+  await page.locator(".platform-analysis-room-view").evaluate(workspace => {
+    const content = document.createElement("div");
+    content.className = "platform-content";
+    workspace.replaceWith(content);
+    content.append(workspace);
+  });
+  const calendar = page.getByRole("region", { name: "Video calendar overview" });
+  await expect(calendar.getByRole("heading")).toHaveText("Dec 2026");
+  const measure = () => calendar.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const weekdays = el.querySelector(".video-analysis-calendar-weekdays");
+    const header = el.querySelector(".video-analysis-calendar-overview__header");
+    const cells = [...el.querySelectorAll(".video-analysis-calendar-day")];
+    const weekHeights = cells.filter((_, i) => i % 7 === 0).map(day => day.getBoundingClientRect().height);
+    return {
+      bottomGap: innerHeight - rect.bottom,
+      viewportFits: rect.right <= innerWidth && rect.left >= 0,
+      weekdayHeight: weekdays.getBoundingClientRect().height,
+      headerHeight: header.getBoundingClientRect().height,
+      weekHeights,
+      scrolls: document.scrollingElement.scrollHeight > innerHeight,
+    };
+  });
+  await page.setViewportSize({ width: 1418, height: 763 });
+  const desktop = await measure();
+  expect(desktop.bottomGap).toBeGreaterThan(12);
+  expect(desktop.bottomGap).toBeLessThan(36);
+  expect(desktop.viewportFits && !desktop.scrolls).toBe(true);
+  await page.setViewportSize({ width: 1418, height: 1013 });
+  const tall = await measure();
+  expect(tall.bottomGap).toBeCloseTo(desktop.bottomGap, 0);
+  expect(tall.headerHeight).toBe(desktop.headerHeight);
+  expect(tall.weekdayHeight).toBe(desktop.weekdayHeight);
+  expect(tall.weekHeights[0] - desktop.weekHeights[0]).toBeCloseTo(50, 0);
+  await page.screenshot({ path: testInfo.outputPath("calendar-room-height-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  const mobile = await measure();
+  expect(mobile.bottomGap).toBeGreaterThan(78);
+  expect(mobile.bottomGap).toBeLessThan(115);
+  expect(mobile.viewportFits).toBe(true);
+  expect(Math.min(...mobile.weekHeights)).toBeGreaterThanOrEqual(74);
+  await page.screenshot({ path: testInfo.outputPath("calendar-room-height-mobile.png") });
+
+  await page.setViewportSize({ width: 390, height: 520 });
+  const short = await measure();
+  expect(Math.min(...short.weekHeights)).toBeGreaterThanOrEqual(74);
+  expect(short.scrolls).toBe(true);
+  await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+  await expect.poll(async () => (await measure()).bottomGap).toBeGreaterThan(78);
+});
+
 test("Overview date picker browses independently and jumps only on day selection", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 763 });
   await installFixedDate(page);

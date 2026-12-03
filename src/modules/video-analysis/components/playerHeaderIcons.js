@@ -1,5 +1,6 @@
 // Lucide 0.468.0, ISC license. See player-header-icons.LICENSE.
 const paths = {
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   paintbrush: '<path d="m14.6 6.4 3 3M11 13l-1.5-1.5a2 2 0 0 0-2.8 0l-1.2 1.2a2 2 0 0 0-.5 1.6 4 4 0 0 1-2 4.7c2.8 1.4 7.2 1.4 8.8-.7a2 2 0 0 0 .2-2.3L11 13Zm0 0 9.3-9.3a2.1 2.1 0 0 1 3 3L14 16" transform="translate(-1 0)"/>',

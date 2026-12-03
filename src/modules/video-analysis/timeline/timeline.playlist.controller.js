@@ -41,7 +41,7 @@ export function updateReviewPlaylistStatus(dialog, review, playlist) {
 }
 
 export function renderReviewPlaylistIdentity(review, playlist, canEdit, presenting = false) {
-  const title = escapeHtml(playlistTitle(review, playlist));
+  const title = escapeHtml(presenting ? playlist.label.trim() || "Untitled playlist" : playlistTitle(review, playlist));
   const kind = presenting ? "Presentation" : playlist.saved ? "Playlist" : review.entries.length > 1 ? "Clip selection" : "Clip";
   return `
     <div class="video-analysis-clip-review__identity-meta">
@@ -49,7 +49,7 @@ export function renderReviewPlaylistIdentity(review, playlist, canEdit, presenti
       ${presenting ? "" : `<span>${review.entries.length} ${review.entries.length === 1 ? "clip" : "clips"}</span>
         <span class="${reviewPlaylistDirty(review, playlist) ? "is-unsaved" : ""}" role="status" data-playlist-status>${saveStatus(review, playlist)}</span>`}
     </div>
-    <h2 id="video-analysis-clip-editor-title" data-playlist-title${presenting ? "" : ' class="video-analysis-clip-review__sr-only"'}>${title}</h2>
+    <h2 id="video-analysis-clip-editor-title"${presenting ? "" : ' data-playlist-title class="video-analysis-clip-review__sr-only"'}>${title}</h2>
     ${presenting ? "" : `<div class="video-analysis-clip-review__name">
       <input type="text" id="video-analysis-review-name" data-playlist-name aria-label="Playlist name" maxlength="120" value="${escapeHtml(playlist.label)}" ${!canEdit || playlist.pending ? "disabled" : ""}>
       ${canEdit ? `<label for="video-analysis-review-name" title="Rename playlist">${playerHeaderIcon("pencil")}</label>` : ""}
@@ -57,7 +57,7 @@ export function renderReviewPlaylistIdentity(review, playlist, canEdit, presenti
 }
 
 export function renderReviewPlaylistTools(review, playlist, canEdit, presenting = false) {
-  if (presenting) return `<button type="button" data-playlist-end-presentation>Exit presentation</button>`;
+  if (presenting) return `<button type="button" data-playlist-end-presentation>${playerHeaderIcon("minimize")} Exit presentation</button>`;
   const saveLabel = playlist.saved ? "Save playlist" : "Add to playlist";
   return `
     ${canEdit ? `<button type="button" class="video-analysis-review-playlist__icon" data-playlist-copy aria-label="Copy playlist" title="Copy playlist" ${playlist.pending ? "disabled" : ""}>${playerHeaderIcon("copy")}</button>

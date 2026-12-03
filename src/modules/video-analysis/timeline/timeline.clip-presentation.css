@@ -1,0 +1,121 @@
+.video-analysis-clip-editor.is-presenting {
+  --presentation-bar: #12171b;
+  --presentation-line: #303a40;
+  --presentation-ink: #f2f5f6;
+  --presentation-muted: #acb8bd;
+  --presentation-gutter: 20px;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--presentation-ink);
+  background: #090c0e;
+  box-shadow: none;
+  color-scheme: dark;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__stage {
+  height: 100%;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  overflow: hidden;
+  background: #090c0e;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__playlist-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) var(--presentation-gutter) 10px;
+  border-color: var(--presentation-line);
+  background: var(--presentation-bar);
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__commands {
+  grid-area: 1 / 2;
+  justify-content: end;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__close,
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review ol,
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review__position > span {
+  display: none;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review__identity-meta span,
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review__now-playing span {
+  color: var(--presentation-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.video-analysis-clip-editor.is-presenting h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--presentation-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__stage > form[data-video-analysis-timeline-editor] {
+  padding: 0;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__screen {
+  background: #090c0e;
+}
+
+.video-analysis-clip-editor.is-presenting :is(.video-analysis-clip-editor__transport, .video-analysis-review-playlist) {
+  padding-inline: var(--presentation-gutter);
+  border-color: var(--presentation-line);
+  background: var(--presentation-bar);
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-review-playlist {
+  padding-block-end: calc(6px + env(safe-area-inset-bottom));
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review__now-playing {
+  display: grid;
+  order: -1;
+}
+
+.video-analysis-clip-editor.is-presenting .video-analysis-clip-review__now-playing strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-analysis-clip-editor.is-presenting :is([data-playlist-end-presentation], [data-clip-review-step]) {
+  min-height: 40px;
+  color: var(--presentation-ink);
+  border-color: #48545a;
+  background: #20292d;
+}
+
+.video-analysis-clip-editor.is-presenting [data-clip-review-step] { width: 40px; }
+.video-analysis-clip-editor.is-presenting [data-clip-review-step]:disabled { cursor: default; }
+
+.video-analysis-clip-editor.is-presenting :is([data-playlist-end-presentation], [data-clip-review-step]):not(:disabled):hover {
+  background: #313e44;
+}
+
+.video-analysis-clip-editor.is-presenting :focus-visible {
+  outline-color: #a3d8e8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .video-analysis-clip-editor.is-presenting { --presentation-gutter: 12px; }
+  .video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__transport { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__transport output { min-width: 0; font-size: 11px; }
+  .video-analysis-clip-editor.is-presenting [data-playlist-end-presentation] { padding-inline: 7px; }
+}

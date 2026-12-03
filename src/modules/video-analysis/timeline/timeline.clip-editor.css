@@ -19,8 +19,9 @@
 
 .video-analysis-clip-editor::backdrop { background: #07170f66; }
 .video-analysis-clip-editor[open] { display: flex; flex-direction: column; }
+.video-analysis-clip-editor__stage { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 
-.video-analysis-clip-editor > header,
+:is(.video-analysis-clip-editor, .video-analysis-clip-editor__stage) > header,
 .video-analysis-clip-editor__edit-dialog > header {
   position: sticky;
   top: 0;
@@ -164,7 +165,7 @@
 .video-analysis-clip-principles footer [data-clip-principles-selected] { align-self: center; margin-right: auto; color: #53665a; font-size: 12px; }
 
 @media (max-width: 480px) {
-  .video-analysis-clip-editor > header { padding: 10px; }
+  :is(.video-analysis-clip-editor, .video-analysis-clip-editor__stage) > header { padding: 10px; }
   .video-analysis-clip-editor form { padding: 10px; }
   .video-analysis-clip-editor__classification { grid-template-columns: minmax(0, 1fr); }
   .video-analysis-clip-editor input:not([type="checkbox"]):not([type="range"]),

@@ -11,6 +11,7 @@ import { timelineReviewSelection } from "./timeline.selection.js";
 import { createPlayerPairCache, createPlayerPairController } from "./timeline.player-pair.controller.js";
 import { clipSourceDuration, createClipReviewSources } from "./timeline.clip-source.js";
 import { createClipDrawing } from "./timeline.clip-drawing.controller.js";
+import { createClipPresentationFullscreen } from "./timeline.clip-presentation-fullscreen.js";
 import { openPlayerClipShare } from "../controllers/playerClipShareController.js";
 import { playerClipRecipients, playerClipSourceId } from "../services/playerClipDeliveryService.js";
 
@@ -48,6 +49,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let playerPair = null;
   let drawing = null;
   let presenting = false;
+  let stage = null;
+  let presentationFullscreen = null;
   const playerPairCache = createPlayerPairCache();
   let originalContext = "";
   let review = null;
@@ -98,6 +101,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     drawing?.dispose();
     drawing = null;
     presenting = false;
+    presentationFullscreen.exit();
+    presentationFullscreen = null;
+    stage = null;
     playerPair?.dispose();
     playerPair = null;
     preview?.dispose();
@@ -189,7 +195,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
     const state = getState();
     const canShare = state.canEdit && playerClipRepository && playerClipRecipients(clip, state.players).length > 0;
-    dialog.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
+    stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
     baseline = readClipEditorDraft(dialog);
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
     bindClipPrincipleSearch(dialog);
@@ -276,16 +282,20 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   }
 
   function setPresenting(value) {
-    if (pending || editorOpen() || (value && (!playlist.saved || reviewPlaylistDirty(review, playlist)))) return;
+    if (presenting === value || pending || editorOpen() || (value && (!playlist.saved || reviewPlaylistDirty(review, playlist)))) return;
     drawing?.dismiss();
     if (value) disablePairOverlay();
     presenting = value;
     dialog.classList.toggle("is-presenting", value);
     if (value) {
+      presentationFullscreen.enter();
       const first = review.entries[0].clip.id;
       if (first === activeClip.id) { drawing?.resetPresentation(); preview.restart(); }
       else selectReviewClip(first, false);
-    } else preview.pause();
+    } else {
+      presentationFullscreen.exit();
+      preview.pause();
+    }
     refreshReviewNav();
     dialog.querySelector(value ? "[data-playlist-end-presentation]" : "[data-playlist-present]")?.focus({ preventScroll: true });
   }
@@ -406,6 +416,10 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     returnClipId = clip.id;
     const doc = getRoot().ownerDocument;
     dialog = doc.createElement("dialog");
+    stage = doc.createElement("div");
+    stage.className = "video-analysis-clip-editor__stage";
+    dialog.appendChild(stage);
+    presentationFullscreen = createClipPresentationFullscreen(stage, () => setPresenting(false));
     const selectedClips = savedPlaylist ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);
     const exactPlaylist = row && row.clipIds.length === selectedClips.length && row.clipIds.every(id => selectedClips.some(item => item.id === id));
@@ -438,7 +452,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     });
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
-      if (event.target === dialog) requestClose();
+      if (event.target !== dialog) return;
+      if (presenting) setPresenting(false);
+      else requestClose();
     });
     dialog.addEventListener("keydown", event => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -477,7 +493,12 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       const step = event.target.closest("[data-clip-review-step]");
       if (step && review) {
         const index = review.entries.findIndex(entry => entry.clip.id === activeClip.id);
-        selectReviewClip(review.entries[index + Number(step.dataset.clipReviewStep)]?.clip.id);
+        const direction = Number(step.dataset.clipReviewStep);
+        selectReviewClip(review.entries[index + direction]?.clip.id, !presenting);
+        if (presenting) {
+          (dialog.querySelector(`[data-clip-review-step="${direction}"]:not(:disabled)`)
+            || dialog.querySelector("[data-playlist-end-presentation]"))?.focus({ preventScroll: true });
+        }
       }
       if (event.target.closest("[data-video-analysis-clip-editor-delete]") && !pending && getState().canEdit) {
         dialog.querySelector("[data-video-analysis-clip-editor-confirm]").hidden = false;

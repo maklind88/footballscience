@@ -48,12 +48,17 @@ export function renderClipReview(review, activeId, singleClip = null) {
     review = { title: "Selected", entries: [{ clip: singleClip, draft: null }] };
   }
   const index = review.entries.findIndex(entry => entry.clip.id === activeId);
+  const current = review.entries[index]?.clip;
   return `<nav class="video-analysis-clip-review" data-clip-review-nav aria-label="${escapeHtml(review.title)} clips">
     <div class="video-analysis-clip-review__position">
       <button type="button" data-clip-review-step="-1" aria-label="Previous clip" title="Previous clip" ${index <= 0 ? "disabled" : ""}>${playerHeaderIcon("chevronLeft")}</button>
       <span>${index + 1} / ${review.entries.length}</span>
       <button type="button" data-clip-review-step="1" aria-label="Next clip" title="Next clip" ${index >= review.entries.length - 1 ? "disabled" : ""}>${playerHeaderIcon("chevronRight")}</button>
     </div>
+    ${current ? `<div class="video-analysis-clip-review__now-playing">
+      <span>Clip ${index + 1} of ${review.entries.length}</span>
+      <strong>${escapeHtml(reviewClipLabel(current))}</strong>
+    </div>` : ""}
     <ol>${review.entries.map(({ clip, draft }, itemIndex) => {
       const label = escapeHtml(reviewClipLabel(clip));
       const start = formatVideoTime(getClipStartMs(clip));

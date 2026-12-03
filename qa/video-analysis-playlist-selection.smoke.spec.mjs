@@ -226,15 +226,67 @@ test("Present shows one title, plays saved order and restores the review control
   await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect.poll(() => review.locator("[data-video-analysis-clip-preview]").evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
   await review.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(review.getByRole("heading", { name: `${name} (2)`, exact: true })).toBeVisible();
+  const stage = review.locator(".video-analysis-clip-editor__stage");
+  const isFullscreen = () => stage.evaluate(el => el === el.ownerDocument.fullscreenElement);
+  await expect.poll(isFullscreen).toBe(true);
+  await expect(review.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(review.getByRole("textbox", { name: "Playlist name" })).toHaveCount(0);
   await expect(review.getByRole("button", { name: "Draw", exact: true })).not.toBeVisible();
   const selected = () => review.getAttribute("data-video-analysis-clip-editor");
   await expect.poll(selected).toBe(id(2));
   await expect.poll(selected).toBe(id(1));
+  expect(await isFullscreen()).toBe(true);
   await expect(review.getByRole("button", { name: "Present", exact: true })).toBeEnabled();
+  await expect.poll(isFullscreen).toBe(false);
   await expect(review.getByRole("textbox", { name: "Playlist name" })).toHaveValue(name);
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => /^(save|archive)-clips?$/.test(request.action)))).toEqual([]);
+});
+
+for (const [width, height, native] of [[1440, 820, true], [390, 844, false], [320, 640, false]]) test(`Present fills the screen and exits back to review at ${width}px`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height });
+  if (!native) await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen not allowed"));
+  });
+  await setup(page);
+  await row(page, "High Press").dblclick();
+  const review = popup(page);
+  const stage = review.locator(".video-analysis-clip-editor__stage");
+  const present = review.getByRole("button", { name: "Present", exact: true });
+  const exit = review.getByRole("button", { name: "Exit presentation", exact: true });
+  const current = review.locator(".video-analysis-clip-review__now-playing");
+  await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await present.click();
+  await expect(exit).toBeFocused();
+  await expect(review.getByRole("button", { name: "Close", exact: true })).not.toBeVisible();
+  await expect(queue(page).first()).not.toBeVisible();
+  await expect(current).toContainText("Clip 1 of 2");
+  await expect(review.getByRole("button", { name: "Reconnect local file" })).toBeInViewport();
+  await expect.poll(() => stage.evaluate(el => {
+    const doc = el.ownerDocument;
+    const { innerWidth, innerHeight } = doc.defaultView;
+    const rect = el.getBoundingClientRect();
+    return {
+      native: doc.fullscreenElement === el,
+      coversViewport: Math.abs(rect.width - innerWidth) <= 1 && Math.abs(rect.height - innerHeight) <= 1,
+      overflow: [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight],
+    };
+  })).toEqual({ native, coversViewport: true, overflow: [0, 0] });
+  await page.screenshot({ path: testInfo.outputPath("present-fullscreen.png") });
+  await review.getByRole("button", { name: "Next clip" }).click();
+  await expect(current).toContainText("Clip 2 of 2");
+  if (native) {
+    expect(await stage.evaluate(el => el === el.ownerDocument.fullscreenElement)).toBe(true);
+    await page.evaluate(() => document.exitFullscreen());
+  } else await page.keyboard.press("Escape");
+  await expect(present).toBeFocused();
+  await expect(review.getByRole("textbox", { name: "Playlist name" })).toHaveValue("High Press");
+  await expect(queue(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+  await present.click();
+  await expect(current).toContainText("Clip 1 of 2");
+  await exit.click();
+  await expect(present).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  expect(await writes(page)).toHaveLength(1);
 });
 
 for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playlist controls sit above the video and the queue stays below at ${width}px`, async ({ page }, testInfo) => {
@@ -243,7 +295,7 @@ for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playl
   page.on("pageerror", error => errors.push(error.message));
   await setup(page, { media: true });
   await row(page, "High Press").dblclick();
-  const header = popup(page).locator(":scope > header");
+  const header = popup(page).locator(".video-analysis-clip-editor__stage > header");
   await header.getByRole("button", { name: "Add to playlist", exact: true }).click();
   const tools = header.getByRole("group", { name: "Playlist controls" });
   const identity = header.locator("[data-playlist-identity]");

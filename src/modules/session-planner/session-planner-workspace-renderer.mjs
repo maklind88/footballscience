@@ -236,23 +236,16 @@ export function createSessionPlannerWorkspaceRenderer({
     <aside class="session-card session-tools-card">
       <section class="session-tool-panel" aria-label="Exercise visual">
         <div class="session-media-drop">
+          <div class="session-media-actions" role="group" aria-label="Exercise visual actions">
+            <button type="button" data-session-preview-visual aria-label="Preview" title="Preview">
+              ${renderSessionPlannerActionIcon("eye")}
+            </button>
+            <button type="button" data-session-open-tacticalboard aria-label="Edit" title="Edit">
+              ${renderSessionPlannerActionIcon("pencil")}
+            </button>
+          </div>
           <div class="session-media-preview">
             ${renderSessionPlannerExerciseVisual(getReadonlyTacticalView(block))}
-          </div>
-          <div class="session-media-actions">
-            <button type="button" data-session-preview-visual>
-              ${renderSessionPlannerActionIcon("eye")}
-              <span>Preview</span>
-            </button>
-            <button type="button" data-session-open-tacticalboard>
-              ${renderSessionPlannerActionIcon("pencil")}
-              <span>Edit</span>
-            </button>
-            <label class="session-media-upload-button">
-              ${renderSessionPlannerActionIcon("upload")}
-              <span>Upload</span>
-              <input class="session-upload-input" type="file" accept="image/*" data-session-upload-visual />
-            </label>
           </div>
         </div>
       </section>

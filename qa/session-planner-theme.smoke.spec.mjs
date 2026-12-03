@@ -452,19 +452,37 @@ for (const viewport of [
       ]) {
         await expectReadable(root.locator(selector).first());
       }
-      const exercisePreview = root.locator(".session-media-preview");
+      const exerciseVisual = root.getByRole("region", { name: "Exercise visual", exact: true });
+      const visualActions = exerciseVisual.getByRole("group", { name: "Exercise visual actions" });
+      await expect(visualActions.getByRole("button")).toHaveCount(2);
+      for (const name of ["Preview", "Edit"]) {
+        const action = visualActions.getByRole("button", { name, exact: true });
+        await expect(action).toHaveText("");
+        await expect(action).toHaveAttribute("title", name);
+        await expect(action.locator('svg[aria-hidden="true"]')).toBeVisible();
+      }
+      await expect(exerciseVisual.locator('input[type="file"]')).toHaveCount(0);
+      const exercisePreview = exerciseVisual.locator(".session-media-preview");
       await expect(exercisePreview).toHaveCSS("border-top-width", "0px");
       await expect(exercisePreview).toHaveCSS("background-color", color(0, 0, 0, 0));
       const pitchLayout = await exercisePreview.evaluate((preview) => {
         const frame = preview.getBoundingClientRect();
-        const panel = preview.closest(".session-tool-panel").getBoundingClientRect();
+        const panel = preview.closest(".session-tool-panel");
+        const panelBounds = panel.getBoundingClientRect();
         const pitch = preview.querySelector(".session-pitch-diagram").getBoundingClientRect();
+        const [previewButton, editButton] = [...panel.querySelectorAll(".session-media-actions button")]
+          .map((button) => button.getBoundingClientRect());
         const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")];
         return {
           left: pitch.left - frame.left,
           right: frame.right - pitch.right,
-          panelLeft: pitch.left - panel.left,
-          panelRight: panel.right - pitch.right,
+          panelLeft: pitch.left - panelBounds.left,
+          panelRight: panelBounds.right - pitch.right,
+          actionsAbovePitch: previewButton.bottom <= frame.top && editButton.bottom <= frame.top,
+          actionsSameSize: Math.abs(previewButton.width - previewButton.height) < 1 &&
+            previewButton.width === editButton.width && previewButton.height === editButton.height,
+          actionsSideBySide: previewButton.top === editButton.top && previewButton.right < editButton.left,
+          actionsRightAligned: Math.abs(editButton.right - pitch.right) < 1,
           goalsFit: goals.length === 2 && goals.every((goal) => {
             const bounds = goal.getBoundingClientRect();
             return bounds.top >= frame.top && bounds.bottom <= frame.bottom;
@@ -475,7 +493,13 @@ for (const viewport of [
       expect(pitchLayout.left).toBeLessThanOrEqual(5);
       expect(pitchLayout.panelLeft).toBeCloseTo(pitchLayout.panelRight, 0);
       expect(pitchLayout.panelLeft).toBeLessThanOrEqual(14);
-      expect(pitchLayout.goalsFit).toBe(true);
+      expect(pitchLayout).toMatchObject({
+        goalsFit: true,
+        actionsAbovePitch: true,
+        actionsSameSize: true,
+        actionsSideBySide: true,
+        actionsRightAligned: true,
+      });
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });
       await expectReadable(playerBoardHeading);

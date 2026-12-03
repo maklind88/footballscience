@@ -32,7 +32,13 @@
 }
 
 #sessionPlannerWorkspace .session-media-actions {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.1rem), 1fr));
+  display: flex;
+  justify-content: flex-end;
+  margin-inline: .25rem;
+}
+
+#sessionPlannerWorkspace .session-media-actions > button {
+  aspect-ratio: 1;
 }
 
 #sessionPlannerWorkspace :is(.session-planner-hero, .session-card, .session-library-modal, .session-add-menu, .session-multiselect-menu) {
@@ -598,6 +604,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   gap: .4rem .5rem;
 }
 
+#sessionPlannerWorkspace .session-media-actions > button,
 #sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print]) {
   display: inline-grid;
   place-items: center;
@@ -617,6 +624,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   color: var(--fs-control-action) !important;
 }
 
+#sessionPlannerWorkspace .session-media-actions svg,
 #sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print], .session-total-time-chip) svg {
   width: 1.1rem;
   height: 1.1rem;

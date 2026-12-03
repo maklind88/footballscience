@@ -52,7 +52,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         ${canEdit ? renderClipDrawToggle() : ""}
         ${renderPlayerPairTool()}
         ${renderClipPrincipleTool(clip)}
-        ${canShare && !presenting ? `<button type="button" data-player-clip-share aria-label="Share with player" title="Share with player" aria-haspopup="dialog">${playerHeaderIcon("arrowUpRight")}</button>` : ""}
+        ${canShare && !presenting ? `<button type="button" data-player-clip-share aria-label="Share with player" title="Share with player" aria-haspopup="dialog">${playerHeaderIcon("share2")}</button>` : ""}
         <button type="button" ${canEdit ? "data-clip-edit-open" : "data-clip-details-open"} aria-label="${canEdit ? "Edit clip" : "Clip details"}" title="${canEdit ? "Edit clip" : "Clip details"}" aria-haspopup="dialog" aria-expanded="false" aria-controls="video-analysis-clip-edit-dialog">${playerHeaderIcon(canEdit ? "pencil" : "info")}</button>
       </div>
       </div>

@@ -28,6 +28,16 @@ test("clip popup time and metadata edits preserve clip identity and source data"
   expect(clip).toEqual(original);
 });
 
+test("clip popup uses the three-node player-share icon without changing button availability", () => {
+  const clip = { id: "clip", startMs: 1000, endMs: 5000 };
+  const html = renderClipEditor(clip, { canEdit: true, canShare: true });
+  const share = html.match(/<button[^>]*data-player-clip-share[^>]*>.*?<\/button>/)?.[0];
+  expect(share).toContain('aria-label="Share with player"');
+  expect(share.match(/<circle /g)).toHaveLength(3);
+  expect(renderClipEditor(clip)).not.toContain("data-player-clip-share");
+  expect(renderClipEditor(clip, { canEdit: true, canShare: true, presenting: true })).not.toContain("data-player-clip-share");
+});
+
 test("multiple clip actions live in settings and respect edit permission", () => {
   const state = { canEdit: true, clips: [{ id: "a" }, { id: "b" }], timeline: { selectedClipIds: ["a", "b"] } };
   expect(renderPlayerHeaderActions(state)).toContain("Merge 2 selected clips");

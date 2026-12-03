@@ -5,6 +5,7 @@ const paths = {
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   paintbrush: '<path d="m14.6 6.4 3 3M11 13l-1.5-1.5a2 2 0 0 0-2.8 0l-1.2 1.2a2 2 0 0 0-.5 1.6 4 4 0 0 1-2 4.7c2.8 1.4 7.2 1.4 8.8-.7a2 2 0 0 0 .2-2.3L11 13Zm0 0 9.3-9.3a2.1 2.1 0 0 1 3 3L14 16" transform="translate(-1 0)"/>',
   arrowUpRight: '<path d="M7 17 17 7M7 7h10v10"/>',
+  share2: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
   focus: '<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2m-10 0H5a2 2 0 0 1-2-2v-2"/>',
   minus: '<path d="M5 12h14"/>',
   undo2: '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',

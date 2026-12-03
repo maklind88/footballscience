@@ -157,7 +157,7 @@ test("Staff only shares a saved exercise after confirming the player preview", a
     const request = route.request();
     const params = Object.fromEntries(new URL(request.url()).searchParams);
     if (request.method() === "GET") {
-      if (!params.kind) return route.fulfill({ json: { ok: true, sharing: { items: item.published ? [item] : [] } } });
+      if (!params.kind) return route.fulfill({ json: { ok: true, sharing: { items: [] } } });
       previewRequests.push(params);
     } else {
       expect(request.method()).toBe("POST");
@@ -180,6 +180,13 @@ test("Staff only shares a saved exercise after confirming the player preview", a
   await expect(editor).toBeHidden();
   await page.locator(`[data-idp-board-select="${saved.id}"]`).click();
   await expect(share).toBeVisible();
+  await expect(share.locator("svg")).toBeVisible();
+  await expect(share).toHaveCSS("width", "34px");
+  await expect(share.locator(".idp-share-tooltip")).toBeHidden();
+  await share.hover();
+  await expect(share.locator(".idp-share-tooltip")).toHaveText("Share with player");
+  await expect(share.locator(".idp-share-tooltip")).toBeVisible();
+  expect(await share.getAttribute("data-idp-share-status")).toBeNull();
   expect(previewRequests).toEqual([]);
   expect(writes).toEqual([]);
 
@@ -199,4 +206,12 @@ test("Staff only shares a saved exercise after confirming the player preview", a
   expect(writes).toEqual([{
     kind: "exercise", id: saved.id, operation: "publish", revision: 0, sourceVersion: saved.rowVersion,
   }]);
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 850 });
+  await expect(share).toBeInViewport({ ratio: 1 });
+  await expect(share).toHaveCSS("width", "34px");
+  await share.hover();
+  const tooltip = share.locator(".idp-share-tooltip");
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
 });

@@ -5363,7 +5363,7 @@ body.is-dark-mode .idp-player-board-bank-list em {
   justify-content: flex-end;
 }
 
-.idp-player-board-actions button,
+.idp-player-board-actions button:where(:not(.idp-share-icon-button)),
 .idp-player-board-empty button {
   background: rgba(255, 255, 255, .9);
   border: 1px solid rgba(16, 24, 40, .11);
@@ -5376,7 +5376,7 @@ body.is-dark-mode .idp-player-board-bank-list em {
   padding: 0 14px;
 }
 
-.idp-player-board-actions button:hover,
+.idp-player-board-actions button:where(:not(.idp-share-icon-button)):hover,
 .idp-player-board-empty button:hover {
   border-color: rgba(13, 79, 134, .26);
   box-shadow: 0 12px 28px rgba(13, 79, 134, .12);
@@ -5664,8 +5664,12 @@ body.is-dark-mode .idp-player-board-editor-details textarea {
     justify-self: stretch;
   }
 
-  .idp-player-board-actions button {
+  .idp-player-board-actions button:where(:not(.idp-share-icon-button)) {
     flex: 1 1 0;
+  }
+
+  .idp-player-board-actions .idp-share-tooltip {
+    inset-inline: 0 auto;
   }
 
   .idp-player-board-editor-actions {

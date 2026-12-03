@@ -4,6 +4,7 @@ const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
 const goalStatuses = new Set(["active", "paused", "achieved", "at_risk"]);
 const kindLabels = new Map([["focus", "focus"], ["goal", "goal"], ["observation", "observation"], ["exercise", "exercise"]]);
+const batchStatusKinds = new Set(["focus", "observation"]);
 const savedIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
   <circle cx="18" cy="5" r="3"></circle>
@@ -34,8 +35,9 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "exercise" && record.status !== "active") return "";
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
-  const iconOnly = kind === "focus" || kind === "observation";
-  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${iconOnly ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? renderPlayerShareIcon() : "Share with player"}</button>`;
+  const tracksStatus = batchStatusKinds.has(kind);
+  const iconOnly = tracksStatus || kind === "exercise";
+  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${tracksStatus ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? renderPlayerShareIcon() : "Share with player"}</button>`;
 }
 
 function validItem(item, kind, id) {
@@ -159,7 +161,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
       const result = await runtime.api.savePlayerSharingItem(profile.playerId, change);
       const next = result.sharing?.item;
       if (!validItem(next, kind, id)) throw new Error("Sharing status could not be confirmed.");
-      if (kind !== "goal" && idpShareStatusScope(runtime) === scope) {
+      if (batchStatusKinds.has(kind) && idpShareStatusScope(runtime) === scope) {
         void syncIdpShareStatus(runtime, { confirmedItem: next });
       }
       if (!stillCurrent()) return;

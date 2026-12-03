@@ -51,54 +51,9 @@
   color: var(--idp-profile-ink);
 }
 
-.idp-profile-toolbar button:focus-visible,
-.idp-legacy-publication-head button:focus-visible {
+.idp-profile-toolbar button:focus-visible {
   outline: 2px solid var(--idp-teal);
   outline-offset: -2px;
-}
-
-.idp-legacy-publication {
-  border-top: 1px solid var(--idp-profile-line);
-  color: var(--idp-profile-muted);
-  font-size: .8125rem;
-  padding-top: 8px;
-}
-
-.idp-legacy-publication-head {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 .875rem;
-}
-
-.idp-legacy-publication-head button {
-  background: transparent;
-  border: 0;
-  color: var(--idp-profile-ink);
-  cursor: pointer;
-  font: inherit;
-  font-weight: 650;
-  min-height: 44px;
-  padding: 0 6px;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
-
-.idp-legacy-publication-head button:disabled {
-  cursor: wait;
-  opacity: .7;
-}
-
-.idp-legacy-publication form {
-  max-width: 44rem;
-}
-
-.idp-legacy-publication p {
-  margin: 0 0 .5rem;
-}
-
-.idp-legacy-publication [data-idp-publication-status]:empty {
-  margin: 0;
 }
 
 @media (max-width: 640px) {

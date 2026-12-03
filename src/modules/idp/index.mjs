@@ -32,7 +32,6 @@ import {
 } from "./idp-clip-preview-controller.mjs";
 import { handleIdpClipSharingClick } from "./idp-clip-sharing.mjs";
 import { createIdpApiService } from "./services/idp-api-service.mjs";
-import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
@@ -408,11 +407,6 @@ export function handleClick(event) {
     if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)
       || handleIdpClipSharingClick(event, runtime)) return;
   }
-  const publicationButton = event?.target?.closest?.("[data-idp-publication-load]");
-  if (publicationButton && runtime && canEdit(runtime.context)) {
-    void loadPlayerPublication(publicationButton, runtime.api);
-    return;
-  }
   if (event?.target?.closest?.("[data-idp-action-layer]")?.querySelector?.('[data-idp-create-focus][data-saving="true"]')) {
     event.preventDefault();
     return;
@@ -725,13 +719,6 @@ export function handleClick(event) {
 
 export function handleSubmit(event) {
   const form = event?.target;
-  if (form?.matches?.("[data-idp-player-publication]")) {
-    event.preventDefault();
-    if (runtime && canEdit(runtime.context)) {
-      void savePlayerPublication(form, event.submitter?.value || "publish", runtime.api);
-    }
-    return;
-  }
   if (!form?.matches?.("[data-idp-create-focus], [data-idp-add-evidence], [data-idp-update-evidence], [data-idp-complete-review], [data-idp-assign-owner], [data-idp-save-goal], [data-idp-add-goal-checkin]")) {
     return;
   }

@@ -327,34 +327,6 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
 });
 
-test("a Courage coach can publish and withdraw a legacy player focus", async ({ page }) => {
-  await mount(page, { courageCoach: true });
-  let publication = null;
-  await page.route("**/api/idp?action=player-publication&playerId=p1", (route) => {
-    const request = route.request();
-    if (request.method() === "POST") {
-      const { operation, revision, focus, nextStep, feedback } = request.postDataJSON();
-      expect(revision).toBe(publication?.revision || 0);
-      publication = { focus, nextStep, feedback, published: operation === "publish", revision: revision + 1 };
-    }
-    return route.fulfill({ json: { ok: true, publication } });
-  });
-  const legacy = page.getByRole("article", { name: "Legacy player view" });
-  const guidance = legacy.getByText("Once a focus is shared from its card, the player app uses card sharing.");
-  expect(await legacy.evaluate((section) => section.previousElementSibling.classList.contains("idp-workflow-board"))).toBe(true);
-  await expect(guidance).toBeHidden();
-  await legacy.getByRole("button", { name: "Load legacy view" }).click();
-  await expect(guidance).toBeVisible();
-  await expect(page.getByLabel("Shared focus")).toHaveValue(focuses[0].title);
-  await page.getByLabel("Next step", { exact: true }).fill("Scan both shoulders.");
-  await page.getByRole("button", { name: "Publish legacy focus" }).click();
-  await expect(page.getByText("Legacy focus is published.", { exact: true })).toBeVisible();
-  expect(publication).toEqual({ focus: focuses[0].title, nextStep: "Scan both shoulders.", feedback: "", published: true, revision: 1 });
-  await page.getByRole("button", { name: "Withdraw", exact: true }).click();
-  await expect(page.getByText("Legacy focus withdrawn.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toBeHidden();
-});
-
 for (const kind of ["goal", "focus"]) {
   test(`Share ${kind} has a visible confirmation button even in a short dialog`, async ({ page }) => {
     const isFocus = kind === "focus";
@@ -369,6 +341,7 @@ for (const kind of ["goal", "focus"]) {
       : { goals: [{ ...record, focusId: "main-focus", status: "active" }] };
     let item = { ...record, kind, visible: false, published: false, revision: 0, sourceVersion: 4, nextStep: "" };
     await mount(page, { courageCoach: true, ...fixture, readSharing: () => [item] });
+    await expect(page.getByRole("article", { name: "Legacy player view" })).toHaveCount(0);
     if (isFocus) await page.evaluate(() => document.body.classList.add("is-dark-mode"));
 
     const changes = [];

@@ -17,7 +17,6 @@ import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
-import { renderPlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
@@ -1714,7 +1713,6 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
         ${renderProfileSignalStream(detail, canEdit && !idpInactive, canShare)}
         ${renderProfileGoalPanel(detail, canEdit && !idpInactive, options)}
       </section>
-      ${canEdit && !idpInactive ? renderPlayerPublication(profile.playerId, focus?.title, options, escapeHtml) : ""}
       `}
       ${renderActionOverlay(state, focus, canEdit && !idpInactive, options)}
       ${renderIdpClipPreviewOverlay(detail, state.ui || {})}

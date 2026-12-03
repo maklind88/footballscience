@@ -1,5 +1,5 @@
-export function mountIdpGoalDialog(root) {
-  const dialog = root?.querySelector?.("[data-idp-goal-dialog]");
+export function mountIdpFormDialog(root) {
+  const dialog = root?.querySelector?.("[data-idp-form-dialog]");
   if (!dialog?.showModal || dialog.open) return;
   const closeButton = dialog.querySelector("[data-idp-close-action]");
   dialog.addEventListener("cancel", (event) => {
@@ -14,12 +14,13 @@ export function mountIdpGoalDialog(root) {
   dialog.showModal();
 }
 
-export async function saveIdpGoalForm(form, save) {
+export async function saveIdpDialogForm(form, save, errorMessage) {
   if (form.dataset.saving === "true") return;
   const formData = new FormData(form);
   const submit = form.querySelector('button[type="submit"]');
-  const feedback = form.querySelector("[data-idp-goal-save-error]");
-  const closeButtons = form.closest("[data-idp-goal-dialog]").querySelectorAll("[data-idp-close-action]");
+  const feedback = form.querySelector("[data-idp-form-dialog-error]");
+  const closeButtons = form.closest("[data-idp-form-dialog]").querySelectorAll("[data-idp-close-action]");
+  const submitLabel = submit.textContent;
   form.dataset.saving = "true";
   submit.disabled = true;
   submit.textContent = "Saving…";
@@ -29,13 +30,13 @@ export async function saveIdpGoalForm(form, save) {
     await save(formData);
   } catch (error) {
     if (!form.isConnected) throw error;
-    feedback.textContent = error?.message || "Could not save the goal. Please try again.";
+    feedback.textContent = error?.message || errorMessage;
     feedback.hidden = false;
     feedback.focus();
   } finally {
     delete form.dataset.saving;
     submit.disabled = false;
-    submit.textContent = "Save goal";
+    submit.textContent = submitLabel;
     closeButtons.forEach((button) => { button.disabled = false; });
   }
 }

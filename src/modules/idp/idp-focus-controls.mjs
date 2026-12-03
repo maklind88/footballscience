@@ -47,11 +47,14 @@ export function mountIdpFocusDialog(dialog) {
   });
 }
 
-export function restoreIdpFocusDialogTrigger(root, trigger) {
+export function restoreIdpActionTrigger(root, trigger) {
   if (!root || !trigger) return;
-  const attribute = trigger.hasAttribute("data-idp-edit-focus") ? "data-idp-edit-focus" : "data-idp-action";
+  const attribute = ["data-idp-edit-focus", "data-idp-edit-evidence", "data-idp-action"].find((name) => trigger.hasAttribute(name));
+  if (!attribute) return;
+  const menu = trigger.closest("details")?.className;
   const next = [...root.querySelectorAll(`[${attribute}]`)].find((element) =>
     element.getAttribute(attribute) === trigger.getAttribute(attribute)
+    && element.closest("details")?.className === menu
     && element.dataset.idpActionDefault === trigger.dataset.idpActionDefault);
   const closedMenu = next?.closest("details:not([open])");
   (closedMenu?.querySelector("summary") || next)?.focus({ preventScroll: true });

@@ -6,16 +6,18 @@ for (const width of [1450, 390]) {
     const profile = { playerId: "p1", playerName: "Ryan Williams", position: "Defender" };
     const focuses = [{ id: "main-focus", rowVersion: 1, focusLevel: "main", title: "Crossing", category: "Technical", status: "Active" }];
     const goals = [];
+    const evidence = [];
     const interventions = [];
     const writes = [];
     let rejectDelete = false;
     let rejectGoalUpdate = true;
+    let rejectObservation = true;
     await page.route("**/__idp-focus-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/session-planner-overrides.css"><link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
     await page.route("**/api/idp**", async (route) => {
       const request = route.request();
       if (request.method() !== "POST") {
         const action = new URL(request.url()).searchParams.get("action");
-        return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses, goals, interventions } });
+        return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses, goals, evidence, interventions } });
       }
       const body = request.postDataJSON();
       writes.push(body);
@@ -28,6 +30,20 @@ for (const width of [1450, 390]) {
         const goal = { ...body.goal, id: `goal-${goals.length + 1}`, rowVersion: 1 };
         goals.push(goal);
         return route.fulfill({ json: { goal } });
+      }
+      if (body.action === "add-evidence") {
+        if (rejectObservation) {
+          rejectObservation = false;
+          return route.fulfill({ status: 503, json: { reason: "Observation save temporarily unavailable." } });
+        }
+        const item = { ...body.evidence, id: "evidence-1" };
+        evidence.push(item);
+        return route.fulfill({ json: { evidence: item } });
+      }
+      if (body.action === "update-evidence") {
+        expect(body.evidence.id).toBe(evidence[0].id);
+        Object.assign(evidence[0], body.evidence);
+        return route.fulfill({ json: { evidence: evidence[0] } });
       }
       if (body.action === "update-goal") {
         const index = goals.findIndex((goal) => goal.id === body.goal.id);
@@ -92,6 +108,51 @@ for (const width of [1450, 390]) {
     await expect(focusForm.locator('[name="title"]')).toHaveValue("Crossing");
     await page.locator("[data-idp-close-action]").first().click();
     await testInfo.attach(`focus-${width}.png`, { body: await page.locator(".idp-current-focus-card").screenshot(), contentType: "image/png" });
+
+    if (width === 390) await page.setViewportSize({ width, height: 440 });
+    const actions = page.getByLabel("Open quick actions");
+    const addObservation = page.getByRole("menuitem", { name: "Add Observation", exact: true });
+    await actions.click();
+    await addObservation.click();
+    const observationDialog = page.getByRole("dialog", { name: "Add observation", exact: true });
+    await expect(observationDialog.getByRole("heading")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(observationDialog).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    await actions.click();
+    await addObservation.click();
+    const observationNote = observationDialog.getByRole("textbox", { name: "Note", exact: true });
+    const observationFocus = observationDialog.locator('[name="focusId"]');
+    const saveObservation = observationDialog.getByRole("button", { name: "Add observation", exact: true });
+    const dialogBox = await observationDialog.boundingBox();
+    expect(dialogBox.x + dialogBox.width / 2).toBeCloseTo(width / 2);
+    await expect(saveObservation).toBeInViewport({ ratio: 1 });
+    expect((await observationNote.boundingBox()).y).toBeLessThan((await observationFocus.boundingBox()).y);
+    await expect(observationFocus).toHaveValue("main-focus");
+    await observationFocus.selectOption("secondary-focus");
+    await observationDialog.locator('[name="evidenceType"]').selectOption("Training Observation");
+    await observationNote.fill("Opened up before receiving.");
+    await saveObservation.click();
+    const saveError = observationDialog.getByRole("alert");
+    await expect(saveError).toHaveText("Observation save temporarily unavailable.");
+    await expect(saveError).toBeFocused();
+    await expect(observationNote).toHaveValue("Opened up before receiving.");
+    await saveObservation.click();
+    await expect(observationDialog).toHaveCount(0);
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0]).toMatchObject({ focusId: "secondary-focus", evidenceType: "Training Observation", note: "Opened up before receiving." });
+
+    await page.locator(".idp-stream-item").hover();
+    await page.getByRole("button", { name: "Edit observation", exact: true }).click();
+    const editObservation = page.getByRole("dialog", { name: "Edit observation", exact: true });
+    const editedNote = editObservation.getByRole("textbox", { name: "Note", exact: true });
+    await expect(editedNote).toHaveValue("Opened up before receiving.");
+    await expect(editObservation.locator('[name="evidenceType"]')).toHaveValue("Training Observation");
+    await editedNote.fill("Opened up and played forward.");
+    await editObservation.getByRole("button", { name: "Save observation", exact: true }).click();
+    await expect(page.locator(".idp-signal-stream-panel")).toContainText("Opened up and played forward.");
+    expect(evidence[0]).toMatchObject({ id: "evidence-1", focusId: "secondary-focus" });
+    if (width === 390) await page.setViewportSize({ width, height: 850 });
 
     await page.getByRole("button", { name: "Add goal (Supporting goal)", exact: true }).click();
     const goalForm = page.locator("[data-idp-save-goal]");
@@ -247,6 +308,9 @@ for (const width of [1450, 390]) {
     await expect(page.locator('[data-idp-board-select="exercise-2"]')).toBeVisible();
     expect(interventions.map((item) => item.id)).toEqual(["exercise-2"]);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
-    expect(writes.every((write) => ["create-focus", "create-goal", "update-goal", "create-intervention", "update-intervention", "archive-intervention"].includes(write.action))).toBe(true);
+    expect(writes.every((write) => [
+      "create-focus", "add-evidence", "update-evidence", "create-goal", "update-goal",
+      "create-intervention", "update-intervention", "archive-intervention",
+    ].includes(write.action))).toBe(true);
   });
 }

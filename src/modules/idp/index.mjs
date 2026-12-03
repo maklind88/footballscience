@@ -1,6 +1,6 @@
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
-import { mountIdpFocusDialog, restoreIdpFocusDialogTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
-import { mountIdpGoalDialog, saveIdpGoalForm } from "./idp-goal-dialog.mjs";
+import { mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
+import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
 import { renderIdpWorkspace as renderMarkup } from "./idp-renderer.mjs";
@@ -258,12 +258,16 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
-  mountIdpGoalDialog(root);
+  mountIdpFormDialog(root);
   const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);
   if (previousFocusDialog && !focusDialog) {
-    restoreIdpFocusDialogTrigger(root, activeRuntime.focusDialogTrigger);
+    restoreIdpActionTrigger(root, activeRuntime.focusDialogTrigger);
     activeRuntime.focusDialogTrigger = null;
+  }
+  if (activeRuntime.observationDialogTrigger && !root.querySelector(".idp-observation-dialog")) {
+    restoreIdpActionTrigger(root, activeRuntime.observationDialogTrigger);
+    activeRuntime.observationDialogTrigger = null;
   }
   mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
@@ -625,6 +629,7 @@ export function handleClick(event) {
   const editEvidenceTrigger = event?.target?.closest?.("[data-idp-edit-evidence]");
   if (editEvidenceTrigger) {
     event?.preventDefault?.();
+    if (runtime) runtime.observationDialogTrigger = editEvidenceTrigger;
     runtime?.store.setState({
       ui: {
         actionMode: "edit-evidence",
@@ -694,6 +699,7 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
+    if (runtime && actionTrigger.dataset.idpAction === "evidence") runtime.observationDialogTrigger = actionTrigger;
     runtime?.store.setState({
       ui: {
         actionMode: actionTrigger.dataset.idpAction || "",
@@ -729,17 +735,18 @@ export function handleSubmit(event) {
   }
   if (form.matches("[data-idp-save-goal]")) {
     if (canEdit(runtime?.context)) {
-      void saveIdpGoalForm(form, (formData) => runtime.actions.saveGoal(formData)).catch(setError);
+      void saveIdpDialogForm(form, (formData) => runtime.actions.saveGoal(formData), "Could not save the goal. Please try again.").catch(setError);
+    }
+    return;
+  }
+  if (form.matches("[data-idp-add-evidence], [data-idp-update-evidence]")) {
+    if (canEdit(runtime?.context)) {
+      const saveObservation = form.matches("[data-idp-update-evidence]") ? runtime.actions.updateEvidence : runtime.actions.addEvidence;
+      void saveIdpDialogForm(form, saveObservation, "Could not save the observation. Please try again.").catch(setError);
     }
     return;
   }
   const formData = new FormData(form);
-  if (form.matches("[data-idp-add-evidence]")) {
-    runAction(() => runtime?.actions.addEvidence(formData));
-  }
-  if (form.matches("[data-idp-update-evidence]")) {
-    runAction(() => runtime?.actions.updateEvidence(formData));
-  }
   if (form.matches("[data-idp-complete-review]")) {
     runAction(() => runtime?.actions.completeReview(formData));
   }

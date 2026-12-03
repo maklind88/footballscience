@@ -1069,22 +1069,46 @@ function renderEvidenceForm(focus = null, evidence = null, detail = {}) {
   return `
     <form class="idp-action-form" ${isEditing ? "data-idp-update-evidence" : "data-idp-add-evidence"}>
       ${isEditing ? `<input type="hidden" name="evidenceId" value="${escapeHtml(evidence.id)}">` : ""}
-      ${isEditing ? `<input type="hidden" name="focusId" value="${escapeHtml(focusId)}">` : renderFocusSelect(detail, focusId, { required: true })}
-      <label>
-        <span>Observation type</span>
-        <select name="evidenceType">${optionList(idpEvidenceTypes, evidence?.evidenceType || "Coach Note")}</select>
-      </label>
-      <label class="idp-form-wide">
-        <span>Note</span>
-        <textarea name="note" rows="4" placeholder="What did the player show?">${escapeHtml(evidence?.note || "")}</textarea>
-      </label>
-      ${needsFocus ? `<div class="idp-form-note">Create a current focus before adding observations.</div>` : ""}
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit" ${needsFocus ? "disabled" : ""}>${isEditing ? "Save observation" : "Add observation"}</button>
+      <div class="idp-form-dialog-body">
+        <label>
+          <span>Note</span>
+          <textarea name="note" rows="5" placeholder="What did the player show?">${escapeHtml(evidence?.note || "")}</textarea>
+        </label>
+        <div class="idp-observation-fields">
+          ${isEditing ? "" : renderFocusSelect(detail, focusId, { required: true })}
+          <label>
+            <span>Observation type</span>
+            <select name="evidenceType">${optionList(idpEvidenceTypes, evidence?.evidenceType || "Coach Note")}</select>
+          </label>
+        </div>
+        ${needsFocus ? `<p class="idp-form-note">Create a current focus before adding observations.</p>` : ""}
       </div>
+      ${renderFormDialogFooter(isEditing ? "Save observation" : "Add observation", needsFocus)}
     </form>
   `;
+}
+
+function renderFormDialog({ title, playerName, form, className = "" }) {
+  return `<dialog class="idp-form-dialog ${className}" data-idp-form-dialog aria-labelledby="idp-form-dialog-title">
+    <header class="idp-form-dialog-header">
+      <div>
+        <h2 id="idp-form-dialog-title" tabindex="-1" autofocus>${escapeHtml(title)}</h2>
+        <p>${escapeHtml(playerName || "Player")}</p>
+      </div>
+      <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">&times;</button>
+    </header>
+    ${form}
+  </dialog>`;
+}
+
+function renderFormDialogFooter(label, disabled = false) {
+  return `<footer class="idp-form-dialog-footer">
+    <p class="idp-form-dialog-error" data-idp-form-dialog-error role="alert" tabindex="-1" hidden></p>
+    <div class="idp-form-dialog-actions">
+      <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
+      <button type="submit"${disabled ? " disabled" : ""}>${escapeHtml(label)}</button>
+    </div>
+  </footer>`;
 }
 
 function renderReviewForm(focus = null, detail = {}) {
@@ -1129,7 +1153,7 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
     <form class="idp-action-form idp-goal-form" data-idp-save-goal>
       <input type="hidden" name="goalId" value="${escapeHtml(goalId)}">
       <input type="hidden" name="rowVersion" value="${escapeHtml(goal?.rowVersion || 1)}">
-      <div class="idp-goal-dialog-body">
+      <div class="idp-form-dialog-body idp-goal-dialog-body">
         <div class="idp-goal-fields">
           <label class="idp-form-wide">
             <span>Goal</span>
@@ -1169,13 +1193,7 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
           </div>
         </section>
       </div>
-      <footer class="idp-goal-dialog-footer">
-        <p class="idp-goal-save-error" data-idp-goal-save-error role="alert" tabindex="-1" hidden></p>
-        <div class="idp-goal-dialog-actions">
-          <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-          <button type="submit">Save goal</button>
-        </div>
-      </footer>
+      ${renderFormDialogFooter("Save goal")}
     </form>
   `;
 }
@@ -1255,36 +1273,32 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     "edit-goal": ["Edit development goal"],
     "goal-checkin": ["Goal check-in", "Log the latest progress signal for this goal."],
     "leadership-goal": ["Create leadership goal"],
-    evidence: ["Add observation", "Capture a coach note, clip review, test result, or meeting signal for this focus."],
-    "edit-evidence": ["Edit observation", "Update the coaching signal without creating a duplicate note."],
+    evidence: ["Add observation"],
+    "edit-evidence": ["Edit observation"],
     review: ["Complete review", "Close the current review loop and set the next action."],
   };
   const [title, description] = copy[mode] || copy.focus;
   if (mode === "new-focus") return renderFocusDialog(title, null, state.playerDetail, state.ui?.actionDefault);
   if (mode === "focus" || !copy[mode]) return renderFocusDialog(title, focus, state.playerDetail);
   if (["goal", "leadership-goal", "edit-goal"].includes(mode)) {
-    return `<dialog class="idp-goal-dialog" data-idp-goal-dialog aria-labelledby="idp-goal-title">
-      <header class="idp-goal-dialog-header">
-        <div>
-          <h2 id="idp-goal-title" tabindex="-1" autofocus>${escapeHtml(title)}</h2>
-          <p>${escapeHtml(profile.playerName || "Player")}</p>
-        </div>
-        <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">&times;</button>
-      </header>
-      ${renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault)}
-    </dialog>`;
+    return renderFormDialog({
+      title, playerName: profile.playerName,
+      form: renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault),
+    });
   }
-  const form = mode === "edit-evidence" && !editingEvidence
-    ? `<div class="idp-empty-signal">Observation no longer available.</div>`
-    : mode === "ownership"
+  if (mode === "evidence" || mode === "edit-evidence") {
+    const observationForm = mode === "edit-evidence" && !editingEvidence
+      ? `<div class="idp-form-dialog-body">Observation no longer available.</div>`
+      : renderEvidenceForm(focus, editingEvidence, state.playerDetail);
+    return renderFormDialog({
+      title, playerName: profile.playerName, form: observationForm, className: "idp-observation-dialog",
+    });
+  }
+  const form = mode === "ownership"
     ? renderOwnershipForm(state.playerDetail, focus, options)
-    : mode === "evidence"
-      ? renderEvidenceForm(focus, null, state.playerDetail)
-      : mode === "edit-evidence"
-        ? renderEvidenceForm(focus, editingEvidence, state.playerDetail)
-      : mode === "goal-checkin"
-        ? renderGoalCheckinForm(editingGoal)
-        : renderReviewForm(focus, state.playerDetail);
+    : mode === "goal-checkin"
+      ? renderGoalCheckinForm(editingGoal)
+      : renderReviewForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">

@@ -63,6 +63,30 @@ async function stableHover(page, locator) {
   return after;
 }
 
+test("Pitch view shows the current plan dimensions and restores them on reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 754 });
+  const { modal, errors } = await boot(page);
+  const pitchView = modal.getByRole("combobox", { name: "Pitch view", exact: true });
+  const selectedOption = pitchView.locator("option:checked");
+  await expect(modal.locator(".session-tacticalboard-status-strip span")).toHaveText(["Blue", "0 selected"]);
+  await expect(selectedOption).toHaveText("Full pitch · 65 × 105 m");
+  for (const [mode, text] of [
+    ["full-wide", "Full pitch wide · 105 × 65 m"],
+    ["attacking-half", "Attacking half · 65 × 52.5 m"],
+    ["defending-half", "Defending half · 65 × 52.5 m"],
+    ["full", "Full pitch · 65 × 105 m"],
+    ["goalkeeper", "Goalkeeper box · 65 × 33 m"],
+  ]) {
+    await pitchView.selectOption(mode);
+    await expect(selectedOption).toHaveText(text);
+    await expect(modal.locator(`.session-pitch-diagram-mode-${mode}`)).toBeVisible();
+  }
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("[data-session-open-tacticalboard]").click();
+  await expect(selectedOption).toHaveText("Goalkeeper box · 65 × 33 m");
+  expect(errors).toEqual([]);
+});
+
 for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "goalkeeper"]) {
   test(`rotation and resizing stay under the pointer on ${mode}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1470, height: 767 });

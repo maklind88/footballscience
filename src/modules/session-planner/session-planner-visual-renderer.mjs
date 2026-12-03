@@ -845,11 +845,10 @@ const lineStyleOptions = ["solid", "dashed", "dotted"]
 .join("");
 const tacticalPitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
 const pitchModeOptions = getPitchModeOptions()
-.map((option) => `
-      <option value="${escapeHtml(option.key)}"${tacticalPitchMode === option.key ? " selected" : ""}>
-        ${escapeHtml(option.label)}
-      </option>
-    `)
+.map(({ key, label, dimensions }) => {
+  const text = options.showPitchDimensionsInSelect ? `${label} · ${dimensions.x} × ${dimensions.y} m` : label;
+  return `<option value="${escapeHtml(key)}"${tacticalPitchMode === key ? " selected" : ""}>${escapeHtml(text)}</option>`;
+})
 .join("");
 const pitchDimensions = getSessionPlannerTacticalPitchDimensionsForBlock(block);
 const pitchMeasurementLabel = `${pitchDimensions.x} x ${pitchDimensions.y} m`;
@@ -896,7 +895,7 @@ return `
             <div class="session-tacticalboard-status-strip" aria-label="Board state">
               <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
               <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
-              <span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>
+              ${options.showPitchDimensionsInSelect ? "" : `<span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>`}
             </div>
           </div>
           <button type="button" class="session-library-close-button" data-session-close-tacticalboard aria-label="Close tacticalboard">Close</button>

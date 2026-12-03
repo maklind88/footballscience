@@ -248,6 +248,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
   });
 
   const sessionPlannerVisualRenderer = createSessionPlannerVisualRenderer({
+    showPitchDimensionsInSelect: true,
     escapeHtml: deps.escapeHtml,
     clamp: deps.clamp,
     getState: deps.getSessionPlannerVisualState,

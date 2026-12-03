@@ -33,7 +33,7 @@ ${renderSelect("Body area", "body", [...new Set(exercises.flatMap(getMedicalExer
 ${renderSelect("Stage", "phase", medicalRtpExerciseBankFilterOptions.phases)}
 ${renderSelect("Demonstration", "media", ["video", "protocol"])}
 </form>
-<div class="medical-exercise-result-count" role="status"><strong data-medical-rtp-exercise-count>${exercises.length}</strong> results</div>
+<div class="medical-exercise-result-count" role="status">Results <strong data-medical-rtp-exercise-count>${exercises.length}</strong></div>
 </div>
 <div class="medical-rtp-exercise-catalog-grid">${exercises.map(renderCard).join("")}</div>
 <div class="medical-empty-inline" data-medical-rtp-exercise-empty hidden>No exercises match these filters.</div>

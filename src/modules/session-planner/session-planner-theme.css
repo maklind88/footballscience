@@ -18,7 +18,12 @@
 }
 
 #sessionPlannerWorkspace .session-tool-panel:has(> .session-media-drop) {
+  padding-block-start: .3rem;
   padding-inline: .5rem;
+}
+
+#sessionPlannerWorkspace .session-media-drop {
+  row-gap: .15rem;
 }
 
 #sessionPlannerWorkspace .session-media-preview {
@@ -632,6 +637,11 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+#sessionPlannerWorkspace .session-media-actions > button > svg {
+  width: .875rem;
+  height: .875rem;
 }
 
 #sessionPlannerWorkspace .session-builder-toolbar {

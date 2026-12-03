@@ -474,7 +474,10 @@ for (const viewport of [
         const action = visualActions.getByRole("button", { name, exact: true });
         await expect(action).toHaveText("");
         await expect(action).toHaveAttribute("title", name);
-        await expect(action.locator('svg[aria-hidden="true"]')).toBeVisible();
+        const icon = action.locator('svg[aria-hidden="true"]');
+        await expect(icon).toBeVisible();
+        await expect(icon).toHaveCSS("width", "14px");
+        await expect(icon).toHaveCSS("height", "14px");
       }
       await expect(exerciseVisual.locator('input[type="file"]')).toHaveCount(0);
       const exercisePreview = exerciseVisual.locator(".session-media-preview");
@@ -488,11 +491,14 @@ for (const viewport of [
         const [previewButton, editButton] = [...panel.querySelectorAll(".session-media-actions button")]
           .map((button) => button.getBoundingClientRect());
         const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")];
+        const topGoal = preview.querySelector(".session-pitch-goal-top").getBoundingClientRect();
         return {
           left: pitch.left - frame.left,
           right: frame.right - pitch.right,
           panelLeft: pitch.left - panelBounds.left,
           panelRight: panelBounds.right - pitch.right,
+          topGoalGap: topGoal.top - panelBounds.top,
+          actionsUsableSize: [previewButton, editButton].every((button) => button.width >= 36 && button.height >= 36),
           actionsAbovePitch: previewButton.bottom <= frame.top && editButton.bottom <= frame.top,
           actionsSameSize: Math.abs(previewButton.width - previewButton.height) < 1 &&
             previewButton.width === editButton.width && previewButton.height === editButton.height,
@@ -508,8 +514,10 @@ for (const viewport of [
       expect(pitchLayout.left).toBeLessThanOrEqual(5);
       expect(pitchLayout.panelLeft).toBeCloseTo(pitchLayout.panelRight, 0);
       expect(pitchLayout.panelLeft).toBeLessThanOrEqual(14);
+      expect(pitchLayout.topGoalGap).toBeLessThanOrEqual(54);
       expect(pitchLayout).toMatchObject({
         goalsFit: true,
+        actionsUsableSize: true,
         actionsAbovePitch: true,
         actionsSameSize: true,
         actionsSideBySide: true,

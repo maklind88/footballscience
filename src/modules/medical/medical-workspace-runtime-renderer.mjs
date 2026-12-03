@@ -69,6 +69,8 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const exerciseDrafts = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function")
         ? captureMedicalExerciseForms(workspace) : [];
       renderedScope = readScope;
+      deps.mountWellnessReports?.(null);
+      deps.mountWellnessTeam?.(null);
       workspace.innerHTML = `
 <div class="medical-shell">
 <header class="medical-hero">
@@ -95,11 +97,16 @@ ${
     ? rosterRenderer.renderAvailabilityWorkspace(message)
     : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem()}`
 }
-${playerModalRenderer.renderPlayerModal(options)}
+${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team hidden></div>' : ""}
+${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true })}
 </div>
 `;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
+      const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
+      if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
+      const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
+      if (teamWellnessHost) void deps.mountWellnessTeam?.(teamWellnessHost);
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");
         if (searchInput) {

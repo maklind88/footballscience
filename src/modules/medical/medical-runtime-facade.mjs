@@ -3,6 +3,8 @@ import { createMedicalRuntimeOperationsService } from "./medical-runtime-operati
 import { createMedicalRuntimeWriteService } from "./medical-runtime-write-service.mjs";
 import { createMedicalRtpLibraryReadService } from "./medical-rtp-library-read-service.mjs";
 import { createMedicalWorkspaceRuntimeRenderer } from "./medical-workspace-runtime-renderer.mjs";
+import { createMedicalWellnessTeamMount } from "./medical-wellness-team-mount.mjs";
+import { createMedicalWellnessModalMount } from "./medical-wellness-modal-mount.mjs";
 
 export function createMedicalRuntimeFacade(deps = {}) {
   let activitySelectors = null;
@@ -235,8 +237,19 @@ export function createMedicalRuntimeFacade(deps = {}) {
     return deps.medicalOperationsRenderer.renderPrivateSystem(getMedicalOperationsSummary(getMedicalState().selectedDate), deps.getMedicalOperationsTab(), getMedicalState().selectedDate);
   }
 
+  const wellnessMountDeps = {
+    getCurrentUser: deps.getCurrentPlatformUser,
+    getWorkspaceTeamId: () => deps.getPlatformStructureState?.()?.activeTeamId,
+    getAccessToken: deps.getPlatformApiAccessToken,
+    fetchImpl: deps.fetchRef,
+  };
+  const mountWellnessReports = createMedicalWellnessModalMount(wellnessMountDeps);
+  const mountWellnessTeam = createMedicalWellnessTeamMount(wellnessMountDeps);
   const { renderMedicalTeamWorkspace } = createMedicalWorkspaceRuntimeRenderer({
     mountDraftRecovery: deps.mountMedicalDraftRecovery,
+    mountWellnessReports,
+    mountWellnessTeam,
+    canMountWellnessReports: () => deps.getCurrentPlatformUser?.()?.role === "medical",
     canViewPrivateDetails: deps.canViewPrivateMedicalDetails,
     ensureState: deps.ensureMedicalState,
     escapeHtml: deps.escapeHtml,

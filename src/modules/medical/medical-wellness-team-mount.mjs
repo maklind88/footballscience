@@ -1,0 +1,129 @@
+import { readIdentity, resolveMedicalWellnessTeam } from "./medical-wellness-modal-mount.mjs";
+import { createMedicalWellnessInbox } from "./medical-wellness-inbox.mjs";
+import { createMedicalWellnessHeatmap } from "./medical-wellness-heatmap.mjs";
+import { renderMedicalWellnessPolicy } from "./medical-wellness-policy-view.mjs";
+
+function summary(doc, label) {
+  const element = doc.createElement("summary");
+  element.textContent = label;
+  return element;
+}
+
+export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, fetchImpl = fetch }) {
+  let dispose;
+
+  async function request(path, { method = "GET", body, signal } = {}) {
+    const token = await getAccessToken();
+    signal.throwIfAborted();
+    if (typeof token !== "string" || !/^[A-Za-z0-9._~-]{1,8192}$/.test(token)) throw new Error("Unavailable");
+    const response = await fetchImpl(path, { method, signal, cache: "no-store", credentials: "same-origin",
+      redirect: "error", referrerPolicy: "no-referrer",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "")) {
+      throw Object.assign(new Error("Unavailable"), { status: response.status });
+    }
+    return response.json();
+  }
+
+  return async host => {
+    dispose?.();
+    if (!host) return;
+    const currentUser = getCurrentUser();
+    const workspaceTeamId = getWorkspaceTeamId();
+    const workspace = host.closest('[data-workspace-view="medical-team"]');
+    const win = host.ownerDocument.defaultView;
+    if (currentUser?.role !== "medical" || !host.isConnected || workspace?.hidden
+      || !workspace?.classList.contains("is-active") || !win?.MutationObserver) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const doc = host.ownerDocument;
+    const isCurrent = () => !signal.aborted && host.isConnected && workspace.classList.contains("is-active") &&
+      !workspace.hidden && getWorkspaceTeamId() === workspaceTeamId &&
+      getCurrentUser()?.id === currentUser.id && getCurrentUser()?.role === "medical";
+    const heatmap = createMedicalWellnessHeatmap({
+      document: doc,
+      load: (teamId, options) => request(`/api/performance-load-plan?view=wellness-body-heatmap&teamId=${teamId}`, options),
+    });
+    const inbox = createMedicalWellnessInbox({
+      document: doc,
+      load: (teamId, offset, signal) =>
+        request(`/api/medical?view=wellness-body-inbox&teamId=${teamId}&offset=${offset}`, { signal }),
+    });
+    const observer = new win.MutationObserver(() => { if (!isCurrent()) clear(); });
+    function clear() {
+      controller.abort();
+      observer.disconnect();
+      heatmap.close();
+      inbox.close();
+      host.hidden = true;
+      host.replaceChildren();
+      win.removeEventListener("platform:user-change", clear);
+      win.removeEventListener("pagehide", clear);
+      if (dispose === clear) dispose = undefined;
+    }
+    dispose = clear;
+    win.addEventListener("platform:user-change", clear);
+    win.addEventListener("pagehide", clear);
+    observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
+    try {
+      const identity = await readIdentity(getAccessToken, fetchImpl, signal);
+      const teamId = resolveMedicalWellnessTeam(identity, currentUser.id, workspaceTeamId);
+      if (!isCurrent() || !teamId) return clear();
+
+      const panel = doc.createElement("details");
+      panel.className = "medical-wellness-team";
+      const openMap = doc.createElement("button");
+      openMap.type = "button";
+      openMap.textContent = "Open squad map";
+      openMap.addEventListener("click", () => { if (isCurrent()) void heatmap.open(teamId); });
+      panel.append(summary(doc, "Squad wellness"), inbox.element, openMap, heatmap.element);
+      panel.addEventListener("toggle", () => {
+        if (panel.open && isCurrent()) void inbox.open(teamId);
+        else {
+          heatmap.close();
+          inbox.close();
+        }
+      });
+
+      const settings = doc.createElement("details");
+      settings.className = "medical-wellness-policy";
+      settings.append(summary(doc, "Review settings"));
+      const config = doc.createElement("div");
+      settings.append(config);
+      panel.append(settings);
+      let policyRead;
+      settings.addEventListener("toggle", () => {
+        policyRead?.abort();
+        if (!settings.open || !isCurrent()) {
+          config.replaceChildren();
+          return;
+        }
+        policyRead = new AbortController();
+        const policySignal = AbortSignal.any([signal, policyRead.signal]);
+        const endpoint = "/api/medical?view=wellness-body-policy";
+        const status = doc.createElement("p");
+        status.setAttribute("role", "status");
+        config.replaceChildren(status);
+        status.textContent = "Loading settings…";
+        function render(policy, message = "") {
+          if (!isCurrent() || policySignal.aborted) return;
+          status.textContent = message;
+          const form = renderMedicalWellnessPolicy(doc, policy, async next => {
+            const result = await request(endpoint, { method: "PUT", signal: policySignal, body: { teamId, ...next } });
+            if (result.ok !== true || !result.policy) throw new Error("Unavailable");
+            render(result.policy, "Settings saved.");
+          }, status);
+          config.replaceChildren(form);
+        }
+        void request(`${endpoint}&teamId=${teamId}`, { signal: policySignal }).then(result => {
+          if (result.ok !== true || !result.policy) throw new Error("Unavailable");
+          render(result.policy);
+        }).catch(() => { if (!policySignal.aborted) status.textContent = "Wellness settings are unavailable for this team."; });
+      });
+      host.replaceChildren(panel);
+      host.hidden = false;
+    } catch { clear(); }
+  };
+}

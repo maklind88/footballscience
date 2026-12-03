@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { asActor, id, statementOutcome, syntheticPostgres } from "./helpers/relations-permissions-postgres.mjs";
 import painAreaTaxonomy from "../api/_lib/wellness-pain-areas.cjs";
+import bodyReportTaxonomy from "../api/_lib/wellness-body-report.cjs";
 
 const migrations = [
   "20260825181453_leaderboard_foundation.sql",
@@ -10,6 +11,7 @@ const migrations = [
   "20261129211251_player_account_requests.sql",
   "20261130032004_player_account_onboarding.sql",
   "20261201045212_player_daily_wellness.sql",
+  "20261201141841_player_scheduled_rpe.sql",
   "20261201201601_player_daily_wellness_pain_areas.sql",
 ];
 const service = { role: "service_role", jwt: {} };
@@ -17,6 +19,15 @@ const access = (user, player, fields = "") =>
   `select public.access_player_daily_wellness('${id(user)}', '${player}'${fields})`;
 const painAccess = (user, player, fields = "") =>
   `select public.access_player_daily_wellness_with_pain('${id(user)}', '${player}'${fields})`;
+const bodyReportAccess = (user, player, fields = "") =>
+  `select public.access_player_daily_wellness_with_body_report('${id(user)}', '${player}'${fields})`;
+const medicalBodyRead = (actor, org, team, player) =>
+  `select public.read_performance_medical_wellness_body_reports('${id(actor)}', '${id(org)}', '${id(team)}', '${player}')`;
+const medicalHeatmap = (actor, org, team) =>
+  `select public.read_performance_medical_wellness_body_heatmap('${id(actor)}', '${id(org)}', '${id(team)}')`;
+const medicalActivities = (actor, org, team, player, days) =>
+  `select public.read_performance_medical_wellness_activity_context(
+    '${id(actor)}', '${id(org)}', '${id(team)}', '${player}', ${days})`;
 const responseFields = (day, answers = [1, 2, 4, 5]) =>
   `, ${day}, ${answers.map((answer) => `${answer}::smallint`).join(", ")}`;
 const staffRead = (actor, org, team, week) =>
@@ -38,7 +49,11 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       add column deleted_at timestamptz, add column banned_until timestamptz,
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
-  for (const migration of migrations) {
+  const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
+  const bodyReportMigrations = readdirSync(migrationDirectory).filter((name) =>
+    /_(player_wellness_body_report|medical_wellness_activity_context)\.sql$/.test(name)).sort();
+  assert.equal(bodyReportMigrations.length, 2);
+  for (const migration of [...migrations, ...bodyReportMigrations]) {
     await sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
   }
   await sql(`
@@ -55,7 +70,7 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       case when banned then now() + interval '1 day' end
     from (values ('${id(4)}'::uuid, true, false), ('${id(5)}', true, false),
       ('${id(6)}', true, true), ('${id(7)}', true, false), ('${id(8)}', true, false),
-      ('${id(9)}', false, false), ('${id(10)}', true, false)) identities(user_id, confirmed, banned);
+      ('${id(9)}', false, false), ('${id(10)}', true, false), ('${id(11)}', true, false)) identities(user_id, confirmed, banned);
 
     insert into public.performance_player_accounts (organization_id, team_id, player_id, user_id, linked_by, demo_until)
     values ('${id(101)}', '${id(301)}', 'player-one', '${id(4)}', '${id(1)}', null),
@@ -64,7 +79,8 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       ('${id(101)}', '${id(301)}', 'performance-qa-${id(7)}', '${id(7)}', '${id(1)}', now() + interval '1 day'),
       ('${id(101)}', '${id(303)}', 'inactive', '${id(8)}', '${id(1)}', null),
       ('${id(101)}', '${id(301)}', 'unverified', '${id(9)}', '${id(1)}', null),
-      ('${id(101)}', '${id(301)}', 'player-three', '${id(10)}', '${id(1)}', null);
+      ('${id(101)}', '${id(301)}', 'player-three', '${id(10)}', '${id(1)}', null),
+      ('${id(101)}', '${id(301)}', 'player-four', '${id(11)}', '${id(1)}', null);
   `);
   const today = (await sql(`select ${localDay};`)).trim();
   const yesterday = (await sql(`select ${localDay} - 1;`)).trim();
@@ -215,6 +231,123 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
       .wellness.some((entry) => entry.painAreas), false);
   });
 
+  await t.test("versioned body reports share one write, preserve earlier data, and stay in exact player and Medical scope", async () => {
+    const atom = { id: id(500), region: "left-achilles", view: "back", point: { view: "back", x: 0.1, y: 0.3215 },
+      type: "dull-ache", intensity: 2, onset: "after-training", triggers: ["walking"], note: "Player report" };
+    const noPain = { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] };
+    const report = { ...noPain, mode: "reported", sensations: [atom] };
+    const json = (value) => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`;
+    const field = (bodyReport) => `, p_body_report => ${json(bodyReport)}`;
+    const append = (user, player, bodyReport) => bodyReportAccess(user, player, `, p_expected_day => '${today}'${field(bodyReport)}`);
+    const record = (bodyReport) => bodyReportAccess(11, "player-four",
+      `${responseFields(`'${today}'`)}, null::text[], ${json(bodyReport)}`);
+    for (const region of bodyReportTaxonomy.regions) {
+      assert.equal((await sql(`select app_private.valid_wellness_body_report(
+        ${json({ ...report, sensations: [{ ...atom, region }] })});`)).trim(), "t", region);
+    }
+    const maximum = { ...report, sensations: Array.from({ length: 16 }, (_, index) => ({
+      ...atom, id: id(800 + index), note: "🏃".repeat(200),
+    })) };
+    assert.equal((await sql(`select app_private.valid_wellness_body_report(${json(maximum)});`)).trim(), "t");
+    const malformed = { ...report, sensations: [{ ...atom, region: "unknown" }] };
+    assert.deepEqual(await save(record(malformed)), { state: "invalid" });
+    assert.deepEqual(await save(append(11, "player-four", noPain)), { state: "checkin-required" });
+    assert.deepEqual(await readService(bodyReportAccess(11, "player-four")), { date: today, entry: null, history: [] });
+    const first = await save(record(noPain));
+    assert.deepEqual(first.entry.bodyReport, noPain);
+    assert.deepEqual(await save(record(noPain)), first);
+    assert.deepEqual(await save(record(report)), { state: "body-report-answered" });
+    assert.equal(Object.hasOwn((await readService(access(11, "player-four"))).entry, "bodyReport"), false);
+
+    await sql(`update public.performance_player_daily_wellness set body_report = ${json(report)}
+      where (organization_id, team_id, player_id, day) = ('${id(101)}', '${id(301)}', 'player-one', '${yesterday}');`);
+    const link = { ...report, sensations: [{ ...atom, id: id(501), previousId: atom.id, status: "ongoing" }] };
+    const forged = { ...link, sensations: [{ ...link.sensations[0], previousId: id(599) }] };
+    assert.deepEqual(await save(append(4, "player-one", forged)), { state: "invalid-previous" });
+    const [saved, same] = await Promise.all([save(append(4, "player-one", link)), save(append(4, "player-one", link))]);
+    assert.deepEqual(saved, same);
+    assert.deepEqual(saved.entry.bodyReport, link);
+    assert.deepEqual(saved.entry.painAreas, ["left-knee", "right-calf"]);
+    assert.deepEqual(saved.history, [{ date: yesterday, bodyReport: report }]);
+    assert.deepEqual(await readService(bodyReportAccess(4, "player-three")), { state: "unavailable" });
+    assert.deepEqual(await readService(bodyReportAccess(4, "player-one"), { sub: id(11) }), { state: "unavailable" });
+    assert.deepEqual(await readService(medicalBodyRead(3, 101, 301, "player-one")), [
+      { date: today, bodyReport: link }, { date: yesterday, bodyReport: report },
+    ]);
+    assert.equal(await statementOutcome(db, medicalBodyRead(1, 101, 301, "player-one"), service), "42501");
+    assert.equal(await statementOutcome(db, medicalBodyRead(3, 102, 302, "player-one"), service), "42501");
+    assert.equal(await statementOutcome(db, medicalBodyRead(3, 101, 301, "player-one"), { role: "authenticated", jwt: { sub: id(3) } }), "42501");
+    assert.equal(await statementOutcome(db, bodyReportAccess(4, "player-one"), { role: "authenticated", jwt: { sub: id(4) } }), "42501");
+    assert.equal((await readService(staffRead(1, 101, 301, week))).wellness.some((entry) => entry.bodyReport), false);
+  });
+
+  await t.test("Medical heatmap deduplicates reports and players without weakening existing selected-player details", async () => {
+    const sensation = (key, region, status = "new") => ({ id: id(key), region, view: "back",
+      type: "dull-ache", intensity: 3, note: "Sensitive synthetic text", point: { view: "back", x: 0.1, y: 0.5 }, status });
+    const report = (...sensations) => ({ version: 1, mapVersion: "athlete-v1", mode: "reported", sensations });
+    const json = (value) => `'${JSON.stringify(value)}'::jsonb`;
+    const ownRoster = `'${id(101)}', '${id(301)}'`;
+    const otherRoster = `'${id(102)}', '${id(302)}'`;
+    await sql(`
+      update public.performance_player_daily_wellness set body_report = ${json(report(
+        sensation(601, "left-achilles"), sensation(602, "left-achilles"),
+        sensation(603, "right-outer-thigh"), sensation(604, "left-inner-knee", "resolved")))}
+      where (organization_id, team_id, player_id, day) = (${ownRoster}, 'player-three', '${today}');
+      update public.performance_player_daily_wellness set body_report = ${json(report(sensation(605, "right-knee")))}
+      where (organization_id, team_id, player_id, day) = (${otherRoster}, 'player-one', '${today}');
+      insert into public.performance_player_daily_wellness
+        (organization_id, team_id, player_id, day, sleep_quality, fatigue, soreness, stress, submitted_at, body_report)
+      values (${ownRoster}, 'player-one', ${localDay} - 30, 1, 1, 1, 1, now(),
+        ${json(report(sensation(606, "left-hip-flexor")))});
+    `);
+    const heatmap = medicalHeatmap(3, 101, 301);
+    const from = (await sql(`select ${localDay} - 29;`)).trim();
+    assert.deepEqual(await readService(heatmap), { from, through: today, regions: [
+      { region: "left-achilles", players: 2, reports: 3 },
+      { region: "right-outer-thigh", players: 1, reports: 1 },
+    ] });
+    assert.equal(await statementOutcome(db, medicalHeatmap(3, 102, 302), service), "42501");
+    assert.equal(await statementOutcome(db, medicalHeatmap(1, 101, 301), service), "42501");
+    assert.equal(await statementOutcome(db, heatmap, { ...service, jwt: { sub: id(1) } }), "42501");
+    for (const role of ["anon", "authenticated"]) {
+      assert.equal(await statementOutcome(db, heatmap, { role, jwt: { sub: id(3) } }), "42501");
+    }
+    assert.deepEqual((await readService(staffReadPain(1, 101, 301, week, "player-one")))
+      .find(({ date }) => date === today), { date: today, painAreas: ["left-ankle", "left-knee", "right-calf"] });
+    const areas = (await readService(staffReadPain(1, 101, 301, week, "player-three")))
+      .find(({ date }) => date === today).painAreas;
+    assert.equal(areas.includes("right-thigh"), true);
+    assert.equal(areas.includes("right-outer-thigh"), false);
+  });
+
+  await t.test("Medical activity context reads only answered evidence for the exact selected player and Wellness day", async () => {
+    await sql(`
+      insert into public.performance_rpe_checkins
+        (organization_id, team_id, activity_id, activity_date, player_id, issued_by, rating, answered_at, answered_by,
+          activity_type, activity_title)
+      values
+      ('${id(101)}','${id(301)}','recorded-match','${today}','player-one','${id(1)}',0,now(),'${id(4)}','match','private snapshot'),
+      ('${id(101)}','${id(301)}','unanswered','${today}','player-one','${id(1)}',null,null,null,null,null),
+      ('${id(101)}','${id(301)}','actor-unverified','${today}','player-one','${id(1)}',5,now(),null,null,null),
+      ('${id(101)}','${id(301)}','recorded-yesterday','${yesterday}','player-one','${id(1)}',4,now(),'${id(4)}','training','prior'),
+      ('${id(101)}','${id(301)}','another-player','${today}','player-three','${id(1)}',4,now(),'${id(10)}','training','other'),
+      ('${id(102)}','${id(302)}','another-team','${today}','player-one','${id(2)}',3,now(),'${id(5)}','training','other');
+    `);
+    const currentDays = `array['${today}']::date[]`;
+    const correct = medicalActivities(3, 101, 301, "player-one", currentDays);
+    assert.deepEqual(await readService(correct), [
+      { activityId: "recorded-match", date: today, type: "match" },
+      { activityId: "session-a", date: today },
+    ]);
+    assert.deepEqual(await readService(medicalActivities(3, 101, 301, "player-four", currentDays)), []);
+    assert.equal(await statementOutcome(db, medicalActivities(1, 101, 301, "player-one", currentDays), service), "42501");
+    assert.equal(await statementOutcome(db, medicalActivities(3, 102, 302, "player-one", currentDays), service), "42501");
+    assert.equal(await statementOutcome(db, correct, { ...service, jwt: { sub: id(1) } }), "42501");
+    assert.equal(await statementOutcome(db, correct, { role: "authenticated", jwt: { sub: id(3) } }), "42501");
+    assert.equal(await statementOutcome(db, medicalActivities(3, 101, 301, "player-one", `array['${tomorrow}']::date[]`),
+      service), "22023");
+  });
+
   await t.test("revoked bindings cannot read or save while Staff history is retained", async () => {
     const { promise: locked, resolve: announceLock, reject: rejectLock } = Promise.withResolvers();
     const revoke = db.pg.start("psql", ["-X", "-qAt", "-w", "-v", "ON_ERROR_STOP=1"], {
@@ -237,6 +370,7 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
     }
     assert.deepEqual(await readService(access(4, "player-one")), { state: "unavailable" });
     assert.deepEqual(await readService(painAccess(4, "player-one")), { state: "unavailable" });
+    assert.deepEqual(await readService(bodyReportAccess(4, "player-one")), { state: "unavailable" });
     assert.deepEqual(await save(access(4, "player-one", responseFields(`'${today}'`))), { state: "unavailable" });
     const history = await readService(staffRead(1, 101, 301, week));
     assert.deepEqual(history.linkedPlayerIds, []);

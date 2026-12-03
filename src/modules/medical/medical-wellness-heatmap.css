@@ -1,0 +1,244 @@
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) {
+  --heat-ink: var(--medical-ink, var(--fs-text-strong, #192838));
+  --heat-muted: var(--medical-muted, var(--fs-text-muted, #52647a));
+  --heat-surface: var(--medical-surface, var(--fs-panel-bg-strong, #fff));
+  --heat-muted-surface: var(--medical-surface-muted, var(--fs-control-muted, #f1f5f9));
+  --heat-line: var(--medical-line, #d7e0e9);
+  --heat-action: var(--medical-action, var(--fs-control-action, #16528d));
+  --heat-low: #16828b;
+  --heat-medium: #176aba;
+  --heat-high: #423b9e;
+  color: var(--heat-ink);
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+.medical-wellness-heatmap {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 53rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--heat-line);
+  border-radius: 1.15rem;
+  overflow: hidden;
+  background: var(--heat-surface);
+  box-shadow: 0 1rem 4rem rgba(14, 26, 43, .2);
+}
+
+.medical-wellness-heatmap[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.medical-wellness-heatmap::backdrop { background: rgba(19, 34, 56, .48); }
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) :is(h2, h3, h4, p, ul) { margin: 0; }
+[data-heat="low"]:is(.medical-wellness-heatmap-legend-item, .medical-wellness-heatmap-marker, .medical-wellness-heatmap-area-count) { --heat-mark: var(--heat-low); }
+[data-heat="medium"]:is(.medical-wellness-heatmap-legend-item, .medical-wellness-heatmap-marker, .medical-wellness-heatmap-area-count) { --heat-mark: var(--heat-medium); }
+[data-heat="high"]:is(.medical-wellness-heatmap-legend-item, .medical-wellness-heatmap-marker, .medical-wellness-heatmap-area-count) { --heat-mark: var(--heat-high); }
+
+.medical-wellness-heatmap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: clamp(.8rem, 2.7vw, 1.25rem);
+  border-bottom: 1px solid var(--heat-line);
+}
+
+.medical-wellness-heatmap-heading { display: grid; gap: .18rem; }
+.medical-wellness-heatmap-title { font-size: clamp(1.16rem, 3vw, 1.5rem); line-height: 1.18; letter-spacing: -.025em; }
+.medical-wellness-heatmap-date { color: var(--heat-muted); font-variant-numeric: tabular-nums; }
+.medical-wellness-heatmap-date:empty { display: none; }
+
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .4rem .6rem;
+  border: 1px solid var(--heat-line);
+  border-radius: .55rem;
+  color: var(--heat-ink);
+  background: var(--heat-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) button:focus-visible {
+  outline: 2px solid var(--heat-action);
+  outline-offset: 2px;
+}
+
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) button[aria-pressed="true"] {
+  border-color: var(--heat-action);
+  color: var(--heat-action);
+  background: color-mix(in srgb, var(--heat-action) 9%, var(--heat-surface));
+}
+
+.medical-wellness-heatmap :is(.medical-wellness-heatmap-close, .medical-wellness-heatmap-retry) {
+  flex-shrink: 0;
+  padding-inline: .85rem;
+}
+
+.medical-wellness-heatmap-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(.7rem, 2.7vw, 1.25rem);
+}
+
+.medical-wellness-heatmap-description { color: var(--heat-muted); padding-bottom: .8rem; }
+
+.medical-wellness-heatmap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: .85rem;
+}
+
+.medical-wellness-heatmap-map-panel,
+.medical-wellness-heatmap-list-panel {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--heat-line);
+  border-radius: .8rem;
+  background: var(--heat-muted-surface);
+}
+
+.medical-wellness-heatmap-map-panel { position: sticky; top: 0; }
+
+.medical-wellness-heatmap-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .25rem;
+}
+
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) .medical-wellness-heatmap-view-button {
+  padding-inline: .13rem;
+  font-size: .76rem;
+}
+
+.medical-wellness-heatmap-figure {
+  position: relative;
+  width: min(55%, 10.75rem);
+  min-width: min(100%, 8.5rem);
+  margin-inline: auto;
+  aspect-ratio: 344 / 640;
+}
+
+.medical-wellness-heatmap-athlete { display: block; width: 100%; height: auto; }
+.medical-wellness-heatmap-markers { position: absolute; inset: 0; pointer-events: none; }
+
+.medical-wellness-heatmap-marker {
+  position: absolute;
+  translate: -50% -50%;
+  width: .63rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--heat-mark);
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.medical-wellness-heatmap-marker[data-heat="medium"] { width: .73rem; }
+.medical-wellness-heatmap-marker[data-heat="high"] { width: .84rem; }
+
+.medical-wellness-heatmap-marker.is-selected {
+  z-index: 1;
+  outline: 2px solid var(--heat-mark);
+  outline-offset: 2px;
+}
+
+.medical-wellness-heatmap-orientation {
+  text-align: center;
+  color: var(--heat-muted);
+  font-size: .73rem;
+}
+
+.medical-wellness-heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: .7rem;
+  row-gap: .15rem;
+  padding: 0;
+  list-style: none;
+  font-size: .76rem;
+}
+
+.medical-wellness-heatmap-legend-item,
+.medical-wellness-heatmap-area-count { font-variant-numeric: tabular-nums; }
+
+.medical-wellness-heatmap-legend-item::before,
+.medical-wellness-heatmap-area-count[data-heat] .medical-wellness-heatmap-count-label::before {
+  display: inline-block;
+  width: .52rem;
+  aspect-ratio: 1;
+  margin-inline-end: .29rem;
+  border-radius: 50%;
+  background: var(--heat-mark);
+  content: "";
+}
+
+.medical-wellness-heatmap-map-detail {
+  min-height: 2.4em;
+  text-align: center;
+  padding-block: .35rem;
+  border-top: 1px solid var(--heat-line);
+  color: var(--heat-muted);
+  font-size: .81rem;
+}
+
+.medical-wellness-heatmap-section-title { font-size: 1rem; padding-inline: .1rem; }
+.medical-wellness-heatmap-areas { display: grid; gap: .48rem; padding: 0; list-style: none; }
+
+.medical-wellness-heatmap-area {
+  padding: .5rem;
+  border: 1px solid var(--heat-line);
+  border-radius: .65rem;
+  background: var(--heat-surface);
+}
+
+.medical-wellness-heatmap-area-label { padding: 0 .15rem .35rem; font-size: .9rem; }
+.medical-wellness-heatmap-area-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; }
+.medical-wellness-heatmap-area-center { display: grid; }
+
+:is(.medical-wellness-heatmap, .medical-wellness-player-map) .medical-wellness-heatmap-area-count {
+  display: grid;
+  align-content: center;
+  gap: .14rem;
+  min-width: 0;
+  padding: .3rem .35rem;
+  text-align: start;
+  font-size: .76rem;
+  line-height: 1.3;
+}
+
+.medical-wellness-heatmap-area-side { font-weight: 650; }
+.medical-wellness-heatmap-count-label { color: var(--heat-muted); font-weight: 500; }
+.medical-wellness-heatmap-status { display: grid; justify-items: start; gap: .8rem; padding: .25rem; }
+
+.medical-wellness-player-map { container-type: inline-size; min-width: 0; }
+.medical-wellness-player-map > .medical-wellness-heatmap-section-title { margin-block-end: .25rem; }
+.medical-wellness-player-map .medical-wellness-heatmap-map-panel { position: static; }
+.medical-wellness-player-map .medical-wellness-heatmap-figure { width: min(50%, 9.5rem); }
+
+@container (max-width: 35rem) {
+  .medical-wellness-player-map .medical-wellness-heatmap-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 42rem) {
+  .medical-wellness-heatmap { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  .medical-wellness-heatmap-layout { grid-template-columns: minmax(0, 1fr); }
+  .medical-wellness-heatmap-map-panel { position: static; }
+  .medical-wellness-heatmap-figure { width: min(46%, 9.5rem); }
+}
+
+@media (forced-colors: active) {
+  .medical-wellness-heatmap-marker { border: 1px solid Canvas; background: CanvasText; }
+  .medical-wellness-heatmap-marker.is-selected { outline-color: Highlight; }
+}

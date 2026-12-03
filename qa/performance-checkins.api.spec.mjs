@@ -281,7 +281,7 @@ test("Staff loads pain locations only for the selected player and joins only val
   const options = { now, rpc: async (name, fields) => {
     calls.push({ name, fields });
     if (name === "read_performance_player_checkin_pain_areas") return [
-      { date: submitted.date, painAreas: ["left-knee", "right-calf"] },
+      { date: submitted.date, painAreas: ["left-knee", "right-calf", "right-thigh"], bodyReport: { note: "Private" } },
       { date: session.date, painAreas: ["right-knee"] },
       { date: "2026-11-27", painAreas: ["invented-code"] },
     ];
@@ -306,7 +306,7 @@ test("Staff loads pain locations only for the selected player and joins only val
     p_actor_id: user, p_organization_id: "org", p_team_id: "team", p_week: week, p_player_id: players[0].id,
   } });
   expect(detail.payload.wellness.filter((entry) => entry.painAreaLabels)).toEqual([
-    { ...submitted, painAreaLabels: ["Left knee", "Right calf"] },
+    { ...submitted, painAreaLabels: ["Left knee", "Right calf", "Right thigh"] },
   ]);
 });
 

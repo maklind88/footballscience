@@ -3,13 +3,60 @@ const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-secur
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange } = require("./_lib/performance-gps-range.js");
-const { resolvePerformanceTeam, readPerformanceSources } = require("./_lib/performance-load-sources.js");
+const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources } = require("./_lib/performance-load-sources.js");
 
-const { handleStaffCheckins } = require("./_lib/performance-checkins.js");
+const { callCheckinRpc, handleStaffCheckins } = require("./_lib/performance-checkins.js");
+const { isUuid } = require("./_lib/leaderboard-contract.js");
+const { projectWellnessBodyHistory, projectWellnessBodyHeatmap } = require("./_lib/wellness-body-report.cjs");
+
+const { readMedicalWellnessPolicy } = require("./_lib/medical-wellness-policy.cjs");
+const { evaluateWellnessReviewRules } = require("./_lib/wellness-body-review-rules.cjs");
+const { readMedicalWellnessActivityContext } = require("./_lib/medical-wellness-activity-context.cjs");
 
 const route = "/api/performance-load-plan";
 const metrics = ["distance", "hsr", "sprint"];
 const unavailable = "Saved load plans are temporarily unavailable. Try again.";
+const medicalReportUnavailable = "Wellness reports are temporarily unavailable.";
+
+async function readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy, readActivities, heatmap }) {
+  const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return fail(405, "Method not allowed.");
+  }
+  const teamId = params.get("teamId");
+  const playerId = params.get("player");
+  if (params.size !== (heatmap ? 2 : 3) || !isUuid(teamId) || teamId !== teamId.trim().toLowerCase() ||
+      (!heatmap && (!playerId || playerId.length > 193 || playerId !== playerId.trim() || /[\u0000-\u001f\u007f]/.test(playerId)))) {
+    return fail(400, heatmap ? "Choose one verified team." : "Choose one verified team and Squad player.");
+  }
+  const forbidden = "Active Medical team membership is required.";
+  try {
+    const platform = await readScope(actor);
+    if (!platform.ok) return platform.status >= 500 ? fail(503, medicalReportUnavailable) : fail(403, forbidden);
+    const memberships = (platform.scope?.memberships ?? []).filter(({ role }) => role === "medical");
+    const teams = (platform.scope?.teams ?? []).filter(({ id }) => id === teamId);
+    if (!memberships.length || teams.length !== 1) return fail(403, forbidden);
+    const scope = await resolveTeam({ ...platform, scope: { ...platform.scope, memberships, teams } }, "read");
+    if (!scope || scope.teamId !== teamId || scope.actor.role !== "medical") return fail(403, forbidden);
+    if (!enforceApiPermission(req, res, { route, actor: scope.actor, requireAuth: true }).ok) return;
+    const fields = { p_actor_id: scope.actor.id, p_team_id: scope.teamId, p_organization_id: scope.organizationId };
+    if (heatmap) {
+      const aggregation = projectWellnessBodyHeatmap(await readBodyReports("read_performance_medical_wellness_body_heatmap", fields));
+      return sendJson(res, 200, { ok: true, ...aggregation });
+    }
+    const playerFields = { ...fields, p_player_id: playerId };
+    const reports = projectWellnessBodyHistory(await readBodyReports("read_performance_medical_wellness_body_reports", playerFields));
+    const [policy, activityContext] = await Promise.all([
+      readBodyPolicy(scope).catch(() => null),
+      readMedicalWellnessActivityContext(playerFields, reports, { rpc: readBodyReports, readActivities }).catch(() => []),
+    ]);
+    const reviewAlerts = policy ? evaluateWellnessReviewRules(reports, policy.alerts) : [];
+    return sendJson(res, 200, { ok: true, reports, ...(reviewAlerts.length ? { reviewAlerts } : {}), activityContext });
+  } catch (error) {
+    return error?.code === "42501" ? fail(403, forbidden) : fail(503, medicalReportUnavailable);
+  }
+}
 
 function weekEnd(week) {
   if (typeof week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return "";
@@ -72,7 +119,8 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
-  checkins = handleStaffCheckins,
+  checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
+  readMedicalActivities = readPerformanceActivities,
 } = {}) {
   return async function performanceLoadPlan(req, res) {
     sendCorsHeaders(res);
@@ -85,9 +133,15 @@ function createPerformanceLoadPlanHandler({
       const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
       const options = { route, actor, requireAuth: true };
       if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
+      const params = new URL(req.url, "http://localhost").searchParams;
+      const view = params.get("view");
+      if (view === "wellness-body-reports" || view === "wellness-body-heatmap") {
+        return readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy,
+          readActivities: readMedicalActivities,
+          heatmap: view === "wellness-body-heatmap" });
+      }
       const write = req.method === "POST";
       const body = write ? await parseJsonBody(req, { maxBytes: 384 * 1024 }) : null;
-      const params = new URL(req.url, "http://localhost").searchParams;
       const week = write ? body?.week : params.get("week");
       const end = weekEnd(week);
       const gpsRange = !write && params.get("view") === "gps-range";

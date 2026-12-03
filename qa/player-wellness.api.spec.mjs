@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import wellness from "../apps/player/server/wellness.cjs";
 import painAreaTaxonomy from "../api/_lib/wellness-pain-areas.cjs";
+import bodyReportTaxonomy from "../api/_lib/wellness-body-report.cjs";
 import platformSecurity from "../api/_lib/platform-security.js";
 
 const actor = { id: "a6fab77f-66aa-4dd0-84d7-b6de00107bcc", role: "guest", status: "active", playerOnly: true };
@@ -10,6 +11,13 @@ const date = "2026-11-30";
 const inputs = { sleepQuality: 4, fatigue: 3, soreness: 2, stress: 5 };
 const submittedAt = "2026-12-01T02:45:00Z";
 const binding = { actor, playerId };
+const noPain = { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] };
+const sensation = {
+  id: "44e5e1b9-6aa5-4774-8e3c-c468fa304e96", region: "left-achilles", view: "back",
+  type: "dull-ache", intensity: 4, onset: "after-training", development: "same",
+  triggers: ["deceleration", "walking"], impact: "noticeable", status: "new", note: "Self report",
+};
+const reported = { ...noPain, mode: "reported", sensations: [sensation] };
 
 test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
 
@@ -31,6 +39,11 @@ async function request(method, options = {}) {
       return options.binding ?? binding;
     },
     readRoster: async () => options.roster ?? [{ id: playerId }],
+    bodyReportEnabled: () => options.enabled === true,
+    readBodyReportContext: () => {
+      if (options.contextError) throw new Error("Context unavailable.");
+      return options.context;
+    },
     rpc: async (name, fields) => {
       calls.push({ name, fields });
       return options.rpc ? options.rpc() : { date, entry: null };
@@ -59,6 +72,70 @@ test("Wellness reads and saves only the bound active player and projects no priv
       p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5,
     },
   }]);
+});
+
+test("body reports require explicit eligibility, preserve legacy calls, and return only the normalized receipt", async () => {
+  const body = { date, ...inputs, bodyReport: reported };
+  expect(await request("POST", { body })).toMatchObject({ status: 403, calls: [] });
+  expect(await request("GET", { enabled: true, binding: { ...binding, demo: true } }))
+    .toMatchObject({ body: { practice: true }, calls: [] });
+  const history = [{ date: "2026-11-29", bodyReport: noPain }];
+  const result = { date, entry: { ...inputs, submittedAt, bodyReport: reported, privateNotes: "omit" }, history };
+  expect(await request("GET", { enabled: true, rpc: () => result,
+    context: { knee: ["walking"], "left-achilles": ["specific-movement"], imaginary: ["walking"], chest: ["fake"] },
+  })).toMatchObject({ status: 200, body: { ok: true, date, history, bodyReportEnabled: true,
+    bodyReportContext: { knee: ["walking"], "left-achilles": ["specific-movement"] } } });
+
+  const saved = await request("POST", { enabled: true, rpc: () => result, body: {
+    ...body, bodyReport: { ...reported, sensations: [{ ...sensation, triggers: ["walking", "deceleration"], note: " Self \n report " }] },
+  } });
+  expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt, bodyReport: reported }, history,
+    bodyReportEnabled: true });
+  expect(saved.calls).toEqual([{ name: "access_player_daily_wellness_with_body_report", fields: {
+    p_user_id: actor.id, p_player_id: playerId, p_expected_day: date,
+    p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5, p_body_report: reported,
+  } }]);
+  const explicitNone = await request("POST", { enabled: true,
+    contextError: true, body: { date, bodyReport: noPain }, rpc: () => ({ date, entry: { ...inputs, submittedAt, bodyReport: noPain } }) });
+  expect(explicitNone.status).toBe(200);
+  expect(explicitNone.calls[0].fields).toEqual({
+    p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_body_report: noPain,
+  });
+});
+
+test("body reports reject out-of-contract details, mixed formats, and revised receipts", async () => {
+  const withItem = (item) => ({ ...reported, sensations: [{ ...sensation, ...item }] });
+  const invalid = [null, { ...noPain, sensations: [sensation] }, { ...reported, version: 2 },
+    { ...reported, mapVersion: "unknown" }, { ...reported, sensations: [] },
+    { ...reported, sensations: [sensation, sensation] },
+    ...[
+      { type: "diagnosis" }, { region: "unknown" }, { id: "not-a-uuid" }, { intensity: 11 }, { intensity: 2.5 },
+      { point: { view: "front", x: 0.2, y: 0.5 } }, { point: { view: "back", x: -1, y: 0.5 } },
+      { previousId: sensation.id }, { triggers: ["walking", "walking"] }, { status: "cleared" }, { medicalCaseId: "other" },
+    ].map(withItem),
+  ];
+  for (const bodyReport of invalid) {
+    expect(await request("POST", { enabled: true, body: { date, ...inputs, bodyReport } }))
+      .toMatchObject({ status: 400, calls: [] });
+  }
+  expect(await request("POST", { enabled: true, body: { date, ...inputs, bodyReport: reported, painAreas: ["left-knee"] } }))
+    .toMatchObject({ status: 400, calls: [] });
+  expect(await request("POST", { enabled: true, body: { date, bodyReport: "x".repeat(24 * 1024) } }))
+    .toMatchObject({ status: 413, calls: [] });
+  expect(await request("POST", { enabled: true, body: { date, ...inputs, bodyReport: reported },
+    rpc: () => ({ date, entry: { ...inputs, submittedAt, bodyReport: noPain } }) })).toMatchObject({ status: 503 });
+  expect(bodyReportTaxonomy.regions.size).toBe(62);
+});
+
+test("all 16 reports can carry 200 Unicode characters within the enabled request limit", async () => {
+  const accepted = { ...reported, sensations: Array.from({ length: 16 }, (_, index) => ({
+    ...sensation, id: `44e5e1b9-6aa5-4774-8e3c-${String(index).padStart(12, "0")}`, note: "🏃".repeat(200),
+  })) };
+  const body = { date, ...inputs, bodyReport: accepted };
+  expect(Buffer.byteLength(JSON.stringify(body), "utf8")).toBeGreaterThan(8192);
+  expect(await request("POST", { enabled: true, body,
+    rpc: () => ({ date, entry: { ...inputs, submittedAt, bodyReport: accepted } }) }))
+    .toMatchObject({ status: 200, body: { entry: { bodyReport: accepted } } });
 });
 
 test("Wellness accepts named regions in a new check-in or as a separate same-day supplement", async () => {

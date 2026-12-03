@@ -3,6 +3,7 @@ const {
   sendCorsHeaders,
   sendJson,
 } = require("./_lib/supabase-admin.js");
+const { handleMedicalWellnessPolicy, handleMedicalWellnessInbox } = require("./_lib/medical-wellness-policy.cjs");
 const { handleMedicalDatabaseRequest } = require("./_lib/medical-database.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 
@@ -30,6 +31,9 @@ module.exports = async (req, res) => {
   }
 
   try {
+    const params = new URL(req.url || "/api/medical", "https://footballscience.xyz").searchParams;
+    if (params.get("view") === "wellness-body-inbox") return await handleMedicalWellnessInbox(req, res, actor, params);
+    if (params.get("view") === "wellness-body-policy") return await handleMedicalWellnessPolicy(req, res, actor, params);
     return await handleMedicalDatabaseRequest(req, res, actor);
   } catch (error) {
     if (error?.code === "BODY_TOO_LARGE" || error?.status === 413) {

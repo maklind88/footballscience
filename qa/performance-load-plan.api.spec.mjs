@@ -5,7 +5,7 @@ import sourceContracts from "../api/_lib/performance-load-sources.js";
 import rangeContracts from "../api/_lib/performance-gps-range.js";
 
 const { createPerformanceLoadPlanHandler } = endpoint;
-const { resolvePerformanceTeam, readPerformanceSources } = sourceContracts;
+const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources } = sourceContracts;
 const actorId = "5fde923a-69d6-4806-ba5c-c6a47cef514f";
 const teamId = "c42c5d9e-d78b-4267-9ad8-1663360a84fe";
 const organizationId = "8065153f-58c1-4955-a0ee-361a4255431b";
@@ -29,7 +29,8 @@ function platformFixture(roles = ["performance"]) {
 async function send(handler, method, body, signedIn = true, requestedWeek = week, view = "", query = {}) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
   req.method = method;
-  req.url = `/api/performance-load-plan?${new URLSearchParams({ week: requestedWeek, view, ...query })}`;
+  const params = view.startsWith("wellness-body-") ? { view, ...query } : { week: requestedWeek, view, ...query };
+  req.url = `/api/performance-load-plan?${new URLSearchParams(params)}`;
   req.headers = signedIn ? { authorization: "Bearer example" } : {};
   const headers = {};
   const res = {
@@ -40,10 +41,17 @@ async function send(handler, method, body, signedIn = true, requestedWeek = week
   return { status: res.statusCode, body: res.body, headers };
 }
 
-function fixture({ roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources } = {}) {
+function fixture({
+  roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
+  readBodyPolicy = async () => null, medicalActivities = [],
+} = {}) {
   const calls = [];
   const handler = createPerformanceLoadPlanHandler({
-    readActuals, readGpsSnapshots,
+    readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy,
+    readMedicalActivities: async (from, end) => {
+      calls.push({ activityRange: [from, end] });
+      return medicalActivities;
+    },
     readActor: async (auth) => auth ? { id: actorId, role: "admin" } : null,
     readScope: async () => platformFixture(roles),
     resolveTeam: (platform, action) => resolvePerformanceTeam(platform, action, async (table, query) => {
@@ -66,6 +74,129 @@ function fixture({ roles, tenantMatch = true, conflict = false, readActuals, rea
   });
   return { handler, calls };
 }
+
+test("full Wellness body history requires explicit exact Medical membership and one Squad player", async () => {
+  const report = { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] };
+  const readBodyReports = async (operation, fields) => {
+    if (operation === "read_performance_medical_wellness_activity_context") return [];
+    expect(operation).toBe("read_performance_medical_wellness_body_reports");
+    expect(fields).toEqual({
+      p_actor_id: actorId, p_team_id: teamId, p_organization_id: organizationId, p_player_id: "squad-athlete",
+    });
+    return [{ date: week, bodyReport: report, owner_id: "private" }];
+  };
+  const view = "wellness-body-reports";
+  const query = { teamId, player: "squad-athlete" };
+  const medical = fixture({ roles: ["admin", "medical"], readBodyReports });
+  const read = (handler, options = {}) => send(handler, options.method ?? "GET", undefined, options.signedIn ?? true,
+    week, view, options.query ?? query);
+  const result = await read(medical.handler);
+  expect(result).toMatchObject({ status: 200, body: {
+    ok: true, reports: [{ date: week, bodyReport: report }], activityContext: [],
+  } });
+  expect(result.headers["cache-control"]).toBe("private, no-store");
+  expect((await read(medical.handler, { signedIn: false })).status).toBe(401);
+  expect((await read(medical.handler, { method: "POST" })).status).toBe(405);
+  expect((await read(medical.handler, { query: { player: "squad-athlete" } })).status).toBe(400);
+  expect((await read(medical.handler, { query: { ...query, teamId: actorId } })).status).toBe(403);
+  const blocked = () => { throw new Error("Unauthorized scope reached the report store."); };
+  for (const roles of [["performance"], ["admin"], ["club-admin"], ["coach"]]) {
+    expect((await read(fixture({ roles, readBodyReports: blocked }).handler)).status).toBe(403);
+  }
+  expect((await read(fixture({ roles: ["medical"], tenantMatch: false, readBodyReports: blocked }).handler)).status).toBe(403);
+  expect(medical.calls).toEqual([]);
+});
+
+test("Medical activity context only describes exact recorded RPE and preserves review alerts", async () => {
+  const sensation = { id: actorId, region: "left-calf", view: "back", type: "tightness", intensity: 3 };
+  const reports = [{ date: week, bodyReport: { version: 1, mapVersion: "athlete-v1", mode: "reported", sensations: [sensation] } }];
+  const exact = { id: "training", date: week, type: "training", title: " Main training ", note: "private" };
+  const activities = [exact,
+    { ...exact, id: "match", type: "match", title: "Match" },
+    { ...exact, id: "wrong-date", date: "2026-11-24" },
+    { ...exact, id: "wrong-type", type: "match" },
+    { ...exact, id: "cancelled", status: "cancelled" },
+    { ...exact, id: "private", visibility: "staff" },
+    { ...exact, id: "scheduled-only" },
+  ];
+  const scopedReplies = async (operation, fields) => {
+    expect(fields).toMatchObject({
+      p_actor_id: actorId, p_team_id: teamId, p_organization_id: organizationId, p_player_id: "squad-athlete",
+    });
+    if (operation === "read_performance_medical_wellness_body_reports") return reports;
+    expect(operation).toBe("read_performance_medical_wellness_activity_context");
+    expect(fields.p_report_days).toEqual([week]);
+    return [
+      { activityId: "training", date: week, rating: 0, answeredBy: "private" },
+      { activityId: "match", date: week, type: "match", rating: 7 },
+      ...["wrong-date", "wrong-type", "cancelled", "private", "missing"].map((activityId) => ({
+        activityId, date: week, type: "training",
+      })),
+    ];
+  };
+  const { handler, calls } = fixture({ roles: ["medical"], medicalActivities: activities,
+    readBodyReports: scopedReplies, readBodyPolicy: async () => ({ alerts: { new: true } }) });
+  const response = await send(handler, "GET", undefined, true, week, "wellness-body-reports", { teamId, player: "squad-athlete" });
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({ ok: true, reports,
+    reviewAlerts: [{ id: sensation.id, date: week, reasons: ["new"] }],
+    activityContext: [
+      { date: week, type: "training", title: "Main training", source: "recorded-rpe" },
+      { date: week, type: "match", title: "Match", source: "recorded-rpe" },
+    ],
+  });
+  expect(calls).toEqual([{ activityRange: [week, "2026-11-24"] }]);
+
+  const missing = fixture({ roles: ["medical"], readBodyReports: scopedReplies });
+  const unavailable = await send(missing.handler, "GET", undefined, true, week, "wellness-body-reports",
+    { teamId, player: "squad-athlete" });
+  expect(unavailable.body).toEqual({ ok: true, reports, activityContext: [] });
+});
+
+test("the Medical activity source reads only the central Schedule and drops ambiguous activity IDs", async () => {
+  const selected = { id: "active", date: week, type: "training", title: "Training" };
+  const events = [selected,
+    { ...selected, id: "duplicate" }, { ...selected, id: "duplicate", date: "2026-11-24" },
+    { ...selected, id: "deleted", deletedAt: "2026-11-23" }, { ...selected, id: "outside", date: "2026-11-22" },
+  ];
+  const reads = [];
+  expect(await readPerformanceActivities(week, "2026-11-24", async (key) => {
+    reads.push(key);
+    return { value: JSON.stringify({ events }) };
+  })).toEqual([selected]);
+  expect(reads).toEqual(["football-schedule-v1"]);
+});
+
+test("the Medical team heatmap returns only bounded counts and requires exact Medical membership", async () => {
+  const view = "wellness-body-heatmap";
+  const query = { teamId };
+  const stored = { from: "2026-11-01", through: "2026-11-30", regions: [
+    { region: "left-achilles", players: 2, reports: 3, playerIds: ["private"], note: "private" },
+  ], exposures: ["private"], notes: "private" };
+  const readBodyReports = async (operation, fields) => {
+    expect(operation).toBe("read_performance_medical_wellness_body_heatmap");
+    expect(fields).toEqual({ p_actor_id: actorId, p_team_id: teamId, p_organization_id: organizationId });
+    return stored;
+  };
+  const request = (handler, requestedQuery = query) => send(handler, "GET", undefined, true, week, view, requestedQuery);
+  const medical = fixture({ roles: ["medical"], readBodyReports });
+  expect(await request(medical.handler)).toMatchObject({
+    status: 200,
+    body: { ok: true, from: stored.from, through: stored.through, regions: [{ region: "left-achilles", players: 2, reports: 3 }] },
+  });
+  expect((await request(medical.handler, { ...query, from: "2026-01-01" })).status).toBe(400);
+  expect((await request(medical.handler, { ...query, player: "squad-athlete" })).status).toBe(400);
+  expect((await request(medical.handler, { teamId: actorId })).status).toBe(403);
+  expect((await request(fixture({ roles: ["performance", "admin"], readBodyReports }).handler)).status).toBe(403);
+  expect((await request(fixture({ roles: ["medical"], tenantMatch: false, readBodyReports }).handler)).status).toBe(403);
+  for (const invalid of [
+    { ...stored, from: "2026-10-31" },
+    { ...stored, regions: [{ region: "invalid", players: 1, reports: 1 }] },
+    { ...stored, regions: [{ region: "left-achilles", players: 1, reports: 31 }] },
+  ]) {
+    expect((await request(fixture({ roles: ["medical"], readBodyReports: async () => invalid }).handler)).status).toBe(503);
+  }
+});
 
 test("saved load plans use exact team membership and preserve zero values and revisions", async () => {
   const { handler, calls } = fixture({ roles: ["coach", "performance"] });

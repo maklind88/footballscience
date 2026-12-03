@@ -83,12 +83,22 @@ async function readPerformanceRoster(readState = readSnapshot, { squadOnly = fal
   return (squadOnly ? selectPerformanceSquadPlayers : selectActivePerformanceProfiles)(squad);
 }
 
-async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true } = {}) {
-  const [squad, scheduleEntry, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
-    readRosterState(readState), readState(scheduleKey), import("../../src/modules/performance/performance-squad-roster.mjs"),
-  ]);
+async function readPerformanceActivities(week, end, readState = readSnapshot) {
+  const scheduleEntry = await readState(scheduleKey);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
   if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
+  return uniqueById(schedule.events)
+    .filter(({ id, date, type, archivedAt, deletedAt }) =>
+      id.length <= 180 && activityTypes.has(type) && typeof date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= week && date < end && !archivedAt && !deletedAt
+    );
+}
+
+async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true } = {}) {
+  const [squad, activities, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
+    readRosterState(readState), readPerformanceActivities(week, end, readState),
+    import("../../src/modules/performance/performance-squad-roster.mjs"),
+  ]);
 
   const squadPlayers = selectPerformanceSquadPlayers(squad);
   const players = squadOnly ? squadPlayers : selectActivePerformanceProfiles(squad);
@@ -97,11 +107,6 @@ async function readPerformanceSources(week, end, readState = readSnapshot, { squ
   const roleKeys = players.map(({ position, roleGroup }) => position || roleGroup)
     .filter((role) => typeof role === "string" && role.trim() && role.length <= 195)
     .map((role) => `role:${role}`);
-  const activities = uniqueById(schedule.events)
-    .filter(({ id, date, type, archivedAt, deletedAt }) =>
-      id.length <= 180 && activityTypes.has(type) && typeof date === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= week && date < end && !archivedAt && !deletedAt
-    );
   const activityIds = activities.map(({ id }) => id);
 
   return { players, squadPlayerIds, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
@@ -111,4 +116,4 @@ function readPlayerPortalSources(week, end) {
   return readPerformanceSources(week, end, readSnapshot, { squadOnly: false });
 }
 
-module.exports = { resolvePerformanceTeam, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources };
+module.exports = { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources };

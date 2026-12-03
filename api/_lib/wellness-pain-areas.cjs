@@ -15,11 +15,18 @@ const wellnessPainAreaLabels = Object.freeze({
   ]))),
 });
 
-function normalizePainAreas(areas) {
-  if (!Array.isArray(areas) || areas.length < 1 || areas.length > Object.keys(wellnessPainAreaLabels).length ||
+const performancePainAreaLabels = Object.freeze({
+  ...wellnessPainAreaLabels, "left-thigh": "Left thigh", "right-thigh": "Right thigh",
+});
+
+function normalizeAreas(areas, labels) {
+  if (!Array.isArray(areas) || areas.length < 1 || areas.length > Object.keys(labels).length ||
       new Set(areas).size !== areas.length ||
-      areas.some((area) => typeof area !== "string" || !Object.hasOwn(wellnessPainAreaLabels, area))) return null;
+      areas.some((area) => typeof area !== "string" || !Object.hasOwn(labels, area))) return null;
   return [...areas].sort();
 }
 
-module.exports = { normalizePainAreas, wellnessPainAreaLabels };
+const normalizePainAreas = (areas) => normalizeAreas(areas, wellnessPainAreaLabels);
+const normalizePerformancePainAreas = (areas) => normalizeAreas(areas, performancePainAreaLabels);
+
+module.exports = { normalizePainAreas, wellnessPainAreaLabels, normalizePerformancePainAreas, performancePainAreaLabels };

@@ -9,6 +9,7 @@
 }
 
 #sessionPlannerWorkspace .session-planner-grid {
+  --session-visual-panel-top-padding: .3rem;
   grid-template-columns: minmax(0, .7fr) minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
@@ -18,7 +19,7 @@
 }
 
 #sessionPlannerWorkspace .session-tool-panel:has(> .session-media-drop) {
-  padding-block-start: .3rem;
+  padding-block-start: var(--session-visual-panel-top-padding);
   padding-inline: .5rem;
 }
 
@@ -798,6 +799,23 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 }
 
 @media (min-width: 1181px) {
+  #sessionPlannerWorkspace .session-tools-card:has(> .session-tool-panel > .session-media-drop) {
+    /* Give the nested visual toolbar the same top inset as the builder toolbar. */
+    padding-block-start: calc(1rem - var(--session-visual-panel-top-padding) - 1px);
+  }
+
+  #sessionPlannerWorkspace :is(.session-builder-toolbar, .session-media-actions) {
+    min-block-size: 2.5rem;
+  }
+
+  #sessionPlannerWorkspace .session-media-actions {
+    align-items: center;
+  }
+
+  #sessionPlannerWorkspace .session-media-drop {
+    row-gap: 0;
+  }
+
   #sessionPlannerWorkspace .session-add-menu {
     left: 0;
     right: auto;

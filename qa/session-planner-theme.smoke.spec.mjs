@@ -479,6 +479,16 @@ for (const viewport of [
         await expect(icon).toHaveCSS("width", "14px");
         await expect(icon).toHaveCSS("height", "14px");
       }
+      if (viewport.width >= 1181) {
+        const centerInCard = (element) => {
+          const bounds = element.getBoundingClientRect();
+          return bounds.top + bounds.height / 2 - element.closest(".session-card").getBoundingClientRect().top;
+        };
+        const saveCenter = await root.locator(".session-builder-toolbar .session-builder-action-button-save").evaluate(centerInCard);
+        for (const action of await visualActions.getByRole("button").all()) {
+          expect(await action.evaluate(centerInCard)).toBeCloseTo(saveCenter, 0);
+        }
+      }
       await expect(exerciseVisual.locator('input[type="file"]')).toHaveCount(0);
       const exercisePreview = exerciseVisual.locator(".session-media-preview");
       await expect(exercisePreview).toHaveCSS("border-top-width", "0px");

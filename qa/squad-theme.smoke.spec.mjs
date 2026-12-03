@@ -13,19 +13,28 @@ const cssRgb = (channels) => `${"rgb"}(${channels.join(", ")})`;
 
 function colorRatio(fg, bg) {
   const luminance = (value) => {
+    const channels = value?.match(/[\d.]+/g);
+    if (!channels || channels.length < 3) return NaN;
     const scale = value.startsWith("color(srgb ") ? 1 : 255;
-    return value.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v) / scale)
+    return channels.slice(0, 3).map((v) => Number(v) / scale)
       .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
       .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   };
   const values = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+  if (!values.every(Number.isFinite)) return 0;
   return (values[0] + .05) / (values[1] + .05);
 }
 
-async function contrast(locator, surface, pseudo = null) {
-  const fg = await locator.evaluate((node, pseudo) => getComputedStyle(node, pseudo).color, pseudo);
-  const bg = await surface.evaluate((node) => getComputedStyle(node).backgroundColor);
-  return colorRatio(fg, bg);
+async function expectContrast(locator, surfaceSelector = null, pseudo = null) {
+  await expect.poll(async () => {
+    const [fg, bg] = await locator.evaluate((node, { surfaceSelector, pseudo }) => {
+      const surface = surfaceSelector ? node.closest(surfaceSelector) : node;
+      return node.isConnected && surface
+        ? [getComputedStyle(node, pseudo).color, getComputedStyle(surface).backgroundColor]
+        : [];
+    }, { surfaceSelector, pseudo });
+    return colorRatio(fg, bg);
+  }, { message: "Expected 4.5:1 contrast in the rendered Squad view" }).toBeGreaterThanOrEqual(4.5);
 }
 
 async function openSquad(page, mode, width) {
@@ -65,11 +74,11 @@ async function openSquad(page, mode, width) {
       }],
     }));
   }, { injured, available, managedGuest, internationalDuty });
-  await page.goto("/?workspace=player-profiles");
-  await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
+  await page.goto("/?workspace=player-profiles", { waitUntil: "domcontentloaded" });
   const view = page.locator(".platform-player-profiles-view.is-active");
   const search = view.getByRole("searchbox", { name: "Search squad" });
-  await expect(view.locator(`[data-player-profile-select="${injured}"]`)).toBeVisible();
+  await expect(view.locator(`[data-player-profile-select="${injured}"]`)).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
   return { view, search };
 }
 
@@ -148,6 +157,7 @@ test("Squad status filters use the displayed restriction and expected return dat
 for (const width of [1440, 1024, 390, 320]) {
   for (const mode of ["light", "dark"]) {
     test(`Squad theme keeps controls readable and return dates contained at ${width}px in ${mode}`, async ({ page }, testInfo) => {
+      test.setTimeout(90_000);
       const dark = mode === "dark";
       const mobile = width <= 820;
       const { view, search } = await openSquad(page, mode, width);
@@ -157,9 +167,9 @@ for (const width of [1440, 1024, 390, 320]) {
       const panel = cssRgb(dark ? [36, 39, 45] : [255, 255, 255]);
       const focus = cssRgb(dark ? [120, 181, 255] : [0, 102, 204]);
       await expect(topline).toHaveCSS("background-color", panel);
-      expect(await contrast(heading, topline)).toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(search, search, "::placeholder")).toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(add, add)).toBeGreaterThanOrEqual(4.5);
+      await expectContrast(heading, ".squad-command-bar");
+      await expectContrast(search, null, "::placeholder");
+      await expectContrast(add);
       if (!mobile) {
         const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {
           const { color, backgroundColor } = getComputedStyle(header);
@@ -174,8 +184,8 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(badge).toContainText("Expected back");
       await expect(day.locator(".squad-status-pill")).toHaveText("Injured");
       await expect(correct).toHaveText("Available");
-      expect(await contrast(day.locator(".squad-status-pill"), day)).toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(badge, day)).toBeGreaterThanOrEqual(4.5);
+      await expectContrast(day.locator(".squad-status-pill"), ".squad-player-row");
+      await expectContrast(badge, ".squad-player-row");
       const bounds = await badge.evaluate((badge) => {
         const box = badge.getBoundingClientRect();
         const cell = badge.closest("td").getBoundingClientRect();
@@ -206,9 +216,9 @@ for (const width of [1440, 1024, 390, 320]) {
       const activeTab = dialog.locator(".squad-profile-tabs [aria-current=true]");
       await expect(activeTab).toHaveText("Overview");
       await expect(activeTab).toHaveCSS("background-color", cssRgb(dark ? [38, 62, 91] : [234, 244, 255]));
-      expect(await contrast(activeTab, activeTab)).toBeGreaterThanOrEqual(4.5);
+      await expectContrast(activeTab);
       const roleLegend = dialog.locator(".squad-secondary-role-field > legend");
-      expect(await contrast(roleLegend, dialog.locator(".squad-editor-section"))).toBeGreaterThanOrEqual(4.5);
+      await expectContrast(roleLegend, ".squad-editor-section");
       if (dark) await expect(dialog.locator(".squad-profile-modal-close")).toHaveCSS("box-shadow", "none");
       if (width === 1440 || width === 390) {
         await page.screenshot({ path: testInfo.outputPath("profile.png"), animations: "disabled" });

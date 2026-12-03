@@ -189,6 +189,10 @@ function renderHandoverControl({ date, plan, editable, teamTimeline, handover, s
   `;
 }
 
+export function formatGoalkeeperHandoverTime(handover) {
+  return handover ? formatMinutes(handover.start) : "—";
+}
+
 function renderTimingSummary({ handover, staleLink, teamTimeline, totalMinutes, editable }) {
   const remaining = handover ? handover.start - totalMinutes : 0;
   const headline = staleLink
@@ -201,7 +205,7 @@ function renderTimingSummary({ handover, staleLink, teamTimeline, totalMinutes, 
   return `
     <dl class="session-gk-timing-metrics">
       <div><dt>GK planned</dt><dd>${formatMinutes(totalMinutes)}</dd></div>
-      <div><dt>Time before joining</dt><dd>${handover ? formatMinutes(handover.start) : "—"}</dd></div>
+      <div><dt>Time before joining</dt><dd>${formatGoalkeeperHandoverTime(handover)}</dd></div>
     </dl>
     <p class="session-gk-timing-message${staleLink || remaining < 0 ? " is-warning" : ""}">${escapeHtml(headline)}</p>
   `;
@@ -266,8 +270,11 @@ export function refreshGoalkeeperEditorOverview(workspace, session) {
     button.querySelector("[data-session-gk-drill-title]").textContent = block.title;
     button.querySelector("[data-session-gk-drill-minutes]").textContent = formatMinutes(block.minutes);
   }
-  const total = workspace.querySelector("[data-session-gk-total]");
-  if (total) total.textContent = formatMinutes(view.totalMinutes);
+  const handoverTime = workspace.querySelector("[data-session-gk-handover-time]");
+  const nextHandoverTime = formatGoalkeeperHandoverTime(view.handover);
+  if (handoverTime && handoverTime.textContent !== nextHandoverTime) {
+    handoverTime.textContent = nextHandoverTime;
+  }
   const nextSummary = renderTimingSummary(view);
   if (summary.innerHTML.trim() !== nextSummary.trim()) summary.innerHTML = nextSummary;
   for (const row of workspace.querySelectorAll("[data-session-gk-team-row]")) {

@@ -6,6 +6,7 @@ import { getReadonlyTacticalView } from "./session-planner-readonly-playback-ren
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
 import {
+  formatGoalkeeperHandoverTime,
   getGoalkeeperPlanView,
   renderGoalkeeperExerciseEditor,
   renderGoalkeeperExerciseList,
@@ -407,9 +408,10 @@ export function createSessionPlannerWorkspaceRenderer({
               </div>
             </div>
             ${goalkeeperView ? `
-              <strong class="session-total-time-chip" aria-label="Total goalkeeper training time">
-                <span>GK total</span>
-                <b data-session-gk-total>${goalkeeperView.totalMinutes} min</b>
+              <strong class="session-total-time-chip" role="group" aria-label="Goalkeeper time before joining the team" title="Goalkeeper time before joining the team">
+                <span>GK</span>
+                ${renderSessionPlannerActionIcon("clock")}
+                <b data-session-gk-handover-time>${formatGoalkeeperHandoverTime(goalkeeperView.handover)}</b>
               </strong>
             ` : `
               <strong class="session-total-time-chip" role="group" aria-label="Total training time" title="Total training time">

@@ -84,13 +84,15 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   const join = root.locator("[data-session-gk-join]");
   const timing = root.locator("[data-session-gk-timing-summary]");
   const timingValues = timing.locator("dd");
+  const planningTime = root.getByRole("group", { name: "Goalkeeper time before joining the team", exact: true });
   const readPlan = () => server.state.sessions[date].goalkeeperPlan;
 
   await expect(teamRows).toHaveCount(3);
   await expect(root.getByLabel("Total training time")).toContainText("45 min");
   await expect(form).toHaveCount(0);
   await goalkeeperMode.click();
-  await expect(root.getByLabel("Total goalkeeper training time")).toHaveText("GK total 0 min");
+  await expect(planningTime).toHaveText("GK —");
+  await expect(planningTime.locator('span + svg[aria-hidden="true"][focusable="false"]')).toBeVisible();
   await expect(teamRows).toHaveCount(0);
   await expect(goalkeeperRows).toHaveCount(0);
   await addGoalkeeper.click();
@@ -125,7 +127,10 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
     }],
   });
   const drillId = readPlan().blocks[0].id;
+  await join.selectOption("warm-up");
+  await expect(planningTime).toHaveText("GK 0 min");
   await join.selectOption("possession");
+  await expect(planningTime).toHaveText("GK 30 min");
   const timeline = root.getByRole("region", { name: "Team timeline", exact: true });
   await expect(timeline.locator("h3 + ol")).toBeVisible();
   await expect(timeline.locator(".session-gk-team-offset")).toHaveText(["0 min", "10 min", "30 min"]);
@@ -138,7 +143,9 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
 
   await root.locator(`[data-session-date="${otherDate}"]`).click();
   await expect(goalkeeperRows).toHaveCount(0);
+  await expect(planningTime).toHaveText("GK —");
   await root.locator(`[data-session-date="${date}"]`).click();
+  await expect(planningTime).toHaveText("GK 30 min");
   await expect(root.locator(`[data-session-gk-block="${drillId}"]`)).toContainText("Footwork and set");
   await page.reload();
   await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
@@ -163,6 +170,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect.poll(() => server.state.sessions[date].blocks[1].minutes).toBe(25);
   await goalkeeperMode.click();
   await expect(timingValues).toHaveText(["8 min", "35 min"]);
+  await expect(planningTime).toHaveText("GK 35 min");
   await expect(objective).toHaveValue(objectiveText);
   await objective.fill("");
   await objective.press("Tab");
@@ -186,6 +194,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect(currentBlockLabel).toHaveText("GK Block 1");
   await expect(root.locator(`[data-session-gk-block="${drillId}"] > span`)).toHaveText("GK Block 2");
   await expect(timing).toContainText("8 min past the handover");
+  await expect(planningTime).toHaveText("GK 10 min");
 
   await teamMode.click();
   await root.locator('[data-session-block-id="possession"]').click();
@@ -194,6 +203,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await expect.poll(() => server.state.sessions[date].blocks.map((block) => block.id)).toEqual(["warm-up", "build-up"]);
   await goalkeeperMode.click();
   await expect(timing).toContainText("The linked team block was removed");
+  await expect(planningTime).toHaveText("GK —");
   expect(readPlan().blocks.map((block) => block.id)).toEqual([secondDrillId, drillId]);
   expect(server.writes.every((change) => change.date === date)).toBe(true);
 });

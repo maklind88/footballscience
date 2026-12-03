@@ -1,3 +1,5 @@
+import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
+
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -732,9 +734,20 @@ return `
               <small data-session-player-board-selected-count>${selectedIds.size} selected</small>
               ${renderSessionPlannerPlayerBoardAlignButton()}
               <div class="session-player-board-history" role="group" aria-label="Board history">
-                <button type="button" class="session-player-board-tool-button" data-session-undo-board="player" ${boardPlayers.length ? "" : "disabled"}>Undo</button>
-                <button type="button" class="session-player-board-tool-button" data-session-redo-board="player" ${boardPlayers.length ? "" : "disabled"}>Redo</button>
-                <button type="button" class="session-player-board-tool-button" data-session-player-board-reset-positions ${boardPlayers.length ? "" : "disabled"}>Reset</button>
+                <button type="button" class="session-player-board-tool-button" data-session-undo-board="player"
+                  aria-label="Undo" title="Undo" ${boardPlayers.length ? "" : "disabled"}>
+                  ${renderTacticalPlaybackIcon("undo")}
+                </button>
+                <button type="button" class="session-player-board-tool-button" data-session-redo-board="player"
+                  aria-label="Redo" title="Redo" ${boardPlayers.length ? "" : "disabled"}>
+                  ${renderTacticalPlaybackIcon("redo")}
+                </button>
+                <button type="button" class="session-player-board-tool-button" data-session-player-board-reset-positions
+                  aria-label="Reset player board" title="Reset player board" ${boardPlayers.length ? "" : "disabled"}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7" />
+                  </svg>
+                </button>
               </div>
             </div>
             <div class="session-player-board-boardbar-actions">

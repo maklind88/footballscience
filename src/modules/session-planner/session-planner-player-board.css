@@ -331,6 +331,24 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
   font-weight: 680;
 }
 
+.session-player-board-modal .session-player-board-history .session-player-board-tool-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  padding: 0;
+}
+
+.session-player-board-history .session-player-board-tool-button > svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .session-player-board-modal .session-player-board-tool-button:not(:disabled):is(:hover, :focus-visible) {
   background: var(--fs-control-selection);
   color: var(--fs-control-selection-text);

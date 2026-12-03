@@ -137,6 +137,16 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
   const swatchFills = await swatches.evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
   expect(swatchFills.length).toBeGreaterThan(1);
   expect(new Set(swatchFills).size).toBe(swatchFills.length);
+  const history = dialog.getByRole("group", { name: "Board history", exact: true });
+  const undo = history.getByRole("button", { name: "Undo", exact: true });
+  const redo = history.getByRole("button", { name: "Redo", exact: true });
+  const reset = history.getByRole("button", { name: "Reset player board", exact: true });
+  for (const [button, label] of [[undo, "Undo"], [redo, "Redo"], [reset, "Reset player board"]]) {
+    await expect(button).toHaveText("");
+    await expect(button).toHaveAttribute("title", label);
+    await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
+    await expect(button.locator("svg")).toHaveCSS("stroke-width", "2px");
+  }
   const warnings = dialog.locator(".session-player-board-warnings");
   await expectReadable(dialog.getByRole("heading", { name: exerciseTitle, exact: true }));
   await expect(close).toBeInViewport();
@@ -201,6 +211,15 @@ async function expectPlayerBoardLayout(page, root, { compact, mode, exerciseTitl
     await expect(clear).toBeEnabled();
     await expect(swatches.first()).toBeEnabled();
     await swatches.first().click();
+    await expect(tokens.first()).toHaveClass(/has-custom-color/);
+    await undo.click();
+    await expect(tokens.first()).not.toHaveClass(/has-custom-color/);
+    await redo.click();
+    await expect(tokens.first()).toHaveClass(/has-custom-color/);
+    await reset.click();
+    const confirmation = page.getByRole("dialog", { name: "Reset player board?", exact: true });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(tokens.first()).toHaveClass(/has-custom-color/);
     await clear.click();
     await expect(tokens.first()).not.toHaveClass(/has-custom-color/);

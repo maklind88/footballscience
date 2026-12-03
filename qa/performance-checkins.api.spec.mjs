@@ -28,11 +28,15 @@ async function send(handler, method, body, token = "valid", view = "") {
   return { status: res.statusCode, body: res.body, headers };
 }
 
-function playerFixture({ status = "saved", roster = sources, linked = true, modules, historicalRating = null } = {}) {
+function playerFixture({
+  status = "saved", roster = sources, linked = true, modules, historicalRating = null, standalone = false, profileImageUrl,
+} = {}) {
   const calls = [];
   const handler = playerEndpoint.createRpeResponseHandler({
+    standalone,
     readActor: async (auth) => auth ? {
       id: user, role: auth === "Bearer staff" ? "performance" : "guest", status: "active",
+      playerOnly: standalone, profileImageUrl,
     } : null,
     readSources: async () => roster,
     now,
@@ -186,6 +190,50 @@ test("the player profile projects only published development and unambiguous GPS
   expect((await send(playerFixture({ modules: null }).handler, "GET", undefined, "valid", "profile")).status).toBe(403);
   expect((await send(playerFixture({ modules: { ...modules, playerId: players[1].id } }).handler,
     "GET", undefined, "valid", "profile")).status).toBe(503);
+});
+
+test("the standalone player profile uses the bound Squad photo as a fallback to the player's upload", async () => {
+  const photoUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jCioAAAAASUVORK5CYII=";
+  const accountPhoto = "https://storage.example.test/avatars/player.webp";
+  const otherPlayerPhoto = "https://images.example.test/other-player.jpg";
+  const modules = { playerId: players[0].id, gps: [] };
+  const roster = { ...sources, players: [{ ...players[0], photoUrl }, { ...players[1], photoUrl: otherPlayerPhoto }] };
+  const read = async (profileImageUrl) => {
+    const { handler } = playerFixture({ standalone: true, roster, modules, profileImageUrl });
+    const response = await send(handler, "GET");
+    expect(response.status).toBe(200);
+    return response.body.profile;
+  };
+
+  await expect(read()).resolves.toMatchObject({ id: user, name: "Example A", team: "North Carolina Courage", imageUrl: photoUrl });
+  await expect(read(accountPhoto)).resolves.toMatchObject({ imageUrl: accountPhoto });
+  await expect(read("http://images.example.test/insecure.jpg")).resolves.toMatchObject({ imageUrl: photoUrl });
+});
+
+test("the standalone player profile rejects unsafe or malformed Squad photo values", async () => {
+  const modules = { playerId: players[0].id, gps: [] };
+  const read = async (photoUrl) => {
+    const roster = { ...sources, players: [{ ...players[0], photoUrl }, players[1]] };
+    const { handler } = playerFixture({ standalone: true, roster, modules });
+    const response = await send(handler, "GET");
+    expect(response.status).toBe(200);
+    return response.body.profile.imageUrl;
+  };
+  const legacyPhoto = "https://images.example.test/player.jpg";
+  await expect(read(legacyPhoto)).resolves.toBe(legacyPhoto);
+  for (const value of [
+    undefined,
+    "data:text/html;base64,PGh0bWw+",
+    "data:image/svg+xml;base64,PHN2Zz4=",
+    "data:image/png;base64,PHN2Zz4=",
+    "data:image/png;base64,invalid==",
+    "data:image/webp;base64,UklGRldFQlA=",
+    `data:image/png;base64,iVBORw0KGgp${"A".repeat(900_000)}`,
+    "http://images.example.test/player.jpg",
+    "https://name:secret@images.example.test/player.jpg",
+  ]) {
+    await expect(read(value)).resolves.toBe("");
+  }
 });
 
 test("staff can review Wellness and open RPE for a completed Schedule pass while account links require an admin", async () => {

@@ -500,6 +500,9 @@ test("Overview date picker browses independently and jumps only on day selection
   const results = page.getByRole("region", { name: "Search results" });
   const month = calendar.getByRole("heading");
   await expect(month).toHaveText("Jun 2026");
+  await expect(date).toHaveText("");
+  await expect(date).toHaveAttribute("title", "Go to date");
+  await expect(date.locator('svg[aria-hidden="true"]')).toBeVisible();
   await date.click();
   await expect(picker).toBeVisible();
   await expect(picker.getByRole("button", { name: "15 June 2026", exact: true })).toBeFocused();
@@ -514,7 +517,7 @@ test("Overview date picker browses independently and jumps only on day selection
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
   await expect(date).toBeFocused();
-  await expect(date).toHaveText("Go to date");
+  await expect(date).toHaveText("");
   await date.click();
   await expect(pickerMonth).toHaveValue("06");
   await picker.getByRole("button", { name: "1 June 2026", exact: true }).press("ArrowLeft");
@@ -524,17 +527,20 @@ test("Overview date picker browses independently and jumps only on day selection
   await may31.press("Enter");
   await expect(picker).toBeHidden();
   await expect(date).toBeFocused();
+  await expect(date).toHaveText("");
+  await expect(date).toHaveAttribute("aria-description", "Selected date: 31/05/2026");
   await expect(month).toHaveText("May 2026");
   const selected = calendar.locator(".video-analysis-calendar-day.is-selected");
   await expect(selected).toHaveAttribute("aria-label", "Selected date, 31/05/2026");
   await expect(selected.getByRole("button", { name: /Angel City/ })).toBeVisible();
   await expect(results).toBeHidden();
-  for (const width of [1418, 390, 320]) {
+  for (const width of [1418, 1180, 390, 320]) {
     await page.setViewportSize({ width, height: 763 });
     expect(await controls.evaluate(group => {
       const [date, previous, today, next] = [...group.querySelectorAll(":scope > button")].map(el => el.getBoundingClientRect());
       const calendar = group.closest("section");
-      return date.width >= 100 && date.right < previous.left && previous.right < today.left
+      return date.width === previous.width && date.height === previous.height && date.width === date.height
+        && date.right < previous.left && previous.right < today.left
         && today.right < next.left && next.right <= calendar.getBoundingClientRect().right
         && group.scrollWidth <= group.clientWidth && calendar.scrollWidth <= calendar.clientWidth;
     })).toBe(true);
@@ -549,12 +555,12 @@ test("Overview date picker browses independently and jumps only on day selection
   }
   await previous.click();
   await expect(month).toHaveText("Apr 2026");
-  await expect(date).toHaveText("Go to date");
+  await expect(date).not.toHaveAttribute("aria-description");
   await expect(selected).toHaveCount(0);
   await chooseVideoLibraryDate(page, "2026-05-31");
   await calendar.getByRole("button", { name: "Today" }).click();
   await expect(month).toHaveText("Jun 2026");
-  await expect(date).toHaveText("Go to date");
+  await expect(date).not.toHaveAttribute("aria-description");
   await expect(calendar.locator(".is-today")).toHaveAttribute("aria-label", "Today, 15/06/2026");
 });
 

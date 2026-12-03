@@ -180,7 +180,7 @@
   background: var(--fs-button-bg-hover);
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions > button[data-video-analysis-calendar-month][aria-label] {
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions > :is(.video-analysis-calendar-date, button[data-video-analysis-calendar-month][aria-label]) {
   width: 40px;
 }
 

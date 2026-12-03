@@ -20,8 +20,8 @@ export function renderVideoLibraryDatePicker(month, selectedDate = "") {
   const [year, monthNumber] = month.split("-");
   return `
     <button type="button" class="video-analysis-calendar-date" data-video-library-picker-trigger
-      popovertarget="video-library-date-picker" aria-haspopup="dialog" aria-label="Go to date">
-      <span>${escapeHtml(selectedDate ? formatDate(selectedDate) : "Go to date")}</span>
+      popovertarget="video-library-date-picker" aria-haspopup="dialog" aria-label="Go to date" title="Go to date"
+      ${selectedDate ? `aria-description="Selected date: ${escapeHtml(formatDate(selectedDate))}"` : ""}>
       ${playerHeaderIcon("calendarDays")}
     </button>
     <div id="video-library-date-picker" class="video-analysis-calendar-picker" popover="auto"

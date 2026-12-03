@@ -233,6 +233,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     confirm: confirmSessionPlannerAction,
     createId: () => createSessionPlannerStableId("gk-exercise"),
     showToast: showSessionPlannerToast,
+    resizeTextarea: resizeSessionPlannerTextarea,
     closeTeamMenus() {
       local.sessionPlannerAddMenuOpen = false;
     },
@@ -1850,7 +1851,7 @@ textarea.style.height = `${textarea.scrollHeight}px`;
 }
 function resizeSessionPlannerTextareas() {
 ui.sessionPlannerWorkspace
-?.querySelectorAll("textarea[data-session-field]")
+?.querySelectorAll('textarea[data-session-field], textarea[data-session-gk-field="title"]')
 .forEach((textarea) => resizeSessionPlannerTextarea(textarea));
 }
 const dateNavigation = createSessionPlannerDateNavigation({

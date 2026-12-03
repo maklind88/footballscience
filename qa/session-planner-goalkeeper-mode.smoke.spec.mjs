@@ -76,6 +76,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   const currentBlockLabel = form.locator(".session-builder-block-label");
   const exerciseLabels = root.locator("[data-session-gk-block] > span");
   const field = (name) => form.locator(`[data-session-gk-field="${name}"]`);
+  const title = form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true });
   const join = root.locator("[data-session-gk-join]");
   const timing = root.locator("[data-session-gk-timing-summary]");
   const timingValues = timing.locator("dd");
@@ -90,7 +91,17 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   await addGoalkeeper.click();
   await expect(currentBlockLabel).toHaveText("GK Block 1");
   await expect(exerciseLabels).toHaveText(["GK Block 1"]);
-  await field("title").fill("Footwork and set");
+  await expect(title).toBeFocused();
+  await expect(field("title")).toHaveCount(1);
+  await expect(form.locator(".session-builder-toolbar").getByRole("spinbutton", { name: "Minutes", exact: true })).toBeVisible();
+  await expect(title).toHaveAttribute("style", /height:/);
+  const oneLineHeight = (await title.boundingBox()).height;
+  await title.fill("Footwork and handling before moving into reactive saves, recovery steps and starting positions for the next finishing exercise");
+  await expect.poll(async () => (await title.boundingBox()).height).toBeGreaterThan(oneLineHeight);
+  await title.fill("Footwork and set");
+  await title.press("Enter");
+  await expect.poll(() => readPlan().blocks[0].title).toBe("Footwork and set");
+  await expect(goalkeeperRows.locator("[data-session-gk-drill-title]")).toHaveText("Footwork and set");
   await field("minutes").fill("8");
   await field("setup").fill("Two stations with three reps");
   await field("equipment").fill("Cones and balls");
@@ -124,6 +135,7 @@ test("GK mode saves a separate daily plan and follows the linked Team block", as
   if (!(await join.isVisible())) await goalkeeperMode.click();
   await expect(join).toHaveValue("possession");
   await root.locator(`[data-session-gk-block="${drillId}"]`).click();
+  await expect(title).toHaveValue("Footwork and set");
   await expect(field("minutes")).toHaveValue("8");
   await expect(field("setup")).toHaveValue("Two stations with three reps");
   await expect(field("equipment")).toHaveValue("Cones and balls");

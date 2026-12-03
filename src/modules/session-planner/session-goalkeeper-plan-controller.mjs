@@ -2,6 +2,7 @@ import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkee
 import { refreshGoalkeeperEditorOverview } from "./session-goalkeeper-plan-renderer.mjs";
 
 const defaultTitle = "New GK exercise";
+const titleSelector = '[data-session-gk-field="title"]';
 const drillFields = ["title", "minutes", "setup", "equipment"];
 
 export function bindSessionGoalkeeperPlan({
@@ -15,6 +16,7 @@ export function bindSessionGoalkeeperPlan({
   createId,
   showToast,
   closeTeamMenus,
+  resizeTextarea = () => {},
 }) {
   let mode = "team";
   let selection = null;
@@ -61,7 +63,7 @@ export function bindSessionGoalkeeperPlan({
     const drill = { id: createId(), title: defaultTitle, minutes: 10, setup: "", equipment: "" };
     if (!savePlan({ ...plan, blocks: [...plan.blocks, drill] })) return;
     selection = { date: session.date, id: drill.id };
-    renderAndFocus('[data-session-gk-field="title"]');
+    renderAndFocus(titleSelector);
   }
 
   async function removeDrill(id) {
@@ -150,6 +152,16 @@ export function bindSessionGoalkeeperPlan({
     renderAndFocus('[data-session-gk-block][aria-pressed="true"]');
   }
 
+  function handleInput(event) {
+    if (event.target.matches?.(titleSelector)) resizeTextarea(event.target);
+  }
+
+  function handleKeydown(event) {
+    if (event.key !== "Enter" || event.isComposing || !event.target.matches?.(titleSelector)) return;
+    event.preventDefault();
+    event.target.form?.requestSubmit();
+  }
+
   function handleChange(event) {
     if (mode !== "gk") return;
     const input = event.target;
@@ -177,6 +189,8 @@ export function bindSessionGoalkeeperPlan({
   }
 
   workspace?.addEventListener("click", handleClick);
+  workspace?.addEventListener("input", handleInput);
+  workspace?.addEventListener("keydown", handleKeydown);
   workspace?.addEventListener("change", handleChange);
   workspace?.addEventListener("submit", handleSubmit);
   return { getMode: () => mode, selectedBlockId };

@@ -92,29 +92,29 @@ function renderEditableExercise(view) {
       <header class="session-builder-head">
         <div class="session-builder-toolbar">
           <span class="session-builder-block-label">${formatGoalkeeperBlockLabel(plan.blocks.indexOf(block))}</span>
-          <div class="session-builder-action-row">
-            <button type="submit" class="session-builder-action-button session-builder-action-button-save">Save</button>
-            <button type="button" class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
-              data-session-gk-remove="${escapeHtml(block.id)}" aria-label="Delete GK exercise" title="Delete GK exercise">
-              ${renderSetPieceToolIcon("trash")}
-            </button>
+          <div class="session-builder-side-actions">
+            <div class="session-builder-metrics">
+              <label class="session-builder-field">
+                <span>Minutes</span>
+                <input type="number" name="minutes" data-session-gk-field="minutes"
+                  min="0" max="${goalkeeperPlanLimits.minutes}" step="1" value="${block.minutes}" required>
+              </label>
+            </div>
+            <div class="session-builder-action-row">
+              <button type="submit" class="session-builder-action-button session-builder-action-button-save">Save</button>
+              <button type="button" class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
+                data-session-gk-remove="${escapeHtml(block.id)}" aria-label="Delete GK exercise" title="Delete GK exercise">
+                ${renderSetPieceToolIcon("trash")}
+              </button>
+            </div>
           </div>
         </div>
         <div class="session-builder-identity">
-          <h2>Goalkeeper exercise</h2>
+          <textarea class="session-builder-header-field session-builder-title-input" name="title" data-session-gk-field="title"
+            rows="1" maxlength="${goalkeeperPlanLimits.title}" aria-label="Name" placeholder="New GK exercise" required>${escapeHtml(block.title)}</textarea>
         </div>
       </header>
       <div class="session-builder-fields">
-        <label class="session-builder-field">
-          <span>Name</span>
-          <input type="text" name="title" data-session-gk-field="title"
-            maxlength="${goalkeeperPlanLimits.title}" value="${escapeHtml(block.title)}" required>
-        </label>
-        <label class="session-builder-field">
-          <span>Minutes</span>
-          <input type="number" name="minutes" data-session-gk-field="minutes"
-            min="0" max="${goalkeeperPlanLimits.minutes}" step="1" value="${block.minutes}" required>
-        </label>
         <label class="session-builder-field session-builder-field-long">
           <span>Set-up</span>
           <textarea rows="4" name="setup" data-session-gk-field="setup"

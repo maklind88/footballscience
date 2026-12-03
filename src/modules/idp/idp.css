@@ -903,12 +903,6 @@
 .idp-overview-row.is-warning::before { background: #a16207; }
 .idp-overview-row.is-info::before { background: #2457a6; }
 
-.idp-overview-row:hover {
-  border-color: rgba(15, 118, 110, .28);
-  box-shadow: 0 16px 40px rgba(15, 23, 42, .1);
-  transform: translateY(-1px);
-}
-
 .idp-overview-row.is-active {
   border-color: rgba(15, 118, 110, .36);
   box-shadow: 0 16px 42px rgba(15, 118, 110, .14);
@@ -3204,10 +3198,19 @@ body.is-dark-mode .idp-player-voice-card {
   width: 3px;
 }
 
-.idp-overview-row:hover {
-  border-color: rgba(15, 118, 110, .22);
+.idp-overview-row[data-idp-player]:is(:hover, :has(.idp-overview-player-button:focus-visible)) {
+  background-color: #eff5fc;
+  border-color: rgba(36, 87, 166, .24);
   box-shadow: 0 10px 28px rgba(16, 24, 40, .075);
-  transform: none;
+}
+
+@supports selector(:has(*)) {
+  .idp-overview-player-button:focus-visible { outline: none; }
+
+  .idp-overview-row:has(.idp-overview-player-button:focus-visible) {
+    outline: 2px solid var(--idp-cobalt);
+    outline-offset: -1px;
+  }
 }
 
 .idp-overview-row.is-active {

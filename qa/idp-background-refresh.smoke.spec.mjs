@@ -56,6 +56,7 @@ for (const [width, expectedColumns, overallStatus] of [
     });
     const row = page.locator('[data-idp-player="p1"]');
     const player = row.locator(".idp-overview-player");
+    const playerButton = player.getByRole("button", { name: "Test Player", exact: true });
     const status = row.locator(":scope > .idp-overview-status:nth-child(2)");
     const focus = row.locator(".idp-overview-focus");
     const coach = row.locator(":scope > .idp-overview-coach:last-child");
@@ -129,6 +130,21 @@ for (const [width, expectedColumns, overallStatus] of [
     } else {
       expect(filterBox.y).toBeCloseTo(searchBox.y);
     }
+    const restingColor = await row.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await coach.hover();
+    await expect(row).not.toHaveCSS("background-color", restingColor);
+    await filterButton.hover();
+    await expect(row).toHaveCSS("background-color", restingColor);
+    await filterButton.press("Tab");
+    await expect(playerButton).toBeFocused();
+    await expect(row).toHaveCSS("outline-style", "solid");
+    await expect(playerButton).toHaveCSS("outline-style", "none");
+    if (overallStatus === "New Clips To Review") {
+      await page.keyboard.press("Tab");
+      await expect(badge).toBeFocused();
+      await expect(badge).toHaveCSS("outline-style", "solid");
+      await expect(row).toHaveCSS("outline-style", "none");
+    }
     await search.click({ position: { x: 4, y: searchBox.height / 2 } });
     await expect(searchInput).toBeFocused();
     await searchInput.fill("No matching player");
@@ -160,7 +176,9 @@ for (const [width, expectedColumns, overallStatus] of [
     } else {
       await expect(bankShortcut).toHaveCount(0);
     }
-    await row.getByRole("button", { name: "Test Player", exact: true }).click();
+    if (width === 1450) await coach.click();
+    else if (width === 390) await playerButton.press("Enter");
+    else await playerButton.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
     await expect(page.getByRole("button", { name: "Player Profile", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);

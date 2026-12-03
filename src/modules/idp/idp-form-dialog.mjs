@@ -15,10 +15,10 @@ export function mountIdpFormDialog(root) {
     const options = event.target.closest("details");
     if (options) options.open = true;
   }, true);
-  const focusPicker = dialog.querySelector("[data-idp-observation-focus]");
+  const focusPicker = dialog.querySelector("[data-idp-form-focus]");
   if (focusPicker) {
     const select = focusPicker.querySelector("select");
-    const title = focusPicker.querySelector(".idp-observation-focus-title");
+    const title = focusPicker.querySelector(".idp-form-focus-title");
     select.addEventListener("change", () => {
       title.textContent = select.selectedOptions[0]?.textContent.trim() || "Choose focus";
     });

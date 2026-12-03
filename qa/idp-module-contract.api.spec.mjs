@@ -1745,7 +1745,10 @@ test("idp renderer separates the overview from the player development profile", 
   expect(removedBoardHtml).not.toContain("data-idp-save-intervention");
   expect(removedBoardHtml).not.toContain("data-idp-board-editor-pitch");
   expect(removedBoardHtml).not.toContain("idp-player-board-toolbox");
-  expect(renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "review" } }, staffOptions)).toContain("data-idp-complete-review");
+  const reviewHtml = renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "review" } }, staffOptions);
+  expect(reviewHtml).toContain('class="idp-form-dialog idp-review-dialog"');
+  expect(reviewHtml).toContain("data-idp-complete-review");
+  expect(reviewHtml).toContain('<button type="submit" disabled>Complete review</button>');
 });
 
 test("idp profile preserves Squad Room data-url player images", () => {

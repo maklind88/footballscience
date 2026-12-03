@@ -14,6 +14,7 @@ for (const width of [1450, 390]) {
     let rejectGoalUpdate = true;
     let rejectObservation = true;
     let rejectAssignment = true;
+    let rejectReview = true;
     await page.route("**/__idp-focus-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/session-planner-overrides.css"><link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
     await page.route("**/api/idp**", async (route) => {
       const request = route.request();
@@ -56,6 +57,14 @@ for (const width of [1450, 390]) {
         expect(body.evidence.id).toBe(evidence[0].id);
         Object.assign(evidence[0], body.evidence);
         return route.fulfill({ json: { evidence: evidence[0] } });
+      }
+      if (body.action === "complete-review") {
+        if (rejectReview) {
+          rejectReview = false;
+          return route.fulfill({ status: 503, json: { reason: "Review temporarily unavailable." } });
+        }
+        focuses.find((focus) => focus.id === body.review.focusId).status = "Reviewed";
+        return route.fulfill({ json: { review: { ...body.review, id: "review-1" } } });
       }
       if (body.action === "update-goal") {
         const index = goals.findIndex((goal) => goal.id === body.goal.id);
@@ -180,7 +189,7 @@ for (const width of [1450, 390]) {
     await addObservation.click();
     const observationNote = observationDialog.getByRole("textbox", { name: "Note", exact: true });
     const observationFocus = observationDialog.locator('[name="focusId"]');
-    const focusContext = observationDialog.locator(".idp-observation-focus-title");
+    const focusContext = observationDialog.locator(".idp-form-focus-title");
     const changeFocus = observationDialog.locator("summary").filter({ hasText: "Change" });
     const saveObservation = observationDialog.getByRole("button", { name: "Add observation", exact: true });
     const dialogBox = await observationDialog.boundingBox();
@@ -217,7 +226,7 @@ for (const width of [1450, 390]) {
     await page.locator(".idp-stream-item").hover();
     await page.getByRole("button", { name: "Edit observation", exact: true }).click();
     const editObservation = page.getByRole("dialog", { name: "Edit observation", exact: true });
-    await expect(editObservation.locator(".idp-observation-focus-title")).toHaveText("Scanning before receiving · Supporting focus");
+    await expect(editObservation.locator(".idp-form-focus-title")).toHaveText("Scanning before receiving · Supporting focus");
     await expect(editObservation.locator('[name="focusId"]')).toHaveCount(0);
     const editedNote = editObservation.getByRole("textbox", { name: "Note", exact: true });
     await expect(editedNote).toHaveValue("Opened up before receiving.");
@@ -226,6 +235,59 @@ for (const width of [1450, 390]) {
     await editObservation.getByRole("button", { name: "Save observation", exact: true }).click();
     await expect(page.locator(".idp-signal-stream-panel")).toContainText("Opened up and played forward.");
     expect(evidence[0]).toMatchObject({ id: "evidence-1", focusId: "secondary-focus" });
+
+    const completeReview = page.getByRole("menuitem", { name: "Complete Review", exact: true });
+    await actions.click();
+    await completeReview.click();
+    const reviewDialog = page.getByRole("dialog", { name: "Complete review", exact: true });
+    await expect(reviewDialog.getByRole("heading")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reviewDialog).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    expect(writes.filter((write) => write.action === "complete-review")).toHaveLength(0);
+    await actions.click();
+    await completeReview.click();
+    const reviewBox = await reviewDialog.boundingBox();
+    expect(reviewBox.x + reviewBox.width / 2).toBeCloseTo(width / 2);
+    const progress = reviewDialog.getByRole("textbox", { name: "Progress", exact: true });
+    const observationSummary = reviewDialog.getByRole("textbox", { name: "Observation summary", exact: true });
+    const nextAction = reviewDialog.getByRole("textbox", { name: "Next action", exact: true });
+    const saveReview = reviewDialog.getByRole("button", { name: "Complete review", exact: true });
+    const progressBox = await progress.boundingBox();
+    const summaryBox = await observationSummary.boundingBox();
+    if (width === 390) expect(summaryBox.y).toBeGreaterThan(progressBox.y);
+    else expect(summaryBox.x).toBeGreaterThan(progressBox.x);
+    await expect(saveReview).toBeInViewport({ ratio: 1 });
+    const reviewFocusTitle = reviewDialog.locator(".idp-form-focus-title");
+    await expect(reviewFocusTitle).toHaveText(`${mainFocusTitle} · Main focus`);
+    const changeReviewFocus = reviewDialog.locator("summary").filter({ hasText: "Change" });
+    await changeReviewFocus.click();
+    const reviewFocus = reviewDialog.locator('[name="focusId"]');
+    await reviewFocus.selectOption("secondary-focus");
+    await changeReviewFocus.click();
+    await expect(reviewFocus).toBeHidden();
+    await expect(reviewFocusTitle).toHaveText("Scanning before receiving · Supporting focus");
+    const review = {
+      playerId: "p1",
+      focusId: "secondary-focus",
+      progressSummary: "Scans before receiving under pressure.",
+      evidenceSummary: "Opened up and played forward in training.",
+      coachNote: null,
+      nextAction: "Check the far shoulder before receiving.",
+    };
+    await progress.fill(review.progressSummary);
+    await observationSummary.fill(review.evidenceSummary);
+    await nextAction.fill(review.nextAction);
+    await saveReview.click();
+    await expect(reviewDialog.getByRole("alert")).toHaveText("Review temporarily unavailable.");
+    await expect(reviewFocusTitle).toHaveText("Scanning before receiving · Supporting focus");
+    await expect(progress).toHaveValue(review.progressSummary);
+    await expect(observationSummary).toHaveValue(review.evidenceSummary);
+    await expect(nextAction).toHaveValue(review.nextAction);
+    await saveReview.click();
+    await expect(reviewDialog).toHaveCount(0);
+    expect(writes.filter((write) => write.action === "complete-review").map((write) => write.review)).toEqual([review, review]);
+    expect(focuses.find((focus) => focus.id === "secondary-focus").status).toBe("Reviewed");
     if (width === 390) await page.setViewportSize({ width, height: 850 });
 
     await page.getByRole("button", { name: "Add goal (Supporting goal)", exact: true }).click();
@@ -401,7 +463,7 @@ for (const width of [1450, 390]) {
     expect(interventions.map((item) => item.id)).toEqual(["exercise-2"]);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe(mainFocusTitle);
     expect(writes.every((write) => [
-      "assign-owner", "create-focus", "add-evidence", "update-evidence", "create-goal", "update-goal",
+      "assign-owner", "create-focus", "add-evidence", "update-evidence", "complete-review", "create-goal", "update-goal",
       "create-intervention", "update-intervention", "archive-intervention",
     ].includes(write.action))).toBe(true);
   });

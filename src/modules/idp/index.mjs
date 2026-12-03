@@ -699,7 +699,7 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
-    if (runtime && ["evidence", "ownership"].includes(actionTrigger.dataset.idpAction)) {
+    if (runtime && ["evidence", "ownership", "review"].includes(actionTrigger.dataset.idpAction)) {
       runtime.formDialogTrigger = actionTrigger;
     }
     runtime?.store.setState({
@@ -754,11 +754,14 @@ export function handleSubmit(event) {
     }
     return;
   }
-  const formData = new FormData(form);
   if (form.matches("[data-idp-complete-review]")) {
-    runAction(() => runtime?.actions.completeReview(formData));
+    if (canEdit(runtime?.context)) {
+      void saveIdpDialogForm(form, runtime.actions.completeReview, "Could not complete the review. Please try again.").catch(setError);
+    }
+    return;
   }
   if (form.matches("[data-idp-add-goal-checkin]")) {
+    const formData = new FormData(form);
     runAction(() => runtime?.actions.addGoalCheckin(formData));
   }
 }

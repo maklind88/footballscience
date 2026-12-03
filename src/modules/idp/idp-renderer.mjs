@@ -14,7 +14,7 @@ import {
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
-import { renderFocusSelect, renderFocusLevelSelect, renderObservationFocus } from "./idp-focus-controls.mjs";
+import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
@@ -1071,7 +1071,7 @@ function renderEvidenceForm(focus = null, evidence = null, detail = {}) {
     <form class="idp-action-form" ${isEditing ? "data-idp-update-evidence" : "data-idp-add-evidence"}>
       ${isEditing ? `<input type="hidden" name="evidenceId" value="${escapeHtml(evidence.id)}">` : ""}
       <div class="idp-form-dialog-body">
-        ${focusId ? renderObservationFocus(detail, focusId, isEditing) : ""}
+        ${focusId ? renderFormFocus(detail, focusId, isEditing) : ""}
         ${needsFocus ? `<p class="idp-form-note">Create a current focus before adding observations.</p>` : ""}
         <label class="idp-observation-type">
           <span>Observation type</span>
@@ -1114,23 +1114,24 @@ function renderReviewForm(focus = null, detail = {}) {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   return `
     <form class="idp-action-form" data-idp-complete-review>
-      ${renderFocusSelect(detail, focusId, { required: true })}
-      <label class="idp-form-wide">
-        <span>Progress</span>
-        <textarea name="progressSummary" rows="3" placeholder="What changed since the last review?"></textarea>
-      </label>
-      <label class="idp-form-wide">
-        <span>Observation summary</span>
-        <textarea name="evidenceSummary" rows="3" placeholder="Observations used for the decision"></textarea>
-      </label>
-      <label>
-        <span>Next action</span>
-        <input name="nextAction" placeholder="Next action">
-      </label>
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit" ${focusId ? "" : "disabled"}>Complete review</button>
+      <div class="idp-form-dialog-body">
+        ${focusId ? renderFormFocus(detail, focusId) : '<p class="idp-form-note">Add a focus before completing a review.</p>'}
+        <div class="idp-review-notes">
+          <label>
+            <span>Progress</span>
+            <textarea name="progressSummary" rows="4" placeholder="What has improved, and what still needs work?"></textarea>
+          </label>
+          <label>
+            <span>Observation summary</span>
+            <textarea name="evidenceSummary" rows="4" placeholder="Which training or match moments support the review?"></textarea>
+          </label>
+        </div>
+        <label class="idp-review-next-action">
+          <span>Next action</span>
+          <input name="nextAction" placeholder="What should the player work on next?">
+        </label>
       </div>
+      ${renderFormDialogFooter("Complete review", !focusId)}
     </form>
   `;
 }
@@ -1276,7 +1277,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     "leadership-goal": ["Create leadership goal"],
     evidence: ["Add observation"],
     "edit-evidence": ["Edit observation"],
-    review: ["Complete review", "Close the current review loop and set the next action."],
+    review: ["Complete review"],
   };
   const [title, description] = copy[mode] || copy.focus;
   if (mode === "new-focus") return renderFocusDialog(title, null, state.playerDetail, state.ui?.actionDefault);
@@ -1301,9 +1302,12 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       title, playerName: profile.playerName, form: observationForm, className: "idp-observation-dialog",
     });
   }
-  const form = mode === "goal-checkin"
-    ? renderGoalCheckinForm(editingGoal)
-    : renderReviewForm(focus, state.playerDetail);
+  if (mode === "review") {
+    return renderFormDialog({
+      title, playerName: profile.playerName, className: "idp-review-dialog",
+      form: renderReviewForm(focus, state.playerDetail),
+    });
+  }
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
@@ -1320,7 +1324,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
           <span><small>Current Focus</small><strong>${escapeHtml(focus?.title || "No active focus")}</strong></span>
           <span><small>IDP Coach</small><strong>${escapeHtml(formatStaffName(ownerId, options))}</strong></span>
         </div>
-        ${form}
+        ${renderGoalCheckinForm(editingGoal)}
       </article>
     </section>
   `;

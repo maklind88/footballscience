@@ -1,70 +1,14 @@
 import { buildVideoLibraryItems, filterVideoLibraryItems, normalizeLibraryMatch } from "../services/videoLibraryService.js";
+import { addMonths, calendarMonthDates, calendarMonthNames, calendarWeekdays, currentIsoDate, formatDate, isoMonth } from "../services/videoCalendarDates.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { renderVideoLibraryDatePicker } from "./VideoLibraryDatePicker.js";
 
 const resultDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const SEARCH_RESULT_LIMIT = 24;
 
 function eventTypeLabel(type = "") {
   return String(type || "").toLowerCase() === "match" ? "Match" : "Training";
-}
-
-function formatDate(value = "") {
-  if (!value) return "No date";
-  const [year, month, day] = String(value).split("-");
-  return year && month && day ? `${day}/${month}/${year}` : value;
-}
-
-function monthLabel(value = "") {
-  if (!value) return "No date";
-  const [year, month] = String(value).split("-");
-  if (!year || !month) return value;
-  const labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${labels[Math.max(0, Number(month) - 1)] || month} ${year}`;
-}
-
-function isoMonth(value = "") {
-  const [year, month] = String(value || "").split("-");
-  return year && month ? `${year}-${month}` : "";
-}
-
-function currentIsoMonth() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  return `${now.getFullYear()}-${month}`;
-}
-
-function currentIsoDate() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-function addMonths(month = "", offset = 0) {
-  const [year, monthNumber] = String(month || "").split("-").map((part) => Number(part));
-  if (!year || !monthNumber) return currentIsoMonth();
-  const date = new Date(Date.UTC(year, monthNumber - 1 + Number(offset || 0), 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function monthDateValue(month = "", day = 1) {
-  const [year, monthNumber] = String(month || "").split("-");
-  const safeDay = String(day).padStart(2, "0");
-  return year && monthNumber ? `${year}-${monthNumber}-${safeDay}` : "";
-}
-
-function daysInMonth(month = "") {
-  const [year, monthNumber] = String(month || "").split("-").map((part) => Number(part));
-  if (!year || !monthNumber) return 30;
-  return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-}
-
-function monthStartOffset(month = "") {
-  const [year, monthNumber] = String(month || "").split("-").map((part) => Number(part));
-  if (!year || !monthNumber) return 0;
-  const sundayFirst = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay();
-  return (sundayFirst + 6) % 7;
 }
 
 function itemStatus(item = {}) {
@@ -144,8 +88,9 @@ function renderCalendarDay(date = "", items = [], isSelected = false) {
 
 function renderCalendarOverview(allItems, visibleItems, state) {
   const filters = state.library?.filters || {};
-  const month = isoMonth(filters.calendarMonth) || currentIsoMonth();
-  const todayMonth = currentIsoMonth();
+  const todayMonth = isoMonth(currentIsoDate());
+  const month = isoMonth(filters.calendarMonth) || todayMonth;
+  const [year, monthNumber] = month.split("-");
   const previousMonth = addMonths(month, -1);
   const nextMonth = addMonths(month, 1);
   const itemsByDate = new Map();
@@ -155,28 +100,16 @@ function renderCalendarOverview(allItems, visibleItems, state) {
     list.push(item);
     itemsByDate.set(item.matchDate, list);
   }
-  const leadingDays = Array.from({ length: monthStartOffset(month) }, () => "");
-  const monthDays = Array.from({ length: daysInMonth(month) }, (_, index) => monthDateValue(month, index + 1));
-  const totalCells = Math.ceil((leadingDays.length + monthDays.length) / 7) * 7;
-  const trailingDays = Array.from({ length: totalCells - leadingDays.length - monthDays.length }, () => "");
-  const cells = [...leadingDays, ...monthDays, ...trailingDays];
   return `
     <section class="video-analysis-calendar-overview" aria-label="Video calendar overview">
       <div class="video-analysis-calendar-overview__header">
         <div>
           <p class="video-analysis-kicker">Video calendar</p>
-          <h2>${escapeHtml(monthLabel(`${month}-01`))}</h2>
+          <h2>${escapeHtml(`${calendarMonthNames[Number(monthNumber) - 1].slice(0, 3)} ${year}`)}</h2>
         </div>
         ${renderLibrarySearch(filters, visibleItems, state)}
         <div class="video-analysis-calendar-actions" role="group" aria-label="Calendar navigation">
-          <input
-            class="video-analysis-calendar-date"
-            type="date"
-            value="${escapeHtml(filters.date || "")}"
-            data-video-analysis-library-filter="date"
-            aria-label="Go to date"
-            title="Go to date"
-          >
+          ${renderVideoLibraryDatePicker(month, filters.date)}
           <button type="button" data-video-analysis-calendar-month="${escapeHtml(previousMonth)}" aria-label="Previous month">
             <span aria-hidden="true">&#8249;</span>
           </button>
@@ -187,10 +120,10 @@ function renderCalendarOverview(allItems, visibleItems, state) {
         </div>
       </div>
       <div class="video-analysis-calendar-weekdays" aria-hidden="true">
-        ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => `<span>${day}</span>`).join("")}
+        ${calendarWeekdays.map((day) => `<span>${day}</span>`).join("")}
       </div>
       <div class="video-analysis-calendar-month" role="list">
-        ${cells.map((date) => date
+        ${calendarMonthDates(month).map((date) => date
           ? renderCalendarDay(date, itemsByDate.get(date) || [], date === filters.date)
           : `<div class="video-analysis-calendar-day is-empty" aria-hidden="true"></div>`).join("")}
       </div>

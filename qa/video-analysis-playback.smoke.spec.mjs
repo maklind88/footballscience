@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseVideoLibraryDate } from "./helpers/video-library-date.mjs";
 
 const h264Mp4Fixture = Buffer.from("ftypisommp42moovtrakmdiahdlrstsdavc1", "latin1");
 
@@ -86,7 +87,7 @@ async function installFixedDate(page, fixedIso = "2026-06-15T12:00:00.000Z") {
 
 async function openScheduleDayForLocalVideo(page) {
   await expect(page.locator("[data-video-analysis-library]")).toBeVisible();
-  await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
+  await chooseVideoLibraryDate(page, "2026-06-02");
   const scheduleDay = page.getByLabel("Selected date, 02/06/2026").getByRole("button", { name: /MD\+2 Training/ });
   await expect(scheduleDay).toBeVisible();
   await scheduleDay.click();
@@ -353,7 +354,7 @@ test("Overview opens a compact search overlay from the calendar header", async (
   const calendar = page.getByRole("region", { name: "Video calendar overview" });
   const results = page.getByRole("region", { name: "Search results" });
   const query = bar.getByRole("searchbox");
-  const date = calendar.getByLabel("Go to date");
+  const date = calendar.getByRole("button", { name: "Go to date", exact: true });
   const type = bar.getByRole("combobox", { name: "Filter by type" });
   const refresh = bar.getByRole("button", { name: "Refresh" });
   const header = calendar.locator(".video-analysis-calendar-overview__header");
@@ -382,7 +383,7 @@ test("Overview opens a compact search overlay from the calendar header", async (
     const bounds = el.getBoundingClientRect();
     const title = rect("h2");
     const search = rect('input[type="search"]');
-    const date = rect('input[type="date"]');
+    const date = rect('.video-analysis-calendar-date');
     const results = rect("#video-library-search-results");
     const navigation = rect(".video-analysis-calendar-actions");
     return {
@@ -407,7 +408,7 @@ test("Overview opens a compact search overlay from the calendar header", async (
   expect(mobile.stacked && mobile.overlayAligned && mobile.overlayBelow && mobile.fits).toBe(true);
   await query.fill("");
   await type.selectOption("training");
-  await date.fill("2026-06-02");
+  await chooseVideoLibraryDate(page, "2026-06-02");
   await expect(results).toBeHidden();
   await query.click();
   await expect(results.getByRole("button", { name: /MD\+2 Training.*Needs video/ })).toBeVisible();
@@ -429,18 +430,43 @@ test("Overview opens a compact search overlay from the calendar header", async (
   await expect(page.locator(".video-analysis-player")).toBeVisible();
 });
 
-test("Overview jumps to a selected date from the calendar header", async ({ page }, testInfo) => {
+test("Overview date picker browses independently and jumps only on day selection", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 763 });
   await installFixedDate(page);
   await page.goto("/qa/video-analysis-browser-smoke.html?reset=1&workspace=1", { waitUntil: "domcontentloaded" });
   const calendar = page.getByRole("region", { name: "Video calendar overview" });
-  const date = calendar.getByLabel("Go to date");
-  const previous = calendar.getByRole("button", { name: "Previous month" });
+  const date = calendar.getByRole("button", { name: "Go to date", exact: true });
+  const controls = calendar.getByRole("group", { name: "Calendar navigation" });
+  const previous = controls.getByRole("button", { name: "Previous month" }).and(controls.locator(":scope > button"));
+  const picker = calendar.getByRole("dialog", { name: "Choose a date" });
+  const pickerMonth = picker.getByRole("combobox", { name: "Month" });
   const results = page.getByRole("region", { name: "Search results" });
   const month = calendar.getByRole("heading");
   await expect(month).toHaveText("Jun 2026");
-  await expect(page.locator('input[data-video-analysis-library-filter="date"]')).toHaveCount(1);
-  await date.fill("2026-05-31");
+  await date.click();
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: "15 June 2026", exact: true })).toBeFocused();
+  await picker.getByRole("button", { name: "Previous month" }).click();
+  await expect(pickerMonth).toHaveValue("05");
+  await expect(month).toHaveText("Jun 2026");
+  const year = picker.getByRole("spinbutton", { name: "Year" });
+  await year.fill("2025");
+  await year.press("Tab");
+  await expect(picker.getByRole("button", { name: "31 May 2025", exact: true })).toBeVisible();
+  await expect(month).toHaveText("Jun 2026");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(date).toBeFocused();
+  await expect(date).toHaveText("Go to date");
+  await date.click();
+  await expect(pickerMonth).toHaveValue("06");
+  await picker.getByRole("button", { name: "1 June 2026", exact: true }).press("ArrowLeft");
+  const may31 = picker.getByRole("button", { name: "31 May 2026", exact: true });
+  await expect(may31).toBeFocused();
+  await expect(month).toHaveText("Jun 2026");
+  await may31.press("Enter");
+  await expect(picker).toBeHidden();
+  await expect(date).toBeFocused();
   await expect(month).toHaveText("May 2026");
   const selected = calendar.locator(".video-analysis-calendar-day.is-selected");
   await expect(selected).toHaveAttribute("aria-label", "Selected date, 31/05/2026");
@@ -448,24 +474,30 @@ test("Overview jumps to a selected date from the calendar header", async ({ page
   await expect(results).toBeHidden();
   for (const width of [1418, 390, 320]) {
     await page.setViewportSize({ width, height: 763 });
-    const controls = calendar.getByRole("group", { name: "Calendar navigation" });
     expect(await controls.evaluate(group => {
-      const [date, previous, today, next] = [...group.children].map(el => el.getBoundingClientRect());
+      const [date, previous, today, next] = [...group.querySelectorAll(":scope > button")].map(el => el.getBoundingClientRect());
       const calendar = group.closest("section");
       return date.width >= 100 && date.right < previous.left && previous.right < today.left
         && today.right < next.left && next.right <= calendar.getBoundingClientRect().right
         && group.scrollWidth <= group.clientWidth && calendar.scrollWidth <= calendar.clientWidth;
     })).toBe(true);
+    await date.click();
+    await expect.poll(() => picker.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
+    })).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`calendar-picker-${width}.png`) });
+    await page.keyboard.press("Escape");
     await calendar.screenshot({ path: testInfo.outputPath(`calendar-date-${width}.png`) });
   }
   await previous.click();
   await expect(month).toHaveText("Apr 2026");
-  await expect(date).toHaveValue("");
+  await expect(date).toHaveText("Go to date");
   await expect(selected).toHaveCount(0);
-  await date.fill("2026-05-31");
+  await chooseVideoLibraryDate(page, "2026-05-31");
   await calendar.getByRole("button", { name: "Today" }).click();
   await expect(month).toHaveText("Jun 2026");
-  await expect(date).toHaveValue("");
+  await expect(date).toHaveText("Go to date");
   await expect(calendar.locator(".is-today")).toHaveAttribute("aria-label", "Today, 15/06/2026");
 });
 
@@ -491,7 +523,7 @@ test("Video Analysis shows a schedule-aware library and autosaves day links", as
   ).some((request) => request.action === "update-match-link" && request.body.scheduleEventId === "schedule-training-1"))).toBe(true);
 
   await page.locator('[data-video-analysis-library-filter="search"]').fill("");
-  await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
+  await chooseVideoLibraryDate(page, "2026-06-02");
   const selectedDay = page.getByLabel("Selected date, 02/06/2026");
   await expect(selectedDay.getByRole("button", { name: /Angel City.*1 clips/ })).toBeVisible();
   await page.getByRole("searchbox").click();

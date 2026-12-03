@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseVideoLibraryDate } from "./helpers/video-library-date.mjs";
 
 const h264Mp4FixtureBase64 = Buffer.from("ftypisommp42moovtrakmdiahdlrstsdavc1", "latin1").toString("base64");
 
@@ -29,7 +30,7 @@ async function clearHandleDatabase(page) {
 
 async function openScheduleTrainingDay(page) {
   await expect(page.locator("[data-video-analysis-library]")).toBeVisible();
-  await page.locator('[data-video-analysis-library-filter="date"]').fill("2026-06-02");
+  await chooseVideoLibraryDate(page, "2026-06-02");
   const scheduleDay = page.getByLabel("Selected date, 02/06/2026").getByRole("button", { name: /MD\+2 Training/ });
   await expect(scheduleDay).toBeVisible();
   await scheduleDay.click();

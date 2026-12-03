@@ -19,6 +19,7 @@
 @import url("./video-analysis.fs-player-code-mode.css");
 @import url("./timeline/timeline.surface.css");
 @import url("./video-analysis.library-search.css");
+@import url("./video-analysis.calendar-date-picker.css");
 @import url("./video-analysis.tag-panel-editor.css");
 
 .video-analysis-library {
@@ -75,7 +76,7 @@
   min-width: 0;
 }
 
-.video-analysis-calendar-actions button {
+.video-analysis-calendar-actions > button {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -93,40 +94,44 @@
   transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
-.video-analysis-calendar-actions button[aria-label] {
+.video-analysis-calendar-actions > button[data-video-analysis-calendar-month][aria-label] {
   width: 34px;
   padding: 0;
 }
 
-.video-analysis-calendar-date {
+.video-analysis-calendar-actions > .video-analysis-calendar-date {
   box-sizing: border-box;
+  flex: 0 1 144px;
   width: 144px;
+  justify-content: space-between;
+  gap: 6px;
   min-width: 0;
-  min-height: 34px;
-  border: 1px solid #cfd8d1;
-  border-radius: 6px;
   padding: 0 8px;
-  background: #fff;
-  color: #17201b;
-  font: inherit;
   font-size: 13px;
+  white-space: nowrap;
 }
 
-.video-analysis-calendar-actions button span {
+.video-analysis-calendar-date svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.video-analysis-calendar-actions > button[data-video-analysis-calendar-month] span {
   display: block;
   font-size: 22px;
   line-height: 1;
   transform: translateY(-1px);
 }
 
-.video-analysis-calendar-actions button:hover {
+.video-analysis-calendar-actions > button:hover {
   border-color: #9dab9f;
   background: #f4f8f5;
   box-shadow: 0 2px 8px rgba(17, 24, 22, 0.08);
   transform: translateY(-1px);
 }
 
-.video-analysis-calendar-actions :is(button, input):focus-visible {
+.video-analysis-calendar-actions > button:focus-visible {
   outline: 2px solid #d7ba68;
   outline-offset: 2px;
 }

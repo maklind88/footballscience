@@ -161,18 +161,14 @@
   color: var(--fs-text-muted) !important;
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library :is(
-  .video-analysis-calendar-actions button, .video-analysis-calendar-date
-) {
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library .video-analysis-calendar-actions > button {
   min-width: 0;
   min-height: 40px;
   border-radius: 6px;
   box-shadow: none;
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library :is(
-  .video-analysis-calendar-actions button, .video-analysis-calendar-date
-) {
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-library .video-analysis-calendar-actions > button {
   border-color: var(--fs-border-strong);
   background: var(--fs-button-bg);
   color: var(--fs-text-strong);
@@ -180,11 +176,11 @@
   transform: none;
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions button:hover {
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions > button:hover {
   background: var(--fs-button-bg-hover);
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions button[aria-label] {
+.platform-analysis-room-view #analysisRoomWorkspace .video-analysis-calendar-actions > button[data-video-analysis-calendar-month][aria-label] {
   width: 40px;
 }
 

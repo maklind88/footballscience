@@ -3,6 +3,7 @@ import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
+import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
@@ -1630,6 +1631,13 @@ async function ensureMetadataForRestoredReference(run, context = {}, reference =
   };
 }
 
+function withVideoLibraryDate(state, calendarMonth, date = "") {
+  return {
+    ...state,
+    library: { ...state.library, filters: { ...state.library?.filters, calendarMonth, date } },
+  };
+}
+
 function paint(root, state) {
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
@@ -1766,6 +1774,9 @@ function paint(root, state) {
     }
   } else restoreClipBrowserFocus();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
+  bindVideoLibraryDatePicker(root, date => {
+    runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
+  });
   restoreTagPanelEditor();
   if (video) {
     applyPlaybackRate(runtime?.context || context, video);
@@ -4691,17 +4702,7 @@ export function handleClick(event, context = {}) {
   }
   const calendarMonthButton = target.closest("[data-video-analysis-calendar-month]");
   if (calendarMonthButton) {
-    run.store.update((state) => ({
-      ...state,
-      library: {
-        ...(state.library || {}),
-        filters: {
-          ...(state.library?.filters || {}),
-          date: "",
-          calendarMonth: calendarMonthButton.dataset.videoAnalysisCalendarMonth || "",
-        },
-      },
-    }));
+    run.store.update(state => withVideoLibraryDate(state, calendarMonthButton.dataset.videoAnalysisCalendarMonth));
     return true;
   }
   const libraryItem = target.closest("[data-video-analysis-open-library-item]");
@@ -5764,11 +5765,7 @@ export function handleInput(event, context = {}) {
       ...state,
       library: {
         ...(state.library || {}),
-        filters: {
-          ...(state.library?.filters || {}),
-          [key]: value,
-          ...(key === "date" && value ? { calendarMonth: value.slice(0, -3) } : {}),
-        },
+        filters: { ...(state.library?.filters || {}), [key]: value },
       },
     }));
     return true;

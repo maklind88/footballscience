@@ -192,9 +192,9 @@ test("row review preserves invalid drafts and failed saves without leaving the s
   await expect(page.locator(field("endMs"))).toHaveValue("invalid");
   await expect(page.locator(field("endMs"))).toBeVisible();
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
-  await expect(page.locator(popup).getByRole("alert")).toContainText("Enter a time");
+  await expect(page.locator(popup).getByRole("alert")).toContainText("Enter seconds");
   expect(await writes(page)).toHaveLength(0);
-  await page.locator(field("endMs")).fill("0:00:00.600");
+  await page.locator(field("endMs")).fill("0.6");
   await page.locator(field("note")).fill("Preserve this draft");
   await page.locator("[data-video-analysis-timeline-editor]").dispatchEvent("submit");
   await page.locator(select(2)).click();
@@ -224,8 +224,9 @@ test("timing edits preserve playlist order and the same selected clip", async ({
   await openTimeline(page);
   await page.locator(highPress).dblclick();
   await edit(page);
-  await page.locator(field("endMs")).fill("0:00:04.600");
-  await page.locator(field("startMs")).fill("0:00:04.100");
+  await page.locator(field("endMs")).fill("4.6");
+  await page.locator(field("startMs")).fill("4.1");
+  await expect(page.locator(field("duration"))).toHaveValue("0.5");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await expect(page.locator("#video-analysis-clip-edit-dialog")).not.toBeVisible();
   expect(await page.locator("[data-clip-review-select]").evaluateAll(items => items.map(el => el.dataset.clipReviewSelect)))
@@ -237,7 +238,7 @@ test("timing edits preserve playlist order and the same selected clip", async ({
   expect(active.x).toBeGreaterThanOrEqual(list.x);
   expect(active.x + active.width).toBeLessThanOrEqual(list.x + list.width + 1);
   expect(await writes(page)).toEqual([]);
-  await expect(page.locator(field("startMs"))).toHaveValue("0:00:04.100");
+  await expect(page.locator(field("startMs"))).toHaveValue("4.1");
 });
 
 test("row review can apply repeated edits without revising the original", async ({ page }) => {

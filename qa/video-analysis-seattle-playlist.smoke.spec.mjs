@@ -120,7 +120,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   await queue.first().click();
   await review.getByRole("button", { name: "Edit clip", exact: true }).click();
   const pencil = review.locator("#video-analysis-clip-edit-dialog");
-  await pencil.getByRole("spinbutton", { name: "Duration (s)" }).fill("14");
+  await pencil.getByRole("textbox", { name: "Duration (s)" }).fill("14");
   await pencil.locator('[data-video-analysis-timeline-edit-field="note"]').fill("Watch the press trigger.");
   await pencil.locator("[data-video-analysis-timeline-edit-save]").click();
   await expect(pencil).not.toBeVisible();

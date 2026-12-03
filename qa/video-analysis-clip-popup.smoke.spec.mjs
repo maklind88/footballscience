@@ -62,8 +62,8 @@ for (const width of [1470, 390]) {
     const popup = page.locator(popupSelector);
     await expect(popup).toBeVisible();
     await expect(popup).toContainText("Uno Shiragaki");
-    await expect(field(page, "startMs")).toHaveValue("0:01:07.025");
-    await expect(field(page, "endMs")).toHaveValue("0:01:22.025");
+    await expect(field(page, "startMs")).toHaveValue("67.025");
+    await expect(field(page, "endMs")).toHaveValue("82.025");
     await expect(field(page, "duration")).toHaveValue("15");
     await expect(field(page, "startMs")).toBeHidden();
     const timingToggle = popup.getByRole("button", { name: "Edit clip", exact: true });
@@ -95,6 +95,10 @@ for (const width of [1470, 390]) {
     await timingToggle.click();
     await expect(field(page, "startMs")).toBeVisible();
     await expect(field(page, "startMs")).toBeFocused();
+    const editor = page.getByRole("dialog", { name: "Edit clip", exact: true });
+    await expect(editor.getByRole("textbox", { name: "Start (s)", exact: true })).toHaveAttribute("inputmode", "decimal");
+    await expect(editor.locator(".video-analysis-clip-editor__seconds > span")).toHaveText(["s", "s", "s"]);
+    expect(await editor.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await popup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const deleteButton = popup.locator("[data-video-analysis-clip-editor-delete]");
     await expect(deleteButton.locator("+ [data-video-analysis-timeline-edit-save]")).toHaveCount(1);
@@ -133,9 +137,9 @@ test("clip popup saves playlist timing and tags without editing the original", a
   await openTimeline(page);
   await page.locator(clipSelector).dblclick();
   await edit(page);
-  await field(page, "startMs").fill("0:01:05");
-  await field(page, "duration").fill("20");
-  await expect(field(page, "endMs")).toHaveValue("0:01:25");
+  await field(page, "startMs").fill("65");
+  await field(page, "duration").fill("20,123");
+  await expect(field(page, "endMs")).toHaveValue("85.123");
   await field(page, "outcome").selectOption("Positive");
   await field(page, "tags").fill("press, regain");
   await field(page, "note").fill("Playlist note");
@@ -146,7 +150,7 @@ test("clip popup saves playlist timing and tags without editing the original", a
   await page.keyboard.press("Escape");
   await expect(page.locator(popupSelector)).toHaveCount(0);
   await page.locator(clipSelector).dblclick();
-  await expect(field(page, "startMs")).toHaveValue("0:01:07.025");
+  await expect(field(page, "startMs")).toHaveValue("67.025");
   await expect(field(page, "note")).toHaveValue("Original note");
 });
 
@@ -194,7 +198,7 @@ test("clip popup rejects invalid ranges and cancelling never writes", async ({ p
   await page.locator(clipSelector).dblclick();
   const popup = page.locator(popupSelector);
   await edit(page);
-  for (const [end, message] of [["0:99:00", "Enter a time"], ["0:01:00", "End must be after"], ["0:15:00", "End cannot exceed"]]) {
+  for (const [end, message] of [["0:01:07", "Enter seconds"], ["60", "End must be after"], ["900", "End cannot exceed"]]) {
     await field(page, "endMs").fill(end);
     await page.locator("#video-analysis-clip-edit-dialog").getByRole("button", { name: "Done", exact: true }).click();
     await expect(popup.getByRole("alert")).toContainText(message);
@@ -283,10 +287,10 @@ test("clip popup can extend the last clip when media duration is unknown", async
   await openTimeline(page, true, 0);
   await page.locator(clipSelector).dblclick();
   await edit(page);
-  await field(page, "endMs").fill("0:02:00");
+  await field(page, "endMs").fill("120");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await expectSaved(page);
-  await expect(field(page, "endMs")).toHaveValue("0:02:00");
+  await expect(field(page, "endMs")).toHaveValue("120");
   expect(await writes(page)).toEqual([]);
 });
 

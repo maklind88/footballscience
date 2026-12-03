@@ -1,4 +1,5 @@
-import { renderClipEditor, formatClipEditorTime, parseClipEditorTime, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
+import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
+import { clipTimingInMs, clipTimingIssue, formatClipSeconds } from "./timeline.clip-timing.js";
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { createClipReview, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
@@ -63,6 +64,15 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
   const field = name => dialog?.querySelector(`[data-video-analysis-timeline-edit-field="${name}"]`);
   const disablePairOverlay = () => dialog?.querySelector('[data-player-pair-toggle][aria-pressed="true"]')?.click();
+  const readTiming = () => clipTimingInMs({
+    startMs: field("startMs").value,
+    endMs: field("endMs").value,
+    duration: field("duration").value,
+  });
+  const previewTiming = () => {
+    const timing = readTiming();
+    return clipTimingIssue(timing) ? { startMs: NaN, endMs: NaN } : timing;
+  };
 
   function showError(message = "") {
     for (const error of dialog?.querySelectorAll(".video-analysis-clip-editor__edit-dialog > [role=alert]") || []) {
@@ -228,20 +238,14 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       selectFile: file => sources.connect(file, clip, isCurrent),
       disconnectedMessage: "Video not connected",
       canReconnect: () => sources.canConnect(clip),
-      getRange: () => ({
-        startMs: parseClipEditorTime(field("startMs").value),
-        endMs: field("duration").valueAsNumber > 0 ? parseClipEditorTime(field("endMs").value) : NaN,
-      }),
+      getRange: previewTiming,
       onContextChange: close,
       nextPausePoint: (from, to) => presenting ? drawing?.nextPausePoint(from, to) : undefined,
       onFinish: advancePresentation,
     });
     playerPair = createPlayerPairController({
       dialog, clipId: clip.id, getState: getPlaybackState, getContext, cache: playerPairCache,
-      getRange: () => ({
-        startMs: parseClipEditorTime(field("startMs").value),
-        endMs: parseClipEditorTime(field("endMs").value),
-      }),
+      getRange: previewTiming,
     });
     const pairToggle = dialog.querySelector("[data-player-pair-toggle]");
     const currentEntry = () => review.entries.find(entry => entry.clip.id === clip.id);
@@ -313,47 +317,45 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   function timingChanged(event) {
     const name = event.target.dataset.videoAnalysisTimelineEditField;
     if (!name && !event.target.hasAttribute("data-video-analysis-timeline-edit-principle")) return;
-    const start = parseClipEditorTime(field("startMs").value);
-    if (name === "duration") {
-      const duration = field("duration").valueAsNumber;
-      if (Number.isFinite(start) && Number.isFinite(duration) && duration > 0) {
-        field("endMs").value = formatClipEditorTime(start + Math.round(duration * 1000));
+    if (["startMs", "endMs", "duration"].includes(name)) {
+      const { startMs, endMs, durationMs } = readTiming();
+      if (name === "duration") {
+        if (durationMs > 0 && Number.isSafeInteger(startMs + durationMs)) field("endMs").value = formatClipSeconds(startMs + durationMs);
+      } else {
+        const span = endMs - startMs;
+        field("duration").value = span > 0 ? formatClipSeconds(span) : "";
       }
-    } else if (name === "startMs" || name === "endMs") {
-      const end = parseClipEditorTime(field("endMs").value);
-      field("duration").value = Number.isFinite(start) && Number.isFinite(end) && end > start ? (end - start) / 1000 : "";
+      preview?.updateRange();
     }
     if (name === "phase") {
       const current = field("subPhase").value;
       field("subPhase").innerHTML = clipEditorSubPhaseOptions(field("phase").value, current);
       if (phaseForSubPhase(current, field("phase").value) !== field("phase").value) field("subPhase").value = "";
     }
-    if (["startMs", "endMs", "duration"].includes(name)) preview?.updateRange();
     updateClipPrincipleCount(dialog);
     rememberDraft();
     showError();
   }
 
   function validateActiveClip() {
-    const startMs = parseClipEditorTime(field("startMs").value);
-    const endMs = parseClipEditorTime(field("endMs").value);
+    const timing = readTiming();
     const state = getState();
     if (contextKey() !== originalContext) throw new Error("The selected video has changed. Reopen this clip.");
     const totalMs = clipSourceDuration(state, activeClip);
-    const invalidTime = (message, name) => {
+    const issue = clipTimingIssue(timing, totalMs);
+    if (issue) {
       setEditingOpen(true);
-      field(name).focus();
-      throw new Error(message);
-    };
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) invalidTime("Enter a time such as 0:01:07.", Number.isFinite(startMs) ? "endMs" : "startMs");
-    if (endMs <= startMs) invalidTime("End must be after start.", "endMs");
-    if (!(field("duration").valueAsNumber > 0)) invalidTime("Duration must be greater than zero.", "duration");
-    if (totalMs > 0 && endMs > totalMs) invalidTime(`End cannot exceed ${formatClipEditorTime(totalMs)}.`, "endMs");
+      field(issue.field).focus();
+      throw new Error(issue.message);
+    }
     if (!field("subPhase").value) {
       setEditingOpen(true);
       field("subPhase").focus();
       throw new Error("Choose a sub-phase.");
     }
+    field("startMs").value = formatClipSeconds(timing.startMs);
+    field("endMs").value = formatClipSeconds(timing.endMs);
+    field("duration").value = formatClipSeconds(timing.durationMs);
   }
 
   function applyReviewDrafts() {
@@ -361,9 +363,10 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     // Validate every draft before replacing any local clip version.
     const versions = review.entries.filter(entry => entry.draft).map(entry => {
       const fields = entry.draft.fields;
-      const startMs = parseClipEditorTime(fields.startMs), endMs = parseClipEditorTime(fields.endMs);
+      const timing = clipTimingInMs(fields);
+      const { startMs, endMs } = timing;
       const total = clipSourceDuration(getState(), entry.clip);
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || (total && endMs > total) || !(Number(fields.duration) > 0)) {
+      if (clipTimingIssue(timing, total)) {
         throw new Error("Check the start and end times of the edited clips before saving.");
       }
       if (!fields.subPhase) throw new Error("Choose a sub-phase for the edited clips before saving.");

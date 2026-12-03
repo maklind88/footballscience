@@ -116,9 +116,9 @@ for (const [width, height] of [[1470, 844], [1280, 720], [1920, 1080], [844, 390
     expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(height);
     expect(await editPopup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`clip-edit-${width}.png`) });
-    await fieldLocator(page, "startMs").fill("0:00:02");
+    await fieldLocator(page, "startMs").fill("2");
     await fieldLocator(page, "duration").fill("2");
-    await expect(fieldLocator(page, "endMs")).toHaveValue("0:00:04");
+    await expect(fieldLocator(page, "endMs")).toHaveValue("4");
     await back(page);
     await seek.fill("1800");
     await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(3.8, 2);

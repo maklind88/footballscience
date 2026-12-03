@@ -1,12 +1,20 @@
 import { test, expect } from "@playwright/test";
-import { formatClipEditorTime, parseClipEditorTime, renderClipEditor } from "../src/modules/video-analysis/timeline/timeline.clip-editor.renderer.js";
+import { formatClipEditorTime, renderClipEditor } from "../src/modules/video-analysis/timeline/timeline.clip-editor.renderer.js";
+import { clipTimingInMs, clipTimingIssue, formatClipSeconds, parseClipSeconds } from "../src/modules/video-analysis/timeline/timeline.clip-timing.js";
 import { editTimelineClip } from "../src/modules/video-analysis/services/clipEditingService.js";
 import { renderPlayerHeaderActions } from "../src/modules/video-analysis/components/PlayerHeaderActions.js";
 
 test("clip popup time fields preserve millisecond precision", () => {
-  for (const ms of [0, 1, 67025, 3599999, 7200000, 36000000]) expect(parseClipEditorTime(formatClipEditorTime(ms))).toBe(ms);
-  expect(parseClipEditorTime("01:07.5")).toBe(67500);
-  for (const value of ["-1", "0:01:99", "0:60:00", "hello", "1:02.1234", ""]) expect(parseClipEditorTime(value)).toBeNaN();
+  for (const ms of [0, 1, 67025, 137987, 3599999, 7200000, 36000000]) expect(parseClipSeconds(formatClipSeconds(ms))).toBe(ms);
+  expect(formatClipEditorTime(137987)).toBe("0:02:17.987");
+  expect(parseClipSeconds(" 137,987 ")).toBe(137987);
+  expect(parseClipSeconds(".5")).toBe(500);
+  for (const value of ["-1", "0:01:07", "hello", "1.1234", "1e2", "9007199254741", ""]) expect(parseClipSeconds(value)).toBeNaN();
+  const timing = clipTimingInMs({ startMs: "137,987", endMs: "152.987", duration: "15" });
+  expect(timing).toEqual({ startMs: 137987, endMs: 152987, durationMs: 15000 });
+  expect(clipTimingIssue(timing, 152987)).toBeNull();
+  expect(clipTimingIssue(timing, 152986)).toMatchObject({ field: "endMs" });
+  expect(clipTimingIssue({ ...timing, durationMs: 14999 })).toMatchObject({ field: "duration" });
 });
 
 test("clip popup escapes saved content and keeps readonly fields disabled", () => {

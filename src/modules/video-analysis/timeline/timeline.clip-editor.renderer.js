@@ -10,6 +10,7 @@ import { renderClipPrinciples, renderClipPrincipleTool } from "./timeline.clip-p
 import { renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools } from "./timeline.playlist.controller.js";
 import { renderPlayerPairTool, renderPlayerPairOverlay } from "./timeline.player-pair.view.js";
 import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.controller.js";
+import { formatClipSeconds } from "./timeline.clip-timing.js";
 
 export function formatClipEditorTime(ms = 0) {
   const value = Math.max(0, Math.round(ms));
@@ -18,15 +19,13 @@ export function formatClipEditorTime(ms = 0) {
   return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}${fraction ? `.${String(fraction).padStart(3, "0")}` : ""}`;
 }
 
-export function parseClipEditorTime(value = "") {
-  const match = String(value).trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?$/);
-  if (!match || Number(match[2]) > 59 || Number(match[3]) > 59) return NaN;
-  return ((Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3])) * 1000)
-    + Number((match[4] || "").padEnd(3, "0"));
-}
-
 function timeField(label, name, value) {
-  return `<label><span>${label}</span><input type="text" required autocomplete="off" aria-label="${label}" data-video-analysis-timeline-edit-field="${name}" value="${escapeHtml(formatClipEditorTime(value))}"></label>`;
+  return `<label><span>${label}</span>
+    <span class="video-analysis-clip-editor__seconds">
+      <input type="text" inputmode="decimal" required autocomplete="off" aria-label="${label} (s)" data-video-analysis-timeline-edit-field="${name}" value="${formatClipSeconds(value)}">
+      <span aria-hidden="true">s</span>
+    </span>
+  </label>`;
 }
 
 export function clipEditorSubPhaseOptions(phase, current = "") {
@@ -95,13 +94,15 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         </header>
         <div class="video-analysis-clip-editor__edit-fields">
       <fieldset class="video-analysis-clip-editor__timing-panel" aria-label="Clip timing" ${canEdit ? "" : "disabled"}>
+        <legend>Timing</legend>
         <div class="video-analysis-clip-editor__timing">
           ${timeField("Start", "startMs", start)}
           ${timeField("End", "endMs", end)}
-          <label><span>Duration (s)</span><input type="number" min="0.001" step="0.001" required aria-label="Duration (s)" data-video-analysis-timeline-edit-field="duration" value="${(end - start) / 1000}"></label>
+          ${timeField("Duration", "duration", end - start)}
         </div>
       </fieldset>
       <fieldset class="video-analysis-clip-editor__metadata" ${canEdit ? "" : "disabled"}>
+        <legend>Clip details</legend>
         <div class="video-analysis-clip-editor__classification">
           <label><span>Phase</span><select data-video-analysis-timeline-edit-field="phase">${optionList(phases, phase)}</select></label>
           <label><span>Sub-phase</span><select data-video-analysis-timeline-edit-field="subPhase">${clipEditorSubPhaseOptions(phase, subPhase)}</select></label>

@@ -284,7 +284,9 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   if (await intro.isVisible()) await intro.click();
 
   const root = page.locator("#sessionPlannerWorkspace");
-  const button = (id, delta) => root.locator(`[data-session-team-gk-count="${id}"][data-session-team-gk-delta="${delta}"]`);
+  const toolbar = root.getByRole("region", { name: "Exercise visual", exact: true }).locator(".session-media-toolbar");
+  const stepper = toolbar.locator(".session-media-goalkeeper-controls");
+  const button = (id, delta) => stepper.locator(`[data-session-team-gk-count="${id}"][data-session-team-gk-delta="${delta}"]`);
   const block = (id) => root.locator(`[data-session-block-id="${id}"]`);
   const row = (id) => root.locator(".session-block-row").filter({ has: page.locator(`[data-session-block-id="${id}"]`) });
   const count = (id) => row(id).locator("[data-session-team-gk-value]");
@@ -295,28 +297,35 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   const gkMode = root.locator('[data-session-training-mode="gk"]');
   const planningTime = root.getByRole("group", { name: "Goalkeeper time before joining the team", exact: true });
 
-  await expect(root.getByRole("region", { name: "Exercises", exact: true })).toBeVisible();
-  await expect(row("warm-up").locator("[data-session-team-gk-count]")).toHaveCount(0);
-  await expect(count("team-2")).toContainText("0");
-  await row("team-2").hover();
-  await expect(row("team-2").getByRole("group", { name: "Goalkeepers requested for Exercise 2" }))
-    .toHaveAttribute("title", /Planning limit 2.*1 medical status not set/);
+  const exercises = root.getByRole("region", { name: "Exercises", exact: true });
+  await expect(exercises).toBeVisible();
+  await expect(exercises.locator("[data-session-team-gk-count]")).toHaveCount(0);
+  await block("warm-up").click();
+  await expect(stepper).toHaveCount(0);
+  await expect(count("team-2")).toHaveCount(0);
+  await block("team-2").click();
+  await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
+  await expect(stepper).toHaveText("− GK 0 +");
+  await expect(stepper).toHaveAttribute("title", /Planning limit 2.*1 medical status not set/);
   await button("team-2", 1).click();
   await expect(count("team-2")).toHaveText("GK 1");
-  await expect(count("team-3")).toHaveText("GK 0");
+  await expect(count("team-3")).toHaveCount(0);
   await gkMode.click();
+  await expect(root.locator("[data-session-team-gk-count]")).toHaveCount(0);
   await expect(planningTime).toHaveText("GK —");
   await expect(timeline("team-2")).not.toHaveAttribute("aria-current");
   await teamMode.click();
-  await row("team-2").hover();
+  await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
   await button("team-2", 1).click();
   await expect(button("team-2", 1)).toHaveAttribute("aria-disabled", "true");
-  await expect(count("team-1")).toHaveText("GK 0");
+  await expect(count("team-1")).toHaveCount(0);
   await expect(count("team-3")).toHaveText("GK 1");
   await expect(count("team-4")).toHaveText("GK 1");
   await expect.poll(requests).toEqual([null, null, { count: 2, inherit: true }, null, null]);
 
   await block("team-3").click();
+  await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 3");
+  await expect(button("team-2", -1)).toHaveCount(0);
   await button("team-3", -1).focus();
   await button("team-3", -1).press("Enter");
   await expect(button("team-3", -1)).toBeFocused();

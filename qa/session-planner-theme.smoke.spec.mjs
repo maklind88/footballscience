@@ -490,10 +490,10 @@ for (const viewport of [
         const panel = preview.closest(".session-tool-panel");
         const panelBounds = panel.getBoundingClientRect();
         const pitch = preview.querySelector(".session-pitch-diagram").getBoundingClientRect();
-        const [previewButton, editButton] = [...panel.querySelectorAll(".session-media-actions button")]
+        const actions = [...panel.querySelectorAll(".session-media-toolbar button")]
           .map((button) => button.getBoundingClientRect());
+        const [, plus, previewButton, editButton] = actions;
         const goals = [...preview.querySelectorAll(".session-pitch-goal-photo")].map((goal) => goal.getBoundingClientRect());
-        const actions = [previewButton, editButton];
         const topGoal = preview.querySelector(".session-pitch-goal-top").getBoundingClientRect();
         return {
           left: pitch.left - frame.left,
@@ -503,10 +503,11 @@ for (const viewport of [
           topGoalGap: topGoal.top - panelBounds.top,
           actionsUsableSize: actions.every((button) => button.width >= 36 && button.height >= 36),
           actionsBelowPitch: actions.every((button) => button.top >= frame.bottom),
-          actionsSameSize: Math.abs(previewButton.width - previewButton.height) < 1 &&
-            previewButton.width === editButton.width && previewButton.height === editButton.height,
-          actionsSideBySide: previewButton.top === editButton.top && previewButton.right < editButton.left,
-          actionsCentered: Math.abs((previewButton.left + editButton.right) / 2 - (pitch.left + pitch.right) / 2) < 1,
+          actionsSameSize: actions.every((button) => Math.abs(button.width - button.height) < 1 &&
+            button.width === previewButton.width && button.height === previewButton.height),
+          actionsSideBySide: actions.every((button) => button.top === previewButton.top) &&
+            plus.right < previewButton.left && previewButton.right < editButton.left,
+          actionsFitWidth: actions.every((button) => button.left >= frame.left && button.right <= frame.right),
           goalsFit: goals.length === 2 && goals.every((goal) => goal.top >= frame.top && goal.bottom <= frame.bottom),
         };
       });
@@ -521,7 +522,7 @@ for (const viewport of [
         actionsBelowPitch: true,
         actionsSameSize: true,
         actionsSideBySide: true,
-        actionsCentered: true,
+        actionsFitWidth: true,
       });
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });

@@ -5,6 +5,8 @@ import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
+import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
+import { renderTeamGoalkeeperRequest } from "./session-goalkeeper-request-renderer.mjs";
 import {
   formatGoalkeeperHandoverTime,
   getGoalkeeperPlanView,
@@ -221,7 +223,7 @@ export function createSessionPlannerWorkspaceRenderer({
   `;
   };
 
-  const renderToolsPanel = (block, awardAction = "") => {
+  const renderToolsPanel = (block, awardAction = "", goalkeeperAction = "") => {
     if (!block) {
       return `
       <aside class="session-card session-tools-card">
@@ -236,13 +238,16 @@ export function createSessionPlannerWorkspaceRenderer({
           <div class="session-media-preview">
             ${renderSessionPlannerExerciseVisual(getReadonlyTacticalView(block))}
           </div>
-          <div class="session-media-actions" role="group" aria-label="Exercise visual actions">
-            <button type="button" data-session-preview-visual aria-label="Preview" title="Preview">
-              ${renderSessionPlannerActionIcon("eye")}
-            </button>
-            <button type="button" data-session-open-tacticalboard aria-label="Edit" title="Edit">
-              ${renderSessionPlannerActionIcon("pencil")}
-            </button>
+          <div class="session-media-toolbar">
+            ${goalkeeperAction}
+            <div class="session-media-actions" role="group" aria-label="Exercise visual actions">
+              <button type="button" data-session-preview-visual aria-label="Preview" title="Preview">
+                ${renderSessionPlannerActionIcon("eye")}
+              </button>
+              <button type="button" data-session-open-tacticalboard aria-label="Edit" title="Edit">
+                ${renderSessionPlannerActionIcon("pencil")}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -377,6 +382,12 @@ export function createSessionPlannerWorkspaceRenderer({
           session, date: selectedDate, selectedBlockId: selectedGoalkeeperBlockId, editable: isAdmin, goalkeeperAvailability,
         })
       : null;
+    const goalkeeperRequirements = goalkeeperView ? null : getTeamGoalkeeperRequirements(session.blocks, goalkeeperAvailability);
+    const goalkeeperAction = !goalkeeperView && isAdmin ? renderTeamGoalkeeperRequest(block, {
+      requirement: goalkeeperRequirements.get(block?.id),
+      ...goalkeeperAvailability?.get(block?.id),
+      editable: true,
+    }) : "";
     const matchDayChipLabel = formatSessionPlannerMatchDayLabel(sessionMatchDayLabel);
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
@@ -475,7 +486,7 @@ ${
         <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
           <h3 id="sessionExerciseListTitle">Exercises</h3>
           <div class="session-block-list">
-            ${renderSessionPlannerBlockList(session, { canManageWarmUp, goalkeeperAvailability })}
+            ${renderSessionPlannerBlockList(session, { canManageWarmUp, goalkeeperAvailability, goalkeeperRequirements })}
           </div>
         </section>
         `}
@@ -509,7 +520,7 @@ ${
             : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
-      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, renderLeaderboardAwardAction(leaderboardAwardAction))}
+      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, renderLeaderboardAwardAction(leaderboardAwardAction), goalkeeperAction)}
       `}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}

@@ -35,13 +35,30 @@
   background: transparent;
 }
 
-#sessionPlannerWorkspace .session-media-actions {
+#sessionPlannerWorkspace :is(.session-media-toolbar, .session-media-actions, .session-media-goalkeeper-controls) {
   display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-#sessionPlannerWorkspace .session-media-actions > button {
+#sessionPlannerWorkspace .session-media-toolbar {
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+}
+
+#sessionPlannerWorkspace .session-media-goalkeeper-controls {
+  gap: .3rem;
+}
+
+#sessionPlannerWorkspace .session-media-toolbar button {
+  flex: none;
   aspect-ratio: 1;
+  min-block-size: 2.35rem;
+}
+
+#sessionPlannerWorkspace .session-media-goalkeeper-controls button[aria-disabled="true"] {
+  opacity: .4;
+  cursor: default;
 }
 
 #sessionPlannerWorkspace :is(.session-planner-hero, .session-card, .session-library-modal, .session-add-menu, .session-multiselect-menu) {
@@ -181,7 +198,7 @@
   .session-print-open-button, .session-block-button, .session-builder-action-button:not(.session-builder-action-button-danger),
   .session-block-order-controls button, .session-multiselect-trigger, .session-add-menu button, .session-multiselect-clear,
   .session-multiselect-option,
-  .session-media-actions button, .session-media-upload-button, [data-session-review-local],
+  .session-media-toolbar button, .session-media-upload-button, [data-session-review-local],
   .session-library-modal-head button:where(:not(.session-player-board-color-button, .session-player-board-tool-button)),
   .session-print-control select, .session-history-toggle
 ) {
@@ -194,7 +211,7 @@
 #sessionPlannerWorkspace :is(
   .session-date-nav-button, .session-date-today-button, .session-print-open-button,
   .session-block-button, .session-builder-action-button, .session-multiselect-trigger, .session-add-menu button,
-  .session-media-actions button, .session-media-upload-button, .session-history-toggle
+  .session-media-toolbar button, .session-media-upload-button, .session-history-toggle
 ):not(:disabled, [aria-disabled="true"]):hover,
 #sessionPlannerWorkspace .session-date-pill:not(.is-active):hover {
   background: var(--fs-button-bg-hover) !important;
@@ -606,7 +623,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   gap: .4rem .5rem;
 }
 
-#sessionPlannerWorkspace .session-media-actions > button,
+#sessionPlannerWorkspace .session-media-toolbar button,
 #sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print]) {
   display: inline-grid;
   place-items: center;
@@ -796,6 +813,15 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 }
 
 @media (min-width: 1181px) {
+  #sessionPlannerWorkspace .session-media-toolbar:has(> .session-media-goalkeeper-controls) {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+  }
+
+  #sessionPlannerWorkspace .session-media-goalkeeper-controls {
+    justify-self: end;
+  }
+
   #sessionPlannerWorkspace .session-builder-toolbar {
     min-block-size: 2.5rem;
   }

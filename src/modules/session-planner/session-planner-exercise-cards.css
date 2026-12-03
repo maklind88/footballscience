@@ -84,64 +84,16 @@
   height: var(--session-block-control-size);
 }
 
-#sessionPlannerWorkspace .session-block-row:has(.session-block-gk-count) {
-  --session-gk-stepper-button: 1.6rem;
-  --session-gk-stepper-width: 6.2rem;
-}
-
-#sessionPlannerWorkspace .session-block-row:has(.session-block-gk-count.is-editable) .session-block-button > span:first-child {
-  display: flex;
-  align-items: center;
-  min-height: var(--session-gk-stepper-button);
-  padding-inline-end: calc(var(--session-gk-stepper-width) + .25rem);
-}
-
-#sessionPlannerWorkspace .session-block-row:has(.session-block-gk-count:not(.is-editable)) .session-block-button > span:first-child {
+#sessionPlannerWorkspace .session-block-row:has(.session-block-gk-count) .session-block-button > span:first-child {
   padding-inline-end: 3.25rem;
 }
 
 #sessionPlannerWorkspace .session-block-gk-count {
   grid-area: 1 / 1;
-  z-index: 5;
   align-self: start;
   justify-self: end;
   margin: calc(var(--session-block-padding-block) + 1px) calc(var(--session-block-padding-inline) + 1px);
   pointer-events: none;
-}
-
-#sessionPlannerWorkspace .session-block-gk-count.is-editable {
-  display: grid;
-  grid-template-columns: var(--session-gk-stepper-button) minmax(0, 1fr) var(--session-gk-stepper-button);
-  align-items: center;
-  inline-size: var(--session-gk-stepper-width);
-  gap: .15rem;
-}
-
-#sessionPlannerWorkspace .session-block-gk-count button {
-  display: grid;
-  place-items: center;
-  inline-size: var(--session-gk-stepper-button);
-  min-block-size: var(--session-gk-stepper-button);
-  padding: 0;
-  border: 1px solid var(--fs-border-strong);
-  border-radius: 6px;
-  background: var(--fs-button-bg) !important;
-  color: var(--fs-text-strong) !important;
-  font-size: .9rem;
-  font-weight: 750;
-  line-height: 1;
-  pointer-events: auto;
-  box-shadow: none !important;
-  transform: none;
-}
-
-#sessionPlannerWorkspace .session-block-gk-count button:not([aria-disabled="true"]):hover {
-  background: var(--fs-button-bg-hover) !important;
-}
-
-#sessionPlannerWorkspace .session-block-gk-count button[aria-disabled="true"] {
-  cursor: default;
-  opacity: .4;
 }
 
 #sessionPlannerWorkspace .session-block-gk-value {
@@ -156,30 +108,11 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
-  pointer-events: auto;
+  white-space: nowrap;
 }
 
 #sessionPlannerWorkspace .session-block-gk-value.is-over-available {
   background: var(--fs-warning-soft);
-}
-
-#sessionPlannerWorkspace .session-block-row:not(.is-active, :hover, :focus-within) .session-block-gk-count.is-editable :is(button, .session-block-gk-value) {
-  opacity: 0;
-  pointer-events: none;
-}
-
-#sessionPlannerWorkspace .session-block-row:not(.is-active, :hover, :focus-within) .session-block-gk-count.is-configured .session-block-gk-value {
-  grid-column: 2 / -1;
-  justify-self: end;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) and (max-width: 1180px) {
-  #sessionPlannerWorkspace .session-block-row:has(.session-block-gk-count) {
-    --session-gk-stepper-button: 2rem;
-    --session-gk-stepper-width: 7.2rem;
-  }
 }
 
 @media (hover: hover) {

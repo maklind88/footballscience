@@ -113,6 +113,7 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await root.getByRole("button", { name: /Block 1 Pressing/ }).click();
   await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
   await expect(root.locator('[data-session-delete-block="press"]')).toHaveCount(0);
+  await expect(root.locator("[data-session-team-gk-count]")).toHaveCount(0);
   expect(server.sessions.sessions[date].goalkeeperPlan).toEqual(goalkeeperPlan);
   const sessionRevision = server.revision[sessionKey];
   await root.locator('[data-session-training-mode="gk"]').click();

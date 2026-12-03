@@ -76,9 +76,9 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
     renderPlayerProfileAvatar: (player, className) => `<span class="${className}">${player.name[0]}</span>`,
   });
 
-  const markup = renderer.renderRosterSections([squadPlayer], {
+  const markup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
     rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 0 },
+    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
   });
 
@@ -129,9 +129,9 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
 
   medicalSnapshotCalls.length = 0;
   const pendingContext = { latestManualLogByPlayerId: new Map() };
-  const pendingMarkup = renderer.renderRosterSections([squadPlayer], {
+  const pendingMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
     rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 0 },
+    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
     includeTrainingAvailability: false,
     medicalSnapshotContext: pendingContext,
@@ -152,9 +152,9 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
       lastTwoWeeks: { average: 90, count: 5 },
     },
   };
-  const hydratedMarkup = renderer.renderRosterSections([squadPlayer], {
+  const hydratedMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
     rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 0 },
+    visibleSummary: { squadCount: 1, temporaryCount: 1 },
     medicalStateReady: true,
     medicalSnapshotsByPlayerId: new Map([
       ["p1", hydratedSnapshot],
@@ -241,9 +241,9 @@ test("Squad roster renderer defaults training guests to hidden", () => {
     renderPlayerProfileAvatar: (player, className) => `<span class="${className}">${player.name[0]}</span>`,
   });
 
-  const markup = renderer.renderRosterSections([squadPlayer], {
+  const markup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
     rosterSummary: { squadCount: 1, temporaryCount: 1 },
-    visibleSummary: { squadCount: 1, temporaryCount: 0 },
+    visibleSummary: { squadCount: 1, temporaryCount: 1 },
   });
 
   expect(markup).toContain("Training guests");
@@ -251,4 +251,6 @@ test("Squad roster renderer defaults training guests to hidden", () => {
   expect(markup).toContain('aria-expanded="false"');
   expect(markup).toContain("Show 1");
   expect(markup).not.toContain("Guest Player");
+  expect(renderer.renderRosterSections([squadPlayer])).not.toContain("Training guests");
+  expect(renderer.renderRosterSections([])).toContain("No players found. Adjust the search or filters.");
 });

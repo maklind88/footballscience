@@ -9036,17 +9036,27 @@ test("Squad training guests keeps inactive temporary players visible", async ({ 
   await expect(squadSection.locator(".squad-player-row", { hasText: playerName })).toHaveCount(0);
 });
 
-test("Squad Room shows legacy Medical training guests outside their active dates", async ({ page }) => {
+test("Squad Room filters legacy Medical training guests outside their active dates", async ({ page }) => {
   const playerName = `QA Legacy Medical Guest ${Date.now()}`;
+  const trialistName = `QA Legacy Medical Trialist ${Date.now()}`;
   await page.addInitScript(
-    ({ medicalStorageKey, profileStorageKey, player }) => {
+    ({ medicalStorageKey, profileStorageKey, player, trialistName }) => {
       window.localStorage.setItem(
         medicalStorageKey,
         JSON.stringify({
           rosterVersion: "qa-medical-training-guests",
           selectedDate: "2026-05-27",
           selectedPlayerId: player.id,
-          players: [player],
+          players: [player, {
+            ...player,
+            id: "qa-legacy-medical-trialist",
+            name: trialistName,
+            number: "93",
+            position: "Defender",
+            primaryRole: "CB",
+            roleGroup: "defender",
+            rosterType: "trialist",
+          }],
           records: [],
           injuryPlans: [],
         })
@@ -9066,6 +9076,7 @@ test("Squad Room shows legacy Medical training guests outside their active dates
     {
       medicalStorageKey: medicalKey,
       profileStorageKey: playerProfilesKey,
+      trialistName,
       player: {
         id: "qa-legacy-medical-guest",
         name: playerName,
@@ -9089,15 +9100,41 @@ test("Squad Room shows legacy Medical training guests outside their active dates
   await expect(guestSection).toBeVisible();
   const guestToggle = guestSection.locator("[data-squad-temporary-toggle]");
   const guestRow = guestSection.locator(".squad-player-row", { hasText: playerName });
+  const trialistRow = guestSection.locator(".squad-player-row", { hasText: trialistName });
   await expect(guestToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(guestToggle).toHaveText("Show 2");
   await expect(guestRow).toHaveCount(0);
   await guestToggle.click();
   await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
   await expect(guestRow).toBeVisible();
   await expect(guestRow).toContainText("Academy Training Group");
   await expect(guestRow).toContainText("2026-05-01 to 2026-05-02");
-  await page.locator("[data-player-profile-roster-filter]").selectOption("squad");
+  await expect(trialistRow).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Search squad" });
+  const roleFilter = page.getByLabel("Filter by role group");
+  const rosterFilter = page.getByLabel("Filter by roster type");
+  await search.fill(playerName);
   await expect(guestRow).toBeVisible();
+  await expect(trialistRow).toHaveCount(0);
+
+  await roleFilter.selectOption("defender");
+  await expect(guestSection).toHaveCount(0);
+  await expect(page.getByText("No players found. Adjust the search or filters.")).toBeVisible();
+  await search.clear();
+  await expect(trialistRow).toBeVisible();
+  await expect(guestRow).toHaveCount(0);
+
+  await roleFilter.selectOption("all");
+  await rosterFilter.selectOption("trialist");
+  await expect(trialistRow).toBeVisible();
+  await expect(guestRow).toHaveCount(0);
+  await rosterFilter.selectOption("squad");
+  await expect(guestSection).toHaveCount(0);
+
+  await rosterFilter.selectOption("all");
+  await expect(guestRow).toBeVisible();
+  await expect(trialistRow).toBeVisible();
 
   await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
   await guestToggle.click();

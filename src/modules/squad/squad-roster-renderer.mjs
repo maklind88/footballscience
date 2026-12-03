@@ -238,14 +238,15 @@ export function createSquadRosterRenderer({
       medicalSnapshotsByPlayerId: summaries.medicalSnapshotsByPlayerId,
     };
     const squadPlayers = visiblePlayers.filter(playerProfileCountsInSquad);
-    const temporaryPlayers = getAllTemporaryPlayerProfiles();
+    const visiblePlayerIds = new Set(visiblePlayers.map((player) => player.id));
+    const temporaryPlayers = getAllTemporaryPlayerProfiles().filter((player) => visiblePlayerIds.has(player.id));
     if (!squadPlayers.length && !temporaryPlayers.length) {
       return renderRosterSection({
         key: "empty",
         title: "Squad List",
         subtitle: listSummary,
         players: [],
-        emptyText: "No players found. Adjust search or role group filter.",
+        emptyText: "No players found. Adjust the search or filters.",
       }, renderOptions);
     }
     return [

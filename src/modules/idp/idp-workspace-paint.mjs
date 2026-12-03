@@ -32,5 +32,13 @@ export function updateIdpWorkspaceMarkup(root, markup, previousMarkup, { preserv
   const next = doc.createElement("template");
   previous.innerHTML = previousMarkup;
   next.innerHTML = markup;
+  const historySummary = root.querySelector?.("[data-idp-timeline-more]");
+  const historyExpanded = historySummary?.parentElement.open;
+  const historySummaryFocused = historySummary && doc.activeElement === historySummary;
   updateSection(root.firstElementChild, previous.content.firstElementChild, next.content.firstElementChild);
+  if (historySummary && !historySummary.isConnected) {
+    const replacement = root.querySelector("[data-idp-timeline-more]");
+    if (historyExpanded && replacement) replacement.parentElement.open = true;
+    if (historySummaryFocused) replacement?.focus({ preventScroll: true });
+  }
 }

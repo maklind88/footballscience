@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+async function mountHistory(page, { currentUser, routeIdp, mockClock = false } = {}) {
+  await page.route("**/__idp-history-test", (route) => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
+  }));
+  await page.route("**/api/idp?*", routeIdp);
+  await page.goto("/__idp-history-test");
+  if (mockClock) await page.clock.install();
+  await page.evaluate(async (user) => {
+    const module = await import("/src/modules/idp/index.mjs");
+    const root = document.getElementById("idpWorkspace");
+    root.addEventListener("click", module.handleClick);
+    module.render({
+      ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+      currentUser: user, teamName: "North Carolina Courage",
+      users: [{ id: "coach-1", name: "Test Coach", role: "coach" }],
+    });
+  }, currentUser);
+}
+
 test("IDP History keeps update dates, details and older entries readable", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const profile = { playerId: "history-test", playerName: "History Test" };
@@ -11,23 +31,12 @@ test("IDP History keeps update dates, details and older entries readable", async
     createdBy: "coach-1",
     occurredOn: `2026-11-${20 + index}`,
   }));
-  await page.route("**/__idp-history-test", (route) => route.fulfill({
-    contentType: "text/html",
-    body: '<!doctype html><html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
-  }));
-  await page.route("**/api/idp?*", (route) => {
-    const action = new URL(route.request().url()).searchParams.get("action");
-    return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses, milestones } });
-  });
-  await page.goto("/__idp-history-test");
-  await page.evaluate(async () => {
-    const module = await import("/src/modules/idp/index.mjs");
-    const root = document.getElementById("idpWorkspace");
-    root.addEventListener("click", module.handleClick);
-    module.render({
-      ui: { idpWorkspace: root }, win: window, canEdit: () => true,
-      users: [{ id: "coach-1", name: "Test Coach", role: "coach" }],
-    });
+  await mountHistory(page, {
+    routeIdp: (route) => {
+      const action = new URL(route.request().url()).searchParams.get("action");
+      expect(action).not.toBe("player-feedback");
+      return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses, milestones } });
+    },
   });
   await page.locator('[data-idp-player="history-test"]').click();
   await page.getByRole("button", { name: "History", exact: true }).click();
@@ -57,4 +66,122 @@ test("IDP History keeps update dates, details and older entries readable", async
   await showEarlier.click();
   await expect(items).toHaveCount(5);
   await expect(showEarlier).toBeFocused();
+});
+
+test("IDP History mixes saved Player App feedback into the timeline and refreshes without receipts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const profile = { playerId: "history-test", playerName: "History Test" };
+  const milestones = Array.from({ length: 6 }, (_, index) => ({
+    id: `update-${index}`, title: `Coach update ${index + 1}`, occurredOn: `2026-11-${21 + index}`,
+  }));
+  const recent = {
+    id: "d87323cd-73c8-4c25-aabd-064653f81231", createdAt: "2026-11-26T02:04:00Z",
+    message: `I want more 1v1 reps.\n<em>Try this next session</em> ${"timing ".repeat(45).trim()}`,
+  };
+  const older = {
+    id: "d87323cd-73c8-4c25-aabd-064653f81232", createdAt: "2026-11-20T14:00:00Z",
+    message: "Can we practise receiving on the back foot?",
+  };
+  const next = {
+    id: "d87323cd-73c8-4c25-aabd-064653f81233", createdAt: "2026-11-27T18:00:00Z",
+    message: "The new receiving cue helped.",
+  };
+  const writes = [];
+  const feedbackReads = [];
+  let entries = [recent, recent, older];
+  await mountHistory(page, {
+    mockClock: true,
+    currentUser: { id: "coach-1", role: "coach" },
+    routeIdp: (route) => {
+      const request = route.request();
+      const query = new URL(request.url()).searchParams;
+      const action = query.get("action");
+      if (request.method() !== "GET") writes.push(request.method());
+      if (action === "player-feedback") {
+        feedbackReads.push(query.get("playerId"));
+        return route.fulfill({ json: { feedback: entries } });
+      }
+      if (action === "player-feedback-status") return route.fulfill({ json: { hasUnread: true } });
+      const json = action === "dashboard" ? { players: [{ profile }] }
+        : action === "player" ? { profile, milestones } : {};
+      return route.fulfill({ json: { ...json, sync: { revision: "r1" } } });
+    },
+  });
+  await page.locator('[data-idp-player="history-test"]').click();
+  await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
+  expect(feedbackReads).toEqual([]);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const history = page.locator(".idp-river-panel");
+  const items = history.getByRole("listitem");
+  const earlier = history.locator("[data-idp-timeline-more]");
+  await expect(history.getByText("8 updates", { exact: true })).toBeVisible();
+  await expect(items.first()).toContainText("Coach update 6");
+  const feedback = items.nth(1);
+  await expect(feedback.getByRole("heading", { name: "Player feedback" })).toBeVisible();
+  await expect(feedback).toContainText("By History Test · Player App");
+  await expect(feedback.locator("time")).toHaveText("25 Nov 2026");
+  await expect(feedback.locator("time")).toHaveAttribute("datetime", recent.createdAt);
+  const message = feedback.locator(".idp-history-feedback-message");
+  expect(await message.textContent()).toBe(recent.message);
+  await expect(message.locator("em")).toHaveCount(0);
+  await expect(message).toHaveCSS("white-space", "pre-wrap");
+  await expect(earlier).toHaveText(/Show 3 earlier updates/);
+  await earlier.press("Enter");
+  await expect(items.last()).toContainText(older.message);
+  expect(await history.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+
+  entries = [next, recent, older];
+  await page.clock.fastForward(31_000);
+  await expect(history.getByText("9 updates", { exact: true })).toBeVisible();
+  await expect(items.first()).toContainText(next.message);
+  await expect(earlier).toBeFocused();
+  await expect(items.last()).toContainText(older.message);
+  expect(feedbackReads.length).toBeGreaterThanOrEqual(2);
+  expect([...new Set(feedbackReads)]).toEqual([profile.playerId]);
+  expect(writes).toEqual([]);
+});
+
+test("IDP History keeps coaching updates and discards feedback when the selected player changes", async ({ page }) => {
+  const profiles = [{ playerId: "p1", playerName: "First Player" }, { playerId: "p2", playerName: "Second Player" }];
+  const firstFeedback = "This belongs only to First Player.";
+  let releaseResponse;
+  const delayed = new Promise((resolve) => { releaseResponse = resolve; });
+  const reads = [];
+  await mountHistory(page, {
+    currentUser: { id: "coach-1", role: "coach" },
+    routeIdp: async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const action = query.get("action");
+      const playerId = query.get("playerId");
+      if (action === "dashboard") return route.fulfill({ json: { players: profiles.map((profile) => ({ profile })) } });
+      if (action === "player-feedback") {
+        reads.push(playerId);
+        if (playerId === "p2") return route.fulfill({ status: 403, json: {} });
+        await delayed;
+        return route.fulfill({ json: { feedback: [
+          { id: "d87323cd-73c8-4c25-aabd-064653f81234", message: firstFeedback, createdAt: "2026-11-27T18:00:00Z" },
+        ] } });
+      }
+      const profile = profiles.find((item) => item.playerId === playerId);
+      return route.fulfill({ json: { profile, milestones: [{ id: "review", title: "Review completed", occurredOn: "2026-11-25" }] } });
+    },
+  });
+  const history = page.locator(".idp-river-panel");
+  const openHistory = async (playerId) => {
+    await page.locator(`[data-idp-player="${playerId}"]`).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await expect(history.getByText("Review completed", { exact: true })).toBeVisible();
+  };
+  try {
+    await openHistory("p1");
+    await expect.poll(() => reads.includes("p1")).toBe(true);
+    await page.getByRole("button", { name: "Squad", exact: true }).click();
+    await openHistory("p2");
+    await expect(history.getByRole("status")).toHaveText("Could not load player feedback.");
+    releaseResponse();
+    await expect(history.getByRole("listitem")).toHaveCount(1);
+    await expect(history.getByText(firstFeedback)).toHaveCount(0);
+  } finally {
+    releaseResponse();
+  }
 });

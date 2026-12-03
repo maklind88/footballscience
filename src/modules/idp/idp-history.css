@@ -124,6 +124,16 @@
   margin: 0;
 }
 
+.idp-history-feedback-message {
+  color: var(--idp-profile-ink);
+  font-size: .875rem;
+  line-height: 1.45;
+  margin: 6px 0 0;
+  max-width: 52rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .idp-history-more summary {
   align-items: center;
   background: var(--idp-profile-soft);

@@ -20,6 +20,7 @@ import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { renderPlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
+import { historyFeedbackRows } from "./idp-history-feedback.mjs";
 
 const defaultUiState = Object.freeze({
   selectedPlayerId: "",
@@ -1618,7 +1619,7 @@ const historyDateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
 
-function renderHistoryDate(value = "") {
+function renderHistoryDate(value = "", timestamp = "") {
   const original = normalizeText(value);
   const calendarDate = original.slice(0, 10);
   const parsed = /^\d{4}-\d{2}-\d{2}$/.test(calendarDate)
@@ -1627,19 +1628,13 @@ function renderHistoryDate(value = "") {
   if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== calendarDate) {
     return `<span class="idp-history-date">${escapeHtml(original || "No date")}</span>`;
   }
-  return `<time class="idp-history-date" datetime="${calendarDate}">${historyDateFormatter.format(parsed)}</time>`;
+  return `<time class="idp-history-date" datetime="${escapeHtml(timestamp || calendarDate)}">${historyDateFormatter.format(parsed)}</time>`;
 }
 
-function renderTimelineRiverItem(milestone = {}, options = {}, lookups = {}) {
-  const label = timelineMilestoneLabel(milestone, lookups);
-  const date = milestone.occurredOn || milestone.createdAt || "";
-  const actor = timelineActorLabel(milestone, options);
-  const actorText = actor === "Actor not captured" ? actor : `By ${actor}`;
-  const source = timelineSourceLabel(milestone.sourceModule || "");
-  const details = renderTimelineDetailRows(timelineMilestoneDetailRows(milestone, lookups));
+function renderHistoryEntry({ label, date, timestamp, actorText, source, details }) {
   return `
     <li class="idp-river-item">
-      ${renderHistoryDate(date)}
+      ${renderHistoryDate(date, timestamp)}
       <div class="idp-history-entry">
         <div class="idp-history-entry-head">
           <h3>${escapeHtml(label)}</h3>
@@ -1651,34 +1646,67 @@ function renderTimelineRiverItem(milestone = {}, options = {}, lookups = {}) {
   `;
 }
 
+function renderTimelineRiverItem(milestone, options, lookups) {
+  const actor = timelineActorLabel(milestone, options);
+  return renderHistoryEntry({
+    label: timelineMilestoneLabel(milestone, lookups),
+    date: milestone.occurredOn || milestone.createdAt || "",
+    actorText: actor === "Actor not captured" ? actor : `By ${actor}`,
+    source: timelineSourceLabel(milestone.sourceModule),
+    details: renderTimelineDetailRows(timelineMilestoneDetailRows(milestone, lookups)),
+  });
+}
+
+function renderHistoryFeedback({ feedback, day }, playerName) {
+  return renderHistoryEntry({
+    label: "Player feedback",
+    date: day,
+    timestamp: feedback.createdAt,
+    actorText: `By ${playerName || "Player"}`,
+    source: "Player App",
+    details: `<p class="idp-history-feedback-message">${escapeHtml(feedback.message)}</p>`,
+  });
+}
+
 function renderProfileTimelineRiver(detail = {}, options = {}) {
   const observations = detail.evidence || [];
   const evidenceById = new Map(observations.map((item) => [item.id, item]).filter(([id]) => id));
   const focuses = detail.focuses || [];
   const focusById = new Map(focuses.map((item) => [item.id, item]).filter(([id]) => id));
   const lookups = { evidenceById, focusById, observations };
-  const milestones = newestFirst(detail.milestones || [], "occurredOn");
-  const visibleMilestones = milestones.slice(0, profileWorkflowPreviewLimit);
-  const hiddenMilestones = milestones.slice(profileWorkflowPreviewLimit);
-  const updateLabel = (count) => `${count} update${count === 1 ? "" : "s"}`;
+  const feedback = options.historyFeedback;
+  const entries = newestFirst([
+    ...(detail.milestones || []).filter(Boolean).map((milestone) => ({
+      milestone, sortDate: milestone.occurredOn || milestone.createdAt || "",
+    })),
+    ...historyFeedbackRows(feedback?.entries),
+  ], "sortDate");
+  const visible = entries.slice(0, profileWorkflowPreviewLimit);
+  const earlier = entries.slice(profileWorkflowPreviewLimit);
+  const feedbackStatus = feedback?.status === "loading" ? "Loading player feedback…"
+    : feedback?.status === "unavailable" ? "Could not load player feedback." : "";
+  const updateLabel = (count, kind = "update") => `${count} ${kind}${count === 1 ? "" : "s"}`;
   const renderEntries = (items) => `<ol class="idp-history-list" role="list">
-    ${items.map((milestone) => renderTimelineRiverItem(milestone, options, lookups)).join("")}
+    ${items.map((item) => item.feedback
+      ? renderHistoryFeedback(item, detail.profile?.playerName)
+      : renderTimelineRiverItem(item.milestone, options, lookups)).join("")}
   </ol>`;
   return `
     <article class="idp-river-panel">
       <header class="idp-history-head">
         <h2>History</h2>
-        ${milestones.length ? `<span>${updateLabel(milestones.length)}</span>` : ""}
+        ${entries.length ? `<span>${updateLabel(entries.length)}</span>` : ""}
       </header>
       <div class="idp-timeline-river">
-        ${milestones.length ? renderEntries(visibleMilestones) : `<p class="idp-history-empty">No history yet.</p>`}
-        ${hiddenMilestones.length ? `
+        ${feedbackStatus ? `<p class="idp-history-empty" role="status">${feedbackStatus}</p>` : ""}
+        ${visible.length ? renderEntries(visible) : feedbackStatus ? "" : `<p class="idp-history-empty">No history yet.</p>`}
+        ${earlier.length ? `
           <details class="idp-history-more">
             <summary data-idp-timeline-more>
-              <span class="idp-history-more-closed">Show ${hiddenMilestones.length} earlier update${hiddenMilestones.length === 1 ? "" : "s"}</span>
+              <span class="idp-history-more-closed">Show ${updateLabel(earlier.length, "earlier update")}</span>
               <span class="idp-history-more-open">Hide earlier updates</span>
             </summary>
-            ${renderEntries(hiddenMilestones)}
+            ${renderEntries(earlier)}
           </details>` : ""}
       </div>
     </article>

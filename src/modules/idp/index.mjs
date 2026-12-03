@@ -36,6 +36,7 @@ import { loadPlayerPublication, savePlayerPublication } from "./idp-player-publi
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
+import { getIdpHistoryFeedback, syncIdpHistoryFeedback } from "./idp-history-feedback.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -150,6 +151,7 @@ function queueSyncCheck(activeRuntime = runtime) {
       activeRuntime.actions.checkForExternalUpdates(),
       syncIdpShareStatus(activeRuntime, { refresh: true }),
       syncStaffPlayerFeedbackStatus(activeRuntime, { refresh: true }),
+      syncIdpHistoryFeedback(activeRuntime, canEdit, { refresh: true }),
     ]))
     .catch(() => {})
     .finally(() => {
@@ -239,12 +241,14 @@ function paint(activeRuntime = runtime) {
     team: activeRuntime.context.team,
     teamLogoUrl: activeRuntime.context.teamLogoUrl,
     teamName: activeRuntime.context.teamName,
+    historyFeedback: getIdpHistoryFeedback(activeRuntime, canEdit),
     exerciseLibraryTemplates: activeRuntime.context.getExerciseLibrary?.() || [],
     renderPlayerProfileScoutingSpider: activeRuntime.context.renderPlayerProfileScoutingSpider,
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
   const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
+  void syncIdpHistoryFeedback(activeRuntime, canEdit);
   if (previous?.root === root && previous.markup === markup) {
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);

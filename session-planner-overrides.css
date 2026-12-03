@@ -73,7 +73,6 @@
   grid-row: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: .55rem;
 }
 

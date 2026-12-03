@@ -70,7 +70,7 @@ for (const width of [1450, 390]) {
     await focusForm.locator('[name="title"]').fill("Scanning before receiving");
     await focusForm.getByRole("button", { name: "Save focus", exact: true }).click();
     await expect(supportingSlot.locator('[data-idp-select-focus="secondary-focus"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(supportingSlot.locator(".idp-focus-slot-empty")).toHaveCount(0);
+    await expect(supportingSlot.locator(".idp-development-slot-empty")).toHaveCount(0);
     expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
     await page.locator('[data-idp-select-focus="main-focus"]').click();
     await page.locator('[data-idp-edit-focus="main-focus"]').click();
@@ -80,21 +80,27 @@ for (const width of [1450, 390]) {
     await testInfo.attach(`focus-${width}.png`, { body: await page.locator(".idp-current-focus-card").screenshot(), contentType: "image/png" });
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
-    await page.locator('.idp-profile-goals-page [data-idp-action="goal"]').first().click();
+    await page.getByRole("button", { name: "Add goal (Supporting goal)", exact: true }).click();
     const goalForm = page.locator("[data-idp-save-goal]");
+    await expect(goalForm.getByLabel("Goal type")).toHaveValue("supporting");
     await expect(goalForm.locator('[name="focusId"]')).toHaveValue("main-focus");
     await goalForm.locator('[name="focusId"]').selectOption("secondary-focus");
     await goalForm.locator('[name="title"]').fill("Scan before three receptions");
     await goalForm.locator('button[type="submit"]').click();
-    await expect(page.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
-    expect(goals[0].focusId).toBe("secondary-focus");
+    const supportingGoals = page.getByRole("region", { name: "Supporting goal", exact: true });
+    await expect(supportingGoals.locator(".idp-goal-focus-label")).toContainText("Scanning before receiving");
+    await expect(supportingGoals.locator(".idp-development-slot-empty")).toHaveCount(0);
+    expect(goals[0]).toMatchObject({ focusId: "secondary-focus", goalRole: "supporting" });
 
-    await page.getByRole("button", { name: "Create leadership goal", exact: true }).click();
+    await page.getByRole("button", { name: "Add goal (Leadership goal)", exact: true }).click();
+    await expect(goalForm.getByLabel("Goal type")).toHaveValue("leadership");
     await expect(goalForm.locator('[name="focusId"]')).toHaveValue("");
     await expect(goalForm.locator('[name="focusId"] option[value="main-focus"]')).toHaveCount(1);
     await goalForm.locator('[name="title"]').fill("Call the trigger for the press");
     await goalForm.locator('button[type="submit"]').click();
-    await expect(page.locator(".idp-goal-card.is-leadership")).toContainText("Call the trigger for the press");
+    const leadershipGoals = page.getByRole("region", { name: "Leadership goal", exact: true });
+    await expect(leadershipGoals.locator(".idp-goal-card.is-leadership")).toContainText("Call the trigger for the press");
+    await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
     expect(goals[1]).toMatchObject({ focusId: "", goalRole: "leadership", category: "Leadership" });
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();

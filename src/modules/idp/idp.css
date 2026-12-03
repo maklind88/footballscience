@@ -1,5 +1,6 @@
 @import url("./game-model/action-flow.css");
 @import url("./idp-goal-attempts.css");
+@import url("./idp-development-slot.css");
 @import url("./idp-profile-layout.css");
 @import url("./idp-history.css");
 
@@ -4123,9 +4124,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
 .idp-goals-grid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
-  align-items: start;
+  gap: 12px;
 }
 
 .idp-goal-card {
@@ -4361,27 +4360,19 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 
 .idp-goals-board {
   display: grid;
-  gap: 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 12px;
 }
 
 .idp-goals-board > section {
-  display: grid;
-  align-content: start;
-  gap: 14px;
+  container: idp-goal-slot / inline-size;
   min-width: 0;
-  padding: 0;
 }
 
-.idp-goals-board > section + section {
-  border-top: 1px solid var(--idp-profile-line);
-  padding-top: 24px;
-}
-
-.idp-goals-board .idp-goals-empty {
-  background: transparent;
-  border: 0;
-  min-height: 90px;
-  gap: 12px;
+@container idp-goal-slot (max-width: 410px) {
+  .idp-goal-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .idp-goal-metrics > span:first-child { grid-column: 1 / -1; }
 }
 
 .idp-profile-clip-bank-page .idp-clip-bank-organizer {
@@ -5038,10 +5029,6 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
 
   .idp-profile-subpage-head button {
     justify-self: start;
-  }
-
-  .idp-goals-grid {
-    grid-template-columns: 1fr;
   }
 
   .idp-goal-metrics {

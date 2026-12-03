@@ -1,4 +1,5 @@
 import { renderLinkedGameModelAction } from "./game-model/action-renderer.mjs";
+import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { activeFocusStatuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
 
@@ -49,16 +50,6 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
   </article>`;
 }
 
-function renderEmptySlot(level, canAdd) {
-  const label = focusLevels[level];
-  return `<article class="idp-focus-slot-empty">
-    <h3>${label}</h3>
-    ${canAdd
-      ? `<button type="button" data-idp-action="new-focus" data-idp-new-focus-level="${level}" aria-label="Add focus (${label})"><span aria-hidden="true">+</span> Add focus</button>`
-      : '<span>Not set</span>'}
-  </article>`;
-}
-
 export function renderFocusOverview(detail, { selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [] } = {}) {
   const focuses = orderedFocuses(detail);
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
@@ -77,7 +68,9 @@ export function renderFocusOverview(detail, { selectedId = "", expandedId = "", 
       ${canAddToFilledSlot ? '<button type="button" data-idp-action="new-focus"><span aria-hidden="true">+</span> Add focus</button>' : ""}
     </header>
     <div class="idp-focus-card-grid">${slots.map(({ level, focuses }) => `<div class="idp-focus-slot" data-idp-focus-slot="${level}">
-      ${focuses.length ? focuses.map(card).join("") : renderEmptySlot(level, available.includes(level))}
+      ${focuses.length ? focuses.map(card).join("") : renderEmptyDevelopmentSlot({
+        label: focusLevels[level], buttonLabel: "Add focus", action: available.includes(level) ? "new-focus" : "", defaultValue: level,
+      })}
     </div>`).join("")}</div>
     ${history.length ? `<details class="idp-focus-history" ${history.some((focus) => focus.id === expandedId) ? "open" : ""}><summary>Previous focuses (${history.length})</summary><div class="idp-focus-card-grid">${history.map(card).join("")}</div></details>` : ""}
     ${strengths.length ? `<div class="idp-focus-strengths"><span>Player strengths</span><div class="idp-strength-row">${strengths.map((item) => `<span>${escape(item)}</span>`).join("")}</div></div>` : ""}

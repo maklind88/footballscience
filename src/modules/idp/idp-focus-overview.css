@@ -27,8 +27,7 @@
   font-weight: 500;
   margin-left: 6px;
 }
-.idp-focus-overview-head > button,
-.idp-focus-slot-empty > button {
+.idp-focus-overview-head > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,22 +58,6 @@
   min-width: 0;
 }
 .idp-focus-slot > :only-child { flex: 1; }
-.idp-focus-slot-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 104px;
-  padding: 14px 16px;
-  border: 1px dashed var(--focus-border);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--focus-border) 16%, var(--focus-surface));
-  color: var(--focus-muted);
-  font-size: 12px;
-}
-.idp-focus-slot-empty h3 { margin: 0; font-size: 13px; font-weight: 650; }
-.idp-focus-slot-empty > button { background: transparent; color: var(--focus-muted); }
 .idp-focus-card {
   display: grid;
   grid-template-rows: auto 1fr auto;

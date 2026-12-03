@@ -11,7 +11,7 @@ for (const width of [1450, 390]) {
       metricLabel: "Player observations of composed decisions under pressure", metricType: "count",
       currentValue: 3, targetValue: 10, cadence: "weekly",
     };
-    let goals = [goal];
+    let goals = [goal, { ...goal, id: "archived-goal", goalRole: "primary", status: "archived", title: "Archived goal" }];
     const note = "Looked up before receiving and found the forward pass. Repeat this in the next training session, including when the first option is blocked.";
     const playerCheckinNote = "A player log has its own session history";
     const playerGoalAttempts = [{
@@ -72,15 +72,38 @@ for (const width of [1450, 390]) {
     await expect(playerAttempts.getByRole("listitem")).toHaveText(["2 Dec 2026 2 attempts", "1 Dec 2026 3 attempts"]);
     await expect(card.locator(".idp-goal-metrics strong").first()).toHaveCSS("white-space", "normal");
     const cardBox = await card.boundingBox();
-    const gridBox = await page.locator(".idp-goals-grid").first().boundingBox();
+    const gridBox = await page.getByRole("region", { name: "Supporting goal", exact: true }).boundingBox();
     expect(Math.abs(cardBox.width - gridBox.width)).toBeLessThan(2);
-    await expect(page.getByText("No leadership goal yet", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create leadership goal", exact: true })).toHaveAttribute("data-idp-action", "leadership-goal");
+    const slots = page.locator("[data-idp-goal-slot]");
+    const placeholders = slots.locator(".idp-development-slot-empty");
+    await expect(placeholders.locator("h3")).toHaveText(["Primary goal", "Leadership goal"]);
+    await expect(placeholders.first()).toHaveCSS("border-top-style", "dashed");
+    const positions = await slots.evaluateAll((items) => items.map((item) => {
+      const { x, y } = item.getBoundingClientRect();
+      return { x, y };
+    }));
+    if (width === 1450) expect(new Set(positions.map(({ y }) => y)).size).toBe(1);
+    if (width === 390) expect(new Set(positions.map(({ x }) => x)).size).toBe(1);
+
+    await page.getByRole("button", { name: "Add goal (Primary goal)", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Create development goal" });
+    await expect(dialog.getByLabel("Goal type")).toHaveValue("primary");
+    await expect(dialog.locator('input[name="title"]')).toHaveValue("");
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Add goal (Leadership goal)", exact: true })).toHaveAttribute("data-idp-action", "leadership-goal");
     await assertReadable();
     await testInfo.attach(`goal-single-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
-    goals = [goal, { ...goal, id: "goal-2", title: "First touch into space", category: "Technical" }, { ...goal, id: "goal-3", goalRole: "leadership", category: "Leadership", title: "Organise the midfield before the restart" }];
+    goals = [
+      goal,
+      { ...goal, id: "goal-2", title: "First touch into space", category: "Technical" },
+      { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before the restart" },
+      { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line" },
+    ];
     await openGoals();
-    await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(3);
+    await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
+    await expect(placeholders).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
+    await expect(page.getByRole("region", { name: "Leadership goal", exact: true })).toContainText("Organise the midfield before the restart");
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });

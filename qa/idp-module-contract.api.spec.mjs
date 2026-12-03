@@ -1639,20 +1639,21 @@ test("idp renderer separates the overview from the player development profile", 
   expect(goalsHtml).not.toContain("idp-goals-page-summary");
   expect(goalsHtml).not.toContain("Goals & Leadership");
   expect(goalsHtml).not.toContain("development room");
-  expect(goalsHtml).toContain("No development goals yet");
+  expect(goalsHtml).not.toContain("No development goals yet");
   expect(goalsHtml).not.toContain("Own the next on-pitch action");
   expect(goalsHtml).not.toContain("Make receive under pressure visible");
   expect(goalsHtml).not.toContain("Development Goals");
   expect(goalsHtml).not.toContain("Leadership & Responsibility");
-  const goalsEmptyStart = goalsHtml.indexOf("idp-goals-empty");
-  const goalsEmptyHtml = goalsHtml.slice(
-    goalsEmptyStart,
-    goalsHtml.indexOf("</div>", goalsHtml.indexOf("idp-goals-empty-actions")) + "</div>".length,
-  );
-  expect(goalsEmptyHtml).toContain(">Create Goal<");
-  expect(goalsEmptyHtml).toContain("data-idp-action=\"goal\"");
-  expect((goalsEmptyHtml.match(/data-idp-action=/g) || []).length).toBe(1);
-  expect(goalsEmptyHtml).not.toContain("data-idp-action=\"leadership-goal\"");
+  expect(goalsHtml.match(/class="idp-development-slot-empty"/g)).toHaveLength(3);
+  expect(goalsHtml).toContain('data-idp-action="goal" data-idp-action-default="primary"');
+  expect(goalsHtml).toContain('data-idp-action="goal" data-idp-action-default="supporting"');
+  expect(goalsHtml).toContain('data-idp-action="leadership-goal" data-idp-action-default="leadership"');
+  const readOnlyGoalsHtml = renderIdpWorkspace({
+    ...profileState,
+    ui: { ...profileState.ui, profileView: "goals" },
+  }, { ...staffOptions, canEdit: false });
+  expect(readOnlyGoalsHtml.match(/class="idp-development-slot-empty"/g)).toHaveLength(3);
+  expect(readOnlyGoalsHtml).not.toContain('data-idp-action-default=');
   expect((goalsHtml.match(/data-idp-profile-view="development"/g) || []).length).toBe(1);
   expect(goalsHtml).not.toContain("idp-workflow-board");
   expect(goalsHtml).toContain('class="idp-profile-scouting-radar player-profile-scouting-spider-card"');
@@ -2812,7 +2813,7 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(html).not.toContain("idp-profile-stage");
   expect(html).toContain("IDP is inactive from Squad Room");
   expect(html).toContain("No Active IDP");
-  expect(html.match(/class="idp-focus-slot-empty"/g)).toHaveLength(3);
+  expect(html.match(/class="idp-development-slot-empty"/g)).toHaveLength(3);
   expect(html).not.toContain('data-idp-action="new-focus"');
   expect(html).not.toContain("Old active focus");
   expect(html).not.toContain("data-idp-action=\"focus\"");

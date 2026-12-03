@@ -15,6 +15,7 @@ import {
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
+import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { renderPlayerPublication } from "./idp-player-publication.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
@@ -926,20 +927,13 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   `;
 }
 
-function renderGoalEmpty(canEdit = false, options = {}) {
-  const singleCreateAction = Boolean(options.singleCreateAction);
-  const isLeadership = Boolean(options.isLeadership);
+function renderGoalEmpty(canEdit = false) {
   return `
     <div class="idp-goals-empty">
-      <strong>${isLeadership ? "No leadership goal yet" : "No development goals yet"}</strong>
+      <strong>No development goals yet</strong>
       ${canEdit ? `
         <div class="idp-goals-empty-actions">
-          ${singleCreateAction ? `
-            <button type="button" data-idp-action="${isLeadership ? "leadership-goal" : "goal"}">${isLeadership ? "Create leadership goal" : "Create Goal"}</button>
-          ` : `
-            <button type="button" data-idp-action="goal">Create goal</button>
-            <button type="button" data-idp-action="leadership-goal">Leadership goal</button>
-          `}
+          <button type="button" data-idp-action="goal">Create Goal</button>
         </div>
       ` : ""}
     </div>
@@ -951,7 +945,7 @@ function renderLatestGoalPanel(detail = {}, canEdit = false, options = {}) {
   return `
     <article class="idp-latest-goal-panel">
       <div class="idp-latest-goal-body">
-        ${goal ? renderGoalCard(goal, detail, canEdit, options) : renderGoalEmpty(canEdit, { singleCreateAction: true })}
+        ${goal ? renderGoalCard(goal, detail, canEdit, options) : renderGoalEmpty(canEdit)}
       </div>
     </article>
   `;
@@ -1247,11 +1241,13 @@ function goalFormValue(value = "") {
   return value === null || value === undefined ? "" : String(value);
 }
 
-function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal") {
+function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", initialRole = "") {
   const goalId = goal?.id || "";
   const isLeadership = mode === "leadership-goal" || goal?.goalRole === "leadership" || goal?.category === "Leadership";
-  const selectedRole = goal?.goalRole || (isLeadership ? "leadership" : "supporting");
-  const selectedCategory = goal?.category || (isLeadership ? "Leadership" : focus?.category || "Tactical");
+  const preferredRole = idpGoalRoles.includes(initialRole) ? initialRole : "";
+  const selectedRole = goal?.goalRole || (isLeadership ? "leadership" : preferredRole || "supporting");
+  const focusCategory = preferredRole && focus?.category === "Leadership" ? "Tactical" : focus?.category;
+  const selectedCategory = goal?.category || (isLeadership ? "Leadership" : focusCategory || "Tactical");
   const defaultFocusId = !isLeadership && focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const focusId = goal ? goal.focusId || "" : defaultFocusId;
   return `
@@ -1393,7 +1389,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       : mode === "edit-evidence"
         ? renderEvidenceForm(focus, editingEvidence, state.playerDetail)
       : mode === "goal" || mode === "leadership-goal"
-        ? renderGoalForm(state.playerDetail, focus, null, mode)
+        ? renderGoalForm(state.playerDetail, focus, null, mode, state.ui?.actionDefault)
         : mode === "edit-goal"
           ? renderGoalForm(state.playerDetail, focus, editingGoal, mode)
           : mode === "goal-checkin"
@@ -1401,7 +1397,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
             : mode === "review"
               ? renderReviewForm(focus, state.playerDetail)
               : mode === "new-focus"
-                ? renderFocusForm(null, state.playerDetail, state.ui?.newFocusLevel)
+                ? renderFocusForm(null, state.playerDetail, state.ui?.actionDefault)
                 : renderFocusForm(focus, state.playerDetail);
   return `
     <section class="idp-action-layer" data-idp-action-layer role="presentation">
@@ -1513,44 +1509,31 @@ function renderProfileClipBankPage(detail = {}, canEdit = false, ui = {}, canSha
   `;
 }
 
-function renderProfileGoalsPage(detail = {}, focus = {}, profile = {}, canEdit = false, options = {}) {
+function goalSlotRole(goal) {
+  if (goal.category === "Leadership") return "leadership";
+  return idpGoalRoles.includes(goal.goalRole) ? goal.goalRole : "supporting";
+}
+
+function renderProfileGoalsPage(detail = {}, canEdit = false, options = {}) {
   const goals = activeGoals(detail);
-  const leadershipGoals = goals.filter((goal) => goal.goalRole === "leadership" || goal.category === "Leadership");
-  const developmentGoals = goals.filter((goal) => !(goal.goalRole === "leadership" || goal.category === "Leadership"));
   return `
     <section class="idp-profile-subpage idp-profile-goals-page">
       ${canEdit && goals.length ? `
         <div class="idp-goals-page-actions" aria-label="Goal actions">
-          <button type="button" data-idp-action="leadership-goal">Leadership goal</button>
           <button type="button" data-idp-action="goal">New goal</button>
         </div>
       ` : ""}
-      ${goals.length ? `
-        <div class="idp-goals-board">
-          <section>
-            <div class="idp-profile-subsection-head">
-              <div>
-                <span>Development Goals</span>
-                <strong>${escapeHtml(developmentGoals.length ? "Measurable progress" : "No development goals")}</strong>
-              </div>
-            </div>
-            <div class="idp-goals-grid">
-              ${developmentGoals.length ? developmentGoals.map((goal) => renderGoalCard(goal, detail, canEdit, options)).join("") : renderGoalEmpty(canEdit, { singleCreateAction: true })}
-            </div>
-          </section>
-          <section>
-            <div class="idp-profile-subsection-head">
-              <div>
-                <span>Leadership & Responsibility</span>
-                <strong>${escapeHtml(leadershipGoals.length ? "On-pitch ownership" : "No leadership goal")}</strong>
-              </div>
-            </div>
-            <div class="idp-goals-grid">
-              ${leadershipGoals.length ? leadershipGoals.map((goal) => renderGoalCard(goal, detail, canEdit, options)).join("") : renderGoalEmpty(canEdit, { singleCreateAction: true, isLeadership: true })}
-            </div>
-          </section>
-        </div>
-      ` : renderGoalEmpty(canEdit, { singleCreateAction: true })}
+      <div class="idp-goals-board">
+        ${idpGoalRoles.map((role) => {
+          const label = `${goalRoleLabel(role)} goal`;
+          const slotGoals = goals.filter((goal) => goalSlotRole(goal) === role);
+          const action = role === "leadership" ? "leadership-goal" : "goal";
+          return `<section aria-label="${label}" data-idp-goal-slot="${role}">
+            ${slotGoals.length ? `<div class="idp-goals-grid">${slotGoals.map((goal) => renderGoalCard(goal, detail, canEdit, options)).join("")}</div>`
+              : renderEmptyDevelopmentSlot({ label, buttonLabel: "Add goal", action: canEdit ? action : "", defaultValue: role })}
+          </section>`;
+        }).join("")}
+      </div>
     </section>
   `;
 }
@@ -1810,7 +1793,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
         : profileView === "goals"
           ? `
             ${renderProfileScoutingRadar(profile, options, state.ui || {})}
-            ${renderProfileGoalsPage(detail, focus || {}, profile, canEdit && !idpInactive, options)}
+            ${renderProfileGoalsPage(detail, canEdit && !idpInactive, options)}
           `
         : profileView === "history"
           ? renderProfileHistoryPage(detail, options)

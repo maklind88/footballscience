@@ -32,13 +32,16 @@ async function open(page, count = 4) {
 
 async function beginDrag(page, source, target, after = false) {
   await source.scrollIntoViewIfNeeded();
-  const from = await source.boundingBox(), to = await target.boundingBox();
+  const from = await source.boundingBox();
   const x = from.x + 45, y = from.y + from.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 7, y, { steps: 2 });
   await expect(page.locator(".video-analysis-row-ghost")).toBeVisible();
-  await page.mouse.move(x, to.y + (after ? to.height - 2 : 2), { steps: 5 });
+  const targetY = ({ y, height }) => y + height * (after ? 0.75 : 0.25);
+  await page.mouse.move(x, targetY(await target.boundingBox()), { steps: 5 });
+  // Edge scrolling can move the target during the drag.
+  await page.mouse.move(x, targetY(await target.boundingBox()));
 }
 
 test("drag moves the whole row, persists after reload and leaves clip times untouched", async ({ page }, testInfo) => {
@@ -199,9 +202,14 @@ test("reordering during video playback keeps the same video playing at its curre
     await open(page);
     await page.locator("[data-video-analysis-file]").setInputFiles(media);
     const video = page.locator("[data-video-analysis-video]");
+    // Dismissing the file-link toast redraws the timeline rows.
+    const linkNotice = page.locator(".video-analysis-toast");
+    await expect(linkNotice).toHaveText("Video metadata saved.");
+    await expect(linkNotice).toHaveCount(0);
     await expect.poll(() => video.evaluate(element => element.readyState)).toBeGreaterThanOrEqual(2);
     await page.locator("[data-video-analysis-play]").click();
     await expect.poll(() => video.evaluate(element => element.paused)).toBe(false);
+    await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(.3);
     await video.evaluate(element => { window.__rowOrderOriginalVideo = element; });
     const initial = await video.evaluate(element => element.currentTime);
     const original = await order(page);

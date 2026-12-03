@@ -201,11 +201,12 @@ test("Analysis uses the Session Planner header proportions and the same full cre
   }
   await page.goto("/?workspace=analysis-room");
   const analysis = page.locator("#analysisRoomWorkspace .analysis-room-header");
+  await expect(analysis).toBeVisible({ timeout: 25_000 });
   for (const width of sizes) {
     await page.setViewportSize({ width, height: 844 });
     expect(await measure(analysis, ".analysis-room-team-name", "Analysis Room", logoUrl, `analysis-header-${width}.png`)).toEqual(baseline.get(width));
     const tabs = analysis.getByRole("navigation", { name: "Analysis Room sections" });
-    await expect(tabs.getByRole("button")).toHaveCount(4);
+    await expect(tabs.getByRole("button")).toHaveText(views.map(([name]) => name));
   }
 });
 

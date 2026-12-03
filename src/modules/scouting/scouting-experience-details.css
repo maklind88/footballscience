@@ -52,12 +52,12 @@
 }
 
 #scoutingWorkspace .scouting-role-model-overlay {
-  padding-inline: 96px 16px;
+  padding-inline: calc(var(--platform-sidebar-width, 5.45rem) + 16px) 16px;
   overflow-x: hidden;
 }
 
 #scoutingWorkspace .scouting-role-model-modal {
-  width: min(1280px, calc(100vw - 112px));
+  width: min(1280px, 100%);
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;

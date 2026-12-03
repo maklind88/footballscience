@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [1418, 390]) {
-  test(`Player Board separates outfield and goalkeepers above the board and out players below at ${width}px`, async ({ page }) => {
+  test(`Player Board places warnings below the preview and editing controls below the expanded pitch at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('**/__player_count_harness__', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body><main id="board"></main></body></html>' }));
     await page.goto('/__player_count_harness__');
@@ -39,8 +39,14 @@ for (const width of [1418, 390]) {
     const board = await page.locator('.session-player-board-launch').boundingBox();
     expect((await out.boundingBox()).y).toBeGreaterThanOrEqual(board.y + board.height);
     await page.evaluate(() => { document.querySelector('#board').innerHTML = window.countRenderer.renderPlayerBoardOverlay({ title: 'Passing' }); });
-    await expect(page.locator('.session-player-board-modal-count > span')).toHaveText(['Block 1', '25%+', '21 + 3']);
-    const largeBoard = await page.locator('[data-session-player-board]').boundingBox();
-    expect((await out.boundingBox()).y).toBeGreaterThanOrEqual(largeBoard.y + largeBoard.height);
+    const dialog = page.getByRole('dialog', { name: 'Player Board', exact: true });
+    await expect(dialog.locator('.session-player-board-modal-count > span')).toHaveText(['Block 1', '25%+', '21 + 3']);
+    await expect(out).toHaveCount(0);
+    const largeBoard = await dialog.locator('[data-session-player-board]').boundingBox();
+    for (const name of ['Player board colours', 'Formation']) {
+      const controls = dialog.getByRole('region', { name, exact: true });
+      await expect(controls).toBeVisible();
+      expect((await controls.boundingBox()).y).toBeGreaterThanOrEqual(largeBoard.y + largeBoard.height);
+    }
   });
 }

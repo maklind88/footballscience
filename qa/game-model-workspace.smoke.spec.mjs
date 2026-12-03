@@ -161,7 +161,7 @@ test("main navigation opens Game Model and staff can create, edit and archive an
   await nav.locator('[data-open-workspace="idp"]').click();
   const idp = page.locator('[data-workspace-view="idp"].is-active');
   await idp.locator('[data-idp-player="qa-game-model-player"]').click();
-  await idp.getByRole("button", { name: "Add focus", exact: true }).click();
+  await idp.getByRole("button", { name: "Add focus (Main focus)", exact: true }).click();
   const focus = idp.locator("[data-idp-create-focus]");
   await focus.getByText("Use Game Model action", { exact: true }).click();
   await focus.getByRole("combobox", { name: "Sub-Phase", exact: true }).selectOption("build-up");

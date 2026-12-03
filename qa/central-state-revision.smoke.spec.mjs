@@ -547,8 +547,9 @@ test(`Medical recommendations remain visible through a failed Sessions batch and
     await tab.page.waitForFunction(() => window.__footballScienceAppReady);
     await tab.page.locator('[data-open-workspace="session-planner"]').first().click();
     const availability = tab.page.getByRole("region", { name: "Medical availability for selected session" });
+    const availabilitySummary = availability.locator("header strong");
     // The runtime includes its 26 default roster players alongside this synthetic player.
-    await expect(availability).toContainText("1 available / 0 limited / 26 not set");
+    await expect(availabilitySummary).toHaveText("1 available · 0 limited · 26 not set");
     if (failOnBoot) {
       expect(await tab.page.evaluate(() => window.footballScienceCentralState.getStatus().hydrated)).toBe(false);
       expect(bodies.filter((body) => body.key === sessionPlannerStateKey || body.entries?.[sessionPlannerStateKey])).toEqual([]);
@@ -558,13 +559,13 @@ test(`Medical recommendations remain visible through a failed Sessions batch and
     store.entries[medicalTeamStateKey] = medicalValue(75);
     store.metadataEntries[medicalTeamStateKey] = createMetadata(6, medicalValue(75));
     expect(await tab.page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true }))).toBe(false);
-    await expect(availability).toContainText("0 available / 1 limited / 26 not set");
+    await expect(availabilitySummary).toHaveText("0 available · 1 limited · 26 not set");
     expect(await tab.page.evaluate((key) => ({ value: localStorage.getItem(key), metadata: window.footballScienceCentralState.getStatus().metadata[key] }), sessionPlannerStateKey)).toEqual(before);
     expect(await tab.page.evaluate(() => window.footballScienceCentralState.getStatus().lastError)).toBe("Sessions request timed out");
     expect(bodies.filter((body) => body.key === medicalTeamStateKey)).toEqual([]);
     failSessions = false;
     expect(await tab.page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true }))).toBe(true);
-    await expect(availability).toContainText("0 available / 1 limited / 26 not set");
+    await expect(availabilitySummary).toHaveText("0 available · 1 limited · 26 not set");
     expect(await tab.page.evaluate(() => window.footballScienceCentralState.getStatus().lastError)).toBe("");
   } finally { await closeCentralStateContext(tab.context); }
 });
@@ -1612,9 +1613,11 @@ test(`central hydration keeps Session Planner and Medical view dates local while
     await tab.page.locator('[data-medical-ops-tab="season"]').click();
     const reports = tab.page.locator("[data-medical-reports-workspace]");
     await expect(reports).toBeVisible();
-    await expect(reports.locator(".medical-reports-heading h2")).toHaveText("Mon 20 Jul");
-    await expect(reports.locator(".medical-metric-card").filter({ hasText: "Full" }).locator("strong")).toHaveText("1");
-    await expect(reports.locator(".medical-metric-card").filter({ hasText: "Modified" }).locator("strong")).toHaveText("1");
+    const dailyReport = reports.getByRole("region", { name: "Mon 20 Jul" });
+    await expect(dailyReport.getByRole("heading", { name: "Mon 20 Jul", exact: true })).toBeVisible();
+    await expect(dailyReport.getByLabel("Report date")).toHaveValue("2026-07-20");
+    await expect(dailyReport.locator(".medical-metric-card").filter({ hasText: "Full" }).locator("strong")).toHaveText("1");
+    await expect(dailyReport.locator(".medical-metric-card").filter({ hasText: "Modified" }).locator("strong")).toHaveText("1");
 
     await tab.page.locator('[data-medical-ops-tab="availability"]').click();
     await expect(tab.page.locator("[data-medical-date-picker]")).toHaveValue("2026-07-20");

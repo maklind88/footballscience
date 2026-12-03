@@ -14,7 +14,7 @@ import {
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
-import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
+import { renderFocusSelect, renderFocusLevelSelect, renderObservationFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
@@ -1064,24 +1064,23 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
 
 function renderEvidenceForm(focus = null, evidence = null, detail = {}) {
   const isEditing = Boolean(evidence?.id);
-  const focusId = evidence?.focusId || (focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "");
+  const activeFocusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
+  const focusId = isEditing ? evidence.focusId : activeFocusId;
   const needsFocus = !focusId && !isEditing;
   return `
     <form class="idp-action-form" ${isEditing ? "data-idp-update-evidence" : "data-idp-add-evidence"}>
       ${isEditing ? `<input type="hidden" name="evidenceId" value="${escapeHtml(evidence.id)}">` : ""}
       <div class="idp-form-dialog-body">
-        <label>
-          <span>Note</span>
-          <textarea name="note" rows="5" placeholder="What did the player show?">${escapeHtml(evidence?.note || "")}</textarea>
-        </label>
-        <div class="idp-observation-fields">
-          ${isEditing ? "" : renderFocusSelect(detail, focusId, { required: true })}
-          <label>
-            <span>Observation type</span>
-            <select name="evidenceType">${optionList(idpEvidenceTypes, evidence?.evidenceType || "Coach Note")}</select>
-          </label>
-        </div>
+        ${focusId ? renderObservationFocus(detail, focusId, isEditing) : ""}
         ${needsFocus ? `<p class="idp-form-note">Create a current focus before adding observations.</p>` : ""}
+        <label class="idp-observation-type">
+          <span>Observation type</span>
+          <select name="evidenceType">${optionList(idpEvidenceTypes, evidence?.evidenceType || "Coach Note")}</select>
+        </label>
+        <label class="idp-observation-note">
+          <span>Note</span>
+          <textarea name="note" rows="6" placeholder="What did the player do, and what happened next?">${escapeHtml(evidence?.note || "")}</textarea>
+        </label>
       </div>
       ${renderFormDialogFooter(isEditing ? "Save observation" : "Add observation", needsFocus)}
     </form>

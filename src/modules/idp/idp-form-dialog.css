@@ -146,20 +146,56 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary)
   .idp-form-dialog .idp-goal-form input[type="date"] { padding-inline: 4px; }
 }
 
-.idp-observation-dialog { --dialog-width: 620px; }
+.idp-observation-dialog { --dialog-width: 640px; }
 
-.idp-observation-dialog .idp-form-dialog-body { gap: 14px; }
+.idp-observation-dialog .idp-form-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 
-.idp-observation-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 12px;
+.idp-observation-focus {
+  min-width: 0;
+  border: 1px solid var(--idp-line);
+  border-radius: 10px;
+  background: var(--dialog-section);
 }
 
-.idp-observation-fields > label:only-child { grid-column: 1 / -1; }
+.idp-observation-focus-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+}
 
-.idp-observation-dialog .idp-action-form textarea {
-  min-height: 128px;
+.idp-observation-focus summary { border-radius: 9px; cursor: pointer; }
+.idp-observation-focus summary::-webkit-details-marker { display: none; }
+.idp-observation-focus-label { color: var(--idp-muted); font-size: .8rem; font-weight: 650; }
+.idp-observation-focus-title { grid-column: 1 / -1; overflow-wrap: anywhere; font-size: .92rem; line-height: 1.4; }
+.idp-observation-focus-change {
+  grid-area: 1 / 2;
+  color: var(--idp-muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+.idp-observation-focus-change::after {
+  display: inline-block;
+  width: .38em;
+  height: .38em;
+  margin-left: .5em;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  content: "";
+  transform: translateY(-.12em) rotate(45deg);
+}
+.idp-observation-focus[open] .idp-observation-focus-change::after { transform: translateY(.06em) rotate(225deg); }
+.idp-observation-focus-picker { padding: 10px 12px 12px; border-top: 1px solid var(--idp-line); }
+
+.idp-observation-dialog .idp-action-form .idp-observation-type {
+  grid-template-columns: max-content minmax(0, 220px);
+  align-items: center;
+  gap: 10px;
+}
+
+.idp-observation-dialog .idp-action-form .idp-observation-note textarea {
+  min-height: 148px;
   line-height: 1.5;
 }
 
@@ -176,7 +212,6 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary)
   .idp-goal-context:has(.idp-goal-role-field option[value="leadership"]:checked) > :is(.idp-goal-role-field, .idp-focus-select),
   .idp-goal-measures > label:first-child { grid-column: 1 / -1; }
   .idp-goal-dialog .idp-action-form :is(input, select, textarea) { font-size: 1rem; }
-  .idp-observation-fields { grid-template-columns: minmax(0, 1fr); }
   .idp-observation-dialog .idp-action-form :is(select, textarea) { font-size: 1rem; }
   .idp-assign-coach-dialog .idp-action-form select { font-size: 1rem; }
 }

@@ -4,7 +4,8 @@ for (const width of [1450, 390]) {
   test(`multiple focus and independent exercise flow at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     const profile = { playerId: "p1", playerName: "Ryan Williams", position: "Defender", ownerId: "coach-1" };
-    const focuses = [{ id: "main-focus", rowVersion: 1, focusLevel: "main", title: "Crossing", category: "Technical", status: "Active" }];
+    const mainFocusTitle = "Cross from the wide corridor after moving the defender and attack the space behind the back line";
+    const focuses = [{ id: "main-focus", rowVersion: 1, focusLevel: "main", title: mainFocusTitle, category: "Technical", status: "Active" }];
     const goals = [];
     const evidence = [];
     const interventions = [];
@@ -121,11 +122,11 @@ for (const width of [1450, 390]) {
     await focusForm.getByRole("button", { name: "Save focus", exact: true }).click();
     await expect(supportingSlot.locator('[data-idp-select-focus="secondary-focus"]')).toHaveAttribute("aria-pressed", "true");
     await expect(supportingSlot.locator(".idp-development-slot-empty")).toHaveCount(0);
-    expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
+    expect(focuses.find((focus) => focus.id === "main-focus").title).toBe(mainFocusTitle);
     await page.locator('[data-idp-select-focus="main-focus"]').click();
     await page.locator('[data-idp-edit-focus="main-focus"]').click();
     await expect(focusForm.locator('[name="focusId"]')).toHaveValue("main-focus");
-    await expect(focusForm.locator('[name="title"]')).toHaveValue("Crossing");
+    await expect(focusForm.locator('[name="title"]')).toHaveValue(mainFocusTitle);
     await page.locator("[data-idp-close-action]").first().click();
     await testInfo.attach(`focus-${width}.png`, { body: await page.locator(".idp-current-focus-card").screenshot(), contentType: "image/png" });
 
@@ -179,20 +180,35 @@ for (const width of [1450, 390]) {
     await addObservation.click();
     const observationNote = observationDialog.getByRole("textbox", { name: "Note", exact: true });
     const observationFocus = observationDialog.locator('[name="focusId"]');
+    const focusContext = observationDialog.locator(".idp-observation-focus-title");
+    const changeFocus = observationDialog.locator("summary").filter({ hasText: "Change" });
     const saveObservation = observationDialog.getByRole("button", { name: "Add observation", exact: true });
     const dialogBox = await observationDialog.boundingBox();
     expect(dialogBox.x + dialogBox.width / 2).toBeCloseTo(width / 2);
     await expect(saveObservation).toBeInViewport({ ratio: 1 });
-    expect((await observationNote.boundingBox()).y).toBeLessThan((await observationFocus.boundingBox()).y);
+    expect((await focusContext.boundingBox()).y).toBeLessThan((await observationNote.boundingBox()).y);
+    await expect(focusContext).toHaveText(`${mainFocusTitle} · Main focus`);
+    if (width === 390) {
+      expect(await focusContext.evaluate((element) => {
+        const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+        return element.offsetHeight > lineHeight && element.scrollWidth <= element.clientWidth + 1;
+      })).toBe(true);
+    }
+    await expect(observationFocus).toBeHidden();
     await expect(observationFocus).toHaveValue("main-focus");
-    await observationFocus.selectOption("secondary-focus");
     await observationDialog.locator('[name="evidenceType"]').selectOption("Training Observation");
     await observationNote.fill("Opened up before receiving.");
+    await changeFocus.click();
+    await observationFocus.selectOption("secondary-focus");
+    await expect(focusContext).toHaveText("Scanning before receiving · Supporting focus");
+    await changeFocus.click();
+    await expect(observationFocus).toBeHidden();
     await saveObservation.click();
     const saveError = observationDialog.getByRole("alert");
     await expect(saveError).toHaveText("Observation save temporarily unavailable.");
     await expect(saveError).toBeFocused();
     await expect(observationNote).toHaveValue("Opened up before receiving.");
+    await expect(focusContext).toHaveText("Scanning before receiving · Supporting focus");
     await saveObservation.click();
     await expect(observationDialog).toHaveCount(0);
     expect(evidence).toHaveLength(1);
@@ -201,6 +217,8 @@ for (const width of [1450, 390]) {
     await page.locator(".idp-stream-item").hover();
     await page.getByRole("button", { name: "Edit observation", exact: true }).click();
     const editObservation = page.getByRole("dialog", { name: "Edit observation", exact: true });
+    await expect(editObservation.locator(".idp-observation-focus-title")).toHaveText("Scanning before receiving · Supporting focus");
+    await expect(editObservation.locator('[name="focusId"]')).toHaveCount(0);
     const editedNote = editObservation.getByRole("textbox", { name: "Note", exact: true });
     await expect(editedNote).toHaveValue("Opened up before receiving.");
     await expect(editObservation.locator('[name="evidenceType"]')).toHaveValue("Training Observation");
@@ -381,7 +399,7 @@ for (const width of [1450, 390]) {
     await expect(page.locator('[data-idp-board-select="exercise-1"]')).toHaveCount(0);
     await expect(page.locator('[data-idp-board-select="exercise-2"]')).toBeVisible();
     expect(interventions.map((item) => item.id)).toEqual(["exercise-2"]);
-    expect(focuses.find((focus) => focus.id === "main-focus").title).toBe("Crossing");
+    expect(focuses.find((focus) => focus.id === "main-focus").title).toBe(mainFocusTitle);
     expect(writes.every((write) => [
       "assign-owner", "create-focus", "add-evidence", "update-evidence", "create-goal", "update-goal",
       "create-intervention", "update-intervention", "archive-intervention",

@@ -4,6 +4,10 @@ function escape(value = "") {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+function focusOptionLabel(focus) {
+  return `${focus.title} · ${focusLevels[focusLevel(focus)]}`;
+}
+
 export function renderFocusSelect(detail, selectedId = "", { required = false, attribute = 'name="focusId"', disabled = false } = {}) {
   const focuses = orderedFocuses(detail).filter((focus) => !focus.id.startsWith("legacy-"));
   // An archived link must remain explicit; never silently replace it with another focus.
@@ -12,8 +16,26 @@ export function renderFocusSelect(detail, selectedId = "", { required = false, a
     <select ${attribute} ${required ? "required" : ""} ${disabled ? "disabled" : ""}>
       <option value="" ${!selectedId ? "selected" : ""}>${required ? "Choose focus" : "No focus"}</option>
       ${missing ? `<option value="${escape(selectedId)}" selected>Archived focus (linked)</option>` : ""}
-      ${focuses.map((focus) => `<option value="${escape(focus.id)}" ${focus.id === selectedId ? "selected" : ""}>${escape(focus.title)} &middot; ${escape(focusLevels[focusLevel(focus)])}</option>`).join("")}
+      ${focuses.map((focus) => `<option value="${escape(focus.id)}" ${focus.id === selectedId ? "selected" : ""}>${escape(focusOptionLabel(focus))}</option>`).join("")}
     </select></label>`;
+}
+
+export function renderObservationFocus(detail, selectedId, readOnly = false) {
+  const focus = (detail.focuses || []).find((item) => item.id === selectedId);
+  const title = focus ? focusOptionLabel(focus) : "Archived focus (linked)";
+  const context = `
+    <span class="idp-observation-focus-label">Focus</span>
+    <strong class="idp-observation-focus-title">${escape(title)}</strong>`;
+  if (readOnly) return `<div class="idp-observation-focus idp-observation-focus-context">${context}</div>`;
+  return `<details class="idp-observation-focus" data-idp-observation-focus>
+    <summary class="idp-observation-focus-context">
+      ${context}
+      <span class="idp-observation-focus-change">Change</span>
+    </summary>
+    <div class="idp-observation-focus-picker">
+      ${renderFocusSelect(detail, selectedId, { required: true })}
+    </div>
+  </details>`;
 }
 
 export function renderFocusLevelSelect(detail, focus, initialLevel = "") {

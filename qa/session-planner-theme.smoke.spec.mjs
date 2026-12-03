@@ -61,10 +61,10 @@ async function expectOverviewHeading(overview, minutes, matchDay = "") {
   if (matchDay) {
     const titleBox = await heading.getByRole("heading", { level: 2 }).boundingBox();
     const badgeBox = await badge.boundingBox();
-    expect(badgeBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-    expect(badgeBox.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(12);
+    expect(titleBox.x).toBeCloseTo(headingBox.x, 0);
+    expect(badgeBox.x - (titleBox.x + titleBox.width)).toBeGreaterThanOrEqual(8);
     expect(badgeBox.y + badgeBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
-    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(headingBox.x + headingBox.width + 1);
+    expect(badgeBox.x + badgeBox.width).toBeCloseTo(headingBox.x + headingBox.width, 0);
   }
 }
 

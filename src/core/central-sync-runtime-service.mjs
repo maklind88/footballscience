@@ -616,8 +616,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
       removed: Boolean(options.removed),
       automatic: Boolean(options.automatic),
       retainedGeneration: Boolean(options.retainedGeneration),
-      // Reloaded tombstones may have lost their receipt before the runtime was replaced.
-      retryAfterFailure: Boolean(options.retainedGeneration && options.removed),
+      // Retained Medical writes and deletions may have lost a receipt. Let an active read reconcile them first.
+      retryAfterFailure: Boolean(options.retainedGeneration && (options.removed || normalizedKey === "football-medical-team-v1")),
       principalScope,
       baseRevision,
       pendingEntry,

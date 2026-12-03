@@ -52,6 +52,28 @@ test("a previously hydrated runtime waits for the active reconciliation read bef
   expect(h.syncCalls).toHaveLength(2);
 });
 
+for (const receipt of [true, false]) {
+test(`a retained Medical write waits for the active receipt read before replay (receipt: ${receipt})`, async () => {
+  const key = "football-medical-team-v1";
+  const options = { hydrating: true, getReadScope: () => "actor-A", syncResult: { ok: true, revision: 8 } };
+  const h = createServiceHarness(options);
+  h.rawValues.set(key, "draft");
+  h.manifest.entries[key] = { principalScope: "actor-A", pendingCentralSync: true,
+    hash: "draft", writes: 7, updatedAt: "generation-a", serverRevision: 7, pendingBaseRevision: 7 };
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual([]);
+  expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+
+  options.hydrating = false;
+  if (receipt) Object.assign(h.manifest.entries[key], { pendingCentralSync: false, serverRevision: 8 });
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual(receipt ? [] : [{ key, value: "draft", options: { removed: false, baseRevision: 7 } }]);
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: false, serverRevision: 8 });
+});
+}
+
 test("a failed deletion obtains a fresh receipt before an already scheduled retry can send", async () => {
   const key = "football-medical-team-v1";
   const h = createServiceHarness({ getReadScope: () => "actor-A", syncResult: { ok: false, status: 503 },

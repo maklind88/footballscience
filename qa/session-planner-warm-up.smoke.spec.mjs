@@ -23,6 +23,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
     }));
   }, { date, legacyDate, legacyTacticalFields });
   await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
 
   const root = page.locator("#sessionPlannerWorkspace");
   const exercises = root.getByRole("region", { name: "Exercises", exact: true });
@@ -65,6 +66,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   };
 
   await expect(labels).toHaveText(["Block 1", "Block 2", "Block 3", "Block 4"]);
+  await expect(header.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   const blockToolbarLayout = await getToolbarLayout();
   const fieldKeys = ["objective", "why", "organization", "material"];
   const builderSections = root.locator(".session-builder-fields > * > span:first-child");
@@ -77,6 +79,27 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(rows.first()).toContainText("New Warm Up");
   await expect(rows.first()).toHaveAttribute("draggable", "false");
   await expect(rows.first().locator("[data-session-move-block]")).toHaveCount(0);
+  const warmUpCard = rows.first().locator(".session-block-button");
+  const exerciseCard = rows.nth(1).locator(".session-block-button");
+  const getCardPalette = (card) => card.evaluate((button) => {
+    const { backgroundColor, borderTopColor, color } = getComputedStyle(button);
+    const textColors = [...button.querySelectorAll("span, strong, small")]
+      .map((label) => getComputedStyle(label).color);
+    return { backgroundColor, borderTopColor, color, textColors };
+  });
+
+  await page.mouse.move(0, 0);
+  await expect(warmUpCard).toHaveClass(/is-active/);
+  const selectedPalette = await getCardPalette(warmUpCard);
+  const unselectedPalette = await getCardPalette(exerciseCard);
+  expect(selectedPalette).not.toEqual(unselectedPalette);
+  await exerciseCard.click();
+  await page.mouse.move(0, 0);
+  await expect(exerciseCard).toHaveClass(/is-active/);
+  await expect.poll(() => getCardPalette(warmUpCard)).toEqual(unselectedPalette);
+  await expect.poll(() => getCardPalette(exerciseCard)).toEqual(selectedPalette);
+  await warmUpCard.click();
+
   const removeWarmUp = rows.first().getByRole("button", { name: "Delete New Warm Up", exact: true });
   await page.mouse.move(0, 0);
   await expect(removeWarmUp).toHaveCSS("opacity", "0");

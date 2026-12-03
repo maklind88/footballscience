@@ -14,17 +14,6 @@
   margin-block-end: .2rem;
 }
 
-#sessionPlannerWorkspace .session-block-row.is-warm-up .session-block-button {
-  border-color: color-mix(in srgb, var(--fs-success) 35%, var(--fs-border)) !important;
-  background: color-mix(in srgb, var(--fs-success) 7%, var(--fs-panel-bg-strong)) !important;
-  color: var(--fs-text-strong) !important;
-}
-
-#sessionPlannerWorkspace .session-block-row.is-warm-up .session-block-button:is(.is-active, :hover) {
-  border-color: var(--fs-success) !important;
-  background: color-mix(in srgb, var(--fs-success) 15%, var(--fs-panel-bg-strong)) !important;
-}
-
 #sessionPlannerWorkspace .session-warm-up-builder:last-child {
   grid-column: 2 / -1;
 }

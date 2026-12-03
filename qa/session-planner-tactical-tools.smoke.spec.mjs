@@ -73,15 +73,25 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
     const goalLayout = await fixedGoals.evaluateAll((nodes) => nodes.map((node) => {
       const board = node.closest(".session-visual-board").getBoundingClientRect();
       const box = node.getBoundingClientRect();
+      const artwork = getComputedStyle(node.querySelector("svg"));
       return {
         image: node.querySelector("image").getAttribute("href"),
+        artworkRatio: Number.parseFloat(artwork.width) / Number.parseFloat(artwork.height),
         fits: box.top >= board.top && box.bottom <= board.bottom && box.left >= board.left && box.right <= board.right,
       };
     }));
     expect(goalLayout).toEqual(Array.from({ length: goalCount }, () => ({
       image: "assets/set-pieces/pitch-goal-reference.png",
       fits: true,
+      artworkRatio: expect.any(Number),
     })));
+    for (const { artworkRatio } of goalLayout) expect(artworkRatio).toBeCloseTo(960 / 575, 2);
+    const markings = await modal.locator(".session-pitch-diagram").evaluate((pitch) => ({
+      grass: getComputedStyle(pitch).boxShadow,
+      touchline: getComputedStyle(pitch, "::before").borderLeft,
+    }));
+    expect(markings.grass).toBe("rgb(136, 185, 118) 0px 0px 0px 4px");
+    expect(markings.touchline).toBe("2px solid rgb(255, 255, 255)");
     await expect(modal.getByRole("slider", { name: "Width", exact: true })).toHaveValue("0.25");
     const before = await readRaw(page);
     const untouched = (await readBlock(page)).tacticalFrames[1];

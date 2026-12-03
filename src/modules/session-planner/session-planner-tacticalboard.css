@@ -243,6 +243,62 @@
   cursor: default;
 }
 
+/* Measure the goal runoff against the short side of the displayed board. */
+.session-tacticalboard-canvas-wrap .session-visual-board:not(.has-uploaded-image) {
+  container-type: size;
+}
+
+.session-tacticalboard-canvas-wrap .session-visual-board-surface:has(> .session-pitch-diagram) {
+  --session-goal-photo-depth: 8.5cqw;
+}
+
+.session-tacticalboard-canvas-wrap .session-visual-board-surface:has(> .session-pitch-diagram-landscape) {
+  --session-goal-photo-depth: 8.5cqh;
+}
+
+.session-tacticalboard-canvas-wrap .session-visual-board .session-pitch-diagram {
+  border: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 .25rem #88b976;
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-diagram::before {
+  border-color: #fff;
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-diagram > .session-pitch-goal-photo {
+  --session-goal-art-ratio: 960 / 575;
+  width: calc(var(--session-pitch-goal-width) * 1.415);
+  height: auto;
+  aspect-ratio: var(--session-goal-art-ratio);
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-diagram-landscape > .session-pitch-goal-photo {
+  width: auto;
+  height: calc(var(--session-pitch-goal-width) * 1.415);
+  aspect-ratio: 575 / 960;
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-goal-photo > svg {
+  filter: none;
+  transform: rotate(var(--session-goal-photo-rotation, 0deg));
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-diagram-landscape .session-pitch-goal-photo > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% * var(--session-goal-art-ratio));
+  height: calc(100% * 575 / 960);
+  translate: -50% -50%;
+}
+
+.session-tacticalboard-canvas-wrap .session-pitch-goal-photo image {
+  transform: none;
+  filter: grayscale(1) brightness(.15) drop-shadow(0 .1px .14px #0003);
+  opacity: .98;
+}
+
 .session-tacticalboard-canvas-wrap [data-session-tactical-canvas] {
   cursor: default;
 }

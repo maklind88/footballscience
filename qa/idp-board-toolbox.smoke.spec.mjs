@@ -12,10 +12,14 @@ async function expectUprightPitch(pitch) {
   expect(topBox.y + topBox.height).toBeLessThan(bottomBox.y);
 }
 
-for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, height: 850 }]) {
+for (const { width, height } of [
+  { width: 1418, height: 763 },
+  { width: 1024, height: 600 },
+  { width: 390, height: 850 },
+]) {
   test(`IDP toolbox, material, drawing and history at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
-    const profile = { playerId: "p1", playerName: "Ashley Sanchez" };
+    const profile = { playerId: "p1", playerName: width === 1024 ? "Ashley Alexandra Sanchez Rodriguez" : "Ashley Sanchez" };
     const interventions = [];
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -54,6 +58,11 @@ for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, hei
     const settingsToggle = settingsMenu.locator(":scope > summary");
     const widthSetting = settingsMenu.locator("label:has([data-session-tactical-width])");
     await expect(settingsToggle).toHaveText("Tool settings");
+    if (width === 390) {
+      const commandButtons = await modal.getByRole("group", { name: "Board commands" }).boundingBox();
+      const pitchSelector = await pitchView.boundingBox();
+      expect(commandButtons.x + commandButtons.width).toBeLessThan(pitchSelector.x);
+    }
     await expect(settingsMenu).toHaveJSProperty("open", false);
     await settingsToggle.click();
     await expect(settingsMenu.locator("[data-session-tactical-color]")).toBeVisible();
@@ -76,7 +85,8 @@ for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, hei
           toolbarTop: toolbar.top,
           stageLeft: stage.left,
           stageTop: stage.top,
-          rightInset: stage.right - pitch.right,
+          stageMidpoint: stage.left + stage.width / 2,
+          pitchMidpoint: pitch.left + pitch.width / 2,
           stageWidth: stage.width,
           modalWidth: modal.getBoundingClientRect().width,
           fitsStage: pitch.left >= stage.left - 1 && pitch.right <= stage.right + 1
@@ -92,8 +102,9 @@ for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, hei
       } else {
         expect(fit.stageLeft).toBeGreaterThan(fit.toolbarRight);
         expect(fit.stageTop).toBeCloseTo(fit.toolbarTop, 0);
-        expect(fit.rightInset).toBeLessThan(30);
-        if (mode === "full") expect(fit.height).toBeGreaterThan(height * .78);
+        expect(fit.pitchMidpoint).toBeCloseTo(fit.stageMidpoint, 0);
+        expect(fit.modalWidth).toBeGreaterThan(width * .75);
+        if (mode === "full") expect(fit.height).toBeGreaterThan(height * (width === 1418 ? .78 : .72));
       }
     }
     await modal.getByRole("tab", { name: "Players", exact: true }).focus();
@@ -192,10 +203,32 @@ for (const { width, height } of [{ width: 1418, height: 763 }, { width: 390, hei
     await expect(pitchView).toHaveValue("full");
     await expect(page.locator(".session-tactical-cone").last()).toBeVisible();
     const timeline = modal.getByRole("group", { name: "Exercise animation" });
-    await expect(timeline.getByRole("button", { name: "Next frame", exact: true })).toBeInViewport();
-    if (width > 860) {
-      expect(await timeline.evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBeLessThanOrEqual(1);
+    const nextFrame = timeline.getByRole("button", { name: "Next frame", exact: true });
+    for (let frame = 2; frame <= 8; frame++) await nextFrame.click();
+    await modal.getByRole("button", { name: "Close tacticalboard" }).click();
+    await page.locator("[data-idp-board-open]").click();
+    await expect(timeline.locator("output")).toHaveText("Frame 8 / 8");
+    for (const control of [
+      modal.getByRole("textbox", { name: "Exercise name" }),
+      modal.getByRole("button", { name: "Delete exercise" }),
+      modal.getByRole("button", { name: "Save exercise" }),
+      modal.getByRole("button", { name: "Close tacticalboard" }),
+      timeline.getByRole("slider", { name: "Animation position" }),
+      timeline.getByRole("combobox", { name: "Go to frame" }),
+      nextFrame,
+      timeline.getByRole("button", { name: "Reset animation" }),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
     }
+    const frames = timeline.getByRole("group", { name: "Frames", exact: true });
+    await expect(frames.getByRole("button")).toHaveCount(8);
+    await expect(frames.getByRole("button", { name: "Frame 8", exact: true })).toBeInViewport({ ratio: .98 });
+    if (width === 1418) {
+      await expect(frames.getByRole("button", { name: "Frame 1", exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    expect(await timeline.evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await modal.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath(`toolbox-timeline-${width}.png`) });
     expect(errors).toEqual([]);
   });
 }

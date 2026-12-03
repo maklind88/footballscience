@@ -5,7 +5,7 @@
   height: var(--idp-board-height);
   max-height: var(--idp-board-height);
   padding: clamp(10px, 1.25vw, 18px);
-  gap: 4px;
+  gap: 6px;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
@@ -18,21 +18,47 @@
 }
 
 .idp-board-editor .session-library-modal-head {
-  gap: 8px 16px;
-  padding-bottom: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  min-height: 0;
+  padding: 0 0 4px;
 }
 
 .idp-board-editor .session-library-modal-head h2 {
   margin: 0;
   font-size: clamp(18px, 2vw, 24px);
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .idp-board-editor .session-library-modal-head > div > span { font-size: .7rem; }
-.idp-board-editor .idp-player-board-editor-actions { gap: 6px; }
+.idp-board-editor .session-library-modal-head > div { min-width: 0; }
+.idp-board-editor .idp-player-board-editor-actions { align-items: end; gap: 8px; }
 .idp-board-editor .idp-player-board-editor-actions button { min-height: 36px; padding: 6px 12px; }
-.idp-board-editor .idp-player-board-editor-name input { min-height: 34px; }
-.idp-board-editor .session-tactical-playback { margin: 0; padding: 4px 0 0; border-bottom: 0; }
+.idp-board-editor .idp-player-board-editor-name input { min-height: 36px; }
+
+.idp-board-editor .session-tactical-playback {
+  margin: 0;
+  padding: 4px 0 0;
+  border-bottom: 0;
+  gap: 6px 8px;
+}
+
+.idp-board-editor .session-tactical-playhead { flex: 1 1 8rem; min-width: 4rem; max-width: none; }
+.idp-board-editor .session-tactical-playback output { flex: 0 0 auto; white-space: nowrap; }
+.idp-board-editor .session-tactical-frame-navigation { flex: 1 1 10rem; min-width: 8rem; }
+.idp-board-editor .session-tactical-playback-frames { height: 2.2rem; }
+
+.idp-board-frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
 
 .idp-board-editor .session-tacticalboard-layout {
   grid-template-columns: minmax(0, 1fr);
@@ -231,7 +257,7 @@
   font-weight: 650;
 }
 
-.idp-board-editor .idp-board-view-actions select { max-width: 132px; }
+.idp-board-editor .idp-board-view-actions select { appearance: auto; max-width: 132px; }
 .idp-board-settings-menu { position: relative; }
 .idp-board-settings-menu > summary { display: block; align-content: center; cursor: pointer; white-space: nowrap; }
 .idp-board-settings-menu[open] > summary { border-color: var(--idp-teal); }
@@ -344,20 +370,17 @@ body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed
   .idp-profile-player-board-page .session-tacticalboard-overlay { padding: 8px; }
 
   .idp-profile-player-board-page .session-tacticalboard-modal.idp-board-editor {
-    --idp-toolbox-width: clamp(220px, 22vw, 264px);
-    /* Fit the editor around the pitch, allowing room for the header and timeline. */
-    width: min(calc(100vw - 16px), 1680px, max(690px, calc(var(--idp-toolbox-width) + 42px + (var(--idp-board-height) - 6rem) * var(--idp-pitch-ratio))));
-    padding: 10px 14px;
+    width: min(calc(100vw - 32px), 1120px);
+    padding: 8px 14px;
   }
+
+  .idp-board-editor .session-library-modal-head > div:first-child { flex: 1 1 11rem; }
+  .idp-board-editor .idp-player-board-editor-name { width: clamp(15rem, 23vw, 20rem); }
 
   .idp-board-editor:not(.is-previewing-animation) .session-tacticalboard-layout {
-    grid-template-columns: var(--idp-toolbox-width) minmax(0, 1fr);
+    grid-template-columns: minmax(0, clamp(280px, 32%, 360px)) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .idp-board-editor .session-tacticalboard-canvas-wrap .session-visual-board-editor {
-    justify-self: end;
+    gap: 14px;
   }
 
   .idp-board-editor .session-tacticalboard-canvas-wrap { padding-block: 2px; }
@@ -366,9 +389,11 @@ body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed
     grid-template-areas: "commands" "categories" "tools" "view";
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
+    align-self: start;
     gap: 10px;
-    height: 100%;
-    padding: 10px;
+    height: auto;
+    max-height: 100%;
+    padding: 12px;
     border: 1px solid var(--idp-line);
     border-radius: 10px;
     background: var(--idp-panel);
@@ -378,13 +403,15 @@ body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed
   .idp-board-tool-tabs { justify-self: stretch; }
   .idp-board-tool-tabs button { flex: 1; }
 
-  .idp-board-tool-grid {
+  .idp-board-editor .idp-board-tool-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 0;
     overflow: visible;
   }
 
+  .idp-board-editor #idp-tools-players { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .idp-board-editor #idp-tools-draw { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .idp-board-tool-grid .session-tactical-tool-button { min-width: 0; min-height: 50px; }
   .idp-board-tool-grid .session-tactical-tool-label { white-space: normal; text-align: center; }
 
@@ -399,35 +426,50 @@ body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed
     box-shadow: none;
   }
 
-  .idp-board-editor .session-tactical-playback { flex-wrap: nowrap; gap: 5px; }
-  .idp-board-editor .session-tactical-playback button { width: 30px; height: 30px; }
-  .idp-board-editor .session-tactical-playback :is(.session-tactical-next-frame, .session-tactical-reset-animation) { width: auto; }
-  .idp-board-editor .session-tactical-playhead { flex-basis: 3rem; min-width: 2.5rem; }
-  .idp-board-editor .session-tactical-playback output { flex-basis: auto; padding-inline: 3px; white-space: nowrap; }
-  .idp-board-editor .session-tactical-playback select { width: 3.4rem; }
-  .idp-board-editor .session-tactical-frame-navigation { flex-basis: 5.8rem; min-width: 5.4rem; }
-  .idp-board-editor .session-tactical-frame-navigation select { flex-basis: 3.4rem; }
-  .idp-board-editor .session-tactical-playback-frames { height: 34px; }
+  .idp-board-editor .idp-board-frame-actions { border-inline-start: 1px solid var(--idp-line); padding-inline-start: 8px; }
+}
+
+@media (min-width: 1100px) {
+  .idp-board-editor .session-tactical-playhead { max-width: 9rem; }
+  .idp-board-editor .session-tactical-frame-navigation { flex-basis: 20rem; }
+}
+
+@media (max-width: 760px) {
+  .idp-board-editor .session-tactical-frame-navigation {
+    order: 2;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .idp-board-editor .idp-board-frame-actions { order: 2; }
 }
 
 @media (max-width: 620px) {
-  .idp-board-editor .session-library-modal-head { flex-wrap: wrap; }
   .idp-board-editor .idp-player-board-editor-actions { width: 100%; justify-content: flex-start; }
-  .idp-board-editor .idp-player-board-editor-name { flex: 1 1 95px; min-width: 0; }
-  .idp-board-editor .idp-player-board-editor-name input { width: 100%; }
+  .idp-board-editor .idp-player-board-editor-name { flex: 1 1 7rem; }
+  .idp-board-editor .idp-player-board-editor-actions:has(.idp-player-board-editor-delete) .idp-player-board-editor-name { flex-basis: 100%; }
   .idp-board-editor .session-tacticalboard-toolbox {
     grid-template-areas: "commands view" "categories categories" "tools tools";
     grid-template-columns: auto minmax(0, 1fr);
   }
 
+  .idp-board-editor .idp-board-view-actions { min-width: 0; justify-self: stretch; }
+  .idp-board-editor .idp-board-pitch-view { flex: 1; min-width: 0; }
+  .idp-board-editor .idp-board-pitch-view select { width: 100%; max-width: none; }
+
   .idp-board-editor .session-tactical-playback button { width: 28px; height: 28px; }
   .idp-board-editor .session-tactical-playback :is(.session-tactical-next-frame, .session-tactical-reset-animation) { width: auto; }
+  .idp-board-editor .session-tactical-playhead { flex-basis: 4rem; }
   .idp-board-editor .session-tactical-frame-navigation select { flex-basis: 3.2rem; }
   .idp-board-editor .session-tactical-playback-frames { height: 2rem; }
 }
 
 @media (max-width: 365px) {
+  .idp-board-editor .session-tacticalboard-toolbox {
+    grid-template-areas: "commands" "categories" "tools" "view";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .idp-board-editor .idp-board-icon-button { width: 29px; }
-  .idp-board-editor .idp-board-view-actions select { max-width: 108px; }
   .idp-board-settings-menu > summary { font-size: 11px; }
 }

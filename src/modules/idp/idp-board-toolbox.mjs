@@ -84,8 +84,23 @@ export function mountIdpBoardToolbox(root, state = {}) {
   }
   toolbox.replaceChildren(actions, tabs, panels);
   mountIdpBoardSettings(modal, toolbox);
-  modal.append(modal.querySelector(".session-tactical-playback"));
+  mountIdpBoardTimeline(modal);
   setIdpBoardToolGroup(root, state.idpPlayerBoardToolGroup || groupForTool(state.idpPlayerBoardTool));
+}
+
+function mountIdpBoardTimeline(modal) {
+  const timeline = modal.querySelector(".session-tactical-playback");
+  const actions = element(modal.ownerDocument, "div", "idp-board-frame-actions");
+  actions.append(...timeline.querySelectorAll(
+    "[data-session-add-tactical-frame], [data-session-delete-tactical-frame], [data-session-reset-tactical-animation]",
+  ));
+  timeline.append(actions);
+  modal.append(timeline);
+  const frames = timeline.querySelector(".session-tactical-playback-frames");
+  const currentFrame = frames.querySelector('[aria-pressed="true"]');
+  if (currentFrame) {
+    frames.scrollLeft = Math.max(0, currentFrame.offsetLeft + currentFrame.offsetWidth - frames.clientWidth);
+  }
 }
 
 function mountIdpBoardSettings(modal, toolbox) {

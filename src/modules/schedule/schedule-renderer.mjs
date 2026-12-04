@@ -271,7 +271,9 @@ ${escapeHtml(eventType.label)}
     const dayNote = state?.dayNotes?.[dateValue] || "";
     const mainTone = inferPlannerTone(events);
     const eventToneClass = mainTone ? ` is-main-${mainTone}` : "";
-    const isSelected = dateValue === selectedDateValue;
+    const markedDates = context.selectedPlannerDates;
+    const isMarked = markedDates?.has(dateValue) ?? false;
+    const isSelected = markedDates?.size ? isMarked : dateValue === selectedDateValue;
     const isToday = dateValue === todayValue;
     const weekdayLabel = formatSchedulePlannerWeekday(date);
     const weekday = date.getDay();
@@ -302,7 +304,7 @@ ${escapeHtml(eventType.label)}
       : "";
     return `
       <article class="schedule-planner-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${dayNote ? " has-note" : ""}${events.length ? ` has-events${eventToneClass}` : ""}" data-schedule-date="${escapeHtml(dateValue)}" data-weekday="${weekday}" title="${escapeHtml(canEdit ? "Click to select. Double-click to add/edit. Right-click for quick actions." : getScheduleDateLabel(dateValue))}">
-        <button type="button" class="schedule-planner-date" data-schedule-date="${escapeHtml(dateValue)}" aria-label="${escapeHtml(getScheduleDateLabel(dateValue))}">
+        <button type="button" class="schedule-planner-date" data-schedule-date="${escapeHtml(dateValue)}" aria-label="${escapeHtml(getScheduleDateLabel(dateValue))}"${canEdit ? ` aria-pressed="${isMarked}"` : ""}>
           <span>${escapeHtml(weekdayLabel)}</span>
           <strong>${date.getDate()}</strong>
         </button>
@@ -414,11 +416,16 @@ ${escapeHtml(eventType.label)}
       return "";
     }
     const anchor = getPlannerMenuOverlayAnchor(context);
-    const anchoredClass = anchor ? " is-anchored" : "";
+    const dates = context.selectedPlannerDates;
+    const isBatch = dates?.has(dateValue) && dates.size > 1;
+    const anchoredClass = (anchor ? " is-anchored" : "") + (isBatch ? " has-multiple-dates" : "");
     const anchorStyle = anchor
       ? ` style="--schedule-menu-left:${anchor.left}px;--schedule-menu-top:${anchor.top}px"`
       : "";
     const dateLabel = plannerMenuDateFormat.format(parseScheduleDateValue(dateValue));
+    const headingMarkup = isBatch
+      ? `<div class="schedule-planner-menu-heading">${dates.size} days selected</div>`
+      : `<time datetime="${escapeHtml(dateValue)}">${escapeHtml(dateLabel)}</time>`;
     const other = context.plannerMenu.other;
     if (other) {
       const heading = other.id ? "Edit event" : "Add event";
@@ -426,7 +433,7 @@ ${escapeHtml(eventType.label)}
       return `
         <div class="schedule-planner-menu-backdrop" data-close-schedule-planner-menu></div>
         <section class="schedule-planner-context-menu schedule-planner-other-editor${anchoredClass}" role="dialog" aria-modal="true" aria-label="${heading}"${anchorStyle}>
-          <time datetime="${escapeHtml(dateValue)}">${escapeHtml(dateLabel)}</time>
+          ${headingMarkup}
           <form data-schedule-planner-other>
             <label>
               Event name
@@ -454,10 +461,11 @@ ${escapeHtml(eventType.label)}
     const quickActions = Array.isArray(context.plannerQuickActions) ? context.plannerQuickActions : [];
     const pasteDisabled = clipboard?.events?.length ? "" : "disabled";
     const noteLabel = context.state?.dayNotes?.[dateValue] ? "Edit note" : "Add note";
+    const hasSelectedPlans = isBatch && context.state?.events?.some((event) => dates.has(event.date));
     return `
       <div class="schedule-planner-menu-backdrop" data-close-schedule-planner-menu></div>
       <section class="schedule-planner-context-menu${anchoredClass}" role="menu" aria-label="Planner quick actions"${anchorStyle}>
-        <time datetime="${escapeHtml(dateValue)}" role="presentation">${escapeHtml(dateLabel)}</time>
+        ${headingMarkup}
         <div class="schedule-planner-menu-actions" role="group" aria-label="Add activity">
           ${quickActions
             .map(
@@ -473,12 +481,17 @@ ${escapeHtml(eventType.label)}
         <div class="schedule-planner-menu-tools" role="group" aria-label="Day actions">
           <button type="button" data-open-schedule-day-note="${escapeHtml(dateValue)}" role="menuitem" tabindex="-1">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10l6-6V5a2 2 0 0 0-2-2Z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>
-            ${noteLabel}
+            ${isBatch ? `${noteLabel} for this day` : noteLabel}
           </button>
           <button type="button" data-schedule-paste-to-date="${escapeHtml(dateValue)}" ${pasteDisabled} role="menuitem" tabindex="-1">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 12h6m-6 4h6"/></svg>
-            Paste here
+            ${isBatch ? `Paste to ${dates.size} days` : "Paste here"}
           </button>
+          ${isBatch ? `
+            <button type="button" data-schedule-delete-selected-days ${hasSelectedPlans ? "" : "disabled"} role="menuitem" tabindex="-1">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-2 0-.8 14H5.8L5 6m4 0V3h6v3m-5 4v6m4-6v6"/></svg>
+              Delete plans
+            </button>` : ""}
         </div>
       </section>
     `;

@@ -109,6 +109,25 @@ test("Schedule day paste refuses to replace plans without confirmed removal", ()
   expect(state.events[0]).toMatchObject({ date: "2026-05-12", title: "Copied" });
 });
 
+test("Schedule append-only paste uses explicit target dates without replacing plans or duplicating matches", () => {
+  const source = { id: "source", type: "training", title: "Training", date: "2027-01-03" };
+  const existing = { id: "match", type: "match", title: "Match", date: "2027-01-04" };
+  const state = { selectedDate: source.date, events: [source, existing] };
+  const clipboard = createScheduleDayClipboard([source]);
+
+  for (const date of [existing.date, "2027-01-05", existing.date]) {
+    pasteScheduleClipboard(state, clipboard, { date, appendOnly: true });
+  }
+
+  expect(state.selectedDate).toBe(source.date);
+  expect(state.events.slice(0, 2)).toEqual([source, existing]);
+  expect(state.events.slice(2)).toMatchObject([
+    { title: "Training", date: existing.date },
+    { title: "Training", date: "2027-01-05" },
+  ]);
+  expect(new Set(state.events.map((event) => event.id)).size).toBe(4);
+});
+
 test("Schedule edit refuses duplicate merge until removal is confirmed", () => {
   const state = {
     selectedYear: 2026,

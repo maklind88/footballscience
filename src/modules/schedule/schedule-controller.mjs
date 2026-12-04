@@ -86,6 +86,10 @@ function formatPlanCount(count) {
   return `${count} plan${count === 1 ? "" : "s"}`;
 }
 
+function formatBatchDayCount(changed, total) {
+  return changed === total ? `${total} days` : `${changed} of ${total} days`;
+}
+
 export function createScheduleWorkspaceController(options = {}) {
   const ui = { ...(options.ui || {}) };
   const win = options.window || globalThis.window || {};
@@ -106,6 +110,7 @@ export function createScheduleWorkspaceController(options = {}) {
   let plannerEditingEventId = "";
   let plannerEditingDate = "";
   const plannerSelection = createScheduleEventSelection();
+  const plannerDateSelection = createScheduleEventSelection();
   let plannerNoteDate = "";
   let plannerNoteAnchor = null;
   let plannerMenu = null;
@@ -134,6 +139,10 @@ export function createScheduleWorkspaceController(options = {}) {
     const events = Array.isArray(state?.events) ? state.events : [];
     plannerSelection.retain(events.map((event) => event.id));
     return events.filter((event) => plannerSelection.has(event.id));
+  }
+
+  function getPlannerTargetDates(dateValue) {
+    return plannerDateSelection.has(dateValue) ? plannerDateSelection.values() : [dateValue];
   }
 
   function confirmScheduleAction(config = {}) {
@@ -208,6 +217,7 @@ export function createScheduleWorkspaceController(options = {}) {
           plannerEditingEventId,
           plannerEditingDate,
           selectedPlannerEventIds: plannerSelection.values(),
+          selectedPlannerDates: plannerDateSelection.values(),
           dayPanelMode,
         }
       : null;
@@ -332,6 +342,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerEditingEventId = undoSnapshot.plannerEditingEventId || "";
     plannerEditingDate = undoSnapshot.plannerEditingDate || "";
     plannerSelection.restore(undoSnapshot.selectedPlannerEventIds || []);
+    plannerDateSelection.restore(undoSnapshot.selectedPlannerDates || []);
     plannerNoteDate = "";
     plannerNoteAnchor = null;
     plannerMenu = null;
@@ -420,6 +431,7 @@ export function createScheduleWorkspaceController(options = {}) {
       editingEventId = "";
       dayPanelMode = "view";
       plannerSelection.clear();
+      plannerDateSelection.clear();
     }
     plannerSelection.retain((state?.events || []).map((event) => event.id));
 
@@ -433,6 +445,7 @@ export function createScheduleWorkspaceController(options = {}) {
       plannerEditingDate,
       selectedPlannerEventId: plannerSelection.primary(),
       selectedPlannerEventIds: plannerSelection.values(),
+      selectedPlannerDates: new Set(plannerDateSelection.values()),
       plannerNoteDate,
       plannerNoteAnchor,
       plannerMenu,
@@ -479,6 +492,8 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!state) {
       return;
     }
+    clearPlannerClickTimer();
+    plannerDateSelection.clear();
     shiftScheduleStateWindow(state, delta);
     writeState({ syncCentral: false });
     render();
@@ -494,6 +509,12 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerEditingEventId = "";
     plannerEditingDate = "";
     plannerSelection.clear();
+    clearPlannerClickTimer();
+    if (selectOptions.selectPlannerDay && canEdit()) {
+      plannerDateSelection.replace(dateValue);
+    } else if (!selectOptions.preservePlannerDates) {
+      plannerDateSelection.clear();
+    }
     plannerNoteDate = "";
     plannerMenu = null;
     draggedPlannerEventId = "";
@@ -503,6 +524,23 @@ export function createScheduleWorkspaceController(options = {}) {
     if (selectOptions.scrollIntoView) {
       scrollDateIntoView(state.selectedDate);
     }
+  }
+
+  function selectPlannerDay(dateValue, toggle) {
+    if (toggle && canEdit()) {
+      flushPlannerSingleClick();
+      plannerDateSelection.toggle(dateValue);
+      selectDate(plannerDateSelection.primary() || dateValue, {
+        preservePlannerDates: true,
+        plannerWindowMonths: getPlannerVisibleMonthCount(),
+      });
+    } else {
+      selectDate(dateValue, {
+        selectPlannerDay: true,
+        plannerWindowMonths: getPlannerVisibleMonthCount(),
+      });
+    }
+    focusPlannerDate(dateValue);
   }
 
   function clearPendingDateGridClick() {
@@ -628,60 +666,55 @@ export function createScheduleWorkspaceController(options = {}) {
     return true;
   }
 
-  async function confirmClipboardReplacement(state, dateValue) {
-    const replacementCount = getScheduleClipboardReplacementCount(state, clipboard, dateValue);
-    if (!replacementCount) {
-      return true;
-    }
-    return confirmScheduleAction({
-      title: `Replace plans for ${formatNoticeDate(dateValue)}?`,
-      message: `${formatPlanCount(replacementCount)} will be removed before the copied day is pasted. You can undo this change afterwards.`,
-      tone: "danger",
-      confirmLabel: "Replace plans",
-    });
-  }
-
-  async function pasteClipboardToSelectedDay() {
-    const state = getState();
-    if (!state || !canEdit() || !clipboard?.events?.length) {
-      return false;
-    }
-    if (!(await confirmClipboardReplacement(state, state.selectedDate))) {
-      return false;
-    }
-    captureScheduleUndo("Paste plans");
-    pasteScheduleClipboard(state, clipboard, { allowRemoval: true });
-    plannerSelection.retain(state.events.map((event) => event.id));
-    plannerMenu = null;
-    setScheduleNotice(`Pasted ${clipboard.events.length} plan${clipboard.events.length === 1 ? "" : "s"}`, {
-      canUndo: true,
-    });
-    writeState();
-    render();
-    return true;
+  function pasteClipboardToSelectedDay() {
+    return pasteClipboardToDate(getState()?.selectedDate);
   }
 
   async function pasteClipboardToDate(dateValue) {
     const state = getState();
-    if (!state || !canEdit() || !clipboard?.events?.length || !dateValue) {
+    const copied = clipboard;
+    if (!state || !canEdit() || !copied?.events?.length || !dateValue) {
       return false;
     }
-    if (!(await confirmClipboardReplacement(state, dateValue))) {
+    const dates = getPlannerTargetDates(dateValue);
+    const appendOnly = dates.length > 1;
+    const replacementCount = appendOnly ? 0 : getScheduleClipboardReplacementCount(state, copied, dateValue);
+    if (replacementCount) {
+      const confirmedEvents = state.events.filter((event) => event.date === dateValue);
+      if (!(await confirmScheduleAction({
+        title: `Replace plans for ${formatNoticeDate(dateValue)}?`,
+        message: `${formatPlanCount(replacementCount)} will be removed before the copied day is pasted. You can undo this change afterwards.`,
+        tone: "danger",
+        confirmLabel: "Replace plans",
+      }))) return false;
+      const currentDay = state.events.filter((event) => event.date === dateValue);
+      if (currentDay.length !== confirmedEvents.length ||
+          currentDay.some((event, index) => event !== confirmedEvents[index])) return false;
+    }
+    if (state !== getState() || !canEdit()) return false;
+    const draft = { ...state, events: [...state.events] };
+    let changedDays = 0;
+    for (const date of dates) {
+      const before = draft.events.length;
+      pasteScheduleClipboard(draft, copied, { date, appendOnly, allowRemoval: replacementCount > 0 });
+      if (replacementCount || draft.events.length !== before) changedDays++;
+    }
+    if (!changedDays) {
+      closePlannerMenu({ restoreFocus: true });
       return false;
     }
-    const plannerWindow = getPlannerWindowSnapshot(state);
+    const fromMenu = Boolean(plannerMenu);
     captureScheduleUndo("Paste plans");
-    selectScheduleStateDate(state, dateValue, {
-      keepPlannerWindow: true,
-      plannerWindowMonths: getPlannerVisibleMonthCount(),
-    });
-    pasteScheduleClipboard(state, clipboard, { allowRemoval: true });
-    restorePlannerWindow(state, plannerWindow);
+    state.events = draft.events;
     plannerMenu = null;
-    plannerSelection.clear();
-    setScheduleNotice(`Pasted to ${formatNoticeDate(dateValue)}`, { canUndo: true });
+    if (fromMenu) plannerSelection.clear();
+    setScheduleNotice(
+      appendOnly ? `Pasted to ${formatBatchDayCount(changedDays, dates.length)}` : `Pasted to ${formatNoticeDate(dateValue)}`,
+      { canUndo: true }
+    );
     writeState();
     render();
+    if (fromMenu || appendOnly) focusPlannerDate(dateValue);
     return true;
   }
 
@@ -739,7 +772,7 @@ export function createScheduleWorkspaceController(options = {}) {
     render();
   }
 
-  async function removeScheduleEvents(eventIds, { requireDayEdit = false } = {}) {
+  async function removeScheduleEvents(eventIds, { requireDayEdit = false, dateCount = 0 } = {}) {
     const state = getState();
     if (!state || !canEdit() || (requireDayEdit && !isDayEditing())) {
       return false;
@@ -751,14 +784,17 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     const confirmed = await confirmScheduleAction({
       title: removedEvents.length === 1 ? "Delete plan?" : `Delete ${formatPlanCount(removedEvents.length)}?`,
-      message:
-        removedEvents.length === 1
+      message: dateCount > 1
+        ? `${formatPlanCount(removedEvents.length)} will be removed from ${dateCount} selected days. Notes will be kept. You can undo this change afterwards.`
+        : removedEvents.length === 1
           ? `"${removedEvents[0].title || "Plan"}" will be removed. You can undo this change afterwards.`
           : `${formatPlanCount(removedEvents.length)} will be removed. You can undo this change afterwards.`,
       tone: "danger",
       confirmLabel: removedEvents.length === 1 ? "Delete plan" : "Delete plans",
     });
-    if (!confirmed) {
+    if (!confirmed || !canEdit() || state !== getState() ||
+        (dateCount > 0 && state.events.filter((item) => ids.has(item.id))
+          .some((item) => !removedEvents.includes(item)))) {
       return false;
     }
     captureScheduleUndo(removedEvents.length === 1 ? "Remove plan" : "Remove plans");
@@ -783,6 +819,7 @@ export function createScheduleWorkspaceController(options = {}) {
     );
     writeState();
     render();
+    if (dateCount) focusPlannerDate(state.selectedDate);
     return true;
   }
 
@@ -796,6 +833,13 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function removeSelectedPlannerEvents() {
     return removeScheduleEvents(plannerSelection.values());
+  }
+
+  function removeSelectedPlannerDays() {
+    const events = getState()?.events || [];
+    const dates = new Set(plannerDateSelection.values());
+    const selected = events.filter((event) => dates.has(event.date));
+    return removeScheduleEvents(selected.map((event) => event.id), { dateCount: dates.size });
   }
 
   function focusPlannerEditor(eventId) {
@@ -829,6 +873,7 @@ export function createScheduleWorkspaceController(options = {}) {
     editingEventId = "";
     plannerEditingEventId = event.id;
     plannerEditingDate = "";
+    plannerDateSelection.clear();
     plannerSelection.replace(event.id);
     plannerNoteDate = "";
     plannerMenu = null;
@@ -859,6 +904,7 @@ export function createScheduleWorkspaceController(options = {}) {
     editingEventId = "";
     plannerEditingEventId = "";
     plannerEditingDate = dateValue;
+    plannerDateSelection.clear();
     plannerSelection.clear();
     plannerNoteDate = "";
     plannerMenu = null;
@@ -934,25 +980,31 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!state || !canEdit() || !dateValue || !cleanTitle) {
       return false;
     }
-    const plannerWindow = getPlannerWindowSnapshot(state);
-    captureScheduleUndo("Add plan");
-    const result = upsertScheduleEventFromValues(
-      state,
-      {
-        date: dateValue,
+    const dates = quick ? getPlannerTargetDates(dateValue) : [dateValue];
+    const draft = { ...state, events: [...state.events] };
+    for (const date of dates) {
+      upsertScheduleEventFromValues(draft, {
+        date,
         time: "",
         type: type || inferScheduleTypeFromPlannerTitle(cleanTitle, "training"),
         title: cleanTitle,
         note: "",
         color,
-      },
-      ""
-    );
-    if (!result.changed) {
-      undoSnapshot = null;
+      });
+    }
+    const addedDays = draft.events.length - state.events.length;
+    if (!addedDays) {
+      if (quick) closePlannerMenu({ restoreFocus: true });
+      else {
+        plannerEditingDate = "";
+        render();
+        focusPlannerDate(dateValue);
+      }
       return false;
     }
-    restorePlannerWindow(state, plannerWindow);
+    captureScheduleUndo("Add plan");
+    state.events = draft.events;
+    state.selectedDate = dateValue;
     dayPanelMode = "view";
     editingEventId = "";
     plannerEditingEventId = "";
@@ -960,7 +1012,10 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerSelection.clear();
     plannerNoteDate = "";
     plannerMenu = null;
-    setScheduleNotice(`Added ${cleanTitle}${quick ? ` to ${formatNoticeDate(dateValue)}` : ""}`, { canUndo: true });
+    const destination = dates.length > 1
+      ? ` to ${formatBatchDayCount(addedDays, dates.length)}`
+      : quick ? ` to ${formatNoticeDate(dateValue)}` : "";
+    setScheduleNotice(`Added ${cleanTitle}${destination}`, { canUndo: true });
     writeState();
     render();
     return true;
@@ -978,6 +1033,7 @@ export function createScheduleWorkspaceController(options = {}) {
     editingEventId = "";
     plannerEditingEventId = "";
     plannerEditingDate = "";
+    plannerDateSelection.clear();
     if (toggle) {
       plannerSelection.toggle(event.id);
     } else {
@@ -1112,7 +1168,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const gap = 8;
     // Match the menu's CSS size limits, including on short screens.
     const overlayWidth = Math.min(216, viewportWidth - margin * 2);
-    const overlayHeight = Math.min(288, viewportHeight - margin * 2);
+    const overlayHeight = Math.min(plannerDateSelection.size() > 1 ? 320 : 288, viewportHeight - margin * 2);
     const left = rawX + overlayWidth + gap + margin <= viewportWidth ? rawX + gap : rawX - overlayWidth - gap;
     const top = rawY + overlayHeight + gap + margin <= viewportHeight ? rawY + gap : rawY - overlayHeight - gap;
     return {
@@ -1153,6 +1209,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerEditingEventId = "";
     plannerEditingDate = "";
     plannerSelection.clear();
+    if (other || !plannerDateSelection.has(dateValue)) plannerDateSelection.clear();
     plannerNoteDate = "";
     plannerNoteAnchor = null;
     plannerMenu = {
@@ -1182,6 +1239,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerEditingEventId = "";
     plannerEditingDate = "";
     plannerSelection.clear();
+    plannerDateSelection.clear();
     plannerNoteDate = dateValue;
     plannerNoteAnchor = getPlannerNoteAnchor(anchor);
     plannerMenu = null;
@@ -1272,6 +1330,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerSelection.replace(result.eventId || eventId);
     dayPanelMode = "view";
     if (result.changed) {
+      plannerDateSelection.clear();
       setScheduleNotice(`Moved to ${formatNoticeDate(dateValue)}`, { canUndo: true });
       writeState();
     } else {
@@ -1298,6 +1357,7 @@ export function createScheduleWorkspaceController(options = {}) {
     captureScheduleUndo("Reorder plans");
     state.events = events;
     state.selectedDate = events.find((event) => event.id === eventId).date;
+    plannerDateSelection.clear();
     plannerSelection.replace(eventId);
     setScheduleNotice("Updated activity order", { canUndo: true });
     writeState();
@@ -1314,7 +1374,6 @@ export function createScheduleWorkspaceController(options = {}) {
     clearPlannerClickTimer();
     plannerNoteDate = "";
     draggedPlannerEventId = eventId;
-    plannerSelection.replace(eventId);
     chip?.classList?.add("is-dragging");
     ui.scheduleWorkspace?.classList.add("is-dragging-planner-event");
   }
@@ -1678,6 +1737,12 @@ export function createScheduleWorkspaceController(options = {}) {
       return;
     }
 
+    if (getClosest(event.target, "[data-schedule-delete-selected-days]")) {
+      event.preventDefault?.();
+      if (plannerMenu && plannerDateSelection.size() > 1) void removeSelectedPlannerDays();
+      return;
+    }
+
     const closeNoteTrigger = getClosest(event.target, "[data-close-schedule-day-note]");
     if (closeNoteTrigger) {
       event.preventDefault?.();
@@ -1743,19 +1808,19 @@ export function createScheduleWorkspaceController(options = {}) {
     const dateTrigger = getClosest(event.target, "[data-schedule-date]");
     if (dateTrigger) {
       const dateValue = dateTrigger.dataset.scheduleDate;
-      schedulePlannerSingleClick(
-        () =>
-          selectDate(dateValue, {
-            plannerWindowMonths: getPlannerVisibleMonthCount(),
-          }),
-        `date:${dateValue}`
-      );
+      if ((event.metaKey || event.ctrlKey) && canEdit()) {
+        event.preventDefault?.();
+        selectPlannerDay(dateValue, true);
+      } else {
+        schedulePlannerSingleClick(() => selectPlannerDay(dateValue, false), `date:${dateValue}`);
+      }
     }
   }
 
   function handlePlannerDblClick(event) {
     clearPlannerClickTimer();
     if (
+      event.metaKey || event.ctrlKey ||
       getClosest(
         event.target,
         ".schedule-planner-add, .schedule-planner-edit, .schedule-planner-note-overlay, .schedule-planner-note-backdrop, .schedule-planner-context-menu, .schedule-planner-menu-backdrop, [data-open-schedule-day-note]"
@@ -1925,6 +1990,13 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     const input = getClosest(event.target, ".schedule-planner-add input");
     if (!input) {
+      if (plannerDateSelection.size() > 1) {
+        event.preventDefault?.();
+        const dateValue = getState()?.selectedDate;
+        plannerDateSelection.replace(dateValue);
+        render();
+        focusPlannerDate(dateValue);
+      }
       return;
     }
     input.value = "";
@@ -1976,11 +2048,13 @@ export function createScheduleWorkspaceController(options = {}) {
       return undoLastScheduleChange();
     }
     if (isPlannerDelete) {
+      flushPlannerSingleClick();
       const state = getState();
-      if (state?.viewMode === "planner" && plannerSelection.size()) {
+      if (state?.viewMode === "planner" && (plannerSelection.size() || plannerDateSelection.size())) {
         event.preventDefault?.();
         if (!event.repeat) {
-          void removeSelectedPlannerEvents();
+          if (plannerDateSelection.size()) void removeSelectedPlannerDays();
+          else void removeSelectedPlannerEvents();
         }
         return true;
       }
@@ -1991,6 +2065,7 @@ export function createScheduleWorkspaceController(options = {}) {
     }
 
     event.preventDefault?.();
+    flushPlannerSingleClick();
     if (isCopyShortcut || isQuickCopy) {
       if (!copySelectedPlannerEvents()) {
         copySelectedDay();
@@ -2006,6 +2081,7 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target)) {
       return;
     }
+    flushPlannerSingleClick();
     const selectedPlannerEvents = state?.viewMode === "planner" ? getSelectedPlannerEvents(state) : [];
     if (selectedPlannerEvents.length) {
       event.preventDefault?.();
@@ -2035,6 +2111,7 @@ export function createScheduleWorkspaceController(options = {}) {
       return;
     }
     event.preventDefault?.();
+    flushPlannerSingleClick();
     void pasteClipboardToSelectedDay();
   }
 

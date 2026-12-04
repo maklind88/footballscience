@@ -110,21 +110,27 @@ export function pasteScheduleClipboard(state, clipboard, options = {}) {
     return state;
   }
 
-  const date = state.selectedDate;
-  if (getScheduleClipboardReplacementCount(state, clipboard, date) && options.allowRemoval !== true) {
+  const date = options.date ?? state.selectedDate;
+  if (!date) return state;
+  const replaceDay = clipboard.kind === "day" && !options.appendOnly;
+  if (replaceDay && getScheduleClipboardReplacementCount(state, clipboard, date) && options.allowRemoval !== true) {
     return state;
   }
-  if (clipboard.kind === "day") {
+  if (replaceDay) {
     state.events = state.events.filter((event) => event.date !== date);
   }
+  const signatures = new Set(state.events.filter((event) => event.date === date).map(getScheduleEventDedupKey));
+  const keepOrder = clipboard.kind === "day" && signatures.size === 0;
   clipboard.events.forEach((event) => {
     const copiedEvent = cloneScheduleEvent({
       ...event,
       id: "",
       date,
-      plannerOrder: clipboard.kind === "day" ? event.plannerOrder : undefined,
+      plannerOrder: keepOrder ? event.plannerOrder : undefined,
     });
-    if (!state.events.some((item) => getScheduleEventDedupKey(item) === getScheduleEventDedupKey(copiedEvent))) {
+    const signature = getScheduleEventDedupKey(copiedEvent);
+    if (!signatures.has(signature)) {
+      signatures.add(signature);
       state.events.push(copiedEvent);
     }
   });
@@ -324,7 +330,8 @@ export function upsertScheduleEventFromValues(state, values = {}, editingEventId
         );
   } else {
     const nextEvent = cloneScheduleEvent(eventPayload);
-    if (!state.events.some((item) => getScheduleEventDedupKey(item) === getScheduleEventDedupKey(nextEvent))) {
+    const signature = getScheduleEventDedupKey(nextEvent);
+    if (!state.events.some((item) => item.date === nextEvent.date && getScheduleEventDedupKey(item) === signature)) {
       state.events.push(nextEvent);
     }
   }

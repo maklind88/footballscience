@@ -385,11 +385,11 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
 .platform-schedule-view .schedule-planner-context-menu {
   position: fixed;
   z-index: 251;
-  top: min(var(--schedule-menu-top, 12px), max(12px, 100dvh - 300px));
+  top: min(var(--schedule-menu-top, 12px), max(12px, 100dvh - var(--schedule-menu-height, 288px) - 12px));
   left: min(var(--schedule-menu-left, 12px), max(12px, 100vw - 228px));
   box-sizing: border-box;
   width: min(216px, 100vw - 24px);
-  max-height: min(288px, 100dvh - 24px);
+  max-height: min(var(--schedule-menu-height, 288px), 100dvh - 24px);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 5px;
@@ -400,7 +400,9 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
   animation: schedulePlannerMenuIn 100ms ease-out;
 }
 
-.schedule-planner-context-menu time {
+.schedule-planner-context-menu.has-multiple-dates { --schedule-menu-height: 320px; }
+
+.schedule-planner-context-menu :is(time, .schedule-planner-menu-heading) {
   display: block;
   margin-block-end: 3px;
   padding: 7px 9px;

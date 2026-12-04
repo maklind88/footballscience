@@ -33,13 +33,18 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
   test(`Planner quick actions fit near the viewport edge at ${width}px in ${mode} mode`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await openSchedule(page, mode);
-    const rightmostVisible = await page.locator(".schedule-planner-day").evaluateAll((rows) => {
-      return rows.map(row => {
-        const { top, right, width, height } = row.getBoundingClientRect();
-        return { date: row.dataset.scheduleDate, top, right, width, height };
-      }).filter(row => row.top >= innerHeight * .66 && row.top <= innerHeight * .8)
-        .sort((a, b) => b.right - a.right || b.top - a.top)[0];
-    });
+    let rightmostVisible;
+    await expect.poll(async () => {
+      rightmostVisible = await page.locator(".schedule-planner-day").evaluateAll((rows) => {
+        return rows.flatMap((row) => {
+          const { top, right, width, height } = row.getBoundingClientRect();
+          if (top < innerHeight * .66 || top > innerHeight * .8 ||
+              !row.contains(document.elementFromPoint(right - 10, top + height / 2))) return [];
+          return [{ date: row.dataset.scheduleDate, top, right, width, height }];
+        }).sort((a, b) => b.right - a.right || b.top - a.top)[0];
+      });
+      return Boolean(rightmostVisible);
+    }).toBe(true);
     await day(page, rightmostVisible.date).click({
       button: "right", position: { x: rightmostVisible.width - 10, y: rightmostVisible.height / 2 },
     });
@@ -306,4 +311,97 @@ test("Planner reorders Lift and Training on one day, saves the order and offers 
   await page.mouse.up();
   await expect(order).toHaveText(["Training"]);
   await expect(targetDay.getByRole("button", { name: "Lift", exact: true })).toHaveClass(/is-lift/);
+});
+
+test("Planner adds one activity to Cmd-marked dates without adding duplicates", async ({ page }) => {
+  await openSchedule(page);
+  const first = dateButton(page, "2027-01-05");
+  const second = dateButton(page, "2027-01-07");
+  const excluded = dateButton(page, "2027-01-06");
+  const menu = page.getByRole("menu", { name: menuName });
+  await first.click();
+  await second.click({ modifiers: ["Meta"] });
+  await excluded.click({ modifiers: ["Meta"] });
+  await excluded.click({ modifiers: ["Meta"] });
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(excluded).toHaveAttribute("aria-pressed", "false");
+  await first.press("Shift+F10");
+  await expect(menu).toContainText("2 days selected");
+  await menu.getByRole("menuitem", { name: "Lift", exact: true }).click();
+  for (const date of ["2027-01-05", "2027-01-07"]) {
+    await expect(day(page, date).getByRole("button", { name: "Lift", exact: true })).toBeVisible();
+  }
+  await expect(day(page, "2027-01-06")).not.toContainText("Lift");
+  await second.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Lift", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Lift", exact: true })).toHaveCount(2);
+
+  await second.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Other", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Add event" });
+  await expect(editor).toContainText("2 days selected");
+  await editor.getByRole("textbox", { name: "Event name" }).fill("Team photos");
+  await editor.getByRole("radio", { name: "Green" }).check();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team photos", exact: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team photos", exact: true })).toHaveCount(0);
+});
+
+test("Planner pastes to Ctrl-marked dates and confirms one batch deletion without removing notes", async ({ page }) => {
+  await openSchedule(page);
+  const source = dateButton(page, "2027-01-07");
+  const first = dateButton(page, "2027-01-06");
+  const second = dateButton(page, "2027-02-08");
+  const firstDay = day(page, "2027-01-06");
+  const secondDay = day(page, "2027-02-08");
+  const menu = page.getByRole("menu", { name: menuName });
+  await source.click();
+  await source.press("Control+c");
+  await first.click();
+  if (process.platform === "darwin") {
+    // macOS turns native Ctrl-click into a context menu; test the Windows/Linux click event.
+    await second.dispatchEvent("click", { ctrlKey: true });
+  } else {
+    await second.click({ modifiers: ["Control"] });
+  }
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await second.press("Control+v");
+  await expect(firstDay).toContainText("Existing plan");
+  await expect(firstDay.getByRole("button", { name: "Recovery", exact: true })).toHaveCount(1);
+  await expect(secondDay.getByRole("button", { name: "Recovery", exact: true })).toHaveCount(1);
+
+  await first.press("Shift+F10");
+  await expect(menu).toContainText("2 days selected");
+  await menu.getByRole("menuitem", { name: "Paste to 2 days", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(firstDay.getByRole("button", { name: "Recovery", exact: true })).toHaveCount(1);
+
+  await first.press("Delete");
+  const confirmation = page.getByRole("alertdialog", { name: "Delete 3 plans?" });
+  await expect(confirmation).toContainText("2 selected days");
+  await expect(secondDay).toContainText("Recovery");
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(firstDay).toContainText("Existing plan");
+  await expect(secondDay).toContainText("Recovery");
+
+  await second.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Delete plans", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Delete plans", exact: true }).click();
+  await expect(firstDay.locator("[data-planner-event-id]")).toHaveCount(0);
+  await expect(secondDay.locator("[data-planner-event-id]")).toHaveCount(0);
+  await expect(firstDay.getByRole("button", { name: /Open note/ })).toBeVisible();
+  await expect(day(page, "2027-01-07")).toContainText("Recovery");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(firstDay).toContainText("Existing plan");
+  await expect(secondDay).toContainText("Recovery");
+
+  await first.click();
+  await expect(second).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(firstDay).toContainText("Existing plan");
+  await expect(secondDay).toContainText("Recovery");
+  await expect(first).toHaveAttribute("aria-pressed", "false");
 });

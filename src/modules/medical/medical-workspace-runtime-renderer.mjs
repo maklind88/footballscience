@@ -1,16 +1,5 @@
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
-
-function getTeamInitials(teamName = "") {
-  return (
-    String(teamName || "Medical")
-      .trim()
-      .split(/\s+/)
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 3)
-      .toUpperCase() || "MED"
-  );
-}
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
   const getWorkspace = typeof deps.getWorkspace === "function" ? deps.getWorkspace : () => null;
@@ -74,17 +63,10 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       workspace.innerHTML = `
 <div class="medical-shell">
 <header class="medical-hero workspace-top-card">
-<div class="medical-hero-lockup workspace-top-card__identity">
-<span class="medical-team-mark workspace-top-card__mark${teamLogoUrl ? " has-logo" : " is-initials"}" role="img" aria-label="${escapeHtml(`${teamName} logo`)}">
-${teamLogoUrl
-  ? `<img src="${escapeHtml(teamLogoUrl)}" alt="">`
-  : `<strong aria-hidden="true">${escapeHtml(getTeamInitials(teamName))}</strong>`}
-</span>
-<div class="medical-hero-copy workspace-top-card__copy">
-<h1 class="workspace-top-card__title">Medical Room</h1>
-<span class="medical-team-name workspace-top-card__club">${escapeHtml(teamName)}</span>
-</div>
-</div>
+${renderWorkspaceTopCardIdentity({
+  title: "Medical Room",
+  identity: { name: teamName, logoUrl: teamLogoUrl },
+})}
 ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 </header>
 <div class="medical-navigation-row">

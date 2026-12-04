@@ -38,6 +38,7 @@ async function measureHeader(page) {
     const card = document.querySelector(".workspace-view.is-active .workspace-top-card");
     if (!card) return null;
     const bounds = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
     const centerY = (box) => box.top + box.height / 2;
     const contains = (box) => box.width > 0 && box.height > 0
       && box.left >= bounds.left - 1 && box.right <= bounds.right + 1
@@ -46,6 +47,9 @@ async function measureHeader(page) {
     const identityBox = identity.getBoundingClientRect();
     const actions = card.querySelector(":scope > .workspace-top-card__actions");
     const actionsBox = actions?.getBoundingClientRect();
+    const weekNavigation = card.querySelector(".medical-header-dates, .session-date-controls");
+    const weekButton = weekNavigation?.querySelector("button");
+    const weekButtonStyle = weekButton && getComputedStyle(weekButton);
     const controls = "button, summary, select, input:not([type=hidden])";
     const controlElements = [
       ...(actions?.matches(controls) ? [actions] : []),
@@ -58,7 +62,25 @@ async function measureHeader(page) {
         bounds: control.getBoundingClientRect(),
       }));
     return {
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
       height: bounds.height,
+      surface: {
+        background: style.backgroundColor,
+        border: style.border,
+        padding: style.padding,
+      },
+      weekNavigation: weekButtonStyle ? {
+        width: weekNavigation.getBoundingClientRect().width,
+        button: {
+          width: weekButtonStyle.width,
+          height: weekButtonStyle.height,
+          background: weekButtonStyle.backgroundColor,
+          border: weekButtonStyle.border,
+          radius: weekButtonStyle.borderRadius,
+        },
+      } : null,
       identityInside: [identity, ...identity.querySelectorAll("h1, .workspace-top-card__mark, .workspace-top-card__club")]
         .every((element) => contains(element.getBoundingClientRect())),
       controlsInside: visibleControls.every((control) => contains(control.bounds)),
@@ -150,10 +172,20 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
         }
         await expect.poll(() => measureHeader(page)).toMatchObject({ identityInside: true, controlsInside: true });
-        if (!desktop) return;
 
         if (id === "medical-team") {
           medical = await measureHeader(page);
+        }
+        if (id === "schedule") {
+          const scheduleHeader = await measureHeader(page);
+          expect(medical.surface).toEqual(scheduleHeader.surface);
+          for (const metric of ["x", "y", "width"]) {
+            expect(Math.abs(medical[metric] - scheduleHeader[metric]), `Medical Room matches Schedule's ${metric}`).toBeLessThanOrEqual(1);
+          }
+        }
+        if (!desktop) return;
+
+        if (id === "medical-team") {
           expect(medical.actions).not.toBeNull();
           expect(Math.abs(medical.actions.center)).toBeLessThanOrEqual(1);
         }
@@ -163,6 +195,12 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         }).toBeLessThanOrEqual(1);
 
         const geometry = await measureHeader(page);
+        if (id === "session-planner") {
+          expect(medical.weekNavigation.button).toEqual(geometry.weekNavigation.button);
+          if (width === 1418) {
+            expect(Math.abs(medical.weekNavigation.width - geometry.weekNavigation.width)).toBeLessThanOrEqual(1);
+          }
+        }
         expect(Math.abs(geometry.identityCenter)).toBeLessThanOrEqual(1);
         expect(geometry.offCenterControls).toEqual([]);
         if (controlSelector && id !== "admin") expect(geometry.actions).not.toBeNull();

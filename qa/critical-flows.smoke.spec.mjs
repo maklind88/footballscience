@@ -6996,7 +6996,7 @@ test("Medical recommendation edits persist after refresh", async ({ page }) => {
   await bootApp(page);
   await openWorkspace(page, "medical-team");
   await expect(page.locator(".medical-hero h1")).toHaveText("Medical Room");
-  await expect(page.locator(".medical-team-name")).toHaveText("North Carolina Courage");
+  await expect(page.locator(".medical-hero .workspace-top-card__club")).toHaveText("North Carolina Courage");
   await expect(page.locator(".medical-access-chip")).toHaveCount(0);
   await expect(page.locator(".medical-hero-meta")).toHaveCount(0);
 

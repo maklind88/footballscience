@@ -128,7 +128,8 @@ async function readyPlayerClip(input, actor, assetId) {
   if (!match.ok) return match;
   const asset = match.asset;
   if (asset.status !== "ready" || asset.owner_id !== input.scope.actorId || asset.visibility !== "targets" || asset.manifest?.delivery !== PLAYER_CLIP_DELIVERY ||
-    asset.clip_id !== input.clipId || asset.manifest.shareMode !== input.manifest.shareMode) return null;
+    asset.clip_id !== input.clipId || asset.manifest.shareMode !== input.manifest.shareMode ||
+    asset.manifest.coachMessage !== input.manifest.coachMessage) return null;
   const recipients = await targetsForAssets([asset.id], input.scope);
   if (!recipients.ok) return recipients;
   const confirmed = exactPlayerViewRecipients(asset, recipients.targets, input.scope);

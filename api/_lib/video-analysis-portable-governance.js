@@ -2,7 +2,12 @@ const {
   buildTeamParams,
   selectRows,
 } = require("./video-analysis-database-core.js");
-const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, MAX_UNIT_CLIP_RECIPIENTS } = require("./video-analysis-portable-contracts.js");
+const {
+  PLAYER_CLIP_DELIVERY,
+  PLAYER_CLIP_SCOPE,
+  PLAYER_UNIT_SHARE_MODE,
+  MAX_UNIT_CLIP_RECIPIENTS,
+} = require("./video-analysis-portable-contracts.js");
 const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
@@ -47,30 +52,33 @@ async function validatePlayerClipRecipients(input, actor, {
   const playerIds = new Set(targets.filter(({ targetType, targetId, accessLevel }) =>
     targetType === "player" && typeof targetId === "string" && targetId && accessLevel === "view")
     .map(({ targetId }) => targetId));
-  if (!playerIds.size || playerIds.size !== targets.length || playerIds.size > MAX_UNIT_CLIP_RECIPIENTS) {
-    return { ok: false, status: 400, reason: "Choose different tagged players on the active roster." };
+  const unit = input.manifest?.shareMode === PLAYER_UNIT_SHARE_MODE;
+  const invalidRecipients = unit
+    ? playerIds.size < 2 || playerIds.size > MAX_UNIT_CLIP_RECIPIENTS
+    : playerIds.size !== 1;
+  if (invalidRecipients || playerIds.size !== targets.length) {
+    return { ok: false, status: 400, reason: unit
+      ? "Choose distinct players on the active roster for this unit clip."
+      : "Choose one tagged player on the active roster." };
   }
+  if (unit) {
+    const rosterIds = new Set((await readRoster()).map(({ id }) => id));
+    return [...playerIds].every((playerId) => rosterIds.has(playerId))
+      ? { ok: true }
+      : { ok: false, status: 400, reason: "Each selected player must be on the active roster." };
+  }
+  const playerId = playerIds.values().next().value;
   const params = buildTeamParams(input.scope);
   params.set("clip_instance_id", `eq.${input.clipId}`);
   params.set("archived_at", "is.null");
   params.set("select", "id,player_id");
-  if (playerIds.size === 1) {
-    params.set("player_id", `eq.${playerIds.values().next().value}`);
-    params.set("limit", "1");
-  } else {
-    params.set("player_id", `in.(${[...playerIds].map((id) => JSON.stringify(id)).join(",")})`);
-    // A player can have up to four active tags on a clip, one per supported role.
-    params.set("limit", String(playerIds.size * 4));
-  }
+  params.set("player_id", `eq.${playerId}`);
+  params.set("limit", "1");
   const [tags, roster] = await Promise.all([readRows("video_clip_players", params), readRoster()]);
   if (!tags.ok) return { ok: false, status: 503, reason: "The tagged player could not be verified." };
-  const taggedIds = new Set(rowList(tags).map((tag) => tag.player_id));
-  const rosterIds = new Set(roster.map((player) => player.id));
-  return [...playerIds].every((playerId) => taggedIds.has(playerId) && rosterIds.has(playerId))
+  return rowList(tags).some((tag) => tag.player_id === playerId) && roster.some((player) => player.id === playerId)
     ? { ok: true }
-    : { ok: false, status: 400, reason: playerIds.size === 1
-      ? "Choose a player who is tagged in the clip and on the active roster."
-      : "Each selected player must be tagged in the clip and on the active roster." };
+    : { ok: false, status: 400, reason: "Choose a player who is tagged in the clip and on the active roster." };
 }
 
 function matchesPlayerClipExport(input, clip, exported) {

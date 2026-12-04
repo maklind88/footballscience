@@ -11,6 +11,7 @@ const PLAYER_CLIP_DELIVERY = "player-clip";
 const PLAYER_UNIT_SHARE_MODE = "unit";
 const MAX_UNIT_CLIP_RECIPIENTS = 11;
 const MAX_PLAYER_CLIP_BYTES = 32 * 1024 * 1024;
+const MAX_PLAYER_CLIP_MESSAGE_LENGTH = 1000;
 // Video Analysis uses legacy keys for the native Courage team verified by the portal.
 const PLAYER_CLIP_SCOPE = Object.freeze({ organizationId: "club-ncc", teamId: "team-ncc-first" });
 const MAX_PORTABLE_MEDIA_BYTES = 20 * 1024 * 1024 * 1024;
@@ -111,6 +112,13 @@ function playerClipDurationMs(range) {
   return duration >= 20_000 && duration <= 30_000 ? duration : 0;
 }
 
+function normalizePlayerClipCoachMessage(value) {
+  if (value == null) return "";
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  return text.length <= MAX_PLAYER_CLIP_MESSAGE_LENGTH && !text.includes("\0") && text.isWellFormed() ? text : null;
+}
+
 function isPlayerViewTarget(target) {
   return target?.targetType === "player" && target.accessLevel === "view";
 }
@@ -185,6 +193,13 @@ function normalizePortableReservation(payload = {}, actor = {}) {
     }
     manifest.delivery = PLAYER_CLIP_DELIVERY;
     if (unit) manifest.shareMode = PLAYER_UNIT_SHARE_MODE;
+    const coachMessage = normalizePlayerClipCoachMessage(payload.coachMessage);
+    if (coachMessage === null) {
+      const error = new Error(`Enter a plain text message of up to ${MAX_PLAYER_CLIP_MESSAGE_LENGTH} characters.`);
+      error.status = 400;
+      throw error;
+    }
+    if (coachMessage) manifest.coachMessage = coachMessage;
   }
   return {
     scope,
@@ -278,6 +293,7 @@ module.exports = {
   PLAYER_CLIP_SCOPE,
   PLAYER_UNIT_SHARE_MODE,
   playerClipDurationMs,
+  normalizePlayerClipCoachMessage,
   canActorAccessPortableAsset,
   normalizePortableReservation,
   normalizeShareTarget,

@@ -162,13 +162,17 @@ async function validatePlayerClipResume({ clipId, recipientId, asset, targets, a
   clip.set("archived_at", "is.null");
   clip.set("select", "id,match_id,video_id,start_ms,end_ms");
   clip.set("limit", "1");
-  const tags = buildTeamParams(scope);
-  tags.set("clip_instance_id", `eq.${clipId}`);
-  tags.set("archived_at", "is.null");
-  tags.set("player_id", `in.(${ids.map((id) => JSON.stringify(id)).join(",")})`);
-  tags.set("select", "player_id");
-  tags.set("limit", String(ids.length * 4));
-  const result = await Promise.all([readRows("video_clip_instances", clip), readRows("video_clip_players", tags)])
+  const reads = [readRows("video_clip_instances", clip)];
+  if (asset.manifest.shareMode !== PLAYER_UNIT_SHARE_MODE) {
+    const tags = buildTeamParams(scope);
+    tags.set("clip_instance_id", `eq.${clipId}`);
+    tags.set("archived_at", "is.null");
+    tags.set("player_id", `in.(${JSON.stringify(recipientId)})`);
+    tags.set("select", "player_id");
+    tags.set("limit", "4");
+    reads.push(readRows("video_clip_players", tags));
+  }
+  const result = await Promise.all(reads)
     .catch(() => null);
   if (!result?.every((read) => read.ok && Array.isArray(read.payload))) return unavailable;
   const [found, players] = result;
@@ -181,8 +185,7 @@ async function validatePlayerClipResume({ clipId, recipientId, asset, targets, a
   if (!Number.isFinite(clipStart) || !Number.isFinite(clipEnd) || startMs >= clipEnd || endMs <= clipStart) {
     return { ok: false, status: 409, reason: "This clip changed and needs a new upload." };
   }
-  const tagged = new Set(players.payload.map((row) => row.player_id));
-  if (!ids.every((id) => tagged.has(id))) {
+  if (players && !players.payload.some((row) => row.player_id === recipientId)) {
     return { ok: false, status: 400, reason: "Choose players who are still tagged in this clip." };
   }
   return { ok: true };

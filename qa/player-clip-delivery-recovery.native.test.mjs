@@ -119,7 +119,7 @@ function mockStorageAndLedger(t) {
     row: { ...scope, id: assetId, clip_id: clip, match_id: matchId, owner_id: owner, export_manifest_id: asId(9), status: "uploading",
       size_bytes: 8000, upload_expires_at: new Date(Date.now() + 60_000).toISOString(), visibility: "targets", storage_bucket: bucket,
       storage_path: storagePath, manifest: { delivery: "player-clip", range, source } },
-    grants: [targets(assetId)], tagged: [player, teammate], writes: [], hasObject: false, objectReads: 0,
+    grants: [targets(assetId)], roster: [player, teammate], tagged: [player, teammate], writes: [], hasObject: false, objectReads: 0,
   };
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const request = new URL(url);
@@ -159,10 +159,13 @@ function mockStorageAndLedger(t) {
       return { ok: true, payload: [{ id: clip, match_id: matchId, video_id: videoId, start_ms: 5000, end_ms: 20000 }] };
     }
     assert.equal(table, "video_clip_players");
+    assert.notEqual(state.row.manifest.shareMode, "unit");
     assert.equal(params.get("clip_instance_id"), `eq.${clip}`);
     return { ok: true, payload: state.tagged.map((player_id) => ({ player_id })) };
   };
-  const resume = (recipientId = player, actor = staff) => portableDb.resumePlayerClipDelivery({ clipId: clip, assetId, recipientId }, actor, { ...access, readRows });
+  const resume = (recipientId = player, actor = staff) => portableDb.resumePlayerClipDelivery(
+    { clipId: clip, assetId, recipientId }, actor, { ...access, readRows, readRoster: async () => state.roster.map((id) => ({ id })) },
+  );
   return { state, resume };
 }
 
@@ -197,10 +200,11 @@ test("both completion paths reject incomplete or replaced Unit grants", async (t
   assert.equal((await resume()).status, 404);
   assert.equal(state.objectReads, 0);
   state.grants[1] = targets(assetId, teammate);
-  state.tagged = [player];
+  state.tagged = [];
+  state.roster = [player];
   assert.equal((await resume()).status, 400);
   assert.deepEqual(state.writes, []);
-  state.tagged = [player, teammate];
+  state.roster = [player, teammate];
   assert.equal((await resume(teammate)).payload.asset.status, "ready");
   assert.equal((await portableDb.completePortableMedia({ assetId }, staff)).payload.asset.status, "ready");
   assert.deepEqual(state.writes, ["ready"]);

@@ -47,34 +47,59 @@ test("unit sharing requires explicit mode and a bounded set of distinct view-onl
   }
 });
 
-test("unit sharing checks every selected player against one scoped clip tag read and the active roster", async () => {
+test("unit sharing allows explicitly selected squad players without clip tags", async () => {
   const input = portable.normalizePortableReservation(reservation(), staff);
-  const checks = [];
-  const tagRows = [...players, players[0], "tagged-but-not-selected"].map((player_id) => ({ player_id }));
-  const check = (tags, roster) => governance.validatePlayerClipRecipients(input, staff, {
+  const access = {
     readScope: async () => ({ ok: true }),
     resolveTeam: async () => ({ actor: { role: "coach" } }),
-    readRoster: async () => roster.map((id) => ({ id })),
+    readRoster: async () => [...players, "active-but-unselected"].map((id) => ({ id })),
+    readRows: async () => assert.fail("Unit recipient eligibility does not depend on player clip tags"),
+  };
+  assert.deepEqual(await governance.validatePlayerClipRecipients(input, staff, access), { ok: true });
+  assert.equal((await governance.validatePlayerClipRecipients(input, staff, {
+    ...access, readRoster: async () => [{ id: players[0] }, { id: "active-but-unselected" }],
+  })).status, 400);
+  assert.equal((await governance.validatePlayerClipRecipients(input, staff, {
+    ...access, resolveTeam: async () => null,
+  })).status, 403);
+  assert.equal((await governance.validatePlayerClipRecipients(input, staff, {
+    ...access, resolveTeam: async () => ({ actor: { role: "player" } }),
+  })).status, 403);
+});
+
+test("untagged unit recipients still require an eligible same-team match, clip and publisher-owned render", async () => {
+  const input = portable.normalizePortableReservation(reservation(), staff);
+  const records = {
+    video_matches: { id: matchId },
+    video_videos: { id: videoId, match_id: matchId },
+    video_sources: { id: sourceId, match_id: matchId, video_id: videoId },
+    video_clip_instances: { id: clipId, match_id: matchId, video_id: videoId, start_ms: 5_000, end_ms: 10_000, status: "active" },
+    video_export_manifests: { id: exportId, match_id: matchId, source_id: sourceId, clip_id: clipId, video_id: videoId,
+      start_ms: 2_000, end_ms: 27_000, output_sha256: input.sha256, manifest_sha256: input.sourceManifestSha256,
+      rendered_by: actorId, output_size_bytes: input.sizeBytes, status: "completed" },
+  };
+  const check = (overrides = {}) => governance.validateReservationReferences(input, staff, {
+    readScope: async () => ({ ok: true }),
+    resolveTeam: async () => ({ actor: { role: "coach" } }),
+    readRoster: async () => players.map((id) => ({ id })),
     readRows: async (table, params) => {
-      checks.push({ table, params });
-      return { ok: true, payload: tags };
+      assert.notEqual(table, "video_clip_players");
+      assert.equal(params.get("organization_id"), "eq.club-ncc");
+      assert.equal(params.get("team_id"), "eq.team-ncc-first");
+      const record = { ...records[table], ...overrides[table] };
+      assert.equal(params.get("id"), `eq.${record.id}`);
+      return { ok: true, payload: [record] };
     },
   });
-
-  assert.deepEqual(await check(tagRows, [...players, "tagged-but-not-selected"]), { ok: true });
-  assert.equal(checks.length, 1);
-  assert.equal(checks[0].table, "video_clip_players");
-  assert.equal(checks[0].params.get("organization_id"), "eq.club-ncc");
-  assert.equal(checks[0].params.get("team_id"), "eq.team-ncc-first");
-  assert.equal(checks[0].params.get("clip_instance_id"), `eq.${clipId}`);
-  assert.equal(checks[0].params.get("archived_at"), "is.null");
-  assert.equal(checks[0].params.get("player_id"), `in.(${players.map((id) => JSON.stringify(id)).join(",")})`);
-  assert.equal((await check(tagRows.filter(({ player_id }) => player_id !== players[1]), players)).status, 400);
-  assert.equal((await check(tagRows, [players[0], "tagged-but-not-selected"])).status, 400);
+  assert.deepEqual(await check(), { ok: true });
+  assert.equal((await check({ video_clip_instances: { status: "archived" } })).status, 400);
+  assert.equal((await check({ video_clip_instances: { match_id: asId("7") } })).status, 400);
+  assert.equal((await check({ video_export_manifests: { rendered_by: asId("7") } })).status, 400);
 });
 
 test("Player App shows a unit clip to each explicit recipient and withholds it from another roster player", async () => {
-  const manifest = portable.normalizePortableReservation(reservation(), staff).manifest;
+  const coachMessage = "Shift together.\nKeep the far side compact.";
+  const manifest = portable.normalizePortableReservation({ ...reservation(), coachMessage }, staff).manifest;
   const scope = { organization_id: PLAYER_CLIP_SCOPE.organizationId, team_id: PLAYER_CLIP_SCOPE.teamId };
   const other = "other-active-player";
   for (const playerId of [...players, other]) {
@@ -98,6 +123,8 @@ test("Player App shows a unit clip to each explicit recipient and withholds it f
     const response = { setHeader() {}, end(body) { result = JSON.parse(body); } };
     await handler({ method: "GET", url: "/api/player-app?operation=videos" }, response);
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(result.videos.map(({ id }) => id), players.includes(playerId) ? [assetId] : []);
+    assert.deepEqual(result.videos, players.includes(playerId)
+      ? [{ id: assetId, title: "Unit clip", sharedAt: "2026-12-01T15:30:00.000Z", durationSeconds: 25, coachMessage }]
+      : []);
   }
 });

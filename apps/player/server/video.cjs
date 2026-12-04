@@ -3,7 +3,7 @@ const { readPerformanceRoster } = require("../../../api/_lib/performance-load-so
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { buildTeamParams, selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
-const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, playerClipDurationMs, portableStoragePath } =
+const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, normalizePlayerClipCoachMessage, playerClipDurationMs, portableStoragePath } =
   require("../../../api/_lib/video-analysis-portable-contracts.js");
 const { createPortablePlaybackUrl } = require("../../../api/_lib/video-analysis-portable-storage.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
@@ -52,6 +52,17 @@ function isPlayerClip(row, playerId) {
       target.target_id === playerId && target.status === "active" && target.access_level === "view");
 }
 
+function playerVideoMetadata(row) {
+  const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
+  return {
+    id: row.id,
+    title: row.title.trim().slice(0, 180),
+    sharedAt: new Date(row.published_at).toISOString(),
+    durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
+    ...(coachMessage ? { coachMessage } : {}),
+  };
+}
+
 function playbackUrl(value, path, config) {
   const signed = new URL(value);
   const query = [...signed.searchParams.keys()];
@@ -81,12 +92,7 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const read = await queryRows(assetTable, videoParams(playerId, id));
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
     const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
-    if (!playback) return sendJson(res, 200, { ok: true, videos: eligible.map((row) => ({
-      id: row.id,
-      title: row.title.trim().slice(0, 180),
-      sharedAt: new Date(row.published_at).toISOString(),
-      durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
-    })) });
+    if (!playback) return sendJson(res, 200, { ok: true, videos: eligible.map(playerVideoMetadata) });
     const row = eligible.find((video) => video.id === id);
     const path = row && portableStoragePath(PLAYER_CLIP_SCOPE, row.id);
     if (!row || row.storage_bucket !== PORTABLE_MEDIA_BUCKET || row.storage_path !== path) return notFound();

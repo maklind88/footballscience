@@ -91,6 +91,22 @@ test("dedicated delivery validates physical duration, exact recipient and legacy
   assert.equal(regular.manifest.range.endMs, 90_000);
 });
 
+test("optional player clip messages keep line breaks and are bounded before storage", () => {
+  const normalize = (coachMessage) => portable.normalizePortableReservation({ ...reservation(), coachMessage }, staff);
+  const original = normalize();
+  assert.equal(original.manifest.coachMessage, undefined);
+  assert.deepEqual(normalize(" \n \t"), original);
+  const documented = normalize("  Check your first touch.\r\n\r\nOpen up before the pass.  ");
+  assert.equal(documented.manifest.coachMessage, "Check your first touch.\n\nOpen up before the pass.");
+  assert.notEqual(documented.manifestSha256, original.manifestSha256);
+  assert.equal(normalize("⚽".repeat(1000)).manifest.coachMessage.length, 1000);
+  for (const coachMessage of ["a".repeat(1001), "🏃".repeat(501), { text: "wrong format" }, "abc\0def", "\uD800"]) {
+    assert.throws(() => normalize(coachMessage), { status: 400 });
+  }
+  const generic = { ...reservation(), delivery: undefined, coachMessage: "This applies to player shares only." };
+  assert.equal(portable.normalizePortableReservation(generic, staff).manifest.coachMessage, undefined);
+});
+
 function staffDependencies(overrides = {}) {
   const source = reservation();
   const records = {
@@ -392,6 +408,19 @@ test("the video library exposes only metadata of issued clips bound to the activ
   assert.equal((await invoke(createVideoEndpoint({ readRoster: async () => [] }))).status, 403);
   assert.deepEqual((await invoke(createVideoEndpoint({ bind: async () => ({ actor: { id: otherId }, demo: true }),
     queryRows: async () => assert.fail("Practice never sees team clips.") }))).payload, { ok: true, videos: [] });
+});
+
+test("a clip note is available as text only to its exact bound recipient", async () => {
+  const coachMessage = "Good scan.\nUse your <outside> foot.";
+  const exact = asset();
+  exact.manifest.coachMessage = coachMessage;
+  const wrong = { ...exact, recipient: [{ ...recipient, target_id: "another" }] };
+  const noteWithWrongShape = asset();
+  noteWithWrongShape.manifest.coachMessage = { text: "invalid stored note" };
+  const handler = createVideoEndpoint({ queryRows: async () => ({ ok: true, payload: [exact, wrong, noteWithWrongShape] }) });
+  const { payload } = await invoke(handler);
+  const metadata = { id: assetId, title, sharedAt, durationSeconds: 26 };
+  assert.deepEqual(payload, { ok: true, videos: [{ ...metadata, coachMessage }, metadata] });
 });
 
 test("playback requires relay, matching ready recipient, and a canonical short-lived storage URL", async () => {

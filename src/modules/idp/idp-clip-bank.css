@@ -680,3 +680,11 @@
   display: block;
   margin-top: 4px;
 }
+
+.idp-clip-share-dialog [data-idp-clip-share-message] textarea {
+  min-height: 72px;
+}
+
+.idp-clip-share-dialog [data-idp-clip-share-message] small {
+  color: var(--idp-muted);
+}

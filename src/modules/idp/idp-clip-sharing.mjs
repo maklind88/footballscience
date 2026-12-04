@@ -44,6 +44,13 @@ function createShareDialog(doc) {
           <p data-idp-clip-share-range hidden></p>
           <video controls playsinline preload="metadata" aria-label="Clip preview" hidden></video>
         </div>
+        <div data-idp-clip-share-message hidden>
+          <label>
+            <span>Message to player (optional)</span>
+            <textarea name="coachMessage" rows="2" maxlength="1000"></textarea>
+          </label>
+          <small id="idp-clip-share-message-saved" hidden></small>
+        </div>
         <p class="idp-share-status">The clip will appear under Video in the Player App.</p>
         <p class="idp-share-feedback" role="status" tabindex="-1"></p>
       </div>
@@ -66,6 +73,9 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   const rangeText = dialog.querySelector("[data-idp-clip-share-range]");
   const video = dialog.querySelector("video");
   const fileInput = dialog.querySelector("input[type='file']");
+  const messageField = dialog.querySelector("[data-idp-clip-share-message]");
+  const message = messageField.querySelector("textarea");
+  const savedMessage = messageField.querySelector("small");
   const reconnect = dialog.querySelector("[data-idp-clip-share-reconnect]");
   const next = dialog.querySelector("[data-idp-clip-share-next]");
   const publish = dialog.querySelector("[value='publish']");
@@ -119,25 +129,37 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     if (!saving && !shared) status.textContent = "";
   }
 
-  function showDelivered() {
+  function showDelivered(alreadyShared = false) {
     shared = true;
+    messageField.hidden = true;
     reconnect.hidden = true;
     publish.disabled = true;
     publish.hidden = true;
     dialog.querySelector(".idp-share-status").hidden = true;
-    status.textContent = `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
+    status.textContent = alreadyShared
+      ? "This clip was already shared. The original delivery is available under Video in the Player App."
+      : `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
     next.textContent = "Next clip";
     status.focus({ preventScroll: true });
   }
 
+  function showResume() {
+    messageField.hidden = true;
+    status.textContent = "Resume the saved share. Any message added earlier goes with it.";
+    publish.textContent = "Resume sharing";
+    publish.hidden = false;
+    publish.disabled = false;
+  }
+
   function showUnitRetry() {
+    messageField.hidden = true;
     publish.hidden = true;
     reconnect.hidden = true;
     status.textContent = "Open this clip in FS Player to retry the unit delivery.";
   }
 
-  function onStage(message) {
-    if (stillCurrent() && status.textContent !== message) status.textContent = message;
+  function onStage(text) {
+    if (stillCurrent() && status.textContent !== text) status.textContent = text;
   }
 
   function previewFile(file, background) {
@@ -208,6 +230,7 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
       status.textContent = "Open this clip in FS Player to connect the original video.";
       return;
     }
+    messageField.hidden = false;
     status.textContent = "Looking for the original video…";
     void connect(async () => {
       const result = await restoreLocalVideoHandleForState({ state: handleState, context: runtime.context });
@@ -240,6 +263,7 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   });
   function onReserved({ recipientIds, ...reservation }) {
     if (stillCurrent() && recipientIds.includes(profile.playerId)) {
+      message.readOnly = true;
       noteIdpClipDelivery(runtime, { ...reservation, recipientId: profile.playerId });
     }
   }
@@ -266,11 +290,15 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     if (saving || shared || !stillCurrent() || publish.disabled || (!pendingDelivery && (!range || !videoRef))) return;
     const latest = idpClipDelivery(runtime, clip.clipInstanceId);
     if (latest?.status === "ready") {
-      showDelivered();
+      showDelivered(true);
       return;
     }
     // Preserve the current device's upload attempt for retry without rendering the clip again.
-    if (!attempt.current && latest?.status === "uploading" && latest.assetId !== missingAssetId) pendingDelivery = latest;
+    if (!pendingDelivery && !attempt.current && latest?.status === "uploading" && latest.assetId !== missingAssetId) {
+      pendingDelivery = latest;
+      showResume();
+      return;
+    }
     if (!pendingDelivery && latest?.shareMode === "unit") {
       showUnitRetry();
       return;
@@ -279,12 +307,17 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     close.disabled = true;
     next.disabled = true;
     publish.disabled = true;
+    message.disabled = true;
+    if (pendingDelivery) messageField.hidden = true;
     video.pause();
     let connectAfterRecovery = false;
     try {
       const response = pendingDelivery
         ? await recoverPlayerClipDelivery({ clipId: clip.clipInstanceId, recipientId: profile.playerId, delivery: pendingDelivery, repository, onStage })
-        : await sharePlayerClip({ clip: originalClip, title, range, recipientId: profile.playerId, videoRef, sourceId, win, repository, attempt, onStage, onReserved });
+        : await sharePlayerClip({
+          clip: originalClip, title, range, recipientId: profile.playerId, coachMessage: message.value.trim(),
+          videoRef, sourceId, win, repository, attempt, onStage, onReserved,
+        });
       if (!stillCurrent()) return;
       if (!response) {
         const unit = pendingDelivery?.shareMode === "unit";
@@ -293,6 +326,7 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
         publish.hidden = true;
         if (unit) showUnitRetry();
         else {
+          messageField.hidden = !canResolveOriginal(clip);
           publish.textContent = "Retry share";
           publish.hidden = !range;
           connectAfterRecovery = !videoRef;
@@ -308,11 +342,17 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     } catch (error) {
       if (!stillCurrent()) return;
       publish.textContent = "Retry share";
+      if (!messageField.hidden && message.readOnly) {
+        savedMessage.textContent = message.value.trim() ? "This message is saved with this share." : "This share was saved without a message.";
+        savedMessage.hidden = false;
+        message.setAttribute("aria-describedby", savedMessage.id);
+      }
       status.textContent = error?.name === "TimeoutError" ? "Sharing timed out. Retry to continue."
         : error?.message || "Could not share this clip. Try again.";
       void syncIdpClipDeliveries(runtime, { refresh: true });
     } finally {
       publish.disabled = shared || (!pendingDelivery && !range);
+      message.disabled = false;
       next.disabled = false;
       close.disabled = false;
       saving = false;
@@ -332,13 +372,9 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   }
   doc.body.append(dialog);
   dialog.showModal();
-  if (delivery?.status === "ready") showDelivered();
-  else if (pendingDelivery) {
-    status.textContent = "This clip has a delivery to resume.";
-    publish.textContent = "Resume sharing";
-    publish.hidden = false;
-    publish.disabled = false;
-  } else if (delivery?.shareMode === "unit") showUnitRetry();
+  if (delivery?.status === "ready") showDelivered(true);
+  else if (pendingDelivery) showResume();
+  else if (delivery?.shareMode === "unit") showUnitRetry();
   else connectOriginal();
 }
 

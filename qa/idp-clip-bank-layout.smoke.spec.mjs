@@ -221,6 +221,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
     manifest: { delivery: "player-clip" } });
   let uploads = 0;
   let verificationAttemptsAfterUpload = 0;
+  const coachMessage = "Press early, then scan before receiving.\nGood first touch.";
   const bytes = Buffer.from([1, 2, 3]);
   const sha256 = "a".repeat(64);
   await page.route("**/__idp-clips-test", (route) => route.fulfill({
@@ -299,6 +300,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
     }
     if (input.action === "reserve-portable-media") {
       expect(input.portableMedia).toMatchObject({ delivery: "player-clip", clipId: clipInstanceId, exportManifestId });
+      expect(input.portableMedia.coachMessage).toBe(coachMessage);
       expect(input.portableMedia.shareTargets).toEqual([{ targetType: "player", targetId: profile.playerId, accessLevel: "view" }]);
       statuses.set(clipInstanceId, { clipId: clipInstanceId, recipientId: profile.playerId, status: "uploading", assetId });
       return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
@@ -358,6 +360,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Share clip", exact: true });
   await expect(dialog.getByText("Preview for Test Player")).toBeVisible();
+  const message = dialog.getByRole("textbox", { name: "Message to player (optional)" });
+  await expect(message).toHaveAttribute("maxlength", "1000");
+  await message.fill("Unsent draft");
   const reconnect = dialog.getByRole("button", { name: "Reconnect original video" });
   await reconnect.click();
   await expect(dialog.getByRole("status")).toContainText("Picker unavailable");
@@ -368,6 +373,8 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   expect(delivery).toEqual([]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await trigger.click();
+  await expect(message).toHaveValue("");
+  await message.fill(`  ${coachMessage}  `);
   await reconnect.click();
   await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
   const confirm = dialog.getByRole("button", { name: "Share with player", exact: true });
@@ -375,6 +382,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   expect(delivery).toEqual([]);
   await confirm.click();
   await expect(dialog.getByRole("status")).toContainText("Test upload interrupted.");
+  await expect(message).toHaveValue(`  ${coachMessage}  `);
+  await expect(message).not.toBeEditable();
+  await expect(message).toHaveAccessibleDescription("This message is saved with this share.");
   await waitForStaleLookup;
   await dialog.getByRole("button", { name: "Retry share", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
@@ -393,10 +403,13 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   const beforeQueue = [...delivery];
   await page.getByRole("button", { name: "Share selected (3)" }).click();
   await expect(dialog.getByText("Clip 1 of 3")).toBeVisible();
+  await expect(message).toBeHidden();
   await expect(dialog.getByRole("status")).toContainText("available under Video");
   await expect(reconnect).toBeHidden();
   await dialog.getByRole("button", { name: "Next clip" }).click();
   await expect(dialog.getByText("Clip 2 of 3")).toBeVisible();
+  await expect(message).toBeHidden();
+  await expect(dialog.getByRole("status")).toContainText("Any message added earlier goes with it.");
   await expect(reconnect).toBeHidden();
   expect(delivery).toEqual(beforeQueue);
   await dialog.getByRole("button", { name: "Resume sharing", exact: true }).click();

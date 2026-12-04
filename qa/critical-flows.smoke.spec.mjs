@@ -5371,7 +5371,7 @@ test("Home places compact meeting cards side by side and selects dates without e
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dashboard-birthday-modal]")).toHaveCount(0);
   const layoutBoxes = await presentationBand
-    .locator(":scope > .dashboard-presentation-stack > .dashboard-presentation-card, :scope > .dashboard-presentation-stack > .dashboard-upcoming-lineup-card, :scope > .dashboard-calendar-stack > .dashboard-schedule-preview")
+    .locator(".dashboard-presentation-stack > .dashboard-presentation-card, .dashboard-presentation-stack > .dashboard-upcoming-lineup-card, .dashboard-calendar-stack > .dashboard-schedule-preview")
     .evaluateAll((columns) =>
       columns.map((column) => {
         const rect = column.getBoundingClientRect();
@@ -5387,7 +5387,7 @@ test("Home places compact meeting cards side by side and selects dates without e
   expect(Math.abs(lineupCard.x - technicalMeeting.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(lineupCard.width - technicalMeeting.width)).toBeLessThanOrEqual(1);
   expect(lineupCard.y).toBeGreaterThanOrEqual(technicalMeeting.y + technicalMeeting.height);
-  expect(Math.abs(lineupCard.y + lineupCard.height - (calendarBox.y + calendarBox.height))).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(calendarBox.y - teamMeeting.y)).toBeLessThanOrEqual(1);
   expect(calendarBox.height).toBeGreaterThan(teamMeeting.height * 1.9);
   expect(teamMeeting.width).toBeGreaterThan(260);
   expect(teamMeeting.width).toBeLessThan(calendarBox.width * 1.45);

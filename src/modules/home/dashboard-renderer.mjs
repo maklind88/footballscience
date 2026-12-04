@@ -143,6 +143,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
 
     return `
       <section class="dashboard-presentation-band" aria-label="Presentation Mode">
+        <div class="dashboard-meeting-grid">
         ${cards
           .map(
             (card, index) => `
@@ -165,6 +166,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
             `
           )
           .join("")}
+        </div>
         <div class="dashboard-calendar-stack">
           <aside
             id="dashboardSchedulePreview"

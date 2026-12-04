@@ -8,8 +8,13 @@ function expectCardBelow(card, anchor) {
   expect(Math.abs(card.width - anchor.width)).toBeLessThan(1);
 }
 
+function expectSameRow(first, second) {
+  expect(Math.abs(first.top - second.top)).toBeLessThan(1);
+  expect(Math.abs(first.height - second.height)).toBeLessThan(1);
+}
+
 for (const width of [390, 800, 1440]) {
-  test(`Home date selection preserves the Schedule and birthdays layout at ${width}px`, async ({ page }) => {
+  test(`Home cards align and stay stable through date selection at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.route("**/__home_layout__", (route) => route.fulfill({
       contentType: "text/html",
@@ -24,18 +29,27 @@ for (const width of [390, 800, 1440]) {
         "/src/modules/home/home-leaderboard.css",
         "/src/modules/home/home-birthday.css",
         "/src/modules/home/home-dashboard.css",
+        "/src/modules/leaderboard/leaderboard.css",
       ].map((href) => new Promise((resolve, reject) => {
         const link = document.createElement("link");
         Object.assign(link, { rel: "stylesheet", href, onload: resolve, onerror: reject });
         document.head.append(link);
       })));
-      const [{ createDashboardHomeCardsRenderer }, { createDashboardRuntimeController }, { createScheduleHomeMonthRenderer }] = await Promise.all([
+      const [
+        { createDashboardHomeCardsRenderer },
+        { createDashboardRuntimeController },
+        { createScheduleHomeMonthRenderer },
+        { renderLeaderboardHomeSummary },
+      ] = await Promise.all([
         import("/src/modules/home/dashboard-renderer.mjs"),
         import("/src/modules/home/dashboard-runtime-controller.mjs"),
         import("/src/modules/schedule/schedule-home-month-renderer.mjs"),
+        import("/src/modules/leaderboard/leaderboard-summary-renderer.mjs"),
       ]);
       document.body.innerHTML = '<main class="platform-home-view is-active"><div id="dashboardGrid"></div></main>';
       const dashboardGrid = document.getElementById("dashboardGrid");
+      const roster = [{ playerId: "ada", displayName: "Ada" }, { playerId: "bea", displayName: "Bea" }, { playerId: "cleo", displayName: "Cleo" }];
+      const standings = roster.map((player, index) => ({ playerId: player.playerId, points: 12 - index, rank: index + 1 }));
       const runtime = createDashboardRuntimeController({
         getUi: () => ({ dashboardGrid }),
         getCurrentUser: () => ({ id: "coach" }),
@@ -44,10 +58,16 @@ for (const width of [390, 800, 1440]) {
           getTodayValue: () => "2026-05-09",
           getHomeContext: () => ({
             myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [], users: [], alerts: [],
+            upcomingLineup: { hasMatch: true, title: "NC Courage vs Boston", meta: "Sat 16 May · 19:00" },
           }),
         },
         homeCardsRenderer: createDashboardHomeCardsRenderer(),
         scheduleMonthRenderer: createScheduleHomeMonthRenderer(),
+        mountLeaderboardHome: ({ leaderboardSummary }) => {
+          leaderboardSummary.innerHTML = renderLeaderboardHomeSummary({
+            month: "2026-05", status: "ready", data: { roster, standings },
+          }, { getNow: () => new Date("2026-05-09T12:00:00Z") });
+        },
         openPresentationMode: (date) => { dashboardGrid.dataset.presentedDate = date; },
       });
       runtime.bindInteractions();
@@ -57,18 +77,27 @@ for (const width of [390, 800, 1440]) {
     const measure = () => page.evaluate(() => {
       const rect = (selector) => {
         const box = document.querySelector(selector).getBoundingClientRect();
-        return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, width: box.width };
+        return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, width: box.width, height: box.height };
       };
       return {
         birthday: rect(".dashboard-birthday-card"),
-        leaderboard: rect(".dashboard-leaderboard-slot"),
+        leaderboard: rect(".leaderboard-home-summary"),
         teamMeeting: rect('[data-dashboard-presentation-type="team"]'),
+        technicalMeeting: rect('[data-dashboard-presentation-type="technical"]'),
+        nextMatch: rect(".dashboard-upcoming-lineup-card"),
         calendar: rect(".dashboard-schedule-month-card"),
       };
     });
+    await expect(page.locator(".leaderboard-home-summary .leaderboard-podium-card")).toHaveCount(3);
     const before = await measure();
     expectCardBelow(before.birthday, before.calendar);
     expectCardBelow(before.leaderboard, before.teamMeeting);
+    expectCardBelow(before.nextMatch, before.technicalMeeting);
+    if (width >= 720) {
+      expectSameRow(before.leaderboard, before.nextMatch);
+    } else {
+      expectCardBelow(before.technicalMeeting, before.leaderboard);
+    }
 
     const calendar = page.locator("#dashboardSchedulePreview");
     const day = calendar.getByRole("button", { name: "Sunday, 10 May 2026", exact: true });
@@ -95,5 +124,19 @@ for (const width of [390, 800, 1440]) {
     await expect(calendar.getByRole("button", { name: "Saturday, 9 May 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(inlineDay).toHaveCount(0);
     expect(await measure()).toEqual(before);
+
+    await page.locator(".dashboard-match-selection-actions").evaluate((actions) => { actions.style.minHeight = "24rem"; });
+    const taller = await measure();
+    expect(taller.nextMatch.height).toBeGreaterThan(before.nextMatch.height);
+    if (width >= 720) {
+      expectSameRow(taller.leaderboard, taller.nextMatch);
+    } else {
+      expect(taller.leaderboard).toEqual(before.leaderboard);
+    }
+    expectCardBelow(taller.birthday, taller.calendar);
+    if (width >= 1100) {
+      expect(taller.calendar).toEqual(before.calendar);
+      expect(taller.birthday).toEqual(before.birthday);
+    }
   });
 }

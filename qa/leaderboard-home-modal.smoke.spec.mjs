@@ -60,10 +60,16 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
 
   await page.evaluate(async () => {
     document.head.innerHTML = `<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:24px;background:#edf2ee;font-family:Inter,system-ui,sans-serif}#dialogHost{position:relative}</style>`;
-    document.body.innerHTML = `<div id="appShell"><nav id="appNav" aria-hidden="false">Navigation</nav><main id="app"><section class="dashboard-home-grid"><section class="dashboard-presentation-band"><div class="dashboard-presentation-stack"><section class="dashboard-birthday-strip"><article id="birthdayReference" class="dashboard-panel dashboard-birthday-card">Birthday calendar</article></section></div><div class="dashboard-presentation-stack"><article class="dashboard-panel dashboard-presentation-card"><div id="presentationVisualReference" class="dashboard-presentation-visual" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 21h8"/></svg></div><div class="dashboard-presentation-action"><button id="presentationOpenReference" type="button">Open</button></div></article></div><aside></aside></section><section class="dashboard-leaderboard-slot"><section id="summary"></section></section></section></main><div id="dialogHost"></div></div><aside id="outsideApp" aria-hidden="false">Outside app</aside>`;
+    const { createDashboardHomeCardsRenderer } = await import("/src/modules/home/dashboard-renderer.mjs");
+    const home = createDashboardHomeCardsRenderer().render({
+      myOpenTasks: [], delegatedOpenTasks: [], personalOpenTasks: [], users: [], alerts: [], canViewLeaderboard: true,
+    });
+    document.body.innerHTML = `<div id="appShell"><nav id="appNav" aria-hidden="false">Navigation</nav><main id="app">${home}</main><div id="dialogHost"></div></div><aside id="outsideApp" aria-hidden="false">Outside app</aside>`;
     await Promise.all([
       "/styles.css",
       "/presentation-mode.css",
+      "/src/modules/home/home-schedule-preview.css",
+      "/src/modules/home/home-upcoming-lineup.css",
       "/src/modules/home/home-leaderboard.css",
       "/src/modules/leaderboard/leaderboard.css",
     ].map((href) => new Promise((resolve, reject) => {
@@ -77,7 +83,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     const module = await import(`/src/modules/leaderboard/index.mjs?home=${Date.now()}`);
     const context = {
       ui: {
-        leaderboardSummary: document.querySelector("#summary"),
+        leaderboardSummary: document.querySelector("#leaderboardSummary"),
         leaderboardDialogHost: document.querySelector("#dialogHost"),
       },
       win: window,
@@ -99,7 +105,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     window.leaderboardHomeHandle = module.mountLeaderboardHome(context);
   });
 
-  const summary = page.locator("#summary");
+  const summary = page.locator("#leaderboardSummary");
   await expect(summary.getByRole("heading", { name: "Leaderboard", exact: true })).toBeVisible();
   await expect(summary.locator(".leaderboard-home-visual svg")).toHaveCount(1);
   await expect(summary.locator(".leaderboard-team-mark")).toHaveCount(0);
@@ -129,14 +135,14 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   const openButton = summary.getByRole("button", { name: "Open", exact: true });
   await expect(openButton).toBeVisible();
   const homeWidths = await page.evaluate(() => ({
-    birthday: document.querySelector("#birthdayReference")?.getBoundingClientRect().width || 0,
+    teamMeeting: document.querySelector(".dashboard-presentation-card.is-team")?.getBoundingClientRect().width || 0,
     leaderboard: document.querySelector(".dashboard-leaderboard-slot")?.getBoundingClientRect().width || 0,
   }));
-  expect(homeWidths.birthday).toBeGreaterThan(0);
-  expect(Math.abs(homeWidths.leaderboard - homeWidths.birthday)).toBeLessThanOrEqual(1);
+  expect(homeWidths.teamMeeting).toBeGreaterThan(0);
+  expect(Math.abs(homeWidths.leaderboard - homeWidths.teamMeeting)).toBeLessThanOrEqual(1);
   const iconStyles = await page.evaluate(() => {
     const homeIcon = document.querySelector(".leaderboard-home-visual");
-    const referenceIcon = document.querySelector("#presentationVisualReference");
+    const referenceIcon = document.querySelector(".dashboard-presentation-card.is-team .dashboard-presentation-visual");
     const properties = ["width", "height", "borderRadius", "backgroundColor", "color", "borderTopWidth", "borderTopStyle", "borderTopColor"];
     const values = (style) => Object.fromEntries(properties.map((property) => [property, style[property]]));
     return { home: values(getComputedStyle(homeIcon)), reference: values(getComputedStyle(referenceIcon)) };
@@ -154,7 +160,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   };
   await expect.poll(() => page.evaluate(() => {
     const homeButton = document.querySelector("[data-leaderboard-home-open]");
-    const referenceButton = document.querySelector("#presentationOpenReference");
+    const referenceButton = document.querySelector(".dashboard-presentation-card.is-team [data-dashboard-open-presentation]");
     const properties = ["minHeight", "borderRadius", "backgroundColor", "color", "fontSize", "fontWeight", "paddingLeft", "paddingRight"];
     const values = (style) => Object.fromEntries(properties.map((property) => [property, style[property]]));
     return { home: values(getComputedStyle(homeButton)), reference: values(getComputedStyle(referenceButton)) };

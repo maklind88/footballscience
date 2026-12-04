@@ -29,6 +29,21 @@
   width: 100%;
 }
 
+@media (min-width: 720px) {
+  .dashboard-meeting-grid .dashboard-leaderboard-slot,
+  .dashboard-meeting-grid .dashboard-leaderboard-summary-mount:not([hidden]) {
+    display: grid;
+  }
+
+  .dashboard-meeting-grid .leaderboard-home-summary {
+    grid-template-rows: auto 1fr;
+  }
+
+  .dashboard-meeting-grid .leaderboard-home-content > .leaderboard-podium {
+    align-self: start;
+  }
+}
+
 .dashboard-leaderboard-loading {
   display: grid;
   grid-template-columns: 1.3fr repeat(2, minmax(8rem, 0.65fr));

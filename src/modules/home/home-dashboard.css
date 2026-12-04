@@ -161,6 +161,21 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   color: var(--fs-control-action) !important;
 }
 
+.platform-home-view .dashboard-meeting-grid {
+  --home-card-inline-padding: .68rem;
+  --home-open-height: 2.7rem;
+}
+
+.platform-home-view .dashboard-meeting-grid :is(.dashboard-presentation-card, .leaderboard-home-summary) {
+  padding-inline: var(--home-card-inline-padding);
+}
+
+.platform-home-view .dashboard-meeting-grid :is([data-dashboard-open-presentation], [data-leaderboard-home-open]) {
+  inline-size: 5rem;
+  min-block-size: var(--home-open-height);
+  line-height: 1.1;
+}
+
 .platform-home-view :is(.dashboard-presentation-action button, .leaderboard-home-open) {
   background: var(--fs-button-primary-bg) !important;
   color: var(--fs-button-primary-text) !important;
@@ -184,6 +199,22 @@ body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(
   box-shadow: none !important;
 }
 
+@media (min-width: 1100px) {
+  .platform-home-view .dashboard-meeting-grid {
+    --home-card-inline-padding: .62rem;
+  }
+}
+
+@media (max-width: 560px), (min-width: 1280px) {
+  .platform-home-view .dashboard-meeting-grid .leaderboard-home-summary {
+    padding-block-start: var(--home-card-inline-padding);
+  }
+
+  .platform-home-view .dashboard-meeting-grid .leaderboard-home-head {
+    min-block-size: calc(5.8rem - 2 * var(--home-card-inline-padding) - 2px);
+  }
+}
+
 @media (min-width: 1100px) and (max-width: 1330px) {
   .platform-home-view .dashboard-presentation-card {
     grid-template-columns: 2.75rem minmax(0, 1fr) auto;
@@ -196,6 +227,10 @@ body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(
 }
 
 @media (min-width: 1100px) and (width < 1280px) {
+  .platform-home-view .dashboard-meeting-grid {
+    --home-open-height: 2rem;
+  }
+
   .platform-home-view .dashboard-presentation-card {
     grid-template-columns: 2.75rem minmax(0, 1fr);
     grid-template-rows: auto auto;
@@ -213,9 +248,5 @@ body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(
   .platform-home-view .dashboard-presentation-action {
     grid-column: 2;
     grid-row: 2;
-  }
-
-  .platform-home-view .dashboard-presentation-action button {
-    min-height: 2rem;
   }
 }

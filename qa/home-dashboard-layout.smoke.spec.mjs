@@ -13,7 +13,7 @@ function expectSameRow(first, second) {
   expect(Math.abs(first.height - second.height)).toBeLessThan(1);
 }
 
-for (const width of [390, 800, 1440]) {
+for (const width of [390, 800, 1180, 1440]) {
   test(`Home cards align and stay stable through date selection at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.route("**/__home_layout__", (route) => route.fulfill({
@@ -79,6 +79,11 @@ for (const width of [390, 800, 1440]) {
         const box = document.querySelector(selector).getBoundingClientRect();
         return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, width: box.width, height: box.height };
       };
+      const action = (cardSelector, buttonSelector) => {
+        const card = document.querySelector(cardSelector).getBoundingClientRect();
+        const button = document.querySelector(buttonSelector).getBoundingClientRect();
+        return { rightInset: card.right - button.right, topInset: button.top - card.top, width: button.width, height: button.height };
+      };
       return {
         birthday: rect(".dashboard-birthday-card"),
         leaderboard: rect(".leaderboard-home-summary"),
@@ -86,6 +91,8 @@ for (const width of [390, 800, 1440]) {
         technicalMeeting: rect('[data-dashboard-presentation-type="technical"]'),
         nextMatch: rect(".dashboard-upcoming-lineup-card"),
         calendar: rect(".dashboard-schedule-month-card"),
+        teamOpen: action('[data-dashboard-presentation-type="team"]', '[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]'),
+        leaderboardOpen: action(".leaderboard-home-summary", "[data-leaderboard-home-open]"),
       };
     });
     await expect(page.locator(".leaderboard-home-summary .leaderboard-podium-card")).toHaveCount(3);
@@ -93,6 +100,12 @@ for (const width of [390, 800, 1440]) {
     expectCardBelow(before.birthday, before.calendar);
     expectCardBelow(before.leaderboard, before.teamMeeting);
     expectCardBelow(before.nextMatch, before.technicalMeeting);
+    for (const metric of ["rightInset", "width", "height"]) {
+      expect(Math.abs(before.teamOpen[metric] - before.leaderboardOpen[metric])).toBeLessThan(1);
+    }
+    if (width <= 560 || width >= 1280) {
+      expect(Math.abs(before.teamOpen.topInset - before.leaderboardOpen.topInset)).toBeLessThan(1);
+    }
     if (width >= 720) {
       expectSameRow(before.leaderboard, before.nextMatch);
     } else {

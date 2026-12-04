@@ -129,6 +129,76 @@ test("Squad shows Player Development status and opens the matching player's Clip
   await expect(idpView.locator(".idp-clip-bank-row").filter({ hasText: "Squad status training clip" })).toBeVisible();
 });
 
+test("Squad IDP attention links open the matching player's form without saving", async ({ page }) => {
+  const targets = [
+    { id: injured, name: "Contrast QA Injured", status: "Needs Evidence", label: "Needs Observation", form: "Add observation" },
+    { id: available, name: "Contrast QA Available", status: "Review Due", label: "Review Due", form: "Complete review" },
+    { id: internationalDuty, name: "Status QA International", status: "No Active Focus", label: "No Active Focus", form: "Add development focus" },
+  ];
+  const guest = { id: managedGuest, name: "Status QA Managed", status: "On Track" };
+  const fixtures = new Map([...targets, guest].map(({ id, name, status }) => {
+    const profile = { player_id: id, player_name: name, status: "active" };
+    const archived = status === "No Active Focus";
+    const focus = { id: `focus-${id}`, player_id: id, title: `Focus for ${name}`, status: archived ? "Archived" : "Active" };
+    return [id, { dashboard: { profile, focus: archived ? null : focus, overallStatus: status }, detail: { profile, focuses: [focus] } }];
+  }));
+  const writes = [];
+  await page.route("**/api/idp**", (route) => {
+    const request = route.request();
+    if (request.method() !== "GET") {
+      writes.push(request.method());
+      return route.fulfill({ status: 400, json: {} });
+    }
+    const params = new URL(request.url()).searchParams;
+    if (params.get("action") === "dashboard") {
+      return route.fulfill({ json: { players: Array.from(fixtures.values(), (fixture) => fixture.dashboard) } });
+    }
+    const fixture = params.get("action") === "player" ? fixtures.get(params.get("playerId")) : null;
+    return route.fulfill({ json: fixture?.detail || {} });
+  });
+
+  const { view } = await openSquad(page, "light", 1418);
+  const idp = page.locator('[data-workspace-view="idp"].is-active');
+  const cell = (id) => view.locator(`[data-player-profile-select="${id}"] .squad-table-idp`);
+  await view.getByRole("button", { name: "Show 1", exact: true }).click();
+  await expect(cell(guest.id)).toHaveText("On Track");
+  await expect(cell(guest.id).getByRole("link")).toHaveCount(0);
+  for (const [index, { id, name, label, form }] of targets.entries()) {
+    if (index) await page.goto("/?workspace=player-profiles");
+    const shortcut = cell(id).getByRole("link", { name: `${label} for ${name}. Open Player Development.` });
+    await shortcut.click();
+    const dialog = idp.getByRole("dialog", { name: form, exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+    if (form === "Add development focus") await expect(dialog.locator('input[name="title"]')).toHaveValue("");
+    else await expect(dialog.locator(".idp-form-focus-title")).toContainText(`Focus for ${name}`);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(idp.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(idp.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+  }
+
+  const formerReview = fixtures.get(available);
+  formerReview.dashboard.overallStatus = "On Track";
+  await page.goto(`/?workspace=idp&idpPlayer=${available}&idpAttention=Review+Due`);
+  await expect(idp.getByRole("heading", { name: formerReview.detail.profile.player_name, exact: true })).toBeVisible();
+  await expect(idp.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+  await expect(idp.getByRole("dialog")).toHaveCount(0);
+
+  await page.route("**/__idp-attention-viewer?*", (route) => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><main id="idpWorkspace"></main>',
+  }));
+  await page.goto(`/__idp-attention-viewer?workspace=idp&idpPlayer=${injured}&idpAttention=Needs+Evidence`);
+  await page.evaluate(async () => {
+    const { render } = await import("/src/modules/idp/index.mjs");
+    render({ ui: { idpWorkspace: document.getElementById("idpWorkspace") }, win: window, canEdit: () => false });
+  });
+  await expect(page.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test("Squad keeps IDP shortcuts hidden when Player Development access is refused", async ({ page }) => {
   await page.route("**/api/idp?action=dashboard", (route) => route.fulfill({
     status: 403,

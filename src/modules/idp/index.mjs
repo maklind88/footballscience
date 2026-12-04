@@ -40,6 +40,7 @@ import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { getIdpHistoryFeedback, syncIdpHistoryFeedback } from "./idp-history-feedback.mjs";
 import { getIdpPlayerRoute } from "./idp-player-route.mjs";
+import { activeFocusStatuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -318,17 +319,33 @@ function ensureRuntime(context = {}) {
   return runtime;
 }
 
+function focusRoutedProfile(activeRuntime, actionMode, detail) {
+  const tab = getRoot(activeRuntime.context)?.querySelector('.idp-profile-menu [aria-pressed="true"]');
+  tab?.focus({ preventScroll: true });
+  if (!actionMode || !detail?.profile || detail.profile.status === "none" || !canEdit(activeRuntime.context)) return;
+
+  const focus = selectIdpFocus(detail);
+  const hasActiveFocus = Boolean(focus?.id && !focus.id.startsWith("legacy-") && activeFocusStatuses.includes(focus.status));
+  if (actionMode === "new-focus" ? hasActiveFocus : !hasActiveFocus) return;
+
+  if (actionMode === "new-focus") activeRuntime.focusDialogTrigger = tab;
+  else activeRuntime.formDialogTrigger = tab;
+  activeRuntime.store.setState({ ui: { actionMode, actionDefault: "" } });
+}
+
 async function boot(activeRuntime) {
   if (activeRuntime.initialized) return;
   activeRuntime.initialized = true;
   const route = getIdpPlayerRoute(activeRuntime.context.win.location?.search);
   await activeRuntime.actions.loadDashboard();
   const state = activeRuntime.store.getState();
-  if (route && !state.ui.selectedPlayerId && state.dashboardPlayers.some((entry) => entry.profile.playerId === route.playerId)) {
-    await activeRuntime.actions.selectPlayer(route.playerId, { profileView: route.profileView });
+  const routedPlayer = route && state.dashboardPlayers.find((entry) => entry.profile.playerId === route.playerId);
+  if (routedPlayer && !state.ui.selectedPlayerId) {
+    const actionMode = !state.ui.error && routedPlayer.overallStatus === route.status ? route.actionMode : "";
+    const detail = await activeRuntime.actions.selectPlayer(route.playerId, { profileView: route.profileView });
     if (activeRuntime.store.getState().ui.selectedPlayerId === route.playerId) {
-      if (route.profileView === "clip-bank") focusClipBankTab(activeRuntime);
       scrollWorkspaceTop(activeRuntime);
+      focusRoutedProfile(activeRuntime, actionMode, detail?.profile?.playerId === route.playerId ? detail : null);
     }
     return;
   }

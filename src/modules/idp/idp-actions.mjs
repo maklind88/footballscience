@@ -319,6 +319,7 @@ export function createIdpActions({ store, api, context = {} }) {
       }
       // A player-only read cannot advance the revision of the squad status snapshot.
       store.setState({ playerDetail: normalized, ui: { error: "" } });
+      return normalized;
     } catch (error) {
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
       if (!fallbackPlayer) store.setState({ ui: { error: error.message || "Could not load player IDP." } });

@@ -1,6 +1,6 @@
 import { renderSquadAvailabilityTrigger } from "./squad-availability-period-controls.mjs";
 import { coachLabel, statusTone } from "../idp/idp-status-presentation.mjs";
-import { getIdpClipBankHref } from "../idp/idp-player-route.mjs";
+import { getIdpAttentionLink } from "../idp/idp-player-route.mjs";
 
 const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
 
@@ -91,9 +91,10 @@ export function createSquadRosterRenderer({
     if (overallStatus) {
       const label = escapeHtml(coachLabel(overallStatus));
       const badgeClass = `squad-idp-work-status is-${statusTone(overallStatus)}`;
-      const badge = overallStatus === "New Clips To Review"
-        ? `<a class="${badgeClass}" data-squad-idp-link href="${escapeHtml(getIdpClipBankHref(player.id))}"
-            aria-label="${label} for ${escapeHtml(player.name)}. Open Clip Bank." title="Open Clip Bank">
+      const link = getIdpAttentionLink(player.id, overallStatus);
+      const badge = link
+        ? `<a class="${badgeClass}" data-squad-idp-link href="${escapeHtml(link.href)}"
+            aria-label="${label} for ${escapeHtml(player.name)}. ${escapeHtml(link.label)}." title="${escapeHtml(link.label)}">
             ${label}
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>`

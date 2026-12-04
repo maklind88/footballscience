@@ -43,6 +43,14 @@ function staffObservationViews({ actor = 1, player = "player-one" } = {}) {
   return `select public.read_staff_idp_observation_views('${id(actor)}', '${id(101)}', '${id(301)}', '${player}')`;
 }
 
+function playerGoalSeen(entries, { user = 4, player = "player-one" } = {}) {
+  return `select public.mark_player_idp_goals_seen('${id(user)}', '${player}', '${JSON.stringify(entries)}'::jsonb)::text`;
+}
+
+function staffGoalViews({ actor = 1, player = "player-one" } = {}) {
+  return `select public.read_staff_idp_goal_views('${id(actor)}', '${id(101)}', '${id(301)}', '${player}')`;
+}
+
 function staffReflectionSeen(functionName, { actor = 1, player = "player-one" } = {}) {
   return `select public.${functionName}('${id(actor)}', '${id(101)}', '${id(301)}', '${player}',
     array['${reflection}']::uuid[])::text`;
@@ -65,8 +73,8 @@ test("player sharing keeps each active IDP focus and its linked records independ
       add column raw_app_meta_data jsonb, add column is_sso_user boolean;
   `);
   const changes = readdirSync(migrationDirectory).filter((name) =>
-    /_idp_(player_leadership_focus|card_seen_receipts|player_goal_attempts|player_observation_receipts)\.sql$/.test(name)).sort();
-  assert.equal(changes.length, 4, "expected the leadership, goal attempts, and receipt migrations");
+    /_idp_(player_leadership_focus|card_seen_receipts|player_goal_attempts|player_observation_receipts|goal_seen_receipts)\.sql$/.test(name)).sort();
+  assert.equal(changes.length, 5, "expected the leadership, goal attempts, and receipt migrations");
   for (const migration of [...migrations, ...changes]) {
     try {
       await sql(readFileSync(new URL(migration, migrationDirectory), "utf8"));
@@ -155,6 +163,43 @@ test("player sharing keeps each active IDP focus and its linked records independ
   const otherPlayer = await readSharing(5);
   assert.deepEqual(otherPlayer.focuses, []);
   assert.deepEqual(otherPlayer.goals, []);
+
+  await t.test("goal receipts store the first time for the exact shared revision and bound player", async () => {
+    const incoming = [goal.linked, goal.private, goal.foreign].map(id => ({ id, revision: 1 }));
+    const acknowledgement = playerGoalSeen(incoming);
+    const goalReceipt = async () => (await read(staffGoalViews())).find(item => item.id === goal.linked);
+    const playerGoal = async () => (await readSharing()).goals.find(item => item.id === goal.linked);
+    assert.deepEqual(await goalReceipt(), { id: goal.linked, revision: 1, seenAt: null });
+    assert.equal((await playerGoal()).playerSeenAt, null);
+    for (const call of [acknowledgement, staffGoalViews(), "select * from app_private.player_idp_goal_reads"]) {
+      for (const role of ["anon", "authenticated"]) {
+        assert.equal(await statementOutcome(db, call, { role, jwt: { sub: id(4) } }), "42501");
+      }
+    }
+    assert.equal(await statementOutcome(db, staffGoalViews({ actor: 2 }), service), "42501");
+    assert.equal(await statementOutcome(db, playerGoalSeen([{ id: goal.linked, revision: 2147483647 }]), service), "22023");
+    assert.equal(await write(playerGoalSeen(incoming, { user: 5 })), null);
+    assert.equal(await write(playerGoalSeen(incoming, { user: 5, player: "player-two" })), true);
+    assert.deepEqual(await read(staffGoalViews({ player: "player-two" })), []);
+    assert.equal((await goalReceipt()).seenAt, null);
+
+    assert.deepEqual(await Promise.all([write(acknowledgement), write(acknowledgement)]), [true, true]);
+    const first = await goalReceipt();
+    assert.equal(Number.isFinite(Date.parse(first.seenAt)), true);
+    assert.deepEqual(await goalReceipt(), first);
+    assert.equal((await playerGoal()).playerSeenAt, first.seenAt);
+    assert.equal((await sql("select count(*) from app_private.player_idp_goal_reads")).trim(), "1");
+
+    assert.equal((await write(staffSharing("publish", "goal", goal.linked, { revision: 1 }))).state, "ready");
+    assert.equal(await write(acknowledgement), true);
+    assert.deepEqual(await goalReceipt(), { id: goal.linked, revision: 2, seenAt: null });
+    assert.equal((await playerGoal()).playerSeenAt, null);
+    assert.equal(await write(playerGoalSeen([{ id: goal.linked, revision: 2 }])), true);
+    const next = await goalReceipt();
+    assert.equal(next.revision, 2);
+    assert.notEqual(next.seenAt, first.seenAt);
+    assert.equal((await playerGoal()).playerSeenAt, next.seenAt);
+  });
 
   await t.test("player receipts require visible exact publications and survive retries", async () => {
     const incoming = [{ id: observation.published, revision: 1 }, { id: observation.unshared, revision: 1 }];

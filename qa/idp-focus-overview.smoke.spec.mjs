@@ -416,6 +416,8 @@ for (const kind of ["goal", "focus"]) {
       return route.fulfill({ json: { sharing: { item } } });
     });
     const trigger = page.getByRole("button", { name: `Share ${kind} with player`, exact: true });
+    await expect(trigger).toHaveAttribute("data-idp-share-status", "unshared");
+    await expect(trigger.locator(".idp-share-slash")).toBeVisible();
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: `Share ${kind}`, exact: true });
     await expect(dialog.getByText(record.title, { exact: true })).toBeVisible();
@@ -432,7 +434,7 @@ for (const kind of ["goal", "focus"]) {
     }
     await confirmedShare.click();
     await expect(dialog.getByRole("status")).toHaveText("Shared with Player One.");
-    if (isFocus) await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+    await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
     expect(changes).toEqual([{
       id: record.id, kind, operation: "publish", revision: 0, sourceVersion: 4,
       ...(isFocus ? { nextStep: "Scan both shoulders." } : {}),
@@ -443,8 +445,78 @@ for (const kind of ["goal", "focus"]) {
     expect(changes[1]).toEqual({ id: record.id, kind, operation: "withdraw", revision: 1 });
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("data-idp-share-status", "unshared");
+    await expect(trigger.locator(".idp-share-slash")).toBeVisible();
   });
 }
+
+test("sharing confirms a goal view only for the current published revision", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.clock.install();
+  const goal = {
+    id: "4765b949-4f59-4303-9d91-1515353b0108",
+    title: "Open the first passing lane", status: "active", rowVersion: 4,
+  };
+  let item = {
+    ...goal, kind: "goal", published: true, visible: true, revision: 1,
+    sourceVersion: goal.rowVersion, publishedSourceVersion: goal.rowVersion,
+  };
+  let available = true;
+  const { writes } = await mount(page, { courageCoach: true, goals: [goal], readSharing: () => available ? [item] : null });
+  await page.route("**/api/idp?action=player-sharing&playerId=p1**", (route) => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      const mutation = request.postDataJSON();
+      writes.push(mutation);
+      item = { ...item, revision: 2, publishedSourceVersion: mutation.sourceVersion, playerSeenAt: null };
+    } else if (!new URL(request.url()).searchParams.has("kind")) {
+      return route.fallback();
+    }
+    return route.fulfill({ json: { sharing: { item } } });
+  });
+  const trigger = page.getByRole("button", { name: "Share goal with player", exact: true });
+  const checkMark = trigger.locator(".idp-goal-share-seen");
+  const tooltip = trigger.locator(".idp-share-tooltip");
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(checkMark).toBeHidden();
+  await expect(tooltip).toHaveText("Shared with player");
+  await expect(trigger).toHaveAccessibleDescription("Visible to the player. Open sharing options.");
+
+  item = { ...item, playerSeenAt: "2026-12-01T14:30:00Z" };
+  await page.clock.fastForward(30000);
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(checkMark).toBeVisible();
+  await expect(trigger).toHaveAccessibleDescription("Seen by player · 1 Dec 2026, 09:30. Visible to the player. Open sharing options.");
+  await trigger.hover();
+  await expect(tooltip).toHaveText("Seen by player · 1 Dec 2026, 09:30");
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Share goal", exact: true });
+  await expect(dialog.getByText("Seen by player · 1 Dec 2026, 09:30", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  item = { ...item, sourceVersion: 5 };
+  await page.clock.fastForward(30000);
+  await expect(checkMark).toBeVisible();
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+  await trigger.click();
+  await expect(dialog.getByText(/The player sees the previously shared version/)).toBeVisible();
+  await expect(dialog.getByText("Seen by player · 1 Dec 2026, 09:30", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Update shared preview" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Shared with Player One.");
+  await expect(checkMark).toBeHidden();
+  expect(writes).toEqual([{ id: goal.id, kind: "goal", operation: "publish", revision: 1, sourceVersion: 5 }]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(tooltip).toHaveText("Not seen by the player yet");
+
+  available = false;
+  await page.clock.fastForward(30000);
+  await expect(trigger).toHaveAttribute("data-idp-share-status", "unavailable");
+  await expect(checkMark).toBeHidden();
+  await expect(trigger.locator(".idp-share-slash")).toBeHidden();
+  await expect(trigger).toHaveAccessibleDescription("Sharing status could not be confirmed. Open sharing options.");
+});
 
 test("a Courage coach reads only the selected player’s submitted feedback and can retry", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

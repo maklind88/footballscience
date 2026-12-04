@@ -64,6 +64,30 @@
   display: none;
 }
 
+.idp-goal-share-seen:not([hidden]) {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--idp-surface, #fff);
+  border-radius: 50%;
+  background: #0f766e;
+  color: #fff;
+  pointer-events: none;
+}
+
+.idp-goal-share-seen::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
 .idp-share-icon-button[data-idp-share-status="unshared"] .idp-share-slash,
 .idp-share-icon-button[data-idp-share-status="hidden"] .idp-share-slash {
   display: inline;
@@ -83,6 +107,11 @@
   font: 600 .75rem/1.4 system-ui, sans-serif;
   text-transform: none;
   pointer-events: none;
+}
+
+.idp-goal-actions .idp-share-tooltip {
+  max-inline-size: min(11rem, 50vw);
+  white-space: normal;
 }
 
 :is(.idp-share-icon-button, .idp-feedback-icon-button):focus-visible :is(.idp-share-tooltip, .idp-feedback-tooltip) {

@@ -24,14 +24,25 @@ export function formatPlayerReceiptTime(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value)) ? seenDateTime.format(new Date(value)) : "";
 }
 
+function hasGoalPublication(item) {
+  return item?.kind === "goal" && item.published === true && item.visible === true
+    && Number.isInteger(item.revision) && item.revision > 0;
+}
+
 export function playerSeenLabel(item) {
-  if (item?.kind !== "observation" || item.visible !== true) return "";
+  if (item?.visible !== true || !["observation", "goal"].includes(item.kind)) return "";
+  if (item.kind === "goal" && !hasGoalPublication(item)) return "";
   const time = formatPlayerReceiptTime(item.playerSeenAt);
   return time ? `Seen by player · ${time}` : "";
 }
 
 function shareStatusOf(item) {
-  return { visibility: visibilityOf(item), seen: playerSeenLabel(item), publishedSourceVersion: item.publishedSourceVersion };
+  return {
+    visibility: visibilityOf(item),
+    seen: playerSeenLabel(item),
+    goalNotSeen: hasGoalPublication(item) && item.playerSeenAt === null,
+    publishedSourceVersion: item.publishedSourceVersion,
+  };
 }
 
 function observationReceipt(button, status) {
@@ -53,18 +64,28 @@ export function idpShareStatusScope(runtime) {
   return JSON.stringify([playerId, currentUser?.id || currentUser?.userId, currentUser?.role, team?.id || teamName]);
 }
 
+function goalReceipt(button, status) {
+  const mark = button.querySelector(".idp-goal-share-seen");
+  if (mark) mark.hidden = !status?.seen;
+  return status?.seen || "";
+}
+
 function updateIcons(root, snapshot) {
   const fallback = snapshot.loaded ? "unshared" : snapshot.failed ? "unavailable" : "pending";
   for (const button of root?.querySelectorAll(iconSelector) || []) {
     const { idpShareKind, idpShareId } = button.dataset;
     const status = snapshot.statuses.get(itemKey(idpShareKind, idpShareId));
     if (idpShareKind === "observation") observationReceipt(button, status);
+    const seen = idpShareKind === "goal" ? goalReceipt(button, status) : "";
     const state = status?.visibility || fallback;
-    if (button.dataset.idpShareStatus === state) continue;
     const [tooltip, description] = labels[state];
-    button.dataset.idpShareStatus = state;
-    button.setAttribute("aria-description", description);
-    button.querySelector(".idp-share-tooltip").textContent = tooltip;
+    const receipt = seen || (status?.goalNotSeen ? "Not seen by the player yet" : "");
+    const accessibleDescription = receipt ? `${receipt}. ${description}` : description;
+    const tooltipLabel = receipt || tooltip;
+    const tooltipNode = button.querySelector(".idp-share-tooltip");
+    if (button.dataset.idpShareStatus !== state) button.dataset.idpShareStatus = state;
+    if (button.getAttribute("aria-description") !== accessibleDescription) button.setAttribute("aria-description", accessibleDescription);
+    if (tooltipNode && tooltipNode.textContent !== tooltipLabel) tooltipNode.textContent = tooltipLabel;
   }
 }
 

@@ -127,7 +127,7 @@ test("player observation receipts distinguish known unread, seen, and unavailabl
   const seen = project({ ...card, playerSeenAt: seenAt, readerId: actor.id });
   expect(seen.observations[0]).toHaveProperty("playerSeenAt", seenAt);
   expect(seen.observations[0]).not.toHaveProperty("readerId");
-  expect(seen.goals[0]).not.toHaveProperty("playerSeenAt");
+  expect(seen.goals[0]).toHaveProperty("playerSeenAt", seenAt);
   expect(project({ ...card, playerSeenAt: null }).observations[0]).toHaveProperty("playerSeenAt", null);
   expect(project(card).observations[0]).not.toHaveProperty("playerSeenAt");
   expect(project({ ...card, focusId: goal, playerSeenAt: seenAt }).observations).toEqual([]);

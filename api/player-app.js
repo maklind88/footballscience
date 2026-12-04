@@ -25,6 +25,7 @@ const operations = new Map([
   ["medical-participation", { methods: ["GET"], handler: require("../apps/player/server/medical-participation.cjs") }],
   ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
   ["idp-goal-attempts", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-goal-attempts.cjs") }],
+  ["idp-goal-seen", { methods: ["POST"], handler: require("../apps/player/server/idp-goal-seen.cjs") }],
   ["idp-observation-seen", { methods: ["POST"], handler: require("../apps/player/server/idp-observation-seen.cjs") }],
   ["idp-pitch", { methods: ["GET"], handler: idpPitch }],
   ["idp-pitch-links", { methods: ["GET"], handler: idpPitch.listIdpPitchLinks }],

@@ -14,23 +14,40 @@ const result = (status, payload) => ({ status, payload });
 const fail = (status, reason) => result(status, { ok: false, reason });
 const revisionNumber = (value, minimum) => Number.isInteger(value) && value >= minimum && value < 2147483647;
 
-async function withPlayerObservationViews(items, rpc, scope) {
-  const visibleObservation = (item) => item?.kind === "observation" && item.visible === true && item.published === true;
-  if (!items.some(visibleObservation)) return items;
+function visiblePublication(item, kind) {
+  return item?.kind === kind && item.visible === true && item.published === true;
+}
+
+async function playerViewsByVersion(items, kind, rpc, scope) {
+  const byVersion = new Map();
+  if (!items.some((item) => visiblePublication(item, kind))) return byVersion;
   try {
-    const receipts = await rpc("read_staff_idp_observation_views", scope);
-    if (!Array.isArray(receipts)) return items;
-    const seenByVersion = new Map(receipts.filter((receipt) => isUuid(receipt?.id) && revisionNumber(receipt.revision, 1)
-      && typeof receipt.seenAt === "string" && Number.isFinite(Date.parse(receipt.seenAt)))
-      .map(({ id, revision, seenAt }) => [`${id}:${revision}`, seenAt]));
-    return items.map((item) => {
-      const seen = visibleObservation(item) && seenByVersion.get(`${item.id}:${item.revision}`);
-      return seen ? { ...item, playerSeenAt: seen } : item;
-    });
+    const receipts = await rpc(kind === "goal" ? "read_staff_idp_goal_views" : "read_staff_idp_observation_views", scope);
+    if (!Array.isArray(receipts)) return byVersion;
+    for (const receipt of receipts) {
+      if (!isUuid(receipt?.id) || !revisionNumber(receipt.revision, 1)) continue;
+      const { id, revision, seenAt } = receipt;
+      if ((kind === "goal" && seenAt === null) || (typeof seenAt === "string" && Number.isFinite(Date.parse(seenAt)))) {
+        byVersion.set(`${id}:${revision}`, seenAt);
+      }
+    }
   } catch {
-    // A receipt lookup must never stop staff from reviewing and sharing observations.
-    return items;
+    // Receipt lookup failures do not change sharing or imply the card is unseen.
   }
+  return byVersion;
+}
+
+async function withPlayerCardViews(items, rpc, scope) {
+  const [goals, observations] = await Promise.all([
+    playerViewsByVersion(items, "goal", rpc, scope), playerViewsByVersion(items, "observation", rpc, scope),
+  ]);
+  return items.map((item) => {
+    const kind = item?.kind;
+    if (!["goal", "observation"].includes(kind) || !visiblePublication(item, kind)) return item;
+    const receipts = kind === "goal" ? goals : observations;
+    const key = `${item.id}:${item.revision}`;
+    return receipts.has(key) ? { ...item, playerSeenAt: receipts.get(key) } : item;
+  });
 }
 
 function sharingFields(query, body) {
@@ -85,12 +102,12 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
     if (payload?.state === "focus-not-shared") return fail(409, "Share the linked focus first.");
     if (payload?.state !== "ready") return fail(503, unavailable);
     if (fields.id && payload.item) {
-      const [item] = fields.operation === "read" ? await withPlayerObservationViews([payload.item], rpc, actorScope) : [payload.item];
+      const [item] = fields.operation === "read" ? await withPlayerCardViews([payload.item], rpc, actorScope) : [payload.item];
       return result(200, { ok: true, sharing: { item } });
     }
     if (!fields.id && Array.isArray(payload.items)) {
       const shareCards = payload.items.filter((item) => item.kind !== "exercise");
-      const items = await withPlayerObservationViews(shareCards, rpc, actorScope);
+      const items = await withPlayerCardViews(shareCards, rpc, actorScope);
       return result(200, { ok: true, sharing: { items } });
     }
     return fail(503, unavailable);
@@ -109,10 +126,9 @@ function projectSharingCard(value) {
   } : null;
 }
 
-function projectObservationDetails(item) {
-  const details = { observedAt: boundedText(item.observedAt, 40) };
-  if (!revisionNumber(item.revision, 1)) return details;
-  details.revision = item.revision;
+function projectPublicationReceipt(item) {
+  if (!revisionNumber(item.revision, 1)) return {};
+  const details = { revision: item.revision };
   const seenAt = item.playerSeenAt;
   if (seenAt === null || (typeof seenAt === "string" &&
       /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(seenAt) &&
@@ -130,8 +146,8 @@ function projectSharingRecords(value, focusIds, kind) {
     if (!card || (item.focusId !== null && !focusIds.has(item.focusId))) return [];
     const details = kind === "goal"
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
-      : projectObservationDetails(item);
-    return [{ ...card, ...details, focusId: item.focusId }];
+      : { observedAt: boundedText(item.observedAt, 40) };
+    return [{ ...card, ...details, ...projectPublicationReceipt(item), focusId: item.focusId }];
   });
 }
 

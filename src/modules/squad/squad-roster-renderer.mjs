@@ -1,6 +1,3 @@
-import { squadRecentAvailabilityDays } from "./squad-training-availability-summary.mjs";
-
-const recentDateFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
 
 const defaultEscapeHtml = (value) =>
@@ -10,12 +7,6 @@ const defaultEscapeHtml = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
-
-function formatRecentAvailabilityPeriod(today = new Date()) {
-  const start = new Date(today);
-  start.setDate(start.getDate() - (squadRecentAvailabilityDays - 1));
-  return `${recentDateFormatter.format(start)} – ${recentDateFormatter.format(today)}`;
-}
 
 function getExpectedReturnLabel(statusKey, medicalSnapshot) {
   return statusKey === "injured" ? String(medicalSnapshot?.returnLabel || "").trim() : "";
@@ -130,24 +121,24 @@ export function createSquadRosterRenderer({
   `;
   };
 
-  const renderRecentPeriod = () => `<small class="squad-recent-period">${escapeHtml(formatRecentAvailabilityPeriod())}</small>`;
-
   const getRosterMedicalSnapshot = (player, options) => {
     const indexedMedicalSnapshot = options.medicalSnapshotsByPlayerId?.get(player.id);
     const availabilityStartDateValue = String(player.temporaryFrom || player.createdAt || "").slice(0, 10);
     return indexedMedicalSnapshot || getPlayerProfileMedicalSnapshot(player.id, undefined, {
       medicalStateReady: options.medicalStateReady === true,
       includeTrainingAvailability: options.includeTrainingAvailability !== false,
+      ...(options.availabilityRange ? { availabilityRange: options.availabilityRange } : {}),
       ...(availabilityStartDateValue ? { availabilityStartDateValue } : {}),
       snapshotContext: options.medicalSnapshotContext,
     });
   };
 
-  const renderPlayerRow = (player, options = {}, recentPeriod = renderRecentPeriod()) => {
+  const renderPlayerRow = (player, options = {}) => {
     const medicalSnapshot = getRosterMedicalSnapshot(player, options);
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
     const isSelected = player.id === getSelectedPlayerId();
-    const trainingAvailability = medicalSnapshot?.trainingAvailability || {};
+    const trainingAvailability = medicalSnapshot?.trainingAvailability;
+    const availability = options.availabilityRange ? trainingAvailability?.range : trainingAvailability?.season;
     const availabilityPending = options.includeTrainingAvailability === false;
     return `
     <tr
@@ -169,17 +160,14 @@ export function createSquadRosterRenderer({
       <td class="squad-table-roles" data-label="Roles">${renderRoleCell(player)}</td>
       <td class="squad-table-status" data-label="Status">${renderStatusChip(effectiveStatus, medicalSnapshot)}</td>
       <td class="squad-table-idp" data-label="IDP">${renderIdpCell(player)}</td>
-      <td class="squad-table-season" data-label="Season">${renderAvailabilityCell(trainingAvailability.season, availabilityPending ? "Loading availability" : "No season data", { pending: availabilityPending })}</td>
-      <td class="squad-table-recent" data-label="Last 2 weeks">
-        ${recentPeriod}
-        ${renderAvailabilityCell(trainingAvailability.lastTwoWeeks || trainingAvailability.lastFive, availabilityPending ? "Loading availability" : "No training data", { pending: availabilityPending })}
+      <td class="squad-table-availability" data-label="Availability">
+        ${renderAvailabilityCell(availability, availabilityPending ? "Loading availability" : "No training data", { pending: availabilityPending })}
       </td>
     </tr>
   `;
   };
 
   const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => {
-    const recentPeriod = renderRecentPeriod();
     return `
     <div class="squad-table-wrap">
       <table class="squad-table">
@@ -190,15 +178,14 @@ export function createSquadRosterRenderer({
             <th>Roles</th>
             <th>Status</th>
             <th>IDP</th>
-            <th>Season availability</th>
-            <th>Last 2 Weeks${recentPeriod}</th>
+            <th scope="col">Availability</th>
           </tr>
         </thead>
         <tbody>
           ${
             players.length
-              ? players.map((player) => renderPlayerRow(player, options, recentPeriod)).join("")
-              : `<tr class="squad-empty-table-row"><td colspan="7"><div class="squad-empty-row">${escapeHtml(emptyText)}</div></td></tr>`
+              ? players.map((player) => renderPlayerRow(player, options)).join("")
+              : `<tr class="squad-empty-table-row"><td colspan="6"><div class="squad-empty-row">${escapeHtml(emptyText)}</div></td></tr>`
           }
         </tbody>
       </table>
@@ -233,6 +220,7 @@ export function createSquadRosterRenderer({
 
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {
     const renderOptions = {
+      availabilityRange: summaries.availabilityRange,
       medicalStateReady: summaries.medicalStateReady === true,
       includeTrainingAvailability: summaries.includeTrainingAvailability !== false,
       medicalSnapshotContext: summaries.medicalSnapshotContext,

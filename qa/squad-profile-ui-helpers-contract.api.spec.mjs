@@ -144,7 +144,8 @@ test("Squad medical status service preserves medical snapshot golden-master beha
   });
 
   expect(service.getLatestManualMedicalLog("p1")).toMatchObject({ status: "controlled", participation: 80 });
-  expect(service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07")).toEqual({
+  const currentSnapshot = service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07");
+  expect(currentSnapshot).toEqual({
     currentAvailability: "RTP return-to-train / 60%",
     rtpStatus: "RTP return-to-train",
     coachNote: "Plan note",
@@ -197,7 +198,15 @@ test("Squad medical status service preserves medical snapshot golden-master beha
   expect(service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07", {
     medicalStateReady: true,
     snapshotContext,
-  })).toEqual(service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07", { medicalStateReady: true }));
+  })).toEqual(currentSnapshot);
+  expect(service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07", {
+    medicalStateReady: true,
+    availabilityRange: { startDate: "2026-06-01", endDate: "2026-06-05" },
+    snapshotContext,
+  })).toEqual({
+    ...currentSnapshot,
+    trainingAvailability: { ...currentSnapshot.trainingAvailability, range: { average: 80, count: 1 } },
+  });
   expect(service.getPlayerProfileMedicalSnapshot("p1", "2026-06-07", {
     medicalStateReady: true,
     includeTrainingAvailability: false,

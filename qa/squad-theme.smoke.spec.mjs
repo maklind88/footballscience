@@ -59,8 +59,14 @@ async function openSquad(page, mode, width) {
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
       players,
       records: [{
+        id: "qa-squad-theme-earlier-training", playerId: injured, date: "2026-09-10",
+        activityType: "training", status: "available", participation: 100, actualParticipation: 100,
+      }, {
         id: "qa-squad-theme-training", playerId: injured, date: "2026-09-14",
         activityType: "training", status: "unavailable", participation: 0, actualParticipation: 0,
+      }, {
+        id: "qa-squad-theme-guest-training", playerId: managedGuest, date: "2026-09-14",
+        activityType: "training", status: "modified", participation: 75, actualParticipation: 75,
       }],
       selectedDate: "2026-09-15",
       injuryPlans: [{
@@ -82,32 +88,65 @@ async function openSquad(page, mode, width) {
   return { view, search };
 }
 
-test("Squad shows the recent availability period, evidence count and missing data on desktop and mobile", async ({ page }) => {
+test("Squad uses one availability column for the selected dates on desktop and mobile", async ({ page }) => {
   const { view } = await openSquad(page, "light", 1440);
-  const recorded = view.locator(`[data-player-profile-select="${injured}"] .squad-table-recent`);
-  const missing = view.locator(`[data-player-profile-select="${available}"] .squad-table-recent`);
-  const dateRange = /2 Sept? – 15 Sept?/;
-  const headingPeriod = view.locator(".squad-table th .squad-recent-period");
+  const squad = view.locator('[data-squad-roster-section="squad"]');
+  const headers = squad.getByRole("columnheader");
+  const playerRow = (id) => view.locator(`[data-player-profile-select="${id}"]`);
+  const playerAvailability = (id) => playerRow(id).locator(".squad-table-availability .squad-availability-cell");
+  const recorded = playerAvailability(injured);
+  const missing = playerAvailability(available);
+  const guest = playerAvailability(managedGuest);
+  const periodControl = view.locator(".squad-availability-period > summary");
+  const periodLabel = view.locator("[data-squad-availability-summary]");
+  const periodForm = view.locator("[data-squad-availability-form]");
+  const startDate = periodForm.locator('[name="startDate"]');
+  const endDate = periodForm.locator('[name="endDate"]');
+  const apply = periodForm.getByRole("button", { name: "Apply", exact: true });
 
-  await expect(headingPeriod).toBeVisible();
-  await expect(headingPeriod).toHaveText(dateRange);
-  await expect(recorded.locator(".squad-recent-period")).toBeHidden();
-  await expect(recorded.locator(".squad-availability-cell")).toHaveAttribute("title", "0% - 1 training");
-  await expect(recorded.locator(".squad-availability-cell small")).toHaveText("1 training");
-  await expect(missing.locator(".squad-availability-cell small")).toHaveText("No training data");
-  await expect(missing.locator(".squad-availability-cell strong")).toHaveText("-");
-  await expect(missing.locator(".squad-availability-track")).toHaveCount(0);
-  await expect(recorded.locator(".squad-availability-track")).toBeVisible();
+  await expect(headers).toHaveText(["Player", "Age", "Roles", "Status", "IDP", "Availability"]);
+  await expect(periodLabel).toHaveText("Season");
+  await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
+  await view.getByRole("button", { name: "Show 1", exact: true }).click();
+
+  await periodControl.click();
+  await startDate.fill("2026-09-15");
+  await endDate.fill("2026-09-14");
+  await apply.click();
+  await expect(periodForm.getByRole("alert")).toContainText("with the start on or before the end");
+  await expect(periodLabel).toHaveText("Season");
+
+  await startDate.fill("2026-09-10");
+  await apply.click();
+  await expect(periodLabel).toHaveText(/10 Sept? – 14 Sept? 2026/);
+  await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
+  await expect(guest).toHaveAttribute("title", "75% - 1 training");
 
   await page.setViewportSize({ width: 320, height: 850 });
-  for (const cell of [recorded, missing]) {
-    await expect(cell.locator(".squad-recent-period")).toBeVisible();
-    await expect(cell.locator(".squad-recent-period")).toHaveText(dateRange);
-  }
-  const recordedRow = view.locator(`[data-player-profile-select="${injured}"]`);
-  const seasonValue = await recordedRow.locator(".squad-table-season .squad-availability-cell strong").boundingBox();
-  const recentValue = await recorded.locator(".squad-availability-cell strong").boundingBox();
-  expect(Math.abs(seasonValue.y - recentValue.y)).toBeLessThanOrEqual(1);
+  await expect(squad.locator("thead")).toHaveCSS("clip-path", "inset(50%)");
+  await expect(playerRow(injured).locator("td.squad-table-availability")).toHaveAttribute("data-label", "Availability");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(startDate).toHaveValue("2026-09-10");
+  await expect(endDate).toHaveValue("2026-09-14");
+  await startDate.fill("2026-09-14");
+  await apply.click();
+  await expect(periodLabel).toHaveText(/14 Sept? 2026/);
+  await expect(recorded).toHaveAttribute("title", "0% - 1 training");
+  await expect(recorded.locator("small")).toHaveText("1 training");
+  await expect(missing.locator("small")).toHaveText("No training data");
+  await expect(missing.locator("strong")).toHaveText("-");
+  await expect(missing.locator(".squad-availability-track")).toHaveCount(0);
+  await expect(recorded.locator(".squad-availability-track")).toBeVisible();
+  await expect(guest).toHaveAttribute("title", "75% - 1 training");
+  await expect(playerRow(injured).locator(".squad-return-date")).toContainText("Expected back");
+
+  await periodForm.locator("[data-squad-availability-recent]").click();
+  await expect(periodLabel).toHaveText(/2 Sept? – 15 Sept? 2026/);
+  await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
+
+  await periodForm.locator("[data-squad-availability-reset]").click();
+  await expect(periodLabel).toHaveText("Season");
+  await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
 });
 
 test("Squad status filters use the displayed restriction and expected return date across both sections", async ({ page }) => {
@@ -193,11 +232,11 @@ for (const width of [1440, 1024, 390, 320]) {
       if (!mobile) {
         // Availability hydration can replace the roster between locating headers and reading their styles.
         await expect(async () => {
-          const headerColors = await view.locator(".squad-table th:visible").evaluateAll((headers) => headers.map((header) => {
+          const headerColors = await view.locator('[data-squad-roster-section="squad"] .squad-table th:visible').evaluateAll((headers) => headers.map((header) => {
             const { color, backgroundColor } = getComputedStyle(header);
             return [color, backgroundColor];
           }));
-          expect(headerColors.length).toBeGreaterThanOrEqual(7);
+          expect(headerColors).toHaveLength(6);
           expect(Math.min(...headerColors.map(([fg, bg]) => colorRatio(fg, bg)))).toBeGreaterThanOrEqual(4.5);
         }).toPass({ timeout: 10_000 });
       }

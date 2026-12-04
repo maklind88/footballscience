@@ -470,6 +470,38 @@ test("Squad training availability summary uses the last fourteen calendar days f
   expect(summary.lastFive).toEqual({ average: 58, count: 3 });
 });
 
+test("Squad training availability uses both date boundaries across years", () => {
+  const records = [
+    { playerId: "p1", date: "2025-12-30", participation: 100, actualParticipation: 100, activityType: "training" },
+    { playerId: "p1", date: "2025-12-31", participation: 0, actualParticipation: 0, activityType: "training" },
+    { playerId: "p1", date: "2026-01-01", participation: 25, actualParticipation: 25, activityType: "training" },
+    { playerId: "p1", date: "2026-01-02", participation: 60, actualParticipation: 60, activityType: "training" },
+    { playerId: "p1", date: "2026-01-03", participation: 100, actualParticipation: 100, activityType: "training" },
+    { playerId: "p1", date: "2026-01-04", participation: 100, actualParticipation: 100, activityType: "training" },
+  ];
+  const options = {
+    playerId: "p1",
+    referenceDateValue: "2026-01-03",
+    currentDateValue: "2026-01-03",
+    records,
+    getPlayerAvailabilityStatusForDate: (_playerId, date) => date === "2026-01-01" ? "national-team" : "available",
+    summaryContext: createSquadTrainingAvailabilityContext({ records }),
+  };
+  const summarize = (startDate, endDate) => getSquadTrainingAvailabilitySummary({
+    ...options,
+    availabilityRange: { startDate, endDate },
+  });
+
+  const baseline = getSquadTrainingAvailabilitySummary(options);
+  expect(baseline).not.toHaveProperty("range");
+  expect(summarize("2025-12-31", "2026-01-02")).toEqual({ ...baseline, range: { average: 30, count: 2 } });
+  expect(summarize("2025-12-31", "2025-12-31").range).toEqual({ average: 0, count: 1 });
+  expect(summarize("2026-01-01", "2026-01-01").range).toEqual({ average: null, count: 0 });
+  expect(summarize("2026-01-04", "2026-01-05").range).toEqual({ average: null, count: 0 });
+  expect(summarize("2026-01-02", "2025-12-31")).toEqual(baseline);
+  expect(summarize("2026-02-30", "2026-03-01")).toEqual(baseline);
+});
+
 test("Squad training availability summary excludes international-duty club absences", () => {
   const summary = getSquadTrainingAvailabilitySummary({
     playerId: "p1",

@@ -1,5 +1,7 @@
+import { normalizeSquadAvailabilityPeriod, squadRecentAvailabilityDays } from "./squad-availability-period.mjs";
+
 const dayMs = 24 * 60 * 60 * 1000;
-export const squadRecentAvailabilityDays = 14;
+export { squadRecentAvailabilityDays };
 
 function defaultFormatDateValue(date = new Date()) {
   return new Date(date).toISOString().slice(0, 10);
@@ -121,7 +123,7 @@ function getLatestRecordPerDate(records = []) {
 }
 
 function buildWindow(items, predicate) {
-  const windowRecords = items.filter((record) => predicate(record.dateValue));
+  const windowRecords = predicate ? items.filter(predicate) : items;
   return {
     average: windowRecords.length
       ? Math.round(windowRecords.reduce((sum, record) => sum + record.participation, 0) / windowRecords.length)
@@ -231,6 +233,7 @@ export function getSquadTrainingAvailabilitySummary({
   records = [],
   referenceDateValue = defaultFormatDateValue(new Date()),
   currentDateValue = defaultFormatDateValue(new Date()),
+  availabilityRange = null,
   medicalActualParticipationFallback = "not-logged",
   getActivityContext = () => null,
   getActiveMedicalInjuryPlan = () => null,
@@ -238,6 +241,7 @@ export function getSquadTrainingAvailabilitySummary({
   getTeamTrainingDateValues = () => [],
   summaryContext = null,
 } = {}) {
+  const period = normalizeSquadAvailabilityPeriod(availabilityRange);
   const cleanPlayerId = String(playerId || "").trim();
   const referenceDate = parseDateValue(referenceDateValue) || parseDateValue(defaultFormatDateValue(new Date()));
   const cleanCurrentDateValue = normalizeDateValue(currentDateValue) || defaultFormatDateValue(new Date());
@@ -250,6 +254,7 @@ export function getSquadTrainingAvailabilitySummary({
       season: { average: null, count: 0 },
       lastTwoWeeks: { average: null, count: 0 },
       lastFive: { average: null, count: 0 },
+      ...(period ? { range: { average: null, count: 0 } } : {}),
     };
   }
 
@@ -349,23 +354,27 @@ export function getSquadTrainingAvailabilitySummary({
     const ageDays = getAgeDays(record.dateValue);
     return ageDays >= 0 && ageDays < squadRecentAvailabilityDays;
   });
-  const lastTwoWeeks = buildWindow(lastTwoWeekRecords, () => true);
+  const lastTwoWeeks = buildWindow(lastTwoWeekRecords);
+  const range = period
+    ? buildWindow(trainingOpportunities, ({ date }) => date >= period.startDate && date <= period.endDate)
+    : null;
 
   return {
     hasData: trainingOpportunities.length > 0,
     loggedCount: trainingOpportunities.length,
     latestDate: trainingOpportunities.at(-1)?.date || "",
-    week: buildWindow(trainingOpportunities, (recordDate) => {
-      const ageDays = getAgeDays(recordDate);
+    week: buildWindow(trainingOpportunities, ({ dateValue }) => {
+      const ageDays = getAgeDays(dateValue);
       return ageDays >= 0 && ageDays <= 6;
     }),
-    month: buildWindow(trainingOpportunities, (recordDate) => {
-      const ageDays = getAgeDays(recordDate);
+    month: buildWindow(trainingOpportunities, ({ dateValue }) => {
+      const ageDays = getAgeDays(dateValue);
       return ageDays >= 0 && ageDays <= 29;
     }),
-    season: buildWindow(seasonRecords, () => true),
+    season: buildWindow(seasonRecords),
     lastTwoWeeks,
     lastFive: lastTwoWeeks,
+    ...(range ? { range } : {}),
   };
 }
 

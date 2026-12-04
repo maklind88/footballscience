@@ -248,6 +248,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   function renderSquadRosterSections(visiblePlayers = [], summaries = {}) {
     return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, {
       ...summaries,
+      availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       statusFilter: getRosterStatusFilter(),
     });
   }
@@ -331,6 +332,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       medicalSnapshotContext,
     });
     ui.playerProfilesWorkspace.innerHTML = deps.squadWorkspaceRenderer.renderWorkspace({
+      availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       canEdit,
       messageMarkup: message ? deps.renderPlayerProfilesWorkspaceMessage(message) : "",
       newPlayerModalMarkup,

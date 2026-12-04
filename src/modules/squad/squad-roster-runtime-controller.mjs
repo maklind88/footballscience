@@ -3,8 +3,12 @@ import { createSquadAvailabilityDisplay } from "./squad-availability-display.mjs
 export function createSquadRosterRuntimeController(options = {}) {
   const win = options.win ?? globalThis;
   let availabilityHydrationGeneration = 0;
+  let availabilityRange = null;
   const availabilityDisplay = createSquadAvailabilityDisplay({
-    getWorkspace, getCurrentUser: options.getCurrentUser, getTeam: options.getTeam,
+    getWorkspace,
+    getCurrentUser: options.getCurrentUser,
+    getTeam: options.getTeam,
+    getAvailabilityRange: () => availabilityRange,
   });
 
   function getWorkspace() {
@@ -47,6 +51,9 @@ export function createSquadRosterRuntimeController(options = {}) {
     }
     if (!hydrationGeneration) {
       hydrationGeneration = ++availabilityHydrationGeneration;
+      if (renderOptions.availabilityRange !== undefined) {
+        availabilityRange = renderOptions.availabilityRange;
+      }
       availabilityDisplay.capture();
     }
     options.ensurePlayerProfilesState?.();
@@ -104,6 +111,7 @@ export function createSquadRosterRuntimeController(options = {}) {
       includeTrainingAvailability: true,
     });
     const medicalSnapshotsByPlayerId = new Map();
+    const trainingPeriodOptions = availabilityRange ? { availabilityRange } : {};
     let playerIndex = 0;
 
     const hydrateNextChunk = () => {
@@ -117,6 +125,7 @@ export function createSquadRosterRuntimeController(options = {}) {
           options.getMedicalSnapshot?.(player.id, undefined, {
             medicalStateReady: true,
             includeTrainingAvailability: true,
+            ...trainingPeriodOptions,
             ...(availabilityStartDateValue ? { availabilityStartDateValue } : {}),
             snapshotContext: medicalSnapshotContext,
           })
@@ -150,6 +159,7 @@ export function createSquadRosterRuntimeController(options = {}) {
 
   return {
     beginWorkspaceRender,
+    getAvailabilityRange: () => availabilityRange,
     queueAvailabilityHydration,
     renderListOnly,
   };

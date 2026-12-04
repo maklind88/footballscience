@@ -57,7 +57,7 @@ for (const width of [1470, 390]) {
       return { before, first, second: values(), refreshing, replaced: previousRow !== row() };
     }, { key });
     expect(result.replaced).toBe(true);
-    expect(result.refreshing).toBe(2);
+    expect(result.refreshing).toBe(1);
     expect(result.first).toEqual(result.before);
     expect(result.second).toEqual(result.before);
     await expect(page.locator('.squad-availability-cell[aria-busy="true"]')).toHaveCount(0);
@@ -95,15 +95,20 @@ for (const width of [1470, 390]) {
   });
 }
 
-test("availability handover never crosses scope or player identity and never retains an initial loader", async ({ page }) => {
+test("availability handover respects scope, identity and the selected period", async ({ page }) => {
   await page.goto('/');
   const results = await page.evaluate(async () => {
     const { createSquadAvailabilityDisplay } = await import('/src/modules/squad/squad-availability-display.mjs');
     const root = document.createElement('div');
     let scope = 'user-a/team-a/day-a';
-    const display = createSquadAvailabilityDisplay({ getWorkspace: () => root, getScope: () => scope });
+    let range = null;
+    const display = createSquadAvailabilityDisplay({
+      getWorkspace: () => root,
+      getScope: () => scope,
+      getAvailabilityRange: () => range,
+    });
     const render = (id, completed = false) => {
-      root.innerHTML = `<table><tbody><tr data-player-profile-select="${id}"><td class="squad-table-season"><div class="squad-availability-cell" ${completed ? '' : 'aria-busy="true"'}>${completed ? '75%' : 'Loading availability'}</div></td></tr></tbody></table>`;
+      root.innerHTML = `<table><tbody><tr data-player-profile-select="${id}"><td class="squad-table-availability"><div class="squad-availability-cell" ${completed ? '' : 'aria-busy="true"'}>${completed ? '75%' : 'Loading availability'}</div></td></tr></tbody></table>`;
     };
     display.capture();
     render('p1', true);
@@ -126,13 +131,26 @@ test("availability handover never crosses scope or player identity and never ret
     display.restore();
     const coldLoader = root.querySelector('[data-availability-refreshing]') === null;
     render('p1', true);
+    range = { startDate: '2026-09-10', endDate: '2026-09-14' };
+    display.capture();
+    render('p1');
+    display.restore();
+    const periodChange = root.textContent;
+    render('p1', true);
     display.capture();
     scope = '';
     render('p1');
     display.restore();
-    return { sameScope, newPlayer, teamChange, coldLoader, logout: root.textContent };
+    return { sameScope, newPlayer, teamChange, coldLoader, periodChange, logout: root.textContent };
   });
-  expect(results).toEqual({ sameScope: '75%', newPlayer: 'Loading availability', teamChange: 'Loading availability', coldLoader: true, logout: 'Loading availability' });
+  expect(results).toEqual({
+    sameScope: '75%',
+    newPlayer: 'Loading availability',
+    teamChange: 'Loading availability',
+    coldLoader: true,
+    periodChange: 'Loading availability',
+    logout: 'Loading availability',
+  });
 });
 
 test("a colleague's changed player appears after closing a protected profile and subsequent unchanged sync stays quiet", async ({ page }) => {

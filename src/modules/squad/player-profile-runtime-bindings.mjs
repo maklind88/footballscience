@@ -1,5 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
+import { createSquadAvailabilityPeriodControls } from "./squad-availability-period-controls.mjs";
 
 export const playerProfileTextDraftStorageKey = "football-player-profile-text-drafts-v1";
 
@@ -77,6 +78,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
 
   const renderWorkspace = actions.renderPlayerProfilesWorkspace ?? (() => {});
   const renderRosterListOnly = actions.renderPlayerProfilesRosterListOnly ?? (() => {});
+  const availabilityPeriodControls = createSquadAvailabilityPeriodControls(renderRosterListOnly);
   const canEdit = actions.canEditPlayerProfiles ?? (() => false);
   const textDraftStore = createScopedTextDraftStore({
     storage: win?.sessionStorage,
@@ -139,6 +141,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onClick = async (event) => {
+    if (availabilityPeriodControls.click(event)) return;
     const retrySave = event.target.closest("[data-player-profile-retry-save]");
     if (retrySave) {
       const result = actions.savePlayerProfileEditForm?.(retrySave.closest("#playerProfileEditForm"));
@@ -288,6 +291,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onInput = (event) => {
+    if (availabilityPeriodControls.input(event)) return;
     const searchInput = event.target.closest("[data-player-profile-search]");
     if (searchInput) {
       setStateValue(state, "PlayerProfilesSearchQuery", searchInput.value);
@@ -422,6 +426,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onSubmit = (event) => {
+    if (availabilityPeriodControls.submit(event)) return;
     const newPlayerForm = event.target.closest("#playerProfileNewPlayerForm");
     if (newPlayerForm) {
       event.preventDefault();

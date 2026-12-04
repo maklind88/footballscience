@@ -146,6 +146,7 @@ export function createSquadMedicalStatusService(deps = {}) {
           records: getMedicalState().records || [],
           referenceDateValue: dateValue,
           currentDateValue: formatDateValue(new Date()),
+          availabilityRange: options.availabilityRange,
           availabilityStartDateValue: String(
             options.availabilityStartDateValue ||
             playerProfile.temporaryFrom ||

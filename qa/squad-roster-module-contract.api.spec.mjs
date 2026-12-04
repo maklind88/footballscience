@@ -46,8 +46,7 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
           ? null
           : {
               season: { average: 82, count: 12 },
-              lastTwoWeeks: { average: 90, count: 5 },
-              lastFive: { average: 90, count: 5 },
+              range: options?.availabilityRange ? { average: 90, count: 5 } : undefined,
             },
       };
     },
@@ -85,24 +84,24 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   expect(markup).toMatch(/data-squad-roster-section="squad">\s*<div class="squad-table-wrap">/);
   expect(markup).toContain('data-player-profile-select="p1"');
   expect(markup).toContain('class="squad-table-player" data-label="Player"');
-  expect(markup).toContain('class="squad-table-season" data-label="Season"');
-  expect(markup).toContain('class="squad-table-recent" data-label="Last 2 weeks"');
+  expect(markup.match(/class="squad-table-availability" data-label="Availability"/g)).toHaveLength(2);
   expect(markup).toContain("is-selected");
   expect(markup).toContain("Mak Player");
   expect(markup).not.toContain("<th>Squad</th>");
   expect(markup).not.toContain("<th>Planning</th>");
   expect(markup).toContain("<th>Status</th>");
   expect(markup).toContain("<th>IDP</th>");
-  expect(markup).toContain("<th>Season availability</th>");
-  expect(markup).toContain('<th>Last 2 Weeks<small class="squad-recent-period">');
-  expect(markup).not.toContain("<th>Last 5 trainings</th>");
+  const headerRows = markup.match(/<thead>[\s\S]*?<\/thead>/g) || [];
+  expect(headerRows).toHaveLength(2);
+  for (const header of headerRows) {
+    expect(header.match(/<th(?:\s|>)/g)).toHaveLength(6);
+    expect(header).toMatch(/<th[^>]*>Availability<\/th>/);
+  }
   expect(markup).not.toContain("<th>Profile</th>");
   expect(markup).not.toContain("% complete");
   expect(markup).toContain("82%");
   expect(markup).toContain("12 trainings");
-  expect(markup).toContain("90%");
-  expect(markup).toContain("<small>5 trainings</small>");
-  expect(markup).toContain('title="90% - 5 trainings"');
+  expect(markup).not.toContain("90%");
   expect(markup).not.toContain("squad-planning-cell");
   expect(markup).not.toContain(">Important<");
   expect(markup).toContain("Training guests");
@@ -131,7 +130,7 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
     includeTrainingAvailability: false,
     medicalSnapshotContext: pendingContext,
   });
-  expect(pendingMarkup).toContain('aria-busy="true"');
+  expect(pendingMarkup.match(/aria-busy="true"/g)).toHaveLength(2);
   expect(pendingMarkup).toContain("Loading availability");
   expect(medicalSnapshotCalls[0]?.options).toEqual({
     medicalStateReady: true,
@@ -140,11 +139,23 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   });
 
   medicalSnapshotCalls.length = 0;
+  const availabilityRange = { startDate: "2026-06-01", endDate: "2026-06-07" };
+  const rangeMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
+    medicalStateReady: true,
+    availabilityRange,
+  });
+  expect(rangeMarkup.match(/title="90% - 5 trainings"/g)).toHaveLength(2);
+  expect(rangeMarkup).not.toContain("82%");
+  expect(medicalSnapshotCalls.map(({ options }) => options.availabilityRange)).toEqual([
+    availabilityRange, availabilityRange,
+  ]);
+
+  medicalSnapshotCalls.length = 0;
   const hydratedSnapshot = {
     returnLabel: "",
     trainingAvailability: {
       season: { average: 88, count: 10 },
-      lastTwoWeeks: { average: 90, count: 5 },
+      range: { average: 96, count: 3 },
     },
   };
   const hydratedMarkup = renderer.renderRosterSections([squadPlayer, temporaryPlayer], {
@@ -155,6 +166,7 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
     ]),
   });
   expect(hydratedMarkup).toContain("88%");
+  expect(hydratedMarkup).not.toContain("96%");
   expect(medicalSnapshotCalls).toEqual([]);
 });
 

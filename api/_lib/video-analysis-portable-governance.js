@@ -2,12 +2,14 @@ const {
   buildTeamParams,
   selectRows,
 } = require("./video-analysis-database-core.js");
-const { PLAYER_CLIP_DELIVERY } = require("./video-analysis-portable-contracts.js");
+const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, MAX_UNIT_CLIP_RECIPIENTS } = require("./video-analysis-portable-contracts.js");
 const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 
-const MAX_OWNER_ACTIVE_ASSETS = 120;
+const MAX_OWNER_ACTIVE_REVIEWS = 120;
+const MAX_OWNER_ACTIVE_PLAYER_CLIPS = 600;
+const MAX_OWNER_ACTIVE_ASSETS = MAX_OWNER_ACTIVE_REVIEWS + MAX_OWNER_ACTIVE_PLAYER_CLIPS;
 const MAX_OWNER_ACTIVE_BYTES = 250 * 1024 * 1024 * 1024;
 
 function rowList(result = {}) {
@@ -28,25 +30,47 @@ async function scopedReference(table, id, scope, readRows = selectRows) {
   return result.ok ? rowResult(result) : null;
 }
 
-async function validatePlayerClipRecipient(input, actor, { readRows, readScope, resolveTeam, readRoster }) {
+async function validatePlayerClipRecipients(input, actor, {
+  readRows = selectRows, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
+  readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
+} = {}) {
+  if (input.scope?.organizationId !== PLAYER_CLIP_SCOPE.organizationId || input.scope.teamId !== PLAYER_CLIP_SCOPE.teamId) {
+    return { ok: false, status: 403, reason: "Player video sharing is unavailable for this team." };
+  }
   const platform = await readScope(actor);
   if (!platform.ok) return { ok: false, status: platform.status >= 500 ? 503 : 403, reason: "Active team access is required." };
   const nativeScope = await resolveTeam(platform, "read");
   if (!nativeScope || !hasModulePermission(nativeScope.actor, "video-analysis", "write")) {
     return { ok: false, status: 403, reason: "Active team access is required." };
   }
-  const playerId = input.targets[0].targetId;
+  const targets = input.targets || [];
+  const playerIds = new Set(targets.filter(({ targetType, targetId, accessLevel }) =>
+    targetType === "player" && typeof targetId === "string" && targetId && accessLevel === "view")
+    .map(({ targetId }) => targetId));
+  if (!playerIds.size || playerIds.size !== targets.length || playerIds.size > MAX_UNIT_CLIP_RECIPIENTS) {
+    return { ok: false, status: 400, reason: "Choose different tagged players on the active roster." };
+  }
   const params = buildTeamParams(input.scope);
   params.set("clip_instance_id", `eq.${input.clipId}`);
-  params.set("player_id", `eq.${playerId}`);
   params.set("archived_at", "is.null");
   params.set("select", "id,player_id");
-  params.set("limit", "1");
+  if (playerIds.size === 1) {
+    params.set("player_id", `eq.${playerIds.values().next().value}`);
+    params.set("limit", "1");
+  } else {
+    params.set("player_id", `in.(${[...playerIds].map((id) => JSON.stringify(id)).join(",")})`);
+    // A player can have up to four active tags on a clip, one per supported role.
+    params.set("limit", String(playerIds.size * 4));
+  }
   const [tags, roster] = await Promise.all([readRows("video_clip_players", params), readRoster()]);
   if (!tags.ok) return { ok: false, status: 503, reason: "The tagged player could not be verified." };
-  return rowList(tags).some((tag) => tag.player_id === playerId) && roster.some((player) => player.id === playerId)
+  const taggedIds = new Set(rowList(tags).map((tag) => tag.player_id));
+  const rosterIds = new Set(roster.map((player) => player.id));
+  return [...playerIds].every((playerId) => taggedIds.has(playerId) && rosterIds.has(playerId))
     ? { ok: true }
-    : { ok: false, status: 400, reason: "Choose a player who is tagged in the clip and on the active roster." };
+    : { ok: false, status: 400, reason: playerIds.size === 1
+      ? "Choose a player who is tagged in the clip and on the active roster."
+      : "Each selected player must be tagged in the clip and on the active roster." };
 }
 
 function matchesPlayerClipExport(input, clip, exported) {
@@ -65,7 +89,7 @@ async function validateReservationReferences(input, actor = {}, {
 } = {}) {
   const playerClip = input.manifest.delivery === PLAYER_CLIP_DELIVERY;
   if (playerClip) {
-    const recipient = await validatePlayerClipRecipient(input, actor, { readRows, readScope, resolveTeam, readRoster });
+    const recipient = await validatePlayerClipRecipients(input, actor, { readRows, readScope, resolveTeam, readRoster });
     if (!recipient.ok) return recipient;
   }
   const readReference = (table, id) => scopedReference(table, id, input.scope, readRows);
@@ -143,14 +167,19 @@ async function portableOwnerQuota(input, readRows = selectRows) {
   params.set("owner_id", `eq.${input.scope.actorId}`);
   params.set("status", "in.(uploading,ready)");
   params.set("or", `(status.eq.ready,and(status.eq.uploading,upload_expires_at.gt.${now}))`);
-  params.set("select", "size_bytes");
+  params.set("select", "size_bytes,delivery:manifest->>delivery");
   params.set("limit", String(MAX_OWNER_ACTIVE_ASSETS));
   const result = await readRows("video_portable_media_assets", params);
   if (!result.ok) return result;
   const active = rowList(result);
+  const playerClip = input.manifest?.delivery === PLAYER_CLIP_DELIVERY;
+  const sameKind = active.filter((row) => (row.delivery === PLAYER_CLIP_DELIVERY) === playerClip).length;
+  const kindLimit = playerClip ? MAX_OWNER_ACTIVE_PLAYER_CLIPS : MAX_OWNER_ACTIVE_REVIEWS;
   const usedBytes = active.reduce((total, row) => total + Math.max(0, Number(row.size_bytes) || 0), 0);
-  if (active.length >= MAX_OWNER_ACTIVE_ASSETS || usedBytes + input.sizeBytes > MAX_OWNER_ACTIVE_BYTES) {
-    return { ok: false, status: 429, reason: "Portable review quota reached. Revoke older reviews before publishing another." };
+  if (active.length >= MAX_OWNER_ACTIVE_ASSETS || sameKind >= kindLimit || usedBytes + input.sizeBytes > MAX_OWNER_ACTIVE_BYTES) {
+    return { ok: false, status: 429, reason: playerClip
+      ? "Player clip storage is at its limit. Revoke an older share before publishing another."
+      : "Portable review quota reached. Revoke older reviews before publishing another." };
   }
   return { ok: true };
 }
@@ -171,5 +200,6 @@ async function readyDuplicate(input) {
 module.exports = {
   portableOwnerQuota,
   readyDuplicate,
+  validatePlayerClipRecipients,
   validateReservationReferences,
 };

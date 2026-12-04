@@ -70,8 +70,10 @@ const {
   listPortableMedia,
   openPortableMedia,
   reservePortableMedia,
+  resumePlayerClipDelivery,
   revokePortableMedia,
 } = require("./video-analysis-portable-database.js");
+const { listPlayerClipDeliveryStatus } = require("./video-analysis-player-delivery-database.js");
 const { listAnalysisFacts } = require("./video-analysis-intelligence-database.js");
 const {
   attachClipSharingState,
@@ -933,7 +935,10 @@ async function handleVideoAnalysisRequest(req, res, actor) {
                         ? await listMediaWorkspace(query, actor)
                         : action === "portable-media"
                           ? await listPortableMedia(query, actor)
+                          : action === "player-clip-delivery-status"
+                            ? await listPlayerClipDeliveryStatus(query, actor)
             : await listClips(query, actor);
+    if (action === "player-clip-delivery-status") res.setHeader("Cache-Control", "private, no-store");
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
@@ -1001,6 +1006,8 @@ async function handleVideoAnalysisRequest(req, res, actor) {
                                                                 ? await openPortableMedia(body, actor)
                                                                 : action === "revoke-portable-media"
                                                                   ? await revokePortableMedia(body, actor)
+                                                                  : action === "resume-player-clip-delivery"
+                                                                    ? await resumePlayerClipDelivery(body, actor)
                                       : { ok: false, status: 400, reason: "Unsupported Video Analysis action." };
   return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
 }

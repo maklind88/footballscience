@@ -11,6 +11,7 @@ const {
 const {
   PORTABLE_MEDIA_BUCKET,
   PLAYER_CLIP_DELIVERY,
+  PLAYER_UNIT_SHARE_MODE,
   canActorAccessPortableAsset,
   normalizePortableReservation,
   portableAssetClient,
@@ -22,6 +23,13 @@ const {
   readyDuplicate,
   validateReservationReferences,
 } = require("./video-analysis-portable-governance.js");
+const {
+  exactPlayerViewRecipients,
+  playerDeliveryAccess,
+  recipientIdOf,
+  unitDeliveryMetadata,
+  validatePlayerClipResume,
+} = require("./video-analysis-player-delivery-database.js");
 const {
   createPortablePlaybackUrl,
   createPortableUpload,
@@ -87,18 +95,28 @@ async function markAsset(asset, status, metadata = {}, expectedStatus = "") {
 }
 
 async function insertTargets(asset, targets = [], actor = {}) {
+  const rows = targets.map((target) => ({
+    organization_id: asset.organization_id,
+    team_id: asset.team_id,
+    asset_id: asset.id,
+    target_type: target.targetType,
+    target_id: target.targetId,
+    access_level: target.accessLevel,
+    status: "active",
+    created_by: actor.id,
+  }));
+  if (asset.manifest?.shareMode === PLAYER_UNIT_SHARE_MODE) {
+    const result = await insertRow("video_portable_media_share_targets", rows);
+    if (!result.ok) return result;
+    const saved = rowList(result);
+    if (!exactPlayerViewRecipients(asset, saved, actorScope(actor)).length) {
+      return { ok: false, status: 409, reason: "The selected Unit clip recipients could not be confirmed." };
+    }
+    return { ok: true, targets: saved };
+  }
   const saved = [];
-  for (const target of targets) {
-    const result = await insertRow("video_portable_media_share_targets", {
-      organization_id: asset.organization_id,
-      team_id: asset.team_id,
-      asset_id: asset.id,
-      target_type: target.targetType,
-      target_id: target.targetId,
-      access_level: target.accessLevel,
-      status: "active",
-      created_by: actor.id,
-    });
+  for (const row of rows) {
+    const result = await insertRow("video_portable_media_share_targets", row);
     if (!result.ok) return result;
     saved.push(...rowList(result));
   }
@@ -109,13 +127,13 @@ async function readyPlayerClip(input, actor, assetId) {
   const match = await findAsset(assetId, actor);
   if (!match.ok) return match;
   const asset = match.asset;
-  const target = input.targets[0];
-  if (asset.status !== "ready" || asset.visibility !== "targets" || asset.manifest?.delivery !== PLAYER_CLIP_DELIVERY ||
-    asset.clip_id !== input.clipId) return null;
+  if (asset.status !== "ready" || asset.owner_id !== input.scope.actorId || asset.visibility !== "targets" || asset.manifest?.delivery !== PLAYER_CLIP_DELIVERY ||
+    asset.clip_id !== input.clipId || asset.manifest.shareMode !== input.manifest.shareMode) return null;
   const recipients = await targetsForAssets([asset.id], input.scope);
   if (!recipients.ok) return recipients;
-  if (recipients.targets.length !== 1 || !recipients.targets.some((row) =>
-    row.target_type === "player" && row.target_id === target.targetId && row.access_level === "view")) return null;
+  const confirmed = exactPlayerViewRecipients(asset, recipients.targets, input.scope);
+  const requested = input.targets.map((target) => target.targetId).sort();
+  if (confirmed.length !== requested.length || !confirmed.every((id, index) => id === requested[index])) return null;
   return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, asset: portableAssetClient(asset, recipients.targets, actor), upload: null } };
 }
 
@@ -173,7 +191,7 @@ async function reservePortableMedia(payload = {}, actor = {}) {
     status: "uploading",
     upload_expires_at: uploadExpiresAt,
     manifest: input.manifest,
-    metadata: { uploadProtocol: "tus-1.0", portableSchema: "football-science-portable-review-v1" },
+    metadata: { uploadProtocol: "tus-1.0", portableSchema: "football-science-portable-review-v1", ...unitDeliveryMetadata(input) },
   });
   if (!inserted.ok) return inserted;
   const asset = rowResult(inserted);
@@ -301,6 +319,14 @@ async function completePortableMedia(payload = {}, actor = {}) {
   const { asset } = found;
   if (asset.owner_id !== actorScope(actor).actorId) return { ok: false, status: 403, reason: "Only the publisher can complete this review." };
   const playerClip = asset.manifest?.delivery === PLAYER_CLIP_DELIVERY;
+  if (playerClip && asset.manifest.shareMode === PLAYER_UNIT_SHARE_MODE) {
+    const scope = actorScope(actor);
+    const recipients = await targetsForAssets([asset.id], scope);
+    if (!recipients.ok) return recipients;
+    if (!exactPlayerViewRecipients(asset, recipients.targets, scope).length) {
+      return { ok: false, status: 409, reason: "The selected Unit clip recipients could not be confirmed." };
+    }
+  }
   if (playerClip && asset.status === "ready") return completedAssetResponse(asset, actor);
   if (asset.status !== "uploading") return { ok: false, status: 409, reason: "This review is not waiting for an upload." };
   if (playerClip) return completePlayerClip(asset, actor);
@@ -323,6 +349,32 @@ async function completePortableMedia(payload = {}, actor = {}) {
     return { ok: false, status: saved.status || 409, reason: saved.reason || "The portable review could not be finalized." };
   }
   return completedAssetResponse(rowResult(saved), actor);
+}
+
+async function resumePlayerClipDelivery(payload = {}, actor = {}, { readRows = selectRows, ...accessDependencies } = {}) {
+  const clipId = normalizeUuid(payload.clipId).toLowerCase();
+  const assetId = normalizeUuid(payload.assetId).toLowerCase();
+  const recipientId = recipientIdOf(payload.recipientId);
+  if (!clipId || !assetId || !recipientId) {
+    return { ok: false, status: 400, reason: "Choose a clip, recipient and existing delivery." };
+  }
+  const access = await playerDeliveryAccess(actor, accessDependencies);
+  if (!access.ok) return access;
+  const found = await findAsset(assetId, actor);
+  if (!found.ok) return found;
+  const { asset } = found;
+  if (asset.owner_id !== access.scope.actorId || asset.clip_id !== clipId || asset.manifest?.delivery !== PLAYER_CLIP_DELIVERY) {
+    return { ok: false, status: 404, reason: "This player clip delivery was not found." };
+  }
+  const recipients = await targetsForAssets([asset.id], access.scope);
+  if (!recipients.ok) return recipients;
+  const eligible = await validatePlayerClipResume({ clipId, recipientId, asset, targets: recipients.targets, access }, readRows);
+  if (!eligible.ok) return eligible;
+  if (asset.status === "ready") return completedAssetResponse(asset, actor);
+  if (asset.status !== "uploading") {
+    return { ok: false, status: 409, reason: "This player clip delivery needs a new upload." };
+  }
+  return completePlayerClip(asset, actor);
 }
 
 async function listPortableMedia(query = {}, actor = {}) {
@@ -404,5 +456,6 @@ module.exports = {
   listPortableMedia,
   openPortableMedia,
   reservePortableMedia,
+  resumePlayerClipDelivery,
   revokePortableMedia,
 };

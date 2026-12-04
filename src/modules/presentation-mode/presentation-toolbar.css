@@ -87,3 +87,21 @@
   .presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool { width: 100%; min-width: 0; min-height: 44px; }
   .presentation-control-bar.is-organized .presentation-history-controls .presentation-keynote-tool { width: 44px; }
 }
+
+/* Slide commands use distinct silhouettes, equal hit targets and accessible names. */
+.presentation-control-bar.is-organized .presentation-pass-controls .presentation-command-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 10px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent;
+  color: #bccbd4; box-shadow: none;
+}
+.presentation-control-bar.is-organized .presentation-pass-controls .presentation-command-icon:hover {
+  color: #fff; background: #ffffff0b;
+}
+.presentation-control-bar.is-organized .presentation-pass-controls details[open] > .presentation-command-icon {
+  color: #a8efc6; border-color: #8bedb52e; background: #8bedb512;
+}
+.presentation-control-bar.is-organized .presentation-command-icon .has-svg,
+.presentation-control-bar.is-organized .presentation-command-icon svg {
+  width: 22px; height: 22px; flex-basis: 22px;
+}

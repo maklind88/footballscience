@@ -194,9 +194,8 @@ export function createPresentationModeRenderer(options = {}) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor });
     return `
       <details class="presentation-theme-menu" data-presentation-theme-menu>
-        <summary class="presentation-tool-button presentation-theme-button" aria-label="Open slide theme picker">
-          <span class="presentation-theme-button-mark" aria-hidden="true" style="--mark-a: ${escapeHtml(style.accentColor)}; --mark-b: ${escapeHtml(style.backgroundColor)};"></span>
-          <strong>Theme</strong>
+        <summary class="presentation-tool-button presentation-theme-button presentation-command-icon" aria-label="Open slide theme picker" title="Theme">
+          ${renderToolbarIcon("theme")}
         </summary>
         <div class="presentation-theme-popover presentation-menu-panel" role="group" aria-label="Slide theme">
           ${renderMenuHeader("Theme", escapeHtml, "Choose a look for this slide, then fine-tune its colors.")}
@@ -435,13 +434,13 @@ export function createPresentationModeRenderer(options = {}) {
 
   function renderInsertControl(model = {}) {
     return `<details class="presentation-insert-menu" data-presentation-insert-menu>
-      <summary class="presentation-tool-button presentation-insert-button" aria-label="Insert content">Insert</summary>
+      <summary class="presentation-tool-button presentation-insert-button presentation-command-icon" aria-label="Insert content" title="Insert content">${renderToolbarIcon("insert")}</summary>
       ${renderInsertGallery({ model, shapes: shapeOptions, symbols: symbolOptions, escapeHtml })}
     </details>`;
   }
 
   function renderNewSlideControl() {
-    return `<button type="button" class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout" aria-haspopup="dialog">${renderToolbarIcon("add")}New Slide</button>`;
+    return `<button type="button" class="presentation-tool-button presentation-new-slide-button presentation-command-icon" data-presentation-add-info-menu aria-label="Choose new slide layout" title="New slide" aria-haspopup="dialog">${renderToolbarIcon("slideAdd")}</button>`;
   }
 
   function renderToolbarIcon(type = "tool") {
@@ -461,9 +460,9 @@ export function createPresentationModeRenderer(options = {}) {
     const accessibleLabel = options.ariaLabel || label;
     return `
       <details class="presentation-tool-popover" ${attributes}>
-        <summary class="presentation-keynote-tool" title="${escapeHtml(options.title || label)}" aria-label="${escapeHtml(accessibleLabel)}">
+        <summary class="presentation-keynote-tool${options.iconOnly ? " presentation-command-icon" : ""}" title="${escapeHtml(options.title || label)}" aria-label="${escapeHtml(accessibleLabel)}">
           ${renderToolbarIcon(options.icon || "tool", options.iconLabel || "")}
-          <span>${escapeHtml(label)}</span>
+          ${options.iconOnly ? "" : `<span>${escapeHtml(label)}</span>`}
         </summary>
         <div class="presentation-tool-popover-panel presentation-menu-panel" role="group" aria-label="${escapeHtml(`${label} tools`)}">
           ${renderMenuHeader(label, escapeHtml)}
@@ -639,7 +638,7 @@ export function createPresentationModeRenderer(options = {}) {
         <button type="button" class="presentation-send-slide-action" data-presentation-send-slide>Copy &amp; open</button>
       </div>` : ""}`,
       `data-presentation-slide-actions-menu ${editable ? "data-presentation-send-slide-menu" : ""}`,
-      { icon: "more", ariaLabel: "Slide actions", title: "Slide actions" }
+      { icon: "more", iconOnly: true, ariaLabel: "Slide actions", title: "Slide actions" }
     );
   }
 

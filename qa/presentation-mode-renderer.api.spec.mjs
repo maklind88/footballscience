@@ -328,7 +328,7 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(controlHtml).toContain("data-presentation-add-info-menu");
   expect(controlHtml).toContain("data-presentation-add-info");
   expect(controlHtml).toContain('aria-haspopup="dialog"');
-  expect(controlHtml.replace(/\s+/g, " ")).toContain("New Slide");
+  expect(controlHtml).toContain('aria-label="Choose new slide layout"');
   expect(availableSlideTemplates(model).map(item => item.value)).toEqual(expect.arrayContaining(['text', 'title-subtitle', 'video', 'match-squad', 'starting-xi']));
   expect(availableSlideTemplates(model).map(item => item.value)).not.toContain('leaderboard');
   expect(controlHtml).toContain("data-presentation-delete-slide");

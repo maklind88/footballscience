@@ -2231,9 +2231,10 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 }
 
 .video-analysis-code-window-dock .video-analysis-moment-tag-row {
+  --video-analysis-moment-column-gap: 4px;
   display: grid;
   grid-template-columns: repeat(var(--video-analysis-moment-cols, 2), minmax(0, 1fr));
-  gap: 4px;
+  gap: 4px var(--video-analysis-moment-column-gap);
   min-width: 0;
 }
 
@@ -2242,9 +2243,10 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 }
 
 .video-analysis-outcome-buttons {
-  display: grid;
+  --video-analysis-outcome-columns: var(--video-analysis-moment-cols, 2);
+  display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -2260,6 +2262,23 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   border-radius: 5px;
   padding: 4px 5px;
   font-size: 9px;
+}
+
+.video-analysis-code-window-dock .video-analysis-outcome-tag-button {
+  box-sizing: border-box;
+  flex: 0 0 calc((100% - (var(--video-analysis-outcome-columns) - 1) * var(--video-analysis-moment-column-gap)) / var(--video-analysis-outcome-columns) / 2);
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding-inline: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.video-analysis-code-window-dock .video-analysis-outcome-tag-button :is(.video-analysis-code-button__label, .video-analysis-code-button__meta, kbd) {
+  max-width: 100%;
+  align-self: center;
+  overflow-wrap: anywhere;
 }
 
 .video-analysis-code-window-dock .video-analysis-template-builder.is-coding .video-analysis-code-button {
@@ -6759,8 +6778,8 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
     gap: 8px;
   }
 
-  .video-analysis-code-window-dock :is(.video-analysis-template-scroll > .video-analysis-moment-tag-row, .video-analysis-outcome-buttons) {
-    grid-template-columns: minmax(0, 1fr);
+  .video-analysis-code-window-dock .video-analysis-template-scroll > .video-analysis-moment-tag-row {
+    --video-analysis-moment-cols: 1;
   }
 
   .video-analysis-fs-player-deck .video-analysis-player__bar,

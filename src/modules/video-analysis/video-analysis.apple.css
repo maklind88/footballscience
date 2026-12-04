@@ -427,7 +427,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-code-window-dock .video-analysis-code-group > .video-analysis-moment-tag-row {
-  column-gap: var(--video-analysis-tag-column-gap, 6px);
+  --video-analysis-moment-column-gap: var(--video-analysis-tag-column-gap, 6px);
 }
 
 #analysisRoomWorkspace .video-analysis-code-window-dock .video-analysis-code-group {

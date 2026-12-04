@@ -29,11 +29,12 @@ export function renderUnitLauncher(state = {}, hotkey = "") {
 
 function renderOutcomeButton(state, name, color, hotkey) {
   const shortcut = codingHotkeyMarkup(hotkey);
+  const label = name === "Development" ? "Develop<wbr>ment" : escapeHtml(name);
   return `
     <button type="button" class="video-analysis-code-button video-analysis-outcome-tag-button"
       data-video-analysis-outcome-tag="${name}" style="--video-analysis-button-color: ${color}"
       aria-label="Mark clip as ${name}" ${shortcut.attribute}>
-      <span class="video-analysis-code-button__label">${name}</span>
+      <span class="video-analysis-code-button__label">${label}</span>
       ${shortcut.badge}
       ${renderTagButtonFeedback(state, `outcome:${name}`)}
     </button>

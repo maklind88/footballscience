@@ -1540,6 +1540,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
       return { id: button.dataset.videoAnalysisCodeButton, x, y, width };
     });
     const launchers = el.parentElement.querySelectorAll(".video-analysis-moment-tag-row > button");
+    const outcomes = el.parentElement.querySelectorAll(".video-analysis-outcome-tag-button");
     return {
       ids: buttons.map(button => button.id),
       visualIds: [...buttons].sort((a, b) => a.x - b.x || a.y - b.y).map(button => button.id),
@@ -1550,6 +1551,10 @@ test("Code window fills tag buttons from top to bottom before the next column", 
         const { x, width } = launcher.getBoundingClientRect();
         return buttons.some(button => Math.abs(button.x - x) < 0.5 && Math.abs(button.width - width) < 0.5);
       }),
+      outcomesHalfWidth: outcomes.length === 2 && launchers.length === 2 && [...outcomes].every(outcome => (
+        Math.abs(outcome.getBoundingClientRect().width * 2 - launchers[0].getBoundingClientRect().width) < 0.5
+        && outcome.scrollWidth <= outcome.clientWidth + 1
+      )),
     };
   });
   const desktop = await readOrder();
@@ -1558,6 +1563,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
   expect(desktop.visualIds).toEqual(desktop.ids);
   expect(desktop.overflow).toBe(false);
   expect(desktop.launchersAligned).toBe(true);
+  expect(desktop.outcomesHalfWidth).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("tag-column-order-desktop.png") });
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 760 });
@@ -1567,6 +1573,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
     expect(mobile.visualIds).toEqual(desktop.ids);
     expect(mobile.overflow).toBe(false);
     expect(mobile.launchersAligned).toBe(true);
+    expect(mobile.outcomesHalfWidth).toBe(true);
   }
   await page.setViewportSize({ width: 1418, height: 763 });
   await page.locator("[data-video-analysis-code-mode]").click();
@@ -1576,6 +1583,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
     visualIds: desktop.ids,
     overflow: false,
     launchersAligned: true,
+    outcomesHalfWidth: true,
   });
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
 });

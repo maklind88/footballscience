@@ -163,7 +163,8 @@ function statusRecord(delivery, clipId, { scope, recipientId, now, unitIds, unit
 
 function teamStatusRecord(row, context) {
   const { scope, recipientId, canWrite } = context;
-  if (!row.links?.some((link) => hasScope(link, scope) && link.player_id === recipientId && link.clip_instance_id === row.id)) return null;
+  if (!Array.isArray(row.links)
+    || !row.links.some((link) => hasScope(link, scope) && link.player_id === recipientId && link.clip_instance_id === row.id)) return null;
   const published = statusRecord(row.published?.[0], row.id, context);
   if (published?.status === "ready") {
     // A new copy of the same clip does not erase an earlier view of an active copy.
@@ -198,7 +199,8 @@ async function listPlayerClipDeliveryStatus(query = {}, actor = {}, { readRows =
   const result = await readRows("video_clip_instances", statusParams(access.scope, clipIds, recipientId, context)).catch(() => unavailable);
   if (!result.ok || !Array.isArray(result.payload)) return unavailable;
   const deliveries = result.payload.filter((row) => wanted.has(row?.id)).map((row) => includeTeamShared
-    ? teamStatusRecord(row, context) : statusRecord(row.deliveries?.[0], row.id, context)).filter(Boolean);
+    ? teamStatusRecord(row, context)
+    : statusRecord(Array.isArray(row.deliveries) ? row.deliveries[0] : null, row.id, context)).filter(Boolean);
   return { ok: true, payload: { deliveries } };
 }
 

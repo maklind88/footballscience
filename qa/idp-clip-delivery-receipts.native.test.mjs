@@ -53,14 +53,14 @@ test("Clip Bank sees another coach's ready shares without exposing their pending
       assert.equal(params.get(`${alias}.export_manifest_id`), "not.is.null");
     }
     return rows({
-      published: [asset(latestAsset)],
+      published: [asset(latestAsset, { published_at: null })],
       attempt: [asset(pendingAsset, { owner_id: coach, status: "failed" })],
     })();
   };
   const status = await delivery.listPlayerClipDeliveryStatus(inClipBank, staff, { ...dependencies, readRows });
   assert.deepEqual(status.payload.deliveries, [{
     clipId, recipientId: playerId, status: "ready", targetCount: 1, canManage: false,
-    updatedAt: publishedAt, publishedAt,
+    updatedAt: publishedAt, publishedAt: "",
   }]);
   const peerPending = { attempt: [asset(pendingAsset, { status: "uploading" })] };
   assert.deepEqual((await delivery.listPlayerClipDeliveryStatus(inClipBank, staff, {
@@ -112,6 +112,7 @@ test("Clip Bank suppresses records outside the exact active IDP link, team, or r
     { links: [{ ...link(), team_id: "other-team" }], published: [asset(latestAsset)] },
     { published: [asset(latestAsset, { team_id: "other-team" })] },
     { published: [asset(latestAsset, { recipients: [grant(latestAsset, teammate, viewedAt)] })] },
+    { published: [asset(latestAsset, { status: "unrecognized" })] },
     { published: [asset(latestAsset, { recipients: [{ ...grant(latestAsset), status: "archived" }] })] },
     { published: [asset(latestAsset, { recipients: [{ ...grant(latestAsset), access_level: "download" }] })] },
   ]) {

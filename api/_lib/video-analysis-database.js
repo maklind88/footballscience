@@ -22,7 +22,7 @@ const {
   rejectForbiddenPayload,
   selectRows,
 } = require("./video-analysis-database-core.js");
-const { listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
+const { DISCONNECTED_VIDEO_STATUS, disconnectVideoLink, listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
 const { listCodingTemplates, saveCodingTemplate } = require("./video-analysis-coding-template-database.js");
 const {
   archivePresentation,
@@ -299,6 +299,9 @@ async function createLocalVideoSource(payload, actor) {
   const scope = { organizationId: normalized.organizationId, teamId: normalized.teamId };
   const matchMetadata = { eventType: normalized.eventType, scheduleEventId: normalized.scheduleEventId, scheduleDayKey: normalized.scheduleDayKey || normalized.matchDate, linkedFrom: "video-analysis-library" };
   let video = await findExistingVideo(scope, normalized.localVideoIdentifier);
+  if (video && normalized.matchId && normalized.matchId !== video.match_id) {
+    return { ok: false, status: 409, reason: "This file is registered to another match or training session." };
+  }
   let matchId = video?.match_id || normalized.matchId;
   let match = null;
   if (!matchId) {
@@ -356,6 +359,16 @@ async function createLocalVideoSource(payload, actor) {
     created_by: normalized.actorId,
   });
   if (!sourceResult.ok && sourceResult.status !== 409) return sourceResult;
+  if (video.status === DISCONNECTED_VIDEO_STATUS) {
+    const params = buildTeamParams(scope);
+    params.set("id", `eq.${video.id}`);
+    params.set("match_id", `eq.${video.match_id}`);
+    params.set("status", `eq.${DISCONNECTED_VIDEO_STATUS}`);
+    const linked = await patchRows("video_videos", params, { status: "active" });
+    if (!linked.ok) return linked;
+    if (!linked.payload?.length) return { ok: false, status: 409, reason: "The video link changed. Reload and try again." };
+    video = linked.payload[0];
+  }
   return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, match, video, source: sourceResult.payload?.[0] || null } };
 }
 
@@ -943,6 +956,11 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 60);
+  if (action === "disconnect-video-link") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await disconnectVideoLink(body, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   const result =
     action === "create-local-video-source"
       ? await createLocalVideoSource(body, actor)

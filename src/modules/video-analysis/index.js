@@ -3272,10 +3272,11 @@ async function handleFileSelection(file, context = {}, options = {}) {
   const run = ensureRuntime(context);
   const session = run.store.getState();
   const previous = session.videoRef;
+  let reference;
   run.localVideoRestoreRequest = null;
   try {
     const capabilities = browserFileAccessCapabilities(context.win || window);
-    const reference = await createLocalVideoReference(file, context.win || window);
+    reference = await createLocalVideoReference(file, context.win || window);
     if (!isSameVideoSession(session, run.store.getState())) {
       revokeLocalVideoReference(reference, context.win || window);
       return;
@@ -3342,9 +3343,13 @@ async function handleFileSelection(file, context = {}, options = {}) {
     });
     run.store.update((state) => {
       const preservePlaybackPreparation = shouldPreservePlaybackPreparation(state);
+      const match = payload.match || state.match || { id: payload.video?.match_id, title: reference.displayName };
+      const disconnected = state.match?.disconnected_video_ids;
       return {
         ...state,
-        match: payload.match || state.match || { id: payload.video?.match_id, title: reference.displayName },
+        match: disconnected?.length && match.id === state.match?.id
+          ? { ...match, disconnected_video_ids: disconnected.filter(id => id !== payload.video?.id) }
+          : match,
         video: payload.video,
         source: payload.source,
         pendingScheduleLink: null,
@@ -3380,7 +3385,13 @@ async function handleFileSelection(file, context = {}, options = {}) {
     await loadClips();
   } catch (error) {
     if (isSameVideoSession(session, run.store.getState())) {
-      run.store.setState({ status: "error", error: error.message || "Could not load video." });
+      const clearUnregistered = session.match?.disconnected_video_ids?.length && !session.video?.id
+        && reference && run.store.getState().videoRef === reference;
+      if (clearUnregistered) revokeLocalVideoReference(reference, context.win || window);
+      run.store.setState({
+        ...(clearUnregistered ? { videoRef: null, nativePlaybackReady: false, bridgeFallbackRecommended: false, ...localVideoStatusPatch("none", "No video linked") } : {}),
+        status: "error", error: error.message || "Could not load video.",
+      });
     }
   }
 }
@@ -4707,6 +4718,10 @@ export function handleClick(event, context = {}) {
   const libraryItem = target.closest("[data-video-analysis-open-library-item]");
   if (libraryItem) {
     libraryController().openLibraryItem(libraryItem.dataset.videoAnalysisOpenLibraryItem, context);
+    return true;
+  }
+  if (target.closest("[data-video-analysis-disconnect-video]")) {
+    void libraryController().disconnectVideo(context);
     return true;
   }
   const loadVideo = target.closest("[data-video-analysis-load]");

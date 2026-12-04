@@ -10,6 +10,7 @@ const {
 } = require("./video-analysis-database-core.js");
 
 const VIDEO_ANALYSIS_SCHEMA = "footballscience-video-analysis-v2";
+const DISCONNECTED_VIDEO_STATUS = "missing-local-file";
 
 function rowList(result) {
   return result.ok && Array.isArray(result.payload) ? result.payload : [];
@@ -61,7 +62,9 @@ function actorIdentifier(actor = {}) {
 
 function videoMatchFromRow(row = {}, related = {}, actor = {}) {
   const metadata = normalizeMetadata(row.metadata);
-  const videos = related.videosByMatch?.get(row.id) || [];
+  const recordedVideos = related.videosByMatch?.get(row.id) || [];
+  const videos = recordedVideos.filter(video => video.status !== DISCONNECTED_VIDEO_STATUS);
+  const disconnectedVideoIds = recordedVideos.filter(video => video.status === DISCONNECTED_VIDEO_STATUS).map(video => video.id);
   const sourceCandidates = videos.flatMap((video) => related.sourcesByVideo?.get(video.id) || []);
   const preferredActorId = actorIdentifier(actor);
   const latestSource = sourceCandidates.find((source) => preferredActorId && source.created_by === preferredActorId)
@@ -78,6 +81,7 @@ function videoMatchFromRow(row = {}, related = {}, actor = {}) {
     schedule_day_key: normalizeText(metadata.scheduleDayKey || metadata.schedule_day_key, 40) || normalizeVideoDate(row.match_date),
     latest_video: latestVideo,
     latest_source: latestSource,
+    disconnected_video_ids: disconnectedVideoIds,
     video_count: videos.length,
     source_count: sourceCandidates.length,
     clip_count: related.clipCounts?.get(row.id) || 0,
@@ -245,7 +249,25 @@ async function updateMatchLink(payload, actor) {
     : result;
 }
 
+async function disconnectVideoLink(payload, actor) {
+  rejectForbiddenPayload(payload);
+  const matchId = normalizeUuid(payload.matchId);
+  const videoId = normalizeUuid(payload.videoId);
+  if (!matchId || !videoId) return { ok: false, status: 400, reason: "A match and video are required." };
+  const params = buildTeamParams(actorScope(actor));
+  params.set("match_id", `eq.${matchId}`);
+  params.set("id", `eq.${videoId}`);
+  params.set("status", "neq.archived");
+  // Keep the video ID, source and all clip references intact.
+  const result = await patchRows("video_videos", params, { status: DISCONNECTED_VIDEO_STATUS });
+  if (!result.ok) return result;
+  if (!rowList(result).length) return { ok: false, status: 404, reason: "The video is not linked to this match." };
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, videoId, matchId } };
+}
+
 module.exports = {
+  DISCONNECTED_VIDEO_STATUS,
+  disconnectVideoLink,
   listMatches,
   normalizeMetadata,
   normalizeVideoDate,

@@ -76,6 +76,7 @@ export function renderVideoPlayer(state = {}) {
     || ((hasVideo || hasLinkedMetadata) && (activeAngle?.label || ref?.displayName))
     || matchTitle || "No video linked";
   const portablePlayback = Boolean(state.mediaProduction?.portable?.playback?.active);
+  const canDisconnect = state.canEdit && state.match?.id && state.video?.id && activeAngle?.primary && !portablePlayback;
   const currentMs = Math.max(0, Math.round(Number(state.timeline?.playheadMs || 0)));
   const durationMs = Math.max(0, Math.round(Number(ref?.durationMs || 0)), Math.round(Number(getTimelineDurationMs(state) || 0)));
   const codeModeActive = state.fsPlayer?.mode === "code";
@@ -88,7 +89,7 @@ export function renderVideoPlayer(state = {}) {
           <p class="video-analysis-kicker">FS Player</p>
           <h2>${escapeHtml(title)}</h2>
         </div>
-        ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared })}
+        ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
       </div>
       <div class="video-analysis-video-frame${state.mediaProduction?.viewMode === "compare" && !portablePlayback ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>
         ${

@@ -32,6 +32,13 @@ export function createVideoRepository(context = {}) {
       const params = typeof options === "number" ? { limit: options } : options;
       return requestJson(buildVideoAnalysisApiUrl("matches", params), { method: "GET" }, getAuthToken);
     },
+    disconnectVideoLink({ matchId, videoId }) {
+      const action = "disconnect-video-link";
+      return requestJson(buildVideoAnalysisApiUrl(action), {
+        method: "POST",
+        body: JSON.stringify({ action, matchId, videoId }),
+      }, getAuthToken);
+    },
     updateMatchLink(payload = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("update-match-link"),

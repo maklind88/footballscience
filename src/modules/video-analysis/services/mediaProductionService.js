@@ -89,7 +89,8 @@ export function primaryMediaAngleForState(state = {}) {
 export function mediaAnglesForState(state = {}) {
   const primary = primaryMediaAngleForState(state);
   const values = Array.isArray(state.mediaProduction?.angles) ? state.mediaProduction.angles : [];
-  const normalized = values.map(normalizeMediaAngle);
+  const disconnected = new Set(state.match?.disconnected_video_ids || []);
+  const normalized = values.map(normalizeMediaAngle).filter(angle => !disconnected.has(angle.videoId));
   const primaryIndex = normalized.findIndex((angle) => (
     angle.id === primary.id
     || (angle.localVideoIdentifier && angle.localVideoIdentifier === primary.localVideoIdentifier)

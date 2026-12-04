@@ -31,22 +31,99 @@ async function openDay(page, day) {
 }
 const overview = page => page.getByRole("button", { name: "Overview", exact: true }).click();
 
-async function setup(page) {
-  await page.addInitScript(({ days, originals }) => {
+async function setup(page, { disconnect = false } = {}) {
+  await page.addInitScript(({ days, originals, disconnect }) => {
+    const original = structuredClone(days[0]);
+    const markDisconnected = () => Object.assign(days[0], {
+      latest_video: null, latest_source: null, video_count: 0, disconnected_video_ids: [original.latest_video.id],
+    });
+    if (disconnect) {
+      if (sessionStorage.getItem("smoke-video-disconnected")) markDisconnected();
+      let attempts = 0;
+      window.__videoAnalysisSmokeRequest = (url, options) => {
+        const action = url.searchParams.get("action");
+        if (action === "disconnect-video-link") {
+          if (++attempts === 1) return Response.json({ ok: false, reason: "Could not disconnect the video." }, { status: 503 });
+          markDisconnected();
+          sessionStorage.setItem("smoke-video-disconnected", "1");
+          return Response.json({ ok: true });
+        }
+        if (action === "create-local-video-source") {
+          const input = JSON.parse(options.body);
+          const video = { id: "replacement-video", match_id: original.id, title: input.displayName, local_video_identifier: input.localVideoIdentifier };
+          const source = { id: "replacement-source", match_id: original.id, video_id: video.id, display_name: video.title };
+          Object.assign(days[0], { latest_video: video, latest_source: source, video_count: 1 });
+          return Response.json({ match: days[0], video, source });
+        }
+        return null;
+      };
+    }
     window.__videoAnalysisSmokeMatches = days;
     window.__videoAnalysisSmokeClips = originals;
     window.__videoAnalysisSmokeMediaAngles = [{
-      id: days[0].latest_source.id,
-      matchId: days[0].id,
-      videoId: days[0].latest_video.id,
-      label: days[0].latest_source.display_name,
+      id: original.latest_source.id,
+      matchId: original.id,
+      videoId: original.latest_video.id,
+      label: original.latest_source.display_name,
       role: "primary",
       primary: true,
     }];
     Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
-  }, { days: [seattle, training], originals });
+  }, { days: [seattle, training], originals, disconnect });
   await page.goto(pagePath);
 }
+
+test("Settings disconnects the selected link without deleting tags and accepts a replacement after reload", async ({ page }) => {
+  await setup(page, { disconnect: true });
+  await openDay(page, seattle);
+  await tagCount(page, 38);
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Disconnect video?" });
+  const askToDisconnect = async () => {
+    await settings.click();
+    await page.getByRole("menuitem", { name: "Disconnect video" }).click();
+    await expect(dialog).toContainText(seattle.latest_video.title);
+  };
+  const requests = () => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "disconnect-video-link"));
+  await askToDisconnect();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(await requests()).toEqual([]);
+  await expect(header(page)).toHaveText(seattle.latest_video.title);
+
+  await askToDisconnect();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(page.getByText("Could not disconnect the video.", { exact: true })).toBeVisible();
+  await expect(header(page)).toHaveText(seattle.latest_video.title);
+  await askToDisconnect();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Load local match video" })).toBeVisible();
+  await expect(header(page)).toHaveText(seattle.title);
+  await tagCount(page, 38);
+  expect((await requests()).at(-1).body).toEqual({
+    action: "disconnect-video-link", matchId: seattle.id, videoId: seattle.latest_video.id,
+  });
+
+  await page.reload();
+  await openDay(page, seattle);
+  await expect(page.getByRole("button", { name: "Load local match video" })).toBeVisible();
+  await page.getByRole("button", { name: "Cameras and media", exact: true }).click();
+  const cameras = page.getByRole("dialog", { name: "Cameras and media", exact: true });
+  await expect(cameras).toBeVisible();
+  await expect(cameras).not.toContainText(seattle.latest_video.title);
+  await page.keyboard.press("Escape");
+  await tagCount(page, 38);
+  await page.locator("[data-video-analysis-file]").setInputFiles({
+    name: "correct-seattle.mp4", mimeType: "video/mp4",
+    buffer: Buffer.from("ftypisommp42moovtrakmdiahdlrstsdavc1"),
+  });
+  await expect(header(page)).toHaveText("correct-seattle.mp4");
+  const writes = await page.evaluate(() => window.__videoAnalysisRequests.filter(r => /^(create-local-video-source|save-tag|save-clip|save-presentation|save-timeline|archive-)/.test(r.action)));
+  expect(writes.map(r => r.action)).toEqual(["create-local-video-source"]);
+  expect(writes[0].body).toMatchObject({ matchId: seattle.id, displayName: "correct-seattle.mp4" });
+  await overview(page);
+  await openDay(page, training);
+  await expect(header(page)).toHaveText(training.latest_video.title);
+});
 
 test("first opening Seattle loads tags without waiting for a local file handle", async ({ page }) => {
   await setup(page);

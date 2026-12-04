@@ -175,7 +175,7 @@ export async function persistLocalVideoHandle({ state = {}, context = {}, handle
 export async function restoreLocalVideoHandleForState({ state = {}, context = {}, requestReadPermission = false } = {}) {
   const win = context.win || window;
   const identity = buildLocalVideoHandleIdentity(state, context);
-  if (!hasPersistentIdentity(identity)) {
+  if ((!state.video?.id && state.match?.disconnected_video_ids?.length) || !hasPersistentIdentity(identity)) {
     return {
       ok: false,
       reason: "missing-metadata",

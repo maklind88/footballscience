@@ -5,6 +5,7 @@ import {
 } from "./services/videoLibraryService.js";
 import { createInitialMediaProductionState } from "./services/mediaProductionService.js";
 import { createDefaultTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
 function selectedSessionPatch(state, item) {
   return {
@@ -214,10 +215,66 @@ export function createVideoLibraryController(deps = {}) {
     }
   }
 
+  let disconnecting = false;
+  async function disconnectVideo(context = {}) {
+    const run = ensureRuntime(context);
+    const before = run.store.getState();
+    const matchId = before.match?.id;
+    const videoId = before.video?.id;
+    if (disconnecting || !before.canEdit || !matchId || !videoId || before.status === "saving-source") return false;
+    const isCurrent = () => {
+      const current = run.store.getState();
+      return current.sessionRevision === before.sessionRevision && current.match?.id === matchId && current.video?.id === videoId;
+    };
+    disconnecting = true;
+    try {
+      const fileName = before.source?.display_name || before.video.title || "this video";
+      const confirmed = await confirmPlatformAction({
+        eyebrow: "FS Player",
+        title: "Disconnect video?",
+        message: `Disconnect "${fileName}" from this session for the team? The file, tags and playlists will not be deleted.`,
+        confirmLabel: "Disconnect",
+        win: context.win || window,
+      });
+      if (!confirmed || !isCurrent() || !run.store.getState().canEdit) return false;
+      run.store.setState({ status: "disconnecting-video", error: "" });
+      await run.videos.disconnectVideoLink({ matchId, videoId });
+      if (!isCurrent()) {
+        await loadLibrary({ silent: true });
+        return true;
+      }
+      revokeLocalVideoReference(run.store.getState().videoRef, context.win || window);
+      run.store.update(state => ({
+        ...state,
+        sessionRevision: (state.sessionRevision || 0) + 1,
+        match: { ...state.match, disconnected_video_ids: [...new Set([...(state.match.disconnected_video_ids || []), videoId])] },
+        video: null,
+        source: null,
+        videoRef: null,
+        localFileHandleIdentity: null,
+        nativePlaybackReady: false,
+        bridgeFallbackRecommended: false,
+        playbackPreparation: { active: false, token: "" },
+        mediaProduction: createInitialMediaProductionState(),
+        status: "ready",
+        message: "Video disconnected. Link a local file to continue.",
+        ...localVideoStatusPatch("none", "No video linked"),
+      }));
+      await Promise.all([loadLibrary({ silent: true }), loadClips()]);
+      return true;
+    } catch (error) {
+      if (isCurrent()) run.store.setState({ status: "error", error: error.message || "Could not disconnect the video." });
+      return false;
+    } finally {
+      disconnecting = false;
+    }
+  }
+
   return Object.freeze({
     loadLibrary,
     openLibraryItem,
     openLibraryView,
     saveMatchLink,
+    disconnectVideo,
   });
 }

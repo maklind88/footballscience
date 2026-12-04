@@ -1,11 +1,11 @@
 import { createMediaProductionRepository } from "../video-analysis/repositories/mediaProductionRepository.js";
-import { idpShareStatusScope } from "./idp-player-share-status.mjs";
+import { formatPlayerReceiptTime, idpShareStatusScope } from "./idp-player-share-status.mjs";
 
 const selector = "[data-idp-clip-delivery-id]";
 const savedId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const batchSize = 40;
 const presentations = {
-  ready: ["Delivered", "View delivery status", "Available to this player in the Player App."],
+  ready: ["", "View delivery status", "Available to this player in the Player App."],
   uploading: ["Resume", "Resume clip sharing", "This delivery is still waiting for confirmation."],
   failed: ["Retry", "Retry clip sharing", "This delivery stopped before it reached the player."],
   pending: ["", "Share clip with player", "Checking delivery status."],
@@ -13,21 +13,37 @@ const presentations = {
   unsent: ["", "Share clip with player", "This clip has not been shared with this player."],
 };
 
+function updateReceipt(button, delivery, viewedTime) {
+  const receipt = button.closest(".idp-clip-bank-row")?.querySelector("[data-idp-clip-receipt]");
+  if (!receipt) return;
+  receipt.hidden = delivery?.status !== "ready";
+  if (receipt.hidden) return;
+  const time = receipt.querySelector("time");
+  receipt.classList.toggle("is-viewed", Boolean(viewedTime));
+  receipt.querySelector("[data-idp-clip-receipt-label]").textContent = viewedTime ? "Viewed" : "Shared";
+  time.textContent = viewedTime;
+  time.hidden = !viewedTime;
+  if (viewedTime) time.dateTime = delivery.viewedAt;
+  else time.removeAttribute("datetime");
+}
+
 function updateButtons(root, snapshot) {
   for (const button of root.querySelectorAll(selector)) {
     const delivery = snapshot.deliveries.get(button.dataset.idpClipDeliveryId);
     const status = delivery?.status || (snapshot.failed || !savedId.test(button.dataset.idpClipDeliveryId)
       ? "unavailable" : snapshot.loaded ? "unsent" : "pending");
     const [text, label, description] = presentations[status];
+    const viewedTime = status === "ready" ? formatPlayerReceiptTime(delivery.viewedAt) : "";
     const badge = button.querySelector("[data-idp-clip-delivery-label]");
     const tooltip = button.querySelector(".idp-share-tooltip");
     button.dataset.idpClipDeliveryStatus = status;
     button.dataset.idpShareStatus = status === "ready" ? "visible" : status;
     button.setAttribute("aria-label", label);
-    button.setAttribute("aria-description", description);
+    button.setAttribute("aria-description", viewedTime ? `Viewed by this player · ${viewedTime}` : description);
     tooltip.textContent = label;
     badge.textContent = text;
     badge.hidden = !text;
+    updateReceipt(button, delivery, viewedTime);
   }
 }
 
@@ -40,9 +56,11 @@ export function noteIdpClipDelivery(runtime, delivery) {
   const snapshot = runtime.clipDeliveryStatus;
   const { ui } = runtime.store.getState();
   if (!snapshot || snapshot.scope !== idpShareStatusScope(runtime) || delivery.recipientId !== ui.selectedPlayerId) return;
-  if (delivery.status !== "ready" && snapshot.deliveries.get(delivery.clipId)?.status === "ready") return;
-  snapshot.deliveries.set(delivery.clipId, delivery);
-  snapshot.localUpdates.set(delivery.clipId, delivery);
+  const previous = snapshot.deliveries.get(delivery.clipId);
+  if (previous?.status === "ready" && delivery.status !== "ready") return;
+  const status = previous?.viewedAt && !delivery.viewedAt ? { ...delivery, viewedAt: previous.viewedAt } : delivery;
+  snapshot.deliveries.set(delivery.clipId, status);
+  snapshot.localUpdates.set(delivery.clipId, status);
   updateButtons(runtime.context.ui.idpWorkspace, snapshot);
 }
 
@@ -79,7 +97,9 @@ export async function syncIdpClipDeliveries(runtime, { refresh = false } = {}) {
   try {
     const pages = [];
     for (let index = 0; index < clipIds.length; index += batchSize) {
-      pages.push(repository.playerClipDeliveryStatuses(clipIds.slice(index, index + batchSize), ui.selectedPlayerId, { signal: request.signal }));
+      pages.push(repository.playerClipDeliveryStatuses(clipIds.slice(index, index + batchSize), ui.selectedPlayerId, {
+        signal: request.signal, includeTeamShared: true,
+      }));
     }
     const results = await Promise.all(pages);
     if (!current()) return;
@@ -87,7 +107,7 @@ export async function syncIdpClipDeliveries(runtime, { refresh = false } = {}) {
     const knownIds = new Set(clipIds);
     snapshot.deliveries = new Map(results.flatMap((result) => result.deliveries).filter((delivery) =>
       delivery?.recipientId === ui.selectedPlayerId && knownIds.has(delivery.clipId)
-      && ["ready", "uploading", "failed"].includes(delivery.status)).map((delivery) => [delivery.clipId, delivery]));
+      && (delivery.status === "ready" || (delivery.canManage !== false && ["uploading", "failed"].includes(delivery.status)))).map((delivery) => [delivery.clipId, delivery]));
     for (const [id, localDelivery] of snapshot.localUpdates) {
       // A lookup that began before a local change can still return older state.
       if (updatesBeforeLookup.get(id) === localDelivery) snapshot.localUpdates.delete(id);

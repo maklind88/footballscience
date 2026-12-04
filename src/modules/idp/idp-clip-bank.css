@@ -227,6 +227,38 @@
   max-width: 100%;
 }
 
+.idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) {
+  grid-template-columns: 26px minmax(0, 1fr) 132px auto;
+}
+
+.idp-clip-bank-row__delivery:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+
+.idp-clip-bank-row__delivery > span {
+  background: #edf2f7;
+  border-radius: 999px;
+  color: #344054;
+  font-size: .73rem;
+  font-weight: 750;
+  line-height: 1.2;
+  padding: 3px 8px;
+}
+
+.idp-clip-bank-row__delivery.is-viewed > span {
+  background: #e4f3ef;
+  color: #115e59;
+}
+
+.idp-clip-bank-row__delivery > time {
+  color: var(--idp-muted, #667085);
+  font-size: .7rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
 .idp-clip-bank-row__actions {
   align-items: center;
   display: flex;
@@ -239,13 +271,13 @@
   width: 36px;
 }
 
-.idp-clip-bank-row__actions .idp-clip-bank-share:is([data-idp-clip-delivery-status="ready"], [data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) {
+.idp-clip-bank-row__actions .idp-clip-bank-share:is([data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) {
   min-width: 44px;
   padding-inline: 8px;
   width: auto;
 }
 
-.idp-clip-bank-share:is([data-idp-clip-delivery-status="ready"], [data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) > svg {
+.idp-clip-bank-share:is([data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) > svg {
   display: none;
 }
 
@@ -624,6 +656,23 @@
   .idp-clip-bank-row {
     gap: 6px;
     padding: 6px 8px;
+  }
+
+  .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+
+  .idp-clip-bank-row__delivery:not([hidden]) {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) .idp-clip-bank-row__actions {
+    grid-column: 3;
+    grid-row: 1;
   }
 
   .idp-clip-bank-row__body { gap: 8px; }

@@ -56,6 +56,7 @@ async function playerDeliveryAccess(actor, {
   readScope = resolvePlatformActorScope,
   resolveTeam = resolvePerformanceTeam,
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
+  includeTeamShared = false,
 } = {}) {
   const scope = actorScope(actor);
   if (!scope.actorId || scope.organizationId !== PLAYER_CLIP_SCOPE.organizationId || scope.teamId !== PLAYER_CLIP_SCOPE.teamId) {
@@ -65,63 +66,112 @@ async function playerDeliveryAccess(actor, {
     const platform = await readScope(actor);
     if (!platform.ok) return platform.status >= 500 ? unavailable : accessDenied;
     const team = await resolveTeam(platform, "read");
-    if (!team || !hasModulePermission(team.actor, "video-analysis", "write")) return accessDenied;
+    if (!team) return accessDenied;
+    const canWrite = hasModulePermission(team.actor, "video-analysis", "write");
+    const canReadClipBank = hasModulePermission(team.actor, "video-analysis", "read")
+      && hasModulePermission(team.actor, "idp", "read");
+    if (!(includeTeamShared ? canReadClipBank : canWrite)) return accessDenied;
     const roster = await readRoster();
-    return { ok: true, scope, rosterIds: new Set(roster.map((player) => player.id)) };
+    return { ok: true, scope, canWrite, rosterIds: new Set(roster.map((player) => player.id)) };
   } catch {
     return unavailable;
   }
 }
 
-function statusParams(scope, clipIds, recipientId, unitDigest) {
-  const params = buildTeamParams(scope);
-  const targetColumns = "asset_id,organization_id,team_id,target_id,target_type,status,access_level";
+function deliveryStatusSelect(alias, withReceipt = false) {
+  const targetColumns = `asset_id,organization_id,team_id,target_id,target_type,status,access_level${withReceipt ? ",player_viewed_at" : ""}`;
   const deliveryColumns = ["id", "clip_id", "organization_id", "team_id", "owner_id", "status", "published_at", "updated_at",
     "upload_expires_at", "share_mode:manifest->>shareMode", "unit_count:metadata->>playerClipRecipientCount",
     "unit_digest:metadata->>playerClipRecipientSha256",
     `recipients:video_portable_media_share_targets!inner(${targetColumns})`];
-  params.set("select", `id,deliveries:video_portable_media_assets(${deliveryColumns.join(",")})`);
+  return `${alias}:video_portable_media_assets(${deliveryColumns.join(",")})`;
+}
+
+function addDeliveryStatusFilters(params, alias, scope, recipientId, { status, owned = false, viewed = false }) {
+  const recipient = `${alias}.recipients`;
+  params.set(`${alias}.organization_id`, `eq.${scope.organizationId}`);
+  params.set(`${alias}.team_id`, `eq.${scope.teamId}`);
+  if (owned) params.set(`${alias}.owner_id`, `eq.${scope.actorId}`);
+  params.set(`${alias}.visibility`, "eq.targets");
+  params.set(`${alias}.status`, status);
+  params.set(`${alias}.manifest->>delivery`, `eq.${PLAYER_CLIP_DELIVERY}`);
+  params.set(`${alias}.export_manifest_id`, "not.is.null");
+  params.set(`${recipient}.organization_id`, `eq.${scope.organizationId}`);
+  params.set(`${recipient}.team_id`, `eq.${scope.teamId}`);
+  params.set(`${recipient}.target_type`, "eq.player");
+  params.set(`${recipient}.target_id`, `eq.${recipientId}`);
+  params.set(`${recipient}.status`, "eq.active");
+  params.set(`${recipient}.access_level`, "eq.view");
+  if (viewed) params.set(`${recipient}.player_viewed_at`, "not.is.null");
+  params.set(`${alias}.order`, "published_at.desc.nullslast,updated_at.desc,id.desc");
+  params.set(`${alias}.limit`, "1");
+}
+
+function statusParams(scope, clipIds, recipientId, { unitDigest, includeTeamShared, canWrite }) {
+  const params = buildTeamParams(scope);
   params.set("id", `in.(${clipIds.join(",")})`);
   params.set("limit", String(clipIds.length));
-  params.set("deliveries.organization_id", `eq.${scope.organizationId}`);
-  params.set("deliveries.team_id", `eq.${scope.teamId}`);
-  params.set("deliveries.owner_id", `eq.${scope.actorId}`);
-  params.set("deliveries.visibility", "eq.targets");
-  params.set("deliveries.status", "in.(ready,uploading,failed)");
-  params.set("deliveries.manifest->>delivery", `eq.${PLAYER_CLIP_DELIVERY}`);
-  params.set("deliveries.export_manifest_id", "not.is.null");
+  if (includeTeamShared) {
+    const columns = ["id", "links:idp_clip_bank_items!inner(clip_instance_id,organization_id,team_id,player_id)",
+      deliveryStatusSelect("published", true), deliveryStatusSelect("watched", true)];
+    params.set("links.organization_id", `eq.${scope.organizationId}`);
+    params.set("links.team_id", `eq.${scope.teamId}`);
+    params.set("links.player_id", `eq.${recipientId}`);
+    params.set("links.deleted_at", "is.null");
+    addDeliveryStatusFilters(params, "published", scope, recipientId, { status: "eq.ready" });
+    addDeliveryStatusFilters(params, "watched", scope, recipientId, { status: "eq.ready", viewed: true });
+    if (canWrite) {
+      columns.push(deliveryStatusSelect("attempt"));
+      addDeliveryStatusFilters(params, "attempt", scope, recipientId, { status: "in.(uploading,failed)", owned: true });
+    }
+    params.set("select", columns.join(","));
+    return params;
+  }
+  params.set("select", `id,${deliveryStatusSelect("deliveries")}`);
+  addDeliveryStatusFilters(params, "deliveries", scope, recipientId, { status: "in.(ready,uploading,failed)", owned: true });
   if (unitDigest) {
     params.set("deliveries.manifest->>shareMode", `eq.${PLAYER_UNIT_SHARE_MODE}`);
     params.set("deliveries.metadata->>playerClipRecipientSha256", `eq.${unitDigest}`);
   }
-  params.set("deliveries.recipients.organization_id", `eq.${scope.organizationId}`);
-  params.set("deliveries.recipients.team_id", `eq.${scope.teamId}`);
-  params.set("deliveries.recipients.target_type", "eq.player");
-  params.set("deliveries.recipients.target_id", `eq.${recipientId}`);
-  params.set("deliveries.recipients.status", "eq.active");
-  params.set("deliveries.recipients.access_level", "eq.view");
-  // A failed retry must not hide a clip already available to this player.
-  params.set("deliveries.order", "published_at.desc.nullslast,updated_at.desc,id.desc");
-  params.set("deliveries.limit", "1");
   return params;
 }
 
-function statusRecord(row, scope, clipIds, recipientId, now, unitIds, unitDigest) {
-  if (!clipIds.has(row?.id) || !Array.isArray(row.deliveries)) return null;
-  const delivery = row.deliveries[0];
-  if (!hasScope(delivery, scope) || delivery.clip_id !== row.id || delivery.owner_id !== scope.actorId || !normalizeUuid(delivery.id)
-    || !visibleDeliveryStates.has(delivery.status) || !Array.isArray(delivery.recipients)
-    || !delivery.recipients.some((target) => target.target_id === recipientId && isPlayerViewTarget(target, delivery, scope))) return null;
+function statusRecord(delivery, clipId, { scope, recipientId, now, unitIds, unitDigest, includeTeamShared, canWrite }) {
+  if (!hasScope(delivery, scope) || delivery.clip_id !== clipId || !normalizeUuid(delivery.id)
+    || !visibleDeliveryStates.has(delivery.status) || !Array.isArray(delivery.recipients)) return null;
+  const owned = delivery.owner_id === scope.actorId;
+  if (!owned && !(includeTeamShared && delivery.status === "ready")) return null;
+  const grant = delivery.recipients.find((target) => target?.target_id === recipientId && isPlayerViewTarget(target, delivery, scope));
+  if (!grant) return null;
   const targetCount = delivery.share_mode === PLAYER_UNIT_SHARE_MODE ? Number(delivery.unit_count) : 1;
   if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_UNIT_CLIP_RECIPIENTS
     || (delivery.share_mode === PLAYER_UNIT_SHARE_MODE && targetCount < 2)) return null;
   if (unitDigest && (delivery.share_mode !== PLAYER_UNIT_SHARE_MODE || delivery.unit_digest !== unitDigest || targetCount !== unitIds.length)) return null;
   const expired = delivery.status === "uploading" && !(Date.parse(delivery.upload_expires_at) > now);
+  const canManage = owned && canWrite;
+  const viewedTime = includeTeamShared && delivery.status === "ready" && typeof grant.player_viewed_at === "string"
+    ? Date.parse(grant.player_viewed_at) : NaN;
   return {
-    clipId: row.id, recipientId, status: expired ? "failed" : delivery.status, assetId: delivery.id, targetCount,
+    clipId, recipientId, status: expired ? "failed" : delivery.status, targetCount,
+    ...(!includeTeamShared || canManage ? { assetId: delivery.id } : {}),
+    ...(includeTeamShared ? { canManage } : {}),
+    ...(Number.isFinite(viewedTime) ? { viewedAt: new Date(viewedTime).toISOString() } : {}),
     updatedAt: delivery.updated_at || "", publishedAt: delivery.published_at || "",
     ...(delivery.share_mode === PLAYER_UNIT_SHARE_MODE ? { shareMode: PLAYER_UNIT_SHARE_MODE } : {}),
   };
+}
+
+function teamStatusRecord(row, context) {
+  const { scope, recipientId, canWrite } = context;
+  if (!row.links?.some((link) => hasScope(link, scope) && link.player_id === recipientId && link.clip_instance_id === row.id)) return null;
+  const published = statusRecord(row.published?.[0], row.id, context);
+  if (published?.status === "ready") {
+    // A new copy of the same clip does not erase an earlier view of an active copy.
+    const watched = statusRecord(row.watched?.[0], row.id, context);
+    return published.viewedAt || !watched?.viewedAt ? published : { ...published, viewedAt: watched.viewedAt };
+  }
+  const attempt = canWrite ? statusRecord(row.attempt?.[0], row.id, context) : null;
+  return attempt?.canManage && attempt.status !== "ready" ? attempt : null;
 }
 
 async function listPlayerClipDeliveryStatus(query = {}, actor = {}, { readRows = selectRows, ...accessDependencies } = {}) {
@@ -136,14 +186,19 @@ async function listPlayerClipDeliveryStatus(query = {}, actor = {}, { readRows =
     || unitIds.includes("") || !unitIds.includes(recipientId) || new Set(unitIds).size !== unitIds.length)) {
     return { ok: false, status: 400, reason: "Choose the distinct players in this unit." };
   }
-  const access = await playerDeliveryAccess(actor, accessDependencies);
+  const includeTeamShared = query.includeTeamShared === "true";
+  if (includeTeamShared && unitIds.length) {
+    return { ok: false, status: 400, reason: "Choose either a Clip Bank player or an exact unit to check." };
+  }
+  const access = await playerDeliveryAccess(actor, { ...accessDependencies, includeTeamShared });
   if (!access.ok) return access;
   if (![recipientId, ...unitIds].every((id) => access.rosterIds.has(id))) return recipientUnavailable;
   const unitDigest = unitIds.length ? recipientDigest(unitIds) : "";
-  const result = await readRows("video_clip_instances", statusParams(access.scope, clipIds, recipientId, unitDigest)).catch(() => unavailable);
+  const context = { ...access, recipientId, unitIds, unitDigest, includeTeamShared, now: Date.now() };
+  const result = await readRows("video_clip_instances", statusParams(access.scope, clipIds, recipientId, context)).catch(() => unavailable);
   if (!result.ok || !Array.isArray(result.payload)) return unavailable;
-  const now = Date.now();
-  const deliveries = result.payload.map((row) => statusRecord(row, access.scope, wanted, recipientId, now, unitIds, unitDigest)).filter(Boolean);
+  const deliveries = result.payload.filter((row) => wanted.has(row?.id)).map((row) => includeTeamShared
+    ? teamStatusRecord(row, context) : statusRecord(row.deliveries?.[0], row.id, context)).filter(Boolean);
   return { ok: true, payload: { deliveries } };
 }
 

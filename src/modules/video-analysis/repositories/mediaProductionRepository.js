@@ -60,13 +60,14 @@ export function createMediaProductionRepository(context = {}) {
         getAuthToken,
       );
     },
-    async playerClipDeliveryStatuses(clipIds, recipientId, { signal, unitPlayerIds } = {}) {
+    async playerClipDeliveryStatuses(clipIds, recipientId, { signal, unitPlayerIds, includeTeamShared = false } = {}) {
       const ids = [...new Set(clipIds)];
       const deliveries = [];
       for (let offset = 0; offset < ids.length; offset += 40) {
         const payload = await requestJson(
           buildVideoAnalysisApiUrl("player-clip-delivery-status", {
             clipIds: ids.slice(offset, offset + 40).join(","), recipientId, unitPlayerIds: unitPlayerIds?.join(","),
+            includeTeamShared: includeTeamShared ? "true" : undefined,
           }),
           { method: "GET", signal },
           getAuthToken,

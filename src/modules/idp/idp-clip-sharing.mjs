@@ -1,7 +1,7 @@
 import { formatClipTime, sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
 import { previewHandleState } from "./idp-clip-preview-controller.mjs";
 import { noteIdpClipDelivery, idpClipDelivery, syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
-import { idpShareStatusScope } from "./idp-player-share-status.mjs";
+import { formatPlayerReceiptTime, idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { createMediaProductionRepository } from "../video-analysis/repositories/mediaProductionRepository.js";
 import { playerClipDeliveryRange, playerClipDeliveryTitle, recoverPlayerClipDelivery, sharePlayerClip } from "../video-analysis/services/playerClipDeliveryService.js";
 import { getLocalVideoFile, localVideoIdentifierForFile } from "../video-analysis/services/localVideoBridgeService.js";
@@ -143,6 +143,8 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     status.textContent = alreadyShared
       ? "This clip was already shared. The original delivery is available under Video in the Player App."
       : `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
+    const viewedTime = formatPlayerReceiptTime(idpClipDelivery(runtime, clip.clipInstanceId)?.viewedAt);
+    if (viewedTime) status.textContent += `\nViewed by the player · ${viewedTime}`;
     next.textContent = "Next clip";
     status.focus({ preventScroll: true });
   }

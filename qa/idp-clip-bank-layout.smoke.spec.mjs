@@ -6,6 +6,9 @@ for (const width of [1450, 768, 390]) {
   test(`IDP clip bank empty and filtered layouts at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     const profile = { playerId: "p1", playerName: "Ryan Williams" };
+    const crossingId = "829a87bc-9a8d-4205-966e-fccaa83b6241";
+    const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
+    const watchedAt = "2026-12-02T19:21:00.000Z";
     let clipBank = [];
     await page.route("**/__idp-clips-test", (route) => route.fulfill({
       contentType: "text/html",
@@ -15,6 +18,19 @@ for (const width of [1450, 768, 390]) {
       const action = new URL(route.request().url()).searchParams.get("action");
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank } });
     });
+    await page.route("**/api/video-analysis?*", (route) => {
+      const request = route.request();
+      const query = new URL(request.url()).searchParams;
+      expect(request.method()).toBe("GET");
+      expect(query.get("action")).toBe("player-clip-delivery-status");
+      expect(query.get("includeTeamShared")).toBe("true");
+      expect(query.get("recipientId")).toBe(profile.playerId);
+      expect(query.get("clipIds")).toBe(`${crossingId},${defendingId}`);
+      return route.fulfill({ json: { deliveries: [
+        { clipId: crossingId, recipientId: profile.playerId, status: "ready", canManage: false },
+        { clipId: defendingId, recipientId: profile.playerId, status: "ready", canManage: false, viewedAt: watchedAt },
+      ] } });
+    });
     async function openBank() {
       await page.goto("/__idp-clips-test");
       await page.evaluate(async () => {
@@ -23,7 +39,10 @@ for (const width of [1450, 768, 390]) {
         root.addEventListener("click", module.handleClick);
         root.addEventListener("input", module.handleInput);
         root.addEventListener("change", module.handleChange);
-        module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true });
+        module.render({
+          ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+          currentUser: { id: "coach1", role: "coach" }, teamName: "North Carolina Courage",
+        });
       });
       await page.locator('[data-idp-player="p1"]').click();
       await page.locator('.idp-profile-menu [data-idp-profile-view="clip-bank"]').click();
@@ -54,12 +73,27 @@ for (const width of [1450, 768, 390]) {
     await testInfo.attach(`empty-clips-${width}.png`, { body: await bank.screenshot(), contentType: "image/png" });
 
     clipBank = [
-      { id: "clip-1", playerId: "p1", videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 4000 },
-      { id: "clip-2", playerId: "p1", videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
+      { id: "clip-1", playerId: "p1", clipInstanceId: crossingId, videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 4000 },
+      { id: "clip-2", playerId: "p1", clipInstanceId: defendingId, videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
     ];
     await openBank();
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
     const crossing = bank.locator(".idp-clip-bank-row").filter({ hasText: "Crossing practice" });
+    const defending = bank.locator(".idp-clip-bank-row").filter({ hasText: "Defending practice" });
+    const shared = crossing.locator("[data-idp-clip-receipt]");
+    const viewed = defending.locator("[data-idp-clip-receipt]");
+    await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
+    await expect(shared.locator("time")).toBeHidden();
+    await expect(viewed.getByText("Viewed", { exact: true })).toBeVisible();
+    await expect(viewed.locator("time")).toHaveText("2 Dec 2026, 14:21");
+    await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
+    const receiptBox = await viewed.boundingBox();
+    expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);
+    await defending.getByRole("button", { name: "View delivery status" }).click();
+    const receiptDialog = page.getByRole("dialog", { name: "Share clip", exact: true });
+    await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
+    await expect(receiptDialog.getByRole("button", { name: "Resume sharing" })).toBeHidden();
+    await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     const play = crossing.getByRole("button", { name: "Play clip: Attacking the box, Crossing practice" });
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
     await expect(play.locator(".idp-clip-bank-play svg")).toBeVisible();
@@ -126,6 +160,8 @@ for (const width of [1450, 768, 390]) {
     }
     await preview.getByRole("button", { name: "Close preview" }).click();
     await expect(preview).toBeHidden();
+    await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
+    await expect(shared.locator("time")).toBeHidden();
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').first().check();
     await expect(bank.getByRole("button", { name: "Open selected (1)" })).toBeVisible();
     await expect(bank.getByRole("searchbox")).toBeVisible();
@@ -265,11 +301,12 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
     if (request.method() === "GET") {
       const query = new URL(request.url()).searchParams;
       expect(query.get("action")).toBe("player-clip-delivery-status");
+      expect(query.get("includeTeamShared")).toBe("true");
       expect(query.get("recipientId")).toBe(profile.playerId);
       expect(query.get("clipIds")?.split(",")).toEqual([clipInstanceId, pendingClip.clipInstanceId, unitClip.clipInstanceId]);
       const deliveries = [...statuses.values()];
       if (uploads === 0) deliveries.push({
-        clipId: clipInstanceId, recipientId: "another-player", status: "ready", assetId: uuid("b"),
+        clipId: clipInstanceId, recipientId: "another-player", status: "ready", assetId: uuid("b"), viewedAt: "2026-12-02T19:21:00.000Z",
       });
       if (uploads === 1) {
         heldLookup();
@@ -396,7 +433,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   const staleResponse = page.waitForResponse(isStatusRequest);
   releaseLookup();
   await (await staleResponse).finished();
-  await expect(first.getByRole("button", { name: "View delivery status" }).getByText("Delivered", { exact: true })).toBeVisible();
+  await expect(first.getByRole("button", { name: "View delivery status" })).toBeVisible();
+  await expect(first.locator("[data-idp-clip-receipt-label]")).toHaveText("Shared");
+  await expect(first.locator("[data-idp-clip-receipt] time")).toBeHidden();
   await first.getByRole("checkbox").check();
   await second.getByRole("checkbox").check();
   await third.getByRole("checkbox").check();
@@ -422,5 +461,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await expect(reconnect).toBeHidden();
   expect(delivery).toEqual([...beforeQueue, "resume-player-clip-delivery", "resume-player-clip-delivery"]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(second.getByRole("button", { name: "View delivery status" }).getByText("Delivered", { exact: true })).toBeVisible();
+  await expect(second.getByRole("button", { name: "View delivery status" })).toBeVisible();
+  await expect(second.locator("[data-idp-clip-receipt-label]")).toHaveText("Shared");
+  await expect(second.locator("[data-idp-clip-receipt] time")).toBeHidden();
 });

@@ -20,11 +20,14 @@ function visibilityOf(item) {
   return item.published === true ? "hidden" : "unshared";
 }
 
+export function formatPlayerReceiptTime(value) {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? seenDateTime.format(new Date(value)) : "";
+}
+
 export function playerSeenLabel(item) {
-  const seenAt = item?.playerSeenAt;
-  if (item?.kind !== "observation" || item.visible !== true ||
-    typeof seenAt !== "string" || !Number.isFinite(Date.parse(seenAt))) return "";
-  return `Seen by player · ${seenDateTime.format(new Date(seenAt))}`;
+  if (item?.kind !== "observation" || item.visible !== true) return "";
+  const time = formatPlayerReceiptTime(item.playerSeenAt);
+  return time ? `Seen by player · ${time}` : "";
 }
 
 function shareStatusOf(item) {

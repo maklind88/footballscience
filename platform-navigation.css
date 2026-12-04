@@ -56,29 +56,28 @@
   border-right: 1px solid var(--fs-nav-border);
 }
 
-.platform-brand,
-.platform-sidebar-foot {
+.platform-brand {
   width: 100%;
   justify-content: center;
   gap: 0;
 }
 
 .platform-sidebar-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.875rem;
-  align-items: center;
   width: 100%;
-  gap: .125rem;
 }
 
 .platform-sidebar-toggle {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 2.75rem;
+  width: 1.75rem;
+  height: 1.625rem;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
+}
+
+.platform-sidebar-toggle:not(:hover, :focus-visible) svg {
+  opacity: .72;
 }
 
 .platform-sidebar-toggle[aria-expanded="true"] .platform-sidebar-toggle-arrow {
@@ -398,8 +397,12 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
 }
 
 .platform-sidebar-foot {
+  display: grid;
+  justify-items: center;
+  gap: .125rem;
+  width: 100%;
   align-self: end;
-  padding-top: .45rem;
+  padding-top: .18rem;
   border-top: 1px solid var(--fs-nav-border);
 }
 
@@ -711,6 +714,11 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   .coach-platform[data-sidebar-mode="expanded"] :is(.platform-nav-more, .platform-sidebar-account-menu) {
     width: 100%;
   }
+
+  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar-toggle {
+    justify-self: start;
+    margin-inline-start: 1rem;
+  }
 }
 
 @media (max-height: 590px) and (min-width: 821px) {
@@ -793,7 +801,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   }
 
   .platform-sidebar-head {
-    grid-template-columns: auto;
     align-self: center;
   }
 

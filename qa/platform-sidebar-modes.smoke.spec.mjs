@@ -7,6 +7,8 @@ async function railMetrics(sidebar) {
     const items = Array.from(rail.querySelectorAll("#workspaceList > button, .platform-nav-more-trigger"));
     const labelSelector = ".platform-nav-text, .platform-brand-home > div, .platform-sidebar-profile-label";
     const labels = Array.from(rail.querySelectorAll(labelSelector)).filter((label) => !label.closest(".platform-nav-more-menu"));
+    const toggle = rail.querySelector("#sidebarToggle").getBoundingClientRect();
+    const avatar = rail.querySelector("#coachAvatar").getBoundingClientRect();
     return {
       railWidth: width(rail),
       iconWidth: Math.min(...items.map((item) => width(item.querySelector(".platform-nav-icon")))),
@@ -14,6 +16,8 @@ async function railMetrics(sidebar) {
       labelsClipped: labels.every((label) => width(label) <= 1),
       headerFits: Array.from(rail.querySelectorAll(".platform-sidebar-head > button"), (button) => button.getBoundingClientRect())
         .every((rect) => rect.left >= rail.getBoundingClientRect().left && rect.right <= rail.getBoundingClientRect().right),
+      toggleAboveAvatar: toggle.bottom <= avatar.top && avatar.top - toggle.bottom < 12
+        && Math.abs(toggle.x + toggle.width / 2 - avatar.x - avatar.width / 2) < 2,
     };
   });
 }
@@ -32,6 +36,7 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   await expect(schedule).toHaveAttribute("aria-current", "page");
   const expanded = await railMetrics(sidebar);
   expect(expanded.labelsVisible && expanded.headerFits).toBe(true);
+  expect(expanded.toggleAboveAvatar).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("sidebar-expanded.png") });
 
   await toggle.press("Enter");
@@ -40,9 +45,12 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   const collapsed = await railMetrics(sidebar);
   expect(collapsed.labelsClipped && collapsed.headerFits).toBe(true);
+  expect(collapsed.toggleAboveAvatar).toBe(true);
   expect(collapsed.railWidth).toBeLessThan(expanded.railWidth - 60);
   expect(collapsed.iconWidth).toBeGreaterThan(expanded.iconWidth + 3);
   await page.screenshot({ path: testInfo.outputPath("sidebar-collapsed.png") });
+  await page.keyboard.press("Tab");
+  await expect(account).toBeFocused();
 
   await more.click();
   const menu = sidebar.getByRole("menu", { name: "More platform sections" });

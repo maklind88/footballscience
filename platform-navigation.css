@@ -408,12 +408,12 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
 }
 
 .platform-sidebar-profile {
-  width: 2.72rem;
-  height: 2.72rem;
+  width: 3rem;
+  height: 3rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: .24rem;
+  padding: .1875rem;
   border-radius: 9px;
   cursor: pointer;
 }
@@ -439,10 +439,11 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
 }
 
 .platform-sidebar-foot .coach-avatar {
-  width: 2rem;
-  height: 2rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: none;
   display: inline-grid;
+  grid-template: 100% / 100%;
   place-items: center;
   overflow: hidden;
   border: 0;
@@ -710,11 +711,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   .coach-platform[data-sidebar-mode="expanded"] :is(.platform-nav-more, .platform-sidebar-account-menu) {
     width: 100%;
   }
-
-  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar-profile .coach-avatar {
-    width: 1.65rem;
-    height: 1.65rem;
-  }
 }
 
 @media (max-height: 590px) and (min-width: 821px) {
@@ -728,6 +724,8 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     gap: .125rem;
     overflow-y: auto;
     overflow-x: hidden;
+    padding-block-end: 2px;
+    scroll-padding-block-end: 2px;
   }
 
   .platform-nav-more-menu {

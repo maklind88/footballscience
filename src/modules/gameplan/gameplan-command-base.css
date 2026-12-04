@@ -1,10 +1,10 @@
 #gameplanWorkspace {
-  --gp-ink: #18201d;
-  --gp-muted: #67716d;
-  --gp-line: #d9dedb;
-  --gp-soft: #f1f4f2;
+  --gp-ink: #171e20;
+  --gp-muted: #505f61;
+  --gp-line: #dbe2df;
+  --gp-soft: #edf3f0;
   --gp-paper: #ffffff;
-  --gp-canvas: #f7f8f7;
+  --gp-canvas: #f8faf9;
   --gp-green: #155744;
   --gp-green-bright: #2d8b68;
   --gp-blue: #2867a9;
@@ -19,21 +19,21 @@
 #gameplanWorkspace .gameplan-shell.is-command-hq {
   display: block;
   min-height: 100%;
-  padding: 18px 22px 44px;
+  padding: 24px clamp(16px, 3%, 40px) 76px;
   background: var(--gp-canvas);
 }
 
 #gameplanWorkspace .gameplan-shell.is-command-hq .gameplan-main {
-  width: min(100%, 1520px);
+  width: min(100%, 1320px);
   margin: 0 auto;
 }
 
 #gameplanWorkspace .gp-command-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 28px;
-  padding: 10px 2px 18px;
+  padding: 9px 0 22px;
   border-bottom: 1px solid var(--gp-line);
 }
 
@@ -48,7 +48,7 @@
 #gameplanWorkspace .gp-command-focus-item label > span,
 #gameplanWorkspace .gp-command-mini-list label > span {
   display: block;
-  color: var(--gp-muted);
+  color: var(--gp-green);
   font-size: 11px;
   font-weight: 760;
   letter-spacing: 0;
@@ -58,12 +58,12 @@
 
 #gameplanWorkspace .gp-command-identity h1 {
   max-width: 760px;
-  margin: 3px 0 4px;
+  margin: 5px 0 7px;
   color: var(--gp-ink);
-  font-size: 32px;
+  font-size: 38px;
   font-weight: 760;
   letter-spacing: 0;
-  line-height: 0.98;
+  line-height: 1.08;
   overflow-wrap: anywhere;
 }
 
@@ -85,7 +85,7 @@
 #gameplanWorkspace .gp-command-plan-picker {
   display: grid;
   gap: 5px;
-  min-width: 220px;
+  min-width: 0;
 }
 
 #gameplanWorkspace .gp-command-plan-picker select,
@@ -104,7 +104,7 @@
 }
 
 #gameplanWorkspace .gp-command-plan-picker select {
-  max-width: 310px;
+  width: min(260px, 100%);
   padding: 0 32px 0 11px;
   font-size: 13px;
 }
@@ -116,12 +116,14 @@
   padding: 3px;
   border: 1px solid var(--gp-line);
   border-radius: 8px;
-  background: #e9edeb;
+  background: var(--gp-soft);
 }
 
 #gameplanWorkspace .gp-command-mode button,
 #gameplanWorkspace .gp-command-tabs button,
 #gameplanWorkspace .gp-command-header button,
+#gameplanWorkspace .gp-command-tools button,
+#gameplanWorkspace .gp-command-focus-empty button,
 #gameplanWorkspace .gp-command-section-head button,
 #gameplanWorkspace .gp-command-source-actions button,
 #gameplanWorkspace .gp-command-candidate button,
@@ -152,7 +154,7 @@
 #gameplanWorkspace select:focus-visible,
 #gameplanWorkspace textarea:focus-visible,
 #gameplanWorkspace input:focus-visible {
-  outline: 3px solid rgb(40 103 169 / 30%);
+  outline: 2px solid var(--gp-blue);
   outline-offset: 2px;
 }
 
@@ -165,6 +167,7 @@
 }
 
 #gameplanWorkspace .gp-command-secondary,
+#gameplanWorkspace .gp-command-focus-empty button,
 #gameplanWorkspace .gp-command-source-actions button,
 #gameplanWorkspace .gp-command-section-head > button {
   min-height: 38px;
@@ -172,7 +175,13 @@
   border: 1px solid var(--gp-line);
   background: var(--gp-paper);
   color: var(--gp-ink);
-  white-space: nowrap;
+}
+
+#gameplanWorkspace .gp-command-primary {
+  min-height: 38px;
+  padding: 0 14px;
+  background: #154f3e;
+  color: #ffffff;
 }
 
 #gameplanWorkspace .gp-command-delete {
@@ -182,11 +191,23 @@
   color: var(--gp-red);
 }
 
+#gameplanWorkspace .gp-command-toolbar,
+#gameplanWorkspace .gp-command-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#gameplanWorkspace .gp-command-toolbar {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--gp-line);
+}
+
 #gameplanWorkspace .gp-command-tabs {
   display: flex;
   gap: 26px;
   padding: 0 2px;
-  border-bottom: 1px solid var(--gp-line);
 }
 
 #gameplanWorkspace .gp-command-tabs button {
@@ -194,7 +215,7 @@
   min-height: 48px;
   padding: 0;
   background: transparent;
-  color: #56615d;
+  color: var(--gp-muted);
   font-size: 13px;
 }
 
@@ -214,4 +235,76 @@
 
 #gameplanWorkspace .gp-command-tabs button.is-active::after {
   background: var(--gp-green);
+}
+
+#gameplanWorkspace .gp-command-muted {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--gp-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+#gameplanWorkspace .gp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#gameplanWorkspace .gp-command-content > .gameplan-panel {
+  margin-top: 20px;
+}
+
+#gameplanWorkspace .gp-command-content :is(.gameplan-card, .gameplan-role-card, .gameplan-player-audience, .gameplan-delivery-panel, .gameplan-player-preview-card) {
+  min-width: 0;
+  border-color: var(--gp-line);
+  border-radius: 8px;
+  background: var(--gp-paper);
+  box-shadow: none;
+}
+
+#gameplanWorkspace .gp-command-content :is(.gameplan-card, .gameplan-player-audience, .gameplan-delivery-panel) > header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#gameplanWorkspace .gp-command-content .gameplan-player-audience {
+  align-content: start;
+  align-self: start;
+}
+
+#gameplanWorkspace .gp-command-content .gameplan-player-list {
+  max-height: 365px;
+  overflow: auto;
+}
+
+#gameplanWorkspace .gp-command-content .gp-brief-audience-title {
+  display: grid;
+  gap: 3px;
+}
+
+#gameplanWorkspace .gp-brief-audience-title small {
+  color: var(--gp-muted);
+  font-size: 12px;
+}
+
+#gameplanWorkspace .gp-brief-detail {
+  min-width: 0;
+  border-block: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-brief-detail summary {
+  padding: 9px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#gameplanWorkspace .gp-brief-detail .gameplan-phase-grid {
+  padding-bottom: 10px;
 }

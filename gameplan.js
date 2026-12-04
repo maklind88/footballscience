@@ -10,10 +10,10 @@ import {
   gameplanPlanModes,
   gameplanScenarioStatusOptions,
   gameplanStatusOptions,
-  getActiveGameplan,
   getGameplanMatchLabel,
 } from "./gameplan-state.js";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
+import { getGameplanToday, resolveGameplanFixture } from "./src/modules/gameplan/gameplan-fixture-selection.mjs";
 import {
   buildGameplanPreparation,
   getGameplanPhaseLabel,
@@ -36,6 +36,8 @@ const scoutingDurableStateStorageKey = "football-scouting-durable-state-v1";
 const analysisEvidenceStorageKeys = Object.freeze(["football-analysis-room-v1", "football-analysis-v1", "football-match-analysis-v1"]);
 let activeContext = null;
 let gameplanState = null;
+let fixtureSelection = "";
+let fixtureView = null;
 let signedPlayerBriefState = { token: "", status: "idle", payload: null, reason: "" };
 let signedPlayerBriefPromise = null;
 const gameplanEditableFields = new Set([
@@ -86,6 +88,7 @@ const gameplanEditableFieldPrefixes = ["playerBrief.individualNotes."];
 function setContext(context = {}) {
   activeContext = context;
   gameplanState = cloneGameplanState(readGameplanState(), { currentUser: activeContext.currentUser || {} });
+  fixtureView = null;
 }
 
 function rerenderGameplan() {
@@ -129,16 +132,9 @@ function getScheduleMatches() {
     seen.add(key);
     unique.push(event);
   }
-  const today = new Date();
-  const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   return unique
-    .filter((event) => event.type === "match")
-    .sort((a, b) => {
-      const futureA = a.date >= todayValue ? 0 : 1;
-      const futureB = b.date >= todayValue ? 0 : 1;
-      if (futureA !== futureB) return futureA - futureB;
-      return `${a.date || ""} ${a.time || ""} ${a.title || ""}`.localeCompare(`${b.date || ""} ${b.time || ""} ${b.title || ""}`);
-    })
+    .filter((event) => event.type === "match" && event.id && /^\d{4}-\d{2}-\d{2}$/.test(event.date))
+    .sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`))
     .map((event) => ({
       id: event.id,
       title: event.title || "Match",
@@ -166,7 +162,7 @@ function getSquadPlayers() {
 
 function getGameplanPreparation(plan = {}) {
   return buildGameplanPreparation({
-    plan,
+    plan: getGameplanFixturePlan(plan),
     sessionState: readStorageJson(sessionPlannerStorageKey),
     periodizationState: readStorageJson(periodizationStorageKey),
   });
@@ -661,21 +657,24 @@ function getGameplanEvidenceSourceCandidates(plan = {}) {
 }
 
 function getPlan() {
-  return getActiveGameplan(getState());
+  return getFixtureView().current?.plan || null;
 }
 
-function ensureSeedGameplan() {
+function getFixtureView() {
   const state = getState();
-  state.gameplans = Array.isArray(state.gameplans) ? state.gameplans : [];
-  if (state.gameplans.length) return;
-  const match = getScheduleMatches()[0];
-  if (!match) return;
-  const plan = createGameplanFromMatch(match, { currentUser: activeContext?.currentUser || null });
-  state.gameplans.push(plan);
-  state.activeGameplanId = plan.id;
-  state.activeTab = "plan";
-  state.planMode = "briefing";
-  writeGameplanState({ syncCentral: false });
+  fixtureView ||= resolveGameplanFixture({
+    plans: state.gameplans.filter((plan) => !plan.archivedAt),
+    matches: getScheduleMatches(),
+    selection: fixtureSelection,
+    activeId: state.activeGameplanId,
+  });
+  return fixtureView;
+}
+
+function getGameplanFixturePlan(plan = {}) {
+  const match = getFixtureView().current?.match;
+  if (!match || plan.matchEventId !== match.id) return plan;
+  return { ...plan, title: match.title, date: match.date, kickoff: match.time, venue: match.venue, competition: match.competition };
 }
 
 function getPlanById(planId = "") {
@@ -707,6 +706,7 @@ function formatDate(value = "") {
     weekday: "short",
     day: "numeric",
     month: "short",
+    ...(value.slice(0, 4) !== getGameplanToday().slice(0, 4) ? { year: "numeric" } : {}),
   }).format(date);
 }
 
@@ -997,8 +997,9 @@ function createGameplanLocalId(prefix = "gameplan") {
 
 function mutateActiveGameplan(mutator, options = {}) {
   const state = getState();
-  const plan = getActiveGameplan(state);
+  const plan = getPlan();
   if (!plan || typeof mutator !== "function") return null;
+  state.activeGameplanId = plan.id;
   mutator(plan);
   plan.updatedAt = new Date().toISOString();
   writeGameplanState(options);
@@ -1314,13 +1315,14 @@ function archiveGameplan(gameplanId = "") {
   const planIndex = visiblePlans.findIndex((plan) => plan.id === gameplanId);
   const plan = visiblePlans[planIndex] || null;
   if (!plan) return null;
+  const wasActive = getPlan()?.id === gameplanId || state.activeGameplanId === gameplanId;
 
   const archivedAt = new Date().toISOString();
   plan.archivedAt = archivedAt;
   plan.archivedBy = String(activeContext?.currentUser?.id || "");
   plan.updatedAt = archivedAt;
 
-  if (state.activeGameplanId === gameplanId) {
+  if (wasActive) {
     const remainingPlans = visiblePlans.filter((candidate) => candidate.id !== gameplanId);
     state.activeGameplanId = remainingPlans[Math.min(planIndex, remainingPlans.length - 1)]?.id || "";
     state.activeTab = "plan";
@@ -1333,6 +1335,7 @@ function archiveGameplan(gameplanId = "") {
     gameplanState = previousState;
     throw error;
   }
+  if (fixtureSelection === gameplanId) fixtureSelection = "";
   return plan;
 }
 
@@ -1342,7 +1345,7 @@ function confirmGameplanArchive(plan = {}) {
     eyebrow: "Gameplan",
     title: `Delete "${title}"?`,
     message:
-      "This removes the match plan from Gameplan, including its lineup, staff assignments, evidence and Player Brief. Shared Player Brief links will stop working. The plan remains in protected history for recovery.",
+      "The plan moves to protected history and its shared Player Brief links stop working.",
     confirmLabel: "Delete gameplan",
     tone: "danger",
     win: activeContext?.win || globalThis.window,
@@ -1351,14 +1354,22 @@ function confirmGameplanArchive(plan = {}) {
 
 function setActiveGameplan(gameplanId = "") {
   const state = getState();
-  if (!state.gameplans?.some((plan) => plan.id === gameplanId)) return;
-  state.activeGameplanId = gameplanId;
+  const option = getFixtureView().options.find((item) => item.key === gameplanId);
+  if (!option && gameplanId) return;
+  fixtureSelection = gameplanId;
+  if (option?.plan) state.activeGameplanId = option.plan.id;
+  state.activeTab = "plan";
   state.planMode = "briefing";
   writeGameplanState({ syncCentral: false });
 }
 
 function setGameplanActiveTab(tabId = "") {
   const state = getState();
+  const plan = getPlan();
+  if (!plan) return;
+  if (state.activeGameplanId !== plan.id) state.planMode = "briefing";
+  fixtureSelection = plan.id;
+  state.activeGameplanId = plan.id;
   if (gameplanActiveTabs.includes(tabId)) {
     state.activeTab = tabId;
   } else if (tabId === "scenarios" || tabId === "evidence") {
@@ -1372,8 +1383,11 @@ function setGameplanActiveTab(tabId = "") {
 }
 
 function setGameplanPlanMode(mode = "") {
-  if (mode === "edit" && !canEditPlan()) return;
+  const plan = getPlan();
+  if (!plan || (mode === "edit" && !canEditPlan(plan))) return;
   const state = getState();
+  fixtureSelection = plan.id;
+  state.activeGameplanId = plan.id;
   state.planMode = gameplanPlanModes.includes(mode) ? mode : "briefing";
   writeGameplanState({ syncCentral: false });
 }
@@ -1385,6 +1399,7 @@ function createGameplanFromScheduleMatch(matchId = "") {
   const state = getState();
   const existing = state.gameplans?.find((plan) => plan.matchEventId === match.id && !plan.archivedAt);
   if (existing) {
+    fixtureSelection = existing.id;
     state.activeGameplanId = existing.id;
     state.activeTab = "plan";
     state.planMode = "briefing";
@@ -1392,6 +1407,7 @@ function createGameplanFromScheduleMatch(matchId = "") {
     return;
   }
   const plan = createGameplanFromMatch(match, { currentUser: activeContext?.currentUser || null });
+  fixtureSelection = plan.id;
   state.gameplans = Array.isArray(state.gameplans) ? state.gameplans : [];
   state.gameplans.push(plan);
   state.activeGameplanId = plan.id;
@@ -1443,10 +1459,10 @@ function setGameplanAudience(mode = "") {
       const lineup = resolveGameplanPresentationLineup({
         presentationState: readStorageJson(presentationStorageKey),
         scheduleMatches: getScheduleMatches(),
-        plan,
+        plan: getGameplanFixturePlan(plan),
         players,
       });
-      brief.audiencePlayerIds = [...lineup.startingPlayerIds, ...lineup.benchPlayerIds];
+      brief.audiencePlayerIds = [...new Set([...lineup.startingPlayerIds, ...lineup.matchSquadPlayerIds])];
     } else {
       brief.audiencePlayerIds = mode === "all" ? players.map((player) => player.id) : [];
     }
@@ -1495,7 +1511,7 @@ function buildGameplanPlayerBriefFromFocus() {
     const lineup = resolveGameplanPresentationLineup({
       presentationState: readStorageJson(presentationStorageKey),
       scheduleMatches: getScheduleMatches(),
-      plan,
+      plan: getGameplanFixturePlan(plan),
       players,
     });
     plan.playerBrief = {
@@ -1504,7 +1520,7 @@ function buildGameplanPlayerBriefFromFocus() {
       phases,
       audiencePlayerIds: plan.playerBrief?.audiencePlayerIds?.length
         ? plan.playerBrief.audiencePlayerIds
-        : [...lineup.startingPlayerIds, ...lineup.benchPlayerIds],
+        : [...new Set([...lineup.startingPlayerIds, ...lineup.matchSquadPlayerIds])],
       publishedAt: "",
     };
     if (plan.status === "player-brief-ready") plan.status = "staff-review";
@@ -2491,28 +2507,18 @@ function renderPlanEditTab(plan) {
   `;
 }
 
-function getNextUnplannedGameplanMatch() {
-  const plannedMatchIds = new Set(
-    (getState().gameplans || []).filter((plan) => !plan.archivedAt).map((plan) => String(plan.matchEventId || "")).filter(Boolean)
-  );
-  const now = new Date();
-  const todayValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return getScheduleMatches().find((match) => match.date >= todayValue && !plannedMatchIds.has(String(match.id || ""))) || null;
-}
-
-function getGameplanCommandModel(plan = {}) {
+function getGameplanCommandModel(plan = {}, isPreview = false) {
   const players = getSquadPlayers();
-  const plans = (getState().gameplans || [])
-    .filter((item) => !item.archivedAt)
-    .sort((first, second) => `${first.date || ""} ${first.kickoff || ""}`.localeCompare(`${second.date || ""} ${second.kickoff || ""}`));
+  const useSavedView = !isPreview && getState().activeGameplanId === plan.id;
   return {
-    plan,
-    plans,
-    nextUnplannedMatch: getNextUnplannedGameplanMatch(),
-    activeTab: getState().activeTab || "plan",
-    mode: getGameplanPlanMode(plan),
-    canEdit: canEditPlan(plan),
-    canDelete: canDeleteGameplan(),
+    plan: getGameplanFixturePlan(plan),
+    fixtureView: getFixtureView(),
+    isPreview,
+    canCreate: canEditWorkspace(),
+    activeTab: useSavedView ? getState().activeTab || "plan" : "plan",
+    mode: useSavedView ? getGameplanPlanMode(plan) : "briefing",
+    canEdit: !isPreview && canEditPlan(plan),
+    canDelete: !isPreview && canDeleteGameplan(),
     escapeHtml,
     formatDate,
     renderUserOptions,
@@ -2525,20 +2531,20 @@ function getGameplanCommandModel(plan = {}) {
     lineup: resolveGameplanPresentationLineup({
       presentationState: readStorageJson(presentationStorageKey),
       scheduleMatches: getScheduleMatches(),
-      plan,
+      plan: getGameplanFixturePlan(plan),
       players,
     }),
   };
 }
 
-function renderPlanTab(plan) {
-  const model = getGameplanCommandModel(plan);
+function renderPlanTab(plan, model) {
   const evidence = plan.evidence || [];
   return `
     ${renderGameplanCommandPlan(model)}
+    ${evidence.length || model.mode === "edit" ? `
     <section class="gp-command-evidence" aria-label="Match evidence">
       <header class="gp-command-section-head">
-        <div><span>Evidence</span><h2>${evidence.length} linked source${evidence.length === 1 ? "" : "s"}</h2></div>
+        <h2>Evidence</h2>
         ${model.mode === "edit" ? `<button type="button" data-gameplan-add-evidence ${model.canEdit ? "" : "disabled"}>Add source</button>` : ""}
       </header>
       ${renderEvidenceChips(plan)}
@@ -2547,7 +2553,7 @@ function renderPlanTab(plan) {
           ? `<details class="gp-command-evidence-details"><summary>Analysis and scouting sources</summary>${renderEvidenceQuickEditor(plan)}${renderEvidenceSourcePanel(plan)}</details>`
           : ""
       }
-    </section>
+    </section>` : ""}
   `;
 }
 
@@ -2715,7 +2721,6 @@ function renderStaffTab(plan) {
   return `
     <section class="gameplan-panel">
       ${renderRoleLens(plan)}
-      ${renderMeetingPanel(plan)}
       <section class="gameplan-card">
         <header>
           <span>Staff Responsibilities</span>
@@ -2725,6 +2730,7 @@ function renderStaffTab(plan) {
           ${(plan.staffResponsibilities || []).map(renderStaffResponsibilityCard).join("")}
         </div>
       </section>
+      ${renderMeetingPanel(plan)}
     </section>
   `;
 }
@@ -2753,9 +2759,9 @@ function renderPlayerAudience(plan) {
   const selected = new Set(plan.playerBrief?.audiencePlayerIds || []);
   const players = getSquadPlayers();
   return `
-    <section class="gameplan-player-audience">
+    <section class="gameplan-player-audience" aria-label="Player Brief audience">
       <header>
-        <span>Audience</span>
+        <div class="gp-brief-audience-title"><strong>Audience</strong><small>${players.filter((player) => selected.has(player.id)).length} selected</small></div>
         <div>
           <button type="button" data-gameplan-audience="match-squad" ${!canEditPlan() ? "disabled" : ""}>Match squad</button>
           <button type="button" data-gameplan-audience="all" ${!canEditPlan() ? "disabled" : ""}>All</button>
@@ -2905,7 +2911,7 @@ function renderPlayerBriefTab(plan) {
     <section class="gameplan-panel gameplan-player-layout">
       <section class="gameplan-card">
         <header>
-          <span>Player Brief</span>
+          <div class="gp-brief-audience-title"><strong>Player Brief</strong><small>${brief.publishedAt ? "Published" : "Draft"}</small></div>
           <div class="gameplan-card-actions">
             <button type="button" data-gameplan-build-player-brief ${!canEditPlan() || !approvedFocusCount ? "disabled" : ""}>Use approved focus</button>
             <button type="button" data-gameplan-publish-player-brief ${!canEditPlan() ? "disabled" : ""}>Publish brief</button>
@@ -2917,11 +2923,14 @@ function renderPlayerBriefTab(plan) {
           ${renderField("playerBrief.focus", "Team focus", brief.focus, { rows: 3, wide: true })}
           ${renderField("playerBrief.positionGroupFocus", "Position group focus", brief.positionGroupFocus, { rows: 3, wide: true })}
         </div>
+        <details class="gp-brief-detail"${Object.values(brief.phases || {}).some(Boolean) ? " open" : ""}>
+        <summary>Phase notes</summary>
         <div class="gameplan-phase-grid">
           ${gameplanCommandPhaseKeys
             .map((key) => renderField(`playerBrief.phases.${key}`, gameplanPhaseLabels[key], brief.phases?.[key], { rows: 3 }))
             .join("")}
         </div>
+        </details>
         ${renderField("playerBrief.individualFocus", "Individual focus", brief.individualFocus, { rows: 3, wide: true })}
       </section>
       ${renderPlayerAudience(plan)}
@@ -3107,7 +3116,7 @@ function renderMatchdayTab(plan) {
   return `
     <section class="gameplan-panel gameplan-matchday-grid">
       <section class="gameplan-card">
-        <header><span>Coach Mode</span></header>
+        <header><span>Halftime</span></header>
         <div class="gameplan-form-grid">
           ${renderField("live.halftime.keyMessage", "Halftime message", halftime.keyMessage, { rows: 2 })}
           ${renderField("live.halftime.adjustments", "Adjustments", halftime.adjustments, { rows: 2 })}
@@ -3175,12 +3184,12 @@ function renderMatchdayTab(plan) {
   `;
 }
 
-function renderActiveTab(plan) {
-  const tab = getState().activeTab || "plan";
+function renderActiveTab(plan, model) {
+  const tab = model.activeTab;
   if (tab === "staff") return renderStaffTab(plan);
   if (tab === "player-brief") return renderPlayerBriefTab(plan);
   if (tab === "matchday") return renderMatchdayTab(plan);
-  return renderPlanTab(plan);
+  return renderPlanTab(plan, model);
 }
 
 export function render(context = {}) {
@@ -3192,39 +3201,28 @@ export function render(context = {}) {
     root.innerHTML = renderPlayerBriefPortal(playerBriefRoute);
     return;
   }
-  ensureSeedGameplan();
-  const plan = getPlan();
+  const current = getFixtureView().current;
+  const plan = current?.plan || (current?.match ? { matchEventId: current.match.id } : null);
   if (!plan) {
-    const matches = getScheduleMatches();
     root.innerHTML = `
       <section class="gameplan-shell is-command-hq">
         <main class="gameplan-main">
           <section class="gameplan-empty">
-            <h2>No upcoming match plan.</h2>
-            <p>Add the next match in Schedule. Gameplan will create the first command view from it.</p>
-            <div class="gp-command-empty-actions">
-              ${matches
-                .slice(0, 5)
-                .map(
-                  (match) => `<button type="button" data-gameplan-create-match="${escapeHtml(match.id)}" ${canEditWorkspace() ? "" : "disabled"}>Create ${escapeHtml(
-                    getGameplanMatchLabel(match)
-                  )}</button>`
-                )
-                .join("")}
-            </div>
+            <h1>Gameplan</h1>
+            <p>No upcoming fixtures or saved plans.</p>
           </section>
         </main>
       </section>
     `;
     return;
   }
-  const commandModel = getGameplanCommandModel(plan);
+  const commandModel = getGameplanCommandModel(plan, !current.plan);
   root.innerHTML = `
     <section class="gameplan-shell is-command-hq">
       <main class="gameplan-main">
         ${renderGameplanCommandHeader(commandModel)}
-        ${renderGameplanCommandTabs(commandModel)}
-        ${renderActiveTab(plan)}
+        ${commandModel.isPreview ? "" : renderGameplanCommandTabs(commandModel)}
+        <div class="gp-command-content">${renderActiveTab(plan, commandModel)}</div>
       </main>
     </section>
   `;
@@ -3322,19 +3320,29 @@ export async function handleClick(event, context = activeContext) {
   const presentationTrigger = event.target.closest("[data-gameplan-open-presentation]");
   if (presentationTrigger) {
     const dateValue = presentationTrigger.dataset.gameplanOpenPresentation || getPlan()?.date || "";
-    activeContext?.openPresentationMode?.(dateValue, "team");
+    const meetingType = presentationTrigger.dataset.gameplanPresentationMeeting || "team";
+    const slideType = presentationTrigger.dataset.gameplanPresentationSlide || "";
+    activeContext?.openPresentationMode?.(dateValue, meetingType, slideType ? { slideType } : {});
+    return;
+  }
+  if (event.target.closest("[data-gameplan-next-fixture]")) {
+    setActiveGameplan("");
+    rerenderGameplan();
     return;
   }
   const tabTrigger = event.target.closest("[data-gameplan-tab]");
   if (tabTrigger) {
     setGameplanActiveTab(tabTrigger.dataset.gameplanTab);
     rerenderGameplan();
+    document.querySelector('#gameplanWorkspace [data-gameplan-tab][aria-current="page"]')?.focus();
     return;
   }
-  const planModeTrigger = event.target.closest("[data-gameplan-plan-mode]");
+  const planModeTrigger = event.target.closest("[data-gameplan-plan-mode], [data-gameplan-choose-focus]");
   if (planModeTrigger) {
-    setGameplanPlanMode(planModeTrigger.dataset.gameplanPlanMode);
+    const mode = planModeTrigger.dataset.gameplanPlanMode || "edit";
+    setGameplanPlanMode(mode);
     rerenderGameplan();
+    document.querySelector('#gameplanWorkspace [data-gameplan-plan-mode][aria-pressed="true"]')?.focus();
     return;
   }
   if (event.target.closest("[data-gameplan-add-staff]")) {
@@ -3546,6 +3554,7 @@ export function handleChange(event, context = activeContext) {
   if (planSelect) {
     setActiveGameplan(planSelect.value);
     rerenderGameplan();
+    document.querySelector("#gameplanWorkspace [data-gameplan-open-select]")?.focus();
     return;
   }
   const lineupField = event.target.closest("[data-gameplan-lineup-player][data-gameplan-lineup-group]");

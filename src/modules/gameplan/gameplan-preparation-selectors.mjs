@@ -1,4 +1,5 @@
 import {
+  normalizePeriodizationMultiValue,
   periodizationMiniGamePrinciplesBySubPhase,
   periodizationPhaseLibrary,
   periodizationTeamPrinciplesBySubPhase,
@@ -135,7 +136,10 @@ function resolvePrinciplePhaseKey(principle = "", phaseKeys = [], kind = "team")
 function collectPeriodizationEntries(date = "", day = {}) {
   const explicitPhaseKeys = resolveGameplanPhaseKeys({ phase: day.matchPhases, subPhase: day.subPhases });
   const entries = [];
-  (Array.isArray(day.teamPrinciples) ? day.teamPrinciples : []).forEach((principle) => {
+  if (!explicitPhaseKeys.length && splitStructuredValues(day.matchPhases).some((phase) => normalizeToken(phase) === "set pieces")) {
+    return { entries, phaseKeys: explicitPhaseKeys };
+  }
+  normalizePeriodizationMultiValue(day.teamPrinciples).forEach((principle) => {
     const phaseKey = resolvePrinciplePhaseKey(principle, explicitPhaseKeys, "team");
     const entry = createSourceEntry({
       date,
@@ -148,7 +152,7 @@ function collectPeriodizationEntries(date = "", day = {}) {
     });
     if (entry) entries.push(entry);
   });
-  (Array.isArray(day.miniGamePrinciples) ? day.miniGamePrinciples : []).forEach((principle) => {
+  normalizePeriodizationMultiValue(day.miniGamePrinciples).forEach((principle) => {
     const phaseKey = resolvePrinciplePhaseKey(principle, explicitPhaseKeys, "mini");
     const entry = createSourceEntry({
       date,
@@ -168,6 +172,7 @@ function collectSessionEntries(date = "", session = {}) {
   const entries = [];
   const phaseKeys = [];
   (Array.isArray(session.blocks) ? session.blocks : []).forEach((block) => {
+    if (splitStructuredValues(block.phase).some((phase) => normalizeToken(phase) === "set pieces")) return;
     const blockPhaseKeys = resolveGameplanPhaseKeys({ phase: block.phase, subPhase: block.subPhase });
     phaseKeys.push(...blockPhaseKeys);
     splitGameplanPrinciples(block.principles).forEach((principle) => {

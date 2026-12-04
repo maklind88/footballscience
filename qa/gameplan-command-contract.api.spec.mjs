@@ -5,6 +5,7 @@ import {
   resolveGameplanPhaseKeys,
 } from "../src/modules/gameplan/gameplan-preparation-selectors.mjs";
 import { resolveGameplanPresentationLineup } from "../src/modules/gameplan/gameplan-presentation-adapter.mjs";
+import { resolveGameplanFixture } from "../src/modules/gameplan/gameplan-fixture-selection.mjs";
 
 const gameplanStateSource = readFileSync(new URL("../gameplan-state.js", import.meta.url), "utf8");
 const gameplanState = await import(`data:text/javascript;base64,${Buffer.from(gameplanStateSource).toString("base64")}`);
@@ -38,7 +39,7 @@ test("Gameplan preparation reads structured weekly principles and excludes Set P
         "2026-08-20": {
           matchPhases: ["Offensive Transition"],
           subPhases: ["Offensive Transition"],
-          teamPrinciples: ["Attack immediately after regaining the ball"],
+          teamPrinciples: "Attack immediately after regaining the ball",
           miniGamePrinciples: [],
         },
         "2026-08-21": {
@@ -143,6 +144,45 @@ test("new Gameplans start empty instead of seeding synthetic coaching content", 
   expect(plan.checklist).toEqual([]);
   expect(plan.meeting.agenda).toBe("");
   expect(plan.matchFocus.focusItems).toEqual([]);
+});
+
+test("an upcoming fixture takes priority over a remembered past plan", () => {
+  const past = { id: "old-plan", matchEventId: "old-match", date: "2026-09-06", title: "Past plan" };
+  const next = { id: "next-match", date: "2027-01-16", title: "Next fixture" };
+  const input = { plans: [past], matches: [next], activeId: past.id, today: "2026-12-03" };
+  expect(resolveGameplanFixture(input).current).toMatchObject({ key: "fixture:next-match", match: next });
+  expect(resolveGameplanFixture({ ...input, selection: past.id }).current.plan).toEqual(past);
+  const saved = { id: "saved-plan", matchEventId: next.id, date: "2027-01-15", title: "Old title" };
+  expect(resolveGameplanFixture({ ...input, plans: [past, saved] }).current).toMatchObject({
+    key: saved.id, plan: saved, date: next.date, title: next.title,
+  });
+});
+
+test("bench excludes the selected XI when Presentation sources are separate", () => {
+  const selection = resolveGameplanPresentationLineup({
+    plan: { date: "2027-01-16", matchEventId: "fixture" },
+    scheduleMatches: [{ id: "fixture", date: "2027-01-16" }],
+    presentationState: {
+      decks: {
+        "2027-01-16": {
+          matchEventId: "other-fixture",
+          infoSlides: [{ layout: "starting-xi", lineup: { cm: "other" } }],
+        },
+        "2027-01-14": {
+          infoSlides: [{ layout: "match-squad", matchSquadPlayerIds: ["starter", "sub"] }],
+        },
+      },
+      meetingDecks: {
+        technical: {
+          "2027-01-15": { infoSlides: [{ layout: "starting-xi", lineup: { cm: "starter" } }] },
+        },
+      },
+    },
+  });
+  expect(selection.startingPlayerIds).toEqual(["starter"]);
+  expect(selection.benchPlayerIds).toEqual(["sub"]);
+  expect(selection.startingXiSourceMeetingType).toBe("technical");
+  expect(selection.matchSquadSourceDate).toBe("2027-01-14");
 });
 
 test("saved tactical principles migrate into explicit match focus without Set Pieces", () => {

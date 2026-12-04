@@ -43,6 +43,12 @@ async function openWorkspace(page, workspaceId, viewId = workspaceId) {
 
 async function seedGameplanEvidenceSources(page) {
   await page.addInitScript(() => {
+    if (!localStorage.getItem("football-gameplan-v1")) {
+      localStorage.setItem("football-gameplan-v1", JSON.stringify({
+        activeGameplanId: "qa-past-plan",
+        gameplans: [{ id: "qa-past-plan", date: "2026-05-09", title: "Past Opponent" }],
+      }));
+    }
     window.localStorage.setItem(
       "football-schedule-v1",
       JSON.stringify({
@@ -189,13 +195,20 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
   await seedGameplanEvidenceSources(page);
   await bootApp(page);
   await openWorkspace(page, "gameplan");
   await expect(page.locator("#gameplanWorkspace .gameplan-shell")).toBeVisible();
+  await expect(page.locator("#gameplanWorkspace h1")).toHaveText("Rivals FC");
+  await expect(page.getByRole("region", { name: "Training this week" })).toContainText("Create width");
+  await expect(page.locator(".gp-command-lineup")).toContainText("QA Captain");
+  await page.locator("[data-gameplan-open-select]").selectOption("qa-past-plan");
+  await expect(page.locator(".gp-command-identity")).toContainText("Past match");
+  await page.getByRole("button", { name: "Go to next match" }).click();
+  await page.getByRole("button", { name: "Create plan" }).click();
   await expect(page.locator("#gameplanWorkspace [data-gameplan-tab]")).toHaveCount(4);
-  await expect(page.locator("#gameplanWorkspace")).toContainText("Match intention");
-  await expect(page.locator("#gameplanWorkspace")).toContainText("Command");
+  await expect(page.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toHaveCount(0);
   await page.locator('[data-gameplan-plan-mode="edit"]').click();
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toBeVisible();
@@ -249,7 +262,7 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator(".gameplan-role-lens")).toContainText("Keeper Brief");
   await expect(page.locator(".gameplan-role-lens")).toContainText("Player-Safe View");
   await page.locator('[data-gameplan-tab="matchday"]').click();
-  await expect(page.locator("#gameplanWorkspace")).toContainText("Coach Mode");
+  await expect(page.locator("#gameplanWorkspace")).toContainText("Halftime");
   await expect(page.locator("#gameplanWorkspace")).toContainText("Decision Triggers");
   await page.locator("[data-gameplan-add-scenario]").click();
   await expect(page.locator("[data-gameplan-scenario]").first()).toBeVisible();
@@ -315,9 +328,16 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(blockedPortal.locator(".gameplan-player-portal-card")).toContainText("Brief unavailable");
   await expect(blockedPortal.locator(".gameplan-player-portal-card")).toContainText("not assigned");
   await expect(blockedPortal.locator(".gameplan-player-portal-card")).not.toContainText("Press together, finish the first action");
+  await blockedPortal.close();
+  await portal.close();
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await openWorkspace(page, "gameplan");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const workspace = page.locator("#gameplanWorkspace");
+  await workspace.locator('[data-gameplan-tab="plan"]').click();
+  await expect(workspace.locator(".gp-command-pitch")).toBeVisible();
+  expect(await workspace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.locator('[data-gameplan-tab="player-brief"]').click();
   await expect(page.locator(".gameplan-delivery-panel")).toContainText("Acknowledged");
 
@@ -328,6 +348,7 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
 test("Gameplan deletion is confirmed, archived, and keeps the next plan stable", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.clock.setFixedTime(new Date("2026-08-30T12:00:00Z"));
   await page.addInitScript(() => {
     window.localStorage.setItem(
       "football-schedule-v1",
@@ -364,6 +385,7 @@ test("Gameplan deletion is confirmed, archived, and keeps the next plan stable",
   expect(ownerId).toBeTruthy();
   await openWorkspace(page, "gameplan");
   await expect(page.locator("[data-gameplan-open-select] option")).toHaveCount(2);
+  await page.getByRole("button", { name: "Edit plan" }).click();
   await expect(page.locator("[data-gameplan-delete]")).toBeVisible();
 
   await page.locator("[data-gameplan-delete]").click();
@@ -381,18 +403,16 @@ test("Gameplan deletion is confirmed, archived, and keeps the next plan stable",
   expect(firstDeleteState.gameplans.find((plan) => plan.id === "delete-plan-1")?.archivedAt).toBeTruthy();
   expect(firstDeleteState.gameplans.find((plan) => plan.id === "delete-plan-1")?.archivedBy).toBe(ownerId);
 
+  await page.getByRole("button", { name: "Edit plan" }).click();
   await page.locator("[data-gameplan-delete]").click();
   await page.getByRole("button", { name: "Delete gameplan" }).click();
   await expect(page.locator("[data-gameplan-open-select]")).toHaveCount(0);
-  await expect(page.locator("#gameplanWorkspace")).toContainText("No upcoming match plan.");
+  await expect(page.locator("#gameplanWorkspace")).toContainText("No upcoming fixtures or saved plans.");
   await expect(page.locator("[data-gameplan-delete]")).toHaveCount(0);
 
   const archivedState = await page.evaluate(() => JSON.parse(window.localStorage.getItem("football-gameplan-v1") || "{}"));
   expect(archivedState.gameplans).toHaveLength(2);
   expect(archivedState.gameplans.every((plan) => Boolean(plan.archivedAt))).toBe(true);
 
-  await page.locator('[data-gameplan-create-match="delete-match-1"]').click();
-  await expect(page.locator("[data-gameplan-open-select] option")).toHaveCount(1);
-  await expect(page.locator("#gameplanWorkspace h1")).toHaveText("First Opponent");
   expect(pageErrors).toEqual([]);
 });

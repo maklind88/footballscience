@@ -48,10 +48,9 @@ function deckMatchesPlan(deckDate = "", deck = {}, plan = {}, scheduleMatches = 
     deck.matchEventId,
     ...getDeckSlides(deck).map((slide) => slide?.matchEventId),
   ]);
-  if (targetMatchId && explicitIds.includes(targetMatchId)) return true;
-  if (plan.date && deckDate === plan.date) return true;
+  if (targetMatchId && explicitIds.length) return explicitIds.includes(targetMatchId);
   const nextMatch = findNextMatch(deckDate, scheduleMatches);
-  if (!nextMatch) return false;
+  if (!nextMatch) return Boolean(plan.date && deckDate === plan.date);
   if (targetMatchId) return String(nextMatch.id || "") === targetMatchId;
   return Boolean(plan.date && nextMatch.date === plan.date);
 }
@@ -170,13 +169,17 @@ export function resolveGameplanPresentationLineup({ presentationState = {}, sche
           source: "Presentation",
         })
       : primarySelection;
+    const matchSquadPlayerIds = matchSquadCandidate ? matchSquadSelection.matchSquadPlayerIds : [];
+    const startingIds = new Set(primarySelection.startingPlayerIds);
+    const benchPlayerIds = startingIds.size ? matchSquadPlayerIds.filter((id) => !startingIds.has(id)) : [];
+    const playersById = getPlayerMap(players);
     return {
       ...primarySelection,
       hasStartingXi: Boolean(startingXiCandidate),
       hasMatchSquad: Boolean(matchSquadCandidate),
-      matchSquadPlayerIds: matchSquadCandidate ? matchSquadSelection.matchSquadPlayerIds : [],
-      benchPlayerIds: matchSquadCandidate ? matchSquadSelection.benchPlayerIds : [],
-      benchPlayers: matchSquadCandidate ? matchSquadSelection.benchPlayers : [],
+      matchSquadPlayerIds,
+      benchPlayerIds,
+      benchPlayers: benchPlayerIds.map((id) => playersById.get(id)).filter(Boolean),
       startingXiSourceDate: startingXiCandidate?.deckDate || "",
       startingXiSourceMeetingType: startingXiCandidate?.meetingType || "",
       matchSquadSourceDate: matchSquadCandidate?.deckDate || "",

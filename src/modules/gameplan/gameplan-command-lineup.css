@@ -1,35 +1,32 @@
 #gameplanWorkspace .gp-command-plan {
   display: grid;
   gap: 24px;
-  padding-top: 22px;
-}
-
-#gameplanWorkspace .gp-command-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 18px;
+  padding-top: 20px;
 }
 
 #gameplanWorkspace .gp-command-objective {
   display: grid;
-  align-content: center;
-  gap: 6px;
-  min-height: 88px;
-  padding: 14px 18px;
+  gap: 8px;
+  padding: 12px 16px;
   border-left: 3px solid var(--gp-green);
   background: var(--gp-paper);
 }
 
 #gameplanWorkspace .gp-command-objective h2 {
-  max-width: 940px;
+  margin: 0;
+  color: var(--gp-green);
+  font-size: 12px;
+}
+
+#gameplanWorkspace .gp-command-objective p {
   margin: 0;
   color: var(--gp-ink);
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 680;
   letter-spacing: 0;
   line-height: 1.28;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 #gameplanWorkspace .gp-command-objective textarea {
@@ -40,47 +37,31 @@
   line-height: 1.4;
 }
 
-#gameplanWorkspace .gp-command-readiness {
+#gameplanWorkspace .gp-command-work {
   display: grid;
-  grid-template-columns: repeat(3, minmax(92px, 1fr));
-  border: 1px solid var(--gp-line);
-  border-radius: 8px;
-  background: var(--gp-paper);
-}
-
-#gameplanWorkspace .gp-command-readiness article {
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  min-height: 88px;
-  padding: 12px 15px;
-  border-right: 1px solid var(--gp-line);
-}
-
-#gameplanWorkspace .gp-command-readiness article:last-child {
-  border-right: 0;
-}
-
-#gameplanWorkspace .gp-command-readiness strong {
-  font-size: 19px;
-  line-height: 1;
-}
-
-#gameplanWorkspace .gp-command-readiness span {
-  color: var(--gp-muted);
-  font-size: 11px;
+  gap: 20px;
+  min-width: 0;
 }
 
 #gameplanWorkspace .gp-command-primary-grid {
   display: grid;
-  grid-template-columns: minmax(500px, 1.2fr) minmax(380px, 0.8fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 20px clamp(18px, 4%, 45px);
   align-items: start;
 }
 
-#gameplanWorkspace .gp-command-lineup,
-#gameplanWorkspace .gp-command-focus,
-#gameplanWorkspace .gp-command-timeline,
+#gameplanWorkspace .gp-command-lineup {
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+#gameplanWorkspace .gp-command-support {
+  grid-column: 1;
+}
+
+#gameplanWorkspace .gp-command-preparation,
 #gameplanWorkspace .gp-command-mini,
 #gameplanWorkspace .gp-command-evidence {
   min-width: 0;
@@ -93,18 +74,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 66px;
-  padding: 10px 0;
+  min-height: 50px;
+  padding: 8px 0;
 }
 
-#gameplanWorkspace .gp-command-section-head h2 {
-  margin: 3px 0 0;
-  font-size: 17px;
+#gameplanWorkspace .gp-command-section-head :is(h2, h3) {
+  margin: 0;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0;
 }
 
-#gameplanWorkspace .gp-command-section-head > strong {
+#gameplanWorkspace .gp-command-section-head small {
+  display: inline-block;
+  margin-top: 3px;
   color: var(--gp-muted);
   font-size: 12px;
 }
@@ -115,33 +98,21 @@
   gap: 8px;
 }
 
-#gameplanWorkspace .gp-command-source-state {
-  color: var(--gp-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-#gameplanWorkspace .gp-command-source-state.is-ready {
-  color: var(--gp-green-bright);
-}
-
-#gameplanWorkspace .gp-command-pitch-wrap {
-  display: grid;
-  place-items: center;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: #e7ece9;
+#gameplanWorkspace .gp-command-source-actions button span {
+  display: inline;
+  color: currentColor;
 }
 
 #gameplanWorkspace .gp-command-pitch {
   position: relative;
-  width: min(100%, 560px);
-  aspect-ratio: 0.82;
+  width: 100%;
+  aspect-ratio: 1.12;
+  max-height: 410px;
+  min-height: 300px;
   overflow: hidden;
-  border: 1px solid #bcd0c7;
+  border: 1px solid #315747;
   border-radius: 8px;
-  background: #1f5a45;
-  box-shadow: 0 12px 26px rgb(24 32 29 / 12%);
+  background: repeating-linear-gradient(0deg, #204e3e 0 12.5%, #235543 12.5% 25%);
 }
 
 #gameplanWorkspace .gp-command-pitch::before {
@@ -193,7 +164,7 @@
   left: var(--x);
   display: grid;
   justify-items: center;
-  width: 82px;
+  width: 17%;
   color: #ffffff;
   text-align: center;
   transform: translate(-50%, -50%);
@@ -205,26 +176,20 @@
   width: 100%;
   margin-top: 3px;
   overflow: hidden;
-  font-size: 10px;
-  font-weight: 760;
-  line-height: 1.1;
+  font-size: 11px;
+  font-weight: 720;
+  line-height: 1.3;
   text-overflow: ellipsis;
   text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
   white-space: nowrap;
-}
-
-#gameplanWorkspace .gp-command-pitch-player small {
-  color: #d5ebe2;
-  font-size: 9px;
-  line-height: 1;
 }
 
 #gameplanWorkspace .gp-command-pitch-avatar,
 #gameplanWorkspace .gp-command-pitch-empty {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   overflow: hidden;
   border: 2px solid #ffffff;
   border-radius: 50%;
@@ -250,38 +215,21 @@
 }
 
 #gameplanWorkspace .gp-command-bench {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-  padding: 12px 0 8px;
-}
-
-#gameplanWorkspace .gp-command-bench > div:first-child {
-  display: grid;
-  min-width: 50px;
-}
-
-#gameplanWorkspace .gp-command-bench > div:first-child span,
-#gameplanWorkspace .gp-command-provenance {
-  color: var(--gp-muted);
-  font-size: 10px;
-  font-weight: 700;
+  padding: 6px 0;
 }
 
 #gameplanWorkspace .gp-command-bench-list {
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 6px 8px;
   min-width: 0;
-  overflow-x: auto;
-  padding: 2px 1px 4px;
 }
 
 #gameplanWorkspace .gp-command-bench-list article {
   display: grid;
-  justify-items: center;
-  flex: 0 0 58px;
-  gap: 3px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -301,11 +249,8 @@
 
 #gameplanWorkspace .gp-command-bench-list article > span:last-child {
   width: 100%;
-  overflow: hidden;
-  font-size: 9px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 #gameplanWorkspace .gp-command-bench-list p,
@@ -314,8 +259,4 @@
   margin: 0;
   color: var(--gp-muted);
   font-size: 12px;
-}
-
-#gameplanWorkspace .gp-command-provenance {
-  margin: 0;
 }

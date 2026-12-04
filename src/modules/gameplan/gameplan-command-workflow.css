@@ -20,6 +20,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  flex-wrap: wrap;
 }
 
 #gameplanWorkspace .gp-command-focus-item > header > strong {
@@ -36,10 +37,14 @@
 
 #gameplanWorkspace .gp-command-focus-item > header > em {
   margin-left: auto;
-  color: var(--gp-green-bright);
+  color: var(--gp-muted);
   font-size: 10px;
   font-style: normal;
   font-weight: 750;
+}
+
+#gameplanWorkspace .gp-command-focus-item.is-approved > header > em {
+  color: var(--gp-green);
 }
 
 #gameplanWorkspace .gp-command-focus-item h3 {
@@ -57,32 +62,35 @@
   font-size: 13px;
   line-height: 1.45;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 #gameplanWorkspace .gp-command-focus-item > footer {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding-top: 7px;
-  border-top: 1px solid #edf0ee;
+  border-top: 1px solid var(--gp-line);
   color: var(--gp-muted);
   font-size: 10px;
 }
 
 #gameplanWorkspace .gp-command-focus-empty {
-  display: grid;
-  gap: 5px;
-  min-height: 128px;
-  align-content: center;
-  padding: 18px;
-  border: 1px dashed #bfc8c3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--gp-soft);
   border-radius: 8px;
   color: var(--gp-muted);
 }
 
-#gameplanWorkspace .gp-command-focus-empty strong {
-  color: var(--gp-ink);
-  font-size: 15px;
+#gameplanWorkspace .gp-command-focus-empty p {
+  margin: 0;
+  font-size: 13px;
 }
 
 #gameplanWorkspace .gp-command-focus-item.is-editing label {
@@ -152,25 +160,26 @@
   font-size: 10px;
 }
 
-#gameplanWorkspace .gp-command-prepared {
-  margin-top: 18px;
-  padding-top: 13px;
+#gameplanWorkspace .gp-command-phase {
   border-top: 1px solid var(--gp-line);
 }
 
-#gameplanWorkspace .gp-command-prepared > header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 7px;
-  color: var(--gp-muted);
-  font-size: 10px;
-  font-weight: 760;
-  text-transform: uppercase;
+#gameplanWorkspace .gp-command-phase > summary {
+  display: list-item;
+  padding: 10px 6px;
+  cursor: pointer;
+  color: var(--gp-ink);
+  font-size: 13px;
 }
 
-#gameplanWorkspace .gp-command-prepared > div {
-  display: grid;
-  gap: 6px;
+#gameplanWorkspace .gp-command-phase > summary span {
+  float: right;
+  color: var(--gp-muted);
+}
+
+#gameplanWorkspace .gp-command-phase > summary:focus-visible {
+  outline: 2px solid var(--gp-blue);
+  outline-offset: -2px;
 }
 
 #gameplanWorkspace .gp-command-candidate {
@@ -180,7 +189,8 @@
   align-items: center;
   padding: 10px 11px;
   border-radius: 7px;
-  background: #ecefed;
+  margin-bottom: 5px;
+  background: var(--gp-soft);
 }
 
 #gameplanWorkspace .gp-command-candidate > div {
@@ -192,12 +202,13 @@
 #gameplanWorkspace .gp-command-candidate span,
 #gameplanWorkspace .gp-command-candidate small {
   color: var(--gp-muted);
-  font-size: 9px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 #gameplanWorkspace .gp-command-candidate strong {
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 #gameplanWorkspace .gp-command-candidate button {
@@ -205,70 +216,6 @@
   padding: 0 10px;
   background: var(--gp-paper);
   color: var(--gp-green);
-}
-
-#gameplanWorkspace .gp-command-days {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-top: 1px solid var(--gp-line);
-  border-bottom: 1px solid var(--gp-line);
-}
-
-#gameplanWorkspace .gp-command-days article {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-height: 142px;
-  padding: 13px 14px;
-  border-right: 1px solid var(--gp-line);
-}
-
-#gameplanWorkspace .gp-command-days article:last-child {
-  border-right: 0;
-}
-
-#gameplanWorkspace .gp-command-days article.has-work {
-  background: var(--gp-paper);
-}
-
-#gameplanWorkspace .gp-command-days header {
-  display: flex;
-  justify-content: space-between;
-  color: var(--gp-muted);
-  font-size: 10px;
-}
-
-#gameplanWorkspace .gp-command-days header strong {
-  color: var(--gp-green);
-}
-
-#gameplanWorkspace .gp-command-days h3 {
-  min-height: 31px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-#gameplanWorkspace .gp-command-days article > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-#gameplanWorkspace .gp-command-days article > div span {
-  padding: 3px 5px;
-  border-radius: 4px;
-  background: #e4ebe7;
-  color: #31584a;
-  font-size: 8px;
-  font-weight: 720;
-}
-
-#gameplanWorkspace .gp-command-days footer {
-  margin-top: auto;
-  color: var(--gp-muted);
-  font-size: 9px;
 }
 
 #gameplanWorkspace .gp-command-mini-list {

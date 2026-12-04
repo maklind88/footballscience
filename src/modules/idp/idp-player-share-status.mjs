@@ -24,14 +24,17 @@ export function formatPlayerReceiptTime(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value)) ? seenDateTime.format(new Date(value)) : "";
 }
 
-function hasGoalPublication(item) {
-  return item?.kind === "goal" && item.published === true && item.visible === true
+export function usesShareReceiptMark(kind) {
+  return kind === "goal" || kind === "exercise";
+}
+
+function hasVisiblePublication(item) {
+  return usesShareReceiptMark(item?.kind) && item.published === true && item.visible === true
     && Number.isInteger(item.revision) && item.revision > 0;
 }
 
 export function playerSeenLabel(item) {
-  if (item?.visible !== true || !["observation", "goal"].includes(item.kind)) return "";
-  if (item.kind === "goal" && !hasGoalPublication(item)) return "";
+  if (item?.visible !== true || (item.kind !== "observation" && !hasVisiblePublication(item))) return "";
   const time = formatPlayerReceiptTime(item.playerSeenAt);
   return time ? `Seen by player · ${time}` : "";
 }
@@ -40,7 +43,7 @@ function shareStatusOf(item) {
   return {
     visibility: visibilityOf(item),
     seen: playerSeenLabel(item),
-    goalNotSeen: hasGoalPublication(item) && item.playerSeenAt === null,
+    notSeen: hasVisiblePublication(item) && item.playerSeenAt === null,
     publishedSourceVersion: item.publishedSourceVersion,
   };
 }
@@ -64,22 +67,23 @@ export function idpShareStatusScope(runtime) {
   return JSON.stringify([playerId, currentUser?.id || currentUser?.userId, currentUser?.role, team?.id || teamName]);
 }
 
-function goalReceipt(button, status) {
-  const mark = button.querySelector(".idp-goal-share-seen");
+function shareReceipt(button, status) {
+  const mark = button.querySelector("[data-idp-share-seen-mark]");
   if (mark) mark.hidden = !status?.seen;
   return status?.seen || "";
 }
 
 function updateIcons(root, snapshot) {
-  const fallback = snapshot.loaded ? "unshared" : snapshot.failed ? "unavailable" : "pending";
   for (const button of root?.querySelectorAll(iconSelector) || []) {
     const { idpShareKind, idpShareId } = button.dataset;
+    const fallback = snapshot.failed || snapshot.unavailableKinds.has(idpShareKind)
+      ? "unavailable" : snapshot.loaded ? "unshared" : "pending";
     const status = snapshot.statuses.get(itemKey(idpShareKind, idpShareId));
     if (idpShareKind === "observation") observationReceipt(button, status);
-    const seen = idpShareKind === "goal" ? goalReceipt(button, status) : "";
+    const seen = usesShareReceiptMark(idpShareKind) ? shareReceipt(button, status) : "";
     const state = status?.visibility || fallback;
     const [tooltip, description] = labels[state];
-    const receipt = seen || (status?.goalNotSeen ? "Not seen by the player yet" : "");
+    const receipt = seen || (status?.notSeen ? "Not seen by the player yet" : "");
     const accessibleDescription = receipt ? `${receipt}. ${description}` : description;
     const tooltipLabel = receipt || tooltip;
     const tooltipNode = button.querySelector(".idp-share-tooltip");
@@ -101,7 +105,9 @@ export async function syncIdpShareStatus(runtime, { refresh = false, confirmedIt
 
   if (snapshot?.scope !== scope) {
     snapshot?.request?.abort();
-    snapshot = { scope, statuses: new Map(), loaded: false, failed: false, detail: null, request: null };
+    snapshot = {
+      scope, statuses: new Map(), unavailableKinds: new Set(), loaded: false, failed: false, detail: null, request: null,
+    };
     runtime.playerShareStatus = snapshot;
   }
 
@@ -125,6 +131,9 @@ export async function syncIdpShareStatus(runtime, { refresh = false, confirmedIt
     const items = result.sharing?.items;
     if (!Array.isArray(items)) throw new Error("Player sharing status is unavailable.");
     snapshot.statuses = new Map(items.map((item) => [itemKey(item.kind, item.id), shareStatusOf(item)]));
+    const unavailableKinds = result.sharing.unavailableKinds;
+    snapshot.unavailableKinds = new Set(Array.isArray(unavailableKinds) ? unavailableKinds : []);
+    if (confirmedStatus && snapshot.unavailableKinds.has(confirmedItem.kind)) snapshot.statuses.set(...confirmedStatus);
     snapshot.loaded = true;
     snapshot.failed = false;
   } catch {

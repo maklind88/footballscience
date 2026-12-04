@@ -98,6 +98,36 @@ test("lists only scoped exercise links without loading boards or accepting playe
   assert.equal((await invoke(playerApp, { url: linksRoute, method: "POST" })).status, 405);
 });
 
+test("returns only validated exercise receipt fields and supports older database schemas", async () => {
+  const stamp = "2026-12-04T21:30:01.123456+00:00";
+  for (const player_seen_at of [null, stamp]) {
+    const read = await invoke(testHandler({ queryRows: async (_table, query) => {
+      assert.match(query.get("select"), /,revision,player_seen_at$/);
+      return { ok: true, payload: [makeRow({ revision: 4, player_seen_at })] };
+    } }));
+    assert.equal(read.status, 200);
+    assert.equal(read.payload.exercises[0].revision, 4);
+    assert.equal(read.payload.exercises[0].playerSeenAt, player_seen_at);
+  }
+  const calls = [];
+  const oldSchema = await invoke(testHandler({ queryRows: async (_table, query) => {
+    calls.push(query.get("select"));
+    if (calls.length === 1) return { ok: false, payload: { code: "42703", message: "column player_seen_at does not exist" } };
+    return { ok: true, payload: [makeRow()] };
+  } }));
+  assert.equal(oldSchema.status, 200);
+  assert.match(calls[0], /,revision,player_seen_at$/);
+  assert.doesNotMatch(calls[1], /revision|player_seen_at/);
+  assert.equal(Object.hasOwn(oldSchema.payload.exercises[0], "playerSeenAt"), false);
+  let unrelatedCalls = 0;
+  const unrelatedError = await invoke(testHandler({ queryRows: async () => {
+    unrelatedCalls += 1;
+    return { ok: false, payload: { code: "42703", message: "column title does not exist" } };
+  } }));
+  assert.equal(unrelatedError.status, 503);
+  assert.equal(unrelatedCalls, 1);
+});
+
 test("keeps saved frames and safe geometry while withholding raw board keys", async () => {
   const row = makeRow({
     coaching_cue: "c".repeat(805),

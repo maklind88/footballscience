@@ -50,6 +50,23 @@ async function withPlayerCardViews(items, rpc, scope) {
   });
 }
 
+async function exerciseStatuses(rpc, scope, sourceId = null) {
+  try {
+    const rows = await rpc("read_staff_idp_exercise_statuses", { ...scope, p_source_id: sourceId });
+    if (!Array.isArray(rows) || rows.some((row) => row?.kind !== "exercise" || !isUuid(row.id)
+      || typeof row.published !== "boolean" || typeof row.visible !== "boolean" || (row.visible && !row.published)
+      || !revisionNumber(row.revision, 1) || !revisionNumber(row.publishedSourceVersion, 1))) return null;
+    return rows.map((row) => {
+      const { id, published, visible, revision, publishedSourceVersion } = row;
+      const { playerSeenAt } = visible ? projectPublicationReceipt(row) : {};
+      return { kind: "exercise", id, published, visible, revision, publishedSourceVersion,
+        ...(playerSeenAt !== undefined ? { playerSeenAt } : {}) };
+    });
+  } catch {
+    return null;
+  }
+}
+
 function sharingFields(query, body) {
   if (body === null) {
     const kind = query.get("kind");
@@ -102,13 +119,23 @@ async function handleIdpPlayerSharing({ actor, query, body }, {
     if (payload?.state === "focus-not-shared") return fail(409, "Share the linked focus first.");
     if (payload?.state !== "ready") return fail(503, unavailable);
     if (fields.id && payload.item) {
-      const [item] = fields.operation === "read" ? await withPlayerCardViews([payload.item], rpc, actorScope) : [payload.item];
+      let item = payload.item;
+      if (fields.operation === "read" && fields.kind === "exercise" && item.published === true) {
+        const statuses = await exerciseStatuses(rpc, actorScope, fields.id);
+        const current = statuses?.find((status) => status.id === item.id && status.revision === item.revision);
+        if (current) item = { ...item, ...current };
+      } else if (fields.operation === "read") {
+        [item] = await withPlayerCardViews([item], rpc, actorScope);
+      }
       return result(200, { ok: true, sharing: { item } });
     }
     if (!fields.id && Array.isArray(payload.items)) {
       const shareCards = payload.items.filter((item) => item.kind !== "exercise");
-      const items = await withPlayerCardViews(shareCards, rpc, actorScope);
-      return result(200, { ok: true, sharing: { items } });
+      const [items, exercises] = await Promise.all([
+        withPlayerCardViews(shareCards, rpc, actorScope), exerciseStatuses(rpc, actorScope),
+      ]);
+      return result(200, { ok: true, sharing: { items: [...items, ...(exercises || [])],
+        ...(exercises === null ? { unavailableKinds: ["exercise"] } : {}) } });
     }
     return fail(503, unavailable);
   } catch (error) {
@@ -177,4 +204,4 @@ function projectIdpPlayerSharing(value) {
   };
 }
 
-module.exports = { handleIdpPlayerSharing, projectIdpPlayerSharing };
+module.exports = { handleIdpPlayerSharing, projectIdpPlayerSharing, projectPublicationReceipt };

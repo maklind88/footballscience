@@ -167,12 +167,14 @@ for (const width of [1450, 390]) {
   });
 }
 
-test("Staff shares the exercise from its own row after confirming the player preview", async ({ page }) => {
+test("Staff shares each exercise and sees its own publication receipt", async ({ page }) => {
+  await page.clock.install();
   const saved = { ...interventions[0], id: "cdbcbb1f-ada2-4fc0-87ae-421b4da71422", rowVersion: 6 };
   const other = { ...interventions[1], id: "f39c655d-31b5-40c6-a916-9ef69463955f" };
   const draft = { ...interventions[1], id: "798baa44-231f-4756-ba94-f3993eab09a7", status: "draft" };
   const writes = await mount(page, { exercises: [saved, other, draft], courageCoach: true });
   const previewRequests = [];
+  let exerciseStatusAvailable = true;
   let item = {
     id: saved.id, kind: "exercise", title: saved.title, description: "Protect the ball under pressure.",
     revision: 0, sourceVersion: saved.rowVersion, published: false, visible: false,
@@ -182,13 +184,20 @@ test("Staff shares the exercise from its own row after confirming the player pre
     const request = route.request();
     const params = Object.fromEntries(new URL(request.url()).searchParams);
     if (request.method() === "GET") {
-      if (!params.kind) return route.fulfill({ json: { ok: true, sharing: { items: [] } } });
+      if (!params.kind) {
+        const sharing = exerciseStatusAvailable ? { items: [item] } : { items: [], unavailableKinds: ["exercise"] };
+        return route.fulfill({ json: { ok: true, sharing } });
+      }
       previewRequests.push(params);
     } else {
       expect(request.method()).toBe("POST");
       expect(params).toEqual({ action: "player-sharing", playerId: profile.playerId });
-      writes.push(request.postDataJSON());
-      item = { ...item, revision: 1, published: true, visible: true };
+      const change = request.postDataJSON();
+      writes.push(change);
+      const published = change.operation === "publish";
+      item = { ...item, revision: item.revision + 1, published, visible: published,
+        publishedSourceVersion: published ? change.sourceVersion : null, playerSeenAt: null,
+      };
     }
     return route.fulfill({ json: { ok: true, sharing: { item } } });
   });
@@ -199,6 +208,9 @@ test("Staff shares the exercise from its own row after confirming the player pre
   const savedRow = entries.filter({ has: page.locator(`[data-idp-board-select="${saved.id}"]`) });
   const draftRow = entries.filter({ has: page.locator(`[data-idp-board-select="${draft.id}"]`) });
   const share = savedRow.getByRole("button", shareName);
+  const otherShare = entries.filter({ has: page.locator(`[data-idp-board-select="${other.id}"]`) }).getByRole("button", shareName);
+  const marker = share.locator("[data-idp-share-seen-mark]");
+  const tooltip = share.locator(".idp-share-tooltip");
   await expect(bank.getByRole("button", shareName)).toHaveCount(2);
   await expect(page.locator('[aria-label="Board actions"]').getByRole("button", shareName)).toHaveCount(0);
   await expect(draftRow.getByRole("button", shareName)).toHaveCount(0);
@@ -214,11 +226,14 @@ test("Staff shares the exercise from its own row after confirming the player pre
   await otherSelect.click();
   await expect(share).toBeVisible();
   await expect(share.locator("svg")).toBeVisible();
-  await expect(share.locator(".idp-share-tooltip")).toBeHidden();
+  await expect(tooltip).toBeHidden();
   await share.hover();
-  await expect(share.locator(".idp-share-tooltip")).toHaveText("Share with player");
-  await expect(share.locator(".idp-share-tooltip")).toBeVisible();
-  expect(await share.getAttribute("data-idp-share-status")).toBeNull();
+  await expect(tooltip).toHaveText("Share with player");
+  await expect(tooltip).toBeVisible();
+  await expect(share).toHaveAttribute("data-idp-share-status", "unshared");
+  await expect(otherShare).toHaveAttribute("data-idp-share-status", "unshared");
+  await expect(share.locator(".idp-share-slash")).toBeVisible();
+  await expect(marker).toBeHidden();
   expect(previewRequests).toEqual([]);
   expect(writes).toEqual([]);
 
@@ -243,9 +258,48 @@ test("Staff shares the exercise from its own row after confirming the player pre
   await expect(otherSelect).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 390, height: 850 });
   await expect(share).toBeInViewport({ ratio: 1 });
+  await expect(share).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(otherShare).toHaveAttribute("data-idp-share-status", "unshared");
+  await expect(share.locator(".idp-share-slash")).toBeHidden();
+  await expect(marker).toBeHidden();
+  await expect(share).toHaveCSS("background-color", "rgba(15, 118, 110, 0.1)");
+  await expect(tooltip).toHaveText("Not seen by the player yet");
+
+  item = { ...item, playerSeenAt: "2026-12-01T14:30:00Z" };
+  await page.clock.fastForward(30000);
+  await expect(marker).toBeVisible();
+  await expect(otherShare.locator("[data-idp-share-seen-mark]")).toBeHidden();
+  await expect(otherSelect).toHaveAttribute("aria-pressed", "true");
+  await expect(share).toHaveAccessibleDescription("Seen by player · 1 Dec 2026, 09:30. Visible to the player. Open sharing options.");
   await share.hover();
-  const tooltip = share.locator(".idp-share-tooltip");
+  await expect(tooltip).toHaveText("Seen by player · 1 Dec 2026, 09:30");
   await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await share.click();
+  await expect(dialog.getByText("Seen by player · 1 Dec 2026, 09:30", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  item = { ...item, sourceVersion: 7 };
+  await share.click();
+  await expect(dialog.getByText(/The player sees the previously shared version/)).toBeVisible();
+  await expect(dialog.getByText("Seen by player · 1 Dec 2026, 09:30", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Update shared preview" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(`Shared with ${profile.playerName}.`);
+  await expect(marker).toBeHidden();
+  await expect(tooltip).toHaveText("Not seen by the player yet");
+  expect(writes[1]).toEqual({ kind: "exercise", id: saved.id, operation: "publish", revision: 1, sourceVersion: 7 });
+  await dialog.getByRole("button", { name: "Remove from player view" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Removed from player view.");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(share).toHaveAttribute("data-idp-share-status", "unshared");
+  await expect(share.locator(".idp-share-slash")).toBeVisible();
+  expect(writes[2]).toEqual({ kind: "exercise", id: saved.id, operation: "withdraw", revision: 2 });
+
+  exerciseStatusAvailable = false;
+  await page.clock.fastForward(30000);
+  await expect(share).toHaveAttribute("data-idp-share-status", "unavailable");
+  await expect(marker).toBeHidden();
+  await expect(share.locator(".idp-share-slash")).toBeHidden();
+  await expect(share).toHaveAccessibleDescription("Sharing status could not be confirmed. Open sharing options.");
   await page.evaluate(() => window.repaintIdpAsViewer());
   await expect(bank.getByRole("button", shareName)).toHaveCount(0);
 });

@@ -1,10 +1,9 @@
-import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus } from "./idp-player-share-status.mjs";
+import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus, usesShareReceiptMark } from "./idp-player-share-status.mjs";
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
 const goalStatuses = new Set(["active", "paused", "achieved", "at_risk"]);
 const kindLabels = new Map([["focus", "focus"], ["goal", "goal"], ["observation", "observation"], ["exercise", "exercise"]]);
-const batchStatusKinds = new Set(["focus", "goal", "observation"]);
 const savedIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
   <circle cx="18" cy="5" r="3"></circle>
@@ -13,7 +12,6 @@ const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
   <path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"></path>
   <path class="idp-share-slash" d="M3 3 21 21"></path>
 </svg>`;
-const goalSeenMark = '<span class="idp-goal-share-seen" hidden aria-hidden="true"></span>';
 
 function escapeHtml(value = "") {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -36,8 +34,11 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "exercise" && record.status !== "active") return "";
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
-  const tracksStatus = batchStatusKinds.has(kind);
-  return `<button type="button" class="idp-share-record-button idp-share-icon-button" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${tracksStatus ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${renderPlayerShareIcon()}${kind === "goal" ? goalSeenMark : ""}</button>`;
+  const mark = usesShareReceiptMark(kind)
+    ? `<span class="idp-${kind}-share-seen" data-idp-share-seen-mark hidden aria-hidden="true"></span>` : "";
+  return `<button type="button" class="idp-share-record-button idp-share-icon-button"
+    data-idp-share-kind="${label}" data-idp-share-id="${record.id}" data-idp-share-status="pending"
+    aria-label="Share ${label} with player" aria-description="Checking sharing status.">${renderPlayerShareIcon()}${mark}</button>`;
 }
 
 function validItem(item, kind, id) {
@@ -161,7 +162,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
       const result = await runtime.api.savePlayerSharingItem(profile.playerId, change);
       const next = result.sharing?.item;
       if (!validItem(next, kind, id)) throw new Error("Sharing status could not be confirmed.");
-      if (batchStatusKinds.has(kind) && idpShareStatusScope(runtime) === scope) {
+      if (idpShareStatusScope(runtime) === scope) {
         void syncIdpShareStatus(runtime, { confirmedItem: next });
       }
       if (!stillCurrent()) return;

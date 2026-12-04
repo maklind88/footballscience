@@ -31,7 +31,7 @@ function cachedBridgeSession(baseUrl) {
 
 export async function openLocalBridgeSession(baseUrl, options = {}) {
   const cached = cachedBridgeSession(baseUrl);
-  if (cached) return cached;
+  if (cached && cached !== options.rejectedSession) return cached;
   const response = await fetchWithTimeout(
     `${baseUrl}/session`,
     { method: "POST" },

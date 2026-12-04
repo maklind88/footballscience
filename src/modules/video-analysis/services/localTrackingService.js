@@ -132,16 +132,30 @@ export async function cancelLocalTrackingJob(job = {}, win = window) {
   return response.ok;
 }
 
+async function readTrackingCapabilities(baseUrl, fetcher, signal) {
+  const read = session => fetcher(`${baseUrl}/capabilities`, {
+    headers: { "x-football-science-session": session.sessionToken },
+    signal,
+  });
+  signal?.throwIfAborted();
+  let session = await openLocalBridgeSession(baseUrl, { fetcher });
+  let response = await read(session);
+  // Companion restarts invalidate cached tokens. Retry this read, never job creation.
+  if (response.status === 401) {
+    signal?.throwIfAborted();
+    session = await openLocalBridgeSession(baseUrl, { fetcher, rejectedSession: session });
+    response = await read(session);
+  }
+  const payload = await responseJson(response);
+  if (!response.ok) throw new Error(payload.error || "The local processing service is not ready.");
+  return { session, payload };
+}
+
 export async function inspectLocalTrackingProvider(win = window) {
   const fetcher = win.fetch?.bind(win) || fetch;
   const baseUrl = localVideoBridgeBaseUrl(win);
   try {
-    const session = await openLocalBridgeSession(baseUrl, { fetcher });
-    const response = await fetcher(`${baseUrl}/capabilities`, {
-      headers: { "x-football-science-session": session.sessionToken },
-    });
-    const payload = await responseJson(response);
-    if (!response.ok) throw new Error(payload.error || "The local processing service is not ready.");
+    const { payload } = await readTrackingCapabilities(baseUrl, fetcher);
     const provider = payload.trackingProvider && typeof payload.trackingProvider === "object"
       ? payload.trackingProvider
       : {};
@@ -402,13 +416,7 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   const requestedSourceId = String(options.sourceArtifactId || "").trim();
   if (!file && !requestedSourceId) throw new Error("Reconnect the original local video before tracking objects.");
   const baseUrl = localVideoBridgeBaseUrl(win);
-  const session = await openLocalBridgeSession(baseUrl, { fetcher });
-  const capabilityResponse = await fetcher(`${baseUrl}/capabilities`, {
-    headers: { "x-football-science-session": session.sessionToken },
-    signal: options.signal,
-  });
-  const capabilityPayload = await responseJson(capabilityResponse);
-  if (!capabilityResponse.ok) throw new Error(capabilityPayload.error || "The local processing service is not ready.");
+  const { session, payload: capabilityPayload } = await readTrackingCapabilities(baseUrl, fetcher, options.signal);
   if (!(capabilityPayload.capabilities || []).includes(values.capability)) {
     throw new Error("No approved local tracking provider is installed. Use manual keyframes or install the tracking engine.");
   }

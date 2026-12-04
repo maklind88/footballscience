@@ -74,6 +74,7 @@
   const PERIODIZATION_STATE_KEY = "football-periodization-v2";
   const SCHEDULE_STATE_KEY = "football-schedule-v1";
   const HOME_TASKS_STATE_KEY = "football-dashboard-tasks-v1";
+  const GAMEPLAN_STATE_KEY = "football-gameplan-v1";
   const CENTRAL_STATE_KEYS = new Set([
     WORKSPACE_HUB_STATE_KEY,
     PLATFORM_STRUCTURE_STATE_KEY,
@@ -94,7 +95,7 @@
     MEDICAL_TEAM_STATE_KEY,
     PLAYER_PROFILES_STATE_KEY,
     SCOUTING_STATE_KEY,
-    "football-gameplan-v1",
+    GAMEPLAN_STATE_KEY,
     "football-transfer-room-v1",
     "football-simulator-sequence-v1",
     "football-simulator-sequence-library-v2",
@@ -1122,7 +1123,8 @@ async function getActiveAccessToken() {
     ) {
       return false;
     }
-    if (options.forceApply && !(key === HOME_TASKS_STATE_KEY && pendingEntry.pendingCentralSync)) {
+    const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY) && pendingEntry.pendingCentralSync;
+    if (options.forceApply && !retainPendingEdit) {
       return true;
     }
     if (

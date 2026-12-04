@@ -25,6 +25,7 @@ import {
 } from "./src/modules/gameplan/index.mjs";
 
 const gameplanStorageKey = "football-gameplan-v1";
+const gameplanViewStorageKey = "football-gameplan-view-v1";
 const scheduleStorageKey = "football-schedule-v1";
 const playerProfilesStorageKey = "football-player-profiles-v1";
 const sessionPlannerStorageKey = "football-session-planner-v3";
@@ -39,6 +40,8 @@ let activeContext = null;
 let gameplanState = null;
 let fixtureSelection = "";
 let fixtureView = null;
+let gameplanView = null;
+let gameplanSyncStatus = null;
 let signedPlayerBriefState = { token: "", status: "idle", payload: null, reason: "" };
 let signedPlayerBriefPromise = null;
 const gameplanEditableFields = new Set([
@@ -972,22 +975,61 @@ function getPlayerSpecificBrief(plan = {}, playerId = "") {
 
 function readGameplanState() {
   try {
-    return JSON.parse(window.localStorage.getItem(gameplanStorageKey) || "{}");
+    const state = JSON.parse(window.localStorage.getItem(gameplanStorageKey) || "{}");
+    const scope = getGameplanViewScope(getCurrentUser());
+    if (gameplanView?.scope !== scope) {
+      try {
+        gameplanView = JSON.parse(window.sessionStorage.getItem(gameplanViewStorageKey) || "null");
+      } catch {
+        gameplanView = null;
+      }
+    }
+    if (!scope || gameplanView?.scope !== scope) return state;
+    const { activeGameplanId, activeTab, planMode } = gameplanView;
+    return { ...state, activeGameplanId, activeTab, planMode };
   } catch {
     return {};
   }
 }
 
-function writeGameplanState(options = {}) {
+function getGameplanViewScope(user) {
+  return user?.id ? JSON.stringify([user.id, user.organizationId, user.clubId, user.teamId]) : "";
+}
+
+function writeGameplanView() {
+  const scope = getGameplanViewScope(getCurrentUser());
+  if (!scope) return;
+  const { activeGameplanId, activeTab, planMode } = getState();
+  if (gameplanView?.scope === scope && gameplanView.activeGameplanId === activeGameplanId &&
+      gameplanView.activeTab === activeTab && gameplanView.planMode === planMode) return;
+  gameplanView = { scope, activeGameplanId, activeTab, planMode };
+  try {
+    window.sessionStorage.setItem(gameplanViewStorageKey, JSON.stringify(gameplanView));
+  } catch {}
+}
+
+export function updateGameplanSyncStatus(user, state, message) {
+  const label = state === "saved" ? message : state === "saving" ? "Saving..." : "Sync needs attention";
+  gameplanSyncStatus = { scope: getGameplanViewScope(user), label };
+  const output = document.querySelector("#gameplanWorkspace [data-gameplan-sync-status]");
+  if (output) output.textContent = getGameplanSyncLabel();
+}
+
+function getGameplanSyncLabel() {
+  const scope = getGameplanViewScope(getCurrentUser());
+  return scope && gameplanSyncStatus?.scope === scope ? gameplanSyncStatus.label : "";
+}
+
+function writeGameplanState() {
   if (!gameplanState) return;
-  const shouldSyncCentral = options.syncCentral !== false;
-  if (!shouldSyncCentral) activeContext?.suppressCentralWrites?.(gameplanStorageKey);
   gameplanState.updatedAt = new Date().toISOString();
   try {
     window.localStorage.setItem(gameplanStorageKey, JSON.stringify(gameplanState));
-  } finally {
-    if (!shouldSyncCentral) activeContext?.unsuppressCentralWrites?.(gameplanStorageKey);
+  } catch (error) {
+    updateGameplanSyncStatus(getCurrentUser(), "issue");
+    throw error;
   }
+  writeGameplanView();
 }
 
 function createGameplanLocalId(prefix = "gameplan") {
@@ -997,14 +1039,14 @@ function createGameplanLocalId(prefix = "gameplan") {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function mutateActiveGameplan(mutator, options = {}) {
+function mutateActiveGameplan(mutator) {
   const state = getState();
   const plan = getPlan();
   if (!plan || typeof mutator !== "function") return null;
   state.activeGameplanId = plan.id;
   mutator(plan);
   plan.updatedAt = new Date().toISOString();
-  writeGameplanState(options);
+  writeGameplanState();
   return plan;
 }
 
@@ -1384,7 +1426,7 @@ function setActiveGameplan(gameplanId = "") {
   if (option?.plan) state.activeGameplanId = option.plan.id;
   state.activeTab = "plan";
   state.planMode = "briefing";
-  writeGameplanState({ syncCentral: false });
+  writeGameplanView();
 }
 
 function setGameplanActiveTab(tabId = "") {
@@ -1403,7 +1445,7 @@ function setGameplanActiveTab(tabId = "") {
   } else {
     state.activeTab = "plan";
   }
-  writeGameplanState({ syncCentral: false });
+  writeGameplanView();
 }
 
 function setGameplanPlanMode(mode = "") {
@@ -1413,7 +1455,7 @@ function setGameplanPlanMode(mode = "") {
   fixtureSelection = plan.id;
   state.activeGameplanId = plan.id;
   state.planMode = gameplanPlanModes.includes(mode) ? mode : "briefing";
-  writeGameplanState({ syncCentral: false });
+  writeGameplanView();
 }
 
 function createGameplanFromScheduleMatch(matchId = "") {
@@ -1427,7 +1469,7 @@ function createGameplanFromScheduleMatch(matchId = "") {
     state.activeGameplanId = existing.id;
     state.activeTab = "plan";
     state.planMode = "briefing";
-    writeGameplanState({ syncCentral: false });
+    writeGameplanView();
     return;
   }
   const plan = createGameplanFromMatch(match, { currentUser: activeContext?.currentUser || null });
@@ -2546,6 +2588,7 @@ function getGameplanCommandModel(plan = {}, isPreview = false) {
     mode: useSavedView ? getGameplanPlanMode(plan) : "briefing",
     canEdit: !isPreview && canEditPlan(plan),
     canDelete: !isPreview && canDeleteGameplan(),
+    syncLabel: getGameplanSyncLabel(),
     escapeHtml,
     formatDate,
     renderUserOptions,

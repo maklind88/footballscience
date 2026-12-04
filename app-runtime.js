@@ -526,6 +526,7 @@ handleSyncedStateValue: handleCentralSyncedStateValue,
 handleSyncStatus: (key, status, message) => {
 if (key === setPiecesRoomStorageKey) updateSetPiecesRoomSyncStatus(status, message);
 if (key === scheduleStorageKey) updateScheduleSyncStatus(status, message);
+if (key === gameplanStorageKey) workspaceModuleRuntimeController?.updateGameplanSyncStatus(status, message);
 },
 isSessionPlannerAutosaveKey,
 mergeDashboardPresentationStatePreservingLocalEdits,

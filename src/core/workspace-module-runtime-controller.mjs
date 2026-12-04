@@ -34,8 +34,6 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     getPlatformTeamDisplayTeam = () => null,
     getPlatformTeamDisplayName = () => "",
     getPlatformTeamLogoUrl = () => "",
-    suppressCentralWrites = () => {},
-    unsuppressCentralWrites = () => {},
     escapeHtml = (value) => String(value ?? ""),
     getScoutingTeamName = () => "",
     ensureScoutingState = () => ({}),
@@ -133,8 +131,6 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       canEdit: canEditGameplan,
       canDelete: canDeleteGameplan,
       getAuthToken,
-      suppressCentralWrites,
-      unsuppressCentralWrites,
     };
   }
 
@@ -587,6 +583,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     getTransferRoomWorkspaceContext,
     hydrateWorkspaceModuleState,
     loadGameplanModule,
+    updateGameplanSyncStatus: (state, message) => gameplanModule?.updateGameplanSyncStatus?.(getCurrentUser(), state, message),
     loadIdpModule,
     mountLeaderboardHome: leaderboardRuntime.mountHome,
     openLeaderboardAward: leaderboardRuntime.openAward,

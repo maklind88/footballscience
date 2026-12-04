@@ -27,6 +27,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     getSessionPlannerLocalUiState = () => ({ state: {} }),
     sessionPlannerStorageKey = "",
     setPiecesRoomStorageKey = "",
+    gameplanStorageKey = "",
     scheduleStorageKey = "",
     periodizationStorageKey = "",
     setAutosaveStatusForKey = () => {},
@@ -92,7 +93,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
 
   function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || ""))) {
     const normalizedKey = String(key || "");
-    if (!normalizedKey || normalizedKey !== scheduleStorageKey) {
+    if (!normalizedKey || (normalizedKey !== scheduleStorageKey && normalizedKey !== gameplanStorageKey)) {
       return false;
     }
     if (!queuedWrite?.followsActiveWrite) {
@@ -110,7 +111,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       const entry = manifest.entries[normalizedKey];
       if (!entry?.pendingCentralSync || !expected || fields.some((field) => field !== "pendingBaseRevision" && entry[field] !== expected[field]) ||
           ![expected.pendingBaseRevision, nextBaseRevision].includes(entry.pendingBaseRevision) ||
-          !matchesScheduleWriteValue(rawGetItem(normalizedKey), queuedWrite)) return;
+          !matchesQueuedWriteValue(rawGetItem(normalizedKey), queuedWrite)) return;
       entry.pendingBaseRevision = nextBaseRevision;
       advanced = true;
     });
@@ -119,7 +120,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const persisted = readManifest()?.entries?.[normalizedKey];
     if (!persisted?.pendingCentralSync || fields.some((field) => persisted[field] !==
         (field === "pendingBaseRevision" ? nextBaseRevision : expected[field])) ||
-        !matchesScheduleWriteValue(rawGetItem(normalizedKey), queuedWrite)) return false;
+        !matchesQueuedWriteValue(rawGetItem(normalizedKey), queuedWrite)) return false;
     queuedWrite.baseRevision = nextBaseRevision;
     queuedWrite.pendingEntry = { ...persisted };
     queuedWrite.followsActiveWrite = false;
@@ -366,7 +367,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
   }
 
-  function matchesScheduleWriteValue(value, write) {
+  function matchesQueuedWriteValue(value, write) {
     if (write.removed) return value === null;
     if (value === write.value) return true;
     if (write.key !== scheduleStorageKey) return false;
@@ -387,7 +388,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     if (value === write.value || !entry?.pendingCentralSync || entry.localWritePrepared ||
         fields.some((field) => entry[field] !== write.pendingEntry[field]) ||
         !isCentralStateWriteGenerationCurrent({ ...write, value })) return write;
-    if (matchesScheduleWriteValue(value, write)) return { ...write, value };
+    if (matchesQueuedWriteValue(value, write)) return { ...write, value };
     return write;
   }
 
@@ -408,7 +409,9 @@ export function createCentralSyncRuntimeService(deps = {}) {
     // Refresh callbacks can create a newer edit. Never acknowledge it with A's receipt.
     if (currentBeforeApply && isCentralStateWriteGenerationCurrent({ ...write, value: applied?.appliedValue ?? write.value })) {
       if (!write.journalOnlyReplay) setCentralSyncPendingState(write.key, false, write.removed);
-      const label = write.key === sessionPlannerStorageKey && result.centralAcknowledged === true ? "Saved centrally" : "Saved";
+      const centralReceipt = (write.key === sessionPlannerStorageKey && result.centralAcknowledged === true) ||
+        (write.key === gameplanStorageKey && getCentralSyncResultRevision(result) > 0);
+      const label = centralReceipt ? "Saved centrally" : "Saved";
       reportSyncStatus(write.key, applied?.issue ? "issue" : "saved", applied?.issue || label);
     }
     return applied?.issue || successorIssue;
@@ -782,7 +785,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
             flushIssue = finishAcknowledgedWrite(write, retryResult) || flushIssue;
             continue;
           }
-          if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey) {
+          if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey) {
             // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.

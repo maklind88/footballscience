@@ -524,6 +524,95 @@ async function bootCentralPage(browser, baseURL, centralStore, syncBodies, tabNa
   return { context, page };
 }
 
+test("Gameplan saves a focus typed during an in-flight draft and reloads the central revision", async ({ browser, baseURL }) => {
+  const key = "football-gameplan-v1";
+  const day = "2027-11-20";
+  const value = JSON.stringify({ activeGameplanId: "qa-plan", gameplans: [{
+    id: "qa-plan", matchEventId: "qa-match", date: day, title: "QA Cup",
+    matchFocus: { focusItemsInitialized: true, focusItems: [] },
+  }] });
+  const schedule = JSON.stringify({ events: [{ id: "qa-match", date: day, type: "match", title: "QA Cup" }] });
+  const store = { value: createStateValue("Original central sequence"), metadata: createMetadata(1, "sequence"),
+    entries: { [key]: value, [scheduleStateKey]: schedule },
+    metadataEntries: { [key]: createMetadata(7, value), [scheduleStateKey]: createMetadata(5, schedule) } };
+  let releaseDraft;
+  const heldDraft = new Promise((resolve) => { releaseDraft = resolve; });
+  const bases = [];
+  const options = {
+    canPreviewWorkspaces: true,
+    appStateWriteHandler: async ({ body }) => {
+      if (body.key !== key) return null;
+      bases.push(body.baseRevision);
+      if (bases.length === 1) await heldDraft;
+      const revision = store.metadataEntries[key].revision;
+      if (body.baseRevision !== revision) return { status: 409, body: { ok: false, currentRevision: revision } };
+      store.entries[key] = body.value;
+      const metadata = store.metadataEntries[key] = createMetadata(revision + 1, body.value);
+      return { body: { ok: true, key, value: body.value, metadata } };
+    },
+  };
+  const openPlan = async (page) => {
+    await page.waitForFunction(() => window.__footballScienceAppReady);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "gameplan" } })));
+    const picker = page.getByRole("combobox", { name: "Select match plan" });
+    await expect(picker.locator('option[value="qa-plan"]')).toBeAttached();
+    if (await picker.inputValue() !== "qa-plan") await picker.selectOption("qa-plan");
+    await expect(page.getByRole("heading", { name: "QA Cup", exact: true })).toBeVisible();
+    return page.getByRole("region", { name: "Match focus" });
+  };
+  const tab = await bootCentralPage(browser, baseURL, store, [], "gameplan-focus-save", options);
+  let cleanTab;
+  try {
+    const { page } = tab;
+    const focus = await openPlan(page);
+    const receipt = page.locator("[data-gameplan-sync-status]");
+    const edit = page.getByRole("button", { name: "Edit plan", exact: true });
+    const briefing = page.getByRole("button", { name: "Briefing", exact: true });
+    const add = focus.getByRole("button", { name: "Add focus", exact: true });
+    const principle = focus.getByRole("textbox", { name: "Principle", exact: true });
+    await edit.click();
+    await add.click();
+    await expect.poll(() => bases).toEqual([7]);
+    await principle.fill("Press together on the first pass");
+    await briefing.click();
+    await expect(receipt).toHaveText("Saving...");
+    expect(bases).toEqual([7]);
+    releaseDraft();
+    await expect(receipt).toHaveText("Saved centrally");
+    expect(bases).toEqual([7, 8]);
+    const serverPrinciples = () => JSON.parse(store.entries[key]).gameplans[0].matchFocus.focusItems.map(({ principle }) => principle);
+    expect(serverPrinciples()).toEqual(["Press together on the first pass"]);
+
+    await edit.click();
+    await principle.fill("Press together on the back pass");
+    await expect(receipt).toHaveText("Saved centrally");
+    expect(serverPrinciples()).toEqual(["Press together on the back pass"]);
+    await briefing.click();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await openPlan(page);
+    await expect(focus).toContainText("Press together on the back pass");
+    await expect(focus).not.toContainText("Press together on the first pass");
+
+    await edit.click();
+    await focus.getByRole("button", { name: "Remove focus", exact: true }).click();
+    await expect(receipt).toHaveText("Saved centrally");
+    expect(serverPrinciples()).toEqual([]);
+    await add.click();
+    await principle.fill("Protect the centre on turnover");
+    await expect(receipt).toHaveText("Saved centrally");
+    expect(serverPrinciples()).toEqual(["Protect the centre on turnover"]);
+
+    cleanTab = await bootCentralPage(browser, baseURL, store, [], "gameplan-focus-clean-read", options);
+    const centralFocus = await openPlan(cleanTab.page);
+    await expect(centralFocus).toContainText("Protect the centre on turnover");
+    await expect(centralFocus).not.toContainText("Press together on the back pass");
+  } finally {
+    releaseDraft();
+    if (cleanTab) await closeCentralStateContext(cleanTab.context);
+    await closeCentralStateContext(tab.context);
+  }
+});
+
 for (const failOnBoot of [false, true]) {
 test(`Medical recommendations remain visible through a failed Sessions batch and recovery (initial failure: ${failOnBoot})`, async ({ browser, baseURL }) => {
   const day = "2026-10-01";

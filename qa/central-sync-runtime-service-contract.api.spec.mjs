@@ -673,6 +673,7 @@ function createServiceHarness(options = {}) {
         hydrating: Boolean(options.hydrating),
         metadata: {
           "football-schedule-v1": { revision },
+          "football-gameplan-v1": { revision },
           "football-dashboard-tasks-v1": { revision },
           "football-dashboard-presentation-mode-v1": { revision },
           "football-session-planner-v1": { revision },
@@ -763,6 +764,7 @@ function createServiceHarness(options = {}) {
     retryConflictStorageKeys: options.retryConflictStorageKeys || [],
     dashboardPresentationStorageKey: "football-dashboard-presentation-mode-v1",
     scheduleStorageKey: "football-schedule-v1",
+    gameplanStorageKey: "football-gameplan-v1",
     sessionPlannerLocalUiState: { state: { sessionPlannerCentralSyncConflict: "existing" } },
     getSessionPlannerLocalUiState: () => ({ state: { sessionPlannerCentralSyncConflict: "existing" } }),
     sessionPlannerStorageKey: "football-session-planner-v1",
@@ -1457,9 +1459,9 @@ test("central sync runtime serializes overlapping Schedule generations and advan
   });
 });
 
+for (const key of ["football-schedule-v1", "football-gameplan-v1"]) {
 for (const successor of ["queued B", "newer C", "same-value C", "other owner C"]) {
-test(`Schedule successor base survives acknowledgement and reload without adopting ${successor}`, async () => {
-  const key = "football-schedule-v1";
+test(`${key} successor base survives acknowledgement and reload without adopting ${successor}`, async () => {
   let release;
   const barrier = new Promise((resolve) => { release = resolve; });
   const h = createServiceHarness({ getReadScope: () => "owner-A", revision: 7,
@@ -1497,6 +1499,20 @@ test(`Schedule successor base survives acknowledgement and reload without adopti
   expect(reloaded.manifest.entries[key]).toMatchObject({ pendingCentralSync: false, serverRevision: 9 });
 });
 }
+}
+
+test("Gameplan keeps its pending edit on a genuine server conflict without retrying over the peer", async () => {
+  const key = "football-gameplan-v1";
+  const h = createServiceHarness({ getReadScope: () => "actor-A", revision: 7,
+    syncResult: { ok: false, status: 409, currentRevision: 8 } });
+  h.rawValues.set(key, "Local focus");
+  h.service.queueCentralStateWrite(key, "Local focus");
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual([{ key, value: "Local focus", options: { removed: false, baseRevision: 7 } }]);
+  expect(h.rawValues.get(key)).toBe("Local focus");
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: true, pendingBaseRevision: 7 });
+  expect(h.syncStatuses.at(-1)).toEqual([key, "issue", "Sync needs attention"]);
+});
 
 for (const recovery of ["retry", "reload", "same-value newer C", "other owner C"]) {
 test(`Schedule successor waits for durable base persistence after quota failure (${recovery})`, async () => {

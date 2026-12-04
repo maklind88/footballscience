@@ -45,7 +45,7 @@ function renderPlanModeSwitch({ mode }) {
 }
 
 export function renderGameplanCommandHeader(model = {}) {
-  const { plan, fixtureView, isPreview, canCreate, canEdit, canDelete, activeTab, escapeHtml, formatDate } = model;
+  const { plan, fixtureView, isPreview, canCreate, escapeHtml, formatDate, syncLabel = "" } = model;
   const { current, options, nextKey, today } = fixtureView;
   const meta = [plan.date && formatDate(plan.date), plan.kickoff, plan.venue, plan.competition].filter(Boolean).join(" · ");
   const heading = current.key === nextKey ? "Next match" : plan.date < today ? "Past match" : "Upcoming match";
@@ -55,6 +55,7 @@ export function renderGameplanCommandHeader(model = {}) {
         <span>${heading}</span>
         <h1>${escapeHtml(plan.title || plan.opponent || "Match plan")}</h1>
         <p>${escapeHtml(meta)}</p>
+        <output class="gp-command-sync-status" data-gameplan-sync-status>${escapeHtml(syncLabel)}</output>
       </div>
       <div class="gp-command-head-actions">
         <label class="gp-command-plan-picker">

@@ -144,6 +144,7 @@ export function createCentralRuntimeFacade(deps = {}) {
     cacheAcknowledgedValue: dataSafetyRuntimeService.cacheAcknowledgedValue,
     retryConflictStorageKeys: [storageKeys.dashboardPresentationStorageKey].filter(Boolean),
     dashboardPresentationStorageKey: storageKeys.dashboardPresentationStorageKey,
+    gameplanStorageKey: storageKeys.gameplanStorageKey,
     scheduleStorageKey: storageKeys.scheduleStorageKey,
     getSessionPlannerLocalUiState,
     sessionPlannerStorageKey: storageKeys.sessionPlannerStorageKey,

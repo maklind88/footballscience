@@ -4,6 +4,7 @@ const { createInvitationRegistrationHandler, createInvitationActivationHandler }
   require("../apps/player/server/invitation.cjs");
 
 const { listPlayerVideos, openPlayerVideo } = require("../apps/player/server/video.cjs");
+const { recordPlayerVideoViewed } = require("../apps/player/server/video-viewed.cjs");
 const idpPitch = require("../apps/player/server/idp-pitch.cjs");
 const rpeReminders = require("../apps/player/server/rpe-reminders.cjs");
 
@@ -29,6 +30,7 @@ const operations = new Map([
   ["idp-pitch-links", { methods: ["GET"], handler: idpPitch.listIdpPitchLinks }],
   ["videos", { methods: ["GET"], handler: listPlayerVideos }],
   ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
+  ["video-viewed", { methods: ["POST"], handler: recordPlayerVideoViewed }],
   ["video-notification-status", { methods: ["POST"], handler: require("../apps/player/server/video-notification-status.cjs").status }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],

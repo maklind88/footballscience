@@ -63,6 +63,10 @@ function playerVideoMetadata(row) {
   };
 }
 
+function hasPlayableVideoStorage(row) {
+  return row?.storage_bucket === PORTABLE_MEDIA_BUCKET && row.storage_path === portableStoragePath(PLAYER_CLIP_SCOPE, row.id);
+}
+
 function playbackUrl(value, path, config) {
   const signed = new URL(value);
   const query = [...signed.searchParams.keys()];
@@ -94,8 +98,8 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
     if (!playback) return sendJson(res, 200, { ok: true, videos: eligible.map(playerVideoMetadata) });
     const row = eligible.find((video) => video.id === id);
-    const path = row && portableStoragePath(PLAYER_CLIP_SCOPE, row.id);
-    if (!row || row.storage_bucket !== PORTABLE_MEDIA_BUCKET || row.storage_path !== path) return notFound();
+    if (!hasPlayableVideoStorage(row)) return notFound();
+    const path = row.storage_path;
     const signed = await sign(path, 60, false);
     if (!signed.ok) return fail(503, unavailable);
     return sendJson(res, 200, { ok: true, url: playbackUrl(signed.payload?.url, path, target) });
@@ -103,7 +107,7 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
 }
 
 module.exports = {
-  assetTable, createVideoHandler, isPlayerClip, videoParams,
+  assetTable, createVideoHandler, hasPlayableVideoStorage, isPlayerClip, videoParams,
   listPlayerVideos: createVideoHandler(),
   openPlayerVideo: createVideoHandler({ playback: true }),
 };

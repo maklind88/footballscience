@@ -237,10 +237,11 @@ function normalizeGameplanFocusItem(entry = {}) {
 
 function normalizeGameplanMatchFocus(source = {}) {
   const phasePrinciples = normalizePhaseMap(source.phasePrinciples, 900);
+  const focusItemsInitialized = source.focusItemsInitialized === true;
   const normalizedFocusItems = Array.isArray(source.focusItems)
-    ? source.focusItems.map(normalizeGameplanFocusItem).filter((entry) => entry.principle || entry.cue).slice(0, 3)
+    ? source.focusItems.map(normalizeGameplanFocusItem).filter((entry) => focusItemsInitialized || entry.principle || entry.cue).slice(0, 3)
     : [];
-  const legacyFocusItems = normalizedFocusItems.length
+  const legacyFocusItems = focusItemsInitialized || normalizedFocusItems.length
     ? []
     : gameplanCommandPhaseKeys
         .filter((phaseKey) => phasePrinciples[phaseKey])
@@ -253,6 +254,7 @@ function normalizeGameplanMatchFocus(source = {}) {
           })
         );
   return {
+    focusItemsInitialized,
     sourceGeneratedAt: normalizeGameplanText(source.sourceGeneratedAt, 40),
     sourceWindow: normalizeGameplanText(source.sourceWindow, 120),
     phasePrinciples,

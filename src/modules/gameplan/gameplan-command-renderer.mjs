@@ -192,9 +192,9 @@ function renderFocusItem(item = {}, model = {}) {
             ${renderPhaseOptions(item.phaseKey, escapeHtml)}
           </select>
           <label class="gp-command-approve"><input type="checkbox" data-gameplan-focus-approved="${escapeHtml(item.id)}" ${item.approved ? "checked" : ""}> Approved</label>
-          <button type="button" data-gameplan-remove-focus="${escapeHtml(item.id)}" title="Remove focus">Remove</button>
+          <button type="button" data-gameplan-remove-focus="${escapeHtml(item.id)}" aria-label="Remove focus">Remove</button>
         </header>
-        <label><span>Principle</span><textarea rows="2" data-gameplan-focus="${escapeHtml(item.id)}" data-gameplan-focus-field="principle">${escapeHtml(item.principle)}</textarea></label>
+        <label><span>Principle</span><textarea rows="2" placeholder="Write the match focus" data-gameplan-focus="${escapeHtml(item.id)}" data-gameplan-focus-field="principle">${escapeHtml(item.principle)}</textarea></label>
         <label><span>Match cue</span><textarea rows="2" data-gameplan-focus="${escapeHtml(item.id)}" data-gameplan-focus-field="cue">${escapeHtml(item.cue)}</textarea></label>
         <div class="gp-command-focus-controls">
           <label><span>Owner</span><select data-gameplan-focus="${escapeHtml(item.id)}" data-gameplan-focus-field="ownerUserId">${renderUserOptions(item.ownerUserId)}</select></label>
@@ -231,7 +231,10 @@ function renderFocusItem(item = {}, model = {}) {
       <header><span>${escapeHtml(getGameplanPhaseLabel(item.phaseKey))}</span><em>${item.approved ? "Approved" : "Draft"}</em></header>
       <h3>${escapeHtml(item.principle || item.cue || "Untitled focus")}</h3>
       ${item.cue && item.principle ? `<p>${escapeHtml(item.cue)}</p>` : ""}
-      <footer><span>${escapeHtml(getTargetLabel(item, playersById))}</span>${item.ownerUserId ? `<span>${escapeHtml(getUserName(item.ownerUserId))}</span>` : ""}</footer>
+      <footer>
+        <span>${escapeHtml([getTargetLabel(item, playersById), ...sourceLabels].join(" · "))}</span>
+        ${item.ownerUserId ? `<span>${escapeHtml(getUserName(item.ownerUserId))}</span>` : ""}
+      </footer>
     </article>
   `;
 }
@@ -250,29 +253,39 @@ function renderCandidate(candidate = {}, model = {}) {
 }
 
 function renderFocusPanel(model = {}) {
-  const { focusItems, mode, canEdit, isPreview } = model;
+  const { focusItems, focusSuggestions = [], mode, canEdit, isPreview, escapeHtml, formatDate } = model;
   const approvedCount = focusItems.filter((item) => item.approved && (item.principle || item.cue)).length;
+  const hasSuggestions = focusSuggestions.length > 0;
+  const markup = focusItems.length
+    ? focusItems.map((item) => renderFocusItem(item, model)).join("")
+    : focusSuggestions.map((candidate) => `
+        <article class="gp-command-focus-item is-suggestion">
+          <header><span>${escapeHtml(getGameplanPhaseLabel(candidate.phaseKey))}</span><em>Suggested</em></header>
+          <h3>${escapeHtml(candidate.principle)}</h3>
+          <footer><span>${escapeHtml([...candidate.dates.map(formatDate), candidate.sources.join(" + ")].join(" · "))}</span></footer>
+        </article>
+      `).join("");
   return `
     <section class="gp-command-focus" aria-label="Match focus">
       <header class="gp-command-section-head">
         <div><h2>Match focus</h2>${focusItems.length ? `<small>${approvedCount} of ${focusItems.length} approved</small>` : ""}</div>
-        ${mode === "edit" ? `<button type="button" data-gameplan-add-focus ${!canEdit || focusItems.length >= 3 ? "disabled" : ""}>Add focus</button>` : ""}
+        ${canEdit ? `<div class="gp-command-focus-actions">
+          ${hasSuggestions ? '<button type="button" data-gameplan-use-focus-suggestions>Use suggestions</button>' : ""}
+          ${mode === "edit" && focusItems.length < 3 ? '<button type="button" data-gameplan-add-focus>Add focus</button>' : ""}
+        </div>` : ""}
       </header>
       <div class="gp-command-focus-list">
-        ${
-          focusItems.length
-            ? focusItems.map((item) => renderFocusItem(item, model)).join("")
-            : `<div class="gp-command-focus-empty"><p>${isPreview ? "No plan for this fixture yet." : "No match focus selected."}</p>${mode !== "edit" && canEdit ? '<button type="button" data-gameplan-choose-focus>Choose focus</button>' : ""}</div>`
-        }
+        ${markup || `<div class="gp-command-focus-empty"><p>${isPreview ? "No plan for this fixture yet." : "No match focus selected."}</p>${mode !== "edit" && canEdit ? '<button type="button" data-gameplan-choose-focus>Choose focus</button>' : ""}</div>`}
       </div>
     </section>
   `;
 }
 
 function renderPreparation(model = {}) {
-  const { preparation, plan, formatDate, escapeHtml, mode, miniGamePrinciples } = model;
+  const { preparation, fixtureView, trainingSourcesOpen, formatDate, escapeHtml, mode, miniGamePrinciples } = model;
   const { days, teamCandidates, miniGameCandidates } = preparation;
-  if (!plan.date) return "";
+  const count = teamCandidates.length + miniGameCandidates.length;
+  if (!count) return "";
   const phases = gameplanCommandPhases.map((phase) => ({
     ...phase,
     team: teamCandidates.filter((candidate) => candidate.phaseKey === phase.key),
@@ -280,12 +293,13 @@ function renderPreparation(model = {}) {
   })).filter((phase) => phase.team.length || phase.mini.length);
   return `
     <section class="gp-command-preparation" aria-label="Training this week">
-      <header class="gp-command-section-head"><div><h2>Training this week</h2>${
-        days.length ? `<small>${escapeHtml(formatDate(days[0].date))}${
+      <details class="gp-command-training-sources" data-gameplan-training-sources="${escapeHtml(fixtureView.current.key)}"${trainingSourcesOpen ? " open" : ""}>
+        <summary class="gp-command-section-head">
+          <div><h2>Training sources</h2><small>${count} principle${count === 1 ? "" : "s"} · ${escapeHtml(formatDate(days[0].date))}${
           days.length > 1 ? ` &ndash; ${escapeHtml(formatDate(days.at(-1).date))}` : ""
-        }</small>` : ""
-      }</div></header>
-      ${phases.length ? phases.map((phase) => `
+        }</small></div>
+        </summary>
+      ${phases.map((phase) => `
         <details class="gp-command-phase" open>
           <summary><strong>${phase.label}</strong><span>${phase.team.length + phase.mini.length}</span></summary>
           ${phase.team.map((candidate) => renderCandidate(candidate, model)).join("")}
@@ -297,7 +311,8 @@ function renderPreparation(model = {}) {
             </article>`;
           }).join("")}
         </details>
-      `).join("") : '<p class="gp-command-muted">No training principles linked to this fixture.</p>'}
+      `).join("")}
+      </details>
     </section>
   `;
 }

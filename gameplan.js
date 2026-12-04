@@ -14,6 +14,7 @@ import {
 } from "./gameplan-state.js";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { getGameplanToday, resolveGameplanFixture } from "./src/modules/gameplan/gameplan-fixture-selection.mjs";
+import { selectGameplanFocusSuggestions } from "./src/modules/gameplan/gameplan-preparation-selectors.mjs";
 import {
   buildGameplanPreparation,
   getGameplanPhaseLabel,
@@ -1210,36 +1211,56 @@ function getGameplanFocusItems(plan = {}) {
   return Array.isArray(plan.matchFocus?.focusItems) ? plan.matchFocus.focusItems.slice(0, 3) : [];
 }
 
+function createGameplanFocusItem(candidate, preparation) {
+  return {
+    id: createGameplanLocalId("focus"),
+    phaseKey: candidate?.phaseKey || "inPossession",
+    principle: candidate?.principle || "",
+    cue: "",
+    why: "",
+    ownerUserId: "",
+    targetType: "team",
+    unit: "",
+    targetIds: [],
+    evidenceIds: [],
+    sourceRefs: candidate
+      ? preparation.entries
+          .filter((entry) => candidate.sourceRefs.includes(entry.id))
+          .map((entry) => ({ ref: entry.id, label: entry.source, date: entry.date }))
+      : [],
+    approved: false,
+  };
+}
+
+function seedGameplanFocus(plan) {
+  if (plan.matchFocus?.focusItemsInitialized || getGameplanFocusItems(plan).length) return false;
+  const preparation = getGameplanPreparation(plan);
+  const suggestions = selectGameplanFocusSuggestions(preparation.teamCandidates);
+  if (!suggestions.length) return false;
+  plan.matchFocus = {
+    ...plan.matchFocus,
+    focusItemsInitialized: true,
+    sourceGeneratedAt: new Date().toISOString(),
+    sourceWindow: preparation.sourceWindow,
+    focusItems: suggestions.map((candidate) => createGameplanFocusItem(candidate, preparation)),
+  };
+  return true;
+}
+
 function addGameplanFocusItem(candidateId = "") {
   if (!canEditPlan()) return;
   mutateActiveGameplan((plan) => {
     const focus = plan.matchFocus || {};
     const items = getGameplanFocusItems(plan);
     if (items.length >= 3) return;
-    const preparation = getGameplanPreparation(plan);
+    const preparation = candidateId ? getGameplanPreparation(plan) : null;
     const candidate = candidateId ? preparation.teamCandidates.find((item) => item.id === candidateId) : null;
+    if (candidateId && !candidate) return;
     if (candidate && items.some((item) => normalizeSearchText(item.principle) === normalizeSearchText(candidate.principle))) return;
-    const sources = candidate
-      ? preparation.entries
-          .filter((entry) => candidate.sourceRefs.includes(entry.id))
-          .map((entry) => ({ ref: entry.id, label: entry.source, date: entry.date }))
-      : [];
-    items.push({
-      id: createGameplanLocalId("focus"),
-      phaseKey: candidate?.phaseKey || "inPossession",
-      principle: candidate?.principle || "New match focus",
-      cue: "",
-      why: "",
-      ownerUserId: "",
-      targetType: "team",
-      unit: "",
-      targetIds: [],
-      evidenceIds: [],
-      sourceRefs: sources,
-      approved: false,
-    });
+    items.push(createGameplanFocusItem(candidate, preparation));
     plan.matchFocus = {
       ...focus,
+      focusItemsInitialized: true,
       sourceGeneratedAt: candidate ? new Date().toISOString() : focus.sourceGeneratedAt || "",
       sourceWindow: candidate ? preparation.sourceWindow : focus.sourceWindow || "",
       focusItems: items,
@@ -1251,6 +1272,7 @@ function updateGameplanFocusItem(itemId = "", patch = {}) {
   if (!canEditPlan() || !itemId) return;
   mutateActiveGameplan((plan) => {
     const focus = plan.matchFocus || {};
+    focus.focusItemsInitialized = true;
     focus.focusItems = getGameplanFocusItems(plan).map((entry) => {
       if (entry.id !== itemId) return entry;
       const next = { ...entry };
@@ -1275,6 +1297,7 @@ function removeGameplanFocusItem(itemId = "") {
   if (!canEditPlan() || !itemId) return;
   mutateActiveGameplan((plan) => {
     const focus = plan.matchFocus || {};
+    focus.focusItemsInitialized = true;
     focus.focusItems = getGameplanFocusItems(plan).filter((entry) => entry.id !== itemId);
     plan.matchFocus = focus;
   });
@@ -1408,6 +1431,7 @@ function createGameplanFromScheduleMatch(matchId = "") {
     return;
   }
   const plan = createGameplanFromMatch(match, { currentUser: activeContext?.currentUser || null });
+  seedGameplanFocus(plan);
   fixtureSelection = plan.id;
   state.gameplans = Array.isArray(state.gameplans) ? state.gameplans : [];
   state.gameplans.push(plan);
@@ -2511,6 +2535,8 @@ function renderPlanEditTab(plan) {
 function getGameplanCommandModel(plan = {}, isPreview = false) {
   const players = getSquadPlayers();
   const useSavedView = !isPreview && getState().activeGameplanId === plan.id;
+  const focusItems = getGameplanFocusItems(plan);
+  const preparation = getGameplanPreparation(plan);
   return {
     plan: getGameplanFixturePlan(plan),
     fixtureView: getFixtureView(),
@@ -2526,9 +2552,12 @@ function getGameplanCommandModel(plan = {}, isPreview = false) {
     getUserName,
     players,
     playersById: new Map(players.map((player) => [player.id, player])),
-    focusItems: getGameplanFocusItems(plan),
+    focusItems,
+    focusSuggestions: focusItems.length || plan.matchFocus?.focusItemsInitialized
+      ? []
+      : selectGameplanFocusSuggestions(preparation.teamCandidates),
     miniGamePrinciples: Array.isArray(plan.matchFocus?.miniGamePrinciples) ? plan.matchFocus.miniGamePrinciples : [],
-    preparation: getGameplanPreparation(plan),
+    preparation,
     lineup: resolveGameplanPresentationLineup({
       presentationState: readStorageJson(presentationStorageKey),
       scheduleMatches: getScheduleMatches(),
@@ -3218,6 +3247,8 @@ export function render(context = {}) {
     return;
   }
   const commandModel = getGameplanCommandModel(plan, !current.plan);
+  commandModel.trainingSourcesOpen = root.querySelector("[data-gameplan-training-sources][open]")
+    ?.dataset.gameplanTrainingSources === current.key;
   root.innerHTML = `
     <section class="gameplan-shell is-command-hq">
       <main class="gameplan-main">
@@ -3407,6 +3438,20 @@ export async function handleClick(event, context = activeContext) {
   if (event.target.closest("[data-gameplan-add-focus]")) {
     addGameplanFocusItem();
     rerenderGameplan();
+    Array.from(document.querySelectorAll('#gameplanWorkspace [data-gameplan-focus-field="principle"]')).at(-1)?.focus();
+    return;
+  }
+  if (event.target.closest("[data-gameplan-use-focus-suggestions]")) {
+    const plan = getPlan();
+    if (plan && canEditPlan(plan) && seedGameplanFocus(plan)) {
+      plan.updatedAt = new Date().toISOString();
+      getState().activeGameplanId = plan.id;
+      getState().planMode = "edit";
+      fixtureSelection = plan.id;
+      writeGameplanState();
+      rerenderGameplan();
+      document.querySelector('#gameplanWorkspace [data-gameplan-focus-field="principle"]')?.focus();
+    }
     return;
   }
   const addFocusCandidateTrigger = event.target.closest("[data-gameplan-add-focus-candidate]");

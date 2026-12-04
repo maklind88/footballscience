@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   buildGameplanPreparation,
   resolveGameplanPhaseKeys,
+  selectGameplanFocusSuggestions,
 } from "../src/modules/gameplan/gameplan-preparation-selectors.mjs";
 import { resolveGameplanPresentationLineup } from "../src/modules/gameplan/gameplan-presentation-adapter.mjs";
 import { resolveGameplanFixture } from "../src/modules/gameplan/gameplan-fixture-selection.mjs";
@@ -175,6 +176,37 @@ test("a matching explicit preparation tag wins and ambiguous fixtures stay empty
     ...input,
     scheduleMatches: [...input.scheduleMatches, { date: plan.date, id: "other-same-day-match" }],
   }).entries).toEqual([]);
+});
+
+test("suggestions select three short team principles, favor repeated days and cover distinct phases", () => {
+  const principle = (text, phaseKey, days, sources = ["Periodization"]) => ({
+    principle: text, phaseKey, dates: days.map((day) => `2026-09-0${day}`), sources,
+  });
+  const candidates = [
+    principle("Play through pressure", "inPossession", [2, 4, 5]),
+    principle("Attack the box", "inPossession", [4, 5]),
+    principle("Force play wide", "outOfPossession", [5]),
+    principle("Protect the centre after loss", "defensiveTransition", [4], ["Session Planner"]),
+    principle("MG Principles: Time the third run", "attackingTransition", [2, 4, 5], ["Session Planner"]),
+    principle("Long note ".repeat(20), "attackingTransition", [2, 4, 5], ["Session Planner"]),
+  ];
+  expect(selectGameplanFocusSuggestions(candidates).map((entry) => entry.principle)).toEqual([
+    "Play through pressure",
+    "Force play wide",
+    "Protect the centre after loss",
+  ]);
+  expect(selectGameplanFocusSuggestions(candidates.slice(0, 2))).toHaveLength(2);
+});
+
+test("saved empty focus lists and blank drafts survive legacy normalization", () => {
+  const plan = {
+    id: "qa-plan",
+    tactical: { defensiveTransition: "Legacy principle" },
+    matchFocus: { focusItemsInitialized: true, focusItems: [] },
+  };
+  expect(normalizeGameplan(plan).matchFocus.focusItems).toEqual([]);
+  plan.matchFocus.focusItems = [{ id: "new-draft", principle: "", approved: false }];
+  expect(normalizeGameplan(plan).matchFocus.focusItems).toMatchObject([{ id: "new-draft", principle: "", approved: false }]);
 });
 
 test("new Gameplans start empty instead of seeding synthetic coaching content", () => {

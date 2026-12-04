@@ -16,6 +16,48 @@
   border-left: 3px solid var(--gp-green-bright);
 }
 
+#gameplanWorkspace .gp-command-focus-item.is-suggestion {
+  background: var(--gp-soft);
+}
+
+#gameplanWorkspace .gp-command-focus-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#gameplanWorkspace .gp-command-focus-actions button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gp-line);
+  background: var(--gp-paper);
+  color: var(--gp-ink);
+}
+
+#gameplanWorkspace .gp-command-training-sources > summary {
+  cursor: pointer;
+}
+
+#gameplanWorkspace .gp-command-training-sources > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: solid var(--gp-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#gameplanWorkspace .gp-command-training-sources[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+#gameplanWorkspace .gp-command-training-sources > summary:focus-visible {
+  outline: 2px solid var(--gp-blue);
+  outline-offset: -2px;
+}
+
 #gameplanWorkspace .gp-command-focus-item > header {
   display: flex;
   align-items: center;

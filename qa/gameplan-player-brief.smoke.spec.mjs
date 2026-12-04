@@ -41,12 +41,15 @@ async function openWorkspace(page, workspaceId, viewId = workspaceId) {
   await expect(page.locator(`[data-workspace-view="${viewId}"].is-active`)).toBeVisible();
 }
 
-async function seedGameplanEvidenceSources(page) {
-  await page.addInitScript(() => {
+async function seedGameplanEvidenceSources(page, hasSavedPlan = false) {
+  await page.addInitScript((savedPlan) => {
     if (!localStorage.getItem("football-gameplan-v1")) {
       localStorage.setItem("football-gameplan-v1", JSON.stringify({
         activeGameplanId: "qa-past-plan",
-        gameplans: [{ id: "qa-past-plan", date: "2026-05-09", title: "Past Opponent" }],
+        gameplans: [
+          { id: "qa-past-plan", date: "2026-05-09", title: "Past Opponent" },
+          ...(savedPlan ? [{ id: "qa-saved-plan", matchEventId: "qa-gameplan-match", date: "2026-06-03", title: "Rivals FC" }] : []),
+        ],
       }));
     }
     window.localStorage.setItem(
@@ -113,6 +116,16 @@ async function seedGameplanEvidenceSources(page) {
                 phase: "Out of Possession",
                 subPhase: "High Press",
                 principles: "Jump on backwards pass, protect central lane.",
+              },
+              {
+                id: "qa-recover",
+                phase: "Defensive Transition",
+                principles: "Protect the middle after a turnover.",
+              },
+              {
+                id: "qa-regain",
+                phase: "Offensive Transition",
+                principles: "Play forward after the regain.",
               },
             ],
           },
@@ -198,7 +211,7 @@ async function seedGameplanEvidenceSources(page) {
         ],
       })
     );
-  });
+  }, hasSavedPlan);
 }
 
 test("Gameplan Player Brief portal is audience-gated and records player receipts", async ({ context, page }) => {
@@ -212,6 +225,10 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator("#gameplanWorkspace .gameplan-shell")).toBeVisible();
   await expect(page.locator("#gameplanWorkspace h1")).toHaveText("Rivals FC");
   const preparation = page.getByRole("region", { name: "Training this week" });
+  const focusPanel = page.getByRole("region", { name: "Match focus" });
+  await expect(focusPanel.locator(".is-suggestion")).toHaveCount(3);
+  await expect(preparation.locator(".gp-command-candidate").first()).toBeHidden();
+  await preparation.getByText("Training sources", { exact: true }).click();
   await expect(preparation).toContainText("Create width");
   await expect(preparation).not.toContainText(/QA previous match/);
   await expect(page.locator(".gp-command-lineup")).toContainText("QA Captain");
@@ -221,6 +238,8 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator(".gp-command-identity")).toContainText("Past match");
   await page.getByRole("button", { name: "Go to next match" }).click();
   await page.getByRole("button", { name: "Create plan" }).click();
+  await expect(focusPanel.locator(".gp-command-focus-item")).toHaveCount(3);
+  await expect(focusPanel.getByText("Draft", { exact: true })).toHaveCount(3);
   await expect(page.locator("#gameplanWorkspace [data-gameplan-tab]")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toHaveCount(0);
@@ -231,6 +250,10 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator(".gp-command-lineup")).toContainText("QA Captain");
   await expect(page.locator(".gp-command-lineup")).toContainText("QA Forward");
   const selectedLineupPlayerId = "qa-player-1";
+  const removeFocus = focusPanel.getByRole("button", { name: "Remove focus", exact: true });
+  for (let index = 0; index < 3; index += 1) await removeFocus.first().click();
+  await expect(focusPanel.locator(".gp-command-focus-item")).toHaveCount(0);
+  await preparation.getByText("Training sources", { exact: true }).click();
   const focusCandidate = page.locator(".gp-command-candidate").filter({ hasText: "Create width" }).first();
   await expect(focusCandidate).toBeVisible();
   await focusCandidate.locator("[data-gameplan-add-focus-candidate]").click();
@@ -358,6 +381,33 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
 
   expect(pageErrors).toEqual([]);
   expect(portalErrors).toEqual([]);
+});
+
+test("existing plans can use, edit and clear training suggestions", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
+  await seedGameplanEvidenceSources(page, true);
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+
+  const focusPanel = page.getByRole("region", { name: "Match focus" });
+  await expect(focusPanel.locator(".is-suggestion")).toHaveCount(3);
+  await focusPanel.getByRole("button", { name: "Use suggestions" }).click();
+  await expect(focusPanel.getByRole("textbox", { name: "Principle", exact: true })).toHaveCount(3);
+  await expect(focusPanel.getByRole("button", { name: "Add focus", exact: true })).toHaveCount(0);
+  const remove = focusPanel.getByRole("button", { name: "Remove focus", exact: true });
+  await remove.first().click();
+  await focusPanel.getByRole("button", { name: "Add focus", exact: true }).click();
+  const principleField = focusPanel.getByRole("textbox", { name: "Principle", exact: true }).last();
+  await expect(principleField).toBeFocused();
+  await principleField.fill("Keep the first pass simple");
+  await page.getByRole("button", { name: "Briefing", exact: true }).click();
+  await expect(focusPanel).toContainText("Keep the first pass simple");
+  await page.getByRole("button", { name: "Edit plan", exact: true }).click();
+  for (let index = 0; index < 3; index += 1) await remove.first().click();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openWorkspace(page, "gameplan");
+  await expect(focusPanel).toContainText("No match focus selected");
+  await expect(focusPanel.locator(".gp-command-focus-item")).toHaveCount(0);
 });
 
 test("Gameplan deletion is confirmed, archived, and keeps the next plan stable", async ({ page }) => {

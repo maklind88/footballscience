@@ -249,6 +249,34 @@ function aggregateCandidates(entries = [], kind = "team") {
   });
 }
 
+export function selectGameplanFocusSuggestions(teamCandidates = []) {
+  const ranked = teamCandidates
+    .filter(({ principle }) => principle.length <= 160 && !/^(?:(?:mg|mini[ -]game)\s+principles?\b|coaching points?\s*:)/i.test(principle))
+    .sort((first, second) =>
+      Number(second.sources.includes("Periodization")) - Number(first.sources.includes("Periodization"))
+      || second.dates.length - first.dates.length
+      || (second.dates.at(-1) || "").localeCompare(first.dates.at(-1) || "")
+      || second.sources.length - first.sources.length
+      || first.principle.localeCompare(second.principle)
+    );
+  const distinctPrinciples = new Set();
+  const distinctPhases = new Set();
+  const firstPass = [];
+  const additional = [];
+  for (const candidate of ranked) {
+    const key = normalizeToken(candidate.principle);
+    if (distinctPrinciples.has(key)) continue;
+    distinctPrinciples.add(key);
+    if (distinctPhases.has(candidate.phaseKey)) {
+      additional.push(candidate);
+    } else {
+      distinctPhases.add(candidate.phaseKey);
+      firstPass.push(candidate);
+    }
+  }
+  return [...firstPass, ...additional].slice(0, 3);
+}
+
 export function buildGameplanPreparation({ plan = {}, scheduleMatches = [], sessionState = {}, periodizationState = {} } = {}) {
   const preparationDates = getMatchPreparationDates(plan, scheduleMatches, periodizationState);
   const entries = [];

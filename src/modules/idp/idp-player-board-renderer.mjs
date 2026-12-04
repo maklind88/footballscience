@@ -3,7 +3,6 @@ import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
 import {
-  activeIdpFocus,
   buildIdpPlayerBoardBlock,
   IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
   getIdpPlayerBoardUiState,
@@ -25,14 +24,6 @@ function escapeHtml(value = "") {
 
 function normalizeText(value = "", fallback = "") {
   return String(value || fallback).replace(/\s+/g, " ").trim();
-}
-
-function formatShortDate(value = "") {
-  const source = normalizeText(value);
-  if (!source) return "No date";
-  const date = new Date(source);
-  if (Number.isNaN(date.getTime())) return source.slice(0, 10);
-  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" }).format(date);
 }
 
 function getRendererState(ui = {}) {
@@ -96,29 +87,6 @@ export function renderIdpPlayerBoardExerciseVisual(block = {}, ui = {}, options 
     'class="session-visual-board',
     `data-idp-board-rendered-object-count="${objectCount}" class="session-visual-board`
   );
-}
-
-function renderFocusOverview(focus = {}, block = {}) {
-  const hasFocus = Boolean(focus?.id || block.focusId);
-  const title = hasFocus
-    ? normalizeText(focus?.title || block.title, "Create current focus")
-    : "No current focus";
-  const category = normalizeText(focus?.category, "IDP focus");
-  const role = normalizeText(focus?.positionGroup || focus?.role, "Individual");
-  const reviewDate = formatShortDate(focus?.reviewDate || focus?.review_date);
-  const description = normalizeText(focus?.description, "");
-  return `
-    <section class="idp-player-board-focus-card" aria-label="Current IDP focus">
-      <span>Current focus</span>
-      <strong>${escapeHtml(title)}</strong>
-      <div class="idp-player-board-focus-meta">
-        <small>${escapeHtml(category)}</small>
-        <small>${escapeHtml(role)}</small>
-        <small>${escapeHtml(reviewDate)}</small>
-      </div>
-      ${description ? `<p>${escapeHtml(description)}</p>` : ""}
-    </section>
-  `;
 }
 
 function exerciseMatchesSearch(item = {}, query = "") {
@@ -292,13 +260,11 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, 
   });
   const renderer = createIdpPlayerBoardVisualRenderer(block, ui);
   const hasBoardContent = Boolean(block.visualImage || block.tacticalFrames.some((frame) => frame.elements.length));
-  const focus = activeIdpFocus(detail) || {};
   return `
     <section class="idp-profile-subpage idp-profile-player-board-page">
       <article class="idp-player-board-panel">
         <aside class="idp-player-board-sidebar">
           ${renderExerciseBank(interventions, block, canEdit, uiState, detail)}
-          ${renderFocusOverview(focus, block)}
         </aside>
         <div class="idp-player-board-visual-stack">
           <div class="idp-player-board-stage">

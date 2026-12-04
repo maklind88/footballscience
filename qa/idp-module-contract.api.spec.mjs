@@ -1155,7 +1155,8 @@ test("idp player board exercise bank supports search and progressive loading", (
 
   expect(playerBoardHtml).toContain("data-idp-board-exercise-search");
   expect(playerBoardHtml).toContain("Search exercises");
-  expect(playerBoardHtml.indexOf('aria-label="Individual exercise bank"')).toBeLessThan(playerBoardHtml.indexOf('aria-label="Current IDP focus"'));
+  expect(playerBoardHtml).toContain('aria-label="Individual exercise bank"');
+  expect(playerBoardHtml).not.toContain('aria-label="Current IDP focus"');
   expect(playerBoardHtml).toContain('aria-pressed="true" data-idp-board-select="intervention-1"');
   expect(playerBoardHtml).toContain("Exercise 1");
   expect(playerBoardHtml).toContain("Exercise 2");
@@ -1595,7 +1596,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(playerBoardHtml).toContain('data-idp-profile-view="player-board"');
   expect(playerBoardHtml).toContain("idp-profile-player-board-page");
   expect(playerBoardHtml).toContain("idp-player-board-panel");
-  expect(playerBoardHtml).toContain("idp-player-board-focus-card");
+  expect(playerBoardHtml).not.toContain("idp-player-board-focus-card");
   expect(playerBoardHtml).toContain("idp-player-board-exercise-bank");
   expect(playerBoardHtml).toContain("data-idp-board-new");
   expect(playerBoardHtml).toContain("data-idp-board-open");
@@ -2825,7 +2826,7 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(inactivePlayerBoardHtml).toContain("idp-profile-player-board-page");
   expect(inactivePlayerBoardHtml).toContain("No Active IDP");
   expect(inactivePlayerBoardHtml).toContain("IDP is inactive from Squad Room");
-  expect(inactivePlayerBoardHtml).toContain("No current focus");
+  expect(inactivePlayerBoardHtml).not.toContain('aria-label="Current IDP focus"');
   expect(inactivePlayerBoardHtml).not.toContain("idp-player-board-insight-row");
   expect(inactivePlayerBoardHtml).not.toContain("Old active focus");
 });

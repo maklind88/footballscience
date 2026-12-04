@@ -40,6 +40,7 @@ for (const width of [1450, 390]) {
     const searchInput = bank.getByRole("searchbox", { name: "Search exercises", exact: true });
     const searchPanel = bank.locator("#idp-player-board-bank-search");
     await expect(bank).toBeVisible();
+    await expect(focus).toHaveCount(0);
     await expect(searchToggle).toHaveAttribute("aria-expanded", "false");
     await expect(searchInput).toBeHidden();
     const titleBox = await bank.getByText("Exercise bank", { exact: true }).boundingBox();
@@ -51,8 +52,6 @@ for (const width of [1450, 390]) {
     await expect(page.locator(".idp-player-board-stage-head strong")).toHaveText("Ryan Williams");
     await expect(page.locator(".idp-player-board-sidebar > :first-child")).toHaveClass("idp-player-board-exercise-bank");
     const bankBox = await bank.boundingBox();
-    const focusBox = await focus.boundingBox();
-    expect(focusBox.y).toBeGreaterThanOrEqual(bankBox.y + bankBox.height);
     expect(bankBox.x + bankBox.width).toBeLessThanOrEqual(width);
     await testInfo.attach(`bank-${width}.png`, { body: await page.locator(".idp-player-board-sidebar").screenshot(), contentType: "image/png" });
     await bank.locator("[data-idp-board-load-more]").click();

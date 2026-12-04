@@ -436,11 +436,8 @@ for (const width of [1450, 390]) {
     await expect(page.locator('[data-idp-board-select="exercise-1"]')).toContainText("Receive, scan and turn");
     expect(interventions.find((item) => item.id === "exercise-1").boardState).toEqual(drawing);
     await expect(page.locator(".idp-player-board-sidebar > .idp-exercise-link-details")).toHaveCount(0);
-    await expect.poll(() => page.locator(".idp-player-board-sidebar").evaluate((sidebar) => {
-      const bank = sidebar.querySelector(".idp-player-board-exercise-bank")?.getBoundingClientRect();
-      const focus = sidebar.querySelector(".idp-player-board-focus-card")?.getBoundingClientRect();
-      return Boolean(bank?.height && focus?.height && focus.top >= bank.bottom);
-    })).toBe(true);
+    await expect(page.getByRole("region", { name: "Individual exercise bank" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Current IDP focus" })).toHaveCount(0);
     await testInfo.attach(`exercise-bank-${width}.png`, { body: await page.screenshot(), contentType: "image/png" });
 
     await page.locator('[data-idp-board-select="exercise-2"]').click();

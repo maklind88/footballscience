@@ -93,6 +93,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     rawDataSafetySetItem: deps.rawDataSafetySetItem,
     readSessionPlannerStatePreservingUiSelection: deps.readSessionPlannerStatePreservingUiSelection,
     recordDataSafetyWrite: deps.recordDataSafetyWrite,
+    mountSessionPlayerAppFocus: deps.mountSessionPlayerAppFocus,
     renderSessionPlannerToast: deps.renderSessionPlannerToast,
     sessionPlannerAutosaveBoundary: deps.sessionPlannerAutosaveBoundary,
     sessionPlannerBlockHelpers: deps.sessionPlannerBlockHelpers,

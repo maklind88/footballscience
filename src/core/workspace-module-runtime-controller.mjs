@@ -24,6 +24,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     canDeleteGameplan = () => false,
     canEditVideoAnalysis = () => false,
     canEditIdp = () => false,
+    canViewGameModel = () => false,
     canEditGameModel = () => false,
     canViewLeaderboard = () => false,
     canEditLeaderboard = () => false,
@@ -77,6 +78,33 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     catalog: gameModelCatalog,
     canEdit: canEditGameModel,
   });
+  let positionFocusRoot = null;
+  let positionFocusRuntime = null;
+
+  function mountSessionPlayerAppFocus(slot) {
+    if (!slot) return;
+    const visible = canViewGameModel() && Boolean(gameModelCatalog.getScopeKey());
+    slot.hidden = !visible;
+    if (!visible) {
+      slot.replaceChildren();
+      positionFocusRuntime?.reset();
+      return;
+    }
+    if (!positionFocusRuntime) {
+      positionFocusRoot = slot.ownerDocument.createElement("div");
+      positionFocusRuntime = createGameModelWorkspaceRuntime({
+        root: positionFocusRoot,
+        loader: platformModuleLoader,
+        getAssetVersion,
+        catalog: gameModelCatalog,
+        canEdit: canEditGameModel,
+        positionFocusOnly: true,
+      });
+    }
+    positionFocusRuntime.render();
+    if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
+  }
+
   const leaderboardRuntime = createLeaderboardSurfaceRuntime({
     ui,
     win,
@@ -571,7 +599,11 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     queueWorkspaceModulePreload,
     renderAnalysisRoomWorkspace,
     renderGameplanWorkspace,
-    renderGameModelWorkspace: gameModelRuntime.render,
+    renderGameModelWorkspace: () => {
+      positionFocusRuntime?.reset();
+      gameModelRuntime.render();
+    },
+    mountSessionPlayerAppFocus,
     getGameModelCatalogSnapshot: gameModelCatalog.getSnapshot,
     renderIdpWorkspace,
     unmountLeaderboardHome: leaderboardRuntime.unmountHome,

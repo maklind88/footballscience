@@ -191,6 +191,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     rawDataSafetySetItem: deps.rawDataSafetySetItem,
     readSessionPlannerState: stateService.readState,
     readSessionPlannerStatePreservingUiSelection: deps.readSessionPlannerStatePreservingUiSelection,
+    mountSessionPlayerAppFocus: deps.mountSessionPlayerAppFocus,
     renderSessionPlannerToast: deps.renderSessionPlannerToast,
     sessionPlannerAutosaveBoundary: deps.sessionPlannerAutosaveBoundary,
     sessionPlannerBlockMergeFields: deps.sessionPlannerBlockMergeFields,

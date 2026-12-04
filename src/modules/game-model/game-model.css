@@ -167,6 +167,10 @@
 .gm-panel-tools { justify-content: end; flex-wrap: wrap; }
 .gm-panel-tools:not(:empty) { margin-bottom: 12px; }
 
+.gm-position-focus-surface { min-width: 0; padding: .55rem 0 0; }
+.gm-position-focus-surface .gm-position-filter { display: grid; gap: 3px; margin: 0; }
+.gm-position-focus-surface .gm-position-focus { margin: 0; }
+
 .gm-position-focus {
   display: grid;
   gap: 12px;

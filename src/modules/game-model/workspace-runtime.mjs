@@ -1,4 +1,4 @@
-export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion, catalog, canEdit }) {
+export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion, catalog, canEdit, positionFocusOnly = false }) {
   let workspace = null;
   let loading = null;
   let activeScope = null;
@@ -29,6 +29,7 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
         saveItem: catalog.saveItem,
         savePositionFocus: catalog.savePositionFocus,
         canEdit,
+        positionFocusOnly,
       });
       render();
     }).catch(() => {
@@ -38,5 +39,5 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
     });
   }
 
-  return { render };
+  return { render, reset: () => workspace?.reset() };
 }

@@ -79,20 +79,23 @@ async function mockIdpPlayer(page) {
   });
 }
 
-async function selectGameModel(page) {
+async function selectStaffWorkspace(page, id, heading) {
   const nav = page.getByRole("navigation", { name: "Platform sections" });
-  const entry = nav.locator('[data-open-workspace="game-model"]');
+  const entry = nav.locator(`[data-open-workspace="${id}"]`);
   if (!await entry.isVisible()) await nav.locator(".platform-nav-more-trigger").click();
   await expect(entry).toBeVisible();
   await entry.click();
   await expect(entry).toHaveClass(/is-active/);
-  const workspace = page.locator('[data-workspace-view="game-model"].is-active');
-  await expect(workspace.getByRole("heading", { name: "Game Model", exact: true })).toBeVisible();
+  const workspace = page.locator(`[data-workspace-view="${id}"].is-active`);
+  await expect(workspace.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   return workspace;
 }
 
-async function openGameModel(page) {
-  // Enter through Home so the fixture token is installed before Game Model fetches.
+const selectGameModel = (page) => selectStaffWorkspace(page, "game-model", "Game Model");
+const selectSessionPlanner = (page) => selectStaffWorkspace(page, "session-planner", "Session Planner");
+
+async function openStaffHome(page) {
+  // Enter through Home to install the fixture token before reading the catalogue.
   await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
   await page.evaluate(() => {
@@ -102,7 +105,10 @@ async function openGameModel(page) {
     "#dashboardModalRoot button:is([data-dashboard-news-dismiss], [data-dashboard-tutorial-never], [data-dashboard-tutorial-save]):visible",
   ).first();
   if (await dashboardDismiss.isVisible()) await dashboardDismiss.click();
+}
 
+async function openGameModel(page) {
+  await openStaffHome(page);
   return selectGameModel(page);
 }
 
@@ -193,7 +199,7 @@ test("main navigation opens Game Model and staff can create, edit and archive an
   });
 });
 
-test("Game Model read-only access still shows actions and exposes no write controls", async ({ page }) => {
+test("read-only staff see Game Model actions and published focus in Session Planner", async ({ page }) => {
   const { id, revision, title, when } = starterItems[2];
   const { writes } = await mockCatalog(page, {
     canEdit: false, focuses: [{ positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] }],
@@ -205,14 +211,20 @@ test("Game Model read-only access still shows actions and exposes no write contr
   await expect(workspace.locator("[data-gm-add]")).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: /^(Edit|Archive) / })).toHaveCount(0);
   await workspace.getByRole("combobox", { name: "Position", exact: true }).selectOption("CMF-6");
-  const panel = workspace.getByRole("region", { name: "Player app focus", exact: true });
+  await expect(workspace.getByRole("region", { name: "Player app focus", exact: true })).toHaveCount(0);
+
+  const sessions = await selectSessionPlanner(page);
+  const slot = sessions.locator(".session-blocks-card > [data-session-player-app-focus]:last-child");
+  const panel = slot.getByRole("region", { name: "Player app focus", exact: true });
+  await panel.getByRole("combobox", { name: "Position", exact: true }).selectOption("CMF-6");
   await expect(panel.getByRole("list", { name: "Published position focus" })).toContainText(title);
-  await expect(panel.getByRole("combobox")).toHaveCount(0);
+  await expect(panel.getByRole("form")).toHaveCount(0);
   await expect(panel.getByRole("button")).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
-test("Staff publish and remove two ordered player app actions for a position", async ({ page }) => {
+test("staff publish and remove two ordered player app actions from Session Planner", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const first = starterItems[2];
   const second = {
     ...first,
@@ -225,12 +237,17 @@ test("Staff publish and remove two ordered player app actions for a position", a
   };
   const archived = { ...second, id: "qa-midfield-home-archived", archived: true };
   const { writes } = await mockCatalog(page, { extraItems: [second, archived], focuses: [] });
-  const workspace = await openGameModel(page);
-  await chooseBuildUp(workspace);
-  await showActions(workspace);
-  const panel = workspace.getByRole("region", { name: "Player app focus", exact: true });
-  await expect(panel).toHaveCount(0);
-  const position = workspace.getByRole("combobox", { name: "Position", exact: true });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  const sidebar = sessions.locator(".session-blocks-card");
+  const slot = sidebar.locator(":scope > [data-session-player-app-focus]:last-child");
+  const panel = slot.getByRole("region", { name: "Player app focus", exact: true });
+  const position = panel.getByRole("combobox", { name: "Position", exact: true });
+  await expect(position).toHaveValue("");
+  await expect(position.locator("option:checked")).toHaveText(/Choose position/);
+  if (await sidebar.locator("[data-session-review-local]").count()) {
+    await expect(sidebar.locator("[data-session-review-local] + [data-session-player-app-focus]")).toBeVisible();
+  }
   await position.selectOption("CMF-6");
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
@@ -239,6 +256,12 @@ test("Staff publish and remove two ordered player app actions for a position", a
   await primary.selectOption(second.id);
   await expect(secondary.locator(`option[value="${second.id}"]`)).toHaveJSProperty("disabled", true);
   await secondary.selectOption(first.id);
+
+  await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  await expect(position).toHaveValue("CMF-6");
+  await expect(primary).toHaveValue(second.id);
+  await expect(secondary).toHaveValue(first.id);
+  await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
 
   const preview = panel.getByRole("list", { name: "Player app preview" });
   await expect(preview.getByRole("listitem")).toHaveText([

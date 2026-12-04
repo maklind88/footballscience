@@ -173,6 +173,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     rawDataSafetySetItem,
     readSessionPlannerState,
     readSessionPlannerStatePreservingUiSelection,
+    mountSessionPlayerAppFocus,
     renderSessionPlannerToast,
     sessionPlannerAutosaveBoundary,
     sessionPlannerBlockMergeFields,
@@ -2980,6 +2981,8 @@ local.sessionPlannerHistoryLoadedDate !== local.sessionPlannerState.selectedDate
 ) {
 loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
 }
+const focusSlot = ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]");
+const focusedControl = focusSlot?.contains(document.activeElement) ? document.activeElement : null;
 ui.sessionPlannerWorkspace.innerHTML = sessionPlannerWorkspaceRenderer.renderWorkspace({
 addMenuOpen: local.sessionPlannerAddMenuOpen,
 block,
@@ -2997,6 +3000,8 @@ sessionMatchDayLabel,
 sessionTitle,
 sessionTotalMinutes,
 });
+mountSessionPlayerAppFocus?.(ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"));
+if (focusedControl?.isConnected) focusedControl.focus({ preventScroll: true });
 if (retainedTacticalOverlay) {
 ui.sessionPlannerWorkspace.querySelector("[data-session-tacticalboard-overlay]")?.replaceWith(retainedTacticalOverlay);
 retainedTacticalFocus?.focus({ preventScroll: true });

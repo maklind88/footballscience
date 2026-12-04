@@ -1,6 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
-import { getPositionFocusSelection } from "./position-focus-panel.mjs";
+import { getPositionFocusSelection, renderPositionFocusPanel } from "./position-focus-panel.mjs";
 import { renderGameModelWorkspace, sections } from "./workspace-renderer.mjs";
 
 function initialState() {
@@ -42,7 +42,7 @@ function writeErrorMessage(error, fallback) {
   return [400, 403, 422].includes(Number(error?.status)) && error.message ? error.message : fallback;
 }
 
-export function createGameModelWorkspace({ root, getCatalog, saveItem, savePositionFocus, canEdit = () => false }) {
+export function createGameModelWorkspace({ root, getCatalog, saveItem, savePositionFocus, canEdit = () => false, positionFocusOnly = false }) {
   let model = initialState();
   let generation = 0;
   let paintedEditable = false;
@@ -68,7 +68,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
 
   function paint(focusSelector) {
     paintedEditable = canWrite();
-    root.innerHTML = renderGameModelWorkspace({ ...model, editable: paintedEditable });
+    const view = { ...model, editable: paintedEditable };
+    root.innerHTML = positionFocusOnly ? renderPositionFocusPanel(view) : renderGameModelWorkspace(view);
     if (focusSelector) focus(focusSelector);
   }
 

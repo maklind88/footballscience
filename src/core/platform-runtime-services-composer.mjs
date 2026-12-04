@@ -304,6 +304,9 @@ export function createPlatformRuntimeServices(deps = {}) {
     },
     canEditVideoAnalysis: () => canCurrentUserEditWorkspace("analysis-room"),
     canEditIdp: () => canCurrentUserEditWorkspace("idp"),
+    canViewGameModel: () => workspaceAccessRuntimeService.canCurrentUserAccessWorkspace(
+      workspaceAccessRuntimeService.getWorkspaceByIdFromPool("game-model"),
+    ),
     canEditGameModel: () => canCurrentUserEditWorkspace("game-model"),
     canViewLeaderboard: () => Boolean(getCurrentPlatformUser()?.id),
     canEditLeaderboard: () => currentUserHasLeaderboardRole("editRoles"),

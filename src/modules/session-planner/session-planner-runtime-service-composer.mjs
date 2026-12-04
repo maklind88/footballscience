@@ -76,6 +76,7 @@ export function createSessionPlannerRuntimeServiceComposition(deps = {}) {
     rawDataSafetySetItem: deps.rawDataSafetySetItem,
     readSessionPlannerStatePreservingUiSelection: deps.readSessionPlannerStatePreservingUiSelection,
     recordDataSafetyWrite: deps.recordDataSafetyWrite,
+    mountSessionPlayerAppFocus: deps.mountSessionPlayerAppFocus,
     renderSessionPlannerToast: sessionPlannerToastController.render,
     runtimeDelegates: deps.sessionPlannerRuntimeDelegates,
     runtimeRenderers: deps.sessionPlannerRuntimeRenderers,

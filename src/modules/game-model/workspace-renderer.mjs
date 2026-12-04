@@ -1,6 +1,5 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
-import { renderPositionFocusPanel } from "./position-focus-panel.mjs";
 import { renderActionSkills, renderTechnicalSkillFields, renderTechnicalSkills } from "./workspace-technical-skills.mjs";
 
 export const sections = [
@@ -211,7 +210,6 @@ function renderList(model) {
       ${renderPositionFilter(positionId, disabled)}
       ${editable && !draft ? `<button type="button" class="gm-primary" data-gm-add${disabled}>Add action</button>` : ""}
     </div>` : ""}
-    ${isAction && !draft ? renderPositionFocusPanel(model) : ""}
     ${draft ? renderEditor(model) : ""}
     ${currentItems.length
       ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, items, editable, disabled)).join("")}</ul>`

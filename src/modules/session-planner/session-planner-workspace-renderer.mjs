@@ -446,6 +446,7 @@ export function createSessionPlannerWorkspaceRenderer({
         ${historyContext.canEdit || (!goalkeeperView && canManageWarmUp && !isAdmin)
           ? '<button type="button" data-session-review-local>Review local saves</button>'
           : ""}
+        <div data-session-player-app-focus hidden></div>
       </aside>
       ${goalkeeperView ? `
         <main class="session-card session-builder-card session-gk-builder">

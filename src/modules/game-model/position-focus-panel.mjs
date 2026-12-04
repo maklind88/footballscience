@@ -52,19 +52,12 @@ function playerPreview(items, label) {
   </div>` : "";
 }
 
-export function renderPositionFocusPanel(model) {
-  const selection = getPositionFocusSelection(model);
-  if (!selection) return "";
-  const { position, saved, selected, published, changed } = selection;
+function renderSelection(model, selection) {
+  const { saved, selected, published, changed } = selection;
   const { editable, saving, loading, positionFocusError, positionFocusStatus, positionFocusConflict } = model;
   const inactive = saving || loading;
   const isRemoving = !selected.length && saved.items.length;
-  return `<section class="gm-position-focus" aria-labelledby="gm-position-focus-title">
-    <header>
-      <h3 id="gm-position-focus-title">Player app focus</h3>
-      <p>${esc(position.label)} · ${published.length ? `${published.length} published` : "No focus published"}</p>
-    </header>
-    ${editable ? `<form data-gm-position-focus aria-label="Publish position focus" aria-busy="${saving}">
+  return editable ? `<form data-gm-position-focus aria-label="Publish position focus" aria-busy="${saving}">
       <fieldset${inactive ? " disabled" : ""}>
         <legend>Choose up to two actions for Home</legend>
         <div class="gm-position-focus-fields">
@@ -84,6 +77,33 @@ export function renderPositionFocusPanel(model) {
       </div>
       ${positionFocusError ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-error" role="alert">${esc(positionFocusError)}</p>` :
         positionFocusStatus ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-notice" role="status">${esc(positionFocusStatus)}</p>` : ""}
-    </form>` : playerPreview(published, "Published position focus")}
-  </section>`;
+    </form>` : playerPreview(published, "Published position focus");
+}
+
+export function renderPositionFocusPanel(model) {
+  const { catalog, catalogError, error, reloadAfterError, loading, saving, positionId } = model;
+  const selection = getPositionFocusSelection(model);
+  const hasPositions = Array.isArray(catalog?.positionFocuses);
+  const unavailable = catalog && !hasPositions ? "Player app focus is unavailable for this team." : "";
+  const notice = catalogError || error || unavailable;
+  return `<div class="gm-workspace gm-position-focus-surface">
+    <section class="gm-position-focus" aria-labelledby="gm-position-focus-title">
+      <header>
+        <h3 id="gm-position-focus-title" data-gm-heading tabindex="-1">Player app focus</h3>
+        ${selection ? `<p>${esc(selection.position.label)} · ${selection.published.length
+          ? `${selection.published.length} published` : "No focus published"}</p>` : ""}
+      </header>
+      ${loading && !catalog ? '<p class="gm-position-focus-notice" role="status">Loading player app focus…</p>' : ""}
+      ${notice ? `<p class="gm-position-focus-error" role="alert">${esc(notice)}</p>` : ""}
+      ${catalogError || reloadAfterError ? `<button type="button" data-gm-reload${loading || saving ? " disabled" : ""}>Retry</button>` : ""}
+      ${hasPositions ? `<label class="gm-position-filter">Position
+        <select data-gm-position-filter${loading || saving ? " disabled" : ""}>
+          <option value="">Choose position</option>
+          ${gameModelPositions.map(({ id, label }) =>
+            `<option value="${esc(id)}"${id === positionId ? " selected" : ""}>${esc(label)}</option>`).join("")}
+        </select>
+      </label>` : ""}
+      ${selection ? renderSelection(model, selection) : ""}
+    </section>
+  </div>`;
 }

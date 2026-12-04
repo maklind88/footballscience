@@ -137,6 +137,8 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { draft = fa
 }
 
 function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiState = {}, detail = {}) {
+  const playerName = normalizeText(detail.profile?.playerName);
+  const bankTitle = playerName ? `${playerName} · Exercise Bank` : "Exercise Bank";
   const savedInterventions = interventions.filter((item) => {
     const itemId = normalizeText(item?.id);
     return Boolean(itemId && !itemId.startsWith("draft-") && !itemId.startsWith("legacy-"));
@@ -158,7 +160,7 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
       <div class="idp-player-board-bank-head">
         <div class="idp-player-board-bank-heading">
           <div>
-            <span>Exercise bank</span>
+            <span>${escapeHtml(bankTitle)}</span>
             <strong>${escapeHtml(String(savedInterventions.length))} saved exercise${savedInterventions.length === 1 ? "" : "s"}</strong>
           </div>
           <button type="button" class="idp-player-board-bank-search-toggle" data-idp-board-exercise-search-toggle

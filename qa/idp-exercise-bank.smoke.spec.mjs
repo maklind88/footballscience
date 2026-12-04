@@ -43,7 +43,9 @@ for (const width of [1450, 390]) {
     await expect(focus).toHaveCount(0);
     await expect(searchToggle).toHaveAttribute("aria-expanded", "false");
     await expect(searchInput).toBeHidden();
-    const titleBox = await bank.getByText("Exercise bank", { exact: true }).boundingBox();
+    const title = bank.getByText("Ryan Williams · Exercise Bank", { exact: true });
+    await expect(title).toBeVisible();
+    const titleBox = await title.boundingBox();
     const toggleBox = await searchToggle.boundingBox();
     expect(toggleBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
     await expect(bank.locator("[data-idp-board-select]")).toHaveCount(3);

@@ -246,7 +246,7 @@ ${escapeHtml(eventType.label)}
       `;
     }
     return `
-      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(eventType.tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(canEdit ? "Click to select. Cmd/Ctrl-click to select multiple. Drag to move. Double-click to edit." : event.title)}">
+      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(eventType.tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}">
         <span>
           <strong>${escapeHtml(event.title)}</strong>
           ${eventMeta ? `<small>${escapeHtml(eventMeta)}</small>` : ""}
@@ -271,6 +271,7 @@ ${escapeHtml(eventType.label)}
     const isSelected = dateValue === selectedDateValue;
     const isToday = dateValue === todayValue;
     const weekdayLabel = formatSchedulePlannerWeekday(date);
+    const weekday = date.getDay();
     const eventMarkup = events.length
       ? events
           .map((event) =>
@@ -297,7 +298,7 @@ ${escapeHtml(eventType.label)}
       `
       : "";
     return `
-      <article class="schedule-planner-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${dayNote ? " has-note" : ""}${events.length ? ` has-events${eventToneClass}` : ""}" data-schedule-date="${escapeHtml(dateValue)}" title="${escapeHtml(canEdit ? "Click to select. Double-click to add/edit. Right-click for quick actions." : getScheduleDateLabel(dateValue))}">
+      <article class="schedule-planner-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${dayNote ? " has-note" : ""}${events.length ? ` has-events${eventToneClass}` : ""}" data-schedule-date="${escapeHtml(dateValue)}" data-weekday="${weekday}" title="${escapeHtml(canEdit ? "Click to select. Double-click to add/edit. Right-click for quick actions." : getScheduleDateLabel(dateValue))}">
         <button type="button" class="schedule-planner-date" data-schedule-date="${escapeHtml(dateValue)}" aria-label="${escapeHtml(getScheduleDateLabel(dateValue))}">
           <span>${escapeHtml(weekdayLabel)}</span>
           <strong>${date.getDate()}</strong>

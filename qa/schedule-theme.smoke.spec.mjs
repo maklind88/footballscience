@@ -24,7 +24,7 @@ async function expectFlat(locator) {
   await expect(locator).toHaveCSS("filter", "none");
 }
 
-async function checkCalendarContrast(board, dark) {
+async function checkCalendarContrast(board) {
   const metrics = await board.evaluate((element) => {
     const parse = (value) => {
       const parts = value.match(/[\d.]+/g).map(Number);
@@ -53,12 +53,9 @@ async function checkCalendarContrast(board, dark) {
       const ends = [luminance(behind), luminance(ink)].sort((a, b) => b - a);
       return (ends[0] + 0.05) / (ends[1] + 0.05);
     });
-    const month = element.querySelector(".schedule-planner-month");
-    const row = month.querySelector(".schedule-planner-day:not(.is-today, .is-selected)");
     const benchmarkTitle = element.querySelector('[data-planner-event-id="theme-training"] strong');
     return {
       ratios,
-      rowLift: luminance(background(row)) - luminance(background(month)),
       overflow: element.scrollWidth - element.clientWidth,
       benchmarkFits: benchmarkTitle.scrollWidth <= benchmarkTitle.clientWidth + 1,
     };
@@ -66,7 +63,6 @@ async function checkCalendarContrast(board, dark) {
   expect(Math.min(...metrics.ratios)).toBeGreaterThanOrEqual(4.5);
   expect(metrics.overflow).toBeLessThanOrEqual(1);
   expect(metrics.benchmarkFits).toBe(true);
-  if (dark) expect(metrics.rowLift).toBeGreaterThan(0.025);
 }
 
 for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], ["mobile", 390], ["small mobile", 320]]) {
@@ -106,7 +102,7 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       for (const selector of [".schedule-hero-card", ".schedule-board-card", ".schedule-planner-month"]) {
         const panel = schedule.locator(selector).first();
         await expect(panel).toHaveCSS("background-color",
-          dark && selector === ".schedule-board-card" ? cssColor([27, 29, 33]) : panelColor);
+          selector === ".schedule-board-card" ? panelColor : "rgba(0, 0, 0, 0)");
         await expect(panel).toHaveCSS("background-image", "none");
       }
 
@@ -116,26 +112,31 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
         await expect(chip).toHaveCSS("color", cssColor(tones[mode][1]));
       }
 
-      if (!dark) {
-        const selectedDay = board.locator(".schedule-planner-day.is-selected");
-        const emptyDay = board.locator(".schedule-planner-day:not(.has-events, .is-selected, .is-today)").first();
-        const populatedDay = board.locator(".schedule-planner-day.has-events").first();
-        for (const day of [selectedDay, emptyDay, populatedDay]) {
-          await expect(day).toHaveCSS("background-color", panelColor);
-        }
-        await expect(selectedDay).toHaveCSS("border-top-color", cssColor([10, 132, 255, .27]));
-        await expect(selectedDay).toHaveCSS("box-shadow", "none");
-      }
+      const selectedDay = board.locator(".schedule-planner-day.is-selected");
+      const emptyWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-05-04"]');
+      const weekend = board.locator('.schedule-planner-day[data-schedule-date="2026-05-03"]');
+      await expect(emptyWeekday).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(emptyWeekday).toHaveCSS("border-top-color", dark ? cssColor([255, 255, 255, .12]) : cssColor([29, 29, 31, .1]));
+      await expect(weekend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(selectedDay).toHaveCSS("background-color", dark ? cssColor([38, 55, 46]) : cssColor([234, 244, 255]));
+      await expect(selectedDay).toHaveCSS("box-shadow", "none");
 
       await expect(board.locator(".schedule-planner-date span").first()).toHaveCSS("font-size", "10px");
       await expect(board.locator(".schedule-planner-event-chip strong").first()).toHaveCSS("font-size", "12px");
+      const months = board.locator(".schedule-planner-month");
+      const first = await months.first().boundingBox();
+      const next = await months.nth(1).boundingBox();
+      const header = await schedule.locator(".schedule-hero-card").boundingBox();
+      expect(header.height).toBeLessThanOrEqual(64);
       if (width <= 540) {
-        const months = board.locator(".schedule-planner-month");
-        const first = await months.first().boundingBox();
-        const next = await months.nth(1).boundingBox();
         expect(next.y).toBeGreaterThanOrEqual(first.y + first.height);
+      } else {
+        expect(first.y).toBe(next.y);
+        expect(Math.abs(first.width - next.width)).toBeLessThan(1);
+        const monthEnd = await months.first().locator(".schedule-planner-day").last().boundingBox();
+        expect(monthEnd.y + monthEnd.height).toBeLessThanOrEqual(840);
       }
-      await checkCalendarContrast(board, dark);
+      await checkCalendarContrast(board);
       if ([1180, 390].includes(width)) {
         await page.screenshot({ path: testInfo.outputPath(`schedule-${mode}.png`), animations: "disabled" });
       }

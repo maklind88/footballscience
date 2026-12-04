@@ -69,6 +69,7 @@
 .platform-sidebar-toggle {
   display: grid;
   place-items: center;
+  justify-self: end;
   width: 1.75rem;
   height: 1.625rem;
   padding: 0;
@@ -402,7 +403,12 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
   gap: .125rem;
   width: 100%;
   align-self: end;
-  padding-top: .18rem;
+}
+
+.platform-sidebar-divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
   border-top: 1px solid var(--fs-nav-border);
 }
 
@@ -699,11 +705,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   .coach-platform[data-sidebar-mode="expanded"] :is(.platform-nav-more, .platform-sidebar-account-menu) {
     width: 100%;
   }
-
-  .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar-toggle {
-    justify-self: start;
-    margin-inline-start: 1rem;
-  }
 }
 
 @media (max-height: 590px) and (min-width: 821px) {
@@ -799,7 +800,8 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     height: 2.5rem;
   }
 
-  .platform-sidebar-toggle {
+  .platform-sidebar-toggle,
+  .platform-sidebar-divider {
     display: none;
   }
 
@@ -807,8 +809,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     display: flex;
     width: auto;
     align-self: center;
-    padding-top: 0;
-    border-top: 0;
   }
 
   .platform-nav {

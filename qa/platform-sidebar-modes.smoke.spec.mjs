@@ -8,6 +8,7 @@ async function railMetrics(sidebar) {
     const labelSelector = ".platform-nav-text, .platform-brand-home > div, .platform-sidebar-profile-label";
     const labels = Array.from(rail.querySelectorAll(labelSelector)).filter((label) => !label.closest(".platform-nav-more-menu"));
     const toggle = rail.querySelector("#sidebarToggle").getBoundingClientRect();
+    const divider = rail.querySelector(".platform-sidebar-divider").getBoundingClientRect();
     const avatar = rail.querySelector("#coachAvatar").getBoundingClientRect();
     return {
       railWidth: width(rail),
@@ -16,8 +17,9 @@ async function railMetrics(sidebar) {
       labelsClipped: labels.every((label) => width(label) <= 1),
       headerFits: Array.from(rail.querySelectorAll(".platform-sidebar-head > button"), (button) => button.getBoundingClientRect())
         .every((rect) => rect.left >= rail.getBoundingClientRect().left && rect.right <= rail.getBoundingClientRect().right),
-      toggleAboveAvatar: toggle.bottom <= avatar.top && avatar.top - toggle.bottom < 12
-        && Math.abs(toggle.x + toggle.width / 2 - avatar.x - avatar.width / 2) < 2,
+      toggleAtDividerEnd: divider.height > 0 && toggle.bottom <= divider.top
+        && divider.top - toggle.bottom < 8 && divider.bottom <= avatar.top
+        && Math.abs(toggle.right - divider.right) <= 1,
     };
   });
 }
@@ -36,7 +38,7 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   await expect(schedule).toHaveAttribute("aria-current", "page");
   const expanded = await railMetrics(sidebar);
   expect(expanded.labelsVisible && expanded.headerFits).toBe(true);
-  expect(expanded.toggleAboveAvatar).toBe(true);
+  expect(expanded.toggleAtDividerEnd).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("sidebar-expanded.png") });
 
   await toggle.press("Enter");
@@ -45,7 +47,7 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   const collapsed = await railMetrics(sidebar);
   expect(collapsed.labelsClipped && collapsed.headerFits).toBe(true);
-  expect(collapsed.toggleAboveAvatar).toBe(true);
+  expect(collapsed.toggleAtDividerEnd).toBe(true);
   expect(collapsed.railWidth).toBeLessThan(expanded.railWidth - 60);
   expect(collapsed.iconWidth).toBeGreaterThan(expanded.iconWidth + 3);
   await page.screenshot({ path: testInfo.outputPath("sidebar-collapsed.png") });
@@ -88,6 +90,7 @@ test("Sidebar is compact by default on narrow desktop and leaves the mobile tab 
   expect((await railMetrics(sidebar)).labelsVisible).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toggle).toBeHidden();
+  await expect(sidebar.locator(".platform-sidebar-divider")).toBeHidden();
   await expect(sidebar).toHaveCSS("position", "fixed");
   await expect(sidebar.locator("nav")).toHaveCSS("flex-direction", "row");
   await expect(sidebar).toHaveCSS("width", "390px");

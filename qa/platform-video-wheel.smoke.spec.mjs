@@ -124,3 +124,79 @@ test("video seeking ignores vertical, pinch, prehandled and ineligible wheel inp
     expect(await currentTime(video), `the ${name} element should not seek the primary video`).toBe(initialTime);
   }
 });
+
+test("Space plays and pauses the enlarged video while inputs and foreground dialogs keep their keys", async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  await mountVideoFixture(page, "body", `
+    <section role="dialog" aria-modal="true" aria-label="Large video" tabindex="-1">
+      <input aria-label="Clip note">
+      <video controls preload="auto" data-start-ms="4000" data-end-ms="6000"></video>
+    </section>
+  `);
+  const dialog = page.getByRole("dialog", { name: "Large video" });
+  const video = dialog.locator("video");
+  const paused = () => video.evaluate((element) => element.paused);
+  await dialog.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(paused).toBe(false);
+  await page.keyboard.press("Space");
+  await expect.poll(paused).toBe(true);
+
+  const note = dialog.getByRole("textbox", { name: "Clip note" });
+  await note.focus();
+  await page.keyboard.press("Space");
+  await expect(note).toHaveValue(" ");
+  expect(await paused()).toBe(true);
+
+  await dialog.evaluate((element) => {
+    const foreground = document.createElement("dialog");
+    foreground.setAttribute("aria-label", "Foreground dialog");
+    foreground.innerHTML = '<button type="button">Close</button>';
+    foreground.firstElementChild.addEventListener("click", () => foreground.close());
+    element.after(foreground);
+    foreground.showModal();
+  });
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog", { name: "Foreground dialog" })).toBeHidden();
+  expect(await paused()).toBe(true);
+
+  await video.evaluate((element) => { element.currentTime = 6; });
+  await dialog.focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect.poll(paused).toBe(false);
+  expect(await currentTime(video)).toBeLessThan(5.5);
+});
+
+test("Space controls a fullscreen video on a slide without claiming Space from other slides", async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  await mountVideoFixture(page, "body", `
+    <section data-presentation-mode-shell class="is-presenting" tabindex="-1" aria-label="Presentation stage">
+      <button type="button">Show fullscreen</button>
+      <video controls preload="auto"></video>
+    </section>
+  `);
+  const stage = page.locator('[aria-label="Presentation stage"]');
+  const video = stage.locator("video");
+  await stage.evaluate((element) => {
+    element.querySelector("button").addEventListener("click", () => void element.requestFullscreen());
+  });
+  await stage.getByRole("button", { name: "Show fullscreen" }).click();
+  await expect.poll(() => stage.evaluate((element) => document.fullscreenElement === element)).toBe(true);
+  await stage.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
+  await page.keyboard.press("Space");
+  await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+
+  await stage.evaluate((element) => {
+    element.querySelector("video").hidden = true;
+    element.addEventListener("keydown", (event) => {
+      if (event.key === " " && !event.defaultPrevented) element.dataset.slideAdvanced = "true";
+    });
+  });
+  await page.keyboard.press("Space");
+  await expect(stage).toHaveAttribute("data-slide-advanced", "true");
+  await page.evaluate(() => document.exitFullscreen());
+});

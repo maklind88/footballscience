@@ -60,7 +60,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
     </header>
     <form data-video-analysis-timeline-editor novalidate>
       <div class="video-analysis-clip-editor__layout">
-      <section class="video-analysis-clip-editor__media" aria-label="Clip preview">
+      <section class="video-analysis-clip-editor__media" tabindex="-1" aria-label="Clip preview">
         <div class="video-analysis-clip-editor__screen">
           <video data-video-analysis-clip-preview playsinline preload="metadata" tabindex="0" aria-label="Selected clip" aria-keyshortcuts="Space"></video>
           ${renderPlayerPairOverlay()}

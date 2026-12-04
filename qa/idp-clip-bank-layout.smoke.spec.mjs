@@ -35,6 +35,8 @@ for (const width of [1450, 768, 390]) {
       await page.goto("/__idp-clips-test");
       await page.evaluate(async () => {
         const module = await import("/src/modules/idp/index.mjs");
+        const videoControls = await import("/src/modules/platform/video-interactions.mjs");
+        videoControls.bindPlatformVideoInteractions(window);
         const root = document.getElementById("idpWorkspace");
         root.addEventListener("click", module.handleClick);
         root.addEventListener("input", module.handleInput);
@@ -150,16 +152,27 @@ for (const width of [1450, 768, 390]) {
       const startPlayback = preview.getByRole("button", { name: "Play", exact: true });
       if (await video.evaluate((element) => element.paused)) await startPlayback.click();
       await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(1.1);
+      await preview.focus();
+      await page.keyboard.press("Space");
+      await expect(startPlayback).toBeVisible();
+      await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+      await page.keyboard.press("Space");
+      await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
       await preview.getByRole("button", { name: "2x", exact: true }).click();
       expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
       await page.setViewportSize({ width: 390, height: 756 });
       await expect(video).toBeInViewport({ ratio: 1 });
       await expect(preview.getByRole("button", { name: "Close preview" })).toBeInViewport({ ratio: 1 });
       await expect.poll(() => video.evaluate((element) => element.paused && element.currentTime >= 4)).toBe(true);
+      await preview.focus();
+      await page.keyboard.press("Space");
+      await expect.poll(() => video.evaluate((element) => !element.paused && element.currentTime >= 1 && element.currentTime < 2)).toBe(true);
+      await expect.poll(() => video.evaluate((element) => element.paused && element.currentTime === 4)).toBe(true);
       await page.setViewportSize({ width, height: 850 });
     }
     await preview.getByRole("button", { name: "Close preview" }).click();
     await expect(preview).toBeHidden();
+    await expect(play).toBeFocused();
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
     await expect(shared.locator("time")).toBeHidden();
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').first().check();

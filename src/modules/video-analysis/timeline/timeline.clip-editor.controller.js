@@ -305,7 +305,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       preview.pause();
     }
     refreshReviewNav();
-    dialog.querySelector(value ? "[data-playlist-end-presentation]" : "[data-playlist-present]")?.focus({ preventScroll: true });
+    dialog.querySelector(value ? ".video-analysis-clip-editor__media" : "[data-playlist-present]")?.focus({ preventScroll: true });
   }
 
   function advancePresentation() {
@@ -314,7 +314,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const next = review.entries[index + 1]?.clip.id;
     if (next) {
       selectReviewClip(next, false);
-      dialog.querySelector("[data-playlist-end-presentation]")?.focus({ preventScroll: true });
+      dialog.querySelector(".video-analysis-clip-editor__media")?.focus({ preventScroll: true });
     } else setPresenting(false);
   }
 
@@ -525,7 +525,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     doc.body.appendChild(dialog);
     renderCurrentClip(rowClips ? review.entries[0].clip : review.entries.find(entry => entry.clip.id === clip.id)?.clip || review.entries[0].clip);
     dialog.showModal();
-    dialog.querySelector(".video-analysis-clip-editor__close")?.focus({ preventScroll: true });
+    dialog.querySelector(".video-analysis-clip-editor__media")?.focus({ preventScroll: true });
     return true;
   }
 

@@ -152,7 +152,7 @@ export function renderPresenterMode(state = {}) {
         </div>
         <div class="video-analysis-presenter-workspace">
           <div class="video-analysis-presenter-frame">
-            ${hasVideo ? `<video class="video-analysis-presenter-video" data-video-analysis-video src="${escapeHtml(state.videoRef.objectUrl)}" playsinline preload="metadata"></video>` : ""}
+            ${hasVideo ? `<video class="video-analysis-presenter-video" data-video-analysis-video src="${escapeHtml(state.videoRef.objectUrl)}" playsinline preload="metadata" tabindex="0" aria-label="Presentation video" aria-keyshortcuts="Space"></video>` : ""}
             <div class="video-analysis-presenter-layer-stack" aria-hidden="true">
               ${drawings.map(renderPresenterLayer).join("")}
             </div>

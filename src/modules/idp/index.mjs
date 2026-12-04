@@ -258,6 +258,7 @@ function paint(activeRuntime = runtime) {
     return;
   }
   const previousFocusDialog = root.querySelector?.("[data-idp-focus-dialog]");
+  const previousClipPreview = root.querySelector?.(".idp-clip-preview-panel");
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
@@ -279,6 +280,12 @@ function paint(activeRuntime = runtime) {
   void syncStaffPlayerFeedbackStatus(activeRuntime);
   restoreSearchFocus(activeRuntime, searchFocus);
   setupIdpClipPreviewPlayback(activeRuntime);
+  const clipPreview = root.querySelector?.(".idp-clip-preview-panel");
+  if (clipPreview && clipPreview !== previousClipPreview) clipPreview.focus({ preventScroll: true });
+  if (previousClipPreview && !clipPreview) {
+    restoreIdpActionTrigger(root, activeRuntime.clipPreviewTrigger);
+    activeRuntime.clipPreviewTrigger = null;
+  }
   bindIdpPlayerBoardEvents(activeRuntime);
 }
 
@@ -583,12 +590,14 @@ export function handleClick(event) {
   const clipPlaySelected = event?.target?.closest?.("[data-idp-clip-play-selected]");
   if (clipPlaySelected) {
     event?.preventDefault?.();
+    runtime.clipPreviewTrigger = clipPlaySelected;
     openClipPreview(runtime, selectedClipIds(runtime));
     return;
   }
   const clipPlay = event?.target?.closest?.("[data-idp-clip-play]");
   if (clipPlay) {
     event?.preventDefault?.();
+    runtime.clipPreviewTrigger = clipPlay;
     const id = clipPlay.dataset.idpClipPlay || "";
     const selectedIds = selectedClipIds(runtime);
     openClipPreview(runtime, selectedIds.length ? selectedIds : [id]);

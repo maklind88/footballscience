@@ -42,7 +42,9 @@ export function createPresenterController(options = {}) {
 
   function enterFullscreen() {
     const element = getRoot()?.querySelector(".video-analysis-presenter-mode");
-    element?.requestFullscreen?.().catch(() => {});
+    element?.requestFullscreen?.().then(() => {
+      element.querySelector("video")?.focus({ preventScroll: true });
+    }).catch(() => {});
     return true;
   }
 

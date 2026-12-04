@@ -288,6 +288,7 @@ test("shuttle restores playback after idle and Pause interrupts an active gestur
 
 test("preview keeps vertical scrolling, pinch gestures and note entry independent of playback", async ({ page }) => {
   await open(page);
+  await expect(page.locator(".video-analysis-clip-editor__media")).toBeFocused();
   const video = page.locator(preview);
   await page.locator("[data-clip-preview-seek]").fill("1000");
   const surface = page.locator(".video-analysis-clip-editor__screen");

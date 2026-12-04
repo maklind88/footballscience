@@ -310,6 +310,12 @@ export function toggleClipPreviewPlayback(activeRuntime = {}) {
   const video = root?.querySelector?.("[data-idp-clip-preview-video]");
   if (!video) return;
   if (video.paused) {
+    const start = Math.max(0, Number(video.dataset.startMs || 0) / 1000);
+    const end = Number(video.dataset.endMs) / 1000;
+    if (video.ended || video.dataset.idpPreviewComplete === "true" || (end > start && video.currentTime >= end)) {
+      delete video.dataset.idpPreviewComplete;
+      video.currentTime = start;
+    }
     video.play?.().catch(() => {
       activeRuntime?.store?.setState?.({ ui: { clipPreviewMessage: "Press play to start this local clip." } });
     });
@@ -354,7 +360,11 @@ export function setupIdpClipPreviewPlayback(activeRuntime = {}) {
     const nextIndex = Number(state.ui?.clipPreviewActiveIndex || 0) + 1;
     const hasNext = nextIndex < (state.ui?.clipPreviewQueueIds || []).length;
     if (hasNext) moveClipPreview(activeRuntime, 1);
-    else video.pause?.();
+    else {
+      video.pause?.();
+      video.currentTime = endSeconds;
+      updateProgress();
+    }
   };
   video.addEventListener("play", syncControls);
   video.addEventListener("pause", syncControls);

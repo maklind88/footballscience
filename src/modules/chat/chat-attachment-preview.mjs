@@ -93,7 +93,7 @@ function previewUnavailableMarkup(name, message = "This file type cannot be prev
 export function renderDashboardChatAttachmentPreviewShell() {
   return `
       <div class="dashboard-chat-attachment-preview-backdrop" data-chat-attachment-preview-close></div>
-      <section class="dashboard-chat-attachment-preview-card" role="dialog" aria-modal="true" aria-labelledby="dashboardChatAttachmentPreviewTitle" aria-describedby="dashboardChatAttachmentPreviewStatus" aria-keyshortcuts="Escape ArrowLeft ArrowRight">
+      <section class="dashboard-chat-attachment-preview-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="dashboardChatAttachmentPreviewTitle" aria-describedby="dashboardChatAttachmentPreviewStatus" aria-keyshortcuts="Escape ArrowLeft ArrowRight">
         <header>
           <div class="dashboard-chat-attachment-preview-title-block">
             <span data-chat-attachment-preview-label>Preparing preview</span>
@@ -192,7 +192,7 @@ export function createDashboardChatAttachmentPreview() {
       return;
     }
     if (kind === "video") {
-      renderPreview(`<video controls playsinline src="${html(url)}" aria-label="${html(name)}"></video>`);
+      renderPreview(`<video controls playsinline src="${html(url)}" aria-label="${html(name)}" aria-keyshortcuts="Space"></video>`);
       return;
     }
     if (kind === "audio") {
@@ -343,8 +343,11 @@ export function createDashboardChatAttachmentPreview() {
     });
     document.body.append(previewRoot);
     setToolbarState();
-    previewRoot.querySelector("button[data-chat-attachment-preview-close]")?.focus();
-    void loadPreviewBlob(currentItem());
+    const item = currentItem();
+    const focusTarget = getPreviewKind(item.mimeType, item.name) === "video"
+      ? '[role="dialog"]' : "button[data-chat-attachment-preview-close]";
+    previewRoot.querySelector(focusTarget)?.focus();
+    void loadPreviewBlob(item);
   };
 
   document.addEventListener("keydown", (event) => {

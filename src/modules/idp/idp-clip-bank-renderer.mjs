@@ -256,7 +256,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
   const hasQueue = queueClips.length > 1;
   return `
     <div class="idp-clip-preview-layer" data-idp-clip-preview-layer>
-      <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" aria-label="Player Clip Bank review player">
+      <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Player Clip Bank review player" aria-keyshortcuts="Space">
         <main class="idp-clip-preview-stage">
           <header class="idp-clip-preview-header">
             <div class="idp-clip-preview-identity">
@@ -287,7 +287,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
             <div class="idp-clip-preview-controls">
               <div class="idp-clip-preview-transport">
                 ${hasQueue ? `<button type="button" data-idp-clip-preview-prev ${activeIndex <= 0 ? "disabled" : ""}>Previous</button>` : ""}
-                <button type="button" class="idp-clip-preview-play" data-idp-clip-preview-toggle ${ready ? "" : "disabled"}>
+                <button type="button" class="idp-clip-preview-play" data-idp-clip-preview-toggle data-platform-video-toggle ${ready ? "" : "disabled"}>
                   <span data-idp-clip-preview-toggle-label>Play</span>
                 </button>
                 ${hasQueue ? `<button type="button" data-idp-clip-preview-next ${activeIndex >= queueIds.length - 1 ? "disabled" : ""}>Next</button>` : ""}

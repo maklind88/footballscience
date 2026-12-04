@@ -134,7 +134,7 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
 
 .platform-brand-home {
   min-height: 2.75rem;
-  padding: .25rem;
+  padding: 0 .25rem;
   border-radius: 9px;
   cursor: pointer;
 }
@@ -152,8 +152,8 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
 
 .platform-mark {
   flex: none;
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2.625rem;
+  height: 2.625rem;
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -650,15 +650,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
     --platform-sidebar-width: 10.5rem;
   }
 
-  .coach-platform:not([data-sidebar-mode="expanded"]) .platform-sidebar-head .platform-brand-home {
-    padding: 0;
-  }
-
-  .coach-platform:not([data-sidebar-mode="expanded"]) .platform-sidebar-head .platform-mark {
-    width: 1.875rem;
-    height: 1.875rem;
-  }
-
   .coach-platform:not([data-sidebar-mode="expanded"]) :is(.platform-nav > .platform-nav-item, .platform-nav-more-trigger) > .platform-nav-icon {
     flex-basis: 1.45rem;
     width: 1.45rem;
@@ -694,12 +685,6 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar .platform-brand-home {
     gap: .5rem;
     padding-inline: .38rem;
-  }
-
-  .coach-platform[data-sidebar-mode="expanded"] .platform-brand-home .platform-mark {
-    width: 1.68rem;
-    height: 1.68rem;
-    border-radius: 6px;
   }
 
   .coach-platform[data-sidebar-mode="expanded"] .platform-sidebar .platform-brand strong {
@@ -805,7 +790,13 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   }
 
   .platform-sidebar-head .platform-brand-home {
-    width: 2.75rem;
+    width: 3rem;
+    padding: .1875rem;
+  }
+
+  .platform-sidebar-head .platform-mark {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .platform-sidebar-toggle {

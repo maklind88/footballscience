@@ -5,4 +5,4 @@
 .video-analysis-player-pair__status output { min-width: 0; font: 600 12px/1.3 system-ui; overflow-wrap: anywhere; }
 .video-analysis-clip-editor .video-analysis-player-pair__status button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; color: #fff; border: 0; background: transparent; }
 .video-analysis-clip-editor .video-analysis-player-pair__status button:hover { background: #365046; }
-.video-analysis-clip-editor__tools [data-player-pair-toggle][aria-pressed="true"] { background: #d9f1ee; color: #12585c; }
+.video-analysis-clip-editor__tools :is([data-player-pair-toggle], [data-body-motion-toggle])[aria-pressed="true"] { background: #d9f1ee; color: #12585c; }

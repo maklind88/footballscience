@@ -2,7 +2,8 @@ import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
 
 export function renderPlayerPairTool() {
-  return `<button type="button" data-player-pair-toggle aria-label="Follow two players" title="Follow two players" aria-pressed="false">${playerHeaderIcon("ruler")}</button>`;
+  return `<button type="button" data-player-pair-toggle aria-label="Follow two players" title="Follow two players" aria-pressed="false">${playerHeaderIcon("ruler")}</button>
+    <button type="button" data-body-motion-toggle aria-label="Body Motion" title="Body Motion" aria-pressed="false">${playerHeaderIcon("personStanding")}</button>`;
 }
 
 export function renderPlayerPairOverlay() {
@@ -16,7 +17,26 @@ export function renderPlayerPairOverlay() {
   </div>`;
 }
 
-export function drawPlayerPair(canvas, video, { points, boxes = [], distanceLabel = "" } = {}) {
+const bodyLinks = [[11,12], [11,13], [13,15], [12,14], [14,16], [11,23], [12,24], [23,24], [23,25], [25,27], [24,26], [26,28]];
+
+function drawBodyMotion(ctx, joints, x, y) {
+  const points = new Map(joints.map(([id, nx, ny]) => [id, [x(nx), y(ny)]]));
+  const ys = [...points.values()].map(([, py]) => py);
+  const stroke = Math.max(.6, Math.min(2, (Math.max(...ys) - Math.min(...ys)) / 28));
+  ctx.beginPath();
+  for (const [a, b] of bodyLinks) {
+    if (!points.has(a) || !points.has(b)) continue;
+    ctx.moveTo(...points.get(a)); ctx.lineTo(...points.get(b));
+  }
+  ctx.strokeStyle = "#091510"; ctx.lineWidth = stroke * 2; ctx.stroke();
+  ctx.strokeStyle = "#51e6ef"; ctx.lineWidth = stroke; ctx.stroke();
+  ctx.fillStyle = "#fff";
+  for (const [px, py] of points.values()) {
+    ctx.beginPath(); ctx.arc(px, py, stroke, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+export function drawPlayerPair(canvas, video, { points, joints, boxes = [], distanceLabel = "" } = {}) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const ratio = Math.min(2, canvas.ownerDocument.defaultView.devicePixelRatio || 1);
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -31,7 +51,8 @@ export function drawPlayerPair(canvas, video, { points, boxes = [], distanceLabe
   const y = value => rect.y + value * rect.height;
   ctx.lineWidth = 2;
   const colours = ["#51e6ef", "#ffe36b"];
-  if (points) {
+  if (joints) drawBodyMotion(ctx, joints, x, y);
+  else if (points) {
     const [a, b] = points.map(point => ({ x: x(point.groundPoint.x), y: y(point.groundPoint.y) }));
     ctx.strokeStyle = "#091510"; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();

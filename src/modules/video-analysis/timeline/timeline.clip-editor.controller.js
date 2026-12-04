@@ -53,6 +53,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let stage = null;
   let presentationFullscreen = null;
   const playerPairCache = createPlayerPairCache();
+  const bodyMotionCache = createPlayerPairCache();
   let originalContext = "";
   let review = null;
   let playlist = null;
@@ -63,7 +64,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let restoreViewport = null;
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
   const field = name => dialog?.querySelector(`[data-video-analysis-timeline-edit-field="${name}"]`);
-  const disablePairOverlay = () => dialog?.querySelector('[data-player-pair-toggle][aria-pressed="true"]')?.click();
+  const disablePairOverlay = () => dialog?.querySelector(':is([data-player-pair-toggle], [data-body-motion-toggle])[aria-pressed="true"]')?.click();
   const readTiming = () => clipTimingInMs({
     startMs: field("startMs").value,
     endMs: field("endMs").value,
@@ -244,10 +245,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       onFinish: advancePresentation,
     });
     playerPair = createPlayerPairController({
-      dialog, clipId: clip.id, getState: getPlaybackState, getContext, cache: playerPairCache,
+      dialog, clipId: clip.id, getState: getPlaybackState, getContext, cache: playerPairCache, bodyCache: bodyMotionCache,
       getRange: previewTiming,
     });
-    const pairToggle = dialog.querySelector("[data-player-pair-toggle]");
     const currentEntry = () => review.entries.find(entry => entry.clip.id === clip.id);
     drawing = createClipDrawing({
       dialog,
@@ -269,7 +269,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       pause: preview.pause,
       seekTo: preview.seekTo,
     });
-    pairToggle?.addEventListener("click", () => drawing?.dismiss());
+    for (const toggle of dialog.querySelectorAll("[data-player-pair-toggle], [data-body-motion-toggle]")) {
+      toggle.addEventListener("click", () => drawing?.dismiss());
+    }
     sources.restore(clip, isCurrent).then(() => {
       if (isCurrent()) preview.refresh();
     }).catch(() => { /* An unavailable saved file can be reconnected from the picker. */ });

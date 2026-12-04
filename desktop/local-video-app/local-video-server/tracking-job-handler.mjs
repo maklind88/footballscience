@@ -1,5 +1,6 @@
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
+import { BODY_MOTION_MAX_MS, validBodyMotionFrames } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
 import { pruneCache, removeCacheEntry } from "./cache-manager.mjs";
 import { receiveRequestFile } from "./request-upload.mjs";
 import {
@@ -154,6 +155,13 @@ export function createTrackingJobHandler(options = {}) {
     try {
       const prompts = batch ? trackingPrompts(request, options.config.maxTrackingDurationMs) : null;
       const prompt = prompts?.[0] || trackingPrompt(request, options.config.maxTrackingDurationMs);
+      const bodyMotion = !batch && prompt.bodyMotion === true;
+      if (bodyMotion && Math.max(prompt.sourceEndMs - prompt.sourceStartMs, prompt.endMs - prompt.startMs) > BODY_MOTION_MAX_MS) {
+        throw Object.assign(new Error("Body Motion supports clips up to 30 seconds."), { statusCode: 400 });
+      }
+      if (bodyMotion && !await options.bodyMotion?.available()) {
+        throw Object.assign(new Error("Body Motion is not installed in FS Companion."), { statusCode: 501 });
+      }
       const sourceId = requestedTrackingSourceId(request);
       const source = await reusableTrackingSource(options, sourceId, session.token);
       let sourceSha256 = source?.sourceSha256 || "";
@@ -214,6 +222,15 @@ export function createTrackingJobHandler(options = {}) {
             onProgress: (progress) => reportProgress({ ...progress, ratio: Math.max(0.22, Number(progress.ratio) || 0.22) }),
           }));
           await verifyTrackingFileSeal(inputPath, sourceSeal);
+          if (bodyMotion) {
+            reportProgress({ stage: "body motion", ratio: 0.96 });
+            const artifact = JSON.parse(await fs.readFile(outputPath, "utf8"));
+            const frames = await options.bodyMotion.analyze(inputPath, outputPath, prompt, artifact.metadata?.sampleFps, signal);
+            if (!validBodyMotionFrames(frames, prompt.startMs, prompt.endMs)) throw new Error("Invalid Body Motion output.");
+            await verifyTrackingFileSeal(inputPath, sourceSeal);
+            artifact.bodyMotion = { frames, promptId: prompt.id, angleId: prompt.angleId, sourceSha256 };
+            await fs.writeFile(outputPath, JSON.stringify(artifact));
+          }
           if (source) await fs.rm(inputPath, { force: true });
           const access = options.assets.issue(job.id, session.origin);
           return {

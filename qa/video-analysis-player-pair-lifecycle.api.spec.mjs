@@ -21,8 +21,8 @@ class Element extends EventTarget {
   hasPointerCapture() { return false; }
 }
 
-async function harness({ inspect = async () => ({ batchAvailable: true }), track, cache = createPlayerPairCache(), loadCalibration } = {}) {
-  const nodes = Object.fromEntries(["video", "root", "canvas", "toggle", "output", "retry", "hide"].map(key => [key, new Element()]));
+async function harness({ inspect = async () => ({ batchAvailable: true }), track, analyzeBody, cache = createPlayerPairCache(), loadCalibration } = {}) {
+  const nodes = Object.fromEntries(["video", "root", "canvas", "toggle", "bodyToggle", "output", "retry", "hide"].map(key => [key, new Element()]));
   const win = {
     URL, AbortController, crypto, devicePixelRatio: 1,
     ResizeObserver: class { observe() {} disconnect() {} },
@@ -35,6 +35,7 @@ async function harness({ inspect = async () => ({ batchAvailable: true }), track
   const selectors = {
     "[data-video-analysis-clip-preview]": nodes.video, "[data-player-pair]": nodes.root,
     "[data-player-pair-toggle]": nodes.toggle, "canvas": nodes.canvas,
+    "[data-body-motion-toggle]": nodes.bodyToggle,
     "[data-player-pair-status]": nodes.output, "[data-player-pair-retry]": nodes.retry,
     "[data-player-pair-hide]": nodes.hide,
   };
@@ -48,7 +49,7 @@ async function harness({ inspect = async () => ({ batchAvailable: true }), track
     pause() { this.paused = true; this.dispatchEvent(new Event("pause")); },
   });
   const controller = createPlayerPairController({ dialog, clipId: "clip", getState: () => state,
-    getRange: () => range, inspect, track, cache, loadCalibration });
+    getRange: () => range, inspect, track, analyzeBody, cache, bodyCache: createPlayerPairCache(), loadCalibration });
   const click = node => node.dispatchEvent(new Event("click"));
   const point = (x, y) => {
     for (const type of ["pointerdown", "pointerup"]) {
@@ -62,6 +63,37 @@ async function harness({ inspect = async () => ({ batchAvailable: true }), track
     close() { controller.dispose(); revokeLocalVideoReference(reference, win); },
   };
 }
+
+test("Body Motion selects one player and reopens its own transient result without modifying the clip", async () => {
+  let calls = 0;
+  const h = await harness({ inspect: async () => ({ bodyMotionAvailable: true }), analyzeBody: async request => {
+    calls++;
+    expect(request.prompt).toMatchObject({ startMs: 0, endMs: 15000, angleId: "video" });
+    return [{ atMs: 0, joints: [[11, .2, .3], [13, .3, .4], [15, .4, .5]] }];
+  } });
+  const before = JSON.stringify(h.state);
+  h.click(h.bodyToggle); await settle();
+  expect(h.output.textContent).toBe("Select a player");
+  h.point(500, 280); await settle();
+  expect(h.output.textContent).toBe("Body Motion");
+  h.video.currentTime = 2;
+  h.video.dispatchEvent(new Event("seeked"));
+  expect(h.output.textContent).toBe("No reliable joints here");
+  h.click(h.bodyToggle); h.click(h.bodyToggle); await settle();
+  expect(calls).toBe(1);
+  expect(JSON.stringify(h.state)).toBe(before);
+  h.close();
+});
+
+test("an older Companion cannot start Body Motion or take away two-player selection", async () => {
+  const h = await harness({ analyzeBody: () => { throw new Error("Body Motion should not start"); } });
+  h.click(h.bodyToggle); await settle();
+  expect(h.output.textContent).toBe("Body Motion is not installed in FS Companion");
+  h.click(h.toggle); await settle();
+  expect(h.bodyToggle.attributes["aria-pressed"]).toBe("false");
+  expect(h.output.textContent).toBe("Player 1 / 2");
+  h.close();
+});
 
 const results = (angleId = "primary") => [1, 2].map(id => ({ id: String(id), clipId: "clip", videoId: "video", segments: [],
   metadata: { angleId, localSourceSha256: "a".repeat(64) } }));

@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectCache, pruneCache, removeCacheEntry } from "./cache-manager.mjs";
+import { createBodyMotionEngine } from "./body-motion-engine.mjs";
+import { BODY_MOTION_CAPABILITY } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
 import { createLocalVideoServerConfig, isAllowedOrigin } from "./config.mjs";
 import { createFfmpegEngine } from "./ffmpeg-engine.mjs";
 import { createMediaExportJobHandler } from "./media-export-job-handler.mjs";
@@ -78,6 +80,7 @@ export function createLocalVideoServer(options = {}) {
   const config = options.config || createLocalVideoServerConfig();
   const engine = options.engine || createFfmpegEngine(options.ffmpeg || {});
   const trackingEngine = options.trackingEngine || createTrackingEngineAdapter(options.tracking || {});
+  const bodyMotion = options.bodyMotion || createBodyMotionEngine();
   const trackingStageRuntime = createTrackingStageRuntime(options);
   const trackingStageRunner = trackingStageRuntime.stageRunner;
   const trackingCandidateStageRunner = trackingStageRuntime.candidateStageRunner;
@@ -145,6 +148,7 @@ export function createLocalVideoServer(options = {}) {
     assets,
     authorizeSession,
     baseUrl,
+    bodyMotion,
     config,
     corsHeaders,
     jobOwners,
@@ -346,9 +350,10 @@ export function createLocalVideoServer(options = {}) {
     }
     if (request.method === "GET" && url.pathname === "/capabilities") {
       if (!authorizeSession(request, response)) return;
-      const [cache, trackingRegistries] = await Promise.all([
+      const [cache, trackingRegistries, bodyMotionAvailable] = await Promise.all([
         inspectCache(config.cacheDir),
         trackingStageRuntime.inspect(),
+        trackingEngine.available() && bodyMotion.available(),
       ]);
       const { providerRegistry, candidateRegistry } = trackingRegistries;
       sendJson(request, response, config, 200, {
@@ -365,6 +370,7 @@ export function createLocalVideoServer(options = {}) {
           "create-proxy",
           "replay-buffer",
           ...(trackingEngine.available() ? ["track-object", "track-objects"] : []),
+          ...(bodyMotionAvailable ? [BODY_MOTION_CAPABILITY] : []),
           "evaluate-tracking-benchmark",
           "tracking-provider-registry",
           ...(providerRegistry.executableCount > 0 ? ["run-tracking-stage"] : []),

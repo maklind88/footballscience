@@ -1,4 +1,5 @@
-import { inspectLocalTrackingProvider, trackLocalObjects } from "../services/localTrackingService.js";
+import { inspectLocalTrackingProvider, trackLocalBodyMotion, trackLocalObjects } from "../services/localTrackingService.js";
+import { bodyMotionAt, BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { activeMediaAngle, activeMediaReference, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
@@ -34,18 +35,20 @@ export function createPlayerPairCache() {
   };
 }
 
-export function createPlayerPairController({ dialog, clipId, getState, getRange, getContext = () => ({}), cache,
-  inspect = inspectLocalTrackingProvider, track = trackLocalObjects, loadCalibration = loadPairCalibration }) {
+export function createPlayerPairController({ dialog, clipId, getState, getRange, getContext = () => ({}), cache, bodyCache,
+  inspect = inspectLocalTrackingProvider, track = trackLocalObjects, analyzeBody = trackLocalBodyMotion, loadCalibration = loadPairCalibration }) {
   const win = dialog.ownerDocument.defaultView;
   const video = dialog.querySelector("[data-video-analysis-clip-preview]");
   const root = dialog.querySelector("[data-player-pair]");
   const canvas = root.querySelector("canvas");
   const toggle = dialog.querySelector("[data-player-pair-toggle]");
+  const bodyToggle = dialog.querySelector("[data-body-motion-toggle]");
   const output = root.querySelector("[data-player-pair-status]");
   const retry = root.querySelector("[data-player-pair-retry]");
   const events = new win.AbortController();
-  let enabled = false, disposed = false, selecting = false, checking = false;
+  let enabled = false, body = false, disposed = false, selecting = false, checking = false;
   let tracks = null, boxes = [], pointer = null, promptAtMs = null, job = null, epoch = 0, animation = null;
+  let motion = null;
   let activeContext = null;
   let calibration = null;
   const context = () => playerPairContext(getState(), clipId, getRange(), getContext());
@@ -56,7 +59,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   function setSelecting(value) {
     selecting = value;
     root.classList.toggle("is-selecting", value);
-    canvas.setAttribute("aria-label", value ? `Select player ${boxes.length + 1}` : "Player tracking overlay");
+    canvas.setAttribute("aria-label", value ? `Select player ${boxes.length + 1}` : body ? "Body Motion overlay" : "Player tracking overlay");
   }
 
   function clearWork() {
@@ -72,6 +75,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     enabled = false;
     root.hidden = true;
     toggle.setAttribute("aria-pressed", "false");
+    bodyToggle?.setAttribute("aria-pressed", "false");
     if (animation !== null) win.cancelAnimationFrame(animation);
     animation = null;
   }
@@ -79,7 +83,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   function paint() {
     if (disposed || !enabled) return;
     if (activeContext && !sameContext(context())) {
-      clearWork(); tracks = null; activeContext = null;
+      clearWork(); tracks = null; motion = null; activeContext = null;
       status("Video or clip range changed");
     }
     const state = getState();
@@ -95,11 +99,15 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     }) : null;
     const label = pairDistanceLabel(verified ?? estimate, verified === null);
     const visibleBoxes = job && Math.abs(atMs - promptAtMs) > 50 ? [] : boxes;
-    drawPlayerPair(canvas, video, { points, boxes: visibleBoxes, distanceLabel: label });
+    const joints = motion && !selecting && !job ? bodyMotionAt(motion, atMs) : null;
+    drawPlayerPair(canvas, video, { points, joints, boxes: visibleBoxes, distanceLabel: label });
+    if (motion && !selecting && !job) status(joints ? "Body Motion" : "No reliable joints here");
     if (tracks && !selecting && !job) status(points ? label || "Calibration needed" : "Tracking unavailable here");
     output.title = label && verified === null ? "Estimated distance" : "";
     retry.disabled = checking;
-    retry.title = job ? "Cancel tracking and select again" : "Select two players again";
+    const retryLabel = job ? "Cancel tracking and select again" : body ? "Select a player again" : "Select two players again";
+    retry.title = retryLabel;
+    retry.setAttribute("aria-label", retryLabel);
   }
 
   async function prepareCalibration(result, current) {
@@ -115,11 +123,14 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   }
 
   async function beginSelection() {
-    clearWork(); tracks = null;
+    clearWork(); tracks = null; motion = null;
     video.pause();
     activeContext = context();
     if (!activeContext || video.readyState < 2) { status("Reconnect the original video"); paint(); return; }
-    if (getRange().endMs - getRange().startMs > 30_000) { status("Maximum clip length: 30 s"); paint(); return; }
+    if (getRange().endMs - getRange().startMs > BODY_MOTION_MAX_MS
+      || (body && activeContext.sourceRange.end - activeContext.sourceRange.start > BODY_MOTION_MAX_MS)) {
+      status("Maximum clip length: 30 s"); paint(); return;
+    }
     const current = epoch;
     checking = true; status("Connecting"); paint();
     let provider;
@@ -128,12 +139,13 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     if (disposed || !enabled || current !== epoch) return;
     checking = false;
     if (!sameContext(context())) { status("Video or clip range changed"); paint(); return; }
-    if (!provider.batchAvailable) {
-      status(provider.status === "offline" ? "Open FS Companion, then retry" : "Tracking engine unavailable");
+    if (!(body ? provider.bodyMotionAvailable : provider.batchAvailable)) {
+      status(provider.status === "offline" ? "Open FS Companion, then retry"
+        : body ? "Body Motion is not installed in FS Companion" : "Tracking engine unavailable");
       paint(); return;
     }
     if (video.currentTime * 1000 >= activeContext.sourceRange.end - 160) video.currentTime = activeContext.sourceRange.start / 1000;
-    setSelecting(true); status("Player 1 / 2"); paint();
+    setSelecting(true); status(body ? "Select a player" : "Player 1 / 2"); paint();
   }
 
   async function run() {
@@ -145,22 +157,30 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     const sourcePromptAtMs = video.currentTime * 1000;
     // A real sample after the visible end brackets the final frames; no extrapolation.
     const sourceDuration = Number.isFinite(video.duration) ? video.duration * 1000 : activeContext.reference.durationMs || activeContext.sourceRange.end;
-    const sourceEndMs = Math.max(activeContext.sourceRange.end, Math.min(sourceDuration, activeContext.sourceRange.end + 320));
+    const sourceEndMs = body ? activeContext.sourceRange.end
+      : Math.max(activeContext.sourceRange.end, Math.min(sourceDuration, activeContext.sourceRange.end + 320));
     const prompts = boxes.map((box, index) => ({
       id: `pair-${win.crypto.randomUUID()}`, entityType: "player", playerLabel: `Player ${index + 1}`,
       startMs: range.startMs, endMs: matchTimeFromActiveVideoMs(state, sourceEndMs), promptAtMs,
       sourceStartMs: activeContext.sourceRange.start, sourceEndMs,
       sourcePromptAtMs, angleId: activeContext.angle?.id || "", box,
     }));
-    status("Tracking 0%"); paint();
+    status(body ? "Analyzing player" : "Tracking 0%"); paint();
     try {
-      const result = await track({ clipId, videoId: state.video?.id, videoRef: activeContext.reference,
-        prompts, win, signal: controller.signal,
+      const request = { clipId, videoId: state.video?.id, videoRef: activeContext.reference, win, signal: controller.signal,
         onProgress(progress) {
-          if (!disposed && current === epoch) status(`Tracking ${Math.round(progress.ratio * 100)}%`);
+          if (!disposed && current === epoch) status(body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player")
+            : `Tracking ${Math.round(progress.ratio * 100)}%`);
         },
-      });
+      };
+      const result = body ? await analyzeBody({ ...request, prompt: prompts[0] }) : await track({ ...request, prompts });
       if (disposed || current !== epoch || !sameContext(context())) return;
+      if (body) {
+        motion = result; boxes = [];
+        bodyCache?.set(activeContext, result);
+        video.currentTime = sourcePromptAtMs / 1000;
+        return;
+      }
       const sourceSha256 = result?.[0]?.metadata?.localSourceSha256;
       if (!Array.isArray(result) || result.length !== 2 || !/^[a-f0-9]{64}$/.test(sourceSha256 || "")
         || result.some(item => item.clipId !== clipId || item.videoId !== state.video?.id
@@ -206,24 +226,31 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     if (boxes.some(item => Math.abs(item.left - box.left) < item.width / 2 && Math.abs(item.top - box.top) < item.height / 2)) return;
     boxes.push(box);
     promptAtMs = matchTimeFromActiveVideoMs(getState(), video.currentTime * 1000);
-    status("Player 2 / 2"); paint();
-    if (boxes.length === 2) void run();
-    else setSelecting(true);
+    if (body || boxes.length === 2) void run();
+    else { status("Player 2 / 2"); setSelecting(true); paint(); }
   });
   listen(canvas, "pointercancel", () => { pointer = null; paint(); });
-  listen(toggle, "click", () => {
-    if (enabled) { hide(); return; }
-    enabled = true; root.hidden = false; toggle.setAttribute("aria-pressed", "true");
+  function activate(useBody) {
+    const wasActive = enabled && useBody === body;
+    if (enabled) hide();
+    if (wasActive) return;
+    body = useBody;
+    enabled = true; root.hidden = false;
+    (body ? bodyToggle : toggle).setAttribute("aria-pressed", "true");
     activeContext = context();
-    tracks = activeContext && cache?.get(activeContext);
+    tracks = !body && activeContext && cache?.get(activeContext);
+    motion = body && activeContext && bodyCache?.get(activeContext);
     if (tracks) { void prepareCalibration(tracks, epoch); paint(); if (!video.paused) tick(); }
+    else if (motion) { paint(); if (!video.paused) tick(); }
     else void beginSelection();
-  });
+  }
+  listen(toggle, "click", () => activate(false));
+  if (bodyToggle) listen(bodyToggle, "click", () => activate(true));
   listen(retry, "click", () => { void beginSelection(); });
   listen(root.querySelector("[data-player-pair-hide]"), "click", hide);
   listen(video, "play", () => { if (selecting || job) video.pause(); else if (animation === null) tick(); });
   listen(video, "pause", paint);
-  listen(video, "seeking", () => { if (selecting) { boxes = []; pointer = null; status("Player 1 / 2"); } paint(); });
+  listen(video, "seeking", () => { if (selecting) { boxes = []; pointer = null; status(body ? "Select a player" : "Player 1 / 2"); } paint(); });
   listen(video, "seeked", paint);
   listen(video, "timeupdate", paint);
   listen(video, "emptied", () => { if (enabled) { hide(); tracks = null; } });

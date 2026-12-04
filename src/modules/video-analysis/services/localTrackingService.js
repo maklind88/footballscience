@@ -2,6 +2,7 @@ import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
 import { fetchTrackingJobStatus } from "./trackingJobStatusService.js";
+import { BODY_MOTION_CAPABILITY, validBodyMotionFrames } from "./bodyMotionContract.mjs";
 import {
   fetchTrackingCandidateStageEvidence,
   registeredTrackingCandidates,
@@ -175,6 +176,7 @@ export async function inspectLocalTrackingProvider(win = window) {
       status: available ? "ready" : "not-installed",
       available,
       batchAvailable: available && (payload.capabilities || []).includes("track-objects"),
+      bodyMotionAvailable: available && (payload.capabilities || []).includes(BODY_MOTION_CAPABILITY),
       id: String(provider.engineName || ""),
       name: String(provider.displayName || provider.engineName || "Football Science SAM 2.1 Object Tracker"),
       version: String(provider.engineVersion || ""),
@@ -458,6 +460,18 @@ export async function trackLocalObject(options = {}) {
   };
   const local = await runLocalTrackingJob(options, { capability: "track-object", prompt });
   return normalizedLocalTrack(local.artifact, prompt, local.result, options, local.requestedSourceId);
+}
+
+export async function trackLocalBodyMotion(options = {}) {
+  const prompt = { ...options.prompt, clipId: options.clipId, videoId: options.videoId, bodyMotion: true };
+  const { artifact, result } = await runLocalTrackingJob(options, { capability: BODY_MOTION_CAPABILITY, prompt });
+  const motion = artifact.bodyMotion;
+  if (!motion || motion.promptId !== prompt.id || motion.angleId !== prompt.angleId
+    || motion.sourceSha256 !== result.sourceSha256 || !/^[a-f0-9]{64}$/.test(result.sourceSha256 || "")
+    || !validBodyMotionFrames(motion.frames, prompt.startMs, prompt.endMs)) {
+    throw new Error("Body Motion returned a different video, camera or clip.");
+  }
+  return motion.frames;
 }
 
 export async function trackLocalObjects(options = {}) {

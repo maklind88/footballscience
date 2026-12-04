@@ -12,6 +12,7 @@ const {
   selectRows,
 } = require("./idp-database-core.js");
 const { enrichClipBankItems } = require("./idp-clip-bank-metadata.js");
+const { saveClipBankPrinciples } = require("./idp-clip-bank-principles.js");
 const { gameModelActionMetadata } = require("./idp-game-model-action.js");
 const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
@@ -907,6 +908,25 @@ async function reviewClipBank(payload, actor) {
   return { ok: true, payload: { schema: IDP_SCHEMA, clipBankItem: item, sync: sync.ok ? sync.payload : null } };
 }
 
+async function updateClipBankPrinciples(payload, actor) {
+  const scope = actorScope(actor);
+  const result = await saveClipBankPrinciples(payload, scope);
+  if (!result.ok) return result;
+  const { item, metadataKey } = result;
+  const [, sync] = await Promise.allSettled([
+    insertAuditEvent(scope, {
+      playerId: item.player_id,
+      action: "clip_bank.principles_updated",
+      entityType: "idp_clip_bank_item",
+      entityId: item.id,
+      changedFields: [`metadata.${metadataKey}`],
+      afterSummary: { ...clipBankAuditSummary(item), [metadataKey]: item.metadata[metadataKey] },
+    }),
+    buildSyncMeta(scope, item.player_id),
+  ]);
+  return { ok: true, payload: { schema: IDP_SCHEMA, clipBankItem: item, sync: sync.value?.ok ? sync.value.payload : null } };
+}
+
 async function removeClipBankItem(payload, actor) {
   const scope = actorScope(actor);
   const itemId = normalizeUuid(payload.id || payload.clipBankItemId || payload.clip_bank_item_id);
@@ -1698,6 +1718,7 @@ async function handleIdpRequest(req, res, actor) {
   }
   if (req.method === "GET") {
     const action = normalizeText(url.searchParams.get("action") || "dashboard", 40);
+    if (action === "update-clip-bank-principles") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const query = Object.fromEntries(url.searchParams.entries());
     const result = action === "status"
       ? { ok: true, payload: statusPayload(actor) }
@@ -1711,6 +1732,12 @@ async function handleIdpRequest(req, res, actor) {
 
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 80);
+  if (action === "update-clip-bank-principles") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await updateClipBankPrinciples(body.clipBankItem, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   const result =
     action === "create-focus"
       ? await createFocus(body.focus || body, actor)

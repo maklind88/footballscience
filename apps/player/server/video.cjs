@@ -12,6 +12,7 @@ const { relayAuth } = require("./session-relay.cjs");
 const unavailable = "Player videos are temporarily unavailable. Try again.";
 const assetTable = "video_portable_media_assets";
 const targetTable = "video_portable_media_share_targets";
+const clipBankPrincipleWaitMs = 2_000;
 
 function videoParams(playerId, id, publicationWindow) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
@@ -53,7 +54,40 @@ function isPlayerClip(row, playerId) {
       target.target_id === playerId && target.status === "active" && target.access_level === "view");
 }
 
-function playerVideoMetadata(row) {
+async function readClipBankPrinciples(assets, playerId, queryRows) {
+  const principlesByClip = new Map();
+  if (!assets.length) return principlesByClip;
+  const clipIds = new Set(assets.map((asset) => asset.clip_id));
+  let timeout;
+  try {
+    const { canEditIdpClipPrinciples, IDP_CLIP_PRINCIPLE_IDS_KEY, idpClipPrincipleActiveStatuses, idpClipPrincipleTitles } =
+      await import("../../../src/modules/idp/idp-clip-principles.mjs");
+    const query = buildTeamParams(PLAYER_CLIP_SCOPE);
+    query.set("select", `clip_instance_id,organization_id,team_id,player_id,status,deleted_at,principle_ids:metadata->${IDP_CLIP_PRINCIPLE_IDS_KEY}`);
+    query.set("clip_instance_id", `in.(${[...clipIds].join(",")})`);
+    query.set("player_id", `eq.${playerId}`);
+    query.set("status", `in.(${idpClipPrincipleActiveStatuses.map((status) => JSON.stringify(status)).join(",")})`);
+    query.set("deleted_at", "is.null");
+    query.set("limit", String(clipIds.size));
+    const deadline = new Promise((resolve) => { timeout = setTimeout(resolve, clipBankPrincipleWaitMs); });
+    const result = await Promise.race([queryRows("idp_clip_bank_items", query), deadline]);
+    if (!result?.ok || !Array.isArray(result.payload)) return principlesByClip;
+    for (const row of result.payload) {
+      if (row?.organization_id !== PLAYER_CLIP_SCOPE.organizationId || row.team_id !== PLAYER_CLIP_SCOPE.teamId
+        || row.player_id !== playerId || !clipIds.has(row.clip_instance_id) || row.deleted_at !== null
+        || !canEditIdpClipPrinciples(row.status)) continue;
+      const titles = idpClipPrincipleTitles(row.principle_ids);
+      if (titles.length) principlesByClip.set(row.clip_instance_id, titles);
+    }
+  } catch {
+    // An optional Clip Bank lookup must not hide otherwise playable shared videos.
+  } finally {
+    clearTimeout(timeout);
+  }
+  return principlesByClip;
+}
+
+function playerVideoMetadata(row, principles) {
   const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
   return {
     id: row.id,
@@ -61,6 +95,7 @@ function playerVideoMetadata(row) {
     sharedAt: new Date(row.published_at).toISOString(),
     durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
     ...(coachMessage ? { coachMessage } : {}),
+    ...(principles?.length ? { principles } : {}),
   };
 }
 
@@ -97,7 +132,10 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const read = await queryRows(assetTable, videoParams(playerId, id));
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
     const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
-    if (!playback) return sendJson(res, 200, { ok: true, videos: eligible.map(playerVideoMetadata) });
+    if (!playback) {
+      const principles = await readClipBankPrinciples(eligible, playerId, queryRows);
+      return sendJson(res, 200, { ok: true, videos: eligible.map((row) => playerVideoMetadata(row, principles.get(row.clip_id))) });
+    }
     const row = eligible.find((video) => video.id === id);
     if (!hasPlayableVideoStorage(row)) return notFound();
     const path = row.storage_path;

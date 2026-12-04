@@ -221,6 +221,8 @@ test('slide actions duplicate the current slide without requiring a text selecti
   const duplicate=(await slides(page)).at(-1);
   expect(duplicate.title).toBe('Team Information Copy');
   expect(duplicate.body).toBe(before[0].body);
+  const order=await page.evaluate(()=>window.controller.getDeckForDate().slideOrder);
+  expect(order[order.indexOf(before[0].id)+1]).toBe(duplicate.id);
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   expect((await slides(page)).map(slide=>slide.id)).toEqual(before.map(slide=>slide.id));
   await page.getByRole('button',{name:'Redo',exact:true}).click();
@@ -248,4 +250,81 @@ test('history buttons commit pending text before undo and preserve an unsaved dr
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await expect(body).toHaveValue('Recover this draft');
   await expect(page.locator('[data-presentation-recovered-text]')).toHaveValue('Recover this draft');
+});
+
+for (const width of [1418, 390]) {
+  test(`Slide tools explain fixed slides and keep custom actions usable at ${width}px`, async ({page}) => {
+    await open(page, {width, height:754});
+    await page.getByLabel('Slide actions',{exact:true}).click();
+    const panel=page.getByRole('group',{name:'Slide tools',exact:true});
+    await expect(panel).toContainText('Cover');
+    await expect(panel).toContainText('generated from the meeting');
+    await expect(panel.getByRole('button',{name:'Duplicate slide',exact:true})).toHaveCount(0);
+    await expect(panel.getByRole('button',{name:'Delete slide',exact:true})).toHaveCount(0);
+    await panel.getByRole('button',{name:'New slide',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'New slide'})).toBeVisible();
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.locator('[data-presentation-goto="1"]').click();
+    await page.getByLabel('Slide actions',{exact:true}).click();
+    await expect(panel).toContainText('Team Information');
+    await expect(panel.getByRole('button',{name:'Duplicate slide',exact:true})).toBeEnabled();
+    await expect(panel.getByRole('button',{name:'Delete slide',exact:true})).toBeEnabled();
+    const bounds=await panel.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+    expect(bounds.y+bounds.height).toBeLessThanOrEqual(754);
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.screenshot({path:`/private/tmp/slide-tools-${width}.png`});
+  });
+}
+
+test('Slide copy retains destination, validates dates and recovers after a failed write without losing the original', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  await page.locator('.presentation-info-body').fill('Original coaching note');
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  const date=page.getByLabel('Destination date',{exact:true});
+  const copy=page.getByRole('button',{name:'Copy and open meeting',exact:true});
+  await date.fill('2026-12-03'); await copy.click();
+  expect(await date.evaluate(el=>el.validationMessage)).toContain('different date');
+  await date.fill('2026-12-07');
+  expect(await date.evaluate(el=>el.validity.valid)).toBe(true);
+  await page.evaluate(()=>window.controller.render());
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  await expect(date).toHaveValue('2026-12-07');
+  await page.evaluate(()=>{window.failWrite=true;});
+  await copy.click();
+  await expect(page.locator('[data-presentation-slide-action-error]')).toContainText('could not be saved');
+  await expect(date).toHaveValue('2026-12-07');
+  expect((await slides(page))[0].body).toBe('Original coaching note');
+  await page.evaluate(()=>{window.failWrite=false;});
+  await copy.click();
+  await expect(page.locator('.presentation-info-body')).toHaveValue('Original coaching note');
+  const source=await page.evaluate(()=>window.controller.getDeckForDate('2026-12-03'));
+  const target=await page.evaluate(()=>window.controller.getDeckForDate('2026-12-07'));
+  expect(source.infoSlides[0].body).toBe('Original coaching note');
+  const copied=target.infoSlides.find(slide=>slide.body==='Original coaching note');
+  expect(copied.id).not.toBe(source.infoSlides[0].id);
+  await page.locator('.presentation-info-body').fill('Independent target note');
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  expect((await page.evaluate(()=>window.controller.getDeckForDate('2026-12-03'))).infoSlides[0].body).toBe('Original coaching note');
+  await open(page);
+  await page.evaluate(()=>window.controller.open('2026-12-07'));
+  expect((await slides(page)).find(slide=>slide.id===copied.id).body).toBe('Independent target note');
+});
+
+test('failed duplicate and delete actions keep the source and offer a visible retry', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  const before=await slides(page);
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  await page.evaluate(()=>{window.failWrite=true;});
+  for (const label of ['Duplicate slide','Delete slide']) {
+    await page.getByRole('button',{name:label,exact:true}).click();
+    await expect(page.locator('[data-presentation-slide-action-error]')).toContainText('could not be saved');
+    expect(await slides(page)).toEqual(before);
+  }
+  await page.evaluate(()=>{window.failWrite=false;});
+  await page.getByRole('button',{name:'Duplicate slide',exact:true}).click();
+  expect(await slides(page)).toHaveLength(before.length+1);
 });

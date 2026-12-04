@@ -55,13 +55,6 @@
 .is-organized :is(button,summary,input):focus-visible { outline: 2px solid #91edb6; outline-offset: 3px; }
 .is-organized button:disabled { opacity: .32; cursor: default; }
 .is-organized .presentation-tool-popover-panel { left: 0; transform: none; }
-.presentation-control-bar.is-organized [data-presentation-slide-actions-menu] > .presentation-menu-panel { left: auto; right: 0; width: min(340px, calc(100vw - 32px)); }
-.presentation-slide-action-list { display: grid; gap: 6px; }
-.presentation-slide-action-list > button { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 54px; width: 100%; border: 1px solid #ffffff12; border-radius: 9px; background: #ffffff04; color: #e3ecef; text-align: left; }
-.presentation-slide-action-list > button > span:last-child { display: grid; gap: 4px; font: 550 13px/1.2 system-ui; }
-.presentation-slide-action-list small { color: #96acb7; font: 400 11px/1.3 system-ui; }
-.presentation-slide-action-list > button.is-destructive { color: #ffb5ad; }
-[data-presentation-slide-actions-menu] .presentation-send-slide-panel { margin-top: 18px; border-top: 1px solid #ffffff16; padding-top: 18px; }
 @media (max-width: 1200px) {
   .presentation-control-bar.is-organized { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "brand actions" "edit pass"; gap: 6px 16px; }
   .is-organized .presentation-control-actions { padding-left: 0; border-left: 0; }

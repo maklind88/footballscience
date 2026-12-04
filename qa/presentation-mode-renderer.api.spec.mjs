@@ -199,7 +199,8 @@ test("Team Meeting pins a read-only birthday slide after cover without persistin
   expect(birthdayControls).not.toContain("Generated from player profiles");
   expect(birthdayControls).not.toContain("data-presentation-send-slide-menu");
   expect(birthdayControls).not.toContain("data-presentation-theme-menu");
-  expect(birthdayControls).toContain("data-presentation-delete-slide disabled");
+  expect(birthdayControls).not.toContain("data-presentation-delete-slide");
+  expect(birthdayControls).toContain("This slide is read-only.");
   expect(footerHtml).toContain('draggable="false"');
   expect(footerHtml).toContain('data-presentation-slide-read-only="true"');
   expect(writes).toHaveLength(0);
@@ -331,8 +332,8 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(controlHtml).toContain('aria-label="Choose new slide layout"');
   expect(availableSlideTemplates(model).map(item => item.value)).toEqual(expect.arrayContaining(['text', 'title-subtitle', 'video', 'match-squad', 'starting-xi']));
   expect(availableSlideTemplates(model).map(item => item.value)).not.toContain('leaderboard');
-  expect(controlHtml).toContain("data-presentation-delete-slide");
-  expect(controlHtml).toContain("Only custom slides can be deleted");
+  expect(controlHtml).not.toContain("data-presentation-delete-slide");
+  expect(controlHtml).toContain("This slide is generated from the meeting");
   expect(controlHtml).not.toContain("data-presentation-send-slide-menu");
   const sendControlHtml = renderer.renderControlBar({ ...model, slideIndex: 1 });
   expect(sendControlHtml).toContain("data-presentation-send-slide-menu");
@@ -419,7 +420,7 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   const infoSlide = model.slides.find((slide) => slide.type === "info");
   const infoControlHtml = renderer.renderControlBar({ ...model, slideIndex: infoSlide.index });
   expect(infoControlHtml).toContain("data-presentation-delete-slide");
-  expect(infoControlHtml).toContain("Delete current slide");
+  expect(infoControlHtml).toContain('aria-label="Delete slide"');
   const infoHtml = renderer.renderInfoSlide(model, infoSlide);
   expect(infoHtml.indexOf("presentation-info-title")).toBeLessThan(infoHtml.indexOf("presentation-info-rule"));
   expect(infoHtml).toContain('data-presentation-info-field="title"');
@@ -1118,7 +1119,7 @@ test("Presentation Mode renders separate Match Squad and Starting XI custom slid
   expect(lineupHtml).toContain("#9 Striker");
   expect(lineupHtml.match(/class="presentation-lineup-slot/g)).toHaveLength(11);
   expect(renderer.renderLineupSlide({ ...model, presenting: true }, lineupSlide)).not.toContain("data-presentation-lineup-player");
-  expect(renderer.renderControlBar({ ...model, slideIndex: lineupSlide.index })).toContain("Delete current slide");
+  expect(renderer.renderControlBar({ ...model, slideIndex: lineupSlide.index })).toContain('aria-label="Delete slide"');
 
   controller.open("2026-06-03", "team", { slideType: "starting-xi" });
   const targetedLineupModel = controller.buildModel();

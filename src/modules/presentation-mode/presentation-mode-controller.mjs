@@ -2191,6 +2191,8 @@ export function createPresentationModeController(dependencies = {}) {
     pendingDragRender = false;
     const currentRoot = ensureRoot();
     const model = buildModel();
+    const copyKey = slideActionKey(model.slides[model.slideIndex]?.id);
+    if (slideCopyDates.has(copyKey)) model.sendDateValue = slideCopyDates.get(copyKey);
     const retainedText = textEditing.beforeRender();
     const slide = model.slides[model.slideIndex];
     const retainedExercise = exercisePlayback.retain(
@@ -2374,6 +2376,28 @@ export function createPresentationModeController(dependencies = {}) {
       }
     });
     return orderedSlideIds;
+  }
+
+  const slideCopyDates = new Map();
+  function slideActionKey(slideId) {
+    return `${state.meetingType}:${state.dateValue}:${slideId}`;
+  }
+
+  function runSlideAction(action) {
+    const showError = (message) => {
+      const alert = root?.querySelector("[data-presentation-slide-action-error]");
+      if (alert) { alert.textContent = message; alert.hidden = false; }
+    };
+    try {
+      textEditing.leave();
+      if (textEditing.hasPendingChanges()) {
+        showError("Your text could not be saved. It remains as a recoverable draft. Try again before changing this slide.");
+        return;
+      }
+      action();
+    } catch {
+      showError("The slide could not be saved. Please try again. Your original slide is still available.");
+    }
   }
 
   function copyActiveSlideToDate(targetDateValue = "") {
@@ -3996,6 +4020,9 @@ export function createPresentationModeController(dependencies = {}) {
     });
     if (!copied.copiedSlideId) return;
     copied.deck.infoSlides.find(slide => slide.id === copied.copiedSlideId).title += " Copy";
+    const order = copied.deck.slideOrder.filter(id => id !== copied.copiedSlideId);
+    order.splice(order.indexOf(slideId) + 1, 0, copied.copiedSlideId);
+    copied.deck.slideOrder = order;
     writeDeckForDate(state.dateValue, () => copied.deck);
     goToSlide(buildModel().slides.findIndex(slide => slide.id === copied.copiedSlideId));
   }
@@ -5168,7 +5195,7 @@ export function createPresentationModeController(dependencies = {}) {
         return;
       }
       sendDateInput?.setCustomValidity?.("");
-      copyActiveSlideToDate(targetDate);
+      runSlideAction(() => copyActiveSlideToDate(targetDate));
       return;
     }
     if (handleAssetLibraryEvent(event)) return;
@@ -5215,6 +5242,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (event.target.closest("[data-presentation-add-info-menu]")) {
+      event.target.closest("details")?.removeAttribute("open");
       openSlideChooser();
       return;
     }
@@ -5226,12 +5254,12 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (event.target.closest("[data-presentation-delete-slide]")) {
-      deleteCurrentSlide();
+      runSlideAction(() => deleteCurrentSlide());
       return;
     }
     const duplicateButton = event.target.closest("[data-presentation-duplicate-info]");
     if (duplicateButton) {
-      duplicateInfoSlide(duplicateButton.dataset.presentationDuplicateInfo || state.activeTextTarget?.infoId);
+      runSlideAction(() => duplicateInfoSlide(duplicateButton.dataset.presentationDuplicateInfo || state.activeTextTarget?.infoId));
       return;
     }
     const deleteButton = event.target.closest("[data-presentation-delete-info]");
@@ -5338,6 +5366,14 @@ export function createPresentationModeController(dependencies = {}) {
 
   function handleInput(event) {
     if (!state.isOpen || !root?.contains(event.target)) {
+      return;
+    }
+    const copyDateInput = event.target.closest("[data-presentation-send-date]");
+    if (copyDateInput) {
+      copyDateInput.setCustomValidity("");
+      slideCopyDates.set(slideActionKey(buildModel().slides[state.slideIndex]?.id), copyDateInput.value);
+      const alert = root.querySelector("[data-presentation-slide-action-error]");
+      if (alert) alert.hidden = true;
       return;
     }
     if (stylePanel.handle(event)) return;

@@ -10,6 +10,7 @@
 @import url("./src/modules/presentation-mode/presentation-menu-system.css");
 @import url("./src/modules/presentation-mode/presentation-layout-gallery.css");
 @import url("./src/modules/presentation-mode/presentation-toolbar.css");
+@import url("./src/modules/presentation-mode/presentation-slide-actions.css");
 @import url("./src/modules/presentation-mode/presentation-lineup-board.css");
 @import url("./src/modules/presentation-mode/presentation-object-tools.css");
 @import url("./src/modules/presentation-mode/presentation-text-editing.css");

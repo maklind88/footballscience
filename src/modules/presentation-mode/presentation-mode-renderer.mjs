@@ -1,3 +1,4 @@
+import { renderSlideActionsContent } from "./presentation-slide-actions.mjs";
 import { renderThemePanel } from "./presentation-theme-panel.mjs";
 import { renderStylePanel } from "./presentation-style-panel.mjs";
 import { renderColorPanel } from "./presentation-color-panel.mjs";
@@ -431,21 +432,9 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderSlideActions(model = {}, slide = {}) {
-    const editable = Boolean(slide?.infoSlide?.id && !slide.readOnly);
-    return renderToolPopover(
-      "Slide",
-      `<div class="presentation-slide-action-list">
-        <button type="button" data-presentation-duplicate-info="${escapeHtml(slide.infoSlide?.id || "")}" ${editable ? "" : "disabled"} aria-label="Duplicate slide">${renderToolbarIcon("duplicate")}<span>Duplicate slide<small>Create an independent copy</small></span></button>
-        <button type="button" data-presentation-delete-slide ${editable ? "" : "disabled"} title="${editable ? "Delete current slide" : "Only custom slides can be deleted"}" class="is-destructive">${renderToolbarIcon("trash")}<span>Delete slide<small>${editable ? "Can be restored with Undo" : "This slide is part of the meeting"}</small></span></button>
-      </div>
-      ${editable ? `<div class="presentation-send-slide-panel">
-        <header><strong>Copy to another meeting</strong><small>Original remains on ${escapeHtml(model.dateLabel || model.dateValue)}.</small></header>
-        <label><span>Destination date</span><input type="date" value="${escapeHtml(model.sendDateValue || "")}" data-presentation-send-date aria-label="Destination date" /></label>
-        <button type="button" class="presentation-send-slide-action" data-presentation-send-slide>Copy &amp; open</button>
-      </div>` : ""}`,
-      `data-presentation-slide-actions-menu ${editable ? "data-presentation-send-slide-menu" : ""}`,
-      { icon: "more", iconOnly: true, ariaLabel: "Slide actions", title: "Slide actions" }
-    );
+    return renderToolPopover("Slide", renderSlideActionsContent(model, slide, escapeHtml),
+      `data-presentation-slide-actions-menu ${slide?.infoSlide?.id && !slide.readOnly ? "data-presentation-send-slide-menu" : ""}`,
+      { icon: "more", iconOnly: true, ariaLabel: "Slide actions", title: "Slide actions" });
   }
 
   function renderContextMenu(model = {}) {

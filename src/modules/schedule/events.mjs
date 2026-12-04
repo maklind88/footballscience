@@ -6,6 +6,15 @@ export const scheduleEventTypes = Object.freeze({
   travel: Object.freeze({ label: "Travel", tone: "travel" }),
   recovery: Object.freeze({ label: "Recovery", tone: "recovery" }),
   off: Object.freeze({ label: "Off", tone: "off" }),
+  other: Object.freeze({ label: "Other", tone: "other" }),
+});
+export const scheduleOtherColors = Object.freeze({
+  slate: "#64748b",
+  violet: "#8b5cc7",
+  teal: "#168a91",
+  green: "#38844e",
+  rose: "#c25477",
+  amber: "#a36c18",
 });
 export const scheduleEventTypeKeys = Object.freeze(Object.keys(scheduleEventTypes));
 export const scheduleMainEventPriority = Object.freeze({
@@ -15,6 +24,7 @@ export const scheduleMainEventPriority = Object.freeze({
   meeting: 4,
   recovery: 5,
   off: 6,
+  other: 7,
 });
 export const scheduleOverviewSpanOptions = Object.freeze([3, 6, 9, 12]);
 
@@ -87,12 +97,19 @@ export function parseSchedulePayload(rawValue) {
 
 export function normalizeScheduleEventType(type) {
   const normalizedType = normalizeText(type);
-  return scheduleEventTypes[normalizedType] ? normalizedType : "training";
+  return Object.hasOwn(scheduleEventTypes, normalizedType) ? normalizedType : "training";
+}
+
+export function normalizeScheduleOtherColor(value) {
+  return typeof value === "string" && Object.hasOwn(scheduleOtherColors, value) ? value : "slate";
 }
 
 export function normalizeScheduleVisibleEventTypes(value) {
   const candidateTypes = Array.isArray(value) ? value : scheduleEventTypeKeys;
-  const visibleTypes = Array.from(new Set(candidateTypes.map(normalizeText).filter((type) => scheduleEventTypes[type])));
+  const visibleTypes = Array.from(new Set(candidateTypes.map(normalizeText).filter((type) => Object.hasOwn(scheduleEventTypes, type))));
+  if (!visibleTypes.includes("other") && visibleTypes.length === scheduleEventTypeKeys.length - 1) {
+    visibleTypes.push("other");
+  }
   return Object.freeze(visibleTypes.length ? visibleTypes : [...scheduleEventTypeKeys]);
 }
 
@@ -133,14 +150,16 @@ function normalizeScheduleDayNotes(dayNotes = {}) {
 export function normalizeScheduleEvent(event = {}, options = {}) {
   const fallbackDate = normalizeText(options.selectedDate) || formatScheduleDateValue(options.now || defaultNow());
   const idFactory = typeof options.idFactory === "function" ? options.idFactory : defaultIdFactory;
+  const type = normalizeScheduleEventType(event?.type);
 
   return Object.freeze({
     id: normalizeText(event?.id) || normalizeText(idFactory(event)),
     date: normalizeText(event?.date) || fallbackDate,
     time: normalizeText(event?.time),
-    type: normalizeScheduleEventType(event?.type),
+    type,
     title: normalizeText(event?.title),
     note: normalizeNoteText(event?.note),
+    ...(type === "other" ? { color: normalizeScheduleOtherColor(event?.color) } : {}),
   });
 }
 
@@ -226,7 +245,7 @@ export function selectScheduleMainEvent(events = []) {
 
 export function isScheduleTrainingEvent(event = {}) {
   const title = normalizeText(event.title).toLowerCase();
-  return event.type === "training" || title.includes("training");
+  return event.type === "training" || (event.type !== "other" && title.includes("training"));
 }
 
 export function selectScheduleTrainingEventForDate(source, dateValue) {

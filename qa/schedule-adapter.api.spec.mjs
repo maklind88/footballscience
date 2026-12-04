@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { cloneScheduleState } from "../src/modules/schedule/schedule-state.mjs";
+import { isScheduleSessionEvent } from "../src/modules/schedule/schedule-selectors.mjs";
 import {
   createScheduleEventCounts,
   createScheduleLegacyReadAdapter,
@@ -159,10 +161,31 @@ test("Schedule adapter treats invalid legacy payloads as empty instead of destru
     selectedMonthIndex: 4,
     viewMode: "planner",
     overviewSpan: 6,
-    visibleEventTypes: ["training", "match", "meeting", "travel", "recovery", "off"],
+    visibleEventTypes: ["training", "match", "meeting", "travel", "recovery", "off", "other"],
     events: [],
   });
   expect(normalizeScheduleState({ events: "bad" }, { now, idFactory }).events).toEqual([]);
   expect(normalizeScheduleState({ viewMode: "month" }, { now, idFactory }).viewMode).toBe("planner");
   expect(normalizeScheduleState({ viewMode: "week" }, { now, idFactory }).viewMode).toBe("planner");
+});
+
+test("Schedule preserves Other colours without reclassifying Other or legacy Recovery", () => {
+  const input = {
+    visibleEventTypes: ["training", "match", "meeting", "travel", "recovery", "off"],
+    events: [
+      { id: "custom", date: "2026-05-08", type: "other", title: "Training photos", color: "violet" },
+      { id: "invalid", date: "2026-05-08", type: "other", title: "Staff photos", color: "red;display:none" },
+      { id: "recovery", date: "2026-05-09", type: "recovery", title: "Recovery", color: "green" },
+      { id: "lift", date: "2026-05-10", type: "training", title: "Lift" },
+    ],
+  };
+  const state = normalizeScheduleState(JSON.stringify(input), { now, idFactory });
+  expect(state.visibleEventTypes).toContain("other");
+  expect(state.events).toEqual(cloneScheduleState(input).events);
+  expect(state.events[0]).toMatchObject({ type: "other", color: "violet" });
+  expect(state.events[1]).toMatchObject({ type: "other", color: "slate" });
+  expect(state.events[2]).toMatchObject({ type: "recovery" });
+  expect(state.events[2]).not.toHaveProperty("color");
+  expect(selectScheduleTrainingEventForDate(state, "2026-05-08")).toBeNull();
+  expect(state.events.filter(isScheduleSessionEvent).map((event) => event.id)).toEqual(["lift"]);
 });

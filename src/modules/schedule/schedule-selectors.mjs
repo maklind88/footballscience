@@ -1,4 +1,5 @@
 import { scheduleMainEventPriority } from "./schedule-state.mjs";
+import { isScheduleTrainingEvent } from "./events.mjs";
 
 export function formatMonthYearLabel(date) {
   return new Intl.DateTimeFormat("en-US", {
@@ -25,8 +26,7 @@ export function getScheduleMainEvent(events = []) {
 }
 
 export function isScheduleSessionEvent(event = {}) {
-  const title = String(event?.title ?? "").toLowerCase();
-  return event?.type === "training" || title.includes("training");
+  return isScheduleTrainingEvent(event || {});
 }
 
 export function formatScheduleBlockSummary(blockCount, minutes = 0) {

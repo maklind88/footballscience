@@ -1,5 +1,7 @@
 import {
   formatScheduleDateValue,
+  normalizeScheduleEventType,
+  normalizeScheduleOtherColor,
   normalizeScheduleVisibleEventTypes,
   parseScheduleDateValue,
   scheduleEventTypeKeys,
@@ -52,7 +54,7 @@ export function createDefaultScheduleState(now = new Date()) {
 export function cloneScheduleEvent(event = {}, options = {}) {
   const fallbackState = options.defaultState || createDefaultScheduleState(options.now);
   const date = normalizeText(event.date) || fallbackState.selectedDate;
-  const type = scheduleEventTypes[event.type] ? event.type : "training";
+  const type = normalizeScheduleEventType(event.type);
 
   return {
     id: normalizeText(event.id) || createScheduleEventId(),
@@ -61,6 +63,7 @@ export function cloneScheduleEvent(event = {}, options = {}) {
     type,
     title: normalizeText(event.title),
     note: normalizeNoteText(event.note),
+    ...(type === "other" ? { color: normalizeScheduleOtherColor(event.color) } : {}),
   };
 }
 

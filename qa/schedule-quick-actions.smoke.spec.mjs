@@ -9,6 +9,7 @@ async function openSchedule(page, mode = "light") {
   await enableSelectablePlatformTheme(page);
   await page.addInitScript((theme) => {
     localStorage.setItem("football-platform-theme-mode-v1", theme);
+    if (localStorage.getItem("football-schedule-v1")) return;
     localStorage.setItem("football-schedule-v1", JSON.stringify({
       selectedYear: 2027,
       selectedMonthIndex: 0,
@@ -16,7 +17,10 @@ async function openSchedule(page, mode = "light") {
       viewMode: "planner",
       importVersion: "ncc-2026-numbers-v1",
       dayNotes: { "2027-01-06": "Staff note" },
-      events: [{ id: "existing", date: "2027-01-06", type: "off", title: "Existing plan" }],
+      events: [
+        { id: "existing", date: "2027-01-06", type: "off", title: "Existing plan" },
+        { id: "recovery", date: "2027-01-07", type: "recovery", title: "Recovery" },
+      ],
     }));
   }, mode);
   await page.goto("/?workspace=schedule");
@@ -41,7 +45,7 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
     });
     const menu = page.getByRole("menu", { name: menuName });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Training", "Match", "Travel", "Recovery", "Add note", "Paste here"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Training", "Lift", "Match", "Travel", "Other", "Add note", "Paste here"]);
     const box = await menu.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(11);
     expect(box.y).toBeGreaterThanOrEqual(11);
@@ -49,6 +53,24 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
     expect(box.y + box.height).toBeLessThanOrEqual(height - 11);
     await expect(menu.getByRole("menuitem", { name: "Paste here" })).toBeDisabled();
     await page.screenshot({ path: info.outputPath("planner-quick-actions.png"), animations: "disabled" });
+    await menu.getByRole("menuitem", { name: "Other" }).click();
+    const editor = page.getByRole("dialog", { name: "Add event" });
+    await expect(editor.getByRole("textbox", { name: "Event name" })).toBeFocused();
+    const editorBox = await editor.boundingBox();
+    expect(editorBox.x).toBeGreaterThanOrEqual(11);
+    expect(editorBox.y).toBeGreaterThanOrEqual(11);
+    expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(width - 11);
+    expect(editorBox.y + editorBox.height).toBeLessThanOrEqual(height - 11);
+    await expect(editor.getByRole("radio", { name: "Slate" })).toBeChecked();
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor.getByRole("button", { name: "Save" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(editor.getByRole("textbox", { name: "Event name" })).toBeFocused();
+    await editor.getByRole("radio", { name: "Teal" }).check();
+    await page.screenshot({ path: info.outputPath("planner-other-editor.png"), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect(dateButton(page, rightmostVisible.date)).toBeFocused();
   });
 }
 
@@ -60,6 +82,8 @@ test("Planner quick actions support keyboard focus, add, note and confirmed past
   await source.press("Shift+F10");
   const training = menu.getByRole("menuitem", { name: "Training" });
   await expect(training).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Lift" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Match" })).toBeFocused();
   await page.keyboard.press("End");
@@ -89,4 +113,56 @@ test("Planner quick actions support keyboard focus, add, note and confirmed past
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirmation).toHaveCount(0);
   await expect(day(page, "2027-01-06")).toContainText("Existing plan");
+});
+
+test("Planner adds Lift and saves, copies and edits an Other event without changing Recovery", async ({ page }) => {
+  await openSchedule(page);
+  const source = dateButton(page, "2027-01-05");
+  const target = dateButton(page, "2027-01-07");
+  const sourceDay = day(page, "2027-01-05");
+  const targetDay = day(page, "2027-01-07");
+  const menu = page.getByRole("menu", { name: menuName });
+  await source.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Lift" }).click();
+  await expect(sourceDay.getByRole("button", { name: "Lift" })).toHaveClass(/is-training/);
+
+  await source.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Other" }).click();
+  const editor = page.getByRole("dialog", { name: "Add event" });
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toBeVisible();
+  const name = editor.getByRole("textbox", { name: "Event name" });
+  await name.fill("Team photos");
+  await editor.getByRole("radio", { name: "Violet" }).check();
+  await name.press("Enter");
+  const other = sourceDay.getByRole("button", { name: "Team photos" });
+  await expect(other).toHaveClass(/is-other/);
+  await expect(other).toHaveAttribute("style", "--schedule-other-color:#8b5cc7");
+
+  await other.click();
+  await expect(other).toHaveAttribute("aria-pressed", "true");
+  await other.press("Control+c");
+  await target.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Paste here" }).click();
+  const copied = targetDay.getByRole("button", { name: "Team photos" });
+  await expect(copied).toHaveAttribute("style", "--schedule-other-color:#8b5cc7");
+  await expect(targetDay.getByRole("button", { name: "Recovery" })).toHaveClass(/is-recovery/);
+
+  await copied.dblclick();
+  const edit = page.getByRole("dialog", { name: "Edit event" });
+  await expect(edit.getByRole("radio", { name: "Violet" })).toBeChecked();
+  await edit.getByRole("textbox", { name: "Event name" }).fill("Training photos");
+  await edit.getByRole("radio", { name: "Green" }).check();
+  await edit.getByRole("button", { name: "Save" }).click();
+  const changed = targetDay.getByRole("button", { name: "Training photos" });
+  await expect(changed).toHaveAttribute("style", "--schedule-other-color:#38844e");
+
+  await page.reload();
+  await expect(changed).toHaveAttribute("style", "--schedule-other-color:#38844e");
+  await expect(other).toHaveAttribute("style", "--schedule-other-color:#8b5cc7");
+  await expect(targetDay.getByRole("button", { name: "Recovery" })).toHaveClass(/is-recovery/);
+  await changed.press("F2");
+  await expect(edit.getByRole("textbox", { name: "Event name" })).toBeFocused();
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(edit).toHaveCount(0);
 });

@@ -4,6 +4,7 @@ import {
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
+import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -238,6 +239,9 @@ ${escapeHtml(eventType.label)}
 
   function renderPlannerEventChip(event, canEdit, isPlannerEditing = false, selectedPlannerEventIds = []) {
     const eventType = scheduleEventTypes[event.type] ?? scheduleEventTypes.training;
+    const colorStyle = event.type === "other"
+      ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(event.color)]}"`
+      : "";
     const eventMeta = [event.time, event.note].filter(Boolean).join(" · ");
     const isSelected = selectedPlannerEventIds instanceof Set
       ? selectedPlannerEventIds.has(event.id)
@@ -250,7 +254,7 @@ ${escapeHtml(eventType.label)}
       `;
     }
     return `
-      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(eventType.tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}">
+      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(eventType.tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}"${colorStyle}>
         <span>
           <strong>${escapeHtml(event.title)}</strong>
           ${eventMeta ? `<small>${escapeHtml(eventMeta)}</small>` : ""}
@@ -419,13 +423,46 @@ ${escapeHtml(eventType.label)}
     const anchorStyle = anchor
       ? ` style="--schedule-menu-left:${anchor.left}px;--schedule-menu-top:${anchor.top}px"`
       : "";
+    const dateLabel = plannerMenuDateFormat.format(parseScheduleDateValue(dateValue));
+    const other = context.plannerMenu.other;
+    if (other) {
+      const heading = other.id ? "Edit event" : "Add event";
+      const selectedColor = normalizeScheduleOtherColor(other.color);
+      return `
+        <div class="schedule-planner-menu-backdrop" data-close-schedule-planner-menu></div>
+        <section class="schedule-planner-context-menu schedule-planner-other-editor${anchoredClass}" role="dialog" aria-modal="true" aria-label="${heading}"${anchorStyle}>
+          <time datetime="${escapeHtml(dateValue)}">${escapeHtml(dateLabel)}</time>
+          <form data-schedule-planner-other>
+            <label>
+              Event name
+              <input type="text" name="plannerTitle" required maxlength="180" autocomplete="off" value="${escapeHtml(other.title || "")}" />
+            </label>
+            <fieldset>
+              <legend>Colour</legend>
+              <div class="schedule-planner-other-swatches">
+                ${Object.entries(scheduleOtherColors).map(([key, color]) => {
+                  const label = key[0].toUpperCase() + key.slice(1);
+                  return `<label title="${label}" style="--schedule-other-color:${color}">
+                    <input type="radio" name="plannerColor" value="${key}" aria-label="${label}" ${key === selectedColor ? "checked" : ""} />
+                    <span aria-hidden="true"></span>
+                  </label>`;
+                }).join("")}
+              </div>
+            </fieldset>
+            <footer>
+              <button type="button" data-close-schedule-planner-menu>Cancel</button>
+              <button type="submit">Save</button>
+            </footer>
+          </form>
+        </section>`;
+    }
     const quickActions = Array.isArray(context.plannerQuickActions) ? context.plannerQuickActions : [];
     const pasteDisabled = clipboard?.events?.length ? "" : "disabled";
     const noteLabel = context.state?.dayNotes?.[dateValue] ? "Edit note" : "Add note";
     return `
       <div class="schedule-planner-menu-backdrop" data-close-schedule-planner-menu></div>
       <section class="schedule-planner-context-menu${anchoredClass}" role="menu" aria-label="Planner quick actions"${anchorStyle}>
-        <time datetime="${escapeHtml(dateValue)}" role="presentation">${escapeHtml(plannerMenuDateFormat.format(parseScheduleDateValue(dateValue)))}</time>
+        <time datetime="${escapeHtml(dateValue)}" role="presentation">${escapeHtml(dateLabel)}</time>
         <div class="schedule-planner-menu-actions" role="group" aria-label="Add activity">
           ${quickActions
             .map(

@@ -64,9 +64,10 @@ function inferScheduleTypeFromPlannerTitle(title = "", fallbackType = "training"
 
 const plannerQuickActions = Object.freeze([
   Object.freeze({ key: "training", label: "Training", title: "Training", type: "training" }),
+  Object.freeze({ key: "lift", label: "Lift", title: "Lift", type: "training" }),
   Object.freeze({ key: "match", label: "Match", title: "Match", type: "match" }),
   Object.freeze({ key: "travel", label: "Travel", title: "Travel", type: "travel" }),
-  Object.freeze({ key: "recovery", label: "Recovery", title: "Recovery", type: "recovery" }),
+  Object.freeze({ key: "other", label: "Other", type: "other" }),
 ]);
 
 function getPlannerQuickAction(actionKey) {
@@ -373,7 +374,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerLayoutSyncFrame = 0;
     plannerLayoutSyncTimer = 0;
     const state = getState();
-    if (!isActive() || state?.viewMode !== "planner" || plannerNoteDate) {
+    if (!isActive() || state?.viewMode !== "planner" || plannerNoteDate || plannerMenu?.other) {
       return;
     }
     if (getExpectedPlannerVisibleMonthCount() !== getPlannerVisibleMonthCount()) {
@@ -816,6 +817,12 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!event) {
       return;
     }
+    if (event.type === "other") {
+      const date = getPlannerGridElement()?.querySelector?.(`.schedule-planner-date[data-schedule-date="${event.date}"]`);
+      const rect = date?.getBoundingClientRect?.();
+      openPlannerMenu(event.date, rect ? { x: rect.right, y: rect.top } : null, event);
+      return;
+    }
     editingEventId = "";
     plannerEditingEventId = event.id;
     plannerEditingDate = "";
@@ -873,7 +880,7 @@ export function createScheduleWorkspaceController(options = {}) {
     return { confirmed, conflict };
   }
 
-  async function savePlannerEvent(eventId, title) {
+  async function savePlannerEvent(eventId, title, color) {
     const state = getState();
     const event = state?.events?.find?.((item) => item.id === eventId);
     const cleanTitle = String(title || "").trim();
@@ -883,9 +890,10 @@ export function createScheduleWorkspaceController(options = {}) {
     const values = {
       date: event.date,
       time: event.time,
-      type: inferScheduleTypeFromPlannerTitle(cleanTitle, event.type),
+      type: event.type === "other" ? "other" : inferScheduleTypeFromPlannerTitle(cleanTitle, event.type),
       title: cleanTitle,
       note: event.note,
+      color,
     };
     const duplicateCheck = await confirmDuplicateUpsert(state, values, event.id);
     if (!duplicateCheck.confirmed) {
@@ -917,7 +925,7 @@ export function createScheduleWorkspaceController(options = {}) {
     return true;
   }
 
-  function addPlannerEvent(dateValue, title) {
+  function addPlannerEvent(dateValue, title, { type, color, quick = false } = {}) {
     const state = getState();
     const cleanTitle = String(title || "").trim();
     if (!state || !canEdit() || !dateValue || !cleanTitle) {
@@ -930,45 +938,10 @@ export function createScheduleWorkspaceController(options = {}) {
       {
         date: dateValue,
         time: "",
-        type: inferScheduleTypeFromPlannerTitle(cleanTitle, "training"),
+        type: type || inferScheduleTypeFromPlannerTitle(cleanTitle, "training"),
         title: cleanTitle,
         note: "",
-      },
-      ""
-    );
-    if (!result.changed) {
-      undoSnapshot = null;
-      return false;
-    }
-    restorePlannerWindow(state, plannerWindow);
-    dayPanelMode = "view";
-    editingEventId = "";
-    plannerEditingDate = "";
-    plannerSelection.clear();
-    plannerNoteDate = "";
-    plannerMenu = null;
-    setScheduleNotice(`Added ${cleanTitle}`, { canUndo: true });
-    writeState();
-    render();
-    return true;
-  }
-
-  function addPlannerQuickEvent(dateValue, actionKey) {
-    const state = getState();
-    const action = getPlannerQuickAction(actionKey);
-    if (!state || !canEdit() || !dateValue || !action) {
-      return false;
-    }
-    const plannerWindow = getPlannerWindowSnapshot(state);
-    captureScheduleUndo(`Add ${action.label}`);
-    const result = upsertScheduleEventFromValues(
-      state,
-      {
-        date: dateValue,
-        time: "",
-        type: action.type,
-        title: action.title,
-        note: "",
+        color,
       },
       ""
     );
@@ -984,7 +957,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerSelection.clear();
     plannerNoteDate = "";
     plannerMenu = null;
-    setScheduleNotice(`Added ${action.label} to ${formatNoticeDate(dateValue)}`, { canUndo: true });
+    setScheduleNotice(`Added ${cleanTitle}${quick ? ` to ${formatNoticeDate(dateValue)}` : ""}`, { canUndo: true });
     writeState();
     render();
     return true;
@@ -1136,7 +1109,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const gap = 8;
     // Match the menu's CSS size limits, including on short screens.
     const overlayWidth = Math.min(216, viewportWidth - margin * 2);
-    const overlayHeight = Math.min(268, viewportHeight - margin * 2);
+    const overlayHeight = Math.min(288, viewportHeight - margin * 2);
     const left = rawX + overlayWidth + gap + margin <= viewportWidth ? rawX + gap : rawX - overlayWidth - gap;
     const top = rawY + overlayHeight + gap + margin <= viewportHeight ? rawY + gap : rawY - overlayHeight - gap;
     return {
@@ -1162,7 +1135,12 @@ export function createScheduleWorkspaceController(options = {}) {
     }
   }
 
-  function openPlannerMenu(dateValue, anchor = null) {
+  function focusPlannerOtherEditor() {
+    getPlannerGridElement()?.querySelector?.(".schedule-planner-other-editor [name='plannerTitle']")
+      ?.focus?.({ preventScroll: true });
+  }
+
+  function openPlannerMenu(dateValue, anchor = null, other = null) {
     const state = getState();
     if (!state || !dateValue || !canEdit()) {
       return;
@@ -1177,13 +1155,18 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerMenu = {
       dateValue,
       anchor: getPlannerMenuAnchor(anchor),
+      other,
     };
     dayPanelMode = "view";
     state.selectedDate = dateValue;
     writeState({ syncCentral: false });
     render();
-    getPlannerGridElement()?.querySelector?.('.schedule-planner-context-menu [role="menuitem"]:enabled')
-      ?.focus?.({ preventScroll: true });
+    if (other) {
+      focusPlannerOtherEditor();
+    } else {
+      getPlannerGridElement()?.querySelector?.('.schedule-planner-context-menu [role="menuitem"]:enabled')
+        ?.focus?.({ preventScroll: true });
+    }
   }
 
   function openPlannerNote(dateValue, anchor = null) {
@@ -1336,6 +1319,8 @@ export function createScheduleWorkspaceController(options = {}) {
       .filter((className) => className.startsWith("is-"))
       .join(" ")}`;
     ghost.textContent = chip.textContent?.trim() || "Plan";
+    const otherColor = chip.style?.getPropertyValue?.("--schedule-other-color");
+    if (otherColor) ghost.style.setProperty("--schedule-other-color", otherColor);
     doc.body?.append?.(ghost);
     plannerDragGhost = ghost;
     updatePlannerDragGhost(event);
@@ -1495,12 +1480,12 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     plannerResizeTimer = win.setTimeout?.(() => {
       plannerResizeTimer = 0;
-      // Closing/saving the note renders the latest layout without replacing its draft or click target.
-      if (!plannerNoteDate) {
+      // Closing an editor renders the latest layout without replacing its draft.
+      if (!plannerNoteDate && !plannerMenu?.other) {
         render();
       }
     }, 120) || 0;
-    if (!plannerResizeTimer && !plannerNoteDate) {
+    if (!plannerResizeTimer && !plannerNoteDate && !plannerMenu?.other) {
       render();
     }
   }
@@ -1630,7 +1615,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const closeMenuTrigger = getClosest(event.target, "[data-close-schedule-planner-menu]");
     if (closeMenuTrigger) {
       event.preventDefault?.();
-      closePlannerMenu();
+      closePlannerMenu({ restoreFocus: Boolean(plannerMenu?.other) });
       return;
     }
 
@@ -1638,7 +1623,15 @@ export function createScheduleWorkspaceController(options = {}) {
     if (quickAddTrigger) {
       event.preventDefault?.();
       const { scheduleQuickAddDate, scheduleQuickAdd } = quickAddTrigger.dataset;
-      addPlannerQuickEvent(scheduleQuickAddDate, scheduleQuickAdd);
+      const action = getPlannerQuickAction(scheduleQuickAdd);
+      if (!action || !canEdit() || plannerMenu?.dateValue !== scheduleQuickAddDate) return;
+      if (action.key === "other") {
+        plannerMenu.other = {};
+        render();
+        focusPlannerOtherEditor();
+        return;
+      }
+      addPlannerEvent(scheduleQuickAddDate, action.title, { type: action.type, quick: true });
       focusPlannerDate(scheduleQuickAddDate);
       return;
     }
@@ -1757,6 +1750,23 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerSubmit(event) {
+    const otherForm = getClosest(event.target, "[data-schedule-planner-other]");
+    if (otherForm) {
+      event.preventDefault?.();
+      if (!plannerMenu?.other) return;
+      const { other, dateValue } = plannerMenu;
+      const title = otherForm.querySelector?.("[name='plannerTitle']")?.value;
+      const color = otherForm.querySelector?.("[name='plannerColor']:checked")?.value;
+      if (other.id) {
+        void savePlannerEvent(other.id, title, color).then((saved) => {
+          if (saved) focusPlannerDate(dateValue);
+        });
+      } else if (addPlannerEvent(dateValue, title, { type: "other", color, quick: true })) {
+        focusPlannerDate(dateValue);
+      }
+      return;
+    }
+
     const noteForm = getClosest(event.target, "[data-schedule-day-note-form]");
     if (noteForm) {
       event.preventDefault?.();
@@ -1783,6 +1793,14 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerKeydown(event) {
+    if (event.key === "F2" && canEdit()) {
+      const chip = getClosest(event.target, "[data-planner-event-id]");
+      if (chip) {
+        event.preventDefault?.();
+        startPlannerInlineEdit(chip.dataset.plannerEventId);
+        return;
+      }
+    }
     if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && canEdit()) {
       const date = getClosest(event.target, ".schedule-planner-date");
       if (date) {
@@ -1793,7 +1811,18 @@ export function createScheduleWorkspaceController(options = {}) {
       }
     }
 
-    const menu = getClosest(event.target, ".schedule-planner-context-menu");
+    const otherEditor = getClosest(event.target, ".schedule-planner-other-editor");
+    if (otherEditor && event.key === "Tab") {
+      const first = otherEditor.querySelector("[name='plannerTitle']");
+      const last = otherEditor.querySelector("[type='submit']");
+      if (doc.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault?.();
+        (event.shiftKey ? last : first)?.focus();
+      }
+      return;
+    }
+
+    const menu = getClosest(event.target, '.schedule-planner-context-menu[role="menu"]');
     if (menu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       const items = Array.from(menu.querySelectorAll('[role="menuitem"]:enabled'));
       if (!items.length) return;
@@ -1888,6 +1917,7 @@ export function createScheduleWorkspaceController(options = {}) {
     if (
       !isActive() ||
       !canEdit() ||
+      plannerMenu?.other ||
       getClosest(event.target, "[data-platform-confirm-layer]") ||
       isEditableKeyboardTarget(event.target)
     ) {
@@ -1925,7 +1955,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function handleDocumentCopy(event) {
     const state = getState();
-    if (!isActive() || !canEdit() || isEditableKeyboardTarget(event.target)) {
+    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target)) {
       return;
     }
     const selectedPlannerEvents = state?.viewMode === "planner" ? getSelectedPlannerEvents(state) : [];
@@ -1953,7 +1983,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handleDocumentPaste(event) {
-    if (!isActive() || !canEdit() || isEditableKeyboardTarget(event.target) || !clipboard?.events?.length) {
+    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) || !clipboard?.events?.length) {
       return;
     }
     event.preventDefault?.();

@@ -49,12 +49,13 @@ test("Schedule renders the current month preview for Home from the shared schedu
   const markup = renderer.render({
     todayValue: "2026-08-19",
     state: {
-      visibleEventTypes: ["training", "match", "travel"],
+      visibleEventTypes: ["training", "match", "travel", "other"],
       events: [
         { id: "training", date: "2026-08-19", type: "training", title: "Training" },
         { id: "match", date: "2026-08-22", type: "match", title: "Match" },
         { id: "travel", date: "2026-08-23", type: "travel", title: "Travel" },
         { id: "hidden", date: "2026-08-24", type: "recovery", title: "Recovery" },
+        { id: "other", date: "2026-08-25", type: "other", title: "Team photos", color: "violet" },
         { id: "next-month", date: "2026-09-01", type: "training", title: "Training" },
       ],
     },
@@ -68,6 +69,9 @@ test("Schedule renders the current month preview for Home from the shared schedu
   expect(markup).toContain("data-dashboard-schedule-today");
   expect(markup).toContain("data-dashboard-schedule-next");
   expect(markup).toContain("is-match");
+  expect(markup).toContain('class="dashboard-schedule-day has-event is-other"');
+  expect(markup).toContain("Team photos");
+  expect(markup).toContain('style="--schedule-other-color:#8b5cc7"');
   expect(markup).toContain("is-travel");
   expect(markup).not.toContain("Recovery");
   expect(markup).not.toContain("2026-09-01");

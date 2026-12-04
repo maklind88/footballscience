@@ -4,6 +4,7 @@ import {
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
+import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -60,6 +61,9 @@ export function createScheduleHomeMonthRenderer(options = {}) {
     const events = eventsByDate.get(dateValue) || [];
     const mainEvent = getMainEvent(events);
     const tone = scheduleEventTypes[mainEvent?.type]?.tone || "";
+    const colorStyle = mainEvent?.type === "other"
+      ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(mainEvent.color)]}"`
+      : "";
     const dateLabel = new Intl.DateTimeFormat("en-GB", {
       weekday: "long",
       day: "numeric",
@@ -77,6 +81,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
         aria-label="${escapeHtml(accessibleLabel)}"
         aria-pressed="${dateValue === selectedDate ? "true" : "false"}"
         title="${escapeHtml(accessibleLabel)}"
+        ${colorStyle}
       >${date.getDate()}</button>
     `;
   }

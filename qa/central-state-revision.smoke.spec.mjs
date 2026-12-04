@@ -3117,6 +3117,50 @@ test("Schedule navigation during a real UI save preserves its receipt and coach/
   } finally { release(); await closeCentralStateContext(editor.context); }
 });
 
+test("Schedule Other retains its colour through team save and another account's hydration", async ({ browser, baseURL }) => {
+  const day = "2026-11-05";
+  const value = JSON.stringify({ selectedDate: day, selectedYear: 2026, selectedMonthIndex: 10,
+    viewMode: "planner", importVersion: "ncc-2026-numbers-v1", events: [] });
+  const store = { value: createStateValue("Original central sequence"), metadata: createMetadata(1, "sequence"),
+    entries: { [scheduleStateKey]: value }, metadataEntries: { [scheduleStateKey]: createMetadata(4, value) } };
+  const editor = await bootCentralPage(browser, baseURL, store, [], "schedule-other-editor", {
+    fixedDate: day + "T12:00:00Z",
+    appStateWriteHandler: ({ body }) => {
+      if (body.key !== scheduleStateKey) return null;
+      const revision = store.metadataEntries[scheduleStateKey].revision;
+      if (body.metadata.baseRevision !== revision) return { status: 409, body: { ok: false, currentRevision: revision } };
+      store.entries[scheduleStateKey] = body.value;
+      store.metadataEntries[scheduleStateKey] = createMetadata(revision + 1, body.value);
+      return { status: 200, body: { ok: true, value: body.value, revision: revision + 1 } };
+    },
+  });
+  try {
+    await editor.page.locator('[data-open-workspace="schedule"]').first().click();
+    await editor.page.locator(`.schedule-planner-date[data-schedule-date="${day}"]`).press("Shift+F10");
+    await editor.page.getByRole("menuitem", { name: "Other" }).click();
+    const form = editor.page.getByRole("dialog", { name: "Add event" });
+    await form.getByRole("textbox", { name: "Event name" }).fill("Team briefing");
+    await form.getByRole("radio", { name: "Teal" }).check();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(editor.page.locator("#schedulePlannerFeedbackPortal")).toContainText("Saved to team");
+    expect(JSON.parse(store.entries[scheduleStateKey]).events).toContainEqual(expect.objectContaining({
+      date: day, title: "Team briefing", type: "other", color: "teal",
+    }));
+
+    const profile = { ...qaUser, id: "qa-other-coach", app_metadata: { role: "coach", status: "active" } };
+    const reader = await bootCentralPage(browser, baseURL, store, [], "schedule-other-reader", {
+      fixedDate: day + "T12:00:00Z", sessionUser: profile, profileUser: profile,
+    });
+    try {
+      await reader.page.locator('[data-open-workspace="schedule"]').first().click();
+      const chip = reader.page.locator(`.schedule-planner-day[data-schedule-date="${day}"]`)
+        .getByRole("button", { name: "Team briefing" });
+      await expect(chip).toHaveClass(/is-other/);
+      await expect(chip).toHaveAttribute("style", "--schedule-other-color:#168a91");
+    } finally { await closeCentralStateContext(reader.context); }
+  } finally { await closeCentralStateContext(editor.context); }
+});
+
 test("a failed Medical deletion survives real fresh hydration before its server retry", async ({ browser, baseURL }) => {
   const key = medicalTeamStateKey;
   const value = JSON.stringify({ players: [], records: [], injuryPlans: [] });

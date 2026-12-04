@@ -254,6 +254,7 @@ export function getScheduleEventUpsertConflict(state, values = {}, editingEventI
     type: values.type,
     title: values.title,
     note: values.note,
+    color: values.color ?? event.color,
   });
   const duplicateEvent = state.events.find(
     (item) => item.id !== editingEventId && getScheduleEventDedupKey(item) === getScheduleEventDedupKey(candidate)
@@ -286,6 +287,7 @@ export function upsertScheduleEventFromValues(state, values = {}, editingEventId
     type: values.type,
     title: values.title,
     note: values.note,
+    ...(values.color == null ? {} : { color: values.color }),
   };
 
   if (editingEventId) {

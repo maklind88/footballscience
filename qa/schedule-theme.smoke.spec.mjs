@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+import { scheduleOtherColors } from "../src/modules/schedule/events.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -72,7 +73,7 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const noteDate = "2026-09-12";
       await page.setViewportSize({ width, height: 840 });
       await page.clock.setFixedTime(new Date("2026-09-12T14:00:00Z"));
-      await page.addInitScript(({ mode, noteDate, types }) => {
+      await page.addInitScript(({ mode, noteDate, types, otherColors }) => {
         localStorage.setItem("football-platform-theme-mode-v1", mode);
         localStorage.setItem("football-schedule-v1", JSON.stringify({
           selectedYear: 2026,
@@ -81,12 +82,17 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
           viewMode: "planner",
           importVersion: "ncc-2026-numbers-v1",
           dayNotes: { [noteDate]: "Staff note" },
-          events: types.map((type, index) => ({
-            id: `theme-${type}`, type, date: `2026-09-${10 + index}`,
-            title: type === "training" ? "Benchmarking + Training" : type,
-          })),
+          events: [
+            ...types.map((type, index) => ({
+              id: `theme-${type}`, type, date: `2026-09-${10 + index}`,
+              title: type === "training" ? "Benchmarking + Training" : type,
+            })),
+            ...otherColors.map((color, index) => ({
+              id: `theme-other-${color}`, type: "other", color, date: `2026-09-${16 + index}`, title: "Staff event",
+            })),
+          ],
         }));
-      }, { mode, noteDate, types: Object.keys(eventTones) });
+      }, { mode, noteDate, types: Object.keys(eventTones), otherColors: Object.keys(scheduleOtherColors) });
 
       await page.goto("/?workspace=schedule");
       const schedule = page.locator(".platform-schedule-view.is-active");
@@ -111,6 +117,7 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
         await expect(chip).toHaveCSS("background-color", cssColor(tones[mode][0]));
         await expect(chip).toHaveCSS("color", cssColor(tones[mode][1]));
       }
+      await expect(schedule.locator(".schedule-planner-event-chip.is-other")).toHaveCount(Object.keys(scheduleOtherColors).length);
 
       const selectedDay = board.locator(".schedule-planner-day.is-selected");
       const emptyWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-09-07"]');

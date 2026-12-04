@@ -20,6 +20,8 @@ import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
 import { cloneScheduleState, formatScheduleDateValue, parseScheduleDateValue } from "./schedule-state.mjs";
 
+const scheduleNoticeDurationMs = 6000;
+
 function defaultIsEditableKeyboardTarget(target) {
   const element = typeof Element !== "undefined" && target instanceof Element ? target : null;
   if (!element) {
@@ -105,6 +107,7 @@ export function createScheduleWorkspaceController(options = {}) {
   let plannerNoteAnchor = null;
   let plannerMenu = null;
   let scheduleNotice = null;
+  let scheduleNoticeTimer = 0;
   let undoSnapshot = null;
   let draggedPlannerEventId = "";
   let plannerPointerDrag = null;
@@ -208,6 +211,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function setScheduleNotice(message, options = {}) {
+    clearScheduleNoticeTimer();
     if (!message) {
       scheduleNotice = null;
       return;
@@ -223,6 +227,7 @@ export function createScheduleWorkspaceController(options = {}) {
   let hasUnsavedLocalChanges = false;
   function updateSyncStatus(status, message) {
     if (hasUnsavedLocalChanges && status === "saved") return;
+    clearScheduleNoticeTimer();
     scheduleSyncNotice = {
       status,
       message: status === "saved" ? "Saved to team" : (message || "Not saved to team"),
@@ -231,6 +236,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function dismissScheduleNotice({ shouldRender = true } = {}) {
+    clearScheduleNoticeTimer();
     scheduleNotice = null;
     if (scheduleSyncNotice?.status === "saved") scheduleSyncNotice = null;
     if (shouldRender) {
@@ -238,7 +244,26 @@ export function createScheduleWorkspaceController(options = {}) {
     }
   }
 
+  function clearScheduleNoticeTimer() {
+    if (scheduleNoticeTimer) win.clearTimeout?.(scheduleNoticeTimer);
+    scheduleNoticeTimer = 0;
+  }
+
+  function scheduleNoticeDismissal(portal) {
+    if (scheduleNoticeTimer || (scheduleSyncNotice && scheduleSyncNotice.status !== "saved")) return;
+    scheduleNoticeTimer = win.setTimeout?.(() => {
+      scheduleNoticeTimer = 0;
+      if (portal.matches?.(":hover, :focus-within")) {
+        scheduleNoticeDismissal(portal);
+        return;
+      }
+      dismissScheduleNotice({ shouldRender: false });
+      removeScheduleNoticePortal();
+    }, scheduleNoticeDurationMs) || 0;
+  }
+
   function removeScheduleNoticePortal() {
+    clearScheduleNoticeTimer();
     doc?.getElementById?.("schedulePlannerFeedbackPortal")?.remove?.();
   }
 
@@ -291,6 +316,7 @@ export function createScheduleWorkspaceController(options = {}) {
       closeButton.textContent = "×";
       portal.append?.(closeButton);
     }
+    scheduleNoticeDismissal(portal);
   }
 
   function undoLastScheduleChange() {

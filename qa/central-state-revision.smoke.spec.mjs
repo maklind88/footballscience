@@ -2997,7 +2997,10 @@ test("Schedule navigation during a real UI save preserves its receipt and coach/
     await expect(editor.page.locator("#schedulePlannerFeedbackPortal")).not.toContainText("Saved to team");
     await editor.page.locator('.schedule-planner-day[data-schedule-date="2026-11-06"]').click();
     release();
-    await expect(editor.page.locator("#schedulePlannerFeedbackPortal")).toContainText("Saved to team");
+    const notice = editor.page.locator("#schedulePlannerFeedbackPortal");
+    await expect(notice).toContainText("Saved to team");
+    await expect(notice.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(notice).toHaveCount(0);
     await expect.poll(() => editor.page.evaluate(key => JSON.parse(localStorage.getItem(key)).entries["football-schedule-v1"].pendingCentralSync, dataSafetyManifestKey)).toBe(false);
     for (const role of ["coach", "medical"]) {
       const profile = { ...qaUser, id: `qa-${role}`, app_metadata: { role, status: "active" } };

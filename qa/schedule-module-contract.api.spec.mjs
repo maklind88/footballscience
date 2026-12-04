@@ -254,6 +254,54 @@ test("Schedule exposes failed local saves, retains the draft and does not accept
   expect(warned).toBe(false);
 });
 
+test("Schedule feedback expires only after a successful save and outside Undo interaction", () => {
+  const state = createDefaultScheduleState(new Date(2026, 10, 5));
+  let portal, timeout, interacting = false;
+  const controller = createScheduleWorkspaceController({
+    document: {
+      getElementById: () => portal,
+      createElement: () => ({
+        dataset: {}, setAttribute: () => {}, append: () => {}, replaceChildren: () => {},
+        matches: () => interacting, remove: () => { portal = undefined; },
+      }),
+      body: { append: node => { portal = node; } },
+    },
+    window: {
+      setTimeout: (callback, delay) => {
+        if (delay === 6000) timeout = callback;
+        return delay === 6000 ? 1 : 0;
+      },
+      clearTimeout: () => { timeout = undefined; },
+    },
+    renderer: { renderWorkspace() {} },
+    getState: () => state,
+    isActive: () => true,
+  });
+  const expire = () => {
+    const callback = timeout;
+    timeout = undefined;
+    callback();
+  };
+
+  controller.updateSyncStatus("saved");
+  expect(timeout).toBeDefined();
+  controller.updateSyncStatus("saving", "Saving to team...");
+  expect(timeout).toBeUndefined();
+  controller.updateSyncStatus("issue", "Not saved to team");
+  expect(timeout).toBeUndefined();
+  expect(portal).toBeDefined();
+
+  controller.updateSyncStatus("saved");
+  interacting = true;
+  expire();
+  expect(portal).toBeDefined();
+  expect(timeout).toBeDefined();
+  interacting = false;
+  expire();
+  expect(portal).toBeUndefined();
+  expect(controller.getUiState().syncStatus).toBeNull();
+});
+
 test("Schedule controller remeasures planner width after the view becomes active", () => {
   const state = createDefaultScheduleState(new Date(2026, 5, 1));
   state.viewMode = "planner";

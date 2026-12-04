@@ -69,20 +69,20 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
   for (const mode of ["light", "dark"]) {
     test(`Schedule theme on ${name} in ${mode} mode preserves event tones`, async ({ page }, testInfo) => {
       const dark = mode === "dark";
-      const noteDate = "2026-05-12";
+      const noteDate = "2026-09-12";
       await page.setViewportSize({ width, height: 840 });
-      await page.clock.setFixedTime(new Date("2026-05-12T14:00:00Z"));
+      await page.clock.setFixedTime(new Date("2026-09-12T14:00:00Z"));
       await page.addInitScript(({ mode, noteDate, types }) => {
         localStorage.setItem("football-platform-theme-mode-v1", mode);
         localStorage.setItem("football-schedule-v1", JSON.stringify({
           selectedYear: 2026,
-          selectedMonthIndex: 4,
-          selectedDate: "2026-05-09",
+          selectedMonthIndex: 8,
+          selectedDate: "2026-09-09",
           viewMode: "planner",
           importVersion: "ncc-2026-numbers-v1",
           dayNotes: { [noteDate]: "Staff note" },
           events: types.map((type, index) => ({
-            id: `theme-${type}`, type, date: `2026-05-${10 + index}`,
+            id: `theme-${type}`, type, date: `2026-09-${10 + index}`,
             title: type === "training" ? "Benchmarking + Training" : type,
           })),
         }));
@@ -113,8 +113,8 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       }
 
       const selectedDay = board.locator(".schedule-planner-day.is-selected");
-      const emptyWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-05-04"]');
-      const weekend = board.locator('.schedule-planner-day[data-schedule-date="2026-05-03"]');
+      const emptyWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-09-07"]');
+      const weekend = board.locator('.schedule-planner-day[data-schedule-date="2026-09-06"]');
       await expect(emptyWeekday).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(emptyWeekday).toHaveCSS("border-top-color", dark ? cssColor([255, 255, 255, .12]) : cssColor([29, 29, 31, .1]));
       await expect(weekend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -131,6 +131,9 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       if (width <= 540) {
         expect(next.y).toBeGreaterThanOrEqual(first.y + first.height);
       } else {
+        const title = schedule.getByRole("heading", { level: 1 });
+        await expect(title).toHaveText(/^September - /);
+        expect(await title.evaluate((el) => el.offsetHeight)).toBeLessThan(31);
         expect(first.y).toBe(next.y);
         expect(Math.abs(first.width - next.width)).toBeLessThan(1);
         const monthEnd = await months.first().locator(".schedule-planner-day").last().boundingBox();

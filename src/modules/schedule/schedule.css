@@ -488,6 +488,11 @@ body .platform-schedule-view.is-active {
   letter-spacing: 0;
 }
 
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-title {
+  max-inline-size: none;
+  overflow-wrap: anywhere;
+}
+
 .platform-schedule-view .schedule-planner-month {
   min-width: 0;
   border: 0 solid transparent;

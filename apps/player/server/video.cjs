@@ -13,12 +13,12 @@ const unavailable = "Player videos are temporarily unavailable. Try again.";
 const assetTable = "video_portable_media_assets";
 const targetTable = "video_portable_media_share_targets";
 
-function videoParams(playerId, id) {
+function videoParams(playerId, id, publicationWindow) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
   const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level";
   const columns = ["id", "organization_id", "team_id", "clip_id", "export_manifest_id", "title", "published_at",
     "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
-  if (id) columns.push("storage_bucket", "storage_path");
+  if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
   query.set("select", columns.join(","));
   query.set("status", "eq.ready");
   query.set("visibility", "eq.targets");
@@ -28,12 +28,16 @@ function videoParams(playerId, id) {
   query.set("recipient.organization_id", `eq.${PLAYER_CLIP_SCOPE.organizationId}`);
   query.set("recipient.team_id", `eq.${PLAYER_CLIP_SCOPE.teamId}`);
   query.set("recipient.target_type", "eq.player");
-  query.set("recipient.target_id", `eq.${playerId}`);
+  if (playerId) query.set("recipient.target_id", `eq.${playerId}`);
   query.set("recipient.status", "eq.active");
   query.set("recipient.access_level", "eq.view");
-  query.set("limit", id ? "1" : "60");
+  query.set("limit", id ? "1" : publicationWindow ? "200" : "60");
   if (id) query.set("id", `eq.${id}`);
   else query.set("order", "published_at.desc,id.desc");
+  if (publicationWindow) {
+    query.append("published_at", `gte.${publicationWindow.since}`);
+    query.append("published_at", `lte.${publicationWindow.until}`);
+  }
   return query;
 }
 
@@ -93,7 +97,7 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
 }
 
 module.exports = {
-  createVideoHandler,
+  assetTable, createVideoHandler, isPlayerClip, videoParams,
   listPlayerVideos: createVideoHandler(),
   openPlayerVideo: createVideoHandler({ playback: true }),
 };

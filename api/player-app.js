@@ -29,6 +29,7 @@ const operations = new Map([
   ["idp-pitch-links", { methods: ["GET"], handler: idpPitch.listIdpPitchLinks }],
   ["videos", { methods: ["GET"], handler: listPlayerVideos }],
   ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
+  ["video-notification-status", { methods: ["POST"], handler: require("../apps/player/server/video-notification-status.cjs").status }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
 ]);

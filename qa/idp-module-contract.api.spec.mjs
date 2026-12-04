@@ -1367,7 +1367,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(overviewHtml).toContain("All IDP Coaches");
   expect(overviewHtml).toContain("Mak Lind");
   expect(overviewHtml).not.toContain("Video Analyst");
-  expect(overviewHtml).toContain("<h1>Player Development</h1>");
+  expect(overviewHtml).toMatch(/<h1\b[^>]*>Player Development<\/h1>/);
   expect(overviewHtml).not.toContain("<p>IDP</p>");
   expect(overviewHtml).toContain("North Carolina Courage");
   expect(overviewHtml).toContain('class="idp-player-avatar has-photo"');
@@ -1398,7 +1398,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).toContain("idp-profile-menu");
   expect(profileHtml).toContain("idp-header is-player-context");
   expect(profileHtml).toContain("<h1>Player One</h1>");
-  expect(profileHtml).not.toContain("<h1>Player Development</h1>");
+  expect(profileHtml).not.toMatch(/<h1\b[^>]*>Player Development<\/h1>/);
   expect(profileHtml).not.toContain("<p>IDP</p>");
   expect(profileHtml).toContain('idp-profile-header-status is-info" data-idp-clip-status data-idp-profile-view="clip-bank"');
   expect(profileHtml).toMatch(/idp-profile-header-meta">\s*<span>FW \/ 9<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Mak Lind<\/strong><\/span>/);

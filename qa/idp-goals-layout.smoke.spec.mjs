@@ -61,7 +61,10 @@ for (const width of [1450, 390]) {
     }
     await openGoals();
     const card = page.locator(".idp-goals-board .idp-goal-card");
+    const statusBadges = card.locator(".idp-goal-status");
     await expect(card).toHaveCount(1);
+    await expect(statusBadges).toHaveCount(0);
+    await expect(page.getByText("Archived goal", { exact: true })).toHaveCount(0);
     await expect(card).toContainText(goal.metricLabel);
     await expect(card.locator(".idp-goal-footer")).toContainText(note);
     await expect(card.locator(".idp-goal-footer")).not.toContainText(playerCheckinNote);
@@ -135,6 +138,7 @@ for (const width of [1450, 390]) {
     ];
     await openGoals();
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
+    await expect(statusBadges).toHaveText(["paused"]);
     await expect(placeholders).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
     const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
@@ -149,6 +153,7 @@ for (const width of [1450, 390]) {
     await assertReadable();
     await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
     await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await expect(statusBadges).toHaveText(["paused"]);
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     const preview = page.getByRole("article", { name: "Development goals" }).getByRole("region", { name: "Supporting goal" });
     await expect(preview.getByText("First touch into space", { exact: true })).toBeVisible();

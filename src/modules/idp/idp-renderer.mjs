@@ -832,6 +832,7 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   const progress = goalProgress(goal);
   const isLeadership = goalSlotRole(goal) === "leadership";
   const label = isLeadership ? "Leadership" : `${goalRoleLabel(goal.goalRole)} / ${goal.category || "Tactical"}`;
+  const status = normalizeText(goal.status) || "active";
   return `
     <article class="idp-goal-card${isLeadership ? " is-leadership" : ""}">
       <header>
@@ -839,7 +840,7 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
           <span>${escapeHtml(label)}</span>
           <strong>${escapeHtml(goal.title || "Development goal")}</strong>
         </div>
-        <small class="idp-goal-status is-${escapeHtml(statusTone(goal.status || "active"))}">${escapeHtml(goal.status || "active")}</small>
+        ${status.toLowerCase() === "active" ? "" : `<small class="idp-goal-status is-${escapeHtml(statusTone(status))}">${escapeHtml(status)}</small>`}
       </header>
       ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ""}
       <small class="idp-goal-focus-label">Focus: ${escapeHtml(linkedFocus?.title || (goal.focusId ? "Archived focus" : "No focus"))}</small>

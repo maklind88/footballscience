@@ -386,6 +386,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onKeydown = (event) => {
+    if (availabilityPeriodControls.keydown(event)) return;
     if (event.key === "Escape") {
       if (workspaceElement.querySelector?.("[data-player-profile-new-modal-overlay]")) {
         event.preventDefault();

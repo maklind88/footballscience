@@ -95,8 +95,12 @@ test("Squad roster renderer owns roster table, temporary section, and status mar
   expect(headerRows).toHaveLength(2);
   for (const header of headerRows) {
     expect(header.match(/<th(?:\s|>)/g)).toHaveLength(6);
-    expect(header).toMatch(/<th[^>]*>Availability<\/th>/);
   }
+  expect(headerRows[0]).toContain('aria-label="Availability"');
+  expect(headerRows[0]).toContain("data-squad-availability-trigger");
+  expect(headerRows[0]).toContain('popovertarget="squadAvailabilityPeriod"');
+  expect(headerRows[1]).toMatch(/<th[^>]*>Availability<\/th>/);
+  expect(markup.match(/data-squad-availability-trigger/g)).toHaveLength(1);
   expect(markup).not.toContain("<th>Profile</th>");
   expect(markup).not.toContain("% complete");
   expect(markup).toContain("82%");
@@ -257,7 +261,12 @@ test("Squad roster renderer defaults training guests to hidden", () => {
   expect(markup).toContain("Show 1");
   expect(markup).not.toContain("Guest Player");
   expect(renderer.renderRosterSections([squadPlayer])).not.toContain("Training guests");
+  const guestsOnlyMarkup = renderer.renderRosterSections([temporaryPlayer]);
+  expect(guestsOnlyMarkup).toContain("Show 1");
+  expect(guestsOnlyMarkup).toContain("data-squad-availability-trigger");
+  expect(guestsOnlyMarkup).not.toContain("<thead>");
   const emptyMarkup = renderer.renderRosterSections([]);
   expect(emptyMarkup).toContain("No players found. Adjust the search or filters.");
+  expect(emptyMarkup).toMatch(/<thead>[\s\S]*data-squad-availability-trigger[\s\S]*<\/thead>/);
   expect(emptyMarkup).not.toContain("squad-roster-section-head");
 });

@@ -1,4 +1,5 @@
 import { createSquadAvailabilityDisplay } from "./squad-availability-display.mjs";
+import { squadAvailabilityTriggerSelector } from "./squad-availability-period-controls.mjs";
 
 export function createSquadRosterRuntimeController(options = {}) {
   const win = options.win ?? globalThis;
@@ -68,6 +69,7 @@ export function createSquadRosterRuntimeController(options = {}) {
 
     const visiblePlayers = options.getVisiblePlayerProfiles?.() || [];
     const activeElement = win.document?.activeElement;
+    const periodTriggerHadFocus = activeElement?.matches?.(squadAvailabilityTriggerSelector);
     const focusedPlayerId = activeElement && listPanel.contains(activeElement)
       ? activeElement.closest?.("[data-player-profile-select]")?.dataset?.playerProfileSelect || ""
       : "";
@@ -88,7 +90,11 @@ export function createSquadRosterRuntimeController(options = {}) {
       medicalSnapshotContext,
       medicalSnapshotsByPlayerId,
     }) || "";
-    restoreFocusedPlayer(listPanel, focusedPlayerId);
+    if (periodTriggerHadFocus) {
+      listPanel.querySelector(squadAvailabilityTriggerSelector)?.focus({ preventScroll: true });
+    } else {
+      restoreFocusedPlayer(listPanel, focusedPlayerId);
+    }
     options.queueAgeHydration?.();
     if (!medicalSnapshotsByPlayerId && renderOptions.includeTrainingAvailability !== true) {
       queueAvailabilityHydration(hydrationGeneration);

@@ -1,4 +1,4 @@
-import { formatSquadAvailabilityPeriod } from "./squad-availability-period.mjs";
+import { renderSquadAvailabilityPopover } from "./squad-availability-period-controls.mjs";
 
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
@@ -74,30 +74,6 @@ Apply previewed import
 `;
   }
 
-  function renderAvailabilityPeriod(range) {
-    return `
-<details class="squad-availability-period">
-<summary>Availability period <strong data-squad-availability-summary>${escapeHtml(formatSquadAvailabilityPeriod(range))}</strong></summary>
-<form class="squad-availability-period-form" data-squad-availability-form aria-label="Availability date range">
-<label>
-Start date
-<input type="date" name="startDate" value="${escapeHtml(range?.startDate)}" required />
-</label>
-<label>
-End date
-<input type="date" name="endDate" value="${escapeHtml(range?.endDate)}" required />
-</label>
-<div class="squad-availability-period-actions">
-<button type="submit">Apply</button>
-<button type="button" data-squad-availability-recent>Last 2 weeks</button>
-<button type="button" data-squad-availability-reset>Reset to season</button>
-</div>
-<p class="squad-availability-period-error" data-squad-availability-error role="alert"></p>
-</form>
-</details>
-`;
-  }
-
   function renderWorkspace(context = {}) {
     return `
 <div class="squad-board-shell">
@@ -146,7 +122,6 @@ ${context.rosterFilterOptionsMarkup || ""}
 <option value="limited"${context.statusFilter === "limited" ? " selected" : ""}>Limited availability</option>
 <option value="return-date"${context.statusFilter === "return-date" ? " selected" : ""}>Expected return date</option>
 </select>
-${renderAvailabilityPeriod(context.availabilityRange)}
 </div>
 </div>
 </header>
@@ -157,6 +132,7 @@ ${context.pendingImportMarkup || ""}
 ${context.rosterSectionsMarkup || ""}
 </main>
 </section>
+${renderSquadAvailabilityPopover(context.availabilityRange, escapeHtml)}
 ${context.playerModalMarkup || ""}
 ${context.newPlayerModalMarkup || ""}
 </div>

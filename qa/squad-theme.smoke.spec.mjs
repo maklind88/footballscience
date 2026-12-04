@@ -97,35 +97,64 @@ test("Squad uses one availability column for the selected dates on desktop and m
   const recorded = playerAvailability(injured);
   const missing = playerAvailability(available);
   const guest = playerAvailability(managedGuest);
-  const periodControl = view.locator(".squad-availability-period > summary");
-  const periodLabel = view.locator("[data-squad-availability-summary]");
-  const periodForm = view.locator("[data-squad-availability-form]");
+  const periodControl = view.locator("[data-squad-availability-trigger]");
+  const periodLabel = periodControl.locator("[data-squad-availability-summary]");
+  const periodPopover = view.locator("[data-squad-availability-popover]");
+  const periodForm = periodPopover.locator("[data-squad-availability-form]");
   const startDate = periodForm.locator('[name="startDate"]');
   const endDate = periodForm.locator('[name="endDate"]');
   const apply = periodForm.getByRole("button", { name: "Apply", exact: true });
 
-  await expect(headers).toHaveText(["Player", "Age", "Roles", "Status", "IDP", "Availability"]);
+  const availabilityHeader = squad.getByRole("columnheader", { name: "Availability", exact: true });
+  await expect(headers).toHaveCount(6);
+  await expect(availabilityHeader.locator("[data-squad-availability-trigger]")).toBeVisible();
+  await expect(view.locator(".squad-command-tools [data-squad-availability-trigger]")).toHaveCount(0);
+  await expect(squad.locator("[data-squad-availability-form]")).toHaveCount(0);
   await expect(periodLabel).toHaveText("Season");
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
   await view.getByRole("button", { name: "Show 1", exact: true }).click();
+  await expect(periodControl).toHaveCount(1);
+  const rowOffset = () => page.evaluate(() => {
+    const section = document.querySelector('[data-squad-roster-section="squad"]');
+    const row = section?.querySelector(".squad-player-row");
+    return row ? row.getBoundingClientRect().top - section.getBoundingClientRect().top : null;
+  });
+  const closedRowOffset = await rowOffset();
+
+  await periodControl.click();
+  await expect(periodPopover).toBeVisible();
+  await expect.poll(rowOffset).toBeCloseTo(closedRowOffset, 0);
+  await page.keyboard.press("Escape");
+  await expect(periodPopover).toBeHidden();
+  await expect(periodControl).toBeFocused();
 
   await periodControl.click();
   await startDate.fill("2026-09-15");
   await endDate.fill("2026-09-14");
   await apply.click();
   await expect(periodForm.getByRole("alert")).toContainText("with the start on or before the end");
+  await expect(periodPopover).toBeVisible();
   await expect(periodLabel).toHaveText("Season");
 
   await startDate.fill("2026-09-10");
   await apply.click();
+  await expect(periodPopover).toBeHidden();
+  await expect(periodControl).toBeFocused();
   await expect(periodLabel).toHaveText(/10 Sept? – 14 Sept? 2026/);
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
   await expect(guest).toHaveAttribute("title", "75% - 1 training");
 
   await page.setViewportSize({ width: 320, height: 850 });
-  await expect(squad.locator("thead")).toHaveCSS("clip-path", "inset(50%)");
+  await expect(periodControl).toBeVisible();
   await expect(playerRow(injured).locator("td.squad-table-availability")).toHaveAttribute("data-label", "Availability");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const mobileClosedRowOffset = await rowOffset();
+  await periodControl.click();
+  await expect(periodPopover).toBeVisible();
+  await expect.poll(rowOffset).toBeCloseTo(mobileClosedRowOffset, 0);
+  const mobilePopover = await periodPopover.boundingBox();
+  expect(mobilePopover.x).toBeGreaterThanOrEqual(0);
+  expect(mobilePopover.x + mobilePopover.width).toBeLessThanOrEqual(321);
   await expect(startDate).toHaveValue("2026-09-10");
   await expect(endDate).toHaveValue("2026-09-14");
   await startDate.fill("2026-09-14");
@@ -140,11 +169,15 @@ test("Squad uses one availability column for the selected dates on desktop and m
   await expect(guest).toHaveAttribute("title", "75% - 1 training");
   await expect(playerRow(injured).locator(".squad-return-date")).toContainText("Expected back");
 
+  await periodControl.click();
   await periodForm.locator("[data-squad-availability-recent]").click();
+  await expect(periodPopover).toBeHidden();
   await expect(periodLabel).toHaveText(/2 Sept? – 15 Sept? 2026/);
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
 
+  await periodControl.click();
   await periodForm.locator("[data-squad-availability-reset]").click();
+  await expect(periodPopover).toBeHidden();
   await expect(periodLabel).toHaveText("Season");
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
 });

@@ -1,3 +1,5 @@
+import { renderSquadAvailabilityTrigger } from "./squad-availability-period-controls.mjs";
+
 const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
 
 const defaultEscapeHtml = (value) =>
@@ -168,9 +170,12 @@ export function createSquadRosterRenderer({
   };
 
   const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => {
+    const periodTrigger = options.showAvailabilityPicker
+      ? renderSquadAvailabilityTrigger(options.availabilityRange, escapeHtml)
+      : "";
     return `
     <div class="squad-table-wrap">
-      <table class="squad-table">
+      <table class="squad-table${periodTrigger ? " has-availability-picker" : ""}">
         <thead>
           <tr>
             <th>Player</th>
@@ -178,7 +183,10 @@ export function createSquadRosterRenderer({
             <th>Roles</th>
             <th>Status</th>
             <th>IDP</th>
-            <th scope="col">Availability</th>
+            ${periodTrigger ? `
+              <th class="squad-availability-heading-cell" scope="col" aria-label="Availability">
+                <div class="squad-availability-heading"><span>Availability</span>${periodTrigger}</div>
+              </th>` : '<th scope="col">Availability</th>'}
           </tr>
         </thead>
         <tbody>
@@ -206,6 +214,7 @@ export function createSquadRosterRenderer({
             <h2>${escapeHtml(section.title)}</h2>
             <span>${escapeHtml(section.subtitle)}</span>
           </div>
+          ${isCollapsed && section.showAvailabilityPicker ? renderSquadAvailabilityTrigger(options.availabilityRange, escapeHtml) : ""}
           ${
             section.collapsible
               ? `<button type="button" class="squad-roster-pill is-temporary squad-roster-section-toggle" style="margin-left:auto;border:0;cursor:pointer;" data-squad-temporary-toggle aria-expanded="${isCollapsed ? "false" : "true"}">${escapeHtml(toggleLabel)}</button>`
@@ -213,7 +222,10 @@ export function createSquadRosterRenderer({
           }
         </header>
       ` : ""}
-      ${isCollapsed ? "" : renderPlayerTable(players, section.emptyText, options)}
+      ${isCollapsed ? "" : renderPlayerTable(players, section.emptyText, {
+        ...options,
+        showAvailabilityPicker: section.showAvailabilityPicker,
+      })}
     </section>
   `;
   };
@@ -247,6 +259,7 @@ export function createSquadRosterRenderer({
     if (!squadPlayers.length && !temporaryPlayers.length) {
       return renderRosterSection({
         key: "empty",
+        showAvailabilityPicker: true,
         players: [],
         emptyText: "No players found. Adjust the search or filters.",
       }, renderOptions);
@@ -255,12 +268,14 @@ export function createSquadRosterRenderer({
       squadPlayers.length
         ? renderRosterSection({
             key: "squad",
+            showAvailabilityPicker: true,
             players: squadPlayers,
           }, renderOptions)
         : "",
       temporaryPlayers.length
         ? renderRosterSection({
             key: "temporary",
+            showAvailabilityPicker: !squadPlayers.length,
             title: "Training guests",
             subtitle: `${temporaryPlayers.length} not counted in squad total`,
             players: temporaryPlayers,

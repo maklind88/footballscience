@@ -33,19 +33,24 @@ function renderButton(item = {}, state = {}) {
   `;
 }
 
-function renderButtonGroup(group = "", buttons = [], state = {}) {
+function renderButtonGroup(group = "", buttons = [], state = {}, momentState = state) {
   const showHeading = group !== "Sub-phase";
-  const rowCounts = [1, 2, 3, 4, 5, 6]
-    .map(columns => `--video-analysis-code-rows-${columns}: ${Math.max(1, Math.ceil(buttons.length / columns))}`)
+  const gridTracks = [1, 2, 3, 4, 5, 6]
+    .map(columns => {
+      const rows = Math.max(1, Math.ceil(buttons.length / columns));
+      const filledColumns = Math.max(1, Math.ceil(buttons.length / rows));
+      return `--video-analysis-code-rows-${columns}: ${rows}; --video-analysis-code-cols-${columns}: ${filledColumns}`;
+    })
     .join("; ");
   return `
-    <section class="video-analysis-code-group" data-video-analysis-code-group="${escapeHtml(group)}"${showHeading ? "" : ` aria-label="${escapeHtml(group)}"`}>
+    <section class="video-analysis-code-group" data-video-analysis-code-group="${escapeHtml(group)}" style="${gridTracks}"${showHeading ? "" : ` aria-label="${escapeHtml(group)}"`}>
       ${showHeading ? `<div class="video-analysis-code-group__header">
         <span>${escapeHtml(group)}</span>
       </div>` : ""}
-      <div class="video-analysis-code-grid" style="${rowCounts}">
+      <div class="video-analysis-code-grid">
         ${buttons.map((item) => renderButton(item, state)).join("")}
       </div>
+      ${showHeading ? "" : renderMomentTagLaunchers(momentState)}
     </section>
   `;
 }
@@ -134,10 +139,7 @@ export function renderCodingTemplateBuilder(state = {}) {
         </div>
       </div>
       <div class="video-analysis-template-scroll">
-        ${groupEntries.map(([group, buttons]) => `
-          ${renderButtonGroup(group, buttons, codingState)}
-          ${group === "Sub-phase" ? renderMomentTagLaunchers(state) : ""}
-        `).join("")}
+        ${groupEntries.map(([group, buttons]) => renderButtonGroup(group, buttons, codingState, state)).join("")}
         ${groupEntries.some(([group]) => group === "Sub-phase") ? "" : renderMomentTagLaunchers(state)}
         ${renderPlayersPanel(state)}
       </div>

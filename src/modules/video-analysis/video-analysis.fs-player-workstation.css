@@ -212,6 +212,10 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-code-group > .video-analysis-moment-tag-row {
+    --video-analysis-moment-cols: 3;
+  }
+
   #analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode, .is-fullscreen) .video-analysis-player-tag-grid {
     grid-template-columns: repeat(auto-fit, minmax(36px, 1fr));
     grid-auto-rows: 42px;

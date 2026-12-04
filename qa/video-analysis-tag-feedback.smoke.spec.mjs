@@ -80,6 +80,10 @@ for (const width of [1470, 390]) {
     await expect(moment).toHaveCSS("border-top-width", "0px");
     await expect(moment.getByRole("button")).toHaveCount(4);
     await expect(moment.locator("kbd")).toHaveText(["M", "U", "1", "2"]);
+    const tagWidth = await page.locator(buildUp).evaluate(el => el.getBoundingClientRect().width);
+    const momentWidths = await moment.locator(":scope > button").evaluateAll(buttons => buttons.map(el => el.getBoundingClientRect().width));
+    expect(momentWidths).toHaveLength(2);
+    for (const buttonWidth of momentWidths) expect(Math.abs(buttonWidth - tagWidth)).toBeLessThan(0.5);
     await expect(page.locator(`${panel} .is-active`)).toHaveCount(0);
     expect(await writes(page)).toHaveLength(0);
     await page.locator(buildUp).click();

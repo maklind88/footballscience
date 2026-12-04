@@ -609,16 +609,16 @@ export function createPresentationModeRenderer(options = {}) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor || model.accentColor });
     return `
       <section class="presentation-editor-strip presentation-text-toolbar" data-presentation-text-toolbar aria-label="Text tools">
-        <div class="presentation-history-controls" role="group" aria-label="Edit history">
-          ${renderToolbarButton("Undo", "undo", `data-presentation-undo aria-label="Undo" title="Undo" ${model.canUndo ? "" : "disabled"}`)}
-          ${renderToolbarButton("Redo", "redo", `data-presentation-redo aria-label="Redo" title="Redo" ${model.canRedo ? "" : "disabled"}`)}
-        </div>
         ${renderToolbarButton("Text", "text", "data-presentation-add-text-box title=\"Add text box\" aria-label=\"Add text box\"", { iconLabel: "A" })}
         ${renderShapeMenu(model)}
         ${renderSymbolMenu()}
         ${renderObjectTools(model, renderToolPopover)}
         ${renderColorMenu(style)}
         ${renderStyleMenu(style)}
+        <div class="presentation-history-controls" role="group" aria-label="Edit history">
+          ${renderToolbarButton("Undo", "undo", `data-presentation-undo aria-label="Undo" title="Undo" ${model.canUndo ? "" : "disabled"}`)}
+          ${renderToolbarButton("Redo", "redo", `data-presentation-redo aria-label="Redo" title="Redo" ${model.canRedo ? "" : "disabled"}`)}
+        </div>
 
       </section>
     `;

@@ -1,0 +1,67 @@
+const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
+const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
+const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
+const { selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
+const { playerConfig } = require("./player-access.cjs");
+const { createShareNotificationStatus, readNotificationLinks } = require("./share-notification-status.cjs");
+
+const developmentSources = [
+  { table: "idp_player_shared_items", date: "published_at", kind: "eq.focus" },
+  { table: "idp_player_publications", date: "updated_at" },
+];
+
+async function readRecentPublications(links, since, until, queryRows) {
+  const teams = new Map();
+  for (const link of links) {
+    if (!teams.has(link.team_id)) teams.set(link.team_id, []);
+    teams.get(link.team_id).push(link);
+  }
+  const candidates = await Promise.all([...teams.values()].flatMap((teamLinks) => {
+    const { organization_id, team_id } = teamLinks[0];
+    const playerIds = [...new Set(teamLinks.map(({ player_id }) => player_id))];
+    return developmentSources.map(async ({ table, date, kind }) => {
+      // IDs here are trusted account bindings. Quote them for the PostgREST in-list.
+      const params = new URLSearchParams({
+        select: "player_id",
+        organization_id: `eq.${organization_id}`, team_id: `eq.${team_id}`,
+        player_id: `in.(${playerIds.map(id => JSON.stringify(id)).join(",")})`,
+        published: "eq.true",
+        ...(kind ? { kind } : {}),
+      });
+      params.append(date, `gte.${since}`);
+      params.append(date, `lte.${until}`);
+      const rows = await queryRows(table, params);
+      if (!rows.ok || !Array.isArray(rows.payload)) throw new Error("Player development publications unavailable.");
+      const players = new Set(rows.payload.map(row => row?.player_id));
+      return teamLinks.filter(({ player_id }) => players.has(player_id));
+    });
+  }));
+  return [...new Set(candidates.flat())];
+}
+
+async function readFocusShare(link, start, now, rpc) {
+  const { user_id: playerId, player_id: rosterId, linked_at: linkedAt } = link;
+  const source = await rpc("read_courage_player_profile_modules", { p_user_id: playerId, p_week: null });
+  const modules = projectPlayerModules(source, rosterId, new Map());
+  const published = Date.parse(modules?.developmentSharing?.focus?.publishedAt ?? modules?.development?.publishedAt);
+  if (!Number.isFinite(published) || published < Math.max(start, Date.parse(linkedAt)) || published > now) return null;
+  return { playerId, publishedAt: new Date(published).toISOString() };
+}
+
+function createDevelopmentNotificationStatus({ env = process.env, config = () => playerConfig(env), queryRows = selectRows,
+  readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }), rpc = callCheckinRpc, now = () => new Date() } = {}) {
+  return createShareNotificationStatus({
+    env, config, now, authorizationMessage: "Development notification authorization is required.",
+    async readShares({ since, playerIds }, current) {
+      const links = await readNotificationLinks(playerIds, queryRows, { scoped: true });
+      const recent = await readRecentPublications(links, since, current.toISOString(), queryRows);
+      if (!recent.length) return [];
+      const roster = new Set((await readRoster()).map(({ id }) => id));
+      const recipients = recent.filter(({ player_id }) => roster.has(player_id));
+      const shares = await Promise.all(recipients.map((link) => readFocusShare(link, Date.parse(since), Number(current), rpc)));
+      return shares.filter(Boolean);
+    },
+  });
+}
+
+module.exports = { createDevelopmentNotificationStatus, status: createDevelopmentNotificationStatus() };

@@ -32,6 +32,7 @@ const operations = new Map([
   ["video-playback", { methods: ["GET"], handler: openPlayerVideo }],
   ["video-viewed", { methods: ["POST"], handler: recordPlayerVideoViewed }],
   ["video-notification-status", { methods: ["POST"], handler: require("../apps/player/server/video-notification-status.cjs").status }],
+  ["development-notification-status", { methods: ["POST"], handler: require("../apps/player/server/development-notification-status.cjs").status }],
   ["account", { methods: ["PATCH"], handler: require("../apps/player/server/account.cjs") }],
   ["photo", { methods: ["POST"], handler: require("../apps/player/server/photo.cjs") }],
 ]);

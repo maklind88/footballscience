@@ -337,7 +337,10 @@ test("local companion uploads only a successful checksummed render from the same
     await expect.poll(async () => (await (await fetch(publishJob.statusUrl, { headers })).json()).job?.status).toBe("succeeded");
     const completed = await (await fetch(publishJob.statusUrl, { headers })).json();
     expect(uploaded.bytes).toEqual(renderedBytes);
-    expect(uploaded.reservation).toMatchObject({ assetId, expectedBytes: renderedBytes.length, sha256: digest });
+    expect(uploaded.reservation).toMatchObject({
+      assetId, expectedBytes: renderedBytes.length, sha256: digest,
+      endpoint: "https://storage.test.local/storage/v1/upload/resumable/sign",
+    });
     expect(completed.job.result).toMatchObject({ assetId, uploadedBytes: renderedBytes.length, sha256: digest });
     expect(JSON.stringify(completed)).not.toContain(token);
   } finally {
@@ -368,7 +371,7 @@ test("TUS client uses bounded chunks, retry and non-persistent fingerprints", as
     const progress = [];
     await client.upload(filePath, {
       assetId,
-      endpoint: "https://project.storage.supabase.co/storage/v1/upload/resumable",
+      endpoint: "https://project.storage.supabase.co/storage/v1/upload/resumable/sign",
       token: "x".repeat(64),
       bucket: "football-science-video-reviews",
       objectPath: `${"1".repeat(24)}/${"2".repeat(24)}/${assetId}.mp4`,
@@ -376,6 +379,7 @@ test("TUS client uses bounded chunks, retry and non-persistent fingerprints", as
       sha256: "a".repeat(64),
     }, { onProgress: (value) => progress.push(value) });
     expect(receivedOptions.chunkSize).toBe(6 * 1024 * 1024);
+    expect(receivedOptions.endpoint).toBe("https://project.storage.supabase.co/storage/v1/upload/resumable/sign");
     expect(receivedOptions.retryDelays).toEqual([0, 3000, 5000, 10000, 20000]);
     expect(receivedOptions.storeFingerprintForResuming).toBe(false);
     expect(receivedOptions.headers["x-signature"]).toHaveLength(64);

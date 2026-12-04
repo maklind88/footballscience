@@ -3,6 +3,8 @@ import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 
 const PORTABLE_MEDIA_BUCKET = "football-science-video-reviews";
+const resumableUploadPath = "/storage/v1/upload/resumable";
+const signedResumableUploadPath = `${resumableUploadPath}/sign`;
 
 async function readJson(request, maximumBytes = 16 * 1024) {
   const chunks = [];
@@ -29,10 +31,12 @@ function normalizeReservation(value = {}, config = {}) {
     throw Object.assign(new Error("Portable storage endpoint is invalid."), { statusCode: 400 });
   }
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash
-    || endpoint.pathname !== "/storage/v1/upload/resumable"
+    || ![resumableUploadPath, signedResumableUploadPath].includes(endpoint.pathname)
     || !allowedStorageHost(endpoint.hostname, config.portableStorageHosts || [])) {
     throw Object.assign(new Error("Portable storage endpoint is not approved."), { statusCode: 400 });
   }
+  // Older reservations returned the generic TUS URL. Our token is a signed object upload, not a Supabase session.
+  endpoint.pathname = signedResumableUploadPath;
   const result = {
     exportArtifactId: String(value.exportArtifactId || ""),
     assetId: String(value.assetId || ""),

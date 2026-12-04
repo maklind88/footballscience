@@ -2122,7 +2122,7 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
   background: rgba(255, 255, 255, 0.82);
 }
 
-#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-panel {
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock :is(.video-analysis-player-tag-panel, .video-analysis-moment-tag-row) {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -2339,6 +2339,9 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-code-window-dock .video-analysis-player-tag-panel {
   gap: 6px;
+}
+
+.video-analysis-code-window-dock :is(.video-analysis-player-tag-panel, .video-analysis-moment-tag-row) {
   border-top: 1px solid #e4e9e6;
   padding-top: 7px;
 }

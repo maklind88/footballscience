@@ -77,7 +77,10 @@ for (const width of [1470, 390]) {
     await openPlayer(page);
     const moment = page.getByRole("region", { name: "Moment tags" });
     await expect(moment.locator(".video-analysis-code-group__header")).toHaveCount(0);
-    await expect(moment).toHaveCSS("border-top-width", "0px");
+    const players = page.getByRole("region", { name: "Players", exact: true });
+    await expect(moment).toHaveCSS("border-top-width", "1px");
+    await expect(moment).toHaveCSS("border-top-style", "solid");
+    await expect(moment).toHaveCSS("border-top-color", await players.evaluate(el => getComputedStyle(el).borderTopColor));
     await expect(moment.getByRole("button")).toHaveCount(4);
     await expect(moment.locator("kbd")).toHaveText(["M", "U", "1", "2"]);
     const tagWidth = await page.locator(buildUp).evaluate(el => el.getBoundingClientRect().width);

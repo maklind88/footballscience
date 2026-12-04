@@ -250,9 +250,17 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   await page.goto("/__idp-clips-test");
   clip.localVideoIdentifier = await page.evaluate(async () => {
     const { localVideoIdentifierForFile } = await import("/src/modules/video-analysis/services/localVideoBridgeService.js");
-    const correct = new File([new Uint8Array([1, 2, 3])], "original.mp4", { type: "video/mp4", lastModified: 12_000 });
-    const files = [new File(["different"], "wrong.mp4", { type: "video/mp4" }), correct];
-    window.showOpenFilePicker = async () => [{ getFile: async () => files.shift() }];
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle("original.mp4", { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(new Uint8Array([1, 2, 3]));
+    await writable.close();
+    let blockPicker = true;
+    window.showOpenFilePicker = async () => {
+      if (!blockPicker) return [handle];
+      blockPicker = false;
+      throw new DOMException("Picker unavailable", "NotAllowedError");
+    };
     window.FOOTBALL_SCIENCE_LOCAL_VIDEO_BRIDGE_URL = window.location.origin + "/__test-bridge";
     // The range dialog is tested with deterministic source metadata. Local rendering is fulfilled by the bridge fixture.
     const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
@@ -261,7 +269,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
       Object.defineProperty(this, "duration", { value: 60 });
       queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata")));
     } });
-    return localVideoIdentifierForFile(correct);
+    return localVideoIdentifierForFile(await handle.getFile());
   });
   await page.evaluate(async () => {
     const module = await import("/src/modules/idp/index.mjs");
@@ -281,9 +289,14 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   await expect(dialog.getByText("Preview for Test Player")).toBeVisible();
   const reconnect = dialog.getByRole("button", { name: "Reconnect original video" });
   await reconnect.click();
+  await expect(dialog.getByRole("status")).toContainText("Picker unavailable");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), reconnect.click()]);
+  await chooser.setFiles({ name: "wrong.mp4", mimeType: "video/mp4", buffer: Buffer.from("different") });
   await expect(dialog.getByRole("status")).toContainText("does not match the clip’s original video");
   await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeHidden();
   expect(delivery).toEqual([]);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await trigger.click();
   await reconnect.click();
   await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
   const confirm = dialog.getByRole("button", { name: "Share with player", exact: true });
@@ -296,4 +309,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   expect(delivery).toEqual(["render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media", "upload", "complete-portable-media"]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
+  await trigger.click();
+  await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
+  await expect(reconnect).toBeHidden();
 });

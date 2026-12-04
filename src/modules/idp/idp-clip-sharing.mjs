@@ -4,7 +4,7 @@ import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { createMediaProductionRepository } from "../video-analysis/repositories/mediaProductionRepository.js";
 import { playerClipDeliveryRange, playerClipDeliveryTitle, sharePlayerClip } from "../video-analysis/services/playerClipDeliveryService.js";
 import { getLocalVideoFile, localVideoIdentifierForFile } from "../video-analysis/services/localVideoBridgeService.js";
-import { pickLocalVideoFile, restoreLocalVideoHandleForState } from "../video-analysis/services/localVideoSessionService.js";
+import { persistLocalVideoHandle, pickLocalVideoFile, restoreLocalVideoHandleForState } from "../video-analysis/services/localVideoSessionService.js";
 import { prepareLocalPlayerClipSource } from "../video-analysis/services/localMediaExportService.js";
 
 const savedId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -46,6 +46,7 @@ function createShareDialog(doc) {
         <p class="idp-share-feedback" role="status" tabindex="-1"></p>
       </div>
       <div class="idp-action-form-actions">
+        <input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi" hidden>
         <button type="button" class="idp-secondary-action" data-idp-clip-share-reconnect hidden>Reconnect original video</button>
         <button type="submit" value="publish" hidden disabled>Share with player</button>
       </div>
@@ -61,6 +62,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
   const status = dialog.querySelector("[role='status']");
   const rangeText = dialog.querySelector("[data-idp-clip-share-range]");
   const video = dialog.querySelector("video");
+  const fileInput = dialog.querySelector("input[type='file']");
   const reconnect = dialog.querySelector("[data-idp-clip-share-reconnect]");
   const publish = dialog.querySelector("[value='publish']");
   const close = dialog.querySelector(".idp-dialog-close");
@@ -68,6 +70,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
   const originalClip = { ...clip, id: clip.clipInstanceId };
   const sourceId = clip.clipDeliverySourceId;
   const title = playerClipDeliveryTitle(originalClip);
+  const handleState = previewHandleState(clip);
   const attempt = {};
   const repository = createMediaProductionRepository(runtime.context);
   let videoRef;
@@ -75,6 +78,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
   let loading = false;
   let saving = false;
   let shared = false;
+  let useFileInput = typeof win.showOpenFilePicker !== "function";
 
   function stillCurrent() {
     if (!dialog.open || idpShareStatusScope(runtime) !== scope || !runtime.context.canEdit()) return false;
@@ -141,18 +145,24 @@ function openShareDialog(trigger, runtime, clip, profile) {
     if (range && video.currentTime >= range.endMs / 1000) video.pause();
   });
 
-  async function connect(getFile, { background = true } = {}) {
+  async function connect(getSelection, { background = true } = {}) {
     if (loading || saving || shared || !stillCurrent()) return;
     loading = true;
     reconnect.disabled = true;
     try {
-      const file = await getFile();
+      const { file, handle } = await getSelection() || {};
       if (!stillCurrent()) return;
       if (!file) throw new Error("Reconnect the original video on this device to share this clip.");
       if (await localVideoIdentifierForFile(file) !== clip.localVideoIdentifier) {
         throw new Error("This file does not match the clip’s original video. Choose the original file.");
       }
-      if (stillCurrent()) previewFile(file, background);
+      if (!stillCurrent()) return;
+      previewFile(file, background);
+      if (handle) {
+        await persistLocalVideoHandle({
+          state: handleState, context: runtime.context, handle, reference: { displayName: file.name },
+        }).catch(() => {});
+      }
     } catch (error) {
       if (!stillCurrent()) return;
       reconnect.hidden = false;
@@ -164,7 +174,25 @@ function openShareDialog(trigger, runtime, clip, profile) {
     }
   }
 
-  reconnect.addEventListener("click", () => void connect(async () => (await pickLocalVideoFile(win))?.file, { background: false }));
+  reconnect.addEventListener("click", () => {
+    if (useFileInput) {
+      fileInput.value = "";
+      fileInput.click();
+      return;
+    }
+    void connect(async () => {
+      try {
+        return await pickLocalVideoFile(win);
+      } catch (error) {
+        useFileInput = ["AbortError", "NotAllowedError", "SecurityError"].includes(error?.name);
+        throw error;
+      }
+    }, { background: false });
+  });
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (file) void connect(() => ({ file }), { background: false });
+  });
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (event) => {
     if (saving) event.preventDefault();
@@ -214,12 +242,12 @@ function openShareDialog(trigger, runtime, clip, profile) {
   if (canResolveOriginal(clip)) {
     status.textContent = "Looking for the original video…";
     void connect(async () => {
-      const result = await restoreLocalVideoHandleForState({ state: previewHandleState(clip), context: runtime.context });
+      const result = await restoreLocalVideoHandleForState({ state: handleState, context: runtime.context });
       const reference = result.reference;
       if (!reference) return null;
       const file = getLocalVideoFile(reference);
       win.URL.revokeObjectURL(reference.objectUrl);
-      return file;
+      return { file };
     });
   } else {
     status.textContent = "The original source for this saved clip could not be verified. Open the clip in FS Player to share it.";

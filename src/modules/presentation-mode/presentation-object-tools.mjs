@@ -1,3 +1,4 @@
+import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,7 +8,7 @@ export function presentationPlayers(state = {}) {
 }
 export function renderObjectTools(model, popover) {
   const players = model.presentationPlayers || [];
-  return popover('Players', `<div class="presentation-lineup-insert"><strong>4–3–3 · One 6, two 8s</strong><button type="button" data-lineup-insert="2">Insert two lineups</button><button type="button" data-lineup-insert="1">Insert one lineup</button><p role="status" data-lineup-insert-status></p></div><div class="presentation-player-picker"><strong>Individual portrait</strong><input type="search" data-presentation-player-search placeholder="Search players" aria-label="Search players"><div>${players.length ? players.map(p => `<button type="button" data-presentation-insert-player="${escape(p.id)}" data-player-name="${escape(p.name.toLowerCase())}" ${p.photoUrl ? '' : 'disabled'}>${p.photoUrl ? `<img src="${escape(p.photoUrl)}" alt="" loading="lazy">` : '<span>No photo</span>'}<span>${escape(p.name)}</span></button>`).join('') : '<p>No squad players available.</p>'}</div></div>`, 'data-presentation-players-menu', { icon: 'players' })
+  return popover('Players', renderPlayerLibrary(players), 'data-presentation-players-menu', { icon: 'players' })
     + popover('Animate', '<div data-presentation-motion-panel class="presentation-motion-panel"></div>', 'data-presentation-motion-menu', { icon: 'animate' });
 }
 export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, insertPlayer, playback, render }) {
@@ -46,7 +47,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, in
   return {
     sync,
     cancel() { pending = null; if (drag) drag.el.style.translate = drag.previous; drag = null; },
-    input(event) { if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600; if (event.target.matches('[data-presentation-player-search]')) getRoot().querySelectorAll('[data-presentation-insert-player]').forEach(b => { b.hidden = !b.dataset.playerName.includes(event.target.value.toLowerCase().trim()); }); },
+    input(event) { if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600; if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target); },
     click(event) {
       const button = event.target.closest('button'); if (!button) return false;
       if (button.hasAttribute('data-presentation-insert-player')) { this.cancel(); playback.stop(); insertPlayer(button.dataset.presentationInsertPlayer); return true; }

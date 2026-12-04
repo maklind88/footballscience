@@ -179,3 +179,36 @@ test('bib colors default to Blue and Red and persist independently with undo and
   await expect(board(page).first().locator('header')).toContainText('White');
   await expect(board(page).nth(1).locator('header')).toContainText('Red');
 });
+
+for (const width of [1414, 390]) {
+  test(`Players library previews, portrait search and empty states work at ${width}px`, async ({page}) => {
+    await open(page, {width, height: 844});
+    await page.locator('[data-presentation-players-menu] > summary').click();
+    const panel = page.getByRole('group', {name: 'Players tools', exact: true});
+    await expect(panel.locator('[data-lineup-insert="2"] .pitch-player')).toHaveCount(22);
+    await expect(panel.locator('[data-lineup-insert="1"] .pitch-player')).toHaveCount(11);
+    const rect = await panel.boundingBox();
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(width);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(845);
+    await expect(panel.locator('[data-presentation-insert-player="guest"]')).toHaveCount(0);
+    await expect(panel.locator('[data-presentation-insert-player="p24"]')).toBeDisabled();
+    const search = panel.getByRole('searchbox', {name: 'Search players'});
+    const icon = await panel.locator('.presentation-player-search-field > svg').boundingBox();
+    const input = await search.boundingBox();
+    expect(Math.abs((icon.y + icon.height / 2) - (input.y + input.height / 2))).toBeLessThan(2);
+    await search.fill('  shéridan ');
+    await expect(panel.locator('[data-presentation-insert-player]:visible')).toHaveCount(3);
+    await expect(panel.locator('[data-player-result-count]')).toHaveText('3 players');
+    await search.fill('no such player');
+    await expect(panel.locator('[data-player-no-results]')).toBeVisible();
+    await expect(panel.locator('[data-player-result-count]')).toHaveText('0 players');
+    await search.fill('');
+    await expect(panel.locator('[data-player-no-results]')).toBeHidden();
+    await page.screenshot({path:`/private/tmp/players-library-${width}.png`});
+    await panel.locator('[data-presentation-insert-player="p1"]').click();
+    await expect(page.locator('.is-player-portrait')).toHaveCount(1);
+    await open(page, {width, height: 844});
+    await expect(page.locator('.is-player-portrait')).toHaveCount(1);
+  });
+}

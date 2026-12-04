@@ -42,11 +42,6 @@
 .presentation-mode-shell.is-presenting .presentation-lineup-board > header,
 .presentation-mode-shell.is-presenting .presentation-lineup-board-slot { cursor: default; }
 
-.presentation-text-toolbar .presentation-lineup-insert { display: grid; gap: .4rem; margin-bottom: .9rem; width: min(22rem, 80vw); }
-.presentation-text-toolbar .presentation-lineup-insert > strong { font-size: .82rem; color: #e2e8f0; text-transform: none; letter-spacing: 0; }
-.presentation-text-toolbar .presentation-lineup-insert > button { width: 100%; height: auto; padding: .65rem; font-size: .85rem; text-transform: none; }
-.presentation-lineup-insert > p:empty { display: none; }
-.presentation-lineup-insert > p { margin: 0; white-space: normal; }
 
 .presentation-lineup-picker {
   position: fixed; inset: 6rem 1.25rem auto auto; margin: 0;

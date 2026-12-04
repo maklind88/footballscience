@@ -55,7 +55,6 @@
 .presentation-menu-panel .presentation-theme-card-preview { min-height: 70px; border-radius: 5px; }
 .presentation-menu-panel .presentation-theme-card.is-active { border-color: #91edb6; background: #91edb610; }
 .presentation-menu-panel :is(input[type="search"], select) { min-height: 38px; border-radius: 8px; }
-.presentation-menu-panel .presentation-player-picker { margin-top: 16px; }
 .presentation-menu-panel .presentation-motion-panel > p { margin-top: 0; color: #b3c6bc; line-height: 1.5; }
 .presentation-menu-panel .presentation-motion-effects { gap: 8px; }
 .presentation-menu-panel .presentation-motion-effects button { min-height: 40px; border-radius: 8px; }

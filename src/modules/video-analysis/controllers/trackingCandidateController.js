@@ -1,4 +1,5 @@
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
+import { confirmPlatformAction } from "../../../core/platform-confirm-dialog.mjs";
 import { createTrackingBenchmarkWorkspaceScope } from "../services/trackingBenchmarkWorkspaceService.js";
 import {
   createTrackingCandidatePipelineArtifact,
@@ -288,8 +289,18 @@ export function createTrackingCandidateController(options = {}) {
 
   async function removeRun(runId = "") {
     const context = contextFor();
-    if (!context || !getWindow()?.confirm?.("Remove this device-local candidate evidence run?")) return false;
-    await removeArtifact(context.scope, context.item.id, runId, getWindow());
+    if (!context || !runId) return false;
+    const win = getWindow();
+    const confirmed = await confirmPlatformAction({
+      win,
+      eyebrow: "Video Analysis",
+      title: "Remove candidate run?",
+      message: "This candidate evidence run will be removed from this device.",
+      confirmLabel: "Remove run",
+      tone: "danger",
+    });
+    if (!confirmed || disposed || contextFor()?.key !== context.key) return false;
+    await removeArtifact(context.scope, context.item.id, runId, win);
     return restoreSummaries(getState());
   }
 

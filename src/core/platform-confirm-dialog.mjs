@@ -1,5 +1,10 @@
 const platformConfirmStylesheetId = "platform-confirm-dialog-styles";
+const confirmIdentityResolvers = new WeakMap();
 let activeConfirmDialog = null;
+
+export function configurePlatformConfirmIdentity(win, getIdentity) {
+  if (win && typeof getIdentity === "function") confirmIdentityResolvers.set(win, getIdentity);
+}
 
 function escapeHtml(value = "") {
   return String(value ?? "")
@@ -25,6 +30,7 @@ function normalizeConfirmConfig(input = {}, options = {}) {
     logoLabel: String(source.logoLabel || "").trim(),
     logoUrl: String(source.logoUrl || "").trim(),
     message: source.message || "This action cannot be undone.",
+    parentDialog: source.parentDialog,
     title: source.title || "Are you sure?",
     tone,
     win: source.win || options.win || globalThis.window || globalThis,
@@ -37,8 +43,9 @@ function ensurePlatformConfirmDialogStyles(win = globalThis.window || globalThis
   const link = doc.createElement("link");
   link.id = platformConfirmStylesheetId;
   link.rel = "stylesheet";
-  const version = win?.__assetVersion || Date.now();
-  link.href = `src/core/platform-confirm-dialog.css?v=${version}`;
+  const stylesheet = new URL("./platform-confirm-dialog.css", import.meta.url);
+  stylesheet.searchParams.set("v", win?.__assetVersion || Date.now());
+  link.href = stylesheet.href;
   doc.head.appendChild(link);
 }
 
@@ -46,7 +53,7 @@ function fallbackConfirm(config) {
   if (typeof config.win?.confirm === "function") {
     return Promise.resolve(Boolean(config.win.confirm(config.message)));
   }
-  return Promise.resolve(true);
+  return Promise.resolve(false);
 }
 
 function messageMarkup(message = "") {
@@ -66,21 +73,21 @@ function focusableElements(dialog) {
   ).filter((element) => !element.disabled && element.getAttribute("aria-hidden") !== "true");
 }
 
-function resolveConfirmIdentity(config, doc) {
-  const clubMark = doc?.getElementById?.("dashboardClubMark");
-  const clubLogo = doc?.getElementById?.("dashboardClubLogoImage");
-  const clubInitials = doc?.getElementById?.("dashboardClubLogoInitials");
-  const renderedLogoUrl = clubLogo && !clubLogo.hidden
-    ? String(clubLogo.currentSrc || clubLogo.getAttribute?.("src") || "").trim()
-    : "";
-  const initials = String(config.logoInitials || clubInitials?.textContent || "FS")
+function resolveConfirmIdentity(config) {
+  let identity;
+  try {
+    identity = confirmIdentityResolvers.get(config.win)?.();
+  } catch {
+    // An unavailable club identity should not block the confirmation.
+  }
+  const initials = String(config.logoInitials || identity?.logoInitials || "FS")
     .trim()
     .slice(0, 4)
     .toUpperCase() || "FS";
   return {
     initials,
-    label: config.logoLabel || clubMark?.getAttribute?.("aria-label") || "Club logo",
-    logoUrl: config.logoUrl || renderedLogoUrl,
+    label: config.logoLabel || identity?.logoLabel || "Club logo",
+    logoUrl: config.logoUrl || identity?.logoUrl || "",
   };
 }
 
@@ -160,14 +167,16 @@ export function confirmPlatformAction(input = {}, options = {}) {
   }
 
   const previousFocus = doc.activeElement;
+  const parentDialog = config.parentDialog?.open ? config.parentDialog : null;
   const uid = `platform-confirm-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  const layer = doc.createElement("section");
+  const layer = doc.createElement(parentDialog ? "dialog" : "section");
+  if (parentDialog) layer.setAttribute("role", "presentation");
   layer.className = "platform-confirm-layer";
   layer.dataset.platformConfirmLayer = "true";
   layer.innerHTML = createConfirmMarkup(config, {
     title: `${uid}-title`,
     message: `${uid}-message`,
-  }, resolveConfirmIdentity(config, doc));
+  }, resolveConfirmIdentity(config));
   bindConfirmIdentityFallback(layer);
 
   return new Promise((resolve) => {
@@ -178,14 +187,26 @@ export function confirmPlatformAction(input = {}, options = {}) {
       if (settled) return;
       settled = true;
       activeConfirmDialog = null;
+      parentDialog?.removeEventListener("close", cancelFromParent);
+      if (parentDialog) layer.close();
       layer.classList.remove("is-open");
       config.win?.setTimeout?.(() => layer.remove(), 140);
       if (previousFocus && typeof previousFocus.focus === "function") {
-        config.win?.setTimeout?.(() => previousFocus.focus({ preventScroll: true }), 0);
+        config.win?.setTimeout?.(() => {
+          if (!activeConfirmDialog && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+        }, 0);
       }
       resolve(Boolean(confirmed));
     };
 
+    const cancelFromParent = () => close(false);
+    parentDialog?.addEventListener("close", cancelFromParent, { once: true });
+    if (parentDialog) {
+      layer.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        close(false);
+      });
+    }
     activeConfirmDialog = { close };
 
     layer.addEventListener("click", (event) => {
@@ -199,6 +220,7 @@ export function confirmPlatformAction(input = {}, options = {}) {
     });
 
     layer.addEventListener("keydown", (event) => {
+      event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
         close(false);
@@ -219,6 +241,7 @@ export function confirmPlatformAction(input = {}, options = {}) {
     });
 
     doc.body.appendChild(layer);
+    if (parentDialog) layer.showModal();
     config.win?.requestAnimationFrame?.(() => layer.classList.add("is-open"));
     const primary = layer.querySelector("[data-platform-confirm-ok]");
     (primary || dialog)?.focus?.({ preventScroll: true });

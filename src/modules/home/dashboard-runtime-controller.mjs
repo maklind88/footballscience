@@ -1,6 +1,7 @@
 import { canViewHomeTask } from "./tasks.mjs";
 import { clampHomeSeasonDate } from "./home-season-dates.mjs";
 import { createHomeSeasonPicker } from "./home-season-picker.mjs";
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
 export const dashboardTaskStorageKey = "football-dashboard-tasks-v1";
 export const dashboardTutorialPrefsStorageKey = "football-dashboard-tutorial-prefs-v1";
@@ -60,7 +61,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     syncChatNotificationCursor = noop,
     setActiveWorkspace = noop,
     getFormValues = () => ({}),
-    confirm = (message) => win?.confirm?.(message) ?? true,
+    confirm = (config) => confirmPlatformAction(config, { win }),
     openScheduleDate = noop,
     openPeriodizationDate = noop,
     openSessionDate = noop,

@@ -1,5 +1,6 @@
 import { mountSessionWorkingRecovery } from "./session-working-recovery.mjs";
 import { describeSessionDifferences } from "./session-save-protocol.mjs";
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
 export async function openSessionSaveReview({ document: doc, bridge, legacy, working, allowUseLocal = true, onResolved = () => {}, canReview, returnFocus = doc.activeElement }) {
   if (!canReview() || doc.querySelector("dialog.session-save-review")) return;
@@ -34,6 +35,19 @@ export async function openSessionSaveReview({ document: doc, bridge, legacy, wor
   dialog.showModal();
   let busy = false;
   dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  async function confirmReviewChoice(trigger, title, message, confirmLabel) {
+    if (busy || !canReview()) return false;
+    const confirmed = await confirmPlatformAction({
+      win: doc.defaultView,
+      parentDialog: dialog,
+      eyebrow: "Session Planner",
+      title,
+      message,
+      confirmLabel,
+      tone: "warning",
+    });
+    return confirmed && !busy && dialog.open && trigger.isConnected && canReview();
+  }
   const text = (value) => value === undefined || value === null ? "Not present" : typeof value === "string" ? value : JSON.stringify(value, null, 2);
   async function resolveRows(rows, useLocal) {
     busy = true;
@@ -69,8 +83,8 @@ export async function openSessionSaveReview({ document: doc, bridge, legacy, wor
       keepCentral.type = "button";
       keepCentral.textContent = "Keep central for all listed versions";
       keepCentral.addEventListener("click", async () => {
-        if (busy || !canReview()) return;
-        if (!doc.defaultView.confirm(`Keep central for these ${rows.length} local versions? Local copies will remain archived. New edits are not included.`)) return;
+        if (!(await confirmReviewChoice(keepCentral, `Keep central for these ${rows.length} local versions?`,
+          "Local copies will remain archived. New edits are not included.", "Keep central"))) return;
         await resolveRows(rows, false);
       });
       content.append(keepCentral);
@@ -103,8 +117,8 @@ export async function openSessionSaveReview({ document: doc, bridge, legacy, wor
       for (const [label, useLocal] of choices) {
         const button = doc.createElement("button"); button.type = "button"; button.textContent = label;
         button.addEventListener("click", async () => {
-          if (busy || !canReview()) return;
-          if (!doc.defaultView.confirm(`${label} for ${row.date}? The local copy will remain archived.`)) return;
+          if (!(await confirmReviewChoice(button, `${label} for ${row.date}?`,
+            "The local copy will remain archived.", label))) return;
           await resolveRows([row], useLocal);
         });
         actions.append(button);

@@ -1,4 +1,5 @@
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
+import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
   handleScoutingModuleChange,
   handleScoutingModuleClick,
@@ -1069,6 +1070,9 @@ function canEditScoutingWorkspace() {
 }
 function getScoutingCurrentUser() {
   return activeContext?.getCurrentUser?.() || activeContext?.currentUser || null;
+}
+function getScoutingConfirmationScope() {
+  return `${getScoutingCurrentUser()?.id || ""}:${window.footballScienceCentralState?.getReadScope?.() || ""}`;
 }
 function canAdministerScoutingData() {
   const user = getScoutingCurrentUser();
@@ -12754,7 +12758,7 @@ function setScoutingDatabasePageNumber(pageNumber) {
 function scheduleScoutingDatabaseFilterRefresh() {
   return getScoutingDatabaseActions().scheduleFilterRefresh();
 }
-function rollbackScoutingImport(importBatchId) {
+async function rollbackScoutingImport(importBatchId) {
   if (!canAdministerScoutingData()) {
     return;
   }
@@ -12764,7 +12768,15 @@ function rollbackScoutingImport(importBatchId) {
   }
   const version = scoutingImportHistoryCache.imports?.find((item) => item.id === batchId);
   const label = normalizeScoutingText(version?.versionLabel || version?.sourceFileName, 160) || "this database version";
-  if (!window.confirm(`Restore ${label}? The current scouting database will remain available in version history.`)) {
+  const scope = getScoutingConfirmationScope();
+  const confirmed = await confirmPlatformAction({
+    eyebrow: "Scouting",
+    title: `Restore ${label}?`,
+    message: "The current scouting database will remain available in version history.",
+    confirmLabel: "Restore version",
+    tone: "warning",
+  });
+  if (!confirmed || scope !== getScoutingConfirmationScope() || !canAdministerScoutingData()) {
     return;
   }
   scoutingImportHistoryCache = { ...scoutingImportHistoryCache, status: "loading", error: "" };
@@ -13161,7 +13173,8 @@ function getScoutingListsActions() {
   }
   scoutingListsActions = createScoutingListsActions({
     canEdit: canEditScoutingWorkspace,
-    confirm: (message) => window.confirm(message),
+    confirm: confirmPlatformAction,
+    getConfirmationScope: getScoutingConfirmationScope,
     ensureState: ensureScoutingState,
     getRecordById: getScoutingRecordById,
     normalizeText: normalizeScoutingText,

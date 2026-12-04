@@ -6,6 +6,7 @@ import {
   setPieceOpponentColors,
   setPieceSubPhaseOptions,
 } from "./constants.mjs";
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createSetPieceAssignmentController } from "./assignment-controller.mjs";
 import { resolveSetPiecePhaseAssignments } from "./assignments.mjs";
 import { createSetPiecesBoardInteractionController } from "./board-interaction-controller.mjs";
@@ -386,12 +387,35 @@ export function createSetPiecesRoomController(options = {}) {
     });
   }
 
-  function deleteCurrentPlay() {
+  function hasBlockingTeamMeetingReference(play, variant = null) {
+    const usage = options.getTeamMeetingReferenceUsage?.({ playId: play.id, variantId: variant?.id }) || {};
+    if (!usage.count) return false;
+    const target = variant ? "this variant" : "this set piece";
+    setNotice(`Used in ${usage.count} Team Meeting slide${usage.count === 1 ? "" : "s"}. Remove the slide${usage.count === 1 ? "" : "s"} there before deleting ${target}.`);
+    return true;
+  }
+
+  async function confirmSetPieceDeletion(target, label) {
+    const stateAtOpen = state;
+    const actor = getActorId();
+    const scope = win.footballScienceCentralState?.getReadScope?.();
+    const confirmed = await confirmPlatformAction({
+      win,
+      eyebrow: "Set Pieces",
+      title: `Delete ${label}?`,
+      message: `"${target.title}" will be removed.`,
+      confirmLabel: `Delete ${label}`,
+      tone: "danger",
+    });
+    return confirmed && state === stateAtOpen && actor === getActorId()
+      && scope === win.footballScienceCentralState?.getReadScope?.() && canDelete() && canEdit();
+  }
+
+  async function deleteCurrentPlay() {
     const { play } = getContext();
     if (!canDelete()) return setNotice("Only coaches and admins can delete set pieces.");
-    const usage = options.getTeamMeetingReferenceUsage?.({ playId: play?.id }) || {};
-    if (usage.count) return setNotice(`Used in ${usage.count} Team Meeting slide${usage.count === 1 ? "" : "s"}. Remove the slide${usage.count === 1 ? "" : "s"} there before deleting this set piece.`);
-    if (!play || !win.confirm?.(`Delete “${play.title}”?`)) return;
+    if (!play || hasBlockingTeamMeetingReference(play)) return;
+    if (!(await confirmSetPieceDeletion(play, "set piece")) || getContext().play !== play || hasBlockingTeamMeetingReference(play)) return;
     commit((nextState) => {
       nextState.plays = nextState.plays.filter((item) => item.id !== play.id);
       nextState.activePlayId = nextState.plays[0]?.id || "";
@@ -408,12 +432,11 @@ export function createSetPiecesRoomController(options = {}) {
     });
   }
 
-  function deleteVariant() {
+  async function deleteVariant() {
     const { play, variant } = getContext();
     if (!canDelete()) return setNotice("Only coaches and admins can delete variants.");
-    const usage = options.getTeamMeetingReferenceUsage?.({ playId: play?.id, variantId: variant?.id }) || {};
-    if (usage.count) return setNotice(`This variant is used in ${usage.count} Team Meeting slide${usage.count === 1 ? "" : "s"}. Remove the slide${usage.count === 1 ? "" : "s"} there before deleting the variant.`);
-    if (!play || !variant || play.variants.length <= 1 || !win.confirm?.(`Delete “${variant.title}”?`)) return;
+    if (!play || !variant || play.variants.length <= 1 || hasBlockingTeamMeetingReference(play, variant)) return;
+    if (!(await confirmSetPieceDeletion(variant, "variant")) || getContext().variant !== variant || hasBlockingTeamMeetingReference(play, variant)) return;
     commit(() => {
       play.variants = play.variants.filter((item) => item.id !== variant.id);
       play.activeVariantId = play.variants[0].id;
@@ -431,10 +454,11 @@ export function createSetPiecesRoomController(options = {}) {
     });
   }
 
-  function deletePhase() {
+  async function deletePhase() {
     const { variant, phase } = getContext();
     if (!canDelete()) return setNotice("Only coaches and admins can delete phases.");
-    if (!variant || !phase || variant.phases.length <= 1 || !win.confirm?.(`Delete “${phase.title}”?`)) return;
+    if (!variant || !phase || variant.phases.length <= 1) return;
+    if (!(await confirmSetPieceDeletion(phase, "phase")) || getContext().phase !== phase) return;
     commit(() => {
       const index = variant.phases.findIndex((item) => item.id === phase.id);
       variant.phases.splice(index, 1);

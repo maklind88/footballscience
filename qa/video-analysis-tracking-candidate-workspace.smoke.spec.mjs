@@ -1,5 +1,47 @@
 import { expect, test } from "@playwright/test";
 
+test("candidate run removal uses the club dialog and cannot cross accounts", async ({ page }) => {
+  await page.goto("/qa/video-analysis-browser-smoke.html?candidate-confirm=1");
+  await page.evaluate(async () => {
+    const { configurePlatformConfirmIdentity } = await import("/src/core/platform-confirm-dialog.mjs");
+    const { createTrackingCandidateController } = await import("/src/modules/video-analysis/controllers/trackingCandidateController.js");
+    configurePlatformConfirmIdentity(window, () => ({ logoUrl: "/assets/team-logos/north-carolina-courage.svg" }));
+    const item = { id: "candidate-item", startMs: 0, endMs: 1000 };
+    const state = {
+      source: { organizationId: "org-1", teamId: "team-1", matchId: "match-1" },
+      presentation: { selectedItemId: item.id, current: { sections: [{ items: [item] }] } },
+    };
+    window.candidateActor = "analyst-1";
+    window.removedCandidateRuns = [];
+    const controller = createTrackingCandidateController({
+      getState: () => state,
+      getContext: () => ({ currentUser: { id: window.candidateActor } }),
+      listArtifacts: async () => [],
+      removeArtifact: async (scope, itemId, runId) => window.removedCandidateRuns.push({ itemId, runId }),
+    });
+    const trigger = document.createElement("button");
+    trigger.textContent = "Remove QA candidate";
+    trigger.dataset.videoAnalysisTrackingCandidateRunId = "qa-run";
+    trigger.onclick = () => controller.handleAction("candidate-pipeline-remove", trigger);
+    document.body.append(trigger);
+  });
+  const trigger = page.getByRole("button", { name: "Remove QA candidate" });
+  const dialog = page.getByRole("alertdialog", { name: "Remove candidate run?" });
+  await trigger.click();
+  await expect(dialog.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg$/);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.removedCandidateRuns)).toEqual([]);
+  await trigger.click();
+  await page.evaluate(() => { window.candidateActor = "analyst-2"; });
+  await dialog.getByRole("button", { name: "Remove run", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.removedCandidateRuns)).toEqual([]);
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Remove run", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.removedCandidateRuns)).toEqual([{ itemId: "candidate-item", runId: "qa-run" }]);
+});
+
 test("candidate evidence survives reload, remains scope-isolated and rejects tampering", async ({ page }) => {
   await page.goto("/qa/video-analysis-browser-smoke.html?candidate-workspace=1", { waitUntil: "domcontentloaded" });
   const result = await page.evaluate(async () => {

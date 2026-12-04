@@ -3,6 +3,7 @@ import { createWorkspaceDataRuntimeService } from "./workspace-data-runtime-serv
 import { createWorkspaceModuleRuntimeController } from "./workspace-module-runtime-controller.mjs";
 import { createScheduleWorkspaceController } from "../modules/schedule/schedule-controller.mjs";
 import { createScheduleRuntimeSelectors } from "../modules/schedule/schedule-runtime-selectors.mjs";
+import { configurePlatformConfirmIdentity } from "./platform-confirm-dialog.mjs";
 import { createPlatformStructureRuntimeService } from "../modules/platform/platform-structure-runtime-service.mjs";
 import { createPerformanceSurfaceRuntime } from "../modules/performance/performance-surface-runtime.mjs";
 import { createTransferRoomRuntime } from "../../transfer-room-runtime.js";
@@ -159,6 +160,25 @@ export function createPlatformRuntimeServices(deps = {}) {
     normalizePlatformImageUrl,
     logEvent,
   });
+
+  function getCurrentClubIdentity() {
+    const user = getCurrentPlatformUser?.();
+    if (!user) return { teamName: "Football Science" };
+    const structure = platformStructureRuntimeService.getPlatformStructureState();
+    const team = platformStructureRuntimeService.getPlatformTeamDisplayTeam(user, structure);
+    const club = structure.clubs.find((candidate) => candidate.id === team?.clubId);
+    const teamLogoUrl = getPlatformTeamLogoUrl?.(team);
+    const identity = teamLogoUrl ? team : club || team;
+    const name = identity?.name || "";
+    return {
+      teamName: club?.name || team?.name || "Football Science",
+      logoUrl: teamLogoUrl || getPlatformTeamLogoUrl?.(club),
+      logoInitials: identity?.shortName || name.split(/\s+/).slice(0, 3).map((part) => part[0]).join(""),
+      logoLabel: name ? `${name} logo` : "",
+    };
+  }
+
+  configurePlatformConfirmIdentity(win, getCurrentClubIdentity);
 
   const workspaceAccessRuntimeService = createWorkspaceAccessRuntimeService({
     window: win,
@@ -441,18 +461,7 @@ export function createPlatformRuntimeServices(deps = {}) {
     writeState: writeScheduleState,
     canEdit: canEditScheduleWorkspace,
     canCreateSession: canEditSessionPlanner,
-    getTeamIdentity: () => {
-      const structure = platformStructureRuntimeService.getPlatformStructureState();
-      const team = platformStructureRuntimeService.getPlatformTeamDisplayTeam(getCurrentPlatformUser(), structure);
-      const club = structure.clubs.find((candidate) => candidate.id === team?.clubId);
-      const identity = club || team;
-      return {
-        teamName: identity?.name || "Football Science",
-        logoUrl: getPlatformTeamLogoUrl?.(club) || getPlatformTeamLogoUrl?.(team),
-        logoInitials: identity?.shortName,
-        logoLabel: identity?.name ? `${identity.name} logo` : "",
-      };
-    },
+    getTeamIdentity: getCurrentClubIdentity,
     isActive: () => getHubState()?.activeWorkspaceId === "schedule",
     isEditableKeyboardTarget,
     prepareRender: () => {

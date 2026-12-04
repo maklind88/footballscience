@@ -205,6 +205,18 @@ test("timeline workspace preserves dirty analyst work before applying remote cha
   expect(await denied.resolveRemoteChanges("reload")).toBe(false);
   expect(reloadCalls).toBe(0);
   expect(state.timelineWorkspace.collaboration.pendingRemoteChanges).toBe(1);
+
+  let reply;
+  const confirmation = new Promise(resolve => { reply = resolve; });
+  const pending = controllerModule.createTimelineWorkspaceController({
+    getState: () => state,
+    confirmDiscard: () => confirmation,
+    reloadWorkspace: async () => { reloadCalls += 1; },
+  }).resolveRemoteChanges("reload");
+  state = { ...state, sessionRevision: (state.sessionRevision || 0) + 1 };
+  reply(true);
+  expect(await pending).toBe(false);
+  expect(reloadCalls).toBe(0);
 });
 
 test("timeline workspace renderer exposes multiple timelines, row editing and save state", async () => {

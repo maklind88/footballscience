@@ -44,6 +44,8 @@ test("bulk keep-central archives only listed reviews, retains newer edits and ne
   await page.setViewportSize({ width: 390, height: 844 });
   await boot(page);
   await page.evaluate(async () => {
+    const { configurePlatformConfirmIdentity } = await import("/src/core/platform-confirm-dialog.mjs");
+    configurePlatformConfirmIdentity(window, () => ({ logoUrl: "/assets/team-logos/north-carolina-courage.svg" }));
     const { createSessionSaveStore } = await import("/src/modules/session-planner/session-save-store.mjs");
     const { createSessionSaveClient } = await import("/src/modules/session-planner/session-save-client.mjs");
     const { createSessionDateChanges } = await import("/src/modules/session-planner/session-save-protocol.mjs");
@@ -69,12 +71,20 @@ test("bulk keep-central archives only listed reviews, retains newer edits and ne
       legacy: { list: async () => [] }, canReview: () => true });
   });
   await page.getByRole("button", { name: "Review local saves", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Review local saves" });
   await expect(dialog.getByRole("status")).toHaveText("2 local versions to review");
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.evaluate(() => window.stageNewEdit());
-  page.once("dialog", (prompt) => prompt.accept());
-  await dialog.getByRole("button", { name: "Keep central for all listed versions", exact: true }).click();
+  const trigger = dialog.getByRole("button", { name: "Keep central for all listed versions", exact: true });
+  await trigger.click();
+  const confirm = page.getByRole("dialog", { name: "Keep central for these 2 local versions?" });
+  await expect(confirm.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg$/);
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(dialog.getByRole("status")).toHaveText("2 local versions to review");
+  await trigger.click();
+  await confirm.getByRole("button", { name: "Keep central", exact: true }).click();
   await expect(dialog.getByRole("status")).toHaveText("No unresolved local versions.");
   const result = await page.evaluate(async () => ({ rows: await window.reviewRows(), posts: window.unwantedPosts,
     view: await window.reviewClient.project(), central: window.reviewClient.centralValue() }));
@@ -152,10 +162,11 @@ for (const failure of ["refresh", "account", "changed-review"]) {
         } }, canReview: () => allowed });
     }, failure);
     await page.getByRole("button", { name: "Review local saves", exact: true }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", { name: "Review local saves" });
     await expect(dialog.getByRole("status")).toHaveText("2 local versions to review");
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name: "Keep central for all listed versions", exact: true }).click();
+    await page.getByRole("dialog", { name: "Keep central for these 2 local versions?" })
+      .getByRole("button", { name: "Keep central", exact: true }).click();
     await expect(dialog.getByRole("status")).toContainText(failure === "refresh" ? "could not be refreshed" : failure === "account" ? "Account or team changed" : "Training changed");
     expect(await page.evaluate(() => window.resolved)).toEqual(failure === "refresh" ? [] : [{ id: "one", useLocal: false }]);
   });
@@ -311,8 +322,9 @@ for (const width of [1470, 390]) {
     await expect(dialog.locator("img")).toHaveCount(0);
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`review-${width}.png`) });
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name: "Keep central version" }).click();
+    await page.getByRole("dialog", { name: "Keep central version for 2026-09-10?" })
+      .getByRole("button", { name: "Keep central version", exact: true }).click();
     await expect(dialog.getByRole("status")).toHaveText("No unresolved local versions.");
     const result = await page.evaluate(async () => ({ writes: window.reviewWrites, refreshes: window.refreshes, snapshots: await window.readSnapshots(), unsafe: Boolean(window.unsafe) }));
     expect(result.writes).toBe(0);

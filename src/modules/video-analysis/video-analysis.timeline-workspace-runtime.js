@@ -2,6 +2,7 @@ import { createDefaultTimelineWorkspace, normalizeTimelineWorkspace } from "./do
 import { createTimelineWorkspaceRepository } from "./repositories/timelineWorkspaceRepository.js";
 import { createTimelineWorkspaceController } from "./timeline/timeline.workspace.controller.js";
 import { createPlaylistRowSaver } from "./timeline/timeline.playlist-rows.js";
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
 export function createVideoAnalysisTimelineWorkspaceRuntime(options = {}) {
   const context = options.context || {};
@@ -81,7 +82,14 @@ export function createVideoAnalysisTimelineWorkspaceRuntime(options = {}) {
     startCollaboration: (timeline) => getCollaborationRuntime()?.start(timeline),
     stopCollaboration: () => getCollaborationRuntime()?.stop(),
     reloadWorkspace: (loadOptions) => load(loadOptions),
-    confirmDiscard: (message) => (context.win || globalThis).confirm?.(message) === true,
+    confirmDiscard: (message) => confirmPlatformAction({
+      win: context.win,
+      eyebrow: "Video Analysis",
+      title: "Discard local changes?",
+      message,
+      confirmLabel: "Use team version",
+      tone: "danger",
+    }),
   });
 
   const savePlaylist = createPlaylistRowSaver({

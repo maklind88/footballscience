@@ -4,18 +4,15 @@ import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-the
 const dangerBackground = /^rgb\(185, 28, 28\)$/;
 
 test("platform confirmation dialog resolves cancel and confirm actions", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?workspace=schedule");
+  await expect(page.locator("body")).toHaveAttribute("data-app-ready", "true");
+  await expect(page.locator("#dashboardClubLogoImage")).toBeHidden();
 
   await page.evaluate(() => {
-    const clubMark = document.getElementById("dashboardClubMark");
-    const clubLogo = document.getElementById("dashboardClubLogoImage");
-    const clubInitials = document.getElementById("dashboardClubLogoInitials");
-    clubMark?.setAttribute("aria-label", "North Carolina Courage logo");
-    if (clubLogo) {
-      clubLogo.src = "/assets/team-logos/north-carolina-courage.svg";
-      clubLogo.hidden = false;
-    }
-    if (clubInitials) clubInitials.textContent = "NCC";
+    window.__backgroundDeleteKeys = 0;
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Delete") window.__backgroundDeleteKeys += 1;
+    });
     window.__platformConfirmResult = "pending";
     void import("/src/core/platform-confirm-dialog.mjs").then(({ confirmPlatformAction }) => {
       void confirmPlatformAction({
@@ -41,6 +38,8 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
   );
   await expect(page.locator(".platform-confirm-mark-dot, .platform-confirm-mark-stem")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
+  await page.getByRole("button", { name: "Remove" }).press("Delete");
+  expect(await page.evaluate(() => window.__backgroundDeleteKeys)).toBe(0);
   await page.locator("body").evaluate((body) => body.classList.add("is-dark-mode"));
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCSS("background-color", dangerBackground);
   const close = page.getByRole("button", { name: "Close confirmation" });
@@ -78,6 +77,7 @@ test("platform confirmation dialog resolves cancel and confirm actions", async (
   });
 
   await expect(page.locator(".platform-confirm-dialog")).toBeVisible();
+  await expect(page.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg/);
   await page.getByRole("button", { name: "Remove" }).click();
   await expect.poll(() => page.evaluate(() => window.__platformConfirmResult)).toBe(true);
 });
@@ -106,27 +106,31 @@ test("platform confirmation uses the shared action color in both themes", async 
   await expect(button).toHaveCount(0);
 });
 
-test("platform confirmation dialog falls back to club initials when its logo fails", async ({ page }) => {
-  await page.goto("/");
+test("platform confirmation resolves the current club on open and falls back only to its initials", async ({ page }) => {
+  await page.goto("/?workspace=schedule");
+  await expect(page.locator("body")).toHaveAttribute("data-app-ready", "true");
 
-  await page.evaluate(() => {
-    const clubLogo = document.getElementById("dashboardClubLogoImage");
-    const clubInitials = document.getElementById("dashboardClubLogoInitials");
-    if (clubLogo) {
-      clubLogo.src = "/assets/team-logos/missing-club.svg";
-      clubLogo.hidden = false;
-    }
-    if (clubInitials) clubInitials.textContent = "NCC";
-    void import("/src/core/platform-confirm-dialog.mjs").then(({ confirmPlatformAction }) => {
-      void confirmPlatformAction({ title: "Delete plan?", tone: "danger", win: window });
-    });
+  await page.evaluate(async () => {
+    const { configurePlatformConfirmIdentity, confirmPlatformAction } = await import("/src/core/platform-confirm-dialog.mjs");
+    window.__testConfirmIdentity = { logoUrl: "/assets/team-logos/north-carolina-courage.svg", logoInitials: "NCC" };
+    configurePlatformConfirmIdentity(window, () => window.__testConfirmIdentity);
+    void confirmPlatformAction({ title: "Delete plan?", tone: "danger", win: window });
+  });
+  await expect(page.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg/);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  await page.evaluate(async () => {
+    const { confirmPlatformAction } = await import("/src/core/platform-confirm-dialog.mjs");
+    window.__testConfirmIdentity = { logoUrl: "/assets/team-logos/missing-club.svg", logoInitials: "NEW" };
+    void confirmPlatformAction({ title: "Delete plan?", tone: "danger", win: window });
   });
 
   const logo = page.locator("[data-platform-confirm-logo]");
-  await expect(logo).toHaveCount(1);
+  await expect(logo).toHaveAttribute("src", /missing-club\.svg/);
   await logo.dispatchEvent("error");
   await expect(logo).toBeHidden();
   await expect(page.locator("[data-platform-confirm-club-mark]")).toHaveClass(/is-fallback/);
-  await expect(page.locator("[data-platform-confirm-logo-fallback]")).toHaveText("NCC");
+  await expect(page.locator("[data-platform-confirm-logo-fallback]")).toHaveText("NEW");
   await expect(page.locator("[data-platform-confirm-logo-fallback]")).toBeVisible();
 });

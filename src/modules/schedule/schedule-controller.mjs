@@ -139,7 +139,6 @@ export function createScheduleWorkspaceController(options = {}) {
       confirmAction({
         eyebrow: "Schedule",
         cancelLabel: "Cancel",
-        ...options.getTeamIdentity?.(),
         ...config,
       })
     );

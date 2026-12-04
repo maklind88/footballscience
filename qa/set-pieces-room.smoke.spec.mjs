@@ -66,6 +66,30 @@ async function openSetPiecesRoom(page, { dismissIntro = true } = {}) {
   }
 }
 
+test("Set Pieces uses the branded confirmation before deleting a phase, variant or play", async ({ page }) => {
+  await page.goto("/?workspace=set-pieces-room", { waitUntil: "domcontentloaded" });
+  await waitForPlatformShell(page);
+  await openSetPiecesRoom(page);
+  await page.getByRole("button", { name: "Create set piece" }).click();
+  await page.getByRole("button", { name: "Toggle details" }).click();
+  await page.getByRole("button", { name: "Create variant" }).click();
+  await page.getByRole("button", { name: "Duplicate current phase" }).click();
+
+  for (const label of ["phase", "variant", "set piece"]) {
+    const trigger = page.locator(".spr-inspector").getByRole("button", { name: `Delete ${label}`, exact: true });
+    await trigger.click();
+    const dialog = page.getByRole("alertdialog", { name: `Delete ${label}?` });
+    await expect(dialog.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg$/);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    await dialog.getByRole("button", { name: `Delete ${label}`, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toHaveCount(0);
+  }
+});
+
 test("Set Pieces quick start appears once without leaving guidance over the pitch", async ({ page }) => {
   await page.addInitScript(() => {
     if (!window.sessionStorage.getItem("set-pieces-onboarding-test-ready")) {

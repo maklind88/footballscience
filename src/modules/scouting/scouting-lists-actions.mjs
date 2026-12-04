@@ -81,7 +81,7 @@ export function createScoutingListsActions(deps = {}) {
     return { ...mutation, status: "updated" };
   }
 
-  function deleteList(listId) {
+  async function deleteList(listId) {
     if (!canMutate(deps)) {
       return { changed: false, status: "blocked" };
     }
@@ -91,9 +91,20 @@ export function createScoutingListsActions(deps = {}) {
     if (!state || !id || !list) {
       return { changed: false, listId: id, status: "empty" };
     }
-    const confirmed = deps.confirm?.(`Delete scouting list "${list.name}"? Players stay in the scouting database.`) === true;
-    if (!confirmed) {
+    const scope = deps.getConfirmationScope?.();
+    const confirmed = await deps.confirm?.({
+      eyebrow: "Scouting",
+      title: "Delete scouting list?",
+      message: `"${list.name}" will be removed. Players stay in the scouting database.`,
+      confirmLabel: "Delete list",
+      tone: "danger",
+    });
+    if (confirmed !== true) {
       return { changed: false, listId: id, status: "cancelled" };
+    }
+    if (!canMutate(deps) || scope !== deps.getConfirmationScope?.() || getActionState(deps) !== state
+      || !state.lists.includes(list)) {
+      return { changed: false, listId: id, status: "blocked" };
     }
     const mutation = deleteScoutingDecisionListById(state, id);
     if (!mutation.changed) {

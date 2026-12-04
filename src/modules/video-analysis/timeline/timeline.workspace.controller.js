@@ -130,7 +130,8 @@ export function createTimelineWorkspaceController(dependencies = {}) {
 
   async function resolveRemoteChanges(mode = "preserve") {
     const resolutionMode = mode === "reload" ? "reload" : "preserve";
-    const workspace = normalizeTimelineWorkspace(getState().timelineWorkspace);
+    const stateAtOpen = getState();
+    const workspace = normalizeTimelineWorkspace(stateAtOpen.timelineWorkspace);
     const pendingAtStart = workspace.collaboration.pendingRemoteChanges;
     if (!pendingAtStart || workspace.collaboration.resolvingRemoteChanges) return false;
     const dirtyTimelines = workspace.timelines.filter((timeline) => (
@@ -143,7 +144,9 @@ export function createTimelineWorkspaceController(dependencies = {}) {
       } catch {
         confirmed = false;
       }
-      if (!confirmed) return false;
+      const current = getState();
+      if (!confirmed || current.sessionRevision !== stateAtOpen.sessionRevision
+        || current.timelineWorkspace !== stateAtOpen.timelineWorkspace) return false;
     }
     const recoveryTimelines = resolutionMode === "preserve"
       ? dirtyTimelines.map(createRecoveryTimeline)

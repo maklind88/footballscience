@@ -25,10 +25,11 @@ function createHarness(overrides = {}) {
   };
   const deps = {
     canEdit: () => overrides.canEdit ?? true,
-    confirm: (message) => {
-      calls.confirms.push(message);
-      return overrides.confirm ?? true;
+    confirm: (config) => {
+      calls.confirms.push(config);
+      return typeof overrides.confirm === "function" ? overrides.confirm(config) : overrides.confirm ?? true;
     },
+    getConfirmationScope: overrides.getConfirmationScope,
     ensureState: () => state,
     getRecordById: (recordId) => records.get(recordId) || null,
     normalizeText,
@@ -81,23 +82,37 @@ test("Scouting Lists actions create new lists with normalized names", () => {
   expect(harness.calls.refreshes).toEqual([{ preserveFocus: true }]);
 });
 
-test("Scouting Lists actions delete only after user confirmation", () => {
+test("Scouting Lists actions delete only after user confirmation", async () => {
   const cancelled = createHarness({ confirm: false });
 
-  const cancelledResult = cancelled.actions.deleteList("watch");
+  const cancelledResult = await cancelled.actions.deleteList("watch");
 
   expect(cancelledResult).toEqual({ changed: false, listId: "watch", status: "cancelled" });
   expect(cancelled.state.lists.map((list) => list.id)).toEqual(["priority", "watch"]);
   expect(cancelled.calls.writes).toBe(0);
 
   const confirmed = createHarness({ confirm: true });
-  const confirmedResult = confirmed.actions.deleteList("watch");
+  const confirmedResult = await confirmed.actions.deleteList("watch");
 
   expect(confirmedResult).toMatchObject({ changed: true, listId: "watch", status: "updated" });
   expect(confirmed.state.lists.map((list) => list.id)).toEqual(["priority"]);
-  expect(confirmed.calls.confirms[0]).toContain("Watch");
+  expect(confirmed.calls.confirms[0]).toMatchObject({ message: expect.stringContaining("Watch"), tone: "danger" });
   expect(confirmed.calls.writes).toBe(1);
   expect(confirmed.calls.refreshes).toEqual([{ preserveFocus: true }]);
+});
+
+test("Scouting Lists actions do not delete in a different club scope after waiting for confirmation", async () => {
+  let scope = "club-a";
+  let reply;
+  const confirmation = new Promise((resolve) => { reply = resolve; });
+  const harness = createHarness({ confirm: () => confirmation, getConfirmationScope: () => scope });
+  const result = harness.actions.deleteList("watch");
+  expect(harness.calls.writes).toBe(0);
+  scope = "club-b";
+  reply(true);
+  await expect(result).resolves.toMatchObject({ changed: false, status: "blocked" });
+  expect(harness.state.lists.map((list) => list.id)).toEqual(["priority", "watch"]);
+  expect(harness.calls.writes).toBe(0);
 });
 
 test("Scouting Lists actions fail closed when editing is unavailable", () => {

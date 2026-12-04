@@ -33,8 +33,14 @@ function openDatabase(win) {
 async function withStore(win, mode, operation) {
   const db = await openDatabase(win);
   try {
-    const store = db.transaction(storeName, mode).objectStore(storeName);
-    return await operation(store);
+    const transaction = db.transaction(storeName, mode);
+    const completed = new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error || new Error('Local media storage was cancelled.'));
+      transaction.onerror = () => reject(transaction.error || new Error('Local media storage failed.'));
+    });
+    const [result] = await Promise.all([operation(transaction.objectStore(storeName)), completed]);
+    return result;
   } finally {
     db.close?.();
   }

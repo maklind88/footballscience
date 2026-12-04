@@ -647,12 +647,12 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(lineupSlide).toHaveCount(0);
   const insertMenu = presentation.locator("[data-presentation-insert-menu]");
-  await expect(insertMenu.locator("summary")).toHaveText("Insert");
+  await expect(insertMenu.locator("summary")).toHaveAttribute("aria-label", "Insert content");
   await insertMenu.locator("summary").click();
   await expect(presentation.locator(".presentation-insert-popover")).toBeVisible();
   await expect(presentation.locator('.presentation-insert-popover [data-presentation-add-media="image"]')).toBeVisible();
   await expect(presentation.locator('.presentation-insert-popover [data-presentation-add-media="video"]')).toBeVisible();
-  await expect(presentation.locator('.presentation-insert-popover [data-presentation-add-shape="rect"]')).toBeVisible();
+  await expect(presentation.locator('.presentation-insert-popover [data-presentation-add-shape]')).toHaveCount(0);
   const imageChooserPromise = page.waitForEvent("filechooser");
   await presentation.locator('.presentation-insert-popover [data-presentation-add-media="image"]').click();
   const imageChooser = await imageChooserPromise;

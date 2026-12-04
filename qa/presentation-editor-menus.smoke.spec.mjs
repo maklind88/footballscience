@@ -111,7 +111,7 @@ for (const width of [1414, 1024, 390]) {
   });
 }
 
-test('keyboard activation creates a slide and Insert symbols remain actual characters', async ({ page }) => {
+test('keyboard activation creates a slide and Symbol inserts actual characters', async ({ page }) => {
   await open(page);
   const summary = page.getByLabel('Choose new slide layout', { exact: true });
   await summary.focus(); await summary.press('Space');
@@ -119,9 +119,9 @@ test('keyboard activation creates a slide and Insert symbols remain actual chara
   await expect(blank).toBeVisible(); await blank.focus(); await blank.press('Space');
   await expect(name(page)).toBeVisible({ timeout: 3000 });
   await name(page).fill('Keyboard meeting'); await name(page).press('Enter');
-  await page.locator('[data-presentation-insert-menu] > summary').click();
-  const symbol = page.locator('.presentation-insert-popover').getByRole('button', { name: 'Insert check', exact: true });
-  await expect(symbol).toHaveText('✓'); await symbol.focus(); await symbol.press('Space');
+  await page.getByLabel('Symbol', {exact:true}).click();
+  const symbol = page.getByRole('group', {name:'Symbol tools',exact:true}).getByRole('button', { name: 'Insert check', exact: true });
+  await expect(symbol).toContainText('✓'); await symbol.focus(); await symbol.press('Space');
   await expect(page.locator('[data-presentation-text-box-kind="symbol"]')).toContainText('✓');
   await expect(page.locator('.presentation-info-title')).toHaveValue('Keyboard meeting');
 });

@@ -1,3 +1,4 @@
+import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
 import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
@@ -32,9 +33,7 @@ import {
 } from "./presentation-lineup-contract.mjs";
 import { getSessionPlannerMedicalBlockRule } from "../session-planner/session-planner-medical-block-rules.mjs";
 import {
-  canPickPresentationMediaHandle,
   createPresentationLocalMediaStore,
-  pickPresentationMediaHandle,
 } from "./presentation-local-media-store.mjs";
 import { createPresentationTextEditing, presentationTextDraftStorageKey } from "./presentation-text-editing.mjs";
 export { presentationTextDraftStorageKey };
@@ -965,6 +964,7 @@ export function createPresentationModeController(dependencies = {}) {
     undoStack: [],
   };
   const localMediaAttachments = new Map();
+  const localMediaFileIds = new WeakMap();
   const localMediaHydrationIds = new Set();
   let root = null;
   let cancelSlideDialog = null;
@@ -3104,16 +3104,27 @@ export function createPresentationModeController(dependencies = {}) {
     state.activeTextTarget = { field, infoId: "", slideId: currentSlide.id, textBoxId: id };
     render();
     focusActiveTextElement();
+    if (kind === 'text') {
+      const element = getActiveTextElement();
+      if (element?.select) element.select();
+      else if (element?.isContentEditable) {
+        const range = documentRef.createRange(); range.selectNodeContents(element);
+        const selection = win.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+      }
+    }
   }
 
   function getLocalMediaFileLabel(file = null, safeKind = "image") {
     return String(file?.name || (safeKind === "video" ? "Local video" : "Local image")).trim();
   }
 
-  function createLocalMediaId(kind = "image", scope = "media") {
+  function createLocalMediaId(kind = "image", scope = "media", file = null) {
+    if (file && localMediaFileIds.has(file)) return localMediaFileIds.get(file);
     const safeKind = kind === "video" ? "video" : "image";
     const uuid = win?.crypto?.randomUUID?.();
-    return `${safeKind}-${scope}-${uuid || Date.now()}`;
+    const id = `${safeKind}-${scope}-${uuid || Date.now()}`;
+    if (file) localMediaFileIds.set(file, id);
+    return id;
   }
 
   function cacheLocalMediaAttachment(mediaId = "", file = null, safeKind = "image", metadata = {}) {
@@ -3142,33 +3153,35 @@ export function createPresentationModeController(dependencies = {}) {
     return url;
   }
 
-  function persistLocalMediaAttachment(mediaId = "", kind = "image", file = null, handle = null) {
-    Promise.resolve(localMediaStore.save({ id: mediaId, kind, file, handle })).catch(() => {
-      const attachment = localMediaAttachments.get(mediaId);
-      if (attachment) {
-        localMediaAttachments.set(mediaId, { ...attachment, persistenceStatus: "failed" });
-      }
-    });
+  async function persistLocalMediaAttachment(mediaId, kind, file, handle, ensureCurrent) {
+    try { await localMediaStore.save({ id: mediaId, kind, file, handle }); }
+    catch { throw new Error('The file could not be saved on this device. Free up storage and try again.'); }
+    ensureCurrent();
+    cacheLocalMediaAttachment(mediaId, file, kind);
   }
 
-  function addLocalMediaTextBox(kind = "image", file = null, handle = null) {
+  async function addLocalMediaTextBox(kind = "image", file = null, handle = null, options = {}, ensureCurrent = () => {}) {
     const safeKind = kind === "video" ? "video" : "image";
     if (!file) {
       return;
     }
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = createLocalMediaId(safeKind, "media");
-    cacheLocalMediaAttachment(mediaId, file, safeKind);
-    persistLocalMediaAttachment(mediaId, safeKind, file, handle);
+    const mediaId = createLocalMediaId(safeKind, "media", file);
+    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
+    const slideRect = root?.querySelector('.presentation-slide')?.getBoundingClientRect();
+    const ratio = options.dimensions?.width / options.dimensions?.height || 16 / 9;
+    const canvasRatio = slideRect?.width / slideRect?.height || 16 / 9;
+    const width = Math.min(safeKind === 'video' ? 54 : 40, 60 * ratio / canvasRatio);
+    const height = width * canvasRatio / ratio;
     addTextBox({
       kind: safeKind,
       text: mediaName,
-      width: safeKind === "video" ? 46 : 40,
-      height: safeKind === "video" ? 30 : 30,
+      width,
+      height,
       fontSize: "24",
       textColor: "#f8fafc",
-      x: safeKind === "video" ? 28 : 30,
-      y: 30,
+      x: (100 - width) / 2,
+      y: (100 - height) / 2,
       mediaId,
       mediaLocal: true,
       mediaMimeType: String(file.type || "").trim(),
@@ -3177,18 +3190,16 @@ export function createPresentationModeController(dependencies = {}) {
     });
   }
 
-  function attachLocalMediaToInfoSlide(slideId = "", kind = "image", file = null, handle = null) {
+  async function attachLocalMediaToInfoSlide(slideId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}) {
     const safeSlideId = String(slideId || "").trim();
     const safeKind = kind === "video" ? "video" : "image";
     if (!safeSlideId || !file) {
       return;
     }
-    const currentSlide = getDeckForDate().infoSlides.find((slide) => slide.id === safeSlideId);
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = String(currentSlide?.mediaId || "").trim() || createLocalMediaId(safeKind, "slide-media");
+    const mediaId = createLocalMediaId(safeKind, "slide-media", file);
     const updatedAt = new Date().toISOString();
-    cacheLocalMediaAttachment(mediaId, file, safeKind);
-    persistLocalMediaAttachment(mediaId, safeKind, file, handle);
+    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
     writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
       infoSlides: deck.infoSlides.map((slide) =>
@@ -3214,7 +3225,7 @@ export function createPresentationModeController(dependencies = {}) {
     render();
   }
 
-  function attachLocalMediaToTextBox(slideId = "", boxId = "", kind = "image", file = null, handle = null) {
+  async function attachLocalMediaToTextBox(slideId = "", boxId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}) {
     const safeSlideId = String(slideId || "").trim();
     const safeBoxId = String(boxId || "").trim();
     const safeKind = kind === "video" ? "video" : "image";
@@ -3223,11 +3234,10 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = String(currentBox.mediaId || "").trim() || createLocalMediaId(safeKind, "media");
+    const mediaId = createLocalMediaId(safeKind, "media", file);
     const field = getTextBoxField(safeBoxId);
     const updatedAt = new Date().toISOString();
-    cacheLocalMediaAttachment(mediaId, file, safeKind);
-    persistLocalMediaAttachment(mediaId, safeKind, file, handle);
+    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
     writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
       textBoxes: normalizeTextBoxes({
@@ -3259,60 +3269,37 @@ export function createPresentationModeController(dependencies = {}) {
     render();
   }
 
-  function usePickedLocalMedia(safeKind = "image", selection = {}, options = {}) {
+  async function usePickedLocalMedia(safeKind = "image", selection = {}, options = {}, ensureCurrent = () => {}) {
     const file = selection?.file || null;
     if (!file) return;
     if (options?.infoSlideId) {
-      attachLocalMediaToInfoSlide(options.infoSlideId, safeKind, file, selection.handle || null);
-      return;
+      return attachLocalMediaToInfoSlide(options.infoSlideId, safeKind, file, selection.handle || null, ensureCurrent);
     }
     if (options?.slideId && options?.textBoxId) {
-      attachLocalMediaToTextBox(options.slideId, options.textBoxId, safeKind, file, selection.handle || null);
-      return;
+      return attachLocalMediaToTextBox(options.slideId, options.textBoxId, safeKind, file, selection.handle || null, ensureCurrent);
     }
-    addLocalMediaTextBox(safeKind, file, selection.handle || null);
+    return addLocalMediaTextBox(safeKind, file, selection.handle || null, options, ensureCurrent);
   }
+
+  const mediaImport = createPresentationMediaImport({
+    win, documentRef,
+    getContext: options => {
+      const slide = buildModel().slides[state.slideIndex];
+      return state.isOpen && !state.presenting && slide && !slide.readOnly
+        ? { date: state.dateValue, meeting: state.meetingType, slideId: slide.id, ...options } : null;
+    },
+    isCurrent: context => {
+      const slide = buildModel().slides[state.slideIndex];
+      return state.isOpen && !state.presenting && context.date === state.dateValue && context.meeting === state.meetingType
+        && slide?.id === context.slideId && !slide.readOnly
+        && (!context.textBoxId || getDeckForDate().textBoxes?.[context.slideId]?.some(box => box.id === context.textBoxId));
+    },
+    apply: usePickedLocalMedia,
+    onDone: focusActiveTextElement,
+  });
 
   function openLocalMediaPicker(kind = "image", options = {}) {
-    const safeKind = kind === "video" ? "video" : "image";
-    if (state.presenting || !documentRef?.createElement) {
-      return;
-    }
-    if (canPickPresentationMediaHandle(safeKind, win)) {
-      Promise.resolve(pickPresentationMediaHandle(safeKind, win))
-        .then((selection) => usePickedLocalMedia(safeKind, selection, options))
-        .catch((error) => {
-          if (error?.name !== "AbortError") {
-            openLocalMediaInput(safeKind, options);
-          }
-        });
-      return;
-    }
-    openLocalMediaInput(safeKind, options);
-  }
-
-  function openLocalMediaInput(safeKind = "image", options = {}) {
-    const input = documentRef.createElement("input");
-    input.type = "file";
-    input.accept = safeKind === "video" ? "video/*" : "image/*";
-    input.style.position = "fixed";
-    input.style.left = "-9999px";
-    input.style.top = "-9999px";
-    input.setAttribute("aria-hidden", "true");
-    input.addEventListener(
-      "change",
-      () => {
-        const file = input.files?.[0] || null;
-        input.remove?.();
-        if (!file) {
-          return;
-        }
-        usePickedLocalMedia(safeKind, { file }, options);
-      },
-      { once: true }
-    );
-    documentRef.body?.appendChild?.(input);
-    input.click?.();
+    return mediaImport.open(kind === 'video' ? 'video' : 'image', options);
   }
 
   function addSymbolTextBox(symbol = "") {
@@ -5282,7 +5269,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     const dragHandle = event.target.closest("[data-presentation-drag-text-box]");
-    if (dragHandle && !event.target.closest("[data-lineup-color]")) {
+    if (dragHandle && !event.target.closest("[data-lineup-color], video, button")) {
       beginTextBoxDrag(event, dragHandle);
       return;
     }

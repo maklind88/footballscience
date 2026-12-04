@@ -408,7 +408,7 @@ export function createPresentationModeRenderer(options = {}) {
   function renderInsertControl(model = {}) {
     return `<details class="presentation-insert-menu" data-presentation-insert-menu>
       <summary class="presentation-tool-button presentation-insert-button presentation-command-icon" aria-label="Insert content" title="Insert content">${renderToolbarIcon("insert")}</summary>
-      ${renderInsertGallery({ model, shapes: shapeOptions, symbols: symbolOptions, escapeHtml })}
+      ${renderInsertGallery({ escapeHtml })}
     </details>`;
   }
 

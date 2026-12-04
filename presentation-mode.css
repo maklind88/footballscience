@@ -1,3 +1,4 @@
+@import url("./src/modules/presentation-mode/presentation-insert.css");
 @import url("./src/modules/presentation-mode/presentation-style-panel.css");
 @import url("./src/modules/presentation-mode/presentation-color-panel.css");
 @import url("./src/modules/presentation-mode/presentation-motion-panel.css");
@@ -979,93 +980,6 @@ body.is-presentation-mode-open {
     linear-gradient(180deg, rgba(15, 23, 42, .98), rgba(8, 15, 20, .98)),
     #0f172a;
   box-shadow: 0 24px 60px rgba(0, 0, 0, .42);
-}
-
-.presentation-insert-section {
-  min-width: 0;
-  display: grid;
-  gap: .4rem;
-  align-content: start;
-}
-
-.presentation-insert-section.is-primary {
-  grid-row: span 2;
-}
-
-.presentation-insert-section > strong {
-  color: rgba(248, 250, 252, .76);
-  font-size: .64rem;
-  font-weight: 920;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-
-.presentation-insert-section > button {
-  min-width: 0;
-  min-height: 3.15rem;
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  gap: .6rem;
-  align-items: center;
-  padding: .48rem .58rem;
-  text-align: left;
-}
-
-.presentation-insert-section > button:hover,
-.presentation-insert-section > button:focus-visible,
-.presentation-insert-chip-grid button:hover,
-.presentation-insert-chip-grid button:focus-visible {
-  border-color: rgba(125, 211, 252, .42);
-  background: rgba(56, 189, 248, .12);
-}
-
-.presentation-insert-section > button span:not(.presentation-keynote-icon) {
-  min-width: 0;
-  display: grid;
-  gap: .12rem;
-}
-
-.presentation-insert-section > button strong {
-  overflow: hidden;
-  color: #f8fafc;
-  font-size: .82rem;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentation-insert-section > button small {
-  overflow: hidden;
-  color: rgba(203, 213, 225, .66);
-  font-size: .62rem;
-  font-weight: 760;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentation-insert-chip-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .34rem;
-}
-
-.presentation-insert-chip-grid button {
-  min-width: 0;
-  min-height: 2.2rem;
-  display: flex;
-  align-items: center;
-  gap: .42rem;
-  padding: 0 .48rem;
-}
-
-.presentation-insert-chip-grid button > span:not(.presentation-shape-preview) {
-  overflow: hidden;
-  color: #f8fafc;
-  font-size: .68rem;
-  font-weight: 850;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .presentation-new-slide-heading {

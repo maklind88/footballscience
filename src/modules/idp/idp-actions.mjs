@@ -143,6 +143,11 @@ function normalizeDashboardPayload(payload = {}, fallbackPlayers = []) {
   return [...fallbackOrder, ...extraOrder].map((playerId) => playerMap.get(playerId)).filter(Boolean);
 }
 
+export function getIdpDashboardStatuses(payload, squadState) {
+  const entries = normalizeDashboardPayload(payload, buildIdpDashboardFromSquadState(squadState));
+  return new Map(entries.map(({ profile, overallStatus }) => [profile.playerId, overallStatus]));
+}
+
 function mergePlayerPayloadWithFallback(detail = {}, fallbackDetail = null) {
   if (!fallbackDetail) return detail;
   const profile = mergeProfileWithFallback(detail.profile || {}, fallbackDetail.profile || {});

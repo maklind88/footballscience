@@ -206,6 +206,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     buildSquadDataQualityReport: deps.buildSquadDataQualityReport,
     buildSquadSessionPlannerContracts: deps.buildSquadSessionPlannerContracts,
     canCurrentUserEditWorkspace: deps.canCurrentUserEditWorkspace,
+    canViewIdp: deps.canViewIdp,
     canViewPrivateMedicalDetails: deps.canViewPrivateMedicalDetails,
     cloneMedicalState: deps.cloneMedicalState,
     commitMedicalClinicalState: deps.commitMedicalClinicalState,

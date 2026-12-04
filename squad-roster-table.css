@@ -240,6 +240,46 @@
   overflow-wrap: anywhere;
 }
 
+.squad-table .squad-idp-work-status {
+  --squad-idp-status-color: var(--fs-text-muted);
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: .25rem;
+  padding: .25rem .45rem;
+  border-radius: 6px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.squad-table .squad-idp-work-status::before {
+  content: "";
+  flex: 0 0 .36rem;
+  height: .36rem;
+  border-radius: 50%;
+  background: var(--squad-idp-status-color);
+}
+
+.squad-table .squad-idp-work-status.is-good { --squad-idp-status-color: var(--fs-success); }
+.squad-table .squad-idp-work-status.is-warning { --squad-idp-status-color: var(--fs-warning); }
+.squad-table .squad-idp-work-status.is-info { --squad-idp-status-color: var(--fs-info); }
+
+.squad-table a.squad-idp-work-status {
+  color: var(--fs-control-action);
+  text-decoration: none;
+}
+
+.squad-table a.squad-idp-work-status:hover { text-decoration: underline; }
+
+.squad-table .squad-idp-work-status svg {
+  flex: 0 0 .72rem;
+  height: .72rem;
+}
+
 @media (min-width: 821px) {
   .platform-player-profiles-view .squad-player-row:last-child > td {
     border-bottom: 0;
@@ -582,6 +622,10 @@ body.is-dark-mode .platform-player-profiles-view .squad-new-player-temporary-fie
 
   .platform-player-profiles-view .squad-idp-cell small {
     max-width: none;
+  }
+
+  .squad-table a.squad-idp-work-status {
+    min-height: 2.75rem;
   }
 
   .platform-player-profiles-view .squad-empty-table-row {

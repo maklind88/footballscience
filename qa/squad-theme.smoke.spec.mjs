@@ -88,6 +88,60 @@ async function openSquad(page, mode, width) {
   return { view, search };
 }
 
+test("Squad shows Player Development status and opens the matching player's Clip Bank", async ({ page }) => {
+  const playerName = "Contrast QA Injured";
+  const profile = { player_id: injured, player_name: playerName, status: "active" };
+  const focus = { id: "qa-current-focus", player_id: injured, title: "Receive under pressure", status: "Active" };
+  const dashboard = [
+    { profile, focus, overallStatus: "New Clips To Review", newClipCount: 1 },
+    {
+      profile: { player_id: available, player_name: "Contrast QA Available", status: "active" },
+      focus: { ...focus, player_id: available },
+      overallStatus: "Needs Evidence",
+    },
+  ];
+  await page.route("**/api/idp?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("action") === "dashboard") return route.fulfill({ json: { players: dashboard } });
+    if (query.get("action") === "player" && query.get("playerId") === injured) {
+      return route.fulfill({ json: {
+        profile, focuses: [focus],
+        clipBank: [{ id: "qa-status-clip", playerId: injured, videoTitle: "Squad status training clip", status: "New" }],
+      } });
+    }
+    return route.fulfill({ json: {} });
+  });
+
+  const { view, search } = await openSquad(page, "light", 1418);
+  const cell = (id) => view.locator(`[data-player-profile-select="${id}"] .squad-table-idp`);
+  await expect(cell(available)).toHaveText("Needs Observation");
+  await search.fill(playerName);
+  await expect(cell(available)).toHaveCount(0);
+  const shortcut = cell(injured).getByRole("link", { name: `Clips to Review for ${playerName}. Open Clip Bank.` });
+  await expect(shortcut).toBeVisible();
+  await shortcut.press("Enter");
+
+  const idpView = page.locator('[data-workspace-view="idp"].is-active');
+  await expect(idpView.getByRole("heading", { name: playerName, exact: true })).toBeVisible();
+  const clipBank = idpView.getByRole("button", { name: "Clip Bank", exact: true });
+  await expect(clipBank).toHaveAttribute("aria-pressed", "true");
+  await expect(clipBank).toBeFocused();
+  await expect(idpView.locator(".idp-clip-bank-row").filter({ hasText: "Squad status training clip" })).toBeVisible();
+});
+
+test("Squad keeps IDP shortcuts hidden when Player Development access is refused", async ({ page }) => {
+  await page.route("**/api/idp?action=dashboard", (route) => route.fulfill({
+    status: 403,
+    json: { reason: "Access denied." },
+  }));
+  const denied = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/idp" && response.status() === 403);
+  const { view } = await openSquad(page, "light", 390);
+  await denied;
+  const row = view.locator(`[data-player-profile-select="${injured}"]`);
+  await expect(row.locator('[data-squad-idp-status=""]')).toBeVisible();
+  await expect(view.locator("[data-squad-idp-link]")).toHaveCount(0);
+});
+
 test("Squad uses one availability column for the selected dates on desktop and mobile", async ({ page }) => {
   const { view } = await openSquad(page, "light", 1418);
   const squad = view.locator('[data-squad-roster-section="squad"]');

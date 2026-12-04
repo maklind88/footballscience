@@ -1,4 +1,6 @@
 import { renderSquadAvailabilityTrigger } from "./squad-availability-period-controls.mjs";
+import { coachLabel, statusTone } from "../idp/idp-status-presentation.mjs";
+import { getIdpClipBankHref } from "../idp/idp-player-route.mjs";
 
 const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
 
@@ -85,11 +87,23 @@ export function createSquadRosterRenderer({
     return `<span class="squad-age-cell">${escapeHtml(age || "-")}</span>`;
   };
 
-  const renderIdpCell = (player) => {
+  const renderIdpCell = (player, overallStatus) => {
+    if (overallStatus) {
+      const label = escapeHtml(coachLabel(overallStatus));
+      const badgeClass = `squad-idp-work-status is-${statusTone(overallStatus)}`;
+      const badge = overallStatus === "New Clips To Review"
+        ? `<a class="${badgeClass}" data-squad-idp-link href="${escapeHtml(getIdpClipBankHref(player.id))}"
+            aria-label="${label} for ${escapeHtml(player.name)}. Open Clip Bank." title="Open Clip Bank">
+            ${label}
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>`
+        : `<span class="${badgeClass}">${label}</span>`;
+      return `<div class="squad-idp-cell" data-squad-idp-status="${escapeHtml(overallStatus)}">${badge}</div>`;
+    }
     const statusOption = getPlayerProfileOption(playerProfileIdpStatusOptions, player.idp?.status || "none", playerProfileIdpStatusOptions[0]);
     const detail = getPlayerProfileIdpFollowUpLabel(player, statusOption);
     return `
-    <div class="squad-idp-cell">
+    <div class="squad-idp-cell" data-squad-idp-status="">
       <span class="squad-option-pill is-idp-${escapeHtml(statusOption.key)}">${escapeHtml(statusOption.label)}</span>
       ${detail ? `<small>${escapeHtml(detail)}</small>` : ""}
     </div>
@@ -161,7 +175,7 @@ export function createSquadRosterRenderer({
       <td class="squad-table-age" data-label="Age">${renderAgeCell(player)}</td>
       <td class="squad-table-roles" data-label="Roles">${renderRoleCell(player)}</td>
       <td class="squad-table-status" data-label="Status">${renderStatusChip(effectiveStatus, medicalSnapshot)}</td>
-      <td class="squad-table-idp" data-label="IDP">${renderIdpCell(player)}</td>
+      <td class="squad-table-idp" data-label="IDP">${renderIdpCell(player, options.idpStatuses?.get(player.id))}</td>
       <td class="squad-table-availability" data-label="Availability">
         ${renderAvailabilityCell(availability, availabilityPending ? "Loading availability" : "No training data", { pending: availabilityPending })}
       </td>
@@ -237,6 +251,7 @@ export function createSquadRosterRenderer({
       includeTrainingAvailability: summaries.includeTrainingAvailability !== false,
       medicalSnapshotContext: summaries.medicalSnapshotContext,
       medicalSnapshotsByPlayerId: summaries.medicalSnapshotsByPlayerId,
+      idpStatuses: summaries.idpStatuses,
     };
     let matchedPlayers = visiblePlayers;
     const { statusFilter } = summaries;

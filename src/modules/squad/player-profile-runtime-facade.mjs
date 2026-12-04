@@ -5,6 +5,7 @@ import { createPlayerProfileRuntimeWriteService } from "./player-profile-runtime
 import { playerProfileSaveFailureMessage } from "./player-profile-feedback.mjs";
 import { createSquadMedicalStatusService } from "./squad-medical-status-service.mjs";
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
+import { createSquadIdpStatusFeed } from "./squad-idp-status-feed.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -44,6 +45,36 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
   }
+
+  const idpStatusFeed = createSquadIdpStatusFeed({
+    getScope: () => deps.canViewIdp?.() && deps.getCurrentPlatformUser?.()?.id ? getEditScope() : "",
+    getAuthToken: deps.getPlatformApiAccessToken,
+    getSquadState: getProfilesState,
+    onUpdate: updateRosterIdpCells,
+  });
+
+  function updateRosterIdpCells() {
+    const workspace = ui.playerProfilesWorkspace;
+    if (!workspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) return;
+    const statuses = idpStatusFeed.getStatuses();
+    const players = new Map((getProfilesState()?.players || []).map((player) => [player.id, player]));
+    for (const row of workspace.querySelectorAll(".squad-player-row")) {
+      const player = players.get(row.dataset.playerProfileSelect);
+      const cell = row.querySelector(".squad-table-idp");
+      if (!player || !cell) continue;
+      const status = statuses.get(player.id) || "";
+      if (cell.firstElementChild?.dataset.squadIdpStatus === status) continue;
+      const linkHadFocus = cell.contains(win.document?.activeElement);
+      cell.innerHTML = deps.squadRosterRenderer.renderIdpCell(player, status);
+      if (linkHadFocus) (cell.querySelector("a") || row).focus({ preventScroll: true });
+    }
+  }
+
+  win.addEventListener?.("pageshow", (event) => {
+    if (event.persisted && ui.playerProfilesWorkspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) {
+      void idpStatusFeed.refresh({ force: true });
+    }
+  });
 
   function updateEditSaveFeedback(form, failedPlayerId = "") {
     const feedback = form.querySelector?.("[data-player-profile-save-feedback]");
@@ -249,6 +280,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, {
       ...summaries,
       availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
+      idpStatuses: idpStatusFeed.getStatuses(),
       statusFilter: getRosterStatusFilter(),
     });
   }
@@ -349,6 +381,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     });
     queuePlayerProfileAgeHydration();
     squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
+    void idpStatusFeed.refresh();
     deps.onWorkspaceRendered?.();
   }
 

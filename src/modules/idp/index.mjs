@@ -39,6 +39,7 @@ import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-pl
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { getIdpHistoryFeedback, syncIdpHistoryFeedback } from "./idp-history-feedback.mjs";
+import { getIdpPlayerRoute } from "./idp-player-route.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -320,8 +321,17 @@ function ensureRuntime(context = {}) {
 async function boot(activeRuntime) {
   if (activeRuntime.initialized) return;
   activeRuntime.initialized = true;
+  const route = getIdpPlayerRoute(activeRuntime.context.win.location?.search);
   await activeRuntime.actions.loadDashboard();
   const state = activeRuntime.store.getState();
+  if (route && !state.ui.selectedPlayerId && state.dashboardPlayers.some((entry) => entry.profile.playerId === route.playerId)) {
+    await activeRuntime.actions.selectPlayer(route.playerId, { profileView: route.profileView });
+    if (activeRuntime.store.getState().ui.selectedPlayerId === route.playerId) {
+      if (route.profileView === "clip-bank") focusClipBankTab(activeRuntime);
+      scrollWorkspaceTop(activeRuntime);
+    }
+    return;
+  }
   const playerId = state.ui.selectedPlayerId || "";
   if (playerId) {
     await activeRuntime.actions.selectPlayer(playerId, { preserveProfileView: true });

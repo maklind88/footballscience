@@ -1,3 +1,4 @@
+import { coachLabel, statusTone } from "./idp-status-presentation.mjs";
 import { renderGameModelField } from "./game-model/action-renderer.mjs";
 import {
   idpDevelopmentCategories,
@@ -52,23 +53,6 @@ function escapeHtml(value = "") {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-function coachLabel(value = "") {
-  return String(value ?? "")
-    .replace(/^New Clips To Review$/, "Clips to Review")
-    .replace(/\bNeeds Evidence\b/g, "Needs Observation")
-    .replace(/\bAdd Evidence\b/g, "Add Observation")
-    .replace(/\bAdd evidence\b/g, "Add observation")
-    .replace(/\bMarked As Evidence\b/g, "Marked As Observation")
-    .replace(/\bHas Evidence\b/g, "Has Observation")
-    .replace(/\bFirst Evidence Added\b/g, "First Observation Added")
-    .replace(/\bEvidence added\b/g, "Observation added")
-    .replace(/\bEvidence queue\b/g, "Observation queue")
-    .replace(/\bEvidence summary\b/g, "Observation summary")
-    .replace(/\bEvidence type\b/g, "Observation type")
-    .replace(/\bEvidence\b/g, "Observations")
-    .replace(/\bevidence\b/g, "observations");
 }
 
 function optionList(options = [], selected = "", labelFormatter = (option) => option) {
@@ -222,16 +206,6 @@ function initialsFromName(value = "", fallback = "IDP") {
   if (!parts.length) return fallback.slice(0, 3).toUpperCase();
   if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
   return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
-}
-
-function statusTone(status = "") {
-  const normalized = String(status).toLowerCase();
-  if (normalized === "active" || normalized.includes("track")) return "good";
-  if (normalized.includes("no active idp") || normalized.includes("inactive") || normalized.includes("paused")) return "neutral";
-  if (normalized.includes("due") || normalized.includes("needs") || normalized.includes("no active focus")) return "warning";
-  if (normalized.includes("ready")) return "good";
-  if (normalized.includes("new clips")) return "info";
-  return "neutral";
 }
 
 function renderPlayerStatusBadge(status, playerName, { inProfile = false } = {}) {

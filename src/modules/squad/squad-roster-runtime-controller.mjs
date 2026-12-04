@@ -36,13 +36,14 @@ export function createSquadRosterRuntimeController(options = {}) {
     return !workspaceView || workspaceView.classList?.contains("is-active");
   }
 
-  function restoreFocusedPlayer(listPanel, focusedPlayerId) {
+  function restoreFocusedPlayer(listPanel, focusedPlayerId, idpLinkHadFocus) {
     if (!focusedPlayerId) {
       return;
     }
-    Array.from(listPanel.querySelectorAll("[data-player-profile-select]"))
-      .find((row) => row.dataset?.playerProfileSelect === focusedPlayerId)
-      ?.focus?.({ preventScroll: true });
+    const row = Array.from(listPanel.querySelectorAll("[data-player-profile-select]"))
+      .find((playerRow) => playerRow.dataset?.playerProfileSelect === focusedPlayerId);
+    const idpLink = idpLinkHadFocus && row?.querySelector?.("[data-squad-idp-link]");
+    (idpLink || row)?.focus?.({ preventScroll: true });
   }
 
   function renderListOnly(renderOptions = {}) {
@@ -70,6 +71,7 @@ export function createSquadRosterRuntimeController(options = {}) {
     const visiblePlayers = options.getVisiblePlayerProfiles?.() || [];
     const activeElement = win.document?.activeElement;
     const periodTriggerHadFocus = activeElement?.matches?.(squadAvailabilityTriggerSelector);
+    const idpLinkHadFocus = activeElement?.matches?.("[data-squad-idp-link]");
     const focusedPlayerId = activeElement && listPanel.contains(activeElement)
       ? activeElement.closest?.("[data-player-profile-select]")?.dataset?.playerProfileSelect || ""
       : "";
@@ -93,7 +95,7 @@ export function createSquadRosterRuntimeController(options = {}) {
     if (periodTriggerHadFocus) {
       listPanel.querySelector(squadAvailabilityTriggerSelector)?.focus({ preventScroll: true });
     } else {
-      restoreFocusedPlayer(listPanel, focusedPlayerId);
+      restoreFocusedPlayer(listPanel, focusedPlayerId, idpLinkHadFocus);
     }
     options.queueAgeHydration?.();
     if (!medicalSnapshotsByPlayerId && renderOptions.includeTrainingAvailability !== true) {

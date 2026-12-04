@@ -255,6 +255,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       renderRosterListOnly();
       return;
     }
+    if (event.target.closest("[data-squad-idp-link]")) return;
     const selectButton = event.target.closest("[data-player-profile-select]");
     if (selectButton) {
       lastDialogTrigger = { kind: "player", playerId: selectButton.dataset.playerProfileSelect || "" };
@@ -415,7 +416,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       }
       return;
     }
-    if (event.key !== "Enter" && event.key !== " ") {
+    if (event.target.closest?.("[data-squad-idp-link]") || (event.key !== "Enter" && event.key !== " ")) {
       return;
     }
     const selectRow = event.target.closest("[data-player-profile-select]");

@@ -109,6 +109,8 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     if (!videoRef) return;
     video.pause();
     video.removeAttribute("src");
+    delete video.dataset.startMs;
+    delete video.dataset.endMs;
     win.URL.revokeObjectURL(videoRef.objectUrl);
     videoRef = null;
   }
@@ -124,6 +126,8 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
       return;
     }
     const seconds = (range.endMs - range.startMs) / 1000;
+    video.dataset.startMs = String(range.startMs);
+    video.dataset.endMs = String(range.endMs);
     rangeText.textContent = `${formatClipTime(range.startMs)} – ${formatClipTime(range.endMs)} · ${seconds} seconds`;
     video.currentTime = range.startMs / 1000;
     if (!saving && !shared) status.textContent = "";

@@ -1,3 +1,5 @@
+import { bindPlatformVideoWheel } from "../modules/platform/video-wheel-gestures.mjs";
+
 const noop = () => {};
 const asyncNoop = async () => {};
 
@@ -17,6 +19,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   const win = deps.win;
   const ui = deps.ui || {};
   if (!documentRef || !win) return;
+  bindPlatformVideoWheel(win);
 
   const getHubState = typeof deps.getHubState === "function" ? deps.getHubState : () => null;
   const getCurrentPlatformUser = deps.getCurrentPlatformUser || (() => null);

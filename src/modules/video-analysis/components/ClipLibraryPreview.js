@@ -103,6 +103,8 @@ export function renderClipPreviewOverlay(state = {}, clips = []) {
                 <video
                   class="video-analysis-clip-library-preview__video"
                   data-video-analysis-clip-library-video
+                  data-start-ms="${escapeHtml(String(startMs))}"
+                  data-end-ms="${escapeHtml(String(endMs))}"
                   src="${escapeHtml(state.videoRef.objectUrl)}"
                   playsinline
                   preload="metadata"

@@ -107,6 +107,12 @@ test('the regular Sessions URL cold-starts read-only and preserves accepted, pen
   const writesBefore = backend.writes.length;
   const { page, privateRequests, boundary } = await openOffline({ before });
   await assertOfflineWork(page);
+  const gesture = await page.evaluate(() => {
+    const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: -100 });
+    document.body.dispatchEvent(wheel);
+    return { overscrollX: getComputedStyle(document.documentElement).overscrollBehaviorX, canceled: wheel.defaultPrevented };
+  });
+  expect(gesture).toEqual({ overscrollX: "none", canceled: true });
   const peer = await context.newPage();
   await peer.goto(workspace);
   await expect(peer.locator('[data-session-offline-readonly]')).toHaveAttribute('aria-busy', 'false');

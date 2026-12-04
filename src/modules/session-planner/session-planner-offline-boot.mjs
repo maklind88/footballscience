@@ -1,7 +1,9 @@
 import { readPreparedSessionsOffline, sessionsOfflinePreparationKey } from "../../core/sessions-offline-access/access.mjs";
+import { bindPlatformVideoWheel } from "../platform/video-wheel-gestures.mjs";
 import { createSessionPlannerRenderer } from "./session-planner-renderer.mjs";
 import { createSessionPlannerWorkspaceRenderer, renderSessionPlannerBuilderFields } from "./session-planner-workspace-renderer.mjs";
 
+bindPlatformVideoWheel(window);
 const root = document.getElementById("sessionPlannerWorkspace");
 const onlineRoute = "/?workspace=session-planner";
 const openOnline = '<a href="' + onlineRoute + '">Open Sessions online</a>';

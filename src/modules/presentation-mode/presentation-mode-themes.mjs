@@ -44,10 +44,10 @@ export const presentationThemeOptions = Object.freeze([
   {
     value: "recovery",
     label: "Recovery",
-    accentColor: "#2dd4bf",
-    textColor: "#ecfeff",
-    backgroundColor: "#06231f",
-    glowColor: "#14b8a6",
+    accentColor: "#0f766e",
+    textColor: "#14332f",
+    backgroundColor: "#f4f5ed",
+    glowColor: "#b7d9c6",
   },
   {
     value: "filmroom",
@@ -68,10 +68,10 @@ export const presentationThemeOptions = Object.freeze([
   {
     value: "medical",
     label: "Medical Calm",
-    accentColor: "#34d399",
-    textColor: "#f8fafc",
-    backgroundColor: "#0f172a",
-    glowColor: "#0d9488",
+    accentColor: "#087e8b",
+    textColor: "#13333e",
+    backgroundColor: "#edf6f8",
+    glowColor: "#b4dce3",
   },
   {
     value: "clean",
@@ -142,6 +142,20 @@ export function getReadablePresentationTextColor(backgroundColor = "", preferred
   return darkContrast > lightContrast ? readableDarkTextColor : readableLightTextColor;
 }
 
+export function getPresentationThemeTint(style = {}) {
+  const background = normalizeHexColor(style.backgroundColor, '#08120f');
+  const tint = normalizeHexColor(style.glowColor, background);
+  return '#' + [1,3,5].map(i => Math.round(parseInt(background.slice(i,i+2),16) * .92 + parseInt(tint.slice(i,i+2),16) * .08).toString(16).padStart(2,'0')).join('');
+}
+
+export function getPresentationThemeFamily(style) {
+  return getColorLuminance(style.backgroundColor) > .4 ? 'light' : 'dark';
+}
+
+export function getMatchingPresentationTheme(style) {
+  return presentationThemeOptions.find(theme => theme.value !== 'custom' && ['backgroundColor','textColor','accentColor','glowColor'].every(key => theme[key].toLowerCase() === style[key]?.toLowerCase()));
+}
+
 export function getPresentationThemePreset(value = defaultTheme) {
   return presentationThemeMap.get(String(value || "").trim()) || presentationThemeMap.get(defaultTheme);
 }
@@ -154,11 +168,17 @@ export function normalizePresentationSlideStyle(style = {}, fallback = {}) {
   const preset = theme === "custom" ? fallbackTheme : getPresentationThemePreset(theme);
   const backgroundColor = normalizeHexColor(style.backgroundColor, fallback.backgroundColor || preset.backgroundColor);
   const preferredTextColor = normalizeHexColor(style.textColor, fallback.textColor || preset.textColor);
+  const glowColor = normalizeHexColor(style.glowColor, fallback.glowColor || preset.glowColor);
+  const tint = getPresentationThemeTint({ backgroundColor, glowColor });
+  const candidates = [preferredTextColor, readableLightTextColor, readableDarkTextColor, '#ffffff', '#000000'];
+  const worstContrast = color => Math.min(getContrastRatio(backgroundColor, color), getContrastRatio(tint, color));
+  const textColor = candidates.find(color => worstContrast(color) >= minimumTextContrast)
+    || candidates.sort((a,b) => worstContrast(b) - worstContrast(a))[0];
   return {
     theme,
     accentColor: normalizeHexColor(style.accentColor, fallback.accentColor || preset.accentColor),
-    textColor: getReadablePresentationTextColor(backgroundColor, preferredTextColor),
+    textColor,
     backgroundColor,
-    glowColor: normalizeHexColor(style.glowColor, fallback.glowColor || preset.glowColor),
+    glowColor,
   };
 }

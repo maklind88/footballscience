@@ -1,3 +1,4 @@
+import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
@@ -968,6 +969,11 @@ export function createPresentationModeController(dependencies = {}) {
   const localMediaHydrationIds = new Set();
   let root = null;
   let cancelSlideDialog = null;
+  const themePanel = createThemePanel({
+    getRoot: () => root,
+    getStyle: () => { const model=buildModel(); return normalizePresentationSlideStyle(model.slides[model.slideIndex]?.style); },
+    applyTheme: value => updateCurrentSlideStyle(typeof value === 'string' ? 'theme' : 'palette', value),
+  });
   const stylePanel = createStylePanel({
     getRoot: () => root,
     getContext: () => {
@@ -2721,7 +2727,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function updateCurrentSlideStyle(field, value) {
-    const allowedFields = new Set(["theme", "accentColor", "backgroundColor", "glowColor", "textColor"]);
+    const allowedFields = new Set(["theme", "palette", "accentColor", "backgroundColor", "glowColor", "textColor"]);
     if (!allowedFields.has(field)) {
       return;
     }
@@ -2732,7 +2738,9 @@ export function createPresentationModeController(dependencies = {}) {
     writeDeckForDate(state.dateValue, (deck) => {
       const currentStyle = normalizePresentationSlideStyle(deck.slideStyles?.[currentSlide.id], currentSlide.style);
       let nextStyle;
-      if (field === "theme") {
+      if (field === "palette") {
+        nextStyle = normalizePresentationSlideStyle(value, currentStyle);
+      } else if (field === "theme") {
         const themeValue = String(value || "").trim();
         if (themeValue === "custom") {
           nextStyle = normalizePresentationSlideStyle({ ...currentStyle, theme: "custom" }, currentSlide.style);
@@ -5018,6 +5026,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (stylePanel.handle(event)) return;
+    if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (event.target.closest("[data-presentation-delete-object]")) { deleteSelectedObject(); return; }
     if (lineupEditor.click(event)) return;
@@ -5310,6 +5319,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (stylePanel.handle(event)) return;
+    if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (handleAssetLibraryEvent(event)) return;
     objectTools.input(event);
@@ -5420,6 +5430,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (stylePanel.handle(event)) return;
+    if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (lineupEditor.change(event)) return;
     const setPieceSpeed = event.target.closest("[data-presentation-set-piece-speed]");
@@ -5552,6 +5563,7 @@ export function createPresentationModeController(dependencies = {}) {
       }
       return;
     }
+    if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (shouldCommitPresentationTextOnEnter(event, event.target)) {
       event.preventDefault();

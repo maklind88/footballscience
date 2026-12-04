@@ -287,11 +287,11 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator(".presentation-control-brand")).not.toContainText("Matchday Presentation Training");
   await expect(presentation.locator(".presentation-pass-controls label > span", { hasText: /^Date$/ })).toHaveCount(0);
   await expect(presentation.locator("[data-presentation-theme-menu]")).toBeVisible();
-  await expect(presentation.locator("[data-presentation-theme-menu] summary")).toHaveText("Theme");
+  await expect(presentation.locator("[data-presentation-theme-menu] > summary")).toHaveAttribute("aria-label", "Open slide theme picker");
   await expect(presentation.locator("[data-presentation-theme-preset='stadium']")).toBeHidden();
-  await expect(presentation.locator("[data-presentation-style-field='theme']")).toHaveValue("whiteboard");
   await expect(presentation.locator("[data-presentation-delete-slide]")).toBeDisabled();
-  await presentation.locator("[data-presentation-theme-menu] summary").click();
+  await presentation.locator("[data-presentation-theme-menu] > summary").click();
+  await presentation.locator('[data-theme-family="dark"]').click();
   await expect(presentation.locator("[data-presentation-theme-preset='stadium']")).toBeVisible();
   const themeMenuLayout = await presentation.evaluate(() => {
     const popover = document.querySelector(".presentation-theme-popover");
@@ -302,20 +302,19 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     const slideRect = slide.getBoundingClientRect();
     const buttonStyle = getComputedStyle(button);
     return {
-      aboveSlide: popoverRect.top < slideRect.top,
+      inViewport: popoverRect.left >= 0 && popoverRect.right <= innerWidth && popoverRect.bottom <= innerHeight,
       readableButton: buttonStyle.color === "rgb(211, 223, 230)",
       cardCount: document.querySelectorAll("[data-presentation-theme-preset]").length,
     };
   });
   expect(themeMenuLayout).toMatchObject({
-    aboveSlide: true,
+    inViewport: true,
     readableButton: true,
   });
   expect(themeMenuLayout?.cardCount).toBeGreaterThanOrEqual(9);
   await presentation.locator("[data-presentation-theme-preset='stadium']").click();
   await expect(presentation.locator(".presentation-slide-cover")).toHaveClass(/is-theme-stadium/);
-  await presentation.locator("[data-presentation-theme-menu] summary").click();
-  await presentation.locator("[data-presentation-style-field='theme']").selectOption("matchday");
+  await presentation.locator('[data-presentation-theme-preset="matchday"]').click();
   await expect(presentation.locator(".presentation-slide-cover")).toHaveClass(/is-theme-matchday/);
   const coverTheme = await presentation.locator(".presentation-slide-cover").evaluate((slide) => {
     const style = getComputedStyle(slide);

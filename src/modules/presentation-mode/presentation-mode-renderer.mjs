@@ -1,3 +1,4 @@
+import { renderThemePanel } from "./presentation-theme-panel.mjs";
 import { renderStylePanel } from "./presentation-style-panel.mjs";
 import { renderColorPanel } from "./presentation-color-panel.mjs";
 import { shapeOptions, symbolOptions, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
@@ -13,7 +14,7 @@ import {
 import {
   getReadablePresentationTextColor,
   normalizePresentationSlideStyle,
-  presentationThemeOptions,
+  getPresentationThemeTint,
 } from "./presentation-mode-themes.mjs";
 import { renderPresentationSetPieceBody } from "./presentation-mode-set-pieces.mjs";
 import { renderPresentationLeaderboardBody } from "./presentation-leaderboard-slide.mjs";
@@ -169,64 +170,7 @@ export function createPresentationModeRenderer(options = {}) {
         <summary class="presentation-tool-button presentation-theme-button presentation-command-icon" aria-label="Open slide theme picker" title="Theme">
           ${renderToolbarIcon("theme")}
         </summary>
-        <div class="presentation-theme-popover presentation-menu-panel" role="group" aria-label="Slide theme">
-          ${renderMenuHeader("Theme", escapeHtml)}
-          <div class="presentation-theme-card-grid">
-            ${presentationThemeOptions
-              .filter((theme) => theme.value !== "custom")
-              .map(
-                (theme) => `
-                  <button
-                    type="button"
-                    class="presentation-theme-card ${style.theme === theme.value ? "is-active" : ""}"
-                    data-presentation-theme-preset="${escapeHtml(theme.value)}"
-                    aria-label="${escapeHtml(`Use ${theme.label} theme`)}"
-                    style="--theme-card-accent: ${escapeHtml(theme.accentColor)}; --theme-card-bg: ${escapeHtml(theme.backgroundColor)}; --theme-card-glow: ${escapeHtml(theme.glowColor)}; --theme-card-text: ${escapeHtml(theme.textColor)};"
-                  >
-                    <span class="presentation-theme-card-preview" aria-hidden="true">
-                      <i></i>
-                      <b></b>
-                    </span>
-                    <strong>${escapeHtml(theme.label)}</strong>
-                  </button>
-                `
-              )
-              .join("")}
-          </div>
-          <label class="presentation-theme-select">
-            <span>Theme</span>
-            <select data-presentation-style-field="theme" aria-label="Slide theme preset">
-              ${presentationThemeOptions
-                .map(
-                  (theme) =>
-                    `<option value="${escapeHtml(theme.value)}" ${style.theme === theme.value ? "selected" : ""}>${escapeHtml(theme.label)}</option>`
-                )
-                .join("")}
-            </select>
-          </label>
-          <div class="presentation-theme-swatches" aria-hidden="true">
-            <i style="--swatch: ${escapeHtml(style.accentColor)}"></i>
-            <i style="--swatch: ${escapeHtml(style.backgroundColor)}"></i>
-            <i style="--swatch: ${escapeHtml(style.glowColor)}"></i>
-            <i style="--swatch: ${escapeHtml(style.textColor)}"></i>
-          </div>
-          <label>
-            <span>Accent</span>
-            <input type="color" value="${escapeHtml(style.accentColor)}" data-presentation-style-field="accentColor" aria-label="Slide accent color" />
-          </label>
-          <label>
-            <span>Background</span>
-            <input type="color" value="${escapeHtml(style.backgroundColor)}" data-presentation-style-field="backgroundColor" aria-label="Slide background color" />
-          </label>
-          <label>
-            <span>Glow</span>
-            <input type="color" value="${escapeHtml(style.glowColor)}" data-presentation-style-field="glowColor" aria-label="Slide glow color" />
-          </label>
-          <label>
-            <span>Text</span>
-            <input type="color" value="${escapeHtml(style.textColor)}" data-presentation-style-field="textColor" aria-label="Slide text color" />
-          </label>
-        </div>
+        ${renderThemePanel(style)}
       </details>
     `;
   }
@@ -783,7 +727,7 @@ export function createPresentationModeRenderer(options = {}) {
       <section
         class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
         data-presentation-slide-id="${escapeHtml(slide.id)}"
-        style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-text: ${escapeHtml(style.textColor)};"
+        style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)};"
         aria-label="${escapeHtml(slide.label || "Presentation slide")}"
       >
         ${slide.type === "cover" ? "" : `<div class="presentation-corner-logo">${renderLogo(model.brand)}</div>`}

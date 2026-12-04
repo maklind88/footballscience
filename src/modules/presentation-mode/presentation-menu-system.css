@@ -33,10 +33,6 @@
 .presentation-menu-panel :is(.presentation-symbol-grid, .presentation-theme-card-grid) { gap: 8px; }
 .presentation-menu-panel .presentation-symbol-grid button { min-height: 42px; border-radius: 8px; background: #ffffff04; border: 1px solid #ffffff12; }
 .presentation-menu-panel :is(.presentation-shape-grid, .presentation-symbol-grid) button:hover { background: #ffffff0b; border-color: #91edb65c; }
-.presentation-menu-panel .presentation-theme-card { padding: 8px; gap: 9px; border-radius: 10px; background: #ffffff04; }
-.presentation-menu-panel .presentation-theme-card strong { font: 550 11px/1.3 system-ui; letter-spacing: normal; text-transform: none; }
-.presentation-menu-panel .presentation-theme-card-preview { min-height: 70px; border-radius: 5px; }
-.presentation-menu-panel .presentation-theme-card.is-active { border-color: #91edb6; background: #91edb610; }
 .presentation-menu-panel :is(input[type="search"], select) { min-height: 38px; border-radius: 8px; }
 .presentation-menu-panel .presentation-motion-panel > p { margin-top: 0; color: #b3c6bc; line-height: 1.5; }
 .presentation-menu-panel .presentation-motion-effects { gap: 8px; }

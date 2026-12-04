@@ -307,7 +307,7 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(controlHtml).toContain("<strong>Presentation Mode</strong>");
   expect(controlHtml).toContain("data-presentation-theme-menu");
   expect(controlHtml).toContain("data-presentation-theme-preset");
-  expect(controlHtml).toContain('data-presentation-style-field="theme"');
+  expect(controlHtml).toContain('data-theme-family="light"');
   expect(controlHtml).toContain("Stadium Lights");
   expect(controlHtml).toContain("Tactical Board");
   expect(controlHtml).toContain("Recovery");

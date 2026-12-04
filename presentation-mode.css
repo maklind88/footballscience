@@ -1,3 +1,4 @@
+@import url("./src/modules/presentation-mode/presentation-color-panel.css");
 @import url("./src/modules/presentation-mode/presentation-motion-panel.css");
 @import url("./src/modules/presentation-mode/presentation-player-library.css");
 @import url("./src/modules/presentation-mode/presentation-asset-library.css");
@@ -1792,68 +1793,6 @@ body.is-presentation-mode-open {
 .presentation-send-slide-panel .presentation-send-slide-action:focus-visible {
   border-color: #bbf7d0;
   background: #bbf7d0;
-}
-
-.presentation-color-panel {
-  display: grid;
-  gap: .46rem;
-}
-
-.presentation-color-control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .76rem;
-  align-items: center;
-  padding: .58rem .62rem;
-  border: 1px solid rgba(148, 163, 184, .2);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, .055);
-}
-
-.presentation-color-control:hover,
-.presentation-color-control:focus-within {
-  border-color: rgba(125, 211, 252, .28);
-  background: rgba(148, 163, 184, .11);
-}
-
-.presentation-color-control:has(input:disabled) {
-  opacity: .46;
-}
-
-.presentation-color-control span {
-  min-width: 0;
-  display: grid;
-  gap: .1rem;
-}
-
-.presentation-color-control strong {
-  overflow: hidden;
-  color: rgba(248, 250, 252, .94);
-  font-size: .82rem;
-  font-weight: 920;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentation-color-control small {
-  overflow: hidden;
-  color: rgba(203, 213, 225, .62);
-  font-size: .62rem;
-  font-weight: 760;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentation-control-edit-slot .presentation-text-toolbar .presentation-color-control input[type="color"] {
-  width: 2.25rem;
-  height: 2.25rem;
-  min-height: 0;
-  border: 1px solid rgba(226, 232, 240, .28);
-  border-radius: 8px;
-  padding: .16rem;
-  background: rgba(15, 23, 42, .78);
 }
 
 .presentation-style-panel {

@@ -1,3 +1,4 @@
+import { renderColorPanel } from "./presentation-color-panel.mjs";
 import { shapeOptions, symbolOptions, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
 import { renderAssetLibrary } from "./presentation-asset-library.mjs";
 import { createPresentationOverviewRenderer } from "./presentation-overview-renderer.mjs";
@@ -301,9 +302,10 @@ export function createPresentationModeRenderer(options = {}) {
         "font-size: min(var(--presentation-editable-font-size), var(--presentation-editable-fit-size, var(--presentation-editable-font-size)))"
       );
     }
+    // Keep legacy/theme contrast defaults; a deliberate editor color choice is exact.
     if (style.textColor || slideStyle.textColor) {
       declarations.push(
-        `color: ${getReadablePresentationTextColor(slideStyle.backgroundColor, style.textColor || slideStyle.textColor)}`
+        `color: ${style.textColorExplicit ? normalizeHexColor(style.textColor, slideStyle.textColor) : getReadablePresentationTextColor(slideStyle.backgroundColor, style.textColor || slideStyle.textColor)}`
       );
     }
     const offsetX = Number(style.offsetX);
@@ -490,43 +492,7 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderColorMenu(style = {}) {
-    return renderToolPopover(
-      "Color",
-      `
-        <div class="presentation-color-panel" role="group" aria-label="Color controls">
-          <label class="presentation-color-control" title="Text color">
-            <span>
-              <strong>Text</strong>
-              <small>Selected text</small>
-            </span>
-            <input type="color" value="#f8fafc" data-presentation-active-text-color aria-label="Text color" disabled />
-          </label>
-          <label class="presentation-color-control" title="Shape fill color">
-            <span>
-              <strong>Fill</strong>
-              <small>Shape fill</small>
-            </span>
-            <input type="color" value="#38bdf8" data-presentation-active-shape-fill aria-label="Shape fill color" disabled />
-          </label>
-          <label class="presentation-color-control" title="Shape line color">
-            <span>
-              <strong>Line</strong>
-              <small>Shape outline</small>
-            </span>
-            <input type="color" value="#f8fafc" data-presentation-active-shape-stroke aria-label="Shape line color" disabled />
-          </label>
-          <label class="presentation-color-control" title="Slide background color">
-            <span>
-              <strong>Background</strong>
-              <small>Current slide</small>
-            </span>
-            <input type="color" value="${escapeHtml(style.backgroundColor)}" data-presentation-style-field="backgroundColor" aria-label="Slide background color" />
-          </label>
-        </div>
-      `,
-      "data-presentation-color-menu",
-      { icon: "color" }
-    );
+    return renderToolPopover("Color", renderColorPanel(style.backgroundColor), "data-presentation-color-menu", { icon: "color" });
   }
 
   function renderTextToolbar(model = {}) {

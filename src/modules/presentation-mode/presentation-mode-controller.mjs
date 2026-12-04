@@ -1,3 +1,4 @@
+import { createColorPanel } from "./presentation-color-panel.mjs";
 import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { availableSlideTemplates, getSlideTemplateDefaults, slideTemplateOptions } from "./presentation-slide-templates.mjs";
@@ -407,6 +408,7 @@ function normalizeTextFieldStyles(textFieldStyles = {}) {
                   motion: normalizeMotion(textStyle.motion),
                   fontSize: textStyle.fontSize ? normalizeFontSize(textStyle.fontSize) : "",
                   textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
+                  textColorExplicit: textStyle.textColorExplicit === true ? true : "",
                   offsetX: normalizeTextFieldOffset(textStyle.offsetX),
                   offsetY: normalizeTextFieldOffset(textStyle.offsetY),
                   width: normalizeTextFieldWidth(textStyle.width),
@@ -965,6 +967,18 @@ export function createPresentationModeController(dependencies = {}) {
   const localMediaHydrationIds = new Set();
   let root = null;
   let cancelSlideDialog = null;
+  const colorPanel = createColorPanel({
+    getRoot: () => root,
+    getContext: () => {
+      const model = buildModel(), slide = model.slides[model.slideIndex];
+      return { key: `${state.dateValue}:${state.meetingType}:${slide?.id}:${state.activeShapeTarget?.shapeId || state.activeTextTarget?.field || ''}`, style: normalizePresentationSlideStyle(slide?.style) };
+    },
+    applyColor: (channel, value) => {
+      if (channel === 'text') updateActiveTextStyle('textColor', value);
+      else if (channel === 'fill' || channel === 'line') updateActiveShapeStyle(channel === 'fill' ? 'fillColor' : 'strokeColor', value);
+      else updateCurrentSlideStyle('backgroundColor', value);
+    },
+  });
   const motionPlayback = createMotionPlayback(win);
   const objectTools = createObjectTools({
     getRoot: () => root, getModel: buildModel,
@@ -2790,6 +2804,7 @@ export function createPresentationModeController(dependencies = {}) {
           [target.field]: {
             ...(deck.textFieldStyles?.[target.slideId]?.[target.field] || {}),
             [field]: field === "fontSize" ? (value ? normalizeFontSize(value) : "") : normalizeHexColor(value, "#f8fafc"),
+            ...(field === "textColor" ? { textColorExplicit: true } : {}),
           },
         },
       }),
@@ -2916,8 +2931,11 @@ export function createPresentationModeController(dependencies = {}) {
       fontSize.disabled = !state.activeTextTarget;
     });
     toolbar.querySelectorAll("[data-presentation-active-text-color]").forEach((textColor) => {
-      textColor.value = normalizeHexColor(activeStyle.textColor, "#f8fafc");
-      textColor.disabled = !state.activeTextTarget;
+      const element = getActiveTextElement();
+      const rgb = element && win.getComputedStyle?.(element).color.match(/\d+/g);
+      const displayed = rgb?.length >= 3 ? '#' + rgb.slice(0,3).map(n => Number(n).toString(16).padStart(2,'0')).join('') : '#f8fafc';
+      textColor.value = normalizeHexColor(activeStyle.textColor, displayed);
+      textColor.disabled = !element;
     });
     const activeShape = getActiveShape();
     toolbar.querySelectorAll("[data-presentation-active-shape-fill]").forEach((shapeFill) => {
@@ -2928,6 +2946,7 @@ export function createPresentationModeController(dependencies = {}) {
       shapeStroke.value = normalizeHexColor(activeShape?.strokeColor, "#f8fafc");
       shapeStroke.disabled = !activeShape;
     });
+    colorPanel.sync();
     const opacityValue = normalizeOpacity(activeShape?.opacity, 90);
     toolbar.querySelectorAll("[data-presentation-active-shape-opacity]").forEach((shapeOpacity) => {
       shapeOpacity.value = String(opacityValue);
@@ -4994,6 +5013,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (colorPanel.handle(event)) return;
     if (event.target.closest("[data-presentation-delete-object]")) { deleteSelectedObject(); return; }
     if (lineupEditor.click(event)) return;
     if (objectTools.click(event)) return;
@@ -5284,6 +5304,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (colorPanel.handle(event)) return;
     if (handleAssetLibraryEvent(event)) return;
     objectTools.input(event);
     const setPieceScrubber = event.target.closest("[data-presentation-set-piece-scrubber]");
@@ -5392,6 +5413,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (colorPanel.handle(event)) return;
     if (lineupEditor.change(event)) return;
     const setPieceSpeed = event.target.closest("[data-presentation-set-piece-speed]");
     if (setPieceSpeed) {
@@ -5523,6 +5545,7 @@ export function createPresentationModeController(dependencies = {}) {
       }
       return;
     }
+    if (colorPanel.handle(event)) return;
     if (shouldCommitPresentationTextOnEnter(event, event.target)) {
       event.preventDefault();
       commitPresentationTextField(event.target);

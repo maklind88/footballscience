@@ -159,18 +159,20 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
               <button type="button" data-dashboard-open-presentation>Open</button>
             </div>
           </article>
-          ${index === 0 ? birthdayStripMarkup : ""}
           ${index === 0 ? leaderboardMarkup : ""}
           ${index === 1 ? upcomingLineupMarkup : ""}
         </div>
             `
           )
           .join("")}
-        <aside
-          id="dashboardSchedulePreview"
-          class="dashboard-schedule-preview"
-          aria-label="Current month schedule"
-        ></aside>
+        <div class="dashboard-calendar-stack">
+          <aside
+            id="dashboardSchedulePreview"
+            class="dashboard-schedule-preview"
+            aria-label="Current month schedule"
+          ></aside>
+          ${birthdayStripMarkup}
+        </div>
       </section>
     `;
   }

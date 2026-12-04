@@ -55,8 +55,10 @@
   line-height: 1;
 }
 
-.dashboard-schedule-preview {
-  align-self: start;
+.dashboard-calendar-stack {
+  display: grid;
+  align-content: start;
+  gap: .55rem;
   justify-self: end;
   width: min(22rem, 100%);
   min-width: 0;
@@ -582,12 +584,8 @@ body.is-dark-mode .platform-home-club-mark {
     width: 4.35rem;
   }
 
-  .dashboard-schedule-preview {
-    width: 100%;
-  }
-
-  .dashboard-schedule-month-card {
+  .dashboard-calendar-stack {
+    justify-self: center;
     width: min(20rem, 100%);
-    margin: 0 auto;
   }
 }

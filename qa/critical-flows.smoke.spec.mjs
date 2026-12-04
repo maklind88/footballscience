@@ -5371,7 +5371,7 @@ test("Home places compact meeting cards side by side beside the calendar and ope
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dashboard-birthday-modal]")).toHaveCount(0);
   const layoutBoxes = await presentationBand
-    .locator(":scope > .dashboard-presentation-stack > .dashboard-presentation-card, :scope > .dashboard-presentation-stack > .dashboard-upcoming-lineup-card, :scope > .dashboard-schedule-preview")
+    .locator(":scope > .dashboard-presentation-stack > .dashboard-presentation-card, :scope > .dashboard-presentation-stack > .dashboard-upcoming-lineup-card, :scope > .dashboard-calendar-stack > .dashboard-schedule-preview")
     .evaluateAll((columns) =>
       columns.map((column) => {
         const rect = column.getBoundingClientRect();
@@ -5394,7 +5394,7 @@ test("Home places compact meeting cards side by side beside the calendar and ope
   expect(calendarBox.width).toBeGreaterThan(320);
   expect(calendarBox.width).toBeLessThanOrEqual(352);
   const stableHomeCardLocator = presentationBand.locator(
-    ".dashboard-presentation-stack > .dashboard-presentation-card, .dashboard-presentation-stack > .dashboard-birthday-strip .dashboard-birthday-card, .dashboard-presentation-stack > .dashboard-upcoming-lineup-card"
+    ".dashboard-presentation-stack > .dashboard-presentation-card, .dashboard-calendar-stack .dashboard-birthday-card, .dashboard-presentation-stack > .dashboard-upcoming-lineup-card"
   );
   const stableHomeCardHeightsBefore = await stableHomeCardLocator.evaluateAll((cards) =>
     cards.map((card) => card.getBoundingClientRect().height)

@@ -451,7 +451,6 @@ body.is-dark-mode .dashboard-birthday-age span {
     padding: .62rem;
   }
 
-  .dashboard-presentation-stack > .dashboard-birthday-strip .dashboard-birthday-card,
   .dashboard-presentation-stack > .dashboard-upcoming-lineup-card {
     min-height: 17.125rem;
   }
@@ -485,15 +484,15 @@ body.is-dark-mode .dashboard-birthday-age span {
     justify-self: end;
   }
 
-  .dashboard-schedule-preview {
+  .dashboard-calendar-stack {
     grid-column: 3;
     grid-row: 1;
-    width: 21.25rem;
+    width: min(21.25rem, 100%);
   }
 }
 
 @media (min-width: 720px) and (max-width: 1099px) {
-  .dashboard-schedule-preview {
+  .dashboard-calendar-stack {
     grid-column: 1 / -1;
   }
 }

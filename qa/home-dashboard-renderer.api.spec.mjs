@@ -95,11 +95,10 @@ test("home dashboard renderer emits top-level cards and keeps task ranking seman
   expect(rendered).toContain("26 years");
   expect(rendered).toContain("(In 3 days)");
   expect(rendered).not.toContain("dashboard-birthday-countdown");
-  expect(rendered).toMatch(/data-dashboard-presentation-type="team"[\s\S]*dashboard-birthday-strip[\s\S]*data-dashboard-presentation-type="technical"/);
   expect(rendered).toMatch(/data-dashboard-presentation-type="technical"[\s\S]*dashboard-upcoming-lineup-card/);
   expect(rendered).toContain('aria-label="Upcoming match selection"');
   expect(rendered).not.toContain("dashboard-lineup-pitch");
-  expect(rendered).toMatch(/dashboard-birthday-strip[\s\S]*dashboardSchedulePreview/);
+  expect(rendered).toMatch(/class="dashboard-calendar-stack">\s*<aside\s+id="dashboardSchedulePreview"[^>]*><\/aside>\s*<section class="dashboard-birthday-strip"/);
   expect(rendered).not.toContain('id="leaderboardSummary"');
 
   const renderedWithLeaderboard = renderer.render({ ...context, canViewLeaderboard: true });

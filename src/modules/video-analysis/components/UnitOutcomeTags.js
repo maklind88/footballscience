@@ -27,13 +27,12 @@ export function renderUnitLauncher(state = {}, hotkey = "") {
   `;
 }
 
-function renderOutcomeButton(state, name, color, hotkey) {
+function renderOutcomeButton(state, name, label, color, hotkey) {
   const shortcut = codingHotkeyMarkup(hotkey);
-  const label = name === "Development" ? "Develop<wbr>ment" : escapeHtml(name);
   return `
     <button type="button" class="video-analysis-code-button video-analysis-outcome-tag-button"
       data-video-analysis-outcome-tag="${name}" style="--video-analysis-button-color: ${color}"
-      aria-label="Mark clip as ${name}" ${shortcut.attribute}>
+      aria-label="Mark clip as ${name}" title="${name}" ${shortcut.attribute}>
       <span class="video-analysis-code-button__label">${label}</span>
       ${shortcut.badge}
       ${renderTagButtonFeedback(state, `outcome:${name}`)}
@@ -44,8 +43,8 @@ function renderOutcomeButton(state, name, color, hotkey) {
 export function renderOutcomeTagLauncher(state = {}, hotkeys = {}) {
   return `
     <div class="video-analysis-outcome-buttons" role="group" aria-label="Outcome">
-      ${renderOutcomeButton(state, "Positive", "#18805b", hotkeys.Positive)}
-      ${renderOutcomeButton(state, "Development", "#b45309", hotkeys.Development)}
+      ${renderOutcomeButton(state, "Positive", "Pos", "#18805b", hotkeys.Positive)}
+      ${renderOutcomeButton(state, "Development", "Dev", "#b45309", hotkeys.Development)}
     </div>
   `;
 }

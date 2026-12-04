@@ -211,6 +211,7 @@ test("players, outcomes, Units and MG launchers return to neutral", async ({ pag
 
 test("Outcome shortcuts classify the same sub-phase clip without creating another tag", async ({ page }) => {
   await openPlayer(page);
+  await expect(page.locator(".video-analysis-outcome-tag-button .video-analysis-code-button__label")).toHaveText(["Pos", "Dev"]);
   await expect(page.getByRole("button", { name: "Mark clip as Positive" })).toHaveAttribute("aria-keyshortcuts", "1");
   await expect(page.getByRole("button", { name: "Mark clip as Development" })).toHaveAttribute("aria-keyshortcuts", "2");
   await page.keyboard.press("1");

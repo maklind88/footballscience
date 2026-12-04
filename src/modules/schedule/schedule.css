@@ -689,50 +689,96 @@ body .platform-schedule-view.is-active {
 
 .schedule-date-jump-panel {
   position: absolute;
-  z-index: 60;
+  z-index: 10010; /* Keep dates clickable above the floating Chat launcher. */
   inset-block-start: calc(100% + .5rem);
   inset-inline-end: 0;
-  width: min(16rem, calc(100vw - 2.5rem));
+  width: min(18rem, calc(100vw - 2.5rem));
   padding: .5rem;
   border: 1px solid var(--fs-border-strong);
   border-radius: 8px;
   background: var(--fs-panel-bg-strong);
   color: var(--fs-text-strong);
   box-shadow: var(--fs-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.schedule-date-jump-panel form {
+.schedule-date-jump-navigation {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .5rem;
+  grid-template-columns: 2rem minmax(0, 1fr) 4.4rem 2rem;
+  gap: .25rem;
 }
 
-.schedule-date-jump-panel :is(input, button) {
+.schedule-date-jump-navigation :is(input, select, button) {
   min-width: 0;
-  min-height: 2.5rem;
-  padding: .3rem .5rem;
+  min-height: 2rem;
+  padding: .2rem .35rem;
   border: 1px solid var(--fs-input-border);
   border-radius: 6px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text-strong);
   font: inherit;
   font-size: .88rem;
 }
 
-.schedule-date-jump-panel input {
-  width: 100%;
-  background: var(--fs-input-bg);
-  color: var(--fs-text);
+.schedule-date-jump-navigation button:hover:not(:disabled) {
+  background: var(--fs-button-bg-hover);
 }
 
-body.is-dark-mode .schedule-date-jump-panel input { color-scheme: dark; }
+body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-scheme: dark; }
 
-.schedule-date-jump-panel button[type="submit"] {
-  background: var(--fs-control-action);
-  color: var(--fs-control-action-text);
+.schedule-date-jump-grid {
+  width: 100%;
+  margin-top: .3rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  text-align: center;
+}
+
+.schedule-date-jump-grid th {
+  height: 1.5rem;
+  color: var(--fs-text-muted);
+  font-size: .7rem;
   font-weight: 650;
 }
 
-.schedule-date-jump-panel button[type="submit"]:hover {
-  background: var(--fs-control-action-hover);
+.schedule-date-jump-grid td { padding: 0; }
+
+.schedule-date-jump-grid td button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 2.125rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fs-text-strong);
+  font: inherit;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-date-jump-grid button.is-adjacent-month { color: var(--fs-text-muted); }
+
+.schedule-date-jump-grid button:hover { background: var(--fs-button-bg-hover); }
+
+.schedule-date-jump-grid [aria-selected="true"] button {
+  background: var(--fs-button-selected-bg);
+  color: var(--fs-text-strong);
+  font-weight: 750;
+}
+
+.schedule-date-jump-grid button[aria-current="date"] {
+  border-color: var(--fs-control-action);
+  font-weight: 750;
+}
+
+.schedule-date-jump-panel :is(button, select, input):focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
 }
 
 @media (max-width: 540px) {

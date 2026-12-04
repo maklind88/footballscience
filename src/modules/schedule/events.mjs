@@ -71,6 +71,17 @@ export function parseScheduleDateValue(dateValue, fallbackDate = defaultNow()) {
   return toDate(dateValue) || toDate(fallbackDate) || defaultNow();
 }
 
+export function getScheduleMonthGridDates(year, monthIndex) {
+  const firstDay = new Date(year, monthIndex, 1);
+  const mondayOffset = (firstDay.getDay() + 6) % 7;
+  const gridStart = new Date(year, monthIndex, 1 - mondayOffset);
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    return date;
+  });
+}
+
 export function parseSchedulePayload(rawValue) {
   if (rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)) {
     return rawValue;

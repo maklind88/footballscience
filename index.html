@@ -398,10 +398,24 @@
                       </svg>
                     </button>
                     <div id="scheduleDateJump" class="schedule-date-jump-panel" role="dialog" aria-label="Go to date" hidden>
-                      <form>
-                        <input type="date" name="date" aria-label="Date" min="0100-01-01" max="9999-12-31" required />
-                        <button type="submit">Go</button>
-                      </form>
+                      <div class="schedule-date-jump-navigation">
+                        <button type="button" data-schedule-jump-step="-1" aria-label="Previous calendar month">&#8592;</button>
+                        <select aria-label="Month" data-schedule-jump-month></select>
+                        <input type="number" inputmode="numeric" min="100" max="9999" aria-label="Year" data-schedule-jump-year />
+                        <button type="button" data-schedule-jump-step="1" aria-label="Next calendar month">&#8594;</button>
+                      </div>
+                      <p id="scheduleJumpMonthLabel" class="workspace-top-card__status" aria-live="polite"></p>
+                      <table class="schedule-date-jump-grid" role="grid" aria-labelledby="scheduleJumpMonthLabel">
+                        <thead>
+                          <tr>
+                            <th scope="col" abbr="Monday">Mo</th><th scope="col" abbr="Tuesday">Tu</th>
+                            <th scope="col" abbr="Wednesday">We</th><th scope="col" abbr="Thursday">Th</th>
+                            <th scope="col" abbr="Friday">Fr</th><th scope="col" abbr="Saturday">Sa</th>
+                            <th scope="col" abbr="Sunday">Su</th>
+                          </tr>
+                        </thead>
+                        <tbody></tbody>
+                      </table>
                     </div>
                   </div>
                   <p id="scheduleMonthTitle" class="workspace-top-card__status" aria-live="polite">Season Calendar</p>

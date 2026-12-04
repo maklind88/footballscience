@@ -74,37 +74,47 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
   });
 }
 
-test("Planner calendar jump selects an exact date across years and Today still returns to today", async ({ page }) => {
+test("Planner calendar opens directly and selects a day without confirmation across years", async ({ page }) => {
   await page.setViewportSize({ width: 1418, height: 754 });
   await page.clock.setFixedTime(new Date("2027-01-03T12:00:00Z"));
   await openSchedule(page);
   const jump = page.getByRole("button", { name: "Go to date", exact: true });
   const panel = page.getByRole("dialog", { name: "Go to date" });
-  const input = panel.getByLabel("Date", { exact: true });
+  const grid = panel.getByRole("grid");
   const month = page.locator(".schedule-planner-month h3").first();
   const captureEvents = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-schedule-v1")).events);
   const eventsBefore = await captureEvents();
 
   await jump.press("Enter");
-  await expect(input).toBeFocused();
-  await expect(input).toHaveValue("2027-01-01");
-  await input.fill("2028-02-29");
-  await input.press("Escape");
+  await expect(grid).toHaveAccessibleName("January 2027");
+  await expect(grid.getByRole("button", { name: /\b1 January 2027$/ })).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Go", exact: true })).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(grid.getByRole("button", { name: /\b2 January 2027$/ })).toBeFocused();
+  await panel.getByRole("button", { name: "Next calendar month" }).click();
+  await expect(grid).toHaveAccessibleName("February 2027");
+  await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(jump).toBeFocused();
   await expect(day(page, "2027-01-01")).toHaveClass(/is-selected/);
 
   await jump.click();
-  await input.fill("2028-02-29");
-  await input.press("Enter");
+  await panel.getByRole("spinbutton", { name: "Year", exact: true }).fill("2028");
+  await panel.getByRole("combobox", { name: "Month", exact: true }).selectOption("1");
+  await expect(grid).toHaveAccessibleName("February 2028");
+  await expect(day(page, "2027-01-01")).toHaveClass(/is-selected/);
+  await grid.getByRole("button", { name: /29 February 2028$/ }).click();
   await expect(panel).toBeHidden();
   await expect(month).toHaveText("February");
   await expect(day(page, "2028-02-29")).toHaveClass(/is-selected/);
   await expect(dateButton(page, "2028-02-29")).toBeFocused();
 
   await jump.click();
-  await input.fill("2028-03-04");
-  await panel.getByRole("button", { name: "Go", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(grid).toHaveAccessibleName("March 2028");
+  await expect(grid.getByRole("button", { name: /\b1 March 2028$/ })).toBeFocused();
+  for (let attempt = 0; attempt < 3; attempt++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
   await expect(day(page, "2028-03-04")).toHaveClass(/is-selected/);
   await expect(month).toHaveText("February");
   await page.getByRole("button", { name: "Today", exact: true }).click();
@@ -112,7 +122,7 @@ test("Planner calendar jump selects an exact date across years and Today still r
   expect(await captureEvents()).toEqual(eventsBefore);
 });
 
-test("Planner calendar jump fits a small dark viewport and dismisses without navigating", async ({ page }, info) => {
+test("Planner calendar fits a small dark viewport and supports direct selection and dismissal", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 540 });
   await openSchedule(page, "dark");
   const jump = page.getByRole("button", { name: "Go to date", exact: true });
@@ -124,10 +134,15 @@ test("Planner calendar jump fits a small dark viewport and dismisses without nav
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect(box.y + box.height).toBeLessThanOrEqual(540);
   await page.screenshot({ path: info.outputPath("planner-date-jump.png"), animations: "disabled" });
+  await expect(panel.getByRole("grid").getByRole("button")).toHaveCount(42);
   await page.getByRole("heading", { name: "Schedule", exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(jump).toHaveAttribute("aria-expanded", "false");
   await expect(day(page, "2027-01-01")).toHaveClass(/is-selected/);
+  await jump.click();
+  await panel.getByRole("grid").getByRole("button").last().click();
+  await expect(panel).toBeHidden();
+  await expect(day(page, "2027-02-07")).toHaveClass(/is-selected/);
 });
 
 test("Planner quick actions support keyboard focus, add, note and confirmed paste", async ({ page }) => {

@@ -4,7 +4,7 @@ import {
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
-import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
+import { getScheduleMonthGridDates, normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -38,17 +38,6 @@ function getScheduleDateLabel(dateValue) {
 const plannerMenuDateFormat = new Intl.DateTimeFormat("en-GB", {
   weekday: "long", day: "numeric", month: "long",
 });
-
-function getScheduleMonthGridDates(year, monthIndex) {
-  const firstDay = new Date(year, monthIndex, 1);
-  const mondayOffset = (firstDay.getDay() + 6) % 7;
-  const gridStart = new Date(year, monthIndex, 1 - mondayOffset);
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(gridStart);
-    date.setDate(gridStart.getDate() + index);
-    return date;
-  });
-}
 
 function getScheduleLegendTypes(events = []) {
   return Array.from(new Set(events.map((event) => event.type)))

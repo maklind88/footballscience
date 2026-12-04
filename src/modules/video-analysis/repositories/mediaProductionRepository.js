@@ -6,6 +6,7 @@ async function requestJson(url, options = {}, getAuthToken = () => "") {
   if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
   const payload = await response.json().catch(() => ({}));
+  options.signal?.throwIfAborted();
   if (!response.ok || payload?.ok === false) {
     const error = new Error(payload?.reason || `Media production request failed (${response.status}).`);
     error.status = response.status;
@@ -52,10 +53,10 @@ export function createMediaProductionRepository(context = {}) {
         getAuthToken,
       );
     },
-    completePortableMedia(assetId = "") {
+    completePortableMedia(assetId = "", { signal } = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("complete-portable-media"),
-        { method: "POST", body: JSON.stringify({ action: "complete-portable-media", assetId }) },
+        { method: "POST", body: JSON.stringify({ action: "complete-portable-media", assetId }), signal },
         getAuthToken,
       );
     },

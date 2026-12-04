@@ -7,6 +7,9 @@ const minimumDuration = 20_000;
 const maximumDuration = 30_000;
 const defaultDuration = 25_000;
 const transferTimeoutMs = 180_000;
+const verificationTimeoutMs = 8_000;
+const verificationRetryDelaysMs = [400, 1200];
+const retryableVerificationStatuses = new Set([425, 502, 503, 504]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function playerClipRecipients(clip = {}, roster = []) {
@@ -121,25 +124,32 @@ async function reserveExcerpt({ repository, clip, recipientId, manifest, deliver
   });
 }
 
-function confirmDelivery(response, clipId) {
+function confirmDelivery(response, clipId, assetId) {
   const { asset } = response || {};
-  if (asset?.status !== "ready" || asset.clipId !== clipId || asset.manifest?.delivery !== "player-clip") {
+  if (!assetId || asset?.id !== assetId || asset.status !== "ready" || asset.clipId !== clipId
+    || asset.manifest?.delivery !== "player-clip" || asset.visibility !== "targets" || asset.targetCount !== 1) {
     throw new Error("The clip share could not be confirmed. Try again.");
   }
   return response;
 }
 
-async function finishDelivery(repository, delivery, assetId, clipId, onStage) {
+async function finishDelivery(repository, delivery, assetId, clipId, onStage, retryDelays = []) {
   onStage("Verifying the share…");
-  try {
-    return confirmDelivery(await repository.completePortableMedia(assetId), clipId);
-  } catch (error) {
-    if ([404, 409, 410].includes(error?.status)) {
-      delivery.reservation = null;
-      delivery.uploadAttempted = false;
-      delivery.uploadJob = null;
+  for (let attemptIndex = 0; ; attemptIndex++) {
+    try {
+      const result = await repository.completePortableMedia(assetId, { signal: AbortSignal.timeout(verificationTimeoutMs) });
+      return confirmDelivery(result, clipId, assetId);
+    } catch (error) {
+      if ([404, 409, 410].includes(error?.status)) {
+        delivery.reservation = null;
+        delivery.uploadAttempted = false;
+        delivery.uploadJob = null;
+      }
+      const delay = retryDelays[attemptIndex];
+      const transient = retryableVerificationStatuses.has(error?.status) || error instanceof TypeError || error?.name === "TimeoutError";
+      if (delay === undefined || !transient) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
-    throw error;
   }
 }
 
@@ -168,7 +178,7 @@ export async function sharePlayerClip({
   });
   delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientId, manifest, delivery, onStage });
   const { asset, upload } = delivery.reservation;
-  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id);
+  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id);
   const assetId = asset?.id || upload?.assetId;
   if (!assetId || !upload) {
     delivery.reservation = null;
@@ -200,5 +210,5 @@ export async function sharePlayerClip({
     }
     throw error;
   }
-  return finishDelivery(repository, delivery, assetId, clip.id, onStage);
+  return finishDelivery(repository, delivery, assetId, clip.id, onStage, verificationRetryDelaysMs);
 }

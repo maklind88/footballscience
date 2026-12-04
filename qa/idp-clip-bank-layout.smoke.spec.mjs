@@ -193,6 +193,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   };
   const delivery = [];
   let uploads = 0;
+  let verificationAttemptsAfterUpload = 0;
   const bytes = Buffer.from([1, 2, 3]);
   const sha256 = "a".repeat(64);
   await page.route("**/__idp-clips-test", (route) => route.fulfill({
@@ -245,7 +246,14 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     }
     expect(input).toEqual({ action: "complete-portable-media", assetId });
     if (uploads === 1) return route.fulfill({ status: 425, json: { ok: false, reason: "The upload is still missing." } });
-    return route.fulfill({ json: { asset: { id: assetId, clipId: clipInstanceId, status: "ready", manifest: { delivery: "player-clip" } } } });
+    verificationAttemptsAfterUpload += 1;
+    if (verificationAttemptsAfterUpload === 1) {
+      return route.fulfill({ status: 503, json: { ok: false, reason: "Storage verification temporarily unavailable." } });
+    }
+    return route.fulfill({ json: { asset: {
+      id: assetId, clipId: clipInstanceId, status: "ready", visibility: "targets", targetCount: 1,
+      manifest: { delivery: "player-clip" },
+    } } });
   });
   await page.goto("/__idp-clips-test");
   clip.localVideoIdentifier = await page.evaluate(async () => {
@@ -306,7 +314,10 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   await expect(dialog.getByRole("status")).toContainText("Test upload interrupted.");
   await dialog.getByRole("button", { name: "Retry share", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
-  expect(delivery).toEqual(["render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media", "upload", "complete-portable-media"]);
+  expect(delivery).toEqual([
+    "render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media",
+    "upload", "complete-portable-media", "complete-portable-media",
+  ]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
   await trigger.click();

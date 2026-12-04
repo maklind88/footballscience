@@ -364,8 +364,8 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(overviewHtml).toContain("presentation-day-overview");
   expect(overviewHtml).toContain('data-presentation-text-field="medical.p1.name"');
   expect(overviewHtml).not.toContain("<h2>");
-  expect(overviewHtml).toContain("presentation-load-gauge");
-  expect(overviewHtml).toContain("presentation-load-needle");
+  expect(overviewHtml).toContain("presentation-load-value");
+  expect(overviewHtml).toContain("Player participation");
   expect(overviewHtml).toContain("Physical load: Hard");
   expect(overviewHtml).toContain("is-load is-hard");
   expect(overviewHtml).toContain("Planned Load");

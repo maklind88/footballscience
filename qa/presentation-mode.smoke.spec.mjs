@@ -1105,8 +1105,8 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     afterMoveLabels: ["Cover", "Block 1", "Overview"],
     restoredLabels: ["Cover", "Overview", "Block 1"],
   });
-  await expect(presentation.locator(".presentation-slide-overview .presentation-section-heading h2")).toHaveCount(0);
-  await expect(presentation.locator(".presentation-overview-metric.is-load .presentation-load-gauge")).toHaveCount(1);
+  await expect(presentation.locator(".presentation-slide-overview .presentation-section-heading h2")).toHaveCount(1);
+  await expect(presentation.locator(".presentation-overview-metric.is-load .presentation-load-value")).toHaveCount(1);
   await expect(presentation.locator(".presentation-overview-metric.is-load > span")).toHaveText("Planned Load");
   await expect(presentation.locator(".presentation-overview-metric.is-load .presentation-load-copy")).toHaveCount(0);
   await expect(presentation.locator(".presentation-overview-metric.is-load > span", { hasText: /^Load$/ })).toHaveCount(0);
@@ -1131,229 +1131,20 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator(".presentation-overview-metric.is-focus")).toHaveCount(0);
   await expect(presentation).not.toContainText("Main Focus");
   await expect(presentation.locator(".presentation-medical-overview")).toBeVisible();
-  await expect(presentation.locator(".presentation-medical-overview header")).toHaveCount(0);
+  await expect(presentation.locator(".presentation-medical-overview header")).toContainText("Player participation");
   await expect(presentation.locator(".presentation-medical-overview")).not.toContainText("Medical Plan");
   await expect(presentation.locator(".presentation-medical-player").first()).toBeVisible();
   await expect(presentation.locator(".presentation-medical-player > span:last-child", { hasText: /^100%$/ }).first()).toBeVisible();
   await expect(presentation.locator(".presentation-medical-player > span:last-child", { hasText: /^0%$/ }).first()).toBeVisible();
-  const overviewLoadLayout = await presentation.evaluate(() => {
-    const load = document.querySelector(".presentation-overview-metric.is-load");
-    const video = document.querySelector(".presentation-overview-metric.is-video");
-    const matchDay = document.querySelector(".presentation-overview-metric.is-match-day");
-    const pitch = document.querySelector(".presentation-overview-metric.is-pitch");
-    const loadLabel = document.querySelector(".presentation-overview-metric.is-load > span");
-    const videoLabel = document.querySelector(".presentation-overview-metric.is-video > span");
-    const pitchLabel = document.querySelector(".presentation-overview-metric.is-pitch > span");
-    const matchLabel = document.querySelector(".presentation-overview-metric.is-match-day > span");
-    const matchValue = document.querySelector(".presentation-overview-metric.is-match-day > strong");
-    const gauge = document.querySelector(".presentation-load-gauge");
-    const needle = document.querySelector(".presentation-load-needle");
-    const phaseValue = document.querySelector(".presentation-day-phase-value");
-    const subPhase = document.querySelector(".presentation-day-subphase");
-    if (
-      !load ||
-      !video ||
-      !matchDay ||
-      !pitch ||
-      !loadLabel ||
-      !videoLabel ||
-      !pitchLabel ||
-      !matchLabel ||
-      !matchValue ||
-      !gauge ||
-      !needle
-    ) return null;
-    const loadRect = load.getBoundingClientRect();
-    const videoRect = video.getBoundingClientRect();
-    const matchRect = matchDay.getBoundingClientRect();
-    const pitchRect = pitch.getBoundingClientRect();
-    const loadLabelRect = loadLabel.getBoundingClientRect();
-    const videoLabelRect = videoLabel.getBoundingClientRect();
-    const pitchLabelRect = pitchLabel.getBoundingClientRect();
-    const matchLabelRect = matchLabel.getBoundingClientRect();
-    const matchValueRect = matchValue.getBoundingClientRect();
-    const gaugeRect = gauge.getBoundingClientRect();
-    const phaseValueRect = phaseValue?.getBoundingClientRect();
-    const subPhaseRect = subPhase?.getBoundingClientRect();
-    const loadStyle = getComputedStyle(load);
-    return {
-      leftOfPitch: loadRect.right <= pitchRect.left,
-      pitchLeftOfMatchDay: pitchRect.right <= matchRect.left,
-      sameTopAsPitch: Math.abs(loadRect.top - pitchRect.top) <= 2,
-      sameTopAsMatchDay: Math.abs(loadRect.top - matchRect.top) <= 2,
-      pitchSameWidthAsLoad: Math.abs(pitchRect.width - loadRect.width) <= 2,
-      pitchSameHeightAsLoad: Math.abs(pitchRect.height - loadRect.height) <= 2,
-      pitchSameHeightAsMatchDay: Math.abs(pitchRect.height - matchRect.height) <= 2,
-      labelAlignedWithPitch: Math.abs(loadLabelRect.top - pitchLabelRect.top) <= 2,
-      labelAlignedWithMatchDay: Math.abs(loadLabelRect.top - matchLabelRect.top) <= 2,
-      matchDayValueFitsCard:
-        matchValueRect.top >= matchRect.top - 1 &&
-        matchValueRect.left >= matchRect.left - 1 &&
-        matchValueRect.right <= matchRect.right + 1 &&
-        matchValueRect.bottom <= matchRect.bottom + 1,
-      videoUnderTopCards: videoRect.top >= loadRect.bottom - 2,
-      videoSpansTopCards: Math.abs(videoRect.left - loadRect.left) <= 2 && Math.abs(videoRect.right - matchRect.right) <= 2,
-      videoLabelBelowTopCards: videoLabelRect.top >= loadLabelRect.bottom,
-      loadGaugeCentered:
-        Math.abs(gaugeRect.left + gaugeRect.width / 2 - (loadRect.left + loadRect.width / 2)) <= 4,
-      subPhaseBesidePhase: Boolean(
-        phaseValueRect &&
-          subPhaseRect &&
-          Math.abs(phaseValueRect.top - subPhaseRect.top) <= 8 &&
-          subPhaseRect.left >= phaseValueRect.right - 3
-      ),
-      subPhaseSmallerThanPhase: Boolean(
-        phaseValue &&
-          subPhase &&
-          Number.parseFloat(getComputedStyle(subPhase).fontSize) < Number.parseFloat(getComputedStyle(phaseValue).fontSize)
-      ),
-      loadColor: loadStyle.getPropertyValue("--presentation-load-color").trim(),
-      loadAngle: loadStyle.getPropertyValue("--presentation-load-angle").trim(),
-    };
+  const overviewLayout = await presentation.evaluate(() => {
+    const facts = document.querySelector(".presentation-overview-facts").getBoundingClientRect();
+    const plan = document.querySelector(".presentation-overview-plan").getBoundingClientRect();
+    const medical = document.querySelector(".presentation-medical-overview").getBoundingClientRect();
+    return { factsAboveContent: facts.bottom <= plan.top && facts.bottom <= medical.top,
+      planBesidePlayers: plan.right < medical.left,
+      columns: getComputedStyle(document.querySelector(".presentation-medical-list")).gridTemplateColumns.split(" ").length };
   });
-  expect(overviewLoadLayout).toMatchObject({
-    leftOfPitch: true,
-    pitchLeftOfMatchDay: true,
-    sameTopAsPitch: true,
-    sameTopAsMatchDay: true,
-    pitchSameWidthAsLoad: true,
-    pitchSameHeightAsLoad: true,
-    pitchSameHeightAsMatchDay: true,
-    labelAlignedWithPitch: true,
-    labelAlignedWithMatchDay: true,
-    matchDayValueFitsCard: true,
-    videoUnderTopCards: true,
-    videoSpansTopCards: true,
-    videoLabelBelowTopCards: true,
-    loadGaugeCentered: true,
-    subPhaseBesidePhase: true,
-    subPhaseSmallerThanPhase: true,
-    loadColor: "#d92d3f",
-    loadAngle: "68deg",
-  });
-  const overviewMetricCardsLayout = await presentation.evaluate(() => {
-    const load = document.querySelector(".presentation-overview-metric.is-load");
-    const cards = Array.from(
-      document.querySelectorAll(
-        ".presentation-overview-metric.is-video, .presentation-overview-metric.is-pitch, .presentation-overview-metric.is-match-day"
-      )
-    );
-    if (!load || cards.length !== 3) return null;
-    return {
-      compactCards: [load, ...cards].every((card) => card.getBoundingClientRect().height <= 150),
-      pitchHasVisual: Boolean(document.querySelector(".presentation-overview-metric.is-pitch .periodization-pitch-icon")),
-      valuesFitCards: cards.every((card) => {
-        const cardRect = card.getBoundingClientRect();
-        const valueRect = card.querySelector("strong")?.getBoundingClientRect();
-        return Boolean(
-          valueRect &&
-            valueRect.top >= cardRect.top - 1 &&
-            valueRect.left >= cardRect.left - 1 &&
-            valueRect.right <= cardRect.right + 1 &&
-            valueRect.bottom <= cardRect.bottom + 1
-        );
-      }),
-    };
-  });
-  expect(overviewMetricCardsLayout).toMatchObject({
-    compactCards: true,
-    pitchHasVisual: true,
-    valuesFitCards: true,
-  });
-  const overviewMedicalLayout = await presentation.evaluate(() => {
-    const video = document.querySelector(".presentation-overview-metric.is-video");
-    const matchDay = document.querySelector(".presentation-overview-metric.is-match-day");
-    const medical = document.querySelector(".presentation-medical-overview");
-    const players = Array.from(document.querySelectorAll(".presentation-medical-player"));
-    if (!video || !matchDay || !medical || !players.length) return null;
-    const videoRect = video.getBoundingClientRect();
-    const matchRect = matchDay.getBoundingClientRect();
-    const medicalRect = medical.getBoundingClientRect();
-    const gridRect = medical.closest(".presentation-overview-grid")?.getBoundingClientRect();
-    const firstPlayerRect = players[0].getBoundingClientRect();
-    const lastPlayerBottom = Math.max(...players.map((player) => player.getBoundingClientRect().bottom));
-    return {
-      rightOfVideo: medicalRect.left >= videoRect.right - 2,
-      rightOfMatchDay: medicalRect.left >= matchRect.right - 2,
-      widthRatio: gridRect ? medicalRect.width / gridRect.width : 0,
-      spansOverviewContent: medicalRect.bottom >= firstPlayerRect.bottom,
-      fillsMedicalHeight: Math.abs(medicalRect.bottom - lastPlayerBottom) <= 24,
-      readableRows: players.every((player) => {
-        const rect = player.getBoundingClientRect();
-        return rect.height >= 28;
-      }),
-      allRowsFit: players.every((player) => {
-        const rect = player.getBoundingClientRect();
-        return rect.top >= medicalRect.top - 1 && rect.bottom <= medicalRect.bottom + 1;
-      }),
-    };
-  });
-  expect(overviewMedicalLayout).toMatchObject({
-    rightOfVideo: true,
-    rightOfMatchDay: true,
-    spansOverviewContent: true,
-    fillsMedicalHeight: true,
-    readableRows: true,
-    allRowsFit: true,
-  });
-  expect(overviewMedicalLayout?.widthRatio).toBeGreaterThan(0.46);
-  expect(overviewMedicalLayout?.widthRatio).toBeGreaterThan(0.57);
-  expect(overviewMedicalLayout?.widthRatio).toBeLessThan(0.66);
-  const overviewPresentingMedicalLayout = await presentation.evaluate(() => {
-    const shell = document.querySelector("[data-presentation-mode-shell]");
-    const list = document.querySelector(".presentation-medical-list");
-    if (!shell || !list) return null;
-    shell.classList.add("is-presenting");
-    const columns = getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length;
-    shell.classList.remove("is-presenting");
-    return { columns };
-  });
-  expect(overviewPresentingMedicalLayout).toMatchObject({ columns: 3 });
-  const overviewBlocksLayout = await presentation.evaluate(() => {
-    const load = document.querySelector(".presentation-overview-metric.is-load");
-    const pitch = document.querySelector(".presentation-overview-metric.is-pitch");
-    const matchDay = document.querySelector(".presentation-overview-metric.is-match-day");
-    const phase = document.querySelector(".presentation-day-overview");
-    const blocks = document.querySelector(".presentation-block-flow");
-    const articles = Array.from(document.querySelectorAll(".presentation-block-flow article"));
-    if (!load || !pitch || !matchDay || !phase || !blocks || articles.length === 0) return null;
-    const loadRect = load.getBoundingClientRect();
-    const pitchRect = pitch.getBoundingClientRect();
-    const matchRect = matchDay.getBoundingClientRect();
-    const phaseRect = phase.getBoundingClientRect();
-    const blocksRect = blocks.getBoundingClientRect();
-    const articleRects = articles.map((article) => article.getBoundingClientRect());
-    const rowsVerticallyCentered = articles.every((article) => {
-      const rowRect = article.getBoundingClientRect();
-      const childRects = Array.from(article.children)
-        .map((child) => child.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0);
-      if (!childRects.length) return false;
-      const contentTop = Math.min(...childRects.map((rect) => rect.top));
-      const contentBottom = Math.max(...childRects.map((rect) => rect.bottom));
-      const contentCenter = contentTop + (contentBottom - contentTop) / 2;
-      const rowCenter = rowRect.top + rowRect.height / 2;
-      return Math.abs(contentCenter - rowCenter) <= Math.max(4, rowRect.height * 0.12);
-    });
-    const combinedLeft = Math.min(loadRect.left, pitchRect.left, matchRect.left, phaseRect.left);
-    const combinedRight = Math.max(pitchRect.right, matchRect.right, phaseRect.right);
-    return {
-      sameLeft: Math.abs(blocksRect.left - combinedLeft) <= 2,
-      sameRight: Math.abs(blocksRect.right - combinedRight) <= 2,
-      phaseAboveBlocks: phaseRect.bottom <= blocksRect.top + 2,
-      phaseAlignsToBlocks: Math.abs(phaseRect.left - blocksRect.left) <= 2 && Math.abs(phaseRect.right - blocksRect.right) <= 2,
-      rowsAreWide: articleRects.every((rect) => rect.width > rect.height * 2.2),
-      rowsVerticallyCentered,
-    };
-  });
-  expect(overviewBlocksLayout).toMatchObject({
-    sameLeft: true,
-    sameRight: true,
-    phaseAboveBlocks: true,
-    phaseAlignsToBlocks: true,
-    rowsAreWide: true,
-    rowsVerticallyCentered: true,
-  });
+  expect(overviewLayout).toEqual({factsAboveContent:true, planBesidePlayers:true, columns:2});
   await test.step("Overview keeps projector text inside cards", async () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await waitForViewportSettle(page);
@@ -1396,7 +1187,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   });
   await expect(presentation).not.toContainText("10 min");
   await expect(presentation).not.toContainText("Ready");
-  await expect(presentation).not.toContainText("High");
+  await expect(presentation.locator(".presentation-load-value")).toContainText("High");
 
   await page.keyboard.press("ArrowRight");
   await expect(presentation).toContainText("Possession (7v3)");

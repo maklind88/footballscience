@@ -78,6 +78,19 @@ function decodeSpecification(request = {}, maximumDurationMs = 2 * 60 * 60 * 100
   };
 }
 
+function validatePreparedClipExport(request, specification) {
+  const duration = specification.endMs - specification.startMs;
+  if (!specification.exportId.startsWith("player-clip-") || specification.preset !== "review-720p"
+    || specification.overlayAssetId || specification.analysis.compositeMode !== "source-only"
+    || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(specification.analysis.clipId)
+    || duration < 20_000 || duration > 30_000) {
+    throw Object.assign(new Error("A prepared original can only render a 20–30 second player clip."), { statusCode: 400 });
+  }
+  if (Number(request.headers["content-length"] || 0) !== 0 || request.headers["transfer-encoding"]) {
+    throw Object.assign(new Error("A prepared player clip render does not accept a file body."), { statusCode: 400 });
+  }
+}
+
 function streamSha256(filePath) {
   return new Promise((resolve, reject) => {
     const hash = createHash("sha256");
@@ -103,8 +116,16 @@ export function createMediaExportJobHandler(options = {}) {
       options.sendJson(request, response, options.config, 429, { ok: false, error: "The local processing queue is full." }, { "retry-after": "5" });
       return null;
     }
+    let job;
+    let source;
     try {
       const specification = decodeSpecification(request, options.config.maxExportDurationMs);
+      const sourceId = String(request.headers["x-football-science-source-id"] || "");
+      if (sourceId) {
+        validatePreparedClipExport(request, specification);
+        source = await options.clipExportSources.acquire(sourceId, specification.sourceIdentifier, session);
+      }
+      const preparedSource = source;
       const overlay = specification.overlayAssetId
         ? options.overlays?.take(specification.overlayAssetId, session.token, specification.overlaySha256)
         : null;
@@ -117,7 +138,7 @@ export function createMediaExportJobHandler(options = {}) {
         reserveBytes: Math.min(options.config.maxCacheBytes, declaredBytes * 2),
         protectedIds: options.jobs.activeIds(),
       });
-      const job = options.jobs.create("render-export", {
+      job = options.jobs.create("render-export", {
         fileName: safeFileName(request.headers["x-football-science-file-name"]),
         title: specification.title,
         preset: specification.preset,
@@ -126,17 +147,21 @@ export function createMediaExportJobHandler(options = {}) {
       });
       options.jobOwners.set(job.id, session.token);
       const workDir = path.join(options.config.cacheDir, job.id);
-      const inputPath = path.join(workDir, `input-${job.metadata.fileName}`);
+      const inputPath = preparedSource?.filePath || path.join(workDir, `input-${job.metadata.fileName}`);
       const outputPath = path.join(workDir, "render.mp4");
       const manifestPath = path.join(workDir, "manifest.json");
       const overlayPath = overlay ? path.join(workDir, "overlay.ass") : "";
-      await receiveRequestFile(request, inputPath, {
-        maxBytes: options.config.maxInputBytes,
-        onProgress: (progress) => options.jobs.updateProgress(job.id, progress),
-      });
+      await fs.mkdir(workDir, { mode: 0o700 });
+      if (!preparedSource) {
+        await receiveRequestFile(request, inputPath, {
+          maxBytes: options.config.maxInputBytes,
+          onProgress: (progress) => options.jobs.updateProgress(job.id, progress),
+        });
+      }
       if (overlayPath) await fs.writeFile(overlayPath, overlay.ass, { encoding: "utf8", mode: 0o600 });
       options.jobs.enqueue(job.id, async ({ signal, reportProgress }) => {
         try {
+          await preparedSource?.verify();
           reportProgress({ stage: "rendering", ratio: 0.2 });
           const render = await options.engine.renderExport(inputPath, outputPath, {
             ...specification,
@@ -145,7 +170,8 @@ export function createMediaExportJobHandler(options = {}) {
             signal,
             onProgress: (progress) => reportProgress({ ...progress, stage: "rendering", ratio: Math.max(0.2, Number(progress.ratio) || 0.2) }),
           });
-          await fs.rm(inputPath, { force: true });
+          if (preparedSource) await preparedSource.verify();
+          else await fs.rm(inputPath, { force: true });
           if (overlayPath) await fs.rm(overlayPath, { force: true });
           reportProgress({ stage: "checksumming", ratio: 0.98 });
           const stat = await fs.stat(outputPath);
@@ -177,13 +203,24 @@ export function createMediaExportJobHandler(options = {}) {
           throw error;
         }
       });
+      void options.jobs.wait(job.id).then((finished) => {
+        if (finished?.status === "cancelled") return removeCacheEntry(options.config.cacheDir, job.id);
+      }).catch(() => {}).finally(preparedSource?.release);
+      source = null;
       return job.id;
     } catch (error) {
+      if (job) {
+        await removeCacheEntry(options.config.cacheDir, job.id).catch(() => {});
+        options.jobOwners.delete(job.id);
+        options.jobs.discard(job.id);
+      }
       options.sendJson(request, response, options.config, options.statusCodeForError(error), {
         ok: false,
         error: options.publicErrorMessage(error),
       });
       return null;
+    } finally {
+      source?.release();
     }
   }
 

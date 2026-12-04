@@ -5,6 +5,7 @@ import { createMediaProductionRepository } from "../video-analysis/repositories/
 import { playerClipDeliveryRange, playerClipDeliveryTitle, sharePlayerClip } from "../video-analysis/services/playerClipDeliveryService.js";
 import { getLocalVideoFile, localVideoIdentifierForFile } from "../video-analysis/services/localVideoBridgeService.js";
 import { pickLocalVideoFile, restoreLocalVideoHandleForState } from "../video-analysis/services/localVideoSessionService.js";
+import { prepareLocalPlayerClipSource } from "../video-analysis/services/localMediaExportService.js";
 
 const savedId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -67,6 +68,8 @@ function openShareDialog(trigger, runtime, clip, profile) {
   const originalClip = { ...clip, id: clip.clipInstanceId };
   const sourceId = clip.clipDeliverySourceId;
   const title = playerClipDeliveryTitle(originalClip);
+  const attempt = {};
+  const repository = createMediaProductionRepository(runtime.context);
   let videoRef;
   let range;
   let loading = false;
@@ -104,12 +107,13 @@ function openShareDialog(trigger, runtime, clip, profile) {
     if (!saving && !shared) status.textContent = "";
   }
 
-  function previewFile(file) {
+  function previewFile(file, background) {
     clearVideo();
     videoRef = { file, localVideoIdentifier: clip.localVideoIdentifier, objectUrl: win.URL.createObjectURL(file) };
     reconnect.hidden = true;
     video.src = videoRef.objectUrl;
     status.textContent = "Loading clip preview…";
+    void prepareLocalPlayerClipSource({ videoRef, win, background }).catch(() => {});
   }
 
   video.addEventListener("loadedmetadata", () => {
@@ -137,7 +141,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
     if (range && video.currentTime >= range.endMs / 1000) video.pause();
   });
 
-  async function connect(getFile) {
+  async function connect(getFile, { background = true } = {}) {
     if (loading || saving || shared || !stillCurrent()) return;
     loading = true;
     reconnect.disabled = true;
@@ -148,7 +152,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
       if (await localVideoIdentifierForFile(file) !== clip.localVideoIdentifier) {
         throw new Error("This file does not match the clip’s original video. Choose the original file.");
       }
-      if (stillCurrent()) previewFile(file);
+      if (stillCurrent()) previewFile(file, background);
     } catch (error) {
       if (!stillCurrent()) return;
       reconnect.hidden = false;
@@ -160,7 +164,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
     }
   }
 
-  reconnect.addEventListener("click", () => void connect(async () => (await pickLocalVideoFile(win))?.file));
+  reconnect.addEventListener("click", () => void connect(async () => (await pickLocalVideoFile(win))?.file, { background: false }));
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (event) => {
     if (saving) event.preventDefault();
@@ -179,14 +183,12 @@ function openShareDialog(trigger, runtime, clip, profile) {
     publish.disabled = true;
     video.pause();
     try {
-      const { asset } = await sharePlayerClip({
-        clip: originalClip, title, range, recipientId: profile.playerId, videoRef, sourceId, win,
-        repository: createMediaProductionRepository(runtime.context),
-        onStage: (message) => { status.textContent = message; },
+      await sharePlayerClip({
+        clip: originalClip, title, range, recipientId: profile.playerId, videoRef, sourceId, win, repository, attempt,
+        onStage: (message) => {
+          if (status.textContent !== message) status.textContent = message;
+        },
       });
-      if (asset?.status !== "ready" || asset.clipId !== originalClip.id || asset.manifest?.delivery !== "player-clip") {
-        throw new Error("The clip share could not be confirmed. Try again.");
-      }
       shared = true;
       status.textContent = `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
       publish.hidden = true;
@@ -195,7 +197,8 @@ function openShareDialog(trigger, runtime, clip, profile) {
       trigger.querySelector(".idp-share-tooltip").textContent = "Shared with player";
       status.focus({ preventScroll: true });
     } catch (error) {
-      status.textContent = error?.name === "TimeoutError" ? "Sharing timed out. Check the local video app and try again."
+      publish.textContent = "Retry share";
+      status.textContent = error?.name === "TimeoutError" ? "Sharing timed out. Retry to continue."
         : error?.message || "Could not share this clip. Try again.";
     } finally {
       publish.disabled = shared;

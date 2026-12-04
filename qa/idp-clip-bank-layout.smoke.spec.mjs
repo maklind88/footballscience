@@ -182,7 +182,7 @@ for (const width of [1450, 768, 390]) {
   });
 }
 
-test("shares a previewed Clip Bank video only to the profile player", async ({ page }) => {
+test("retries a previewed Clip Bank upload without cutting another copy or changing the player", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 756 });
   const profile = { playerId: "test-player", playerName: "Test Player" };
   const uuid = (last) => `829a87bc-9a8d-4205-966e-fccaa83b624${last}`;
@@ -192,6 +192,7 @@ test("shares a previewed Clip Bank video only to the profile player", async ({ p
     clipDeliverySourceId, clipDeliveryDurationMs: 60_000, startMs: 20_000, endMs: 35_000,
   };
   const delivery = [];
+  let uploads = 0;
   const bytes = Buffer.from([1, 2, 3]);
   const sha256 = "a".repeat(64);
   await page.route("**/__idp-clips-test", (route) => route.fulfill({
@@ -223,10 +224,12 @@ test("shares a previewed Clip Bank video only to the profile player", async ({ p
     if (path === "jobs/publish-export") {
       expect(request.postDataJSON()).toMatchObject({ assetId, exportArtifactId: "test" });
       delivery.push("upload");
+      uploads += 1;
       return route.fulfill({ json: { statusUrl: "/__test-bridge/upload-status" } });
     }
     expect(path).toBe("upload-status");
-    return route.fulfill({ json: { job: { status: "succeeded" } } });
+    const job = uploads === 1 ? { status: "failed", error: "Test upload interrupted." } : { status: "succeeded" };
+    return route.fulfill({ json: { job } });
   });
   await page.route("**/api/video-analysis?*", (route) => {
     const input = route.request().postDataJSON();
@@ -241,6 +244,7 @@ test("shares a previewed Clip Bank video only to the profile player", async ({ p
       return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
     }
     expect(input).toEqual({ action: "complete-portable-media", assetId });
+    if (uploads === 1) return route.fulfill({ status: 425, json: { ok: false, reason: "The upload is still missing." } });
     return route.fulfill({ json: { asset: { id: assetId, clipId: clipInstanceId, status: "ready", manifest: { delivery: "player-clip" } } } });
   });
   await page.goto("/__idp-clips-test");
@@ -286,8 +290,10 @@ test("shares a previewed Clip Bank video only to the profile player", async ({ p
   await expect(confirm).toBeInViewport();
   expect(delivery).toEqual([]);
   await confirm.click();
+  await expect(dialog.getByRole("status")).toContainText("Test upload interrupted.");
+  await dialog.getByRole("button", { name: "Retry share", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
-  expect(delivery).toEqual(["render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media"]);
+  expect(delivery).toEqual(["render", "save-export-manifest", "reserve-portable-media", "upload", "complete-portable-media", "upload", "complete-portable-media"]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
 });

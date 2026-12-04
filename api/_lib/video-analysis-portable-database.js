@@ -69,11 +69,15 @@ async function targetsForAssets(assetIds = [], scope = {}) {
   return result.ok ? { ok: true, targets: rowList(result) } : result;
 }
 
-async function markAsset(asset, status, metadata = {}) {
+async function markAsset(asset, status, metadata = {}, expectedStatus = "") {
   const scope = { organizationId: asset.organization_id, teamId: asset.team_id };
   const params = assetParams(asset.id, scope);
   params.delete("select");
   params.delete("limit");
+  if (expectedStatus) {
+    params.set("status", `eq.${expectedStatus}`);
+    if (status === "ready") params.set("upload_expires_at", `gt.${new Date(Date.now()).toISOString()}`);
+  }
   return patchRows("video_portable_media_assets", params, {
     status,
     metadata: { ...(asset.metadata || {}), ...metadata },
@@ -210,12 +214,90 @@ function objectMime(value = {}) {
   return normalizeText(value.mimetype || value.mimeType || value.contentType || value.metadata?.mimetype || value.metadata?.contentType, 120).toLowerCase();
 }
 
+async function completedAssetResponse(asset, actor) {
+  const targets = await targetsForAssets([asset.id], actorScope(actor));
+  return targets.ok
+    ? { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, asset: portableAssetClient(asset, targets.targets, actor) } }
+    : targets;
+}
+
+function playerClipVerificationUnavailable() {
+  return { ok: false, status: 503, reason: "The player clip could not be verified yet. Try again." };
+}
+
+function playerClipReservationExpired(asset) {
+  const expiresAt = Date.parse(asset.upload_expires_at);
+  return !Number.isFinite(expiresAt) || expiresAt <= Date.now();
+}
+
+function expiredUploadResponse() {
+  return { ok: false, status: 410, reason: "The portable upload reservation expired." };
+}
+
+function isMissingPlayerClipObject(info) {
+  const code = info.payload?.code || info.payload?.error;
+  const message = info.payload?.message || "";
+  const notFound = info.status === 404 || Number(info.payload?.statusCode ?? info.payload?.httpStatusCode) === 404;
+  return code === "NoSuchKey" || (notFound && (/^object not found\.?$/i.test(message) || (!code && !/bucket|tenant/i.test(message))));
+}
+
+async function reconcilePlayerClipCompletion(assetId, actor) {
+  const found = await findAsset(assetId, actor).catch(playerClipVerificationUnavailable);
+  if (!found.ok) return found;
+  const { asset } = found;
+  if (asset.status === "ready") return completedAssetResponse(asset, actor);
+  if (asset.status === "uploading") {
+    return playerClipReservationExpired(asset) ? expiredUploadResponse() : playerClipVerificationUnavailable();
+  }
+  return { ok: false, status: 409, reason: "This review is not waiting for an upload." };
+}
+
+async function failPlayerClipUpload(asset, actor, stage, failure) {
+  const saved = await markAsset(asset, "failed", { failureStage: stage }, "uploading").catch(playerClipVerificationUnavailable);
+  // A concurrent completion can win. Delete only after this request changes the row to failed.
+  if (!rowResult(saved)) return reconcilePlayerClipCompletion(asset.id, actor);
+  if (stage !== "upload-expired") await removePortableObject(asset.storage_path).catch(() => {});
+  return failure;
+}
+
+async function completePlayerClip(asset, actor) {
+  if (playerClipReservationExpired(asset)) return failPlayerClipUpload(asset, actor, "upload-expired", expiredUploadResponse());
+  const info = await portableObjectInfo(asset.storage_path);
+  if (playerClipReservationExpired(asset)) return failPlayerClipUpload(asset, actor, "upload-expired", expiredUploadResponse());
+  if (!info.ok) {
+    return isMissingPlayerClipObject(info)
+      ? { ok: false, status: 425, reason: "The player clip upload has not reached storage yet." }
+      : playerClipVerificationUnavailable();
+  }
+  const actualBytes = objectSize(info.payload);
+  const mimeType = objectMime(info.payload);
+  if (actualBytes !== Number(asset.size_bytes) || mimeType !== "video/mp4") {
+    return failPlayerClipUpload(asset, actor, "object-verification", {
+      ok: false, status: 409, reason: "The uploaded review failed its storage verification.",
+    });
+  }
+  const saved = await markAsset(asset, "ready", {
+    verifiedSizeBytes: actualBytes, verifiedMimeType: mimeType,
+  }, "uploading").catch(playerClipVerificationUnavailable);
+  const ready = rowResult(saved);
+  if (ready) return completedAssetResponse(ready, actor);
+  if (saved.payload?.code === "23505") {
+    return failPlayerClipUpload(asset, actor, "duplicate-or-save-conflict", {
+      ok: false, status: 409, reason: "This exact rendered review is already published.",
+    });
+  }
+  return reconcilePlayerClipCompletion(asset.id, actor);
+}
+
 async function completePortableMedia(payload = {}, actor = {}) {
   const found = await findAsset(payload.assetId || payload.id, actor);
   if (!found.ok) return found;
   const { asset } = found;
   if (asset.owner_id !== actorScope(actor).actorId) return { ok: false, status: 403, reason: "Only the publisher can complete this review." };
+  const playerClip = asset.manifest?.delivery === PLAYER_CLIP_DELIVERY;
+  if (playerClip && asset.status === "ready") return completedAssetResponse(asset, actor);
   if (asset.status !== "uploading") return { ok: false, status: 409, reason: "This review is not waiting for an upload." };
+  if (playerClip) return completePlayerClip(asset, actor);
   if (Date.parse(asset.upload_expires_at) <= Date.now()) {
     await markAsset(asset, "failed", { failureStage: "upload-expired" });
     return { ok: false, status: 410, reason: "The portable upload reservation expired." };
@@ -223,8 +305,7 @@ async function completePortableMedia(payload = {}, actor = {}) {
   const info = await portableObjectInfo(asset.storage_path);
   const actualBytes = info.ok ? objectSize(info.payload) : 0;
   const mimeType = info.ok ? objectMime(info.payload) : "";
-  const expectedMime = asset.manifest?.delivery === PLAYER_CLIP_DELIVERY || mimeType;
-  if (!info.ok || actualBytes !== Number(asset.size_bytes) || (expectedMime && mimeType !== "video/mp4")) {
+  if (!info.ok || actualBytes !== Number(asset.size_bytes) || (mimeType && mimeType !== "video/mp4")) {
     await removePortableObject(asset.storage_path).catch(() => {});
     await markAsset(asset, "failed", { failureStage: "object-verification" });
     return { ok: false, status: 409, reason: "The uploaded review failed its storage verification." };
@@ -235,11 +316,7 @@ async function completePortableMedia(payload = {}, actor = {}) {
     await markAsset(asset, "failed", { failureStage: "duplicate-or-save-conflict" }).catch(() => {});
     return { ok: false, status: saved.status || 409, reason: saved.reason || "The portable review could not be finalized." };
   }
-  const ready = rowResult(saved);
-  const targets = await targetsForAssets([asset.id], actorScope(actor));
-  return targets.ok
-    ? { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, asset: portableAssetClient(ready, targets.targets, actor) } }
-    : targets;
+  return completedAssetResponse(rowResult(saved), actor);
 }
 
 async function listPortableMedia(query = {}, actor = {}) {

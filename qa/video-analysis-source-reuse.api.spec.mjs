@@ -1,0 +1,134 @@
+import { expect, test } from "@playwright/test";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pruneCache } from "../desktop/local-video-app/local-video-server/cache-manager.mjs";
+import { createLocalVideoServerConfig } from "../desktop/local-video-app/local-video-server/config.mjs";
+import { createLocalVideoServer } from "../desktop/local-video-app/local-video-server/server.mjs";
+
+const origin = "https://footballscience.xyz";
+const identifier = `local-video-${"a".repeat(40)}`;
+const original = Buffer.from("synthetic original match file");
+const spec = {
+  exportId: "player-clip-test",
+  title: "Player clip",
+  startMs: 600_000,
+  endMs: 625_000,
+  preset: "review-720p",
+  sourceIdentifier: identifier,
+  analysis: { clipId: "075144b9-e0b9-4fd1-b70b-13ebc48d0144", compositeMode: "source-only" },
+};
+
+test("Companion reuses a sealed original over the native routes within its video session", async () => {
+  const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "fs-clip-export-source-"));
+  // Native routes, cache and auth are real. The encoder stands in so the test needs no match film.
+  const renders = [];
+  let resumeRender;
+  const pausedRender = new Promise((resolve) => { resumeRender = resolve; });
+  const config = {
+    ...createLocalVideoServerConfig({}, { homeDir: cacheDir }),
+    cacheDir,
+    maxInputBytes: 256,
+    maxCacheBytes: 1_024,
+  };
+  const companion = createLocalVideoServer({
+    config,
+    trackingEngine: { available: () => false, info: () => ({ available: false }) },
+    engine: {
+      async renderExport(inputPath, outputPath, specification) {
+        expect(await fs.readFile(inputPath)).toEqual(original);
+        renders.push({ inputPath, startMs: specification.startMs, endMs: specification.endMs });
+        if (renders.length === 1) await pausedRender;
+        await fs.writeFile(outputPath, Buffer.from("synthetic rendered excerpt"));
+        return { durationMs: specification.endMs - specification.startMs };
+      },
+    },
+  });
+  try {
+    const { port } = await companion.listen(0);
+    const base = `http://127.0.0.1:${port}`;
+    async function authenticate() {
+      const response = await fetch(`${base}/session`, { method: "POST", headers: { origin } });
+      expect(response.status).toBe(201);
+      return { origin, "x-football-science-session": (await response.json()).sessionToken };
+    }
+    const headers = await authenticate();
+    const otherSession = await authenticate();
+    const capabilities = await (await fetch(`${base}/capabilities`, { headers })).json();
+    expect(capabilities.capabilities).toContain("reuse-clip-export-source");
+    const preflight = await fetch(`${base}/sources/clip-export`, { method: "OPTIONS", headers: { origin } });
+    expect(preflight.headers.get("access-control-allow-headers").split(",")).toEqual(
+      expect.arrayContaining(["x-football-science-source-identifier", "x-football-science-source-id"]),
+    );
+    const withSource = {
+      "content-type": "video/mp4",
+      "x-football-science-file-name": "synthetic.mp4",
+      "x-football-science-source-identifier": identifier,
+    };
+
+    async function register(body, sessionHeaders = headers) {
+      return fetch(`${base}/sources/clip-export`, {
+        method: "POST", headers: { ...sessionHeaders, ...withSource }, body,
+      });
+    }
+
+    expect((await register(original, { origin })).status).toBe(401);
+    expect((await register(Buffer.alloc(257))).status).toBe(413);
+    expect(await fs.readdir(cacheDir)).toEqual([]);
+    const response = await register(original);
+    expect(response.status).toBe(201);
+    const { sourceId } = await response.json();
+    expect(sourceId).toMatch(/^[a-f0-9-]{36}$/);
+    const localSource = path.join(cacheDir, sourceId, "original-video");
+    expect((await fs.stat(path.dirname(localSource))).mode & 0o777).toBe(0o700);
+    expect((await fs.stat(localSource)).mode & 0o777).toBe(0o400);
+
+    async function render({ sessionHeaders = headers, source = sourceId, specification = spec, body } = {}) {
+      return fetch(`${base}/jobs/render-export`, {
+        method: "POST",
+        headers: {
+          ...sessionHeaders,
+          ...(source ? { "x-football-science-source-id": source } : {}),
+          "x-football-science-export-spec": Buffer.from(JSON.stringify(specification)).toString("base64url"),
+        },
+        body,
+      });
+    }
+
+    expect((await render({ sessionHeaders: otherSession })).status).toBe(404);
+    expect((await render({ specification: { ...spec, sourceIdentifier: `local-video-${"b".repeat(40)}` } })).status).toBe(409);
+    expect((await render({ specification: { ...spec, exportId: "presentation-export" } })).status).toBe(400);
+    expect((await render({ body: original })).status).toBe(400);
+    expect(renders).toEqual([]);
+
+    const warm = await render();
+    expect(warm.status).toBe(202);
+    const first = await warm.json();
+    await expect.poll(() => renders.length).toBe(1);
+    await expect(pruneCache(cacheDir, { maxBytes: 0, protectedIds: companion.jobs.activeIds() }))
+      .rejects.toMatchObject({ code: "CACHE_QUOTA_EXCEEDED" });
+    expect(await fs.readFile(localSource)).toEqual(original);
+    resumeRender();
+    expect((await companion.jobs.wait(first.job.id)).status).toBe("succeeded");
+    const next = await render({ specification: { ...spec, startMs: 700_000, endMs: 725_000 } });
+    expect(next.status).toBe(202);
+    expect((await companion.jobs.wait((await next.json()).job.id)).status).toBe("succeeded");
+    expect(renders).toEqual([
+      { inputPath: localSource, startMs: 600_000, endMs: 625_000 },
+      { inputPath: localSource, startMs: 700_000, endMs: 725_000 },
+    ]);
+
+    await fs.chmod(localSource, 0o600);
+    expect((await render()).status).toBe(409);
+    await fs.rm(path.dirname(localSource), { recursive: true });
+    expect((await render()).status).toBe(404);
+    const cold = await render({ source: "", body: original });
+    expect(cold.status).toBe(202);
+    expect((await companion.jobs.wait((await cold.json()).job.id)).status).toBe("succeeded");
+    expect(await fs.stat(renders[2].inputPath).catch(() => null)).toBeNull();
+  } finally {
+    resumeRender();
+    await companion.close();
+    await fs.rm(cacheDir, { recursive: true, force: true });
+  }
+});

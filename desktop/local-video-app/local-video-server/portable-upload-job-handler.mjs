@@ -72,11 +72,15 @@ function fileSha256(filePath, signal) {
   });
 }
 
+function unavailableExport() {
+  return Object.assign(new Error("Rendered export is unavailable in this secure session."), { statusCode: 404 });
+}
+
 async function verifiedExport(reservation, options, session) {
   const sourceJob = options.jobs.get(reservation.exportArtifactId);
   if (!sourceJob || sourceJob.type !== "render-export" || sourceJob.status !== "succeeded"
     || options.jobOwners.get(sourceJob.id) !== session.token) {
-    throw Object.assign(new Error("Rendered export is unavailable in this secure session."), { statusCode: 404 });
+    throw unavailableExport();
   }
   const workDir = path.join(options.config.cacheDir, sourceJob.id);
   const videoPath = path.join(workDir, "render.mp4");
@@ -84,7 +88,10 @@ async function verifiedExport(reservation, options, session) {
   const [stat, manifest] = await Promise.all([
     fs.stat(videoPath),
     fs.readFile(manifestPath, "utf8").then(JSON.parse),
-  ]);
+  ]).catch((error) => {
+    if (error?.code === "ENOENT") throw unavailableExport();
+    throw error;
+  });
   if (!stat.isFile() || stat.size !== reservation.expectedBytes
     || manifest.output?.sha256 !== reservation.sha256 || Number(manifest.output?.sizeBytes) !== stat.size) {
     throw Object.assign(new Error("Rendered export failed portable integrity verification."), { statusCode: 409 });

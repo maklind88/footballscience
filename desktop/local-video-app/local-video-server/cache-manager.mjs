@@ -1,6 +1,25 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
+const cachePins = new Map();
+
+export function pinCacheEntry(cacheDir, id) {
+  const key = path.resolve(cacheDir);
+  const pins = cachePins.get(key) || new Map();
+  pins.set(id, (pins.get(id) || 0) + 1);
+  cachePins.set(key, pins);
+  let released = false;
+  return () => {
+    if (released) return false;
+    released = true;
+    const count = pins.get(id);
+    if (count > 1) pins.set(id, count - 1);
+    else pins.delete(id);
+    if (!pins.size) cachePins.delete(key);
+    return true;
+  };
+}
+
 async function pathSize(targetPath) {
   const stat = await fs.stat(targetPath);
   if (stat.isFile()) return stat.size;
@@ -35,12 +54,13 @@ export async function pruneCache(cacheDir, options = {}) {
   const maxBytes = Math.max(0, Number(options.maxBytes) || 0);
   const reserveBytes = Math.max(0, Number(options.reserveBytes) || 0);
   const protectedIds = new Set(options.protectedIds || []);
+  const cacheKey = path.resolve(cacheDir);
   const cache = await inspectCache(cacheDir);
   let sizeBytes = cache.sizeBytes;
   const removed = [];
   for (const entry of cache.entries) {
     if (sizeBytes + reserveBytes <= maxBytes) break;
-    if (protectedIds.has(entry.id)) continue;
+    if (protectedIds.has(entry.id) || cachePins.get(cacheKey)?.has(entry.id)) continue;
     await fs.rm(entry.path, { recursive: true, force: true });
     sizeBytes -= entry.sizeBytes;
     removed.push(entry.id);

@@ -35,6 +35,8 @@ export function corsHeaders(request = {}, config = {}, extra = {}) {
       "x-football-science-proxy-spec",
       "x-football-science-replay-spec",
       "x-football-science-session",
+      "x-football-science-source-identifier",
+      "x-football-science-source-id",
       "x-football-science-tracking-prompt",
       "x-football-science-tracking-prompts",
       "x-football-science-tracking-provider-id",

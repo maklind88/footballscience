@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectCache, pruneCache, removeCacheEntry } from "./cache-manager.mjs";
+import { createClipExportSourceStore } from "./clip-export-source-store.mjs";
 import { createBodyMotionEngine } from "./body-motion-engine.mjs";
 import { BODY_MOTION_CAPABILITY } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
 import { createLocalVideoServerConfig, isAllowedOrigin } from "./config.mjs";
@@ -98,6 +99,7 @@ export function createLocalVideoServer(options = {}) {
     retentionMs: config.completedJobRetentionMs,
   });
   const jobOwners = new Map();
+  const clipExportSources = createClipExportSourceStore({ config, jobs });
   let server;
 
   function baseUrl() {
@@ -199,6 +201,7 @@ export function createLocalVideoServer(options = {}) {
     statusCodeForError,
   });
   const mediaExport = createMediaExportJobHandler({
+    clipExportSources,
     assets,
     authorizeSession,
     baseUrl,
@@ -365,6 +368,7 @@ export function createLocalVideoServer(options = {}) {
           "progress",
           "cancel",
           "render-export",
+          "reuse-clip-export-source",
           "render-overlay",
           "publish-export",
           "create-proxy",
@@ -455,6 +459,20 @@ export function createLocalVideoServer(options = {}) {
         job: jobs.get(jobId),
         statusUrl: `${baseUrl()}/jobs/${jobId}`,
       });
+      return;
+    }
+    if (request.method === "POST" && url.pathname === "/sources/clip-export") {
+      const session = authorizeSession(request, response);
+      if (!session) return;
+      try {
+        const sourceId = await clipExportSources.register(request, session);
+        sendJson(request, response, config, 201, { ok: true, sourceId });
+      } catch (error) {
+        sendJson(request, response, config, statusCodeForError(error), {
+          ok: false,
+          error: error?.statusCode ? publicErrorMessage(error) : "The original video could not be prepared locally.",
+        });
+      }
       return;
     }
     if (request.method === "POST" && url.pathname === "/jobs/render-export") {

@@ -118,6 +118,7 @@ import {
 } from "./services/codePipLayoutService.js";
 import { createLocalVideoReference, revokeLocalVideoReference } from "./services/localVideoBridgeService.js";
 import { createPlayableLocalCopy } from "./services/localPlaybackTranscodeService.js";
+import { prepareLocalPlayerClipSource } from "./services/localMediaExportService.js";
 import {
   activeMediaAngle,
   activeMediaReference,
@@ -1549,6 +1550,9 @@ async function restoreLocalVideoHandle(context = {}, options = {}) {
         message: options.silent ? current.message : metadataPatch.video ? "Local file and video metadata restored." : "Local file connected on this device.",
         error: options.silent ? current.error : "",
       }));
+      if (run.store.getState().canEdit) {
+        void prepareLocalPlayerClipSource({ videoRef: result.reference, win: context.win || window, background: true }).catch(() => {});
+      }
       return true;
     }
     run.store.update((current) => ({
@@ -3300,6 +3304,9 @@ async function handleFileSelection(file, context = {}, options = {}) {
       ...initialStatusPatch,
     });
     const linkState = run.store.getState();
+    if (linkState.canEdit) {
+      void prepareLocalPlayerClipSource({ videoRef: reference, win: context.win || window }).catch(() => {});
+    }
     if (reusingSource) {
       if (options.handle) {
         await persistLocalVideoHandle({ state: linkState, context, handle: options.handle, reference }).catch(() => {});

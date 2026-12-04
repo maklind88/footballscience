@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import portable from "../api/_lib/video-analysis-portable-contracts.js";
+import portableDatabase from "../api/_lib/video-analysis-portable-database.js";
 import governance from "../api/_lib/video-analysis-portable-governance.js";
 import storage from "../api/_lib/video-analysis-portable-storage.js";
 import video from "../apps/player/server/video.cjs";
@@ -130,6 +131,160 @@ test("staff publishing requires active scoped Staff, an exact tagged roster play
   assert.equal((await check(staffDependencies({ video_clip_players: { player_id: "other" } }))).status, 400);
   assert.equal((await check(staffDependencies({ video_export_manifests: null }))).status, 400);
   assert.equal((await check(staffDependencies({ video_clip_instances: { match_id: matchId, video_id: videoId, status: "archived" } }))).status, 400);
+});
+
+function mockPortableCompletion(t, { initial = {}, readObject = validPortableObject, loseReadyResponse = false } = {}) {
+  for (const [key, value] of Object.entries({ SUPABASE_URL: config.url, SUPABASE_SECRET_KEY: config.serviceRoleKey })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key]; else process.env[key] = previous;
+    });
+  }
+  const row = {
+    ...asset(), owner_id: actorId, status: "uploading", published_at: null,
+    size_bytes: reservation().sizeBytes, upload_expires_at: new Date(Date.now() + 60_000).toISOString(),
+    ...initial,
+  };
+  const calls = { metadataReads: 0, writes: [], deletions: [] };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const request = new URL(url);
+    assert.equal(request.origin, config.url);
+    if (request.pathname.startsWith("/rest/v1/")) {
+      assert.equal(request.searchParams.get("organization_id"), `eq.${scope.organization_id}`);
+      assert.equal(request.searchParams.get("team_id"), `eq.${scope.team_id}`);
+    }
+    if (request.pathname === "/rest/v1/video_portable_media_assets") {
+      assert.equal(request.searchParams.get("id"), `eq.${assetId}`);
+      if (options.method === "GET") return Response.json([row]);
+      assert.equal(options.method, "PATCH");
+      const patch = JSON.parse(options.body);
+      calls.writes.push(patch.status);
+      if (row.manifest.delivery === "player-clip") {
+        assert.equal(request.searchParams.get("status"), "eq.uploading");
+        if (row.status !== "uploading") return Response.json([]);
+        if (patch.status === "ready") {
+          const expiryCheck = request.searchParams.get("upload_expires_at");
+          assert.match(expiryCheck, /^gt\./);
+          if (Date.parse(row.upload_expires_at) <= Date.parse(expiryCheck.slice(3))) return Response.json([]);
+        }
+      }
+      Object.assign(row, patch);
+      if (loseReadyResponse && patch.status === "ready") throw new Error("Lost database response");
+      return Response.json([row]);
+    }
+    if (request.pathname === "/rest/v1/video_portable_media_share_targets") {
+      assert.equal(request.searchParams.get("asset_id"), `in.(${assetId})`);
+      return Response.json([recipient]);
+    }
+    if (request.pathname === `/storage/v1/object/info/${bucket}/${path}`) {
+      calls.metadataReads += 1;
+      return readObject(calls.metadataReads, row);
+    }
+    assert.equal(request.pathname, `/storage/v1/object/${bucket}`);
+    assert.equal(options.method, "DELETE");
+    calls.deletions.push(JSON.parse(options.body).prefixes);
+    return Response.json([]);
+  });
+  return { row, calls };
+}
+
+function validPortableObject() {
+  return Response.json({ size: reservation().sizeBytes, mimetype: "video/mp4" });
+}
+
+const completePlayerClip = (actor = staff) => portableDatabase.completePortableMedia({ assetId }, actor);
+
+test("player clip completion retries unavailable uploads and acknowledges an already completed slot", async (t) => {
+  const { row, calls } = mockPortableCompletion(t, {
+    readObject(attempt) {
+      if (attempt === 1) return Response.json({ code: "NoSuchKey" }, { status: 404 });
+      if (attempt === 2) return Response.json({ statusCode: "404", error: "not_found", message: "Object not found" }, { status: 400 });
+      if (attempt === 3) return Response.json({ code: "NoSuchBucket" }, { status: 404 });
+      if (attempt === 4) throw new Error("Interrupted storage request");
+      return validPortableObject();
+    },
+  });
+  for (const status of [425, 425, 503, 503]) {
+    assert.equal((await completePlayerClip()).status, status);
+    assert.equal(row.status, "uploading");
+    assert.deepEqual(calls.writes, []);
+    assert.deepEqual(calls.deletions, []);
+  }
+  const completed = await completePlayerClip();
+  assert.equal(completed.payload.asset.status, "ready");
+  row.upload_expires_at = sharedAt;
+  assert.deepEqual(await completePlayerClip(), completed);
+  assert.equal((await completePlayerClip({ ...staff, id: otherId })).status, 403);
+  assert.equal(calls.metadataReads, 5);
+  assert.deepEqual(calls.writes, ["ready"]);
+  assert.deepEqual(calls.deletions, []);
+});
+
+test("concurrent player clip completions recover the ready result after an ambiguous write", async (t) => {
+  let bothRead;
+  const reading = new Promise((resolve) => { bothRead = resolve; });
+  const { row, calls } = mockPortableCompletion(t, {
+    loseReadyResponse: true,
+    async readObject(attempt) {
+      if (attempt === 2) bothRead();
+      await reading;
+      return validPortableObject();
+    },
+  });
+  const [first, second] = await Promise.all([completePlayerClip(), completePlayerClip()]);
+  assert.equal(row.status, "ready");
+  assert.equal(first.payload.asset.status, "ready");
+  assert.deepEqual(second, first);
+  assert.deepEqual(calls.writes, ["ready", "ready"]);
+  assert.deepEqual(calls.deletions, []);
+});
+
+test("player clip completion handles invalid metadata and expiry while generic reviews retain their verification flow", async (t) => {
+  for (const [{ size, mimetype }, label] of [
+    [{ size: 5, mimetype: "video/mp4" }, "size"],
+    [{ size: reservation().sizeBytes, mimetype: "application/octet-stream" }, "MIME"],
+  ]) {
+    await t.test(`rejects invalid ${label}`, async (subtest) => {
+      const { row, calls } = mockPortableCompletion(subtest, { readObject: () => Response.json({ size, mimetype }) });
+      assert.equal((await completePlayerClip()).status, 409);
+      assert.equal(row.status, "failed");
+      assert.deepEqual(calls.writes, ["failed"]);
+      assert.deepEqual(calls.deletions, [[path]]);
+    });
+  }
+  await t.test("rejects an expired slot before probing Storage", async (subtest) => {
+    const { row, calls } = mockPortableCompletion(subtest, { initial: { upload_expires_at: sharedAt } });
+    assert.equal((await completePlayerClip()).status, 410);
+    assert.equal(row.status, "failed");
+    assert.equal(calls.metadataReads, 0);
+    assert.deepEqual(calls.deletions, []);
+  });
+  await t.test("rejects a slot that expires during verification", async (subtest) => {
+    let now = Date.now();
+    subtest.mock.method(Date, "now", () => now);
+    const { row, calls } = mockPortableCompletion(subtest, {
+      readObject() {
+        now += 60_001;
+        return validPortableObject();
+      },
+    });
+    assert.equal((await completePlayerClip()).status, 410);
+    assert.equal(row.status, "failed");
+    assert.equal(calls.metadataReads, 1);
+    assert.deepEqual(calls.writes, ["failed"]);
+    assert.deepEqual(calls.deletions, []);
+  });
+  await t.test("preserves verification failure for a generic review", async (subtest) => {
+    const { row, calls } = mockPortableCompletion(subtest, {
+      initial: { manifest: reservation().manifest },
+      readObject: () => Response.json({ code: "NoSuchKey" }, { status: 404 }),
+    });
+    assert.equal((await completePlayerClip()).status, 409);
+    assert.equal(row.status, "failed");
+    assert.deepEqual(calls.writes, ["failed"]);
+    assert.deepEqual(calls.deletions, [[path]]);
+  });
 });
 
 test("the video library exposes only metadata of issued clips bound to the active player", async () => {

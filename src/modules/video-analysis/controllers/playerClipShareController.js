@@ -1,6 +1,7 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { canRenderPlayerClip, playerClipDeliveryRange, playerClipDeliveryTitle, sharePlayerClip } from "../services/playerClipDeliveryService.js";
+import { prepareLocalPlayerClipSource } from "../services/localMediaExportService.js";
 
 export function openPlayerClipShare({
   clip, recipients, videoRef, sourceId, sourceDurationMs, trigger, repository, onShared,
@@ -45,11 +46,12 @@ export function openPlayerClipShare({
   const status = dialog.querySelector("[data-player-clip-share-status]");
   const close = dialog.querySelector("[data-player-clip-share-close]");
   const submit = dialog.querySelector('[type="submit"]');
+  const attempt = {};
   let busy = false;
 
   function showStatus(message) {
     status.hidden = false;
-    status.textContent = message;
+    if (status.textContent !== message) status.textContent = message;
   }
 
   dialog.addEventListener("cancel", (event) => {
@@ -78,7 +80,7 @@ export function openPlayerClipShare({
     let shared = false;
     try {
       await sharePlayerClip({
-        clip, title: requestedTitle, range, recipientId: chosen.id, videoRef, sourceId, win, repository, onStage: showStatus,
+        clip, title: requestedTitle, range, recipientId: chosen.id, videoRef, sourceId, win, repository, attempt, onStage: showStatus,
       });
       shared = true;
       showStatus(`Shared with ${chosen.name}.`);
@@ -88,8 +90,9 @@ export function openPlayerClipShare({
       close.focus();
       onShared?.(chosen.name);
     } catch (error) {
+      submit.textContent = "Retry share";
       const message = error?.name === "TimeoutError"
-        ? "Sharing timed out. Check the local video app and try again."
+        ? "Sharing timed out. Retry to continue."
         : error?.message || "Could not share this clip. Try again.";
       showStatus(message);
     } finally {
@@ -99,5 +102,6 @@ export function openPlayerClipShare({
   });
   document.body.append(dialog);
   dialog.showModal();
+  if (!unavailable) void prepareLocalPlayerClipSource({ videoRef, win, background: true }).catch(() => {});
   return dialog;
 }

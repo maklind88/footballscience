@@ -6,6 +6,7 @@ import { getLocalVideoFile } from "./localVideoBridgeService.js";
 const minimumDuration = 20_000;
 const maximumDuration = 30_000;
 const defaultDuration = 25_000;
+const transferTimeoutMs = 180_000;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function playerClipRecipients(clip = {}, roster = []) {
@@ -50,9 +51,101 @@ export function playerClipSourceId(state, clip, videoRef) {
   return source?.id || "";
 }
 
+async function prepareExcerpt({ manifest, videoRef, win, onStage, render }) {
+  let exportJob;
+  onStage("Connecting to the local video app…");
+  try {
+    return await render({
+      manifest, videoRef, win, signal: AbortSignal.timeout(transferTimeoutMs),
+      onQueued(job) {
+        exportJob = job;
+        onStage("Waiting to cut the clip…");
+      },
+      onProgress({ stage, ratio }) {
+        if (stage === "preparing-source" || stage === "receiving") {
+          onStage("Preparing the original video on this computer…");
+        } else if (stage === "queued" || stage === "waiting-to-render") {
+          onStage("Waiting to cut the clip…");
+        } else if (stage === "rendering" || stage === "processing" || stage === "checksumming") {
+          onStage(progressLabel("Cutting clip", ratio));
+        }
+      },
+    });
+  } catch (error) {
+    if (exportJob) await cancelLocalMediaExport(exportJob, win).catch(() => {});
+    throw error;
+  }
+}
+
+function progressLabel(action, ratio) {
+  const percentage = Math.min(99, Math.floor(Number(ratio) * 20) * 5);
+  return percentage > 0 ? `${action}… ${percentage}%` : `${action}…`;
+}
+
+async function registerExcerpt({ repository, clip, sourceId, manifest, rendered, onStage }) {
+  onStage("Registering the finished clip…");
+  const saved = await repository.saveExportManifest({
+    matchId: clip.matchId,
+    videoId: clip.videoId,
+    sourceId,
+    clipId: clip.id,
+    title: manifest.title,
+    startMs: manifest.range.startMs,
+    endMs: manifest.range.endMs,
+    preset: manifest.preset,
+    manifestSha256: rendered.manifestSha256,
+    outputSha256: rendered.sha256,
+    outputSizeBytes: rendered.sizeBytes,
+    renderedAt: new Date().toISOString(),
+    layerSummary: manifest.analysis,
+  });
+  const exportManifestId = saved.exportManifest?.id;
+  if (!exportManifestId) throw new Error("The finished clip could not be registered.");
+  return exportManifestId;
+}
+
+async function reserveExcerpt({ repository, clip, recipientId, manifest, delivery, onStage }) {
+  onStage("Preparing private storage…");
+  return repository.reservePortableMedia({
+    delivery: "player-clip",
+    matchId: clip.matchId,
+    clipId: clip.id,
+    exportManifestId: delivery.exportManifestId,
+    title: manifest.title,
+    fileName: delivery.rendered.fileName,
+    sizeBytes: delivery.rendered.sizeBytes,
+    sha256: delivery.rendered.sha256,
+    sourceManifestSha256: delivery.rendered.manifestSha256,
+    manifest,
+    shareTargets: [{ targetType: "player", targetId: recipientId, accessLevel: "view" }],
+  });
+}
+
+function confirmDelivery(response, clipId) {
+  const { asset } = response || {};
+  if (asset?.status !== "ready" || asset.clipId !== clipId || asset.manifest?.delivery !== "player-clip") {
+    throw new Error("The clip share could not be confirmed. Try again.");
+  }
+  return response;
+}
+
+async function finishDelivery(repository, delivery, assetId, clipId, onStage) {
+  onStage("Verifying the share…");
+  try {
+    return confirmDelivery(await repository.completePortableMedia(assetId), clipId);
+  } catch (error) {
+    if ([404, 409, 410].includes(error?.status)) {
+      delivery.reservation = null;
+      delivery.uploadAttempted = false;
+      delivery.uploadJob = null;
+    }
+    throw error;
+  }
+}
+
 export async function sharePlayerClip({
   clip, title, range, recipientId, videoRef, sourceId, win, repository, onStage,
-  render = renderLocalMediaExport, publish = publishLocalMediaExport,
+  attempt = {}, render = renderLocalMediaExport, publish = publishLocalMediaExport,
 }) {
   const manifest = {
     schema: "football-science-analysis-export-v1",
@@ -66,65 +159,46 @@ export async function sharePlayerClip({
     },
     analysis: { clipId: clip.id, compositeMode: "source-only" },
   };
-  let exportJob;
-  onStage("Preparing the clip on this computer…");
-  let result;
-  try {
-    result = await render({
-      manifest, videoRef, win, signal: AbortSignal.timeout(180_000),
-      onQueued: (job) => { exportJob = job; },
-    });
-  } catch (error) {
-    if (exportJob) await cancelLocalMediaExport(exportJob, win).catch(() => {});
-    throw error;
+  const key = JSON.stringify(manifest);
+  const delivery = attempt.current?.key === key ? attempt.current : { key };
+  attempt.current = delivery;
+  delivery.rendered ||= await prepareExcerpt({ manifest, videoRef, win, onStage, render });
+  delivery.exportManifestId ||= await registerExcerpt({
+    repository, clip, sourceId, manifest, rendered: delivery.rendered, onStage,
+  });
+  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientId, manifest, delivery, onStage });
+  const { asset, upload } = delivery.reservation;
+  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id);
+  const assetId = asset?.id || upload?.assetId;
+  if (!assetId || !upload) {
+    delivery.reservation = null;
+    throw new Error("Could not prepare private clip storage.");
   }
 
-  onStage("Registering the finished clip…");
-  const saved = await repository.saveExportManifest({
-    matchId: clip.matchId,
-    videoId: clip.videoId,
-    sourceId,
-    clipId: clip.id,
-    title,
-    startMs: range.startMs,
-    endMs: range.endMs,
-    preset: manifest.preset,
-    manifestSha256: result.manifestSha256,
-    outputSha256: result.sha256,
-    outputSizeBytes: result.sizeBytes,
-    renderedAt: new Date().toISOString(),
-    layerSummary: manifest.analysis,
-  });
-  const exportManifestId = saved.exportManifest?.id;
-  if (!exportManifestId) throw new Error("The finished clip could not be registered.");
-
-  onStage("Preparing private storage…");
-  const reservation = await repository.reservePortableMedia({
-    delivery: "player-clip",
-    matchId: clip.matchId,
-    clipId: clip.id,
-    exportManifestId,
-    title,
-    fileName: result.fileName,
-    sizeBytes: result.sizeBytes,
-    sha256: result.sha256,
-    sourceManifestSha256: result.manifestSha256,
-    manifest,
-    shareTargets: [{ targetType: "player", targetId: recipientId, accessLevel: "view" }],
-  });
-  if (reservation.asset?.status === "ready" && !reservation.upload) return reservation;
-  const assetId = reservation.asset?.id || reservation.upload?.assetId;
-  if (!assetId || !reservation.upload) throw new Error("Could not prepare private clip storage.");
+  if (delivery.uploadAttempted) {
+    try {
+      return await finishDelivery(repository, delivery, assetId, clip.id, onStage);
+    } catch (error) {
+      if (error?.status !== 425) throw error;
+    }
+  }
 
   onStage("Uploading the short clip…");
+  delivery.uploadAttempted = true;
   try {
-    await publish(result, reservation.upload, { win, signal: AbortSignal.timeout(180_000) });
+    await publish(delivery.rendered, upload, {
+      win, job: delivery.uploadJob, signal: AbortSignal.timeout(transferTimeoutMs),
+      onQueued: (job) => { delivery.uploadJob = job; },
+      onProgress: ({ ratio }) => onStage(progressLabel("Uploading the short clip", ratio)),
+    });
+    delivery.uploadJob = null;
   } catch (error) {
-    await repository.revokePortableMedia(assetId).catch(() => {});
+    if (error?.localPublishJobEnded) delivery.uploadJob = null;
+    if (error?.localExportUnavailable) {
+      attempt.current = null;
+      throw new Error("The local clip export expired. Try again to cut it from the original video.");
+    }
     throw error;
   }
-
-  onStage("Verifying the share…");
-  // A network error after completion can leave a successfully published clip.
-  return repository.completePortableMedia(assetId);
+  return finishDelivery(repository, delivery, assetId, clip.id, onStage);
 }

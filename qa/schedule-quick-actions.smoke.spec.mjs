@@ -115,6 +115,27 @@ test("Planner quick actions support keyboard focus, add, note and confirmed past
   await expect(day(page, "2027-01-06")).toContainText("Existing plan");
 });
 
+test("Planner deletion shows the club crest without visiting Home", async ({ page }) => {
+  await openSchedule(page);
+  await expect(page.locator("#dashboardClubLogoImage")).toBeHidden();
+  const plan = day(page, "2027-01-06").getByRole("button", { name: "Existing plan" });
+  await plan.click();
+  await expect(plan).toHaveAttribute("aria-pressed", "true");
+  await plan.press("Delete");
+  const dialog = page.getByRole("alertdialog", { name: "Delete plan?" });
+  await expect(dialog).toBeVisible();
+  const mark = dialog.locator("[data-platform-confirm-club-mark]");
+  await expect(mark).toHaveAttribute("title", "North Carolina Courage logo");
+  const crest = mark.locator("[data-platform-confirm-logo]");
+  await expect(crest).toBeVisible();
+  await expect(crest).toHaveAttribute("src", /\/team-logos\/north-carolina-courage\.svg$/);
+  await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(plan).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(plan).toBeVisible();
+});
+
 test("Planner adds Lift and saves, copies and edits an Other event without changing Recovery", async ({ page }) => {
   await openSchedule(page);
   const source = dateButton(page, "2027-01-05");

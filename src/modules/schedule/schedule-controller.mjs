@@ -139,6 +139,7 @@ export function createScheduleWorkspaceController(options = {}) {
       confirmAction({
         eyebrow: "Schedule",
         cancelLabel: "Cancel",
+        ...options.getConfirmIdentity?.(),
         ...config,
       })
     );

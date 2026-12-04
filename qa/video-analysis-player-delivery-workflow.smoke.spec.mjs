@@ -1,0 +1,129 @@
+import { expect, test } from "@playwright/test";
+
+const clip = {
+  id: "829a87bc-9a8d-4205-966e-fccaa83b6231",
+  matchId: "829a87bc-9a8d-4205-966e-fccaa83b6232",
+  videoId: "829a87bc-9a8d-4205-966e-fccaa83b6233",
+  eventType: "match",
+  startMs: 12_000,
+  endMs: 37_000,
+};
+const assetId = "829a87bc-9a8d-4205-966e-fccaa83b6236";
+const recipients = [
+  { id: "player-first", name: "First Player" },
+  { id: "player-second", name: "Second Player" },
+  { id: "player-third", name: "Third Player" },
+];
+
+async function openDialog(page, { withSource = false } = {}) {
+  await page.route("**/__fs-player-delivery-test", (route) => route.fulfill({
+    contentType: "text/html",
+    body: '<html><body><button id="trigger">Share clip</button></body></html>',
+  }));
+  await page.goto("/__fs-player-delivery-test");
+  await page.evaluate(async ({ clip, recipients, withSource }) => {
+    const { createMediaProductionRepository } = await import("/src/modules/video-analysis/repositories/mediaProductionRepository.js");
+    const { openPlayerClipShare } = await import("/src/modules/video-analysis/controllers/playerClipShareController.js");
+    const { localVideoIdentifierForFile } = await import("/src/modules/video-analysis/services/localVideoBridgeService.js");
+    const trigger = document.querySelector("#trigger");
+    window.FOOTBALL_SCIENCE_LOCAL_VIDEO_BRIDGE_URL = window.location.origin + "/__fs-player-delivery-bridge";
+    const file = new File([new Uint8Array([1, 2, 3])], "source.mp4", { type: "video/mp4", lastModified: 10 });
+    const videoRef = withSource ? { file, localVideoIdentifier: await localVideoIdentifierForFile(file) } : null;
+    trigger.addEventListener("click", () => openPlayerClipShare({
+      clip, recipients, videoRef, trigger,
+      sourceId: withSource ? "829a87bc-9a8d-4205-966e-fccaa83b6234" : "",
+      sourceDurationMs: withSource ? 60_000 : 0,
+      repository: createMediaProductionRepository(),
+    }));
+  }, { clip, recipients, withSource });
+  await page.getByRole("button", { name: "Share clip" }).click();
+  return page.getByRole("dialog");
+}
+
+function readyAsset(targetCount, shareMode) {
+  return {
+    id: assetId, clipId: clip.id, status: "ready", visibility: "targets", targetCount,
+    manifest: { delivery: "player-clip", ...(shareMode ? { shareMode } : {}) },
+  };
+}
+
+test("FS Player resumes an uploaded individual clip with the original disconnected", async ({ page }) => {
+  const calls = [];
+  await page.route("**/api/video-analysis?*", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const action = url.searchParams.get("action");
+    calls.push(action);
+    if (action === "player-clip-delivery-status") {
+      expect(url.searchParams.get("clipIds")).toBe(clip.id);
+      expect(url.searchParams.get("recipientId")).toBe(recipients[0].id);
+      return route.fulfill({ json: { deliveries: [{ clipId: clip.id, recipientId: recipients[0].id, status: "uploading", assetId }] } });
+    }
+    expect(request.postDataJSON()).toEqual({
+      action: "resume-player-clip-delivery", clipId: clip.id, recipientId: recipients[0].id, assetId,
+    });
+    return route.fulfill({ json: { asset: readyAsset(1) } });
+  });
+  const dialog = await openDialog(page);
+  await dialog.getByRole("combobox", { name: "Player", exact: true }).selectOption(recipients[0].id);
+  await dialog.getByRole("button", { name: "Resume share" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player.");
+  expect(calls).toEqual(["player-clip-delivery-status", "resume-player-clip-delivery"]);
+});
+
+test("FS Player explicitly selects unit players and sends one protected upload", async ({ page }) => {
+  const writes = [];
+  let rendered = 0;
+  const sha = "a".repeat(64);
+  await page.route("**/api/video-analysis?*", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const params = new URL(request.url()).searchParams;
+      expect(params.get("unitPlayerIds")).toBe(recipients.slice(0, 2).map(({ id }) => id).join(","));
+      expect(params.get("recipientId")).toBe(recipients[0].id);
+      return route.fulfill({ json: { deliveries: [] } });
+    }
+    const body = request.postDataJSON();
+    writes.push(body.action);
+    if (body.action === "save-export-manifest") return route.fulfill({ json: { exportManifest: { id: "saved-export" } } });
+    if (body.action === "reserve-portable-media") {
+      expect(body.portableMedia).toMatchObject({
+        shareMode: "unit",
+        shareTargets: recipients.slice(0, 2).map(({ id }) => ({ targetType: "player", targetId: id, accessLevel: "view" })),
+      });
+      return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
+    }
+    expect(body).toEqual({ action: "complete-portable-media", assetId });
+    return route.fulfill({ json: { asset: readyAsset(2, "unit") } });
+  });
+  await page.route("**/__fs-player-delivery-bridge/**", (route) => {
+    const action = new URL(route.request().url()).pathname.split("/__fs-player-delivery-bridge/")[1];
+    if (action === "session") return route.fulfill({ json: { sessionToken: "test", expiresAt: "2099-01-01T00:00:00Z" } });
+    if (action === "capabilities") return route.fulfill({ json: { capabilities: ["render-export", "publish-export"] } });
+    if (action === "jobs/render-export") {
+      rendered++;
+      const spec = JSON.parse(Buffer.from(route.request().headers()["x-football-science-export-spec"], "base64url").toString());
+      expect(spec.exportId).toMatch(/^player-clip-unit-[0-9a-f]{64}$/);
+      return route.fulfill({ json: { statusUrl: "/__fs-player-delivery-bridge/render" } });
+    }
+    if (action === "render") return route.fulfill({ json: {
+      job: { status: "succeeded", result: { artifactId: "test", fileName: "clip.mp4", sizeBytes: 500, sha256: sha } },
+    } });
+    if (action === "jobs/publish-export") return route.fulfill({ json: { statusUrl: "/__fs-player-delivery-bridge/publish" } });
+    expect(action).toBe("publish");
+    return route.fulfill({ json: { job: { status: "succeeded" } } });
+  });
+  const dialog = await openDialog(page, { withSource: true });
+  await expect(dialog.getByRole("combobox", { name: "Player" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeHidden();
+  await dialog.getByRole("button", { name: "Share as a unit" }).click();
+  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Second Player" }).check();
+  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "First Player" }).check();
+  expect(writes).toEqual([]);
+  await dialog.getByRole("button", { name: "Share unit clip" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player, Second Player.");
+  expect(rendered).toBe(1);
+  expect(writes).toEqual(["save-export-manifest", "reserve-portable-media", "complete-portable-media"]);
+});

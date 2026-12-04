@@ -60,6 +60,30 @@ export function createMediaProductionRepository(context = {}) {
         getAuthToken,
       );
     },
+    async playerClipDeliveryStatuses(clipIds, recipientId, { signal, unitPlayerIds } = {}) {
+      const ids = [...new Set(clipIds)];
+      const deliveries = [];
+      for (let offset = 0; offset < ids.length; offset += 40) {
+        const payload = await requestJson(
+          buildVideoAnalysisApiUrl("player-clip-delivery-status", {
+            clipIds: ids.slice(offset, offset + 40).join(","), recipientId, unitPlayerIds: unitPlayerIds?.join(","),
+          }),
+          { method: "GET", signal },
+          getAuthToken,
+        );
+        if (!Array.isArray(payload.deliveries)) throw new Error("Clip delivery status is unavailable.");
+        deliveries.push(...payload.deliveries);
+      }
+      return { deliveries };
+    },
+    resumePlayerClipDelivery({ clipId, recipientId, assetId }, { signal } = {}) {
+      const action = "resume-player-clip-delivery";
+      return requestJson(
+        buildVideoAnalysisApiUrl(action),
+        { method: "POST", body: JSON.stringify({ action, clipId, recipientId, assetId }), signal },
+        getAuthToken,
+      );
+    },
     openPortableMedia(assetId = "", download = false) {
       return requestJson(
         buildVideoAnalysisApiUrl("open-portable-media"),

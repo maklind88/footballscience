@@ -2,6 +2,7 @@ import { clipEndMs, clipStartMs, playerEntries } from "./clipLibraryService.js";
 import { cancelLocalMediaExport, renderLocalMediaExport } from "./localMediaExportService.js";
 import { publishLocalMediaExport } from "./localPortableMediaService.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
+import { manifestSha256 } from "./mediaProductionService.js";
 
 const minimumDuration = 20_000;
 const maximumDuration = 30_000;
@@ -11,6 +12,7 @@ const verificationTimeoutMs = 8_000;
 const verificationRetryDelaysMs = [400, 1200];
 const retryableVerificationStatuses = new Set([425, 502, 503, 504]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const maximumUnitClipPlayers = 11;
 
 export function playerClipRecipients(clip = {}, roster = []) {
   if (![clip.id, clip.matchId, clip.videoId].every((value) => uuid.test(value))) return [];
@@ -107,10 +109,11 @@ async function registerExcerpt({ repository, clip, sourceId, manifest, rendered,
   return exportManifestId;
 }
 
-async function reserveExcerpt({ repository, clip, recipientId, manifest, delivery, onStage }) {
+async function reserveExcerpt({ repository, clip, recipientIds, manifest, delivery, onStage }) {
   onStage("Preparing private storage…");
   return repository.reservePortableMedia({
     delivery: "player-clip",
+    ...(recipientIds.length > 1 ? { shareMode: "unit" } : {}),
     matchId: clip.matchId,
     clipId: clip.id,
     exportManifestId: delivery.exportManifestId,
@@ -120,25 +123,47 @@ async function reserveExcerpt({ repository, clip, recipientId, manifest, deliver
     sha256: delivery.rendered.sha256,
     sourceManifestSha256: delivery.rendered.manifestSha256,
     manifest,
-    shareTargets: [{ targetType: "player", targetId: recipientId, accessLevel: "view" }],
+    shareTargets: recipientIds.map((targetId) => ({ targetType: "player", targetId, accessLevel: "view" })),
   });
 }
 
-function confirmDelivery(response, clipId, assetId) {
+function confirmDelivery(response, clipId, assetId, targetCount) {
   const { asset } = response || {};
+  const unit = asset?.manifest?.shareMode === "unit";
+  const countMatches = targetCount == null
+    ? Number.isSafeInteger(asset?.targetCount) && asset.targetCount >= 2 && asset.targetCount <= maximumUnitClipPlayers
+    : asset?.targetCount === targetCount;
   if (!assetId || asset?.id !== assetId || asset.status !== "ready" || asset.clipId !== clipId
-    || asset.manifest?.delivery !== "player-clip" || asset.visibility !== "targets" || asset.targetCount !== 1) {
+    || asset.manifest?.delivery !== "player-clip" || asset.visibility !== "targets"
+    || !countMatches || unit !== (targetCount !== 1)) {
     throw new Error("The clip share could not be confirmed. Try again.");
   }
   return response;
 }
 
-async function finishDelivery(repository, delivery, assetId, clipId, onStage, retryDelays = []) {
+export async function recoverPlayerClipDelivery({ clipId, recipientId, delivery, repository, onStage, targetCount }) {
+  if (delivery?.clipId !== clipId || delivery.recipientId !== recipientId || !delivery.assetId
+    || !["ready", "uploading"].includes(delivery.status)) return null;
+  if (delivery.shareMode === "unit" && targetCount === 1) return null;
+  onStage?.("Checking the previous share…");
+  try {
+    const result = await repository.resumePlayerClipDelivery(
+      { clipId, recipientId, assetId: delivery.assetId }, { signal: AbortSignal.timeout(verificationTimeoutMs) },
+    );
+    const expectedTargets = delivery.shareMode === "unit" ? targetCount : 1;
+    return confirmDelivery(result, clipId, delivery.assetId, expectedTargets);
+  } catch (error) {
+    if ([410, 425].includes(error?.status)) return null;
+    throw error;
+  }
+}
+
+async function finishDelivery(repository, delivery, assetId, clipId, targetCount, onStage, retryDelays = []) {
   onStage("Verifying the share…");
   for (let attemptIndex = 0; ; attemptIndex++) {
     try {
       const result = await repository.completePortableMedia(assetId, { signal: AbortSignal.timeout(verificationTimeoutMs) });
-      return confirmDelivery(result, clipId, assetId);
+      return confirmDelivery(result, clipId, assetId, targetCount);
     } catch (error) {
       if ([404, 409, 410].includes(error?.status)) {
         delivery.reservation = null;
@@ -154,12 +179,19 @@ async function finishDelivery(repository, delivery, assetId, clipId, onStage, re
 }
 
 export async function sharePlayerClip({
-  clip, title, range, recipientId, videoRef, sourceId, win, repository, onStage,
+  clip, title, range, recipientId, unitRecipientIds, videoRef, sourceId, win, repository, onStage, onReserved,
   attempt = {}, render = renderLocalMediaExport, publish = publishLocalMediaExport,
 }) {
+  const recipientIds = unitRecipientIds ? [...new Set(unitRecipientIds)].sort() : [recipientId];
+  if (unitRecipientIds && (recipientIds.length < 2 || recipientIds.length > maximumUnitClipPlayers
+    || recipientIds.length !== unitRecipientIds.length)) {
+    throw new Error(`Choose 2 to ${maximumUnitClipPlayers} distinct players for a unit clip.`);
+  }
   const manifest = {
     schema: "football-science-analysis-export-v1",
-    exportId: `player-clip-${recipientId}`,
+    exportId: unitRecipientIds
+      ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}`
+      : `player-clip-${recipientId}`,
     title,
     range,
     preset: "review-720p",
@@ -176,18 +208,19 @@ export async function sharePlayerClip({
   delivery.exportManifestId ||= await registerExcerpt({
     repository, clip, sourceId, manifest, rendered: delivery.rendered, onStage,
   });
-  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientId, manifest, delivery, onStage });
+  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientIds, manifest, delivery, onStage });
   const { asset, upload } = delivery.reservation;
-  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id);
+  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id, recipientIds.length);
   const assetId = asset?.id || upload?.assetId;
   if (!assetId || !upload) {
     delivery.reservation = null;
     throw new Error("Could not prepare private clip storage.");
   }
+  onReserved?.({ assetId, clipId: clip.id, status: "uploading", recipientIds, ...(unitRecipientIds ? { shareMode: "unit" } : {}) });
 
   if (delivery.uploadAttempted) {
     try {
-      return await finishDelivery(repository, delivery, assetId, clip.id, onStage);
+      return await finishDelivery(repository, delivery, assetId, clip.id, recipientIds.length, onStage);
     } catch (error) {
       if (error?.status !== 425) throw error;
     }
@@ -210,5 +243,5 @@ export async function sharePlayerClip({
     }
     throw error;
   }
-  return finishDelivery(repository, delivery, assetId, clip.id, onStage, verificationRetryDelaysMs);
+  return finishDelivery(repository, delivery, assetId, clip.id, recipientIds.length, onStage, verificationRetryDelaysMs);
 }

@@ -482,7 +482,7 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
       mediaName: "",
       mediaSrc: "",
     },
-  })).not.toContain("presentation-info-media-empty-mark");
+  })).toContain("presentation-info-media-empty-mark");
   const missingImageHtml = renderer.renderInfoSlide(model, {
     ...infoSlide,
     id: "missing-image-slide",

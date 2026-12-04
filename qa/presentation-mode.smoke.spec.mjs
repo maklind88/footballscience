@@ -507,6 +507,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="text"]')).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="title-subtitle"]')).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="video"]')).toBeVisible();
+  await page.locator('.presentation-slide-chooser [data-category="football"]').click();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="match-squad"]')).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="starting-xi"]')).toBeVisible();
   await page.locator('.presentation-slide-chooser [data-presentation-add-info="starting-xi"]').click();

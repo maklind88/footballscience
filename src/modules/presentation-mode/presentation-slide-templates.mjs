@@ -92,6 +92,7 @@ export function getSlideTemplateDefaults(template = "bullets") {
   };
   return {
     layout,
+    canvasOnly: layout === "blank",
     title: defaults[layout].title,
     body: defaults[layout].body,
     fontSize: defaults[layout].fontSize,

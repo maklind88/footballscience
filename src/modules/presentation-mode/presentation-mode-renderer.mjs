@@ -800,7 +800,7 @@ export function createPresentationModeRenderer(options = {}) {
         ? `${mediaKind === "video" ? "Video" : "Image"} file missing`
         : mediaKind === "video"
           ? "Video"
-          : "";
+          : "Image";
     const mediaWidth = normalizeInfoMediaSize(infoSlide.mediaWidth, 100);
     const mediaHeight = normalizeInfoMediaSize(infoSlide.mediaHeight, 100);
     const mediaOffsetX = normalizeInfoMediaOffset(infoSlide.mediaOffsetX, 0);
@@ -984,7 +984,7 @@ export function createPresentationModeRenderer(options = {}) {
           class="presentation-info-sheet is-layout-${escapeHtml(infoSlide.layout || "bullets")}${systemSlide ? ` is-system-generated is-system-${escapeHtml(infoSlide.systemKind || "slide")}` : ""}"
           style="--presentation-info-color: ${escapeHtml(textColor)}; --presentation-info-accent: ${escapeHtml(accentColor)}; ${escapeHtml(getInfoSizeStyle(infoSlide.fontSize))}"
         >
-          ${birthdaySystemSlide ? renderBirthdaySlideLayout(infoSlide) : `${systemSlide ? `<span class="presentation-system-slide-kicker">Team moment</span>` : ""}${titleMarkup}<span class="presentation-info-rule" aria-hidden="true"></span>${bodyMarkup}${renderInfoSlideMedia(model, infoSlide)}`}
+          ${birthdaySystemSlide ? renderBirthdaySlideLayout(infoSlide) : `${systemSlide ? `<span class="presentation-system-slide-kicker">Team moment</span>` : ""}${infoSlide.canvasOnly ? "" : `${titleMarkup}<span class="presentation-info-rule" aria-hidden="true"></span>${bodyMarkup}`}${renderInfoSlideMedia(model, infoSlide)}`}
         </section>
       `
     );

@@ -2,86 +2,118 @@ import { renderLayoutPreview } from './presentation-layout-gallery.mjs';
 
 const footballLayouts = new Set(['match-squad', 'starting-xi', 'set-piece', 'leaderboard']);
 const guidance = {
-  title: 'A single headline. Edit the text directly on the slide.',
-  'title-subtitle': 'A headline and a supporting line, both editable on the slide.',
-  text: 'A title and a free writing area for your meeting notes.',
-  bullets: 'A title and three editable talking points to get started.',
-  media: 'Choose an image on the slide, then resize it and edit the notes.',
-  split: 'Write on the left and choose an image on the right.',
-  video: 'Choose a video on the slide. Playback controls are included; the file stays on this device.',
-  blank: 'An empty canvas. Add text, images, players or shapes with Insert.',
-  'match-squad': 'Choose the squad players on the slide. Your roster remains unchanged.',
-  'starting-xi': 'Choose a formation and assign a player to each position on the slide.',
-  'set-piece': 'Choose the routine and variant to present. Playback follows the saved routine.',
-  leaderboard: 'Shows the leaderboard for the presentation month. Standings update from the team leaderboard.',
+  title: 'One headline, centre stage.',
+  'title-subtitle': 'A headline with a supporting line.',
+  text: 'A heading and space for your notes.',
+  bullets: 'Three editable talking points.',
+  media: 'A large image with a heading and caption.',
+  split: 'Text on the left. Image on the right.',
+  video: 'Video with playback controls and coaching notes.',
+  blank: 'An empty canvas for your own composition.',
+  'match-squad': 'Select players from your squad after adding the slide.',
+  'starting-xi': 'Assign players to the eleven positions. Change formation on the slide.',
+  'set-piece': 'A live link to your saved routine and variant.',
+  leaderboard: 'Current standings for the presentation month.',
 };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Kept outside the rendered slide tree: background refreshes must not discard
 // the selected layout, source reference, or a name the coach is still typing.
-export function openPresentationSlideDialog({ documentRef, templates, initialLayout = 'bullets', getDefaultTitle, catalog = [], onSubmit, onDone }) {
+export function openPresentationSlideDialog({ documentRef, templates, initialLayout = 'bullets', getDefaultTitle, catalog = [], renderPreview, onSubmit, onDone }) {
   const dialog = documentRef.createElement('dialog');
   dialog.className = 'presentation-slide-dialog presentation-slide-chooser';
   dialog.setAttribute('aria-labelledby', 'presentation-create-title');
   dialog.innerHTML = `<form>
-    <header class="presentation-chooser-header"><div><p>BUILD YOUR MEETING</p><h2 id="presentation-create-title">New slide</h2><span>Choose a layout. Make it yours.</span></div><button type="button" data-cancel aria-label="Cancel new slide">×</button></header>
+    <header class="presentation-chooser-header"><h2 id="presentation-create-title">New slide</h2><button type="button" data-cancel aria-label="Cancel new slide">×</button></header>
     <div class="presentation-chooser-body">
       <div class="presentation-chooser-library" aria-label="Slide layouts">
-        ${[['Essentials', false], ['Football', true]].map(([label, isFootball]) => `<section aria-label="${label}"><h3>${label}</h3><div class="presentation-chooser-grid">${templates.filter(t => footballLayouts.has(t.value) === isFootball).map(t => `<button type="button" data-presentation-add-info="${escape(t.value)}" aria-pressed="false"><span class="presentation-layout-thumbnail">${renderLayoutPreview(t.value)}</span><span>${escape(t.label)}</span><i aria-hidden="true">✓</i></button>`).join('')}</div></section>`).join('')}
+        <div class="presentation-chooser-families" role="group" aria-label="Layout category"><button type="button" data-category="content" aria-pressed="true">Essentials</button><button type="button" data-category="football" aria-pressed="false">Football</button></div>
+        ${[['Essentials', false], ['Football', true]].map(([label, isFootball]) => `<section aria-label="${label}" data-layout-category="${isFootball ? 'football' : 'content'}"><div class="presentation-chooser-grid">${templates.filter(t => footballLayouts.has(t.value) === isFootball).map(t => `<button type="button" data-presentation-add-info="${escape(t.value)}" aria-pressed="false"><span class="presentation-layout-thumbnail">${renderLayoutPreview(t.value)}</span><span>${escape(t.label)}</span><i aria-hidden="true">✓</i></button>`).join('')}</div></section>`).join('')}
       </div>
       <section class="presentation-chooser-inspector" aria-label="Selected layout">
-        <div class="presentation-chooser-preview" data-preview aria-hidden="true"></div>
-        <div class="presentation-chooser-description"><p>LAYOUT PREVIEW</p><h3 data-layout-title></h3><p data-guidance></p></div>
+        <div class="presentation-chooser-description"><h3 data-layout-title></h3><p data-guidance></p></div>
         <label data-name-label>Slide name<input name="title" aria-label="Slide name" maxlength="90" required autocomplete="off"></label>
         <div class="presentation-chooser-source" data-source hidden><label>Routine<select name="routine" aria-label="Routine"><option value="">Choose a routine…</option>${catalog.map(play => `<option value="${escape(play.id)}">${escape(play.title)}</option>`).join('')}</select></label><label>Variant<select name="variant" aria-label="Variant"></select></label><p data-source-hint></p></div>
+        <div class="presentation-chooser-preview" data-preview inert aria-hidden="true"><iframe title="Slide preview" tabindex="-1" sandbox="allow-same-origin" scrolling="no"></iframe><span data-preview-loading hidden>Loading preview…</span><span data-preview-empty hidden>Select a routine to preview it</span></div>
+        <span class="presentation-chooser-preview-caption">Slide preview · Current theme</span>
+        <p class="presentation-chooser-media-note" data-media-note hidden>Choose the file on the slide. Files are saved on this device.</p>
         <p class="presentation-chooser-error" role="alert" data-error></p>
       </section>
     </div>
-    <footer><span>Added after the current slide</span><div><button type="button" data-cancel>Cancel</button><button type="submit">Add slide <span aria-hidden="true">↗</span></button></div></footer>
+    <footer><span>After the current slide</span><div><button type="button" data-cancel>Cancel</button><button type="submit">Add slide</button></div></footer>
   </form>`;
   const input = dialog.querySelector('input');
   const routine = dialog.querySelector('[name="routine"]');
   const variant = dialog.querySelector('[name="variant"]');
   const submit = dialog.querySelector('[type="submit"]');
   const error = dialog.querySelector('[data-error]');
+  const preview = dialog.querySelector('[data-preview]');
+  const frame = preview.querySelector('iframe');
   const previousFocus = documentRef.activeElement;
   let selected = templates.some(t => t.value === initialLayout) ? initialLayout : templates[0]?.value;
-  let customName = false, closed = false, submitting = false;
+  let closed = false, submitting = false, previewTimer;
+  const names = new Map();
+  const values = () => {
+    const play = catalog.find(item => item.id === routine.value);
+    const chosen = play?.variants.find(item => item.id === variant.value);
+    return { layout: selected, title: selected === 'set-piece' ? `${play?.title || ''} · ${chosen?.title || ''}` : input.value.trim(), playId: play?.id, variantId: chosen?.id };
+  };
+  const updatePreview = () => {
+    clearTimeout(previewTimer);
+    const html = renderPreview?.(values()) || '';
+    frame.hidden = !html;
+    preview.querySelector("[data-preview-loading]").hidden = !html;
+    preview.querySelector('[data-preview-empty]').hidden = Boolean(html);
+    // The same renderer and styles as the slide; sandboxed, inert and never editable.
+    frame.srcdoc = `<!doctype html><html><head><base href="/"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/presentation-mode.css"><link rel="stylesheet" href="/src/modules/set-pieces-room/set-pieces-room.css"><link rel="stylesheet" href="/src/modules/set-pieces-room/set-pieces-board.css"><link rel="stylesheet" href="/src/modules/presentation-mode/presentation-mode-set-pieces.css"><link rel="stylesheet" href="/src/modules/presentation-mode/presentation-mode-leaderboard.css"><link rel="stylesheet" href="/platform-team-logo.css"><style>html,body{margin:0!important;padding:0!important;width:1280px!important;height:720px!important;overflow:hidden!important;background:transparent!important}.presentation-slide{width:1280px!important;height:720px!important;max-width:none!important;max-height:none!important;--presentation-slide-width:1280px;--presentation-slide-height:720px;box-shadow:none;border-radius:0}.presentation-info-media-panel.is-empty{opacity:1}input,textarea{pointer-events:none}</style></head><body>${html}</body></html>`;
+  };
+  const setCategory = category => {
+    dialog.querySelectorAll('[data-category]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === category)));
+    dialog.querySelectorAll('[data-layout-category]').forEach(section => { section.hidden = section.dataset.layoutCategory !== category; });
+  };
   const updateSource = () => {
     const play = catalog.find(item => item.id === routine.value);
     const chosen = play?.variants.find(item => item.id === variant.value);
-    const linked = selected === 'set-piece';
-    submit.disabled = linked && !chosen;
+    submit.disabled = selected === 'set-piece' && !chosen;
     dialog.querySelector('[data-source-hint]').textContent = !catalog.length
       ? 'No saved routines yet. Create a routine in Set Pieces, then add it here.'
-      : chosen ? `${chosen.phaseCount} phases · Linked to Set Pieces` : 'Choose a routine and variant before adding the slide.';
+      : chosen ? `${chosen.phaseCount} phases · Linked to Set Pieces` : 'Choose a routine and variant.';
+    updatePreview();
   };
   const selectLayout = layout => {
     if (!templates.some(t => t.value === layout)) return;
     selected = layout;
     const linked = selected === 'set-piece';
     dialog.querySelectorAll('[data-presentation-add-info]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.presentationAddInfo === selected)));
-    dialog.querySelector('[data-preview]').innerHTML = renderLayoutPreview(selected);
     dialog.querySelector('[data-layout-title]').textContent = templates.find(t => t.value === selected).label;
     dialog.querySelector('[data-guidance]').textContent = guidance[selected];
     dialog.querySelector('[data-name-label]').hidden = linked;
     dialog.querySelector('[data-source]').hidden = !linked;
+    dialog.querySelector('[data-media-note]').hidden = !['media', 'split', 'video'].includes(selected);
     input.disabled = linked;
-    if (!customName) input.value = getDefaultTitle(selected);
+    input.value = names.get(selected) ?? getDefaultTitle(selected);
+    input.setCustomValidity('');
     error.textContent = '';
     updateSource();
   };
+  frame.addEventListener("load", () => { preview.querySelector("[data-preview-loading]").hidden = true; });
+  const resize = () => { frame.style.transform = `scale(${preview.clientWidth / 1280})`; };
+  const observer = new documentRef.defaultView.ResizeObserver(resize);
   const close = (created = false) => {
     if (closed) return;
     closed = true;
-    dialog.close();
-    dialog.remove();
+    clearTimeout(previewTimer); observer.disconnect();
+    dialog.close(); dialog.remove();
     if (created) onDone?.();
     else (previousFocus?.isConnected ? previousFocus : documentRef.querySelector('[data-presentation-add-info-menu]'))?.focus();
   };
   dialog.addEventListener('keydown', event => event.stopPropagation());
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => close()));
+  dialog.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => {
+    const category = button.dataset.category; setCategory(category);
+    if (footballLayouts.has(selected) !== (category === 'football')) selectLayout(templates.find(t => footballLayouts.has(t.value) === (category === 'football'))?.value);
+  }));
   dialog.querySelectorAll('[data-presentation-add-info]').forEach(button => button.addEventListener('click', () => selectLayout(button.dataset.presentationAddInfo)));
   routine.addEventListener('change', () => {
     const play = catalog.find(item => item.id === routine.value);
@@ -92,23 +124,23 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
   dialog.querySelector('form').addEventListener('submit', event => {
     event.preventDefault();
     if (submitting || closed || submit.disabled) return;
-    const play = catalog.find(item => item.id === routine.value);
-    const chosen = play?.variants.find(item => item.id === variant.value);
-    const value = selected === 'set-piece' ? `${play?.title} · ${chosen?.title}` : input.value.trim();
-    if (!value) { input.setCustomValidity('Enter a slide name.'); input.reportValidity(); return; }
+    const choice = values();
+    if (!choice.title) { input.setCustomValidity('Enter a slide name.'); input.reportValidity(); return; }
     submitting = true;
-    try {
-      onSubmit({ layout: selected, title: value, playId: play?.id, variantId: chosen?.id });
-      close(true);
-    } catch {
+    try { onSubmit(choice); close(true); }
+    catch {
       error.textContent = 'The slide could not be saved. Your choices are still here. Try again, or reopen New Slide if the presentation or routine changed.';
       submitting = false;
     }
   });
-  input.addEventListener('input', () => { customName = true; input.setCustomValidity(''); });
+  input.addEventListener('input', () => {
+    names.set(selected, input.value); input.setCustomValidity('');
+    clearTimeout(previewTimer); previewTimer = setTimeout(updatePreview, 150);
+  });
   documentRef.body.appendChild(dialog);
+  setCategory(footballLayouts.has(selected) ? 'football' : 'content');
   selectLayout(selected);
-  dialog.showModal();
-  dialog.querySelector('[aria-pressed="true"]')?.focus();
+  dialog.showModal(); observer.observe(preview); resize();
+  dialog.querySelector('[data-presentation-add-info][aria-pressed="true"]')?.focus();
   return close;
 }

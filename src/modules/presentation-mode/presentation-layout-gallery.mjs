@@ -10,9 +10,9 @@ export function renderLayoutPreview(kind) {
     case 'title-subtitle': content=rect(25,32,110,8,'#243b32')+line(48,75,25);break;
     case 'text': content=heading+[37,45,53,61].map(y=>line(y,y===61?65:120)).join('');break;
     case 'bullets': content=heading+[40,53,66].map(y=>`<circle cx="19" cy="${y+1}" r="2" fill="#70a68a"/>`+line(y,104,28)).join('');break;
-    case 'media': content=photo(16,12,128,59)+line(78,86);break;
+    case 'media': content=rect(16,9,86,5,'#243b32')+photo(16,21,128,51)+line(80,86);break;
     case 'split': content=rect(16,21,53,6,'#243b32')+[37,45,53,61].map(y=>line(y,52)).join('')+photo(82,14,62,62);break;
-    case 'video': content=rect(16,12,128,66,'#263f34',4)+'<circle cx="80" cy="45" r="14" fill="#ffffff18"/><path d="M76 37l12 8-12 8z" fill="#d7f7e4"/>';break;
+    case 'video': content=heading+[38,46,54].map(y=>line(y,32)).join('')+rect(60,33,84,44,'#263f34',4)+'<circle cx="102" cy="55" r="11" fill="#ffffff18"/><path d="M99 49l9 6-9 6z" fill="#d7f7e4"/>';break;
     case 'match-squad': content=heading+[0,1,2,3,4,5].map(i=>{const x=18+i%3*44,y=43+Math.floor(i/3)*23;return `<circle cx="${x+7}" cy="${y}" r="7" fill="#86b69a"/>`+rect(x+18,y-2,20,3);}).join('');break;
     case 'starting-xi':
     case 'set-piece': {

@@ -20,6 +20,7 @@ async function open(page, viewport = { width: 1414, height: 763 }) {
 }
 async function choose(page, layout) {
   await page.getByLabel('Choose new slide layout', { exact: true }).click();
+  await page.locator(`[data-category="${["match-squad","starting-xi","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
   await page.locator(`[data-presentation-add-info="${layout}"]`).click();
 }
 const name = page => page.getByRole('textbox', { name: 'Slide name', exact: true });
@@ -123,7 +124,8 @@ test('keyboard activation creates a slide and Symbol inserts actual characters',
   const symbol = page.getByRole('group', {name:'Symbol tools',exact:true}).getByRole('button', { name: 'Insert check', exact: true });
   await expect(symbol).toContainText('✓'); await symbol.focus(); await symbol.press('Space');
   await expect(page.locator('[data-presentation-text-box-kind="symbol"]')).toContainText('✓');
-  await expect(page.locator('.presentation-info-title')).toHaveValue('Keyboard meeting');
+  await expect(page.locator('.presentation-info-title')).toHaveCount(0);
+  await expect(page.locator('.presentation-slide-tabs button.is-active')).toContainText('Keyboard meeting');
 });
 
 for (const width of [1414, 1024, 390]) {
@@ -136,6 +138,7 @@ for (const width of [1414, 1024, 390]) {
     expect(bounds.x+bounds.width).toBeLessThanOrEqual(width); expect(bounds.y+bounds.height).toBeLessThanOrEqual(754);
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     for (const layout of ['title', 'blank', 'set-piece', 'split']) {
+      await page.locator(`[data-category="${["match-squad","starting-xi","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
       await page.locator(`[data-presentation-add-info="${layout}"]`).click();
       await expect(page.locator(`[data-presentation-add-info="${layout}"]`)).toHaveAttribute('aria-pressed','true');
     }

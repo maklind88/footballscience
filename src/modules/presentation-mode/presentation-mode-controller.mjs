@@ -66,6 +66,7 @@ const slideTemplateTypes = new Set(slideTemplateOptions.map(option => option.val
 const localMediaKinds = new Set(["image", "video"]);
 const infoSlideMergeFields = [
   "layout",
+  "canvasOnly",
   "title",
   "body",
   "fontSize",
@@ -527,6 +528,7 @@ function normalizeInfoSlide(slide = {}, index = 0, dateValue = "", meetingType =
   return {
     id: String(slide.id || (index ? `info-${dateValue}-${index + 1}` : fallback.id)).trim(),
     layout,
+    canvasOnly: layout === "blank" && slide.canvasOnly === true,
     title: String(slide.title ?? fallback.title).trim().slice(0, 90),
     body: String(slide.body ?? fallback.body).slice(0, 5000),
     fontSize: normalizeFontSize(slide.fontSize ?? fallback.fontSize),
@@ -1642,8 +1644,15 @@ export function createPresentationModeController(dependencies = {}) {
       sourceLabel: matchSquadIds.length ? "Match Squad" : "Full squad",
       slots: formation.slots.map((slot) => {
         const playerId = assignments[slot.id] || "";
+        // Preserve assignment IDs while showing the team's one-6 / two-8s triangle.
+        const midfield = formation.id === '4-3-3' ? {
+          cm: { label: '6', x: 50, y: 55 },
+          lcm: { label: 'L8', x: 30, y: 41 },
+          rcm: { label: 'R8', x: 70, y: 41 },
+        }[slot.id] : null;
         return {
           ...slot,
+          ...midfield,
           playerId,
           player: playerById.get(playerId) || null,
         };
@@ -3840,6 +3849,7 @@ export function createPresentationModeController(dependencies = {}) {
     const model = buildModel();
     const dateValue = state.dateValue, meetingType = state.meetingType;
     const afterSlideId = model.slides[state.slideIndex]?.id;
+    const inheritedStyle = { ...model.slides[state.slideIndex]?.style };
     cancelSlideDialog?.();
     cancelSlideDialog = openPresentationSlideDialog({
       documentRef,
@@ -3847,11 +3857,22 @@ export function createPresentationModeController(dependencies = {}) {
       initialLayout,
       getDefaultTitle: layout => getNewSlideDefaultTitle(layout, getSlideTemplateDefaults(layout)),
       catalog: getSetPiecePresentationCatalog(getSetPiecesState(), getPlayerProfilesState()),
+      renderPreview: ({ layout, title, playId, variantId }) => {
+        if (layout === 'set-piece' && (!playId || !variantId)) return '';
+        const id = 'layout-preview';
+        const infoSlide = normalizeInfoSlide({ ...getSlideTemplateDefaults(layout), id, title,
+          setPiecePlayId: playId, setPieceVariantId: variantId }, 0, dateValue, meetingType);
+        const previewDeck = { ...getDeckForDate(), infoSlides: [infoSlide], slideOrder: [],
+          slideStyles: { [id]: inheritedStyle }, shapes: {}, textBoxes: {}, textFieldStyles: {}, textOverrides: {} };
+        const slide = buildSlides(previewDeck, {}, dateValue, model.matchContext).find(item => item.id === id);
+        return renderer.renderActiveSlide({ ...model, presenting: true, activeTextTarget: null,
+          slides: [slide], slideIndex: 0 });
+      },
       onSubmit: ({ layout, title, playId, variantId }) => {
         if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
           throw new Error("The presentation changed. Reopen New Slide to continue.");
         }
-        addInfoSlide(null, layout, title, { afterSlideId, playId, variantId });
+        addInfoSlide(null, layout, title, { afterSlideId, playId, variantId, style: inheritedStyle });
       },
       onDone: focusActiveTextElement,
     });
@@ -3908,6 +3929,7 @@ export function createPresentationModeController(dependencies = {}) {
       return {
         ...deck,
         infoSlides: [...deck.infoSlides, nextSlide],
+        slideStyles: options.style ? { ...deck.slideStyles, [nextId]: options.style } : deck.slideStyles,
         slideOrder: normalizeSlideOrder(nextSlideOrder),
       };
     });

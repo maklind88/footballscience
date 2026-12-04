@@ -1,7 +1,4 @@
-.pr-room[data-pr-screen="load-plan"] .pr-header { align-items: center; margin-bottom: 10px; }
-.pr-room[data-pr-screen="load-plan"] .pr-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
-.pr-room[data-pr-screen="load-plan"] .pr-team { margin-bottom: 0; }
-.pr-room[data-pr-screen="load-plan"] .pr-heading h1 { font-size: clamp(22px, 2.6vw, 32px); }
+.pr-room[data-pr-screen="load-plan"] .pr-header { margin-bottom: 10px; }
 .pr-room[data-pr-screen="load-plan"] .pr-next-match { padding: 5px 12px; }
 .pr-room .pr-plan-workbench { padding: clamp(10px, 1.4vw, 18px); }
 .pr-room .pr-plan-heading { align-items: center; padding-block-end: 10px; margin-block-end: 9px; border-bottom: 1px solid var(--pr-line); }
@@ -110,7 +107,6 @@
 .pr-player-gps-summary p { margin-top: 6px; }
 
 @media (max-width: 550px) {
-  .pr-room[data-pr-screen="load-plan"] .pr-header { align-items: start; }
   .pr-review-days strong { display: block; margin: 0; }
   .pr-review-days small { line-height: 1.1; }
   .pr-review-session-head { align-items: start; flex-wrap: wrap; }

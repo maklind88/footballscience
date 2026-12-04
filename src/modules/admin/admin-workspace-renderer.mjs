@@ -1,3 +1,5 @@
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
+
 const defaultEscapeHtml = (value = "") =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -27,11 +29,8 @@ export function createAdminWorkspaceRenderer(options = {}) {
   function renderNotAdmin() {
     return `
       <section class="admin-shell">
-        <header class="admin-hero-card">
-          <div>
-            <p class="placeholder-tag">Admin</p>
-            <h1 class="profile-title">Admin</h1>
-          </div>
+        <header class="workspace-top-card">
+          ${renderWorkspaceTopCardIdentity({ title: "Admin" })}
           <span class="profile-role-pill">Admin only</span>
         </header>
       </section>
@@ -204,8 +203,8 @@ export function createAdminWorkspaceRenderer(options = {}) {
     `;
     return `
     <section class="admin-shell admin-settings">
-      <header class="admin-settings-title workspace-settings-title">
-        <h1 class="profile-title">Access & Users</h1>
+      <header class="workspace-top-card">
+        ${renderWorkspaceTopCardIdentity({ title: "Access & Users" })}
       </header>
       ${message ? `<p class="staff-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}
       <div class="admin-settings-layout">

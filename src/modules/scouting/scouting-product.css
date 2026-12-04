@@ -22,6 +22,42 @@
   font-weight: 700;
 }
 
+#scoutingWorkspace > .scouting-shell > .scouting-hero.workspace-top-card {
+  flex-flow: row nowrap;
+  min-height: 0 !important;
+  gap: var(--workspace-top-card-gap) !important;
+  padding: var(--workspace-top-card-padding) !important;
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong) !important;
+  box-shadow: none !important;
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .workspace-top-card__identity {
+  flex: 1 1 auto;
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .workspace-top-card__title {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: var(--workspace-top-card-title-size) !important;
+  font-weight: 650;
+  line-height: var(--workspace-top-card-title-line-height) !important;
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu {
+  position: relative;
+  inset: auto;
+  flex: none;
+  align-self: center;
+  transform: none;
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu > summary {
+  border-color: var(--fs-border);
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+}
+
 #scoutingWorkspace .scouting-command-bar {
   min-height: 44px;
 }

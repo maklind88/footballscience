@@ -1,3 +1,5 @@
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
+
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -22,13 +24,15 @@ export function createProfileWorkspaceRenderer({
     message = "",
   } = {}) => `
     <section class="profile-shell">
-      <header class="profile-hero-card">
-        ${renderUserAvatar(user, "profile-avatar")}
-        <div>
-          <p class="placeholder-tag">Profile</p>
-          <h1 class="profile-title">${escapeHtml(formatUserName(user))}</h1>
+      <header class="workspace-top-card">
+        ${renderWorkspaceTopCardIdentity({ title: "Profile" })}
+        <div class="profile-top-card-account">
+          ${renderUserAvatar(user, "profile-avatar")}
+          <div>
+            <h2 class="profile-title">${escapeHtml(formatUserName(user))}</h2>
+            <span class="profile-role-pill">${escapeHtml(getRoleLabel(user.role))}</span>
+          </div>
         </div>
-        <span class="profile-role-pill">${escapeHtml(getRoleLabel(user.role))}</span>
       </header>
       <form id="profileForm" class="platform-form profile-form">
         ${message ? `<p class="staff-message profile-wide platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</p>` : ""}

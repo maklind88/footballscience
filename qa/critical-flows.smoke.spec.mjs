@@ -8769,7 +8769,8 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
     "aria-label",
     "Squad Room"
   );
-  await expect(page.locator(".squad-command-title h1")).toHaveText("Riverside FC");
+  await expect(page.locator(".squad-command-title h1")).toHaveText("Squad Room");
+  await expect(page.locator(".squad-command-title .workspace-top-card__club")).toHaveText("Riverside FC");
   await expect(page.locator(".squad-command-title")).not.toContainText("Player profiles");
   await expect(page.locator(".squad-command-title .squad-command-list-summary")).toHaveCount(0);
   await expect(page.locator(".squad-command-actions [data-player-profile-new-open]")).toBeVisible();
@@ -8840,13 +8841,12 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
       })
     )
     .toMatch(/^data:image\//);
-  await expect(page.locator(".squad-team-logo-mark img")).toBeVisible();
-  await expect
-    .poll(async () => {
-      const box = await page.locator(".squad-team-logo-mark").first().boundingBox();
-      return box ? Math.round(Math.min(box.width, box.height)) : 0;
-    })
-    .toBeGreaterThanOrEqual(68);
+  const squadCrest = page.locator(".squad-command-mark.has-logo");
+  const uploadedLogo = squadCrest.locator(".squad-team-logo-mark img");
+  await expect(uploadedLogo).toBeVisible();
+  await expect.poll(() => uploadedLogo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(squadCrest).toHaveCSS("width", "64px");
+  await expect(squadCrest).toHaveCSS("height", "64px");
 
   await page.locator("[data-player-profile-new-open]").click();
   const form = page.locator("#playerProfileNewPlayerForm:visible").first();

@@ -382,9 +382,10 @@ for (const viewport of [
     await expect(title).toHaveValue(exerciseTitle);
     const club = root.locator(".session-planner-hero");
     await expect(club.locator(".session-planner-club-name")).toHaveText(clubName);
-    const crest = club.locator(".session-planner-club-mark img");
+    const mark = club.locator(".session-planner-club-mark.workspace-top-card__mark");
+    const crest = mark.locator("img");
     await expect(crest).toHaveAttribute("src", logoUrl);
-    await expect(crest).toHaveCSS("width", viewport.width > 820 ? "64px" : "48px");
+    await expect(mark).toHaveCSS("width", viewport.width > 540 ? "64px" : "48px");
     await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
     for (const mode of ["light", "dark"]) {

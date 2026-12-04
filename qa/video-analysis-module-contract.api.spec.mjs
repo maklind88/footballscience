@@ -151,20 +151,16 @@ test("analysis room shell owns pure navigation and alternate workspace rendering
   const shellCss = read("src/modules/video-analysis/video-analysis.shell.css");
   const moduleCss = read("src/modules/video-analysis/video-analysis.css");
   const shell = await import(pathToFileURL(path.join(rootDir, shellPath)).href);
-  const header = shell.renderAnalysisRoomHeader({
-    teamName: "Team <script>alert(1)</script>",
-    team: { shortName: "FS" },
-  }, "fs-player");
+  const header = shell.renderAnalysisRoomHeader({}, "fs-player");
 
-  expect(header).toContain("analysis-room-header");
+  expect(header).toContain('class="analysis-room-header workspace-top-card"');
   expect(header).toContain('data-video-analysis-room-tab="fs-player"');
-  expect(header).toContain("Team &lt;script&gt;alert(1)&lt;/script&gt;");
-  expect(header).not.toContain("<script>");
+  expect(header).toContain('class="workspace-top-card__title">Analysis Room</h1>');
   expect(shell.activeAnalysisRoomTab({ view: "library" })).toBe("overview");
   expect(shell.activeAnalysisRoomTab({ view: "workspace", activeAnalysisRoomTab: "presentation" })).toBe("presentation");
   expect(shell.renderTeamPerformanceWorkspace()).toContain('sandbox="allow-scripts allow-modals allow-same-origin"');
   expect(shellSource).not.toMatch(/fetch\(|supabase|\/api\/video-analysis/i);
-  expect(shellCss).toContain(".analysis-room-header {");
+  expect(shellCss).toContain(".analysis-room-tabs {");
   expect(shellCss).toContain(".analysis-room-team-performance-frame {");
   expect(moduleCss).toContain('@import url("./video-analysis.shell.css");');
   expect(moduleCss).not.toMatch(/^\.analysis-room-header \{/m);

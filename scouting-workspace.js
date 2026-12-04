@@ -1,3 +1,4 @@
+import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import {
   handleScoutingModuleChange,
   handleScoutingModuleClick,
@@ -1123,9 +1124,6 @@ function recordScoutingPerformance(label, detail = {}) {
 }
 function escapeHtml(value) {
   return activeContext.escapeHtml(value);
-}
-function getScoutingWorkspaceTitle() {
-  return normalizeScoutingText(activeContext?.teamName) || "Shadow XI and recruitment intelligence";
 }
 function normalizeScoutingText(value, maxLength = 160) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
@@ -12437,15 +12435,11 @@ function renderScoutingWorkspace(options = {}) {
   const database = getScoutingDatabase();
   const playerCount = getScoutingDatabaseTotalCount(database);
   const shadowCounts = getScoutingShadowSlotCounts(state);
-  const workspaceTitle = getScoutingWorkspaceTitle();
   const perf = startScoutingPerformance("render.workspace", { tab: state.activeTab });
   ui.scoutingWorkspace.innerHTML = `
     <section class="scouting-shell">
-      <header class="scouting-hero">
-        <div>
-          <p class="placeholder-tag">Scouting</p>
-          <h1>${escapeHtml(workspaceTitle)}</h1>
-        </div>
+      <header class="scouting-hero workspace-top-card">
+        ${renderWorkspaceTopCardIdentity({ title: "Scouting" })}
         ${renderScoutingSettingsMenu()}
       </header>
       <section class="scouting-board">

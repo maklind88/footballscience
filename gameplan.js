@@ -3280,8 +3280,8 @@ export function render(context = {}) {
     root.innerHTML = `
       <section class="gameplan-shell is-command-hq">
         <main class="gameplan-main">
+          ${renderGameplanCommandHeader()}
           <section class="gameplan-empty">
-            <h1>Gameplan</h1>
             <p>No upcoming fixtures or saved plans.</p>
           </section>
         </main>

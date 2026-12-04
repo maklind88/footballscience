@@ -1,3 +1,5 @@
+import { refreshStaticWorkspaceTopCards } from "../modules/platform/workspace-top-card.mjs";
+
 export function createWorkspaceShellController(deps = {}) {
   const {
     applyUserAvatar = () => {},
@@ -128,6 +130,7 @@ export function createWorkspaceShellController(deps = {}) {
     applyUserAvatar(ui.coachAvatar, currentUser);
     ui.profileMenuButton?.classList.toggle("is-active", activeWorkspace.id === "my-profile");
     syncAccountMenu(currentUser);
+    refreshStaticWorkspaceTopCards(documentRef);
     if (ui.dashboardDate) ui.dashboardDate.textContent = getDashboardDateLabel();
     if (ui.dashboardGreeting) {
       ui.dashboardGreeting.textContent = `Welcome back, ${currentUser?.firstName ?? hubState.profile.shortName}.`;

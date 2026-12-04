@@ -15,24 +15,6 @@
   background: var(--fs-apple-canvas);
 }
 
-.platform-analysis-room-view #analysisRoomWorkspace .analysis-room-header {
-  align-items: center;
-  flex-wrap: wrap;
-  min-height: 0;
-  border-color: var(--fs-border);
-  background: var(--fs-panel-bg-strong);
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.platform-analysis-room-view #analysisRoomWorkspace .analysis-room-team-mark.is-empty {
-  border-color: var(--fs-border);
-  background: var(--fs-control-muted);
-  color: var(--fs-text-strong);
-  box-shadow: none;
-}
-
 .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tabs {
   gap: .25rem;
   margin: 0;
@@ -92,7 +74,7 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
-  .analysis-room-team-copy h1, .video-analysis-library__header h2, .video-analysis-calendar-overview__header h2,
+  .video-analysis-library__header h2, .video-analysis-calendar-overview__header h2,
   .video-analysis-clip-library-organizer strong, .video-analysis-clip-library-group h3,
   .video-analysis-clip-library-card strong, .video-analysis-playlist-library h2,
   .video-analysis-playlist-library__title strong
@@ -101,7 +83,7 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
-  .analysis-room-team-name, .video-analysis-kicker, .video-analysis-calendar-weekdays span,
+  .video-analysis-kicker, .video-analysis-calendar-weekdays span,
   .video-analysis-calendar-day__number, .video-analysis-calendar-more, .video-analysis-player-time span,
   .video-analysis-timeline-tick, .video-analysis-timeline-view-select > span, .video-analysis-code-group__header,
   .video-analysis-intelligence-status small, .video-analysis-intelligence-matrix-controls label > span,

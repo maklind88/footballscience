@@ -710,6 +710,35 @@ body .platform-player-profiles-view.is-active {
   color: var(--fs-text-muted) !important;
 }
 
+body .platform-content .platform-player-profiles-view .squad-command-bar.workspace-top-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.squad-command-bar.workspace-top-card .squad-command-actions {
+  align-self: center;
+}
+
+.squad-command-bar.workspace-top-card .squad-command-title {
+  gap: 0;
+}
+
+.squad-command-bar.workspace-top-card .squad-command-mark > .squad-team-logo-mark {
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+
+.squad-command-bar.workspace-top-card .squad-command-mark .squad-team-logo-mark img {
+  margin: 0;
+}
+
 .platform-player-profiles-view .squad-profile-identity header :is(p, span:not([class])),
 .platform-player-profiles-view .squad-profile-form .squad-secondary-role-field > legend {
   color: var(--fs-text-muted) !important;

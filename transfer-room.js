@@ -1,4 +1,5 @@
 import { getTransferRoomTargetStageGateIssues, transferRoomApprovalRoles } from "./transfer-room-state.js";
+import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 
 let activeContext = null;
 
@@ -656,13 +657,13 @@ function renderBudgetHero() {
   const budget = calculateBudget();
   const capTone = budget.capSpace < 0 ? "is-danger" : budget.capSpace < budget.cap * 0.08 ? "is-warn" : "is-good";
   return `
-    <header class="transfer-room-hero">
+    <header class="transfer-room-hero workspace-top-card">
       <div class="transfer-room-hero-main">
-        <p>Confidential Transfer Room</p>
-        <h1>${escapeHtml(team.name || "Transfer Room")}</h1>
+        ${renderWorkspaceTopCardIdentity({ title: "Transfer Room" })}
+        <p class="transfer-room-hero-label">Confidential</p>
       </div>
       <div class="transfer-room-cap-board ${capTone}">
-        <span>Projected cap space</span>
+        <span>Projected cap space${team.name ? ` · ${escapeHtml(team.name)}` : ""}</span>
         <strong data-transfer-budget-value="capSpace">${formatMoney(budget.capSpace)}</strong>
         <div class="transfer-room-cap-track" aria-label="Salary cap usage">
           <i data-transfer-budget-bar style="width:${Math.min(100, budget.utilization).toFixed(1)}%"></i>

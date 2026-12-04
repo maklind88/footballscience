@@ -63,9 +63,18 @@ function teamInitials(teamName = "Team") {
     .toUpperCase() || "TM";
 }
 
-function renderTeamIdentity(team = {}) {
+function renderTeamIdentity(team = {}, sharedTopCard = false) {
   const teamName = String(team.name || "Team").trim() || "Team";
   const mark = team.logoMarkup || `<span class="spr-team-mark-fallback" aria-label="${escapeSetPieceHtml(`${teamName} logo`)}">${escapeSetPieceHtml(teamInitials(teamName))}</span>`;
+  if (sharedTopCard) {
+    return `<div class="spr-header-identity workspace-top-card__identity">
+      <span class="spr-header-team-mark workspace-top-card__mark${/<img\b/i.test(mark) ? " has-logo" : ""}">${mark}</span>
+      <div class="spr-header-titles workspace-top-card__copy">
+        <h1 class="workspace-top-card__title">Set Pieces Room</h1>
+        <p class="spr-header-team-name workspace-top-card__club">${escapeSetPieceHtml(teamName)}</p>
+      </div>
+    </div>`;
+  }
   return `<div class="spr-header-identity">
     <span class="spr-header-team-mark">${mark}</span>
     <div class="spr-header-titles"><p class="spr-header-team-name">${escapeSetPieceHtml(teamName)}</p><h1>Set Pieces Room</h1></div>
@@ -482,8 +491,8 @@ export function renderSetPiecesWorkspace(options = {}) {
     </section>`;
   }
   return `<section class="spr-shell ${ui.presentationMode ? "is-presenting" : "is-editing"} ${ui.inspectorCollapsed ? "is-inspector-collapsed" : ""}" data-set-pieces-room>
-    <header class="spr-header">
-      ${renderTeamIdentity(team)}
+    <header class="spr-header workspace-top-card">
+      ${renderTeamIdentity(team, true)}
       <div class="spr-header-mode">${renderWorkspaceModeSwitch(ui, Boolean(play))}</div>
       ${renderHeaderActions(state, ui, saveStateClass, saveMessage)}
     </header>

@@ -53,10 +53,6 @@ body.is-dark-mode #gameplanWorkspace .gp-command-focus-item p {
     padding: 14px 12px calc(104px + env(safe-area-inset-bottom));
   }
 
-  #gameplanWorkspace .gp-command-identity h1 {
-    font-size: 29px;
-  }
-
   #gameplanWorkspace .gp-command-head-actions,
   #gameplanWorkspace .gp-command-plan-picker,
   #gameplanWorkspace .gp-command-plan-picker select {

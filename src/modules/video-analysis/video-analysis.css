@@ -6660,11 +6660,6 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 }
 
 @media (max-width: 980px) {
-  .analysis-room-header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
   .analysis-room-tabs {
     margin-left: 58px;
   }

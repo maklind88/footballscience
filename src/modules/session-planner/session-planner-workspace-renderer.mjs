@@ -1,5 +1,6 @@
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-label.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { renderSessionPlannerAddMenu } from "./session-planner-add-menu-renderer.mjs";
@@ -275,18 +276,19 @@ export function createSessionPlannerWorkspaceRenderer({
   };
 
   function renderWorkspaceHeader(dateControls = "", team = null) {
-    const clubMark = team?.name ? `
-      <span class="session-planner-club-mark${team.logoUrl ? " has-logo" : ""}" aria-hidden="true">
-        ${team.logoUrl ? `<img src="${escapeHtml(team.logoUrl)}" alt="">` : escapeHtml(team.initials)}
-      </span>` : "";
-    return `<header class="session-planner-hero">
-      <div class="session-planner-hero-lockup">
-        ${clubMark}
-        <div>
-          <h1>Session Planner</h1>
-          ${team?.name ? `<p class="session-planner-club-name">${escapeHtml(team.name)}</p>` : ""}
+    const identity = team?.name ? `
+      <div class="session-planner-hero-lockup workspace-top-card__identity">
+        <span class="session-planner-club-mark workspace-top-card__mark${team.logoUrl ? " has-logo" : ""}" data-workspace-club-mark aria-hidden="true">
+          ${team.logoUrl ? `<img src="${escapeHtml(team.logoUrl)}" alt="">` : ""}
+          <strong${team.logoUrl ? " hidden" : ""}>${escapeHtml(team.initials)}</strong>
+        </span>
+        <div class="workspace-top-card__copy">
+          <h1 class="workspace-top-card__title">Session Planner</h1>
+          <p class="session-planner-club-name workspace-top-card__club">${escapeHtml(team.name)}</p>
         </div>
-      </div>
+      </div>` : renderWorkspaceTopCardIdentity({ title: "Session Planner" });
+    return `<header class="session-planner-hero workspace-top-card">
+      ${identity}
       ${dateControls}
     </header>`;
   }
@@ -381,7 +383,7 @@ export function createSessionPlannerWorkspaceRenderer({
 
     return `
     ${renderWorkspaceHeader(`
-      <div class="session-date-controls" data-session-selected-date="${escapeHtml(selectedDate)}" role="group" aria-label="Session date navigation">
+      <div class="session-date-controls workspace-top-card__actions" data-session-selected-date="${escapeHtml(selectedDate)}" role="group" aria-label="Session date navigation">
         <button type="button" class="session-date-nav-button" data-session-scroll-dates="-1" aria-label="Previous week">&larr;</button>
         <div class="session-date-strip" role="group" aria-label="Session date selector">
           ${renderSessionPlannerDateStrip()}

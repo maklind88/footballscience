@@ -45,3 +45,20 @@ body.is-dark-mode .workspace-settings-nav button:is([aria-current="page"], [aria
   background: var(--fs-control-selection) !important;
   color: var(--fs-control-selection-text) !important;
 }
+
+.profile-top-card-account {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.profile-top-card-account .profile-title {
+  margin: 0 0 .25rem;
+  color: var(--fs-text-strong);
+  font-size: 1rem;
+  line-height: 1.2;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}

@@ -1,58 +1,18 @@
-.platform-home-hero {
-  grid-template-columns: minmax(0, 1fr) auto;
+.platform-home-welcome {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(0.85rem, 1.4vw, 1.1rem);
-  padding: clamp(0.78rem, 1.35vw, 1rem) clamp(1rem, 2.1vw, 1.35rem);
+  gap: .15rem .7rem;
+  margin-top: .25rem;
 }
 
-.platform-home-hero > div:first-child {
-  align-self: center;
-  display: grid;
-  gap: 0.22rem;
-  min-width: 0;
-  transform: translateY(-0.04rem);
-}
-
-.platform-home-hero .workspace-date,
-.platform-home-hero .workspace-heading,
-.platform-home-hero .dashboard-welcome {
+.platform-home-welcome :is(.workspace-date, .dashboard-welcome) {
   margin: 0;
-}
-
-.platform-home-hero .workspace-heading {
-  overflow-wrap: anywhere;
-  line-height: 1.03;
-}
-
-.platform-home-hero .dashboard-welcome {
-  line-height: 1.2;
-}
-
-.platform-home-club-mark {
-  width: clamp(5.15rem, 6.7vw, 6.25rem);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  color: #1d1d1f;
-  background: transparent;
-  box-shadow: none;
-}
-
-.platform-home-club-mark img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 0.55rem 0.85rem rgba(29, 29, 31, 0.14));
-}
-
-.platform-home-club-mark strong {
-  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
-  font-weight: 800;
-  line-height: 1;
+  color: var(--fs-text-muted);
+  font-size: .78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
 }
 
 .dashboard-calendar-stack {

@@ -1,12 +1,7 @@
 .platform-home-hero-actions {
   display: flex;
   align-items: center;
-  gap: clamp(.6rem, 1.45vw, 1.25rem);
   min-width: 0;
-}
-
-.platform-home-hero-actions > .platform-home-club-mark {
-  flex: none;
 }
 
 .home-season-picker {
@@ -261,19 +256,6 @@
 }
 
 @media (max-width: 680px) {
-  .platform-home-hero-actions {
-    display: contents;
-  }
-
-  .platform-home-hero-actions > .platform-home-club-mark {
-    grid-area: 1 / 2;
-  }
-
-  .platform-home-hero-actions > .home-season-picker {
-    grid-area: 2 / 1 / auto / -1;
-    justify-self: start;
-  }
-
   .home-season-trigger > strong {
     max-width: min(55vw, 16rem);
   }

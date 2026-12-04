@@ -330,10 +330,6 @@ body.is-dark-mode .admin-edit-user-modal {
   gap: 1.25rem;
 }
 
-.admin-settings-title {
-  padding: .65rem 0 0;
-}
-
 .admin-settings-layout {
   display: grid;
   grid-template-columns: minmax(10rem, 11.5rem) minmax(0, 1fr);

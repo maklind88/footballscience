@@ -73,16 +73,16 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       deps.mountWellnessTeam?.(null);
       workspace.innerHTML = `
 <div class="medical-shell">
-<header class="medical-hero">
-<div class="medical-hero-lockup">
-<span class="medical-team-mark${teamLogoUrl ? " has-logo" : " is-initials"}" role="img" aria-label="${escapeHtml(`${teamName} logo`)}">
+<header class="medical-hero workspace-top-card">
+<div class="medical-hero-lockup workspace-top-card__identity">
+<span class="medical-team-mark workspace-top-card__mark${teamLogoUrl ? " has-logo" : " is-initials"}" role="img" aria-label="${escapeHtml(`${teamName} logo`)}">
 ${teamLogoUrl
   ? `<img src="${escapeHtml(teamLogoUrl)}" alt="">`
   : `<strong aria-hidden="true">${escapeHtml(getTeamInitials(teamName))}</strong>`}
 </span>
-<div class="medical-hero-copy">
-<h1>Medical Room</h1>
-<span class="medical-team-name">${escapeHtml(teamName)}</span>
+<div class="medical-hero-copy workspace-top-card__copy">
+<h1 class="workspace-top-card__title">Medical Room</h1>
+<span class="medical-team-name workspace-top-card__club">${escapeHtml(teamName)}</span>
 </div>
 </div>
 ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}

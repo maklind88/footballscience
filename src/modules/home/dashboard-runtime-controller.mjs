@@ -124,6 +124,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
 
     if (clubNameElement) clubNameElement.textContent = identity.clubName;
     clubMarkElement?.setAttribute?.("aria-label", `${identity.clubName} logo`);
+    clubMarkElement?.classList?.toggle("has-logo", Boolean(identity.logoUrl));
     if (logoInitials) {
       logoInitials.textContent = identity.initials;
       logoInitials.hidden = Boolean(identity.logoUrl);
@@ -134,6 +135,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
       if (identity.logoUrl) {
         logoImage.src = identity.logoUrl;
         logoImage.onerror = () => {
+          clubMarkElement?.classList?.remove("has-logo");
           logoImage.hidden = true;
           if (logoInitials) logoInitials.hidden = false;
         };

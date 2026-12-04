@@ -28,13 +28,10 @@
   margin: 0 auto;
 }
 
-#gameplanWorkspace .gp-command-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 9px 0 22px;
-  border-bottom: 1px solid var(--gp-line);
+#gameplanWorkspace .gp-command-heading {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
 }
 
 #gameplanWorkspace .gp-command-identity {
@@ -56,11 +53,11 @@
   text-transform: uppercase;
 }
 
-#gameplanWorkspace .gp-command-identity h1 {
+#gameplanWorkspace .gp-command-identity h2 {
   max-width: 760px;
   margin: 5px 0 7px;
   color: var(--gp-ink);
-  font-size: 38px;
+  font-size: clamp(1.1rem, 2vw, 1.65rem);
   font-weight: 760;
   letter-spacing: 0;
   line-height: 1.08;

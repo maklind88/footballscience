@@ -645,74 +645,6 @@ body .platform-schedule-view.is-active {
   border-color: var(--fs-border) !important;
 }
 
-.platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card {
-  align-items: center;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: .875rem;
-  padding: .9rem 1rem;
-  border: 1px solid var(--fs-border);
-  border-radius: 8px;
-  background: var(--fs-panel-bg-strong) !important;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-.schedule-hero-lockup {
-  display: flex;
-  align-items: center;
-  gap: .875rem;
-  min-width: 0;
-}
-
-.schedule-team-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 3.25rem;
-  block-size: 3.25rem;
-  border: 1px solid var(--fs-border);
-  border-radius: 8px;
-  background: var(--fs-control-muted);
-  color: var(--fs-control-action);
-  font-weight: 650;
-}
-
-.schedule-team-mark.has-logo {
-  inline-size: 4rem;
-  block-size: 4rem;
-  border-color: transparent;
-  background: transparent;
-}
-
-.schedule-team-mark img {
-  inline-size: 100%;
-  block-size: 100%;
-  padding: .25rem;
-  object-fit: contain;
-}
-
-.schedule-hero-copy {
-  min-width: 0;
-}
-
-.schedule-hero-copy h1 {
-  margin: 0;
-  color: var(--fs-text-strong);
-  font-size: 2rem;
-  font-weight: 650;
-  letter-spacing: 0;
-  line-height: 1.1;
-}
-
-.schedule-team-name {
-  margin: .25rem 0 0;
-  color: var(--fs-text-muted);
-  font-size: .88rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
 .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
   display: grid;
   grid-template-columns: 2.75rem minmax(0, auto) 2.75rem 3.5rem;
@@ -755,27 +687,6 @@ body .platform-schedule-view.is-active {
 }
 
 @media (max-width: 540px) {
-  .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card {
-    align-items: stretch;
-    flex-direction: column;
-    gap: .65rem;
-    padding: .7rem .75rem;
-  }
-
-  .schedule-hero-lockup {
-    gap: .625rem;
-  }
-
-  .schedule-team-mark,
-  .schedule-team-mark.has-logo {
-    inline-size: 3rem;
-    block-size: 3rem;
-  }
-
-  .schedule-hero-copy h1 {
-    font-size: 1.65rem;
-  }
-
   .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
     grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem 3.5rem;
     width: 100%;
@@ -986,7 +897,6 @@ body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip:not(.is-s
 }
 
 body.is-dark-mode .platform-schedule-view,
-body.is-dark-mode .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card,
 body.is-dark-mode .platform-schedule-view :is(button, [role="button"], input, textarea, .schedule-planner-day),
 body.is-dark-mode .schedule-planner-feedback button,
 body.is-dark-mode[data-active-workspace="schedule"] .platform-confirm-dialog button,

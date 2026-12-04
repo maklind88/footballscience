@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
 import { renderActionSkills, renderTechnicalSkillFields, renderTechnicalSkills } from "./workspace-technical-skills.mjs";
 
@@ -229,7 +230,8 @@ export function renderGameModelWorkspace(model) {
   const subPhase = gameModelSubPhases.find((phase) => phase.id === subPhaseId);
   const skillsView = view === "technical-skills";
   return `<div class="gm-workspace">
-    <header class="gm-header"><h1>Game Model</h1>
+    <header class="gm-header workspace-top-card">
+      ${renderWorkspaceTopCardIdentity({ title: "Game Model" })}
       <button type="button" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
     </header>
     ${skillsView ? renderTechnicalSkills(skillsPositionId, renderPositionFilter(skillsPositionId, disabled))

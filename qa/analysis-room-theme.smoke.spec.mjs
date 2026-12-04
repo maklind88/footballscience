@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { platformDefaultClubId, platformDefaultTeamId } from "../src/core/app-runtime-constants.mjs";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 test.beforeEach(async ({ page }) => {
@@ -78,7 +79,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
       if (await theme.isVisible()) await profile.click();
 
       const title = room.getByRole("heading", { name: "Analysis Room", level: 1 });
-      const club = room.locator(".analysis-room-team-name");
+      const club = room.locator(".workspace-top-card__club");
       await expect(title).toBeVisible();
       await expect(club).toBeVisible();
       await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", panelColor);
@@ -161,14 +162,14 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
 test("Analysis uses the Session Planner header proportions and the same full crest", async ({ page }, testInfo) => {
   const clubName = "North Carolina Courage";
   const logoUrl = "/assets/team-logos/north-carolina-courage.svg";
-  await page.addInitScript(({ clubName, logoUrl }) => {
+  await page.addInitScript(({ clubId, teamId, clubName, logoUrl }) => {
     localStorage.setItem("football-platform-structure-v1", JSON.stringify({
-      version: 1, activeClubId: "qa-club", activeTeamId: "qa-team",
-      clubs: [{ id: "qa-club", name: clubName, status: "active" }],
-      teams: [{ id: "qa-team", clubId: "qa-club", name: clubName, logoUrl, status: "active" }],
+      version: 1, activeClubId: clubId, activeTeamId: teamId,
+      clubs: [{ id: clubId, name: clubName, status: "active" }],
+      teams: [{ id: teamId, clubId, name: clubName, logoUrl, status: "active" }],
       memberships: [],
     }));
-  }, { clubName, logoUrl });
+  }, { clubId: platformDefaultClubId, teamId: platformDefaultTeamId, clubName, logoUrl });
 
   async function measure(header, subtitle, title, expectedLogo, screenshot) {
     await expect(header.getByRole("heading", { name: title, level: 1 })).toBeVisible();
@@ -205,7 +206,7 @@ test("Analysis uses the Session Planner header proportions and the same full cre
   await expect(analysis).toBeVisible({ timeout: 25_000 });
   for (const width of sizes) {
     await page.setViewportSize({ width, height: 844 });
-    expect(await measure(analysis, ".analysis-room-team-name", "Analysis Room", logoUrl, `analysis-header-${width}.png`)).toEqual(baseline.get(width));
+    expect(await measure(analysis, ".workspace-top-card__club", "Analysis Room", logoUrl, `analysis-header-${width}.png`)).toEqual(baseline.get(width));
     const tabs = analysis.getByRole("navigation", { name: "Analysis Room sections" });
     await expect(tabs.getByRole("button")).toHaveText(views.map(([name]) => name));
   }

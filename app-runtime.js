@@ -1,3 +1,4 @@
+import { initializeWorkspaceTopCards, resolveWorkspaceClubIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { readSessionPlannerMyTeamSnapshot } from "./src/modules/session-planner/session-planner-position-selection.mjs";
 import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "./src/modules/chat/chat-widget-renderer.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
@@ -474,6 +475,18 @@ const {
   normalizeImageUrl: normalizePlatformImageUrl,
   normalizeText: normalizePlatformStructureText,
 });
+initializeWorkspaceTopCards(() => {
+  const user = getCurrentPlatformUser();
+  if (!user) return null;
+  const structure = getPlatformStructureState();
+  return resolveWorkspaceClubIdentity({
+    user,
+    structure,
+    team: getPlatformTeamDisplayTeam(user, structure),
+    getLogoUrl: getPlatformTeamLogoUrl,
+    getInitials: getPlatformTeamLogoInitials,
+  });
+}, document);
 platformUserRuntimeService.configureAccountMenu({
   applyUserAvatar,
   getPlatformStructureState,

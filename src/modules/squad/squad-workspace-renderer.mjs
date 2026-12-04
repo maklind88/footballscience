@@ -75,15 +75,19 @@ Apply previewed import
   }
 
   function renderWorkspace(context = {}) {
+    const teamLogoMarkup = context.teamLogoMarkup || "";
+    const hasTeamLogo = /<img\b/i.test(teamLogoMarkup);
     return `
 <div class="squad-board-shell">
-<header class="squad-command-bar">
-${context.teamLogoMarkup || ""}
-<div class="squad-command-title">
-<p>Squad Room</p>
-<h1>${escapeHtml(context.teamName)}</h1>
+<header class="squad-command-bar workspace-top-card">
+<div class="workspace-top-card__identity">
+${teamLogoMarkup ? `<span class="workspace-top-card__mark squad-command-mark${hasTeamLogo ? " has-logo" : ""}">${teamLogoMarkup}</span>` : ""}
+<div class="squad-command-title workspace-top-card__copy">
+<h1 class="workspace-top-card__title">Squad Room</h1>
+<p class="workspace-top-card__club">${escapeHtml(context.teamName)}</p>
 </div>
-<div class="squad-command-actions">
+</div>
+<div class="squad-command-actions workspace-top-card__actions">
 <button
 type="button"
 class="squad-add-player-trigger squad-add-player-trigger-header"

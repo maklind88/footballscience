@@ -70,8 +70,8 @@ test("Session Planner workspace renderer keeps shell, builder, tools, and histor
   });
 
   expect(html).toContain("session-planner-hero");
-  expect(html).toContain('<p class="session-planner-club-name">Riverside &lt;FC&gt;</p>');
-  expect(html).toMatch(/session-planner-club-mark" aria-hidden="true">\s*RFC\s*<\/span>/);
+  expect(html).toContain('<p class="session-planner-club-name workspace-top-card__club">Riverside &lt;FC&gt;</p>');
+  expect(html).toMatch(/session-planner-club-mark workspace-top-card__mark" data-workspace-club-mark aria-hidden="true">\s*<strong>RFC<\/strong>/);
   expect(renderer.renderOfflineWorkspace({ status: "", content: "" })).not.toContain("session-planner-club-name");
   expect(html).toContain("data-session-add-new");
   expect(html).toContain("data-session-save-exercise");

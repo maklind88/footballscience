@@ -1,3 +1,4 @@
+import { renderWorkspaceTopCardIdentity } from "../../platform/workspace-top-card.mjs";
 import { renderClipLibrary } from "./ClipLibrary.js";
 import { renderClipIntelligence } from "./ClipIntelligence.js";
 import { renderPresentationModule } from "./PresentationModule.js";
@@ -79,60 +80,10 @@ function renderAnalysisRoomTabs(activeId = "fs-player") {
   `;
 }
 
-function teamNameForContext(context = {}) {
-  return String(
-    context.teamName
-      || context.team?.name
-      || context.currentUser?.teamName
-      || context.currentUser?.team
-      || "Team",
-  ).trim() || "Team";
-}
-
-function teamInitials(team = {}, teamName = "Team") {
-  const shortName = String(team.shortName || team.short_name || "").trim();
-  if (shortName && shortName.length <= 4) return shortName.toUpperCase();
-  return String(teamName || "Team")
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 3)
-    .toUpperCase() || "TM";
-}
-
-function renderTeamMark(context = {}) {
-  const team = context.team || {};
-  const teamName = teamNameForContext(context);
-  const logoUrl = String(
-    context.teamLogoUrl
-      || team.logoUrl
-      || team.logo_url
-      || team.logo
-      || team.badgeUrl
-      || team.crestUrl
-      || "",
-  ).trim();
+export function renderAnalysisRoomHeader(_context, activeTabId = "fs-player") {
   return `
-    <span class="analysis-room-team-mark${logoUrl ? " has-logo" : " is-empty"}" aria-label="${escapeHtml(`${teamName} logo`)}">
-      ${logoUrl
-        ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(`${teamName} logo`)}" />`
-        : `<strong>${escapeHtml(teamInitials(team, teamName))}</strong>`}
-    </span>
-  `;
-}
-
-export function renderAnalysisRoomHeader(context = {}, activeTabId = "fs-player") {
-  const teamName = teamNameForContext(context);
-  return `
-    <header class="analysis-room-header">
-      <div class="analysis-room-team-head">
-        ${renderTeamMark(context)}
-        <div class="analysis-room-team-copy">
-          <h1>Analysis Room</h1>
-          <p class="analysis-room-team-name">${escapeHtml(teamName)}</p>
-        </div>
-      </div>
+    <header class="analysis-room-header workspace-top-card">
+      ${renderWorkspaceTopCardIdentity({ title: "Analysis Room" })}
       ${renderAnalysisRoomTabs(activeTabId)}
     </header>
   `;

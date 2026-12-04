@@ -1,4 +1,5 @@
 import { scheduleEventTypes } from "../schedule/events.mjs";
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { availabilityLabels, dateLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
@@ -270,9 +271,8 @@ export function renderPerformanceRoom(ctx) {
   const renderNav = (items) => items.map(([key, label]) => action(escape, "view", key, label,
     `${key === activeNav ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
   return `<div class="pr-room" data-pr-screen="${view}">
-    <header class="pr-header">
-      <div class="pr-heading"><h1>Performance Room</h1>
-        <div class="pr-team">${teamLogo ? `<img src="${escape(teamLogo)}" alt="" width="22" height="22">` : ""}<span>${escape(teamName)}</span></div></div>
+    <header class="pr-header workspace-top-card">
+      ${renderWorkspaceTopCardIdentity({ title: "Performance Room", identity: { name: teamName, logoUrl: teamLogo } })}
       ${match && !ctx.isSample ? action(escape, "source", "schedule", `<span>Next match</span><strong>${escape(match.title || "Match")}</strong>
         <small>${dateLabel(match.date)}${match.time ? ` · ${escape(match.time)}` : ""}</small>`,
         ` class="pr-next-match" data-pr-date="${match.date}"`) : ""}

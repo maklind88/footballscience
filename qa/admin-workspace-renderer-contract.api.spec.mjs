@@ -63,7 +63,7 @@ test("Admin workspace renderer owns admin layout, modals, and platform admin pan
     users: [currentUser, selectedUser],
   });
 
-  expect(markup).toContain("Access & Users");
+  expect(markup).toContain('class="workspace-top-card__title">Access &amp; Users</h1>');
   expect(markup).toContain("Saved");
   expect(markup).toContain("data-structure");
   expect(markup).toContain("adminUserForm");

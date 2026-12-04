@@ -284,10 +284,9 @@ function renderTeamMark(options = {}) {
   const logoUrl = getTeamLogoUrl(options);
   const shortName = normalizeText(options.team?.shortName || options.team?.short_name || options.currentUser?.teamShortName, "");
   return `
-    <span class="idp-team-mark${logoUrl ? " has-logo" : " is-initials"}" aria-label="${escapeHtml(`${teamName} logo`)}">
-      ${logoUrl
-        ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(`${teamName} logo`)}">`
-        : `<strong>${escapeHtml((shortName && shortName.length <= 4 ? shortName : initialsFromName(teamName, "NCC")).toUpperCase())}</strong>`}
+    <span class="idp-team-mark workspace-top-card__mark${logoUrl ? " has-logo" : " is-initials"}" data-workspace-club-mark aria-label="${escapeHtml(`${teamName} logo`)}">
+      ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="">` : ""}
+      <strong${logoUrl ? " hidden" : ""}>${escapeHtml((shortName && shortName.length <= 4 ? shortName : initialsFromName(teamName, "NCC")).toUpperCase())}</strong>
     </span>
   `;
 }
@@ -382,12 +381,12 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
   }
   const teamName = getTeamName(options);
   return `
-    <header class="idp-header">
-      <div class="idp-title-lockup">
+    <header class="idp-header workspace-top-card">
+      <div class="idp-title-lockup workspace-top-card__identity">
         ${renderTeamMark(options)}
-        <div>
-          <h1>Player Development</h1>
-          <span>${escapeHtml(teamName)}</span>
+        <div class="workspace-top-card__copy">
+          <h1 class="workspace-top-card__title">Player Development</h1>
+          <span class="workspace-top-card__club">${escapeHtml(teamName)}</span>
         </div>
       </div>
     </header>

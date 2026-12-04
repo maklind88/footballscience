@@ -20,33 +20,6 @@
     linear-gradient(180deg, #fbfbfc 0%, var(--fs-apple-canvas) 48%, #f0f2f1 100%);
 }
 
-#analysisRoomWorkspace .analysis-room-header {
-  min-height: 58px;
-  border-color: var(--fs-apple-line);
-  background: var(--fs-apple-surface);
-  box-shadow: var(--fs-apple-shadow-soft);
-  backdrop-filter: blur(24px) saturate(1.35);
-  -webkit-backdrop-filter: blur(24px) saturate(1.35);
-}
-
-#analysisRoomWorkspace .analysis-room-team-mark {
-  border-color: rgba(20, 53, 34, 0.12);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(244, 246, 245, 0.92)),
-    #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-#analysisRoomWorkspace .analysis-room-team-mark.has-logo {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-#analysisRoomWorkspace .analysis-room-team-name {
-  color: var(--fs-apple-muted);
-}
-
 #analysisRoomWorkspace .video-analysis-kicker,
 #analysisRoomWorkspace .video-analysis-code-group__header {
   color: #747b76;
@@ -619,10 +592,6 @@
 @media (max-width: 980px) {
   #analysisRoomWorkspace .analysis-room-shell {
     padding: 10px;
-  }
-
-  #analysisRoomWorkspace .analysis-room-header {
-    min-height: 0;
   }
 
   #analysisRoomWorkspace .video-analysis-player-transport {

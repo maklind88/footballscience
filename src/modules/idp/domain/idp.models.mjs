@@ -1,3 +1,5 @@
+import { uniqueMiniGamePrincipleIds } from "../../video-analysis/services/miniGamePrincipleService.js";
+import { IDP_CLIP_PRINCIPLE_IDS_KEY, MAX_IDP_CLIP_PRINCIPLES, normalizeIdpClipPrincipleIds } from "../idp-clip-principles.mjs";
 import {
   idpClipBankStatuses,
   idpDevelopmentCategories,
@@ -360,6 +362,8 @@ export function normalizeIdpClipBankItem(value = {}) {
     teamId: normalizeText(value.teamId || value.team_id, 160),
     playerId: normalizeText(value.playerId || value.player_id, 160),
     clipInstanceId: normalizeText(value.clipInstanceId || value.clip_instance_id || value.clipId, 160),
+    rowVersion: normalizeNumber(value.rowVersion ?? value.row_version),
+    idpPrincipleIds: normalizeIdpClipPrincipleIds(value.idpPrincipleIds ?? value.metadata?.[IDP_CLIP_PRINCIPLE_IDS_KEY]),
     linkedFocusId: normalizeText(value.linkedFocusId || value.linked_focus_id, 160),
     status: pickOption(value.status, idpClipBankStatuses, "New"),
     sourceModule: normalizeText(value.sourceModule || value.source_module || "video-analysis", 80),
@@ -384,6 +388,16 @@ export function normalizeIdpClipBankItem(value = {}) {
     createdAt: normalizeText(value.createdAt || value.created_at, 80),
     reviewedAt: normalizeText(value.reviewedAt || value.reviewed_at, 80),
   };
+}
+
+export function idpClipBankPrincipleSelection(clip = {}) {
+  if (Array.isArray(clip.idpPrincipleIds)) return clip.idpPrincipleIds;
+  const inherited = Array.isArray(clip.miniGamePrinciples)
+    ? clip.miniGamePrinciples.filter((entry) => entry?.type === "mini_game_principle") : [];
+  return uniqueMiniGamePrincipleIds([
+    clip.miniGamePrincipleId,
+    ...inherited.flatMap((entry) => [entry.value, entry.label]),
+  ]).slice(0, MAX_IDP_CLIP_PRINCIPLES);
 }
 
 export function normalizeIdpEvidence(value = {}) {

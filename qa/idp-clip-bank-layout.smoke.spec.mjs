@@ -7,9 +7,11 @@ for (const width of [1450, 768, 390]) {
     await page.setViewportSize({ width, height: 850 });
     const profile = { playerId: "p1", playerName: "Ryan Williams" };
     const crossingId = "829a87bc-9a8d-4205-966e-fccaa83b6241";
+    const crossingLinkId = "829a87bc-9a8d-4205-966e-fccaa83b6243";
     const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
     const watchedAt = "2026-12-02T19:21:00.000Z";
     let clipBank = [];
+    let principleSaves = 0;
     await page.route("**/__idp-clips-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"><link rel="stylesheet" href="/src/modules/idp/idp-clip-bank.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>',
@@ -17,6 +19,22 @@ for (const width of [1450, 768, 390]) {
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank } });
+    });
+    await page.route("**/api/idp", (route) => {
+      expect(route.request().method()).toBe("POST");
+      const { action, clipBankItem } = route.request().postDataJSON();
+      expect(action).toBe("update-clip-bank-principles");
+      expect(clipBankItem.id).toBe(crossingLinkId);
+      expect(clipBankItem.playerId).toBe(profile.playerId);
+      principleSaves++;
+      if (principleSaves === 1) return route.fulfill({ status: 503, json: { reason: "Principles could not be saved. Try again." } });
+      const expected = principleSaves === 2 ? ["box-arrivals", "third-player"] : [];
+      expect(clipBankItem.principleIds.slice().sort()).toEqual(expected);
+      expect(clipBankItem.rowVersion).toBe(principleSaves - 1);
+      const metadata = { idp_clip_principle_ids: clipBankItem.principleIds };
+      const row_version = clipBankItem.rowVersion + 1;
+      clipBank[0] = { ...clipBank[0], metadata, row_version };
+      return route.fulfill({ json: { clipBankItem: { id: crossingLinkId, player_id: profile.playerId, metadata, row_version } } });
     });
     await page.route("**/api/video-analysis?*", (route) => {
       const request = route.request();
@@ -75,7 +93,10 @@ for (const width of [1450, 768, 390]) {
     await testInfo.attach(`empty-clips-${width}.png`, { body: await bank.screenshot(), contentType: "image/png" });
 
     clipBank = [
-      { id: "clip-1", playerId: "p1", clipInstanceId: crossingId, videoTitle: "Crossing practice", subPhase: "Attacking the box", outcome: "Positive", startMs: 1000, endMs: 4000 },
+      {
+        id: crossingLinkId, playerId: "p1", clipInstanceId: crossingId, videoTitle: "Crossing practice", subPhase: "Attacking the box",
+        outcome: "Positive", startMs: 1000, endMs: 4000, row_version: 1, miniGamePrincipleId: "third-player",
+      },
       { id: "clip-2", playerId: "p1", clipInstanceId: defendingId, videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
     ];
     await openBank();
@@ -101,6 +122,7 @@ for (const width of [1450, 768, 390]) {
     await expect(play.locator(".idp-clip-bank-play svg")).toBeVisible();
     if (width > 760) await expect(play.getByText("Play", { exact: true })).toBeVisible();
     await expect(play.getByText("Positive", { exact: true })).toBeVisible();
+    await expect(play.getByText("Third Player", { exact: true })).toBeVisible();
     const playBox = await play.locator(".idp-clip-bank-play").boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
     const remove = crossing.getByRole("button", { name: "Remove clip from Clip Bank" });
@@ -123,7 +145,26 @@ for (const width of [1450, 768, 390]) {
     await expect(preview.locator(".idp-clip-preview-queue")).toHaveCount(0);
     const reconnectPreview = preview.getByRole("button", { name: "Reconnect local file", exact: true });
     await expect(reconnectPreview).toBeInViewport({ ratio: 1 });
-    await expect(preview.getByRole("button", { name: "Close preview" })).toBeInViewport({ ratio: 1 });
+    const closePreviewButton = preview.getByRole("button", { name: "Close preview" });
+    await expect(closePreviewButton).toBeInViewport({ ratio: 1 });
+    const principles = preview.getByRole("button", { name: "Principles", exact: true });
+    await expect(principles).toHaveAccessibleDescription("1 selected");
+    expect((await principles.boundingBox()).x).toBeLessThan((await closePreviewButton.boundingBox()).x);
+    const picker = page.getByRole("dialog", { name: "Principles", exact: true });
+    const principleSearch = picker.getByRole("searchbox", { name: "Search principles" });
+    await principles.click();
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    await expect(principleSearch).toBeFocused();
+    await principleSearch.fill("  box    arrivals  ");
+    await expect(picker.getByRole("checkbox")).toHaveCount(1);
+    await expect(picker.getByRole("checkbox", { name: /Box Arrivals/ })).toBeVisible();
+    await picker.getByRole("button", { name: "Cancel", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(picker).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(principles).toBeFocused();
+    await expect(preview).toBeVisible();
     const screen = preview.locator(".idp-clip-preview-video-wrap");
     const screenBox = await screen.boundingBox();
     const previewBox = await preview.boundingBox();
@@ -169,6 +210,36 @@ for (const width of [1450, 768, 390]) {
       await expect.poll(() => video.evaluate((element) => !element.paused && element.currentTime >= 1 && element.currentTime < 2)).toBe(true);
       await expect.poll(() => video.evaluate((element) => element.paused && element.currentTime === 4)).toBe(true);
       await page.setViewportSize({ width, height: 850 });
+      await video.evaluate((element) => {
+        element.dataset.testRetainedNode = "true";
+        element.currentTime = 2;
+      });
+      await principles.click();
+      await expect(picker.getByRole("checkbox", { name: /Third Player/ })).toBeChecked();
+      await principleSearch.fill("box arrivals");
+      const boxArrivals = picker.getByRole("checkbox", { name: /Box Arrivals/ });
+      await boxArrivals.check();
+      const savePrinciples = picker.getByRole("button", { name: "Save principles" });
+      await savePrinciples.click();
+      await expect(picker.getByRole("alert")).toHaveText("Principles could not be saved. Try again.");
+      await expect(boxArrivals).toBeChecked();
+      await savePrinciples.click();
+      await expect(picker).toBeHidden();
+      await expect(principles).toHaveAccessibleDescription("2 selected");
+      await expect(video).toHaveAttribute("data-test-retained-node", "true");
+      expect(await video.evaluate((element) => element.currentTime)).toBe(2);
+      expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
+      await expect(principles).toBeFocused();
+
+      await principles.click();
+      await expect(boxArrivals).toBeChecked();
+      await boxArrivals.uncheck();
+      await picker.getByRole("checkbox", { name: /Third Player/ }).uncheck();
+      await savePrinciples.click();
+      await expect(picker).toBeHidden();
+      await expect(principles).toHaveAccessibleDescription("0 selected");
+      await expect(video).toHaveAttribute("data-test-retained-node", "true");
+      await expect(crossing.getByText("Third Player", { exact: true })).toHaveCount(0);
     }
     await preview.getByRole("button", { name: "Close preview" }).click();
     await expect(preview).toBeHidden();
@@ -199,8 +270,20 @@ for (const width of [1450, 768, 390]) {
     expect(await screenHeight()).toBeCloseTo(beforeQueue);
     await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
+    await principles.click();
+    await expect(picker.getByText("No principles selected.")).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Save principles" })).toHaveCount(0);
+    await picker.getByRole("button", { name: "Done" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();
+    if (width === 1450) {
+      await openBank();
+      await expect(crossing.getByText("Third Player", { exact: true })).toHaveCount(0);
+      expect(principleSaves).toBe(3);
+    }
 
     clipBank = Array.from({ length: 28 }, (_, index) => ({
       id: `clip-${index + 1}`,

@@ -33,7 +33,7 @@ function findClipBankItem(id = "", activeRuntime = {}) {
   return currentClipBank(activeRuntime).find((clip) => clipId(clip) === String(id || "")) || null;
 }
 
-function activePreviewClip(activeRuntime = {}) {
+export function activePreviewClip(activeRuntime = {}) {
   const state = activeRuntime?.store?.getState?.() || {};
   const queueIds = state.ui?.clipPreviewQueueIds || [];
   const index = Math.max(0, Math.min(Number(state.ui?.clipPreviewActiveIndex || 0), Math.max(0, queueIds.length - 1)));

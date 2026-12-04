@@ -1,3 +1,6 @@
+import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
+import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
+import { idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
@@ -81,10 +84,12 @@ function tacticalTitle(clip = {}) {
 }
 
 function principleLabels(clip = {}) {
+  if (Array.isArray(clip.idpPrincipleIds)) return idpClipPrincipleTitles(clip.idpPrincipleIds);
   const labels = Array.isArray(clip.miniGamePrinciples) ? clip.miniGamePrinciples : [];
   const visible = labels.map((entry) => normalizeText(entry.label || entry.value)).filter(Boolean);
-  if (!visible.length && normalizeText(clip.miniGamePrincipleId)) visible.push(clip.miniGamePrincipleId);
-  return visible.slice(0, 3);
+  const primary = normalizeText(clip.miniGamePrincipleId);
+  if (!visible.length && primary) visible.push(idpClipPrincipleTitles([primary])[0] || primary);
+  return visible;
 }
 
 function clipSearchBlob(clip = {}) {
@@ -221,7 +226,7 @@ function renderClipPreviewQueue(clips, activeIndex) {
         <div class="idp-clip-preview-list">
           ${clips.map((clip, index) => {
             const active = index === activeIndex;
-            const principles = principleLabels(clip);
+            const principles = principleLabels(clip).slice(0, 3);
             return `
               <button type="button" class="idp-clip-preview-item${active ? " is-active" : ""}" data-idp-clip-preview-jump="${index}"${active ? ' aria-current="true"' : ""}>
                 <span class="idp-clip-preview-item__order">${index + 1}</span>
@@ -254,6 +259,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
   const ready = ui.clipPreviewStatus === "ready" && url;
   const canReconnect = new Set(["browser-unplayable", "error", "missing", "missing-file", "missing-handle", "missing-metadata", "permission-needed"]).has(normalizeText(ui.clipPreviewStatus));
   const hasQueue = queueClips.length > 1;
+  const principleCount = idpClipBankPrincipleSelection(activeClip).length;
   return `
     <div class="idp-clip-preview-layer" data-idp-clip-preview-layer>
       <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Player Clip Bank review player" aria-keyshortcuts="Space">
@@ -268,7 +274,10 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
             </div>
             <div class="idp-clip-preview-header-actions">
               ${renderClipPreviewQueue(queueClips, activeIndex)}
-              <button type="button" data-idp-clip-preview-close aria-label="Close preview">Close</button>
+              ${clipKey(activeClip) ? `<button type="button" data-idp-clip-principles-open aria-haspopup="dialog"
+                aria-description="${principleCount} selected">Principles
+                ${principleCount ? `<span aria-hidden="true">${principleCount}</span>` : ""}</button>` : ""}
+              <button type="button" data-idp-clip-preview-close aria-label="Close preview" title="Close preview">${playerHeaderIcon("x")}</button>
             </div>
           </header>
           <div class="idp-clip-preview-video-wrap">

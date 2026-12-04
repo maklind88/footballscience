@@ -1,4 +1,9 @@
-const sectionContainers = ".idp-shell, .idp-player-profile, .idp-workflow-board";
+const sectionContainers = [
+  ".idp-shell", ".idp-player-profile", ".idp-workflow-board",
+  ".idp-clip-preview-layer", ".idp-clip-preview-panel", ".idp-clip-preview-stage",
+  ".idp-clip-preview-header", ".idp-clip-preview-header-actions",
+  ".idp-clip-preview-queue", ".idp-clip-preview-queue-popover", ".idp-clip-preview-list",
+].join(", ");
 
 function sameContainer(first, second) {
   return first?.nodeType === 1 && second?.nodeType === 1 &&

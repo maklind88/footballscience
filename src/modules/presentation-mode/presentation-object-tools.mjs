@@ -1,7 +1,7 @@
+import { renderMotionPanel } from "./presentation-motion-panel.mjs";
 import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
-const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function presentationPlayers(state = {}) {
   return (Array.isArray(state.players) ? state.players : []).filter(p => p?.id && !p.archivedAt && p.countsInSquad !== false && (!p.rosterType || p.rosterType === 'squad'))
     .map(p => ({ id: String(p.id), name: String(p.name || 'Player'), photoUrl: /^(https?:\/\/|\/[^/]|assets\/|data:image\/(?:png|jpeg|webp|gif|avif);base64,)/i.test(p.photoUrl || '') ? p.photoUrl : '' }));
@@ -11,10 +11,9 @@ export function renderObjectTools(model, popover) {
   return popover('Players', renderPlayerLibrary(players), 'data-presentation-players-menu', { icon: 'players' })
     + popover('Animate', '<div data-presentation-motion-panel class="presentation-motion-panel"></div>', 'data-presentation-motion-menu', { icon: 'animate' });
 }
-export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, insertPlayer, playback, render }) {
+export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render }) {
   let pending = null, drag = null;
   let selectedDuration = 600;
-  const labels = { 'fade-in': 'Fade in', 'slide-in': 'Slide in', 'zoom-in': 'Zoom in', 'fade-out': 'Fade out', move: 'Move' };
   function context() { const model = getModel(); const slide = model.slides[model.slideIndex]; return { model, slide, styles: slide?.textFieldStyles || {} }; }
   function add(field, effect, duration, point = {}) {
     const { styles } = context();
@@ -32,22 +31,33 @@ export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, in
       const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
       if (shape) return assetByType.get(shape.type)?.label || "Shape";
       const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
-      return String(box?.mediaName || box?.text || ({ 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || field.split('.').at(-1)).slice(0, 40);
+      return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.date': 'Cover date', 'footer.team': 'Team name', 'footer.date': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || field.split('.').at(-1)).slice(0, 40);
     };
-    const notice = pending ? 'Drag the selected object to its destination.' : atLimit ? 'Maximum 24 steps per object.' : target?.field ? '' : 'Select an object.';
-    panel.innerHTML = `${notice ? `<p>${notice}</p>` : ''}
-      <label>Duration <select data-motion-duration aria-label="Animation duration">${[[300,"Fast"],[600,"Normal"],[1000,"Slow"]].map(([value,label]) => `<option value="${value}" ${selectedDuration === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
-      <div class="presentation-motion-effects">${Object.entries(labels).map(([key,label]) => `<button type="button" data-motion-add="${key}" ${target?.field && !atLimit ? '' : 'disabled'}>${label}</button>`).join('')}</div>
-      ${pending ? '<button type="button" data-motion-cancel>Cancel destination</button>' : ''}
-      <ol>${steps.map((s,i) => `<li><span>${i + 1}. ${escape(labels[s.effect])} · ${escape(objectName(s.field))}</span><button type="button" data-motion-up="${i}" aria-label="Move animation ${i+1} earlier" ${i ? '' : 'disabled'}>↑</button><button type="button" data-motion-delete="${i}" aria-label="Remove animation ${i+1}">×</button></li>`).join('')}</ol>
-      <button type="button" data-motion-preview ${steps.length ? '' : 'disabled'}>Preview</button><button type="button" data-motion-next>Next click</button><button type="button" data-motion-stop>Stop preview</button>`;
+    const targets = [...root.querySelectorAll('[data-presentation-motion-field]')].map(el => ({ field: el.dataset.presentationMotionField, name: objectName(el.dataset.presentationMotionField) }));
+    panel.innerHTML = renderMotionPanel({ targets, selected: targets.some(t => t.field === target?.field) ? target.field : '', steps, name: objectName, duration: selectedDuration, pending, atLimit, playback: playback.status() });
     let hint = root.querySelector('[data-motion-destination-hint]'); hint?.remove();
     if (pending) { hint = root.ownerDocument.createElement('div'); hint.dataset.motionDestinationHint = ''; hint.className = 'presentation-motion-destination-hint'; hint.textContent = 'Drag selected object to set destination · Esc to cancel'; root.appendChild(hint); }
+  }
+  function saveSteps(steps, styles) {
+    const next = Object.fromEntries(Object.entries(styles).map(([field, style]) => [field, { ...style, motion: [] }]));
+    steps.forEach((s, i) => next[s.field].motion.push({ ...s, order: i + 1 }));
+    saveStyles(next);
   }
   return {
     sync,
     cancel() { pending = null; if (drag) drag.el.style.translate = drag.previous; drag = null; },
-    input(event) { if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600; if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target); },
+    input(event) {
+      if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600;
+      if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target);
+      if (event.target.matches('[data-motion-target]')) {
+        this.cancel(); playback.stop(); selectTarget(event.target.value); sync();
+      }
+      if (event.target.matches('[data-motion-step-duration]')) {
+        const { styles } = context(); const steps = motionTimeline(styles);
+        const step = steps[Number(event.target.dataset.motionStepDuration)];
+        if (step) { step.duration = Number(event.target.value) || 600; saveSteps(steps, styles); }
+      }
+    },
     click(event) {
       const button = event.target.closest('button'); if (!button) return false;
       if (button.hasAttribute('data-presentation-insert-player')) { this.cancel(); playback.stop(); insertPlayer(button.dataset.presentationInsertPlayer); return true; }
@@ -63,16 +73,16 @@ export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, in
         return true;
       }
       if (button.hasAttribute('data-motion-cancel')) { this.cancel(); sync(); return true; }
-      if (button.hasAttribute('data-motion-preview')) { playback.preview(getRoot(), model); playback.step(); return true; }
-      if (button.hasAttribute('data-motion-next')) { playback.step(); return true; }
+      if (button.hasAttribute('data-motion-preview')) { playback.preview(getRoot(), model); playback.step(); sync(); return true; }
+      if (button.hasAttribute('data-motion-next')) { playback.step(); sync(); return true; }
       if (button.hasAttribute('data-motion-stop')) { playback.stop(); render(); return true; }
       const steps = motionTimeline(styles);
-      if (button.hasAttribute('data-motion-delete') || button.hasAttribute('data-motion-up')) {
-        const i = Number(button.dataset.motionDelete ?? button.dataset.motionUp);
+      if (button.hasAttribute('data-motion-delete') || button.hasAttribute('data-motion-up') || button.hasAttribute('data-motion-down')) {
+        const i = Number(button.dataset.motionDelete ?? button.dataset.motionUp ?? button.dataset.motionDown);
         if (button.hasAttribute('data-motion-delete')) steps.splice(i, 1);
-        else if (i > 0) [steps[i-1],steps[i]] = [steps[i],steps[i-1]];
-        const next = Object.fromEntries(Object.entries(styles).map(([field, style]) => [field, { ...style, motion: [] }]));
-        steps.forEach((s, i) => next[s.field].motion.push({ ...s, order: i + 1 })); saveStyles(next); return true;
+        else if (button.hasAttribute('data-motion-down') && i < steps.length-1) [steps[i],steps[i+1]] = [steps[i+1],steps[i]];
+        else if (button.hasAttribute('data-motion-up') && i > 0) [steps[i-1],steps[i]] = [steps[i],steps[i-1]];
+        saveSteps(steps, styles); return true;
       }
       return false;
     },

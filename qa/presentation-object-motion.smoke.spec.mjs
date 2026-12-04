@@ -165,3 +165,55 @@ test('uploaded images animate on image slides and ordinary text boxes use the sa
   await expect(box).toBeVisible();
   await expect(photo).toBeVisible();
 });
+
+for (const width of [1414, 390]) {
+  test(`Animate object picker, sequence editing and preview controls work at ${width}px`, async ({page}) => {
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await open(page); await customSlide(page);
+    await page.setViewportSize({width,height:844});
+    const menu = page.locator('[data-presentation-motion-menu] > summary');
+    const panel = page.locator('[data-presentation-motion-panel]');
+    await menu.click();
+    await expect(panel.locator('[data-motion-next]')).toHaveCount(0);
+    await expect(panel.locator('[data-motion-stop]')).toHaveCount(0);
+    await panel.getByLabel('Animation object', {exact:true}).selectOption('info.title');
+    await expect(panel.locator('[data-motion-add="fade-in"]')).toBeEnabled();
+    await panel.getByLabel('Animation duration', {exact:true}).selectOption('300');
+    await panel.locator('[data-motion-add="fade-in"]').click();
+    await addEffect(page,'fade-out');
+    await menu.click();
+    await panel.locator('[data-motion-step-duration="0"]').selectOption('1000');
+    await menu.click();
+    await panel.locator('[data-motion-down="0"]').click();
+    await menu.click();
+    await expect(panel.locator('li').first()).toContainText('Fade out');
+    await panel.locator('[data-motion-up="1"]').click();
+    await menu.click();
+    await expect(panel.locator('li').first()).toContainText('Fade in');
+    await expect(panel.locator('[data-motion-step-duration="0"]')).toHaveValue('1000');
+    const bounds = await page.getByRole('group',{name:'Animate tools',exact:true}).boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+    expect(bounds.y+bounds.height).toBeLessThanOrEqual(845);
+    await page.screenshot({path:`/private/tmp/animate-panel-${width}.png`});
+    await panel.locator('[data-motion-preview]').click();
+    await expect(panel.getByRole('status')).toHaveText('Click 1 of 2');
+    await expect(panel.locator('[data-motion-add="fade-in"]')).toBeDisabled();
+    await panel.locator('[data-motion-next]').click();
+    await expect(panel.getByRole('status')).toHaveText('Preview complete');
+    await expect(panel.locator('[data-motion-next]')).toBeDisabled();
+    const title = page.locator('[data-presentation-motion-field="info.title"]');
+    await expect(title).toHaveCSS('opacity','0');
+    await panel.locator('[data-motion-stop]').click();
+    await expect(title).toHaveCSS('opacity','1');
+    await open(page);
+    await page.locator('[data-presentation-goto]').last().click();
+    await menu.click();
+    await expect(panel.locator('li')).toHaveCount(2);
+    await expect(panel.locator('[data-motion-step-duration="0"]')).toHaveValue('1000');
+    await panel.locator('[data-motion-delete="1"]').click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await menu.click();
+    await expect(panel.locator('li')).toHaveCount(2);
+  });
+}

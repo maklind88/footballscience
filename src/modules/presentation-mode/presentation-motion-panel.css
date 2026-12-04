@@ -1,0 +1,44 @@
+.presentation-control-bar.is-organized [data-presentation-motion-menu] > .presentation-menu-panel { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); }
+.presentation-control-bar .presentation-motion-panel { width: 100%; display: grid; gap: 16px; color: #e5eef2; }
+.presentation-control-bar .presentation-motion-panel svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.presentation-control-bar .presentation-motion-panel h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #b9ccd5; }
+.presentation-control-bar .presentation-motion-panel select { min-width: 0; height: 36px; padding: 0 8px; color: #e6f0f4; background: #101d25; border: 1px solid #3b4c55; border-radius: 8px; font-size: 12px; }
+.presentation-control-bar .presentation-motion-panel .presentation-motion-object { display: grid; gap: 8px; }
+.presentation-control-bar .presentation-motion-panel label > span { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.presentation-control-bar .presentation-motion-group { display: grid; gap: 8px; }
+.presentation-control-bar .presentation-motion-effect-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.presentation-control-bar .presentation-motion-effect-grid.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.presentation-control-bar .presentation-motion-effect-grid button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; height: 70px; padding: 10px 6px; background: #1b2b34; border: 1px solid #344750; border-radius: 10px; color: #9be4b9; }
+.presentation-control-bar .presentation-motion-effect-grid.is-pair button { height: 56px; flex-direction: row; color: #a7cafa; }
+.presentation-control-bar .presentation-motion-effect-grid button[data-motion-add="fade-out"] { color: #f2b2a9; }
+.presentation-control-bar .presentation-motion-effect-grid button span { font-size: 12px; font-weight: 550; text-transform: none; letter-spacing: 0; color: #e5eef2; }
+.presentation-control-bar .presentation-motion-panel button:disabled { opacity: .4; cursor: default; }
+.presentation-control-bar .presentation-motion-panel button:not(:disabled):hover { background: #2a404b; border-color: #7fabbc; }
+.presentation-control-bar .presentation-motion-panel :is(button,select):focus-visible { outline: 2px solid #8be6b0; outline-offset: 2px; }
+.presentation-control-bar .presentation-motion-panel .presentation-motion-duration { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.presentation-control-bar .presentation-motion-duration select { width: 86px; }
+.presentation-control-bar .presentation-motion-sequence { border-top: 1px solid #ffffff15; padding-top: 16px; }
+.presentation-control-bar .presentation-motion-sequence header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.presentation-control-bar .presentation-motion-sequence header > span { font-size: 11px; color: #9bb0bd; text-transform: none; letter-spacing: 0; }
+.presentation-control-bar .presentation-motion-sequence ol { display: grid; list-style: none; gap: 6px; padding: 0; margin: 0; }
+.presentation-control-bar .presentation-motion-sequence li { display: flex; align-items: center; gap: 8px; padding: 9px 8px; border: 1px solid #ffffff10; border-radius: 8px; background: #1b2a33; }
+.presentation-control-bar .presentation-motion-sequence li.is-current { border-color: #8be6b0; background: #213f35; }
+.presentation-control-bar .presentation-motion-step-number { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: #314854; font-size: 11px; font-weight: 650; }
+.presentation-control-bar .presentation-motion-step-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.presentation-control-bar .presentation-motion-step-copy strong { font-size: 12px; font-weight: 600; }
+.presentation-control-bar .presentation-motion-step-copy > span { color: #a5b9c5; font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation-control-bar .presentation-motion-step-actions { display: flex; gap: 2px; }
+.presentation-control-bar .presentation-motion-step-actions button { display: grid; place-items: center; width: 24px; min-width: 24px; height: 30px; min-height: 30px; padding: 0; border: 0; background: transparent; color: #bdced8; }
+.presentation-control-bar .presentation-motion-step-actions svg { width: 15px; height: 15px; }
+.presentation-control-bar .presentation-motion-sequence select { width: 62px; height: 30px; min-height: 30px; padding: 0 3px; font-size: 11px; }
+.presentation-control-bar .presentation-motion-empty { display: grid; place-items: center; min-height: 52px; border: 1px dashed #3d525d; border-radius: 8px; font-size: 12px; color: #94abb7; }
+.presentation-control-bar .presentation-motion-preview-controls { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -20px; padding: 12px 0; background: #162027; z-index: 1; }
+.presentation-control-bar .presentation-motion-preview-controls button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; font-size: 12px; font-weight: 600; border-radius: 8px; background: #233a43; border: 1px solid #3c5862; color: #e2f2f7; }
+.presentation-control-bar .presentation-motion-preview-controls svg { width: 15px; height: 15px; }
+.presentation-control-bar .presentation-motion-progress { flex-basis: 100%; font-size: 12px; color: #9be4b9; }
+.presentation-control-bar .presentation-motion-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; white-space: normal; }
+@media (max-width: 600px) {
+  .presentation-control-bar.is-organized [data-presentation-motion-menu] > .presentation-menu-panel { max-height: calc(100dvh - 88px); padding: 16px; }
+  .presentation-control-bar .presentation-motion-panel { gap: 12px; }
+  .presentation-control-bar .presentation-motion-sequence li { gap: 5px; padding: 8px 5px; }
+}

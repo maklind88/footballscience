@@ -972,6 +972,12 @@ export function createPresentationModeController(dependencies = {}) {
       ? { ...state.activeShapeTarget, field: `shape.${state.activeShapeTarget.shapeId}` }
       : state.activeTextTarget,
     playback: motionPlayback, render,
+    selectTarget: field => {
+      const element = [...(root?.querySelectorAll('[data-presentation-motion-field]') || [])].find(el => el.dataset.presentationMotionField === field);
+      if (!element) { state.activeShapeTarget = null; state.activeTextTarget = null; syncTextToolbar(); return; }
+      if (element.matches('[data-presentation-shape]')) setActiveShapeTargetFromElement(element);
+      else setActiveTextTargetFromElement(element);
+    },
     saveStyles: (styles) => {
       motionPlayback.stop();
       textEditing.leave();

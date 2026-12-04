@@ -54,6 +54,7 @@ export function createMotionPlayback(win = {}) {
     if (prev) prev.disabled = firstSlide && cursor === 0;
   }
   return {
+    status() { return { preview, cursor, total: timeline.length }; },
     mount(nextRoot, model) {
       root = nextRoot;
       lastSlide = model.slideIndex >= model.slides.length - 1; firstSlide = model.slideIndex === 0;

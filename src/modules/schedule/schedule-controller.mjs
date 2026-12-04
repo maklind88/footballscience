@@ -1107,30 +1107,38 @@ export function createScheduleWorkspaceController(options = {}) {
     }
 
     const margin = 12;
-    const overlayWidth = Math.min(236, Math.max(208, viewportWidth - margin * 2));
-    const overlayHeight = Math.min(272, Math.max(232, viewportHeight - margin * 2));
-    const left = Math.min(Math.max(margin, rawX + 10), Math.max(margin, viewportWidth - overlayWidth - margin));
-    const top = Math.min(Math.max(margin, rawY - 12), Math.max(margin, viewportHeight - overlayHeight - margin));
+    const gap = 8;
+    // Match the menu's CSS size limits, including on short screens.
+    const overlayWidth = Math.min(216, viewportWidth - margin * 2);
+    const overlayHeight = Math.min(268, viewportHeight - margin * 2);
+    const left = rawX + overlayWidth + gap + margin <= viewportWidth ? rawX + gap : rawX - overlayWidth - gap;
+    const top = rawY + overlayHeight + gap + margin <= viewportHeight ? rawY + gap : rawY - overlayHeight - gap;
     return {
-      arrowX: Math.min(Math.max(18, Math.round(rawX - left)), overlayWidth - 22),
-      x: Math.round(left),
-      y: Math.round(top),
+      x: Math.round(Math.min(Math.max(margin, left), viewportWidth - overlayWidth - margin)),
+      y: Math.round(Math.min(Math.max(margin, top), viewportHeight - overlayHeight - margin)),
     };
   }
 
-  function closePlannerMenu({ shouldRender = true } = {}) {
+  function focusPlannerDate(dateValue) {
+    getPlannerGridElement()?.querySelector?.(`.schedule-planner-date[data-schedule-date="${dateValue}"]`)
+      ?.focus?.({ preventScroll: true });
+  }
+
+  function closePlannerMenu({ shouldRender = true, restoreFocus = false } = {}) {
     if (!plannerMenu) {
       return;
     }
+    const { dateValue } = plannerMenu;
     plannerMenu = null;
     if (shouldRender) {
       render();
+      if (restoreFocus) focusPlannerDate(dateValue);
     }
   }
 
   function openPlannerMenu(dateValue, anchor = null) {
     const state = getState();
-    if (!state || !dateValue) {
+    if (!state || !dateValue || !canEdit()) {
       return;
     }
     clearPlannerClickTimer();
@@ -1148,6 +1156,8 @@ export function createScheduleWorkspaceController(options = {}) {
     state.selectedDate = dateValue;
     writeState({ syncCentral: false });
     render();
+    getPlannerGridElement()?.querySelector?.('.schedule-planner-context-menu [role="menuitem"]:enabled')
+      ?.focus?.({ preventScroll: true });
   }
 
   function openPlannerNote(dateValue, anchor = null) {
@@ -1336,6 +1346,7 @@ export function createScheduleWorkspaceController(options = {}) {
   function handlePlannerContextMenu(event) {
     if (
       !isActive() ||
+      !canEdit() ||
       getClosest(
         event.target,
         ".schedule-planner-note-overlay, .schedule-planner-context-menu, .schedule-planner-add, .schedule-planner-edit, [data-planner-event-id]"
@@ -1600,7 +1611,9 @@ export function createScheduleWorkspaceController(options = {}) {
     const quickAddTrigger = getClosest(event.target, "[data-schedule-quick-add]");
     if (quickAddTrigger) {
       event.preventDefault?.();
-      addPlannerQuickEvent(quickAddTrigger.dataset.scheduleQuickAddDate, quickAddTrigger.dataset.scheduleQuickAdd);
+      const { scheduleQuickAddDate, scheduleQuickAdd } = quickAddTrigger.dataset;
+      addPlannerQuickEvent(scheduleQuickAddDate, scheduleQuickAdd);
+      focusPlannerDate(scheduleQuickAddDate);
       return;
     }
 
@@ -1744,6 +1757,33 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerKeydown(event) {
+    if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && canEdit()) {
+      const date = getClosest(event.target, ".schedule-planner-date");
+      if (date) {
+        event.preventDefault?.();
+        const rect = date.getBoundingClientRect();
+        openPlannerMenu(date.dataset.scheduleDate, { x: rect.right, y: rect.top });
+        return;
+      }
+    }
+
+    const menu = getClosest(event.target, ".schedule-planner-context-menu");
+    if (menu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      const items = Array.from(menu.querySelectorAll('[role="menuitem"]:enabled'));
+      if (!items.length) return;
+      event.preventDefault?.();
+      const index = items.indexOf(doc.activeElement);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        (index + step + items.length) % items.length;
+      items[next].focus();
+      return;
+    }
+    if (menu && event.key === "Tab") {
+      closePlannerMenu({ restoreFocus: true });
+      return;
+    }
+
     const noteInput = getClosest(event.target, "[data-schedule-day-note]");
     if (noteInput) {
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -1766,7 +1806,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
     if (event.key === "Escape" && plannerMenu) {
       event.preventDefault?.();
-      closePlannerMenu();
+      closePlannerMenu({ restoreFocus: true });
       return;
     }
 

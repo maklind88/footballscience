@@ -34,6 +34,10 @@ function getScheduleDateLabel(dateValue) {
   }).format(parseScheduleDateValue(dateValue));
 }
 
+const plannerMenuDateFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long", day: "numeric", month: "long",
+});
+
 function getScheduleMonthGridDates(year, monthIndex) {
   const firstDay = new Date(year, monthIndex, 1);
   const mondayOffset = (firstDay.getDay() + 6) % 7;
@@ -399,7 +403,6 @@ ${escapeHtml(eventType.label)}
       return null;
     }
     return {
-      arrowX: Number.isFinite(Number(anchor.arrowX)) ? Math.max(18, Math.round(Number(anchor.arrowX))) : 18,
       left: Math.max(0, Math.round(left)),
       top: Math.max(0, Math.round(top)),
     };
@@ -414,22 +417,20 @@ ${escapeHtml(eventType.label)}
     const anchor = getPlannerMenuOverlayAnchor(context);
     const anchoredClass = anchor ? " is-anchored" : "";
     const anchorStyle = anchor
-      ? ` style="--schedule-menu-left:${anchor.left}px;--schedule-menu-top:${anchor.top}px;--schedule-menu-arrow-left:${anchor.arrowX}px"`
+      ? ` style="--schedule-menu-left:${anchor.left}px;--schedule-menu-top:${anchor.top}px"`
       : "";
     const quickActions = Array.isArray(context.plannerQuickActions) ? context.plannerQuickActions : [];
     const pasteDisabled = clipboard?.events?.length ? "" : "disabled";
+    const noteLabel = context.state?.dayNotes?.[dateValue] ? "Edit note" : "Add note";
     return `
       <div class="schedule-planner-menu-backdrop" data-close-schedule-planner-menu></div>
       <section class="schedule-planner-context-menu${anchoredClass}" role="menu" aria-label="Planner quick actions"${anchorStyle}>
-        <header>
-          <p>Quick add</p>
-          <h3>${escapeHtml(getScheduleDateLabel(dateValue))}</h3>
-        </header>
-        <div class="schedule-planner-menu-actions">
+        <time datetime="${escapeHtml(dateValue)}" role="presentation">${escapeHtml(plannerMenuDateFormat.format(parseScheduleDateValue(dateValue)))}</time>
+        <div class="schedule-planner-menu-actions" role="group" aria-label="Add activity">
           ${quickActions
             .map(
               (action) => `
-                <button type="button" class="schedule-planner-menu-button is-${escapeHtml(action.type)}" data-schedule-quick-add="${escapeHtml(action.key)}" data-schedule-quick-add-date="${escapeHtml(dateValue)}" role="menuitem">
+                <button type="button" class="schedule-planner-menu-button is-${escapeHtml(action.type)}" data-schedule-quick-add="${escapeHtml(action.key)}" data-schedule-quick-add-date="${escapeHtml(dateValue)}" role="menuitem" tabindex="-1">
                   <span aria-hidden="true"></span>
                   ${escapeHtml(action.label)}
                 </button>
@@ -437,10 +438,16 @@ ${escapeHtml(eventType.label)}
             )
             .join("")}
         </div>
-        <footer>
-          <button type="button" data-open-schedule-day-note="${escapeHtml(dateValue)}" role="menuitem">Note</button>
-          <button type="button" data-schedule-paste-to-date="${escapeHtml(dateValue)}" ${pasteDisabled} role="menuitem">Paste here</button>
-        </footer>
+        <div class="schedule-planner-menu-tools" role="group" aria-label="Day actions">
+          <button type="button" data-open-schedule-day-note="${escapeHtml(dateValue)}" role="menuitem" tabindex="-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10l6-6V5a2 2 0 0 0-2-2Z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>
+            ${noteLabel}
+          </button>
+          <button type="button" data-schedule-paste-to-date="${escapeHtml(dateValue)}" ${pasteDisabled} role="menuitem" tabindex="-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 12h6m-6 4h6"/></svg>
+            Paste here
+          </button>
+        </div>
       </section>
     `;
   }

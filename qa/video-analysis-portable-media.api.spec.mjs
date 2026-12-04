@@ -253,14 +253,20 @@ test("portable media controller publishes without retaining upload credentials a
   expect(calls).toContainEqual(["seek", 21_000]);
 });
 
-test("local companion uploads only a successful checksummed render from the same secure session", async () => {
+test("local companion keeps a checksummed render pinned and reuses duplicate publish jobs in the same session", async () => {
   const serverModule = await import(moduleUrl("desktop/local-video-app/local-video-server/server.mjs"));
   const configModule = await import(moduleUrl("desktop/local-video-app/local-video-server/config.mjs"));
+  const { pruneCache } = await import(moduleUrl("desktop/local-video-app/local-video-server/cache-manager.mjs"));
   const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "fs-portable-media-test-"));
   const sourceBytes = Buffer.from("device-local-source");
   const renderedBytes = Buffer.from("rendered-portable-review");
   const digest = createHash("sha256").update(renderedBytes).digest("hex");
   let uploaded = null;
+  let uploadCalls = 0;
+  const renderQueueGate = Promise.withResolvers();
+  const retryStarted = Promise.withResolvers();
+  const retryUploadGate = Promise.withResolvers();
+  const cancellationQueueGate = Promise.withResolvers();
   const config = {
     ...configModule.createLocalVideoServerConfig({}, { homeDir: cacheDir }),
     port: 0,
@@ -268,7 +274,7 @@ test("local companion uploads only a successful checksummed render from the same
     maxInputBytes: 4096,
     maxCacheBytes: 16384,
     maxConcurrentJobs: 1,
-    maxQueuedJobs: 2,
+    maxQueuedJobs: 1,
     maxExportDurationMs: 60_000,
     portableStorageHosts: ["storage.test.local"],
   };
@@ -282,6 +288,10 @@ test("local companion uploads only a successful checksummed render from the same
   };
   const portableUploader = {
     async upload(filePath, reservation, options) {
+      uploadCalls++;
+      if (uploadCalls === 1) throw new Error("The upload was interrupted.");
+      retryStarted.resolve();
+      await retryUploadGate.promise;
       uploaded = { bytes: await fs.readFile(filePath), reservation };
       options.onProgress?.({ stage: "uploading portable review", ratio: 1 });
       return { uploadedBytes: uploaded.bytes.length };
@@ -318,24 +328,57 @@ test("local companion uploads only a successful checksummed render from the same
     await expect.poll(async () => (await (await fetch(renderJob.statusUrl, { headers })).json()).job?.status).toBe("succeeded");
 
     const token = "x".repeat(64);
-    const publishResponse = await fetch(`${baseUrl}/jobs/publish-export`, {
+    const objectPath = (id) => `${"1".repeat(24)}/${"2".repeat(24)}/${id}.mp4`;
+    const reservation = {
+      exportArtifactId: renderJob.job.id,
+      assetId,
+      endpoint: "https://storage.test.local/storage/v1/upload/resumable",
+      token,
+      bucket: "football-science-video-reviews",
+      objectPath: objectPath(assetId),
+      expectedBytes: renderedBytes.length,
+      sha256: digest,
+    };
+    const publish = (overrides = {}, sessionHeaders = headers) => fetch(`${baseUrl}/jobs/publish-export`, {
       method: "POST",
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({
-        exportArtifactId: renderJob.job.id,
-        assetId,
-        endpoint: "https://storage.test.local/storage/v1/upload/resumable",
-        token,
-        bucket: "football-science-video-reviews",
-        objectPath: `${"1".repeat(24)}/${"2".repeat(24)}/${assetId}.mp4`,
-        expectedBytes: renderedBytes.length,
-        sha256: digest,
-      }),
+      headers: { ...sessionHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ ...reservation, ...overrides }),
     });
-    const publishJob = await publishResponse.json();
-    expect(publishResponse.status).toBe(202);
-    await expect.poll(async () => (await (await fetch(publishJob.statusUrl, { headers })).json()).job?.status).toBe("succeeded");
-    const completed = await (await fetch(publishJob.statusUrl, { headers })).json();
+    const pruneRenderCache = () => pruneCache(cacheDir, { maxBytes: 0, protectedIds: localServer.jobs.activeIds() });
+    const otherSession = await (await fetch(`${baseUrl}/session`, { method: "POST", headers: { origin } })).json();
+    const otherHeaders = { origin, "x-football-science-session": otherSession.sessionToken };
+
+    const blocker = localServer.jobs.create("test-blocker");
+    localServer.jobs.enqueue(blocker.id, () => renderQueueGate.promise);
+    const duplicates = await Promise.all([publish(), publish({ endpoint: `${reservation.endpoint}/sign` })]);
+    expect(duplicates.map((response) => response.status)).toEqual([202, 202]);
+    const [first, duplicate] = await Promise.all(duplicates.map((response) => response.json()));
+    expect(duplicate.statusUrl).toBe(first.statusUrl);
+    expect(first.job.status).toBe("queued");
+    const repeated = await publish();
+    expect(repeated.status).toBe(202);
+    expect((await repeated.json()).statusUrl).toBe(first.statusUrl);
+    expect((await publish({ token: "y".repeat(64) })).status).toBe(409);
+    const nextAssetId = "33333333-3333-4333-8333-333333333333";
+    const nextReservation = { assetId: nextAssetId, objectPath: objectPath(nextAssetId) };
+    const full = await publish(nextReservation);
+    expect(full.status).toBe(429);
+    expect(full.headers.get("retry-after")).toBe("5");
+    await expect(pruneRenderCache()).rejects.toMatchObject({ code: "CACHE_QUOTA_EXCEEDED" });
+
+    renderQueueGate.resolve();
+    const interrupted = await localServer.jobs.wait(first.job.id);
+    expect(interrupted.status).toBe("failed");
+    const retry = await publish();
+    expect(retry.status).toBe(202);
+    const retryJob = await retry.json();
+    expect(retryJob.job.id).not.toBe(first.job.id);
+    await retryStarted.promise;
+    await expect(pruneRenderCache()).rejects.toMatchObject({ code: "CACHE_QUOTA_EXCEEDED" });
+    retryUploadGate.resolve();
+    await localServer.jobs.wait(retryJob.job.id);
+    const completed = await (await fetch(retryJob.statusUrl, { headers })).json();
+    expect(completed.job.status).toBe("succeeded");
     expect(uploaded.bytes).toEqual(renderedBytes);
     expect(uploaded.reservation).toMatchObject({
       assetId, expectedBytes: renderedBytes.length, sha256: digest,
@@ -343,7 +386,26 @@ test("local companion uploads only a successful checksummed render from the same
     });
     expect(completed.job.result).toMatchObject({ assetId, uploadedBytes: renderedBytes.length, sha256: digest });
     expect(JSON.stringify(completed)).not.toContain(token);
+    expect((await publish({}, otherHeaders)).status).toBe(404);
+
+    const cancellationBlocker = localServer.jobs.create("test-blocker");
+    localServer.jobs.enqueue(cancellationBlocker.id, () => cancellationQueueGate.promise);
+    const cancelling = await publish(nextReservation);
+    expect(cancelling.status).toBe(202);
+    const queued = await cancelling.json();
+    expect(queued.job.status).toBe("queued");
+    const cancelled = await fetch(queued.statusUrl, { method: "DELETE", headers });
+    expect(cancelled.ok).toBeTruthy();
+    expect((await localServer.jobs.wait(queued.job.id)).status).toBe("cancelled");
+    expect((await pruneRenderCache()).removed).toContain(renderJob.job.id);
+    const repeatedSuccess = await publish();
+    expect(repeatedSuccess.status).toBe(202);
+    expect((await repeatedSuccess.json()).statusUrl).toBe(retryJob.statusUrl);
+    expect(uploadCalls).toBe(2);
   } finally {
+    renderQueueGate.resolve();
+    retryUploadGate.resolve();
+    cancellationQueueGate.resolve();
     await localServer.close();
     await fs.rm(cacheDir, { recursive: true, force: true });
   }

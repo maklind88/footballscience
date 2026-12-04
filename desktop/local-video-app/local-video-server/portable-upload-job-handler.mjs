@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
+import { pinCacheEntry } from "./cache-manager.mjs";
 
 const PORTABLE_MEDIA_BUCKET = "football-science-video-reviews";
 const resumableUploadPath = "/storage/v1/upload/resumable";
@@ -104,16 +105,31 @@ async function verifiedExport(reservation, options, session) {
 }
 
 export function createPortableUploadJobHandler(options = {}) {
-  async function createJob(request, response) {
-    const session = options.authorizeSession(request, response);
-    if (!session) return null;
-    if (options.jobs.stats().queued >= options.config.maxQueuedJobs) {
-      options.sendJson(request, response, options.config, 429, { ok: false, error: "The local processing queue is full." }, { "retry-after": "5" });
-      return null;
+  const uploadsByAsset = new Map();
+  const retentionMs = Math.max(60_000, Number(options.config.completedJobRetentionMs) || 24 * 60 * 60 * 1000);
+  let nextCleanupAt = 0;
+
+  function removeExpiredUploads() {
+    const now = Date.now();
+    if (now < nextCleanupAt) return;
+    nextCleanupAt = now + 60_000;
+    for (const [key, upload] of uploadsByAsset) {
+      if (upload.expiresAt <= now) uploadsByAsset.delete(key);
     }
+  }
+
+  function assertQueueSpace() {
+    if (options.jobs.stats().queued >= options.config.maxQueuedJobs) {
+      throw Object.assign(new Error("The local processing queue is full."), { statusCode: 429 });
+    }
+  }
+
+  async function enqueueUpload(reservation, session, key, upload) {
+    const release = pinCacheEntry(options.config.cacheDir, reservation.exportArtifactId);
+    let enqueued = false;
     try {
-      const reservation = normalizeReservation(await readJson(request), options.config);
       const source = await verifiedExport(reservation, options, session);
+      assertQueueSpace();
       const job = options.jobs.create("publish-export", {
         assetId: reservation.assetId,
         exportArtifactId: reservation.exportArtifactId,
@@ -139,12 +155,53 @@ export function createPortableUploadJobHandler(options = {}) {
           uploadedBytes: uploaded.uploadedBytes,
         };
       });
+      upload.jobId = job.id;
+      // A queued cancellation never runs the upload task. Release its cached input on job completion.
+      void options.jobs.wait(job.id).then((finished) => {
+        release();
+        if (finished?.status === "succeeded") upload.expiresAt = Date.now() + retentionMs;
+        else if (uploadsByAsset.get(key) === upload) uploadsByAsset.delete(key);
+      });
+      enqueued = true;
       return job.id;
+    } finally {
+      if (!enqueued) release();
+    }
+  }
+
+  async function createJob(request, response) {
+    const session = options.authorizeSession(request, response);
+    if (!session) return null;
+    try {
+      const reservation = normalizeReservation(await readJson(request), options.config);
+      removeExpiredUploads();
+      const key = `${session.token}:${reservation.assetId.toLowerCase()}`;
+      const fingerprint = createHash("sha256").update(JSON.stringify(reservation)).digest("hex");
+      const existing = uploadsByAsset.get(key);
+      const job = existing?.jobId && options.jobs.get(existing.jobId);
+      if (existing && (!existing.jobId || ["queued", "running", "succeeded"].includes(job?.status))) {
+        if (existing.fingerprint !== fingerprint) {
+          throw Object.assign(new Error("This asset already has a different local upload reservation."), { statusCode: 409 });
+        }
+        return await existing.starting;
+      }
+
+      assertQueueSpace();
+      const upload = { fingerprint, jobId: "", expiresAt: Infinity };
+      upload.starting = enqueueUpload(reservation, session, key, upload);
+      uploadsByAsset.set(key, upload);
+      try {
+        return await upload.starting;
+      } catch (error) {
+        if (uploadsByAsset.get(key) === upload) uploadsByAsset.delete(key);
+        throw error;
+      }
     } catch (error) {
-      options.sendJson(request, response, options.config, options.statusCodeForError(error), {
+      const status = options.statusCodeForError(error);
+      options.sendJson(request, response, options.config, status, {
         ok: false,
         error: options.publicErrorMessage(error),
-      });
+      }, status === 429 ? { "retry-after": "5" } : undefined);
       return null;
     }
   }

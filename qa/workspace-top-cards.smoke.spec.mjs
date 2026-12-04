@@ -94,6 +94,7 @@ async function measureHeader(page) {
         rightmostControlInset: visibleControls.length
           ? bounds.right - Math.max(...visibleControls.map((control) => control.bounds.right))
           : null,
+        adjacentControlGaps: visibleControls.slice(1).map((control, index) => control.bounds.left - visibleControls[index].bounds.right),
         center: centerY(actionsBox) - centerY(bounds),
       } : null,
     };
@@ -146,6 +147,7 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
     const [firstWorkspace] = workspaces[0];
     await page.goto(`/?workspace=${firstWorkspace}`, { waitUntil: "domcontentloaded" });
     let medical;
+    let gameModelHeader;
     for (const [id, title, controlSelector] of workspaces) {
       await test.step(title, async () => {
         if (id !== firstWorkspace) {
@@ -172,6 +174,18 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
         }
         await expect.poll(() => measureHeader(page)).toMatchObject({ identityInside: true, controlsInside: true });
+        if (id === "game-model") gameModelHeader = await measureHeader(page);
+        if (id === "gameplan") {
+          const gameplanHeader = await measureHeader(page);
+          for (const metric of ["x", "y", "width"]) {
+            expect(Math.abs(gameplanHeader[metric] - gameModelHeader[metric]), `Gameplan matches Game Model's ${metric}`).toBeLessThanOrEqual(1);
+          }
+          if (desktop) {
+            expect(gameplanHeader.actions.adjacentControlGaps).toHaveLength(1);
+            expect(gameplanHeader.actions.adjacentControlGaps[0]).toBeCloseTo(8, 0);
+          }
+          await header.screenshot({ path: test.info().outputPath("gameplan-top-card.png") });
+        }
 
         if (id === "medical-team") {
           medical = await measureHeader(page);

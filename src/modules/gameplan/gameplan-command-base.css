@@ -1,14 +1,18 @@
+.platform-content > .platform-gameplan-view {
+  padding: 0;
+}
+
 #gameplanWorkspace {
   --gp-ink: #171e20;
   --gp-muted: #505f61;
   --gp-line: #dbe2df;
   --gp-soft: #edf3f0;
   --gp-paper: #ffffff;
-  --gp-canvas: #f8faf9;
   --gp-green: #155744;
   --gp-green-bright: #2d8b68;
   --gp-blue: #2867a9;
   --gp-red: #b43b42;
+  container: gameplan / inline-size;
   color: var(--gp-ink);
 }
 
@@ -19,13 +23,9 @@
 #gameplanWorkspace .gameplan-shell.is-command-hq {
   display: block;
   min-height: 100%;
-  padding: 24px clamp(16px, 3%, 40px) 76px;
-  background: var(--gp-canvas);
-}
-
-#gameplanWorkspace .gameplan-shell.is-command-hq .gameplan-main {
-  width: min(100%, 1320px);
-  margin: 0 auto;
+  padding: clamp(14px, 2.3cqi, 32px);
+  padding-block-end: calc(76px + env(safe-area-inset-bottom));
+  background: transparent !important;
 }
 
 #gameplanWorkspace .gp-command-identity {
@@ -52,7 +52,7 @@
   max-width: 760px;
   margin: 5px 0 7px;
   color: var(--gp-ink);
-  font-size: clamp(1.1rem, 2vw, 1.65rem);
+  font-size: 1.65rem;
   font-weight: 760;
   letter-spacing: 0;
   line-height: 1.08;
@@ -68,10 +68,15 @@
 
 #gameplanWorkspace .gp-command-head-actions {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   min-width: 0;
+}
+
+#gameplanWorkspace .gp-command-head-actions > button {
+  flex: none;
+  max-inline-size: 100%;
 }
 
 #gameplanWorkspace .gp-command-sync-status {
@@ -88,7 +93,9 @@
 
 #gameplanWorkspace .gp-command-plan-picker {
   display: grid;
-  gap: 5px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -108,26 +115,12 @@
 }
 
 #gameplanWorkspace .gp-command-plan-picker select {
-  width: min(260px, 100%);
+  inline-size: clamp(12rem, 25cqi, 22rem);
+  max-inline-size: 100%;
+  min-inline-size: 0;
   padding: 0 32px 0 11px;
   font-size: 13px;
-}
-
-@media (min-width: 1024px) {
-  #gameplanWorkspace .gp-command-head-actions {
-    align-items: center;
-  }
-
-  #gameplanWorkspace .gp-command-plan-picker {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: .5rem;
-  }
-
-  #gameplanWorkspace .gp-command-plan-picker select {
-    min-width: 0;
-    text-overflow: ellipsis;
-  }
+  text-overflow: ellipsis;
 }
 
 #gameplanWorkspace .gp-command-mode {

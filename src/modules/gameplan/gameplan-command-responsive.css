@@ -4,7 +4,6 @@ body.is-dark-mode #gameplanWorkspace {
   --gp-line: #3b4641;
   --gp-soft: #27332f;
   --gp-paper: #202824;
-  --gp-canvas: #171d1a;
   --gp-green: #8bdbb9;
   --gp-green-bright: #79cfaa;
   --gp-blue: #84baf0;
@@ -15,23 +14,37 @@ body.is-dark-mode #gameplanWorkspace .gp-command-focus-item p {
   color: var(--gp-muted);
 }
 
-@media (max-width: 1120px) {
+@container gameplan (max-width: 760px) {
+  #gameplanWorkspace .gp-command-header {
+    --workspace-top-card-wrap: wrap;
+  }
+
   #gameplanWorkspace .gp-command-head-actions {
     flex-wrap: wrap;
+    inline-size: 100%;
+  }
+
+  #gameplanWorkspace .gp-command-plan-picker {
+    flex: 1 0 100%;
+  }
+
+  #gameplanWorkspace .gp-command-plan-picker select {
+    inline-size: 100%;
+  }
+}
+
+@container gameplan (max-width: 480px) {
+  #gameplanWorkspace .gp-command-plan-picker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  #gameplanWorkspace .gp-command-identity h2 {
+    font-size: 1.35rem;
   }
 }
 
 @media (max-width: 880px) {
-  #gameplanWorkspace .gp-command-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  #gameplanWorkspace .gp-command-head-actions {
-    justify-content: flex-start;
-  }
-
   #gameplanWorkspace .gp-command-primary-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
@@ -50,13 +63,7 @@ body.is-dark-mode #gameplanWorkspace .gp-command-focus-item p {
 
 @media (max-width: 620px) {
   #gameplanWorkspace .gameplan-shell.is-command-hq {
-    padding: 14px 12px calc(104px + env(safe-area-inset-bottom));
-  }
-
-  #gameplanWorkspace .gp-command-head-actions,
-  #gameplanWorkspace .gp-command-plan-picker,
-  #gameplanWorkspace .gp-command-plan-picker select {
-    width: 100%;
+    padding-block-end: calc(104px + env(safe-area-inset-bottom));
   }
 
   #gameplanWorkspace .gp-command-toolbar {

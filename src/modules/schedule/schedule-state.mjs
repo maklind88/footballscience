@@ -1,4 +1,5 @@
 import {
+  getSchedulePlannerOrderFields,
   formatScheduleDateValue,
   normalizeScheduleEventType,
   normalizeScheduleOtherColor,
@@ -63,6 +64,7 @@ export function cloneScheduleEvent(event = {}, options = {}) {
     type,
     title: normalizeText(event.title),
     note: normalizeNoteText(event.note),
+    ...getSchedulePlannerOrderFields(event),
     ...(type === "other" ? { color: normalizeScheduleOtherColor(event.color) } : {}),
   };
 }

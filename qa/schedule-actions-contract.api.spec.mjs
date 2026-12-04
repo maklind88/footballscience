@@ -1,10 +1,40 @@
 import { expect, test } from "@playwright/test";
+import { normalizeScheduleState, sortSchedulePlannerEvents } from "../src/modules/schedule/events.mjs";
+import { cloneScheduleState, mergeScheduleStatePreservingLocalUi } from "../src/modules/schedule/schedule-state.mjs";
 import {
   createScheduleDayClipboard,
+  getScheduleEventsReorderedWithinDay,
+  moveScheduleEventToDate,
   pasteScheduleClipboard,
   selectScheduleStateDate,
   upsertScheduleEventFromValues,
 } from "../src/modules/schedule/schedule-actions.mjs";
+
+test("Schedule stores manual Planner order without changing dates, times or unrelated events", () => {
+  const date = "2027-01-05";
+  const training = { id: "training", date, type: "training", title: "Training", time: "11:00" };
+  const lift = { id: "lift", date, type: "training", title: "Lift", time: "12:00" };
+  const other = { id: "other", date: "2027-01-06", type: "training", title: "Training" };
+  const before = [training, other, lift];
+  expect(getScheduleEventsReorderedWithinDay(before, "lift", "other", false)).toBeNull();
+  expect(getScheduleEventsReorderedWithinDay(before, "lift", "training", true)).toBeNull();
+  const events = getScheduleEventsReorderedWithinDay(before, "lift", "training", false);
+  expect(events).toEqual([{ ...training, plannerOrder: 2 }, other, { ...lift, plannerOrder: 1 }]);
+  expect(events[1]).toBe(other);
+
+  const central = mergeScheduleStatePreservingLocalUi(
+    JSON.stringify({ selectedDate: other.date, events: before }),
+    JSON.stringify({ selectedDate: date, events })
+  );
+  for (const state of [cloneScheduleState(JSON.parse(central)), normalizeScheduleState(central)]) {
+    expect(state.selectedDate).toBe(other.date);
+    expect(sortSchedulePlannerEvents(state.events.filter((event) => event.date === date)).map((event) => event.id))
+      .toEqual(["lift", "training"]);
+  }
+  const editable = cloneScheduleState(JSON.parse(central));
+  expect(moveScheduleEventToDate(editable, "lift", other.date).changed).toBe(true);
+  expect(editable.events.find((event) => event.id === "lift")).not.toHaveProperty("plannerOrder");
+});
 
 test("Schedule planner date selection keeps the visible month window", () => {
   const state = {

@@ -46,6 +46,9 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
     const menu = page.getByRole("menu", { name: menuName });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem")).toHaveText(["Training", "Lift", "Match", "Travel", "Other", "Add note", "Paste here"]);
+    await expect(menu.getByRole("menuitem", { name: "Lift" }).locator("span")).toHaveCSS(
+      "background-color", mode === "dark" ? "rgb(107, 213, 153)" : "rgb(37, 129, 71)"
+    );
     const box = await menu.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(11);
     expect(box.y).toBeGreaterThanOrEqual(11);
@@ -216,7 +219,9 @@ test("Planner adds Lift and saves, copies and edits an Other event without chang
   const menu = page.getByRole("menu", { name: menuName });
   await source.press("Shift+F10");
   await menu.getByRole("menuitem", { name: "Lift" }).click();
-  await expect(sourceDay.getByRole("button", { name: "Lift" })).toHaveClass(/is-training/);
+  const lift = sourceDay.getByRole("button", { name: "Lift" });
+  await expect(lift).toHaveClass(/is-lift/);
+  await expect(lift).toHaveCSS("background-color", "rgb(220, 241, 226)");
 
   await source.press("Shift+F10");
   await menu.getByRole("menuitem", { name: "Other" }).click();
@@ -257,4 +262,48 @@ test("Planner adds Lift and saves, copies and edits an Other event without chang
   await expect(edit.getByRole("textbox", { name: "Event name" })).toBeFocused();
   await edit.getByRole("button", { name: "Cancel" }).click();
   await expect(edit).toHaveCount(0);
+});
+
+test("Planner reorders Lift and Training on one day, saves the order and offers undo", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 754 });
+  await openSchedule(page, "dark");
+  const source = dateButton(page, "2027-01-05");
+  const sourceDay = day(page, "2027-01-05");
+  const menu = page.getByRole("menu", { name: menuName });
+  for (const action of ["Training", "Lift"]) {
+    await source.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: action, exact: true }).click();
+  }
+  const order = sourceDay.locator("[data-planner-event-id]");
+  const lift = sourceDay.getByRole("button", { name: "Lift", exact: true });
+  const training = sourceDay.getByRole("button", { name: "Training", exact: true });
+  await expect(lift).toHaveCSS("background-color", "rgb(30, 73, 56)");
+  await expect(order).toHaveText(["Lift", "Training"]);
+  const [liftBox, trainingBox] = await Promise.all([lift.boundingBox(), training.boundingBox()]);
+  await page.mouse.move(liftBox.x + liftBox.width / 2, liftBox.y + liftBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(trainingBox.x + trainingBox.width * .75, trainingBox.y + trainingBox.height / 2, { steps: 9 });
+  await expect(training).toHaveAttribute("data-planner-insert", "after");
+  await page.mouse.up();
+  await expect(order).toHaveText(["Training", "Lift"]);
+  await expect(page.locator("[data-planner-insert]")).toHaveCount(0);
+
+  await page.reload();
+  await expect(order).toHaveText(["Training", "Lift"]);
+  await lift.press("Alt+ArrowLeft");
+  await expect(order).toHaveText(["Lift", "Training"]);
+  await expect(lift).toBeFocused();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(order).toHaveText(["Training", "Lift"]);
+
+  await expect(day(page, "2027-01-06").getByRole("button", { name: "Existing plan", exact: true })).toBeVisible();
+  const targetDay = day(page, "2027-01-07");
+  const [sourceBox, targetBox] = await Promise.all([lift.boundingBox(), targetDay.boundingBox()]);
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 9 });
+  await expect(targetDay).toHaveClass(/is-drop-target/);
+  await page.mouse.up();
+  await expect(order).toHaveText(["Training"]);
+  await expect(targetDay.getByRole("button", { name: "Lift", exact: true })).toHaveClass(/is-lift/);
 });

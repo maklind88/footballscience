@@ -4,7 +4,13 @@ import {
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
-import { getScheduleMonthGridDates, normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
+import {
+  getScheduleMonthGridDates,
+  getSchedulePlannerTone,
+  normalizeScheduleOtherColor,
+  scheduleOtherColors,
+  sortSchedulePlannerEvents,
+} from "./events.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -226,8 +232,8 @@ ${escapeHtml(eventType.label)}
     return getPlannerMonthCountForWidth(gridWidth || boardWidth || workspaceWidth);
   }
 
-  function renderPlannerEventChip(event, canEdit, isPlannerEditing = false, selectedPlannerEventIds = []) {
-    const eventType = scheduleEventTypes[event.type] ?? scheduleEventTypes.training;
+  function renderPlannerEventChip(event, canEdit, isPlannerEditing = false, selectedPlannerEventIds = [], canReorder = false) {
+    const tone = getSchedulePlannerTone(event);
     const colorStyle = event.type === "other"
       ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(event.color)]}"`
       : "";
@@ -243,7 +249,7 @@ ${escapeHtml(eventType.label)}
       `;
     }
     return `
-      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(eventType.tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}"${colorStyle}>
+      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}"${canReorder ? ' aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"' : ""}${colorStyle}>
         <span>
           <strong>${escapeHtml(event.title)}</strong>
           ${eventMeta ? `<small>${escapeHtml(eventMeta)}</small>` : ""}
@@ -258,7 +264,7 @@ ${escapeHtml(eventType.label)}
     const selectedDateValue = state?.selectedDate || "";
     const todayValue = formatScheduleDateValue(getNow());
     const allEvents = getEventsForDate(dateValue);
-    const events = getVisibleEvents(allEvents);
+    const events = sortSchedulePlannerEvents(getVisibleEvents(allEvents));
     const plannerEditingEventId = context.plannerEditingEventId || "";
     const plannerEditingDate = context.plannerEditingDate || "";
     const selectedPlannerEventIds = context.selectedPlannerEventIds || (context.selectedPlannerEventId ? [context.selectedPlannerEventId] : []);
@@ -272,7 +278,7 @@ ${escapeHtml(eventType.label)}
     const eventMarkup = events.length
       ? events
           .map((event) =>
-            renderPlannerEventChip(event, canEdit, event.id === plannerEditingEventId, selectedPlannerEventIds)
+            renderPlannerEventChip(event, canEdit, event.id === plannerEditingEventId, selectedPlannerEventIds, canEdit && events.length > 1)
           )
           .join("")
       : "";
@@ -456,7 +462,7 @@ ${escapeHtml(eventType.label)}
           ${quickActions
             .map(
               (action) => `
-                <button type="button" class="schedule-planner-menu-button is-${escapeHtml(action.type)}" data-schedule-quick-add="${escapeHtml(action.key)}" data-schedule-quick-add-date="${escapeHtml(dateValue)}" role="menuitem" tabindex="-1">
+                <button type="button" class="schedule-planner-menu-button is-${escapeHtml(getSchedulePlannerTone(action))}" data-schedule-quick-add="${escapeHtml(action.key)}" data-schedule-quick-add-date="${escapeHtml(dateValue)}" role="menuitem" tabindex="-1">
                   <span aria-hidden="true"></span>
                   ${escapeHtml(action.label)}
                 </button>

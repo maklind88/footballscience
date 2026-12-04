@@ -170,8 +170,20 @@ export function normalizeScheduleEvent(event = {}, options = {}) {
     type,
     title: normalizeText(event?.title),
     note: normalizeNoteText(event?.note),
+    ...getSchedulePlannerOrderFields(event),
     ...(type === "other" ? { color: normalizeScheduleOtherColor(event?.color) } : {}),
   });
+}
+
+export function getSchedulePlannerOrderFields(event) {
+  const order = event?.plannerOrder;
+  return Number.isSafeInteger(order) && order > 0 ? { plannerOrder: order } : {};
+}
+
+export function getSchedulePlannerTone(event) {
+  return event.type === "training" && normalizeText(event.title).toLowerCase() === "lift"
+    ? "lift"
+    : scheduleEventTypes[event.type]?.tone ?? "training";
 }
 
 export function normalizeScheduleState(rawValue, options = {}) {
@@ -214,6 +226,13 @@ export function normalizeScheduleState(rawValue, options = {}) {
 
 function compareScheduleEventsByTimeAndTitle(first, second) {
   return `${first.time || "99:99"} ${first.title}`.localeCompare(`${second.time || "99:99"} ${second.title}`);
+}
+
+export function sortSchedulePlannerEvents(events) {
+  return [...events].sort((first, second) =>
+    (first.plannerOrder ?? Infinity) - (second.plannerOrder ?? Infinity) ||
+    compareScheduleEventsByTimeAndTitle(first, second)
+  );
 }
 
 function normalizeEventSource(source) {

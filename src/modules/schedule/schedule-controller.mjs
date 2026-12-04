@@ -5,6 +5,7 @@ import {
   getScheduleClipboardReplacementCount,
   getScheduleEventMoveConflict,
   getScheduleEventUpsertConflict,
+  getScheduleEventsReorderedWithinDay,
   getScheduleNavigationStepForState,
   moveScheduleEventToDate,
   pasteScheduleClipboard,
@@ -1285,6 +1286,25 @@ export function createScheduleWorkspaceController(options = {}) {
     ui.schedulePlannerGrid?.querySelectorAll?.(".is-drop-target, .is-drop-blocked")?.forEach?.((element) => {
       element.classList.remove("is-drop-target", "is-drop-blocked");
     });
+    ui.schedulePlannerGrid?.querySelector?.("[data-planner-insert]")?.removeAttribute("data-planner-insert");
+  }
+
+  function reorderPlannerEvent(eventId, targetId, after) {
+    const state = getState();
+    if (!state || !canEdit()) return false;
+    const events = getScheduleEventsReorderedWithinDay(state.events, eventId, targetId, after);
+    if (!events) return false;
+
+    captureScheduleUndo("Reorder plans");
+    state.events = events;
+    state.selectedDate = events.find((event) => event.id === eventId).date;
+    plannerSelection.replace(eventId);
+    setScheduleNotice("Updated activity order", { canUndo: true });
+    writeState();
+    render();
+    Array.from(getPlannerGridElement()?.querySelectorAll?.("[data-planner-event-id]") || [])
+      .find((chip) => chip.dataset.plannerEventId === eventId)?.focus({ preventScroll: true });
+    return true;
   }
 
   function startPlannerEventDragVisual(eventId, chip = null) {
@@ -1339,9 +1359,16 @@ export function createScheduleWorkspaceController(options = {}) {
     });
   }
 
-  function getPlannerDropDayFromPoint(event) {
+  function getPlannerPointerDrop(event, sourceChip) {
     const element = doc?.elementFromPoint?.(event.clientX, event.clientY);
-    return getClosest(element, ".schedule-planner-day[data-schedule-date]");
+    const day = getClosest(element, ".schedule-planner-day[data-schedule-date]");
+    if (!day) return null;
+    if (day !== getClosest(sourceChip, ".schedule-planner-day")) return { day };
+
+    const chip = getClosest(element, "[data-planner-event-id]");
+    if (!chip || chip === sourceChip) return null;
+    const rect = chip.getBoundingClientRect();
+    return { chip, after: event.clientX >= rect.left + rect.width / 2 };
   }
 
   function markPlannerDropTarget(day) {
@@ -1434,7 +1461,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerPointerMove(event) {
-    if (!plannerPointerDrag?.eventId) {
+    if (!plannerPointerDrag?.eventId || event.pointerId !== plannerPointerDrag.pointerId) {
       return;
     }
     const deltaX = Math.abs(event.clientX - plannerPointerDrag.startX);
@@ -1449,23 +1476,29 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     event.preventDefault?.();
     updatePlannerDragGhost(event);
-    markPlannerDropTarget(getPlannerDropDayFromPoint(event));
+    const target = getPlannerPointerDrop(event, plannerPointerDrag.chip);
+    markPlannerDropTarget(target?.day);
+    target?.chip?.setAttribute("data-planner-insert", target.after ? "after" : "before");
   }
 
   function handlePlannerPointerUp(event) {
-    if (!plannerPointerDrag?.eventId) {
+    if (!plannerPointerDrag?.eventId || event.pointerId !== plannerPointerDrag.pointerId) {
       return;
     }
     const dragState = plannerPointerDrag;
     dragState.chip?.releasePointerCapture?.(dragState.pointerId);
-    const targetDay = dragState.dragging ? getPlannerDropDayFromPoint(event) : null;
+    const target = dragState.dragging ? getPlannerPointerDrop(event, dragState.chip) : null;
     stopPlannerEventDragVisual();
-    if (!dragState.dragging || !targetDay) {
+    if (!dragState.dragging) {
       return;
     }
     event.preventDefault?.();
     suppressNextPlannerClick();
-    void movePlannerEventToDate(dragState.eventId, targetDay.dataset.scheduleDate);
+    if (target?.chip) {
+      reorderPlannerEvent(dragState.eventId, target.chip.dataset.plannerEventId, target.after);
+    } else if (target?.day) {
+      void movePlannerEventToDate(dragState.eventId, target.day.dataset.scheduleDate);
+    }
   }
 
   function handlePlannerPointerCancel() {
@@ -1795,6 +1828,19 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerKeydown(event) {
+    if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight") && canEdit()) {
+      const chip = getClosest(event.target, "[data-planner-event-id]");
+      if (chip) {
+        event.preventDefault?.();
+        const after = event.key === "ArrowRight";
+        const target = after ? chip.nextElementSibling : chip.previousElementSibling;
+        if (target?.dataset?.plannerEventId) {
+          reorderPlannerEvent(chip.dataset.plannerEventId, target.dataset.plannerEventId, after);
+        }
+        return;
+      }
+    }
     if (event.key === "F2" && canEdit()) {
       const chip = getClosest(event.target, "[data-planner-event-id]");
       if (chip) {

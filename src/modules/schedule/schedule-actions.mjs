@@ -6,6 +6,7 @@ import {
   parseScheduleDateValue,
   scheduleOverviewSpanOptions,
 } from "./schedule-state.mjs";
+import { sortSchedulePlannerEvents } from "./events.mjs";
 
 export function getScheduleNavigationStepForState() {
   return 1;
@@ -121,6 +122,7 @@ export function pasteScheduleClipboard(state, clipboard, options = {}) {
       ...event,
       id: "",
       date,
+      plannerOrder: clipboard.kind === "day" ? event.plannerOrder : undefined,
     });
     if (!state.events.some((item) => getScheduleEventDedupKey(item) === getScheduleEventDedupKey(copiedEvent))) {
       state.events.push(copiedEvent);
@@ -196,10 +198,30 @@ export function moveScheduleEventToDate(state, eventId, dateValue, options = {})
     return { changed: true, eventId: conflict.duplicateEvent.id };
   }
 
-  const movedEvent = cloneScheduleEvent({ ...event, date: targetDate });
+  const movedEvent = cloneScheduleEvent({ ...event, date: targetDate, plannerOrder: undefined });
   state.events = state.events.map((item) => (item.id === eventId ? movedEvent : item));
   state.selectedDate = targetDate;
   return { changed: true, eventId: movedEvent.id };
+}
+
+export function getScheduleEventsReorderedWithinDay(events, eventId, targetId, after) {
+  if (eventId === targetId) return null;
+  const date = events.find((event) => event.id === eventId)?.date;
+  if (!date) return null;
+  const current = sortSchedulePlannerEvents(events.filter((event) => event.date === date));
+  const targetIndex = current.findIndex((event) => event.id === targetId);
+  if (targetIndex < 0) return null;
+
+  const from = current.findIndex((event) => event.id === eventId);
+  const to = targetIndex + Number(after) - Number(from < targetIndex);
+  if (from === to) return null;
+
+  const [moved] = current.splice(from, 1);
+  current.splice(to, 0, moved);
+  const positions = new Map(current.map((event, index) => [event.id, index + 1]));
+  return events.map((event) => positions.has(event.id)
+    ? { ...event, plannerOrder: positions.get(event.id) }
+    : event);
 }
 
 export function startScheduleEventEdit(state, eventId) {
@@ -294,7 +316,11 @@ export function upsertScheduleEventFromValues(state, values = {}, editingEventId
     state.events = conflict
       ? state.events.filter((item) => item.id !== editingEventId)
       : state.events.map((item) =>
-          item.id === editingEventId ? cloneScheduleEvent({ ...item, ...eventPayload }) : item
+          item.id === editingEventId ? cloneScheduleEvent({
+            ...item,
+            ...eventPayload,
+            plannerOrder: item.date === eventPayload.date ? item.plannerOrder : undefined,
+          }) : item
         );
   } else {
     const nextEvent = cloneScheduleEvent(eventPayload);

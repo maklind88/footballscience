@@ -358,6 +358,7 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
 .schedule-planner-event-chip strong{font-size:.66rem;line-height:1.08}
 .schedule-planner-event-chip small{color:inherit;font-size:.52rem;font-weight:750;opacity:.72}
 .schedule-planner-event-chip.is-training{background:#0071e324;color:#0a3d72}
+.schedule-planner-event-chip.is-lift{background:#dcf1e2;color:#175333}
 .schedule-planner-event-chip.is-match{background:#ff3b3026;color:#8f1d18}
 .schedule-planner-event-chip.is-meeting{background:#af52de24;color:#5f257d}
 .schedule-planner-event-chip.is-travel{background:#ff950029;color:#7a4300}
@@ -597,6 +598,7 @@ body.is-dark-mode .platform-schedule-view .schedule-workspace.is-overview-view .
 @keyframes schedulePlannerNoteIn{from{opacity:0;transform:translateY(.36rem) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip{background:#ffffff14!important;border-color:var(--dark-line)!important;color:var(--schedule-event-text,var(--dark-text))!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-training{background:#458bce3d!important;color:#eff6ff!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-lift{background:#1e4938!important;color:#d7fae4!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-match{background:#be414140!important;color:#fee2e2!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-meeting{background:#935dc440!important;color:#ede9fe!important}
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-travel{background:#be7d2342!important;color:#fef3c7!important}
@@ -877,6 +879,8 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
 }
 
 .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-training { --schedule-chip-marker: #3286d9; }
+.platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-lift { --schedule-chip-marker: #258147; }
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-lift { --schedule-chip-marker: #6bd599; }
 .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-match { --schedule-chip-marker: #dc514a; }
 .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-travel { --schedule-chip-marker: #c47b15; }
 .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-planner-menu-button).is-recovery { --schedule-chip-marker: #2a9c9c; }
@@ -890,6 +894,27 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
 .schedule-planner-drag-ghost.is-other {
   border-color: var(--schedule-other-color, #64748b);
 }
+
+.schedule-planner-drag-ghost.is-lift {
+  background: #175333;
+}
+
+.platform-schedule-view .schedule-planner-event-chip[data-planner-insert] {
+  position: relative;
+}
+
+.platform-schedule-view .schedule-planner-event-chip[data-planner-insert]::after {
+  content: "";
+  position: absolute;
+  inset-block: 1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--fs-control-action);
+  pointer-events: none;
+}
+
+.schedule-planner-event-chip[data-planner-insert="before"]::after { inset-inline-start: 0; }
+.schedule-planner-event-chip[data-planner-insert="after"]::after { inset-inline-end: 0; }
 
 body .dashboard-schedule-day.has-event.is-other {
   border-color: var(--schedule-other-color, #64748b) !important;

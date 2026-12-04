@@ -1,3 +1,4 @@
+import { renderStylePanel } from "./presentation-style-panel.mjs";
 import { renderColorPanel } from "./presentation-color-panel.mjs";
 import { shapeOptions, symbolOptions, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
 import { renderAssetLibrary } from "./presentation-asset-library.mjs";
@@ -55,7 +56,6 @@ function getTextColor(backgroundColor = "") {
   return getReadablePresentationTextColor(backgroundColor, "");
 }
 
-const infoFontSizeOptions = [16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 88, 96, 104, 112, 120, 128];
 
 function getSafeSize(value = "", fallback = "56") {
   const normalized = String(value || "").trim().toLowerCase();
@@ -456,39 +456,7 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderStyleMenu(style = {}) {
-    return renderToolPopover(
-      "Style",
-      `
-        <div class="presentation-style-panel" role="group" aria-label="Style controls">
-          <label class="presentation-style-control is-wide">
-            <span>Text size</span>
-            <select data-presentation-active-font-size aria-label="Text size">
-              <option value="">Auto</option>
-              ${infoFontSizeOptions
-                .map((size) => {
-                  const sizeValue = String(size);
-                  return `<option value="${sizeValue}">${escapeHtml(`${sizeValue} pt`)}</option>`;
-                })
-                .join("")}
-            </select>
-          </label>
-          <label class="presentation-style-control is-wide presentation-opacity-control">
-            <span>Opacity <output data-presentation-active-shape-opacity-value>--</output></span>
-            <input type="range" min="0" max="100" step="5" value="90" data-presentation-active-shape-opacity aria-label="Shape opacity" disabled />
-          </label>
-          <label class="presentation-style-control">
-            <span>Background</span>
-            <input type="color" value="${escapeHtml(style.backgroundColor)}" data-presentation-style-field="backgroundColor" aria-label="Slide background color" />
-          </label>
-          <label class="presentation-style-control">
-            <span>Accent</span>
-            <input type="color" value="${escapeHtml(style.accentColor)}" data-presentation-style-field="accentColor" aria-label="Slide accent color" />
-          </label>
-        </div>
-      `,
-      "data-presentation-style-menu",
-      { icon: "style" }
-    );
+    return renderToolPopover("Style", renderStylePanel(style), "data-presentation-style-menu", { icon: "style" });
   }
 
   function renderColorMenu(style = {}) {

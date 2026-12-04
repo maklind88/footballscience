@@ -1,0 +1,44 @@
+.presentation-control-bar.is-organized [data-presentation-style-menu] > .presentation-menu-panel { width: min(368px, calc(100vw - 24px)); }
+.presentation-control-bar .presentation-style-inspector { display: grid; gap: 20px; color: #e6eff4; }
+.presentation-control-bar .presentation-style-selection { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #ffffff15; }
+.presentation-control-bar .presentation-style-selection-icon { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 10px; background: #233b45; color: #98e2b6; font-size: 22px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.presentation-control-bar .presentation-style-selection > div { display: grid; gap: 4px; min-width: 0; }
+.presentation-control-bar .presentation-style-selection small { font-size: 11px; color: #9fb6c2; letter-spacing: 0; text-transform: none; }
+.presentation-control-bar .presentation-style-selection strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation-control-bar .presentation-style-inspector section { display: grid; gap: 12px; }
+.presentation-control-bar .presentation-style-inspector header { display: flex; align-items: center; justify-content: space-between; }
+.presentation-control-bar .presentation-style-inspector h3 { margin: 0; font-size: 12px; font-weight: 600; color: #b8ccd7; letter-spacing: 0; text-transform: none; }
+.presentation-control-bar .presentation-style-inspector button { color: #e1edf3; border: 1px solid #3a505e; border-radius: 7px; background: #20313c; font-size: 12px; font-weight: 550; }
+.presentation-control-bar .presentation-style-inspector header button { min-height: 28px; height: 28px; padding: 3px 10px; }
+.presentation-control-bar .presentation-style-size-stepper { display: flex; border: 1px solid #3a505e; border-radius: 9px; overflow: hidden; background: #101f28; }
+.presentation-control-bar .presentation-style-size-stepper button { width: 44px; min-width: 44px; height: 40px; padding: 0; border: 0; border-radius: 0; font-size: 22px; background: transparent; }
+.presentation-control-bar .presentation-style-size-stepper select { flex: 1; min-width: 0; width: 100%; border: 0; border-inline: 1px solid #3a505e; border-radius: 0; background: #101f28; color: #e7f1f6; font-size: 16px; text-align: center; }
+.presentation-control-bar .presentation-style-type-presets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.presentation-control-bar .presentation-style-type-presets button { display: grid; justify-items: center; gap: 5px; height: 104px; padding: 10px 5px; }
+.presentation-control-bar .presentation-style-type-presets button > span { display: grid; place-items: center; height: 40px; font-size: var(--type-sample); color: #e6eff4; font-weight: 550; line-height: 1; text-transform: none; letter-spacing: -1px; }
+.presentation-control-bar .presentation-style-type-presets strong { font-size: 11px; font-weight: 550; }
+.presentation-control-bar .presentation-style-type-presets small { font-size: 10px; font-weight: 400; color: #a4b9c5; text-transform: none; letter-spacing: 0; }
+.presentation-control-bar .presentation-style-inspector button[aria-pressed="true"] { background: #264239; border-color: #8be6b0; }
+.presentation-control-bar .presentation-style-inspector button:not(:disabled):hover { background: #2c4652; border-color: #8fb2c5; }
+.presentation-control-bar .presentation-style-inspector button:disabled { opacity: .35; }
+.presentation-control-bar .presentation-style-inspector :is(button,input,select):focus-visible { outline: 2px solid #8be6b0; outline-offset: 2px; }
+.presentation-control-bar .presentation-style-opacity output { font-size: 16px; font-variant-numeric: tabular-nums; color: #e7f4fa; }
+.presentation-control-bar .presentation-style-opacity input[type="range"] { width: 100%; min-width: 0; height: 26px; margin: 0; padding: 0; accent-color: #8be6b0; }
+.presentation-control-bar .presentation-style-opacity-presets { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+.presentation-control-bar .presentation-style-opacity-presets button { height: 32px; padding: 4px; }
+.presentation-control-bar .presentation-style-slide-preview { position: relative; height: 116px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 16px 22px; overflow: hidden; border-radius: 9px; background: var(--preview-bg); color: var(--preview-text); border-top: 3px solid var(--preview-accent); }
+.presentation-control-bar .presentation-style-slide-preview > span { font-size: 30px; color: var(--preview-text); line-height: 1; font-weight: 650; letter-spacing: -1px; text-transform: none; }
+.presentation-style-slide-preview > i { width: 28px; height: 3px; background: var(--preview-accent); border-radius: 3px; }
+.presentation-style-slide-preview > b { width: 58%; height: 3px; background: currentColor; opacity: .3; border-radius: 3px; }
+.presentation-style-slide-preview > b:last-child { width: 40%; }
+.presentation-control-bar .presentation-style-slide-colors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.presentation-control-bar .presentation-style-inspector .presentation-style-slide-colors label { display: flex; flex-direction: row; align-items: center; gap: 9px; min-width: 0; }
+.presentation-control-bar .presentation-text-toolbar .presentation-style-slide-colors input[type="color"] { width: 34px; height: 34px; padding: 0; border: 1px solid #ffffff40; border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+.presentation-style-slide-colors input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.presentation-style-slide-colors input[type="color"]::-webkit-color-swatch { border: 0; }
+.presentation-control-bar .presentation-style-slide-colors label > span { display: grid; gap: 4px; min-width: 0; }
+.presentation-control-bar .presentation-style-slide-colors strong { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 550; }
+.presentation-control-bar .presentation-style-slide-colors small { font: 10px ui-monospace, monospace; color: #9eb5c3; letter-spacing: 0; }
+.presentation-control-bar .presentation-style-inspector [data-style-status] { margin: 0; font-size: 12px; color: #ffd59d; white-space: normal; }
+.presentation-style-inspector [data-style-status]:empty { display: none; }
+.presentation-control-bar .presentation-style-inspector [hidden] { display: none; }

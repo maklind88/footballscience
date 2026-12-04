@@ -1,3 +1,4 @@
+import { createStylePanel } from "./presentation-style-panel.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
 import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
@@ -967,6 +968,21 @@ export function createPresentationModeController(dependencies = {}) {
   const localMediaHydrationIds = new Set();
   let root = null;
   let cancelSlideDialog = null;
+  const stylePanel = createStylePanel({
+    getRoot: () => root,
+    getContext: () => {
+      const element = getActiveTextElement(), shape = getActiveShape();
+      const rootSize = parseFloat(win.getComputedStyle?.(documentRef.documentElement).fontSize) || 16;
+      const renderedSize = element ? (parseFloat(win.getComputedStyle?.(element).fontSize) || 56) / rootSize * 16 : 56;
+      return { text: Boolean(element), shape: Boolean(shape), fontSize: getActiveTextStyle().fontSize,
+        renderedSize, name: shape ? assetByType.get(shape.type)?.label || 'Shape' : element?.getAttribute('aria-label') || 'Text' };
+    },
+    applyStyle: (kind, value) => {
+      if (kind === 'fontSize') updateActiveTextStyle('fontSize', value);
+      else if (kind === 'opacity') updateActiveShapeStyle('opacity', value);
+      else updateCurrentSlideStyle(kind, value);
+    },
+  });
   const colorPanel = createColorPanel({
     getRoot: () => root,
     getContext: () => {
@@ -2955,6 +2971,7 @@ export function createPresentationModeController(dependencies = {}) {
     toolbar.querySelectorAll("[data-presentation-active-shape-opacity-value]").forEach((shapeOpacityValue) => {
       shapeOpacityValue.textContent = activeShape ? `${opacityValue}%` : "--";
     });
+    stylePanel.sync();
     const isTextBox = Boolean(state.activeTextTarget?.textBoxId);
     toolbar.querySelectorAll("[data-presentation-active-text-box-only]").forEach((control) => {
       control.disabled = !isTextBox;
@@ -5013,6 +5030,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (stylePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (event.target.closest("[data-presentation-delete-object]")) { deleteSelectedObject(); return; }
     if (lineupEditor.click(event)) return;
@@ -5304,6 +5322,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (stylePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (handleAssetLibraryEvent(event)) return;
     objectTools.input(event);
@@ -5413,6 +5432,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (stylePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
     if (lineupEditor.change(event)) return;
     const setPieceSpeed = event.target.closest("[data-presentation-set-piece-speed]");

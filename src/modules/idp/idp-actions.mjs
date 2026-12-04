@@ -19,6 +19,7 @@ import {
   normalizeText,
 } from "./domain/idp.models.mjs";
 import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
+import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
 function hasSource(value) {
   return value && typeof value === "object" && Object.keys(value).length > 0;
@@ -280,6 +281,7 @@ export function createIdpActions({ store, api, context = {} }) {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
         ...(safePlayerId !== currentUi.selectedPlayerId ? {
+          clipBankVisibleCount: idpClipBankPageSize,
           idpPlayerBoardExerciseSearchOpen: false,
           idpPlayerBoardExerciseSearchQuery: "",
           idpPlayerBoardExerciseVisibleCount: 3,

@@ -16,6 +16,8 @@ export const idpFocusStatuses = Object.freeze([
   "Archived",
 ]);
 
+export const idpClipBankPageSize = 24;
+
 export const idpClipBankStatuses = Object.freeze([
   "New",
   "Reviewed",

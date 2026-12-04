@@ -1,8 +1,9 @@
-import { formatClipTime } from "./idp-clip-bank-renderer.mjs";
+import { formatClipTime, sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
 import { previewHandleState } from "./idp-clip-preview-controller.mjs";
+import { noteIdpClipDelivery, idpClipDelivery, syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { createMediaProductionRepository } from "../video-analysis/repositories/mediaProductionRepository.js";
-import { playerClipDeliveryRange, playerClipDeliveryTitle, sharePlayerClip } from "../video-analysis/services/playerClipDeliveryService.js";
+import { playerClipDeliveryRange, playerClipDeliveryTitle, recoverPlayerClipDelivery, sharePlayerClip } from "../video-analysis/services/playerClipDeliveryService.js";
 import { getLocalVideoFile, localVideoIdentifierForFile } from "../video-analysis/services/localVideoBridgeService.js";
 import { persistLocalVideoHandle, pickLocalVideoFile, restoreLocalVideoHandleForState } from "../video-analysis/services/localVideoSessionService.js";
 import { prepareLocalPlayerClipSource } from "../video-analysis/services/localMediaExportService.js";
@@ -32,6 +33,7 @@ function createShareDialog(doc) {
       <div>
         <h2 id="idp-clip-share-title">Share clip</h2>
         <span data-idp-clip-share-recipient></span>
+        <span data-idp-clip-share-step hidden></span>
       </div>
       <button type="button" class="idp-dialog-close" aria-label="Close" autofocus>×</button>
     </header>
@@ -48,13 +50,14 @@ function createShareDialog(doc) {
       <div class="idp-action-form-actions">
         <input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi" hidden>
         <button type="button" class="idp-secondary-action" data-idp-clip-share-reconnect hidden>Reconnect original video</button>
+        <button type="button" class="idp-secondary-action" data-idp-clip-share-next hidden>Skip clip</button>
         <button type="submit" value="publish" hidden disabled>Share with player</button>
       </div>
     </form>`;
   return dialog;
 }
 
-function openShareDialog(trigger, runtime, clip, profile) {
+function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const scope = idpShareStatusScope(runtime);
@@ -64,6 +67,7 @@ function openShareDialog(trigger, runtime, clip, profile) {
   const video = dialog.querySelector("video");
   const fileInput = dialog.querySelector("input[type='file']");
   const reconnect = dialog.querySelector("[data-idp-clip-share-reconnect]");
+  const next = dialog.querySelector("[data-idp-clip-share-next]");
   const publish = dialog.querySelector("[value='publish']");
   const close = dialog.querySelector(".idp-dialog-close");
   const form = dialog.querySelector("form");
@@ -73,11 +77,15 @@ function openShareDialog(trigger, runtime, clip, profile) {
   const handleState = previewHandleState(clip);
   const attempt = {};
   const repository = createMediaProductionRepository(runtime.context);
+  const delivery = idpClipDelivery(runtime, clip.clipInstanceId);
+  let pendingDelivery = delivery?.status === "uploading" ? delivery : null;
+  let missingAssetId = "";
   let videoRef;
   let range;
   let loading = false;
   let saving = false;
   let shared = false;
+  let advanceQueue = false;
   let useFileInput = typeof win.showOpenFilePicker !== "function";
 
   function stillCurrent() {
@@ -109,6 +117,27 @@ function openShareDialog(trigger, runtime, clip, profile) {
     rangeText.textContent = `${formatClipTime(range.startMs)} – ${formatClipTime(range.endMs)} · ${seconds} seconds`;
     video.currentTime = range.startMs / 1000;
     if (!saving && !shared) status.textContent = "";
+  }
+
+  function showDelivered() {
+    shared = true;
+    reconnect.hidden = true;
+    publish.disabled = true;
+    publish.hidden = true;
+    dialog.querySelector(".idp-share-status").hidden = true;
+    status.textContent = `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
+    next.textContent = "Next clip";
+    status.focus({ preventScroll: true });
+  }
+
+  function showUnitRetry() {
+    publish.hidden = true;
+    reconnect.hidden = true;
+    status.textContent = "Open this clip in FS Player to retry the unit delivery.";
+  }
+
+  function onStage(message) {
+    if (stillCurrent() && status.textContent !== message) status.textContent = message;
   }
 
   function previewFile(file, background) {
@@ -174,6 +203,22 @@ function openShareDialog(trigger, runtime, clip, profile) {
     }
   }
 
+  function connectOriginal() {
+    if (!canResolveOriginal(clip)) {
+      status.textContent = "Open this clip in FS Player to connect the original video.";
+      return;
+    }
+    status.textContent = "Looking for the original video…";
+    void connect(async () => {
+      const result = await restoreLocalVideoHandleForState({ state: handleState, context: runtime.context });
+      const reference = result.reference;
+      if (!reference) return null;
+      const file = getLocalVideoFile(reference);
+      win.URL.revokeObjectURL(reference.objectUrl);
+      return { file };
+    });
+  }
+
   reconnect.addEventListener("click", () => {
     if (useFileInput) {
       fileInput.value = "";
@@ -193,6 +238,17 @@ function openShareDialog(trigger, runtime, clip, profile) {
     const file = fileInput.files?.[0];
     if (file) void connect(() => ({ file }), { background: false });
   });
+  function onReserved({ recipientIds, ...reservation }) {
+    if (stillCurrent() && recipientIds.includes(profile.playerId)) {
+      noteIdpClipDelivery(runtime, { ...reservation, recipientId: profile.playerId });
+    }
+  }
+
+  next.addEventListener("click", () => {
+    if (!queue || saving || !stillCurrent()) return;
+    advanceQueue = true;
+    dialog.close();
+  });
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (event) => {
     if (saving) event.preventDefault();
@@ -200,64 +256,119 @@ function openShareDialog(trigger, runtime, clip, profile) {
   dialog.addEventListener("close", () => {
     clearVideo();
     dialog.remove();
-    if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    if (advanceQueue && idpShareStatusScope(runtime) === scope && openQueuedClip(trigger, runtime, queue, queue.index + 1)) return;
+    const originalTrigger = trigger.isConnected ? trigger : findShareTrigger(runtime, clip.id);
+    originalTrigger?.focus({ preventScroll: true });
   }, { once: true });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (saving || shared || !stillCurrent() || publish.disabled || !range || !videoRef) return;
+    if (saving || shared || !stillCurrent() || publish.disabled || (!pendingDelivery && (!range || !videoRef))) return;
+    const latest = idpClipDelivery(runtime, clip.clipInstanceId);
+    if (latest?.status === "ready") {
+      showDelivered();
+      return;
+    }
+    // Preserve the current device's upload attempt for retry without rendering the clip again.
+    if (!attempt.current && latest?.status === "uploading" && latest.assetId !== missingAssetId) pendingDelivery = latest;
+    if (!pendingDelivery && latest?.shareMode === "unit") {
+      showUnitRetry();
+      return;
+    }
     saving = true;
     close.disabled = true;
+    next.disabled = true;
     publish.disabled = true;
     video.pause();
+    let connectAfterRecovery = false;
     try {
-      await sharePlayerClip({
-        clip: originalClip, title, range, recipientId: profile.playerId, videoRef, sourceId, win, repository, attempt,
-        onStage: (message) => {
-          if (status.textContent !== message) status.textContent = message;
-        },
+      const response = pendingDelivery
+        ? await recoverPlayerClipDelivery({ clipId: clip.clipInstanceId, recipientId: profile.playerId, delivery: pendingDelivery, repository, onStage })
+        : await sharePlayerClip({ clip: originalClip, title, range, recipientId: profile.playerId, videoRef, sourceId, win, repository, attempt, onStage, onReserved });
+      if (!stillCurrent()) return;
+      if (!response) {
+        const unit = pendingDelivery?.shareMode === "unit";
+        missingAssetId = pendingDelivery?.assetId || "";
+        pendingDelivery = null;
+        publish.hidden = true;
+        if (unit) showUnitRetry();
+        else {
+          publish.textContent = "Retry share";
+          publish.hidden = !range;
+          connectAfterRecovery = !videoRef;
+        }
+        return;
+      }
+      const { asset } = response;
+      noteIdpClipDelivery(runtime, {
+        clipId: clip.clipInstanceId, recipientId: profile.playerId, status: "ready", assetId: asset.id,
+        publishedAt: asset.publishedAt, shareMode: pendingDelivery?.shareMode,
       });
-      shared = true;
-      status.textContent = `Shared with ${profile.playerName || "the player"}. The clip is available under Video in the Player App.`;
-      publish.hidden = true;
-      trigger.dataset.idpShareStatus = "visible";
-      trigger.setAttribute("aria-description", "Shared with this player.");
-      trigger.querySelector(".idp-share-tooltip").textContent = "Shared with player";
-      status.focus({ preventScroll: true });
+      showDelivered();
     } catch (error) {
+      if (!stillCurrent()) return;
       publish.textContent = "Retry share";
       status.textContent = error?.name === "TimeoutError" ? "Sharing timed out. Retry to continue."
         : error?.message || "Could not share this clip. Try again.";
+      void syncIdpClipDeliveries(runtime, { refresh: true });
     } finally {
-      publish.disabled = shared;
+      publish.disabled = shared || (!pendingDelivery && !range);
+      next.disabled = false;
       close.disabled = false;
       saving = false;
+      if (connectAfterRecovery) connectOriginal();
     }
   });
 
   dialog.querySelector("[data-idp-clip-share-recipient]").textContent = `Preview for ${profile.playerName || "this player"}`;
-  dialog.querySelector("[data-idp-clip-share-source]").textContent = clip.matchTitle || clip.videoTitle || title;
+  const clipSource = clip.matchTitle || clip.videoTitle || title;
+  dialog.querySelector("[data-idp-clip-share-source]").textContent = queue
+    ? `${clipSource} · ${formatClipTime(clip.startMs)}` : clipSource;
+  if (queue) {
+    const step = dialog.querySelector("[data-idp-clip-share-step]");
+    step.textContent = `Clip ${queue.index + 1} of ${queue.ids.length}`;
+    step.hidden = false;
+    next.hidden = queue.index + 1 >= queue.ids.length;
+  }
   doc.body.append(dialog);
   dialog.showModal();
-  if (canResolveOriginal(clip)) {
-    status.textContent = "Looking for the original video…";
-    void connect(async () => {
-      const result = await restoreLocalVideoHandleForState({ state: handleState, context: runtime.context });
-      const reference = result.reference;
-      if (!reference) return null;
-      const file = getLocalVideoFile(reference);
-      win.URL.revokeObjectURL(reference.objectUrl);
-      return { file };
-    });
-  } else {
-    status.textContent = "The original source for this saved clip could not be verified. Open the clip in FS Player to share it.";
+  if (delivery?.status === "ready") showDelivered();
+  else if (pendingDelivery) {
+    status.textContent = "This clip has a delivery to resume.";
+    publish.textContent = "Resume sharing";
+    publish.hidden = false;
+    publish.disabled = false;
+  } else if (delivery?.shareMode === "unit") showUnitRetry();
+  else connectOriginal();
+}
+
+function findShareTrigger(runtime, clipId) {
+  return [...(runtime.context.ui.idpWorkspace?.querySelectorAll("[data-idp-clip-share]") || [])]
+    .find((button) => button.dataset.idpClipShare === clipId);
+}
+
+function openQueuedClip(trigger, runtime, queue, startIndex) {
+  for (let index = startIndex; index < queue.ids.length; index++) {
+    const selection = selectedClip(runtime, queue.ids[index]);
+    if (!selection) continue;
+    openShareDialog(trigger, runtime, selection.clip, selection.profile, { ...queue, index });
+    return true;
   }
+  return false;
 }
 
 export function handleIdpClipSharingClick(event, runtime) {
-  const trigger = event?.target?.closest?.("[data-idp-clip-share]");
+  const trigger = event?.target?.closest?.("[data-idp-clip-share], [data-idp-clip-share-selected]");
   if (!trigger) return false;
   event.preventDefault();
+  if (trigger.hasAttribute("data-idp-clip-share-selected")) {
+    const { ui, playerDetail } = runtime.store.getState();
+    const selected = new Set(ui.selectedClipBankIds);
+    const ids = sortClipBankItems(playerDetail?.clipBank || [])
+      .filter((clip) => clip.clipInstanceId && selected.has(clip.id)).map((clip) => clip.id);
+    openQueuedClip(trigger, runtime, { ids }, 0);
+    return true;
+  }
   const selection = selectedClip(runtime, trigger.dataset.idpClipShare);
   if (selection) openShareDialog(trigger, runtime, selection.clip, selection.profile);
   return true;

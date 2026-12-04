@@ -176,22 +176,49 @@ for (const width of [1450, 768, 390]) {
     const heightLimit = width === 390 ? 102 : 58;
     expect(Math.max(...rowBounds.map(({ height }) => height))).toBeLessThanOrEqual(heightLimit);
     expect(rowBounds.filter(({ left, right, overflow }) => left < 0 || right > width || overflow > 1)).toEqual([]);
+    await bank.getByRole("button", { name: "Show 4 more" }).click();
+    await expect(rows).toHaveCount(28);
+    await expect(bank.getByRole("button", { name: "Show 4 more" })).toHaveCount(0);
     await bank.getByRole("searchbox").fill("Training session 1 —");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("2026-11-01");
   });
 }
 
-test("retries a previewed Clip Bank upload without cutting another copy or changing the player", async ({ page }) => {
+test("retries a previewed Clip Bank upload and resumes a selected clip without cutting another copy", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 756 });
   const profile = { playerId: "test-player", playerName: "Test Player" };
   const uuid = (last) => `829a87bc-9a8d-4205-966e-fccaa83b624${last}`;
   const [clipInstanceId, matchId, videoId, clipDeliverySourceId, exportManifestId, assetId] = "123456".split("").map(uuid);
   const clip = {
     id: "bank-row", playerId: profile.playerId, videoTitle: "Test training clip", clipInstanceId, matchId, videoId,
-    clipDeliverySourceId, clipDeliveryDurationMs: 60_000, startMs: 20_000, endMs: 35_000,
+    clipDeliverySourceId, clipDeliveryDurationMs: 60_000, startMs: 20_000, endMs: 35_000, matchDate: "2026-11-28",
+  };
+  const pendingClip = {
+    id: "pending-row", playerId: profile.playerId, videoTitle: "Previously uploaded clip",
+    clipInstanceId: uuid("7"), startMs: 2_000, endMs: 17_000, matchDate: "2026-11-27",
+  };
+  const unitClip = {
+    id: "unit-row", playerId: profile.playerId, videoTitle: "Defending unit clip",
+    clipInstanceId: uuid("9"), startMs: 2_000, endMs: 17_000, matchDate: "2026-11-26",
+  };
+  const pendingAssetId = uuid("8");
+  const unitAssetId = uuid("a");
+  const pendingStatus = {
+    clipId: pendingClip.clipInstanceId, recipientId: profile.playerId, status: "uploading", assetId: pendingAssetId,
   };
   const delivery = [];
+  const statuses = new Map([
+    [pendingClip.clipInstanceId, pendingStatus],
+    [unitClip.clipInstanceId, { ...pendingStatus, clipId: unitClip.clipInstanceId, assetId: unitAssetId, shareMode: "unit" }],
+  ]);
+  let heldLookup;
+  let releaseLookup;
+  const waitForStaleLookup = new Promise((resolve) => { heldLookup = resolve; });
+  const waitForConfirmation = new Promise((resolve) => { releaseLookup = resolve; });
+  const isStatusRequest = (response) => new URL(response.url()).searchParams.get("action") === "player-clip-delivery-status";
+  const readyAsset = (id, clipId) => ({ id, clipId, status: "ready", visibility: "targets", targetCount: 1,
+    manifest: { delivery: "player-clip" } });
   let uploads = 0;
   let verificationAttemptsAfterUpload = 0;
   const bytes = Buffer.from([1, 2, 3]);
@@ -203,7 +230,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   await page.route("**/api/idp?*", (route) => {
     const action = new URL(route.request().url()).searchParams.get("action");
     expect(route.request().method()).toBe("GET");
-    return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank: [clip] } });
+    return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank: [clip, pendingClip, unitClip] } });
   });
   await page.route("**/__test-bridge/**", async (route) => {
     const request = route.request();
@@ -232,9 +259,40 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     const job = uploads === 1 ? { status: "failed", error: "Test upload interrupted." } : { status: "succeeded" };
     return route.fulfill({ json: { job } });
   });
-  await page.route("**/api/video-analysis?*", (route) => {
-    const input = route.request().postDataJSON();
+  await page.route("**/api/video-analysis?*", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const query = new URL(request.url()).searchParams;
+      expect(query.get("action")).toBe("player-clip-delivery-status");
+      expect(query.get("recipientId")).toBe(profile.playerId);
+      expect(query.get("clipIds")?.split(",")).toEqual([clipInstanceId, pendingClip.clipInstanceId, unitClip.clipInstanceId]);
+      const deliveries = [...statuses.values()];
+      if (uploads === 0) deliveries.push({
+        clipId: clipInstanceId, recipientId: "another-player", status: "ready", assetId: uuid("b"),
+      });
+      if (uploads === 1) {
+        heldLookup();
+        await waitForConfirmation;
+      }
+      return route.fulfill({ json: { deliveries } });
+    }
+    const input = request.postDataJSON();
     delivery.push(input.action);
+    if (input.action === "resume-player-clip-delivery") {
+      if (input.clipId === unitClip.clipInstanceId) {
+        expect(input).toEqual({
+          action: "resume-player-clip-delivery", clipId: unitClip.clipInstanceId,
+          recipientId: profile.playerId, assetId: unitAssetId,
+        });
+        return route.fulfill({ status: 425, json: { ok: false, reason: "The upload is still missing." } });
+      }
+      expect(input).toEqual({
+        action: "resume-player-clip-delivery", clipId: pendingClip.clipInstanceId,
+        recipientId: profile.playerId, assetId: pendingAssetId,
+      });
+      statuses.set(pendingClip.clipInstanceId, { ...pendingStatus, status: "ready" });
+      return route.fulfill({ json: { asset: readyAsset(pendingAssetId, pendingClip.clipInstanceId) } });
+    }
     if (input.action === "save-export-manifest") {
       expect(input.exportManifest).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId, startMs: 15_000, endMs: 40_000 });
       return route.fulfill({ json: { exportManifest: { id: exportManifestId } } });
@@ -242,6 +300,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     if (input.action === "reserve-portable-media") {
       expect(input.portableMedia).toMatchObject({ delivery: "player-clip", clipId: clipInstanceId, exportManifestId });
       expect(input.portableMedia.shareTargets).toEqual([{ targetType: "player", targetId: profile.playerId, accessLevel: "view" }]);
+      statuses.set(clipInstanceId, { clipId: clipInstanceId, recipientId: profile.playerId, status: "uploading", assetId });
       return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
     }
     expect(input).toEqual({ action: "complete-portable-media", assetId });
@@ -250,10 +309,8 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     if (verificationAttemptsAfterUpload === 1) {
       return route.fulfill({ status: 503, json: { ok: false, reason: "Storage verification temporarily unavailable." } });
     }
-    return route.fulfill({ json: { asset: {
-      id: assetId, clipId: clipInstanceId, status: "ready", visibility: "targets", targetCount: 1,
-      manifest: { delivery: "player-clip" },
-    } } });
+    statuses.set(clipInstanceId, { ...statuses.get(clipInstanceId), status: "ready" });
+    return route.fulfill({ json: { asset: readyAsset(assetId, clipInstanceId) } });
   });
   await page.goto("/__idp-clips-test");
   clip.localVideoIdentifier = await page.evaluate(async () => {
@@ -283,6 +340,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     const module = await import("/src/modules/idp/index.mjs");
     const root = document.getElementById("idpWorkspace");
     root.addEventListener("click", module.handleClick);
+    root.addEventListener("change", module.handleChange);
     module.render({
       ui: { idpWorkspace: root }, win: window, canEdit: () => true,
       currentUser: { role: "coach", id: "idp-coach" }, teamName: "North Carolina Courage",
@@ -290,8 +348,13 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   });
   await page.locator('[data-idp-player="test-player"]').click();
   await page.getByRole("button", { name: "Clip Bank", exact: true }).click();
-  await expect(page.getByText("1 clip", { exact: true })).toBeVisible();
-  const trigger = page.getByRole("button", { name: "Share clip with player" });
+  await expect(page.getByText("3 clips", { exact: true })).toBeVisible();
+  const rows = page.locator(".idp-clip-bank-row");
+  const first = rows.filter({ hasText: "Test training clip" });
+  const second = rows.filter({ hasText: "Previously uploaded clip" });
+  const third = rows.filter({ hasText: "Defending unit clip" });
+  await expect(second.getByRole("button", { name: "Resume clip sharing" })).toBeVisible();
+  const trigger = first.getByRole("button", { name: "Share clip with player" });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Share clip", exact: true });
   await expect(dialog.getByText("Preview for Test Player")).toBeVisible();
@@ -312,6 +375,7 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
   expect(delivery).toEqual([]);
   await confirm.click();
   await expect(dialog.getByRole("status")).toContainText("Test upload interrupted.");
+  await waitForStaleLookup;
   await dialog.getByRole("button", { name: "Retry share", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
   expect(delivery).toEqual([
@@ -319,8 +383,31 @@ test("retries a previewed Clip Bank upload without cutting another copy or chang
     "upload", "complete-portable-media", "complete-portable-media",
   ]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
-  await trigger.click();
-  await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
+  const staleResponse = page.waitForResponse(isStatusRequest);
+  releaseLookup();
+  await (await staleResponse).finished();
+  await expect(first.getByRole("button", { name: "View delivery status" }).getByText("Delivered", { exact: true })).toBeVisible();
+  await first.getByRole("checkbox").check();
+  await second.getByRole("checkbox").check();
+  await third.getByRole("checkbox").check();
+  const beforeQueue = [...delivery];
+  await page.getByRole("button", { name: "Share selected (3)" }).click();
+  await expect(dialog.getByText("Clip 1 of 3")).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("available under Video");
   await expect(reconnect).toBeHidden();
+  await dialog.getByRole("button", { name: "Next clip" }).click();
+  await expect(dialog.getByText("Clip 2 of 3")).toBeVisible();
+  await expect(reconnect).toBeHidden();
+  expect(delivery).toEqual(beforeQueue);
+  await dialog.getByRole("button", { name: "Resume sharing", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("Shared with Test Player.");
+  expect(delivery).toEqual([...beforeQueue, "resume-player-clip-delivery"]);
+  await dialog.getByRole("button", { name: "Next clip" }).click();
+  await expect(dialog.getByText("Clip 3 of 3")).toBeVisible();
+  await dialog.getByRole("button", { name: "Resume sharing", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("Open this clip in FS Player to retry the unit delivery.");
+  await expect(reconnect).toBeHidden();
+  expect(delivery).toEqual([...beforeQueue, "resume-player-clip-delivery", "resume-player-clip-delivery"]);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(second.getByRole("button", { name: "View delivery status" }).getByText("Delivered", { exact: true })).toBeVisible();
 });

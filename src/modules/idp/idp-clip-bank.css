@@ -37,7 +37,8 @@
   min-width: 0;
 }
 
-.idp-clip-bank-actions button {
+.idp-clip-bank-actions button,
+.idp-clip-bank-more button {
   appearance: none;
   background: #0f172a;
   border: 1px solid rgba(15, 23, 42, 0.1);
@@ -238,6 +239,28 @@
   width: 36px;
 }
 
+.idp-clip-bank-row__actions .idp-clip-bank-share:is([data-idp-clip-delivery-status="ready"], [data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) {
+  min-width: 44px;
+  padding-inline: 8px;
+  width: auto;
+}
+
+.idp-clip-bank-share:is([data-idp-clip-delivery-status="ready"], [data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) > svg {
+  display: none;
+}
+
+.idp-clip-bank-share [data-idp-clip-delivery-label] {
+  font-size: .74rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.idp-clip-bank-share[data-idp-clip-delivery-status="uploading"],
+.idp-clip-bank-share[data-idp-clip-delivery-status="failed"] {
+  background: #fff4e5;
+  color: #92400e;
+}
+
 .idp-clip-bank-play {
   align-items: center;
   background: #0f766e;
@@ -305,10 +328,7 @@
 }
 
 .idp-clip-bank-more {
-  color: #667085;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 8px 2px 0;
+  justify-self: start;
 }
 
 .idp-clip-preview-layer {
@@ -654,4 +674,9 @@
   max-height: min(38dvh, 260px);
   border-radius: 6px;
   background: #0f172a;
+}
+
+.idp-clip-share-dialog [data-idp-clip-share-step]:not([hidden]) {
+  display: block;
+  margin-top: 4px;
 }

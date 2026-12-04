@@ -31,6 +31,8 @@ import {
   toggleClipBankSelection,
 } from "./idp-clip-preview-controller.mjs";
 import { handleIdpClipSharingClick } from "./idp-clip-sharing.mjs";
+import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
+import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
@@ -152,6 +154,7 @@ function queueSyncCheck(activeRuntime = runtime) {
     .then(() => Promise.all([
       activeRuntime.actions.checkForExternalUpdates(),
       syncIdpShareStatus(activeRuntime, { refresh: true }),
+      syncIdpClipDeliveries(activeRuntime, { refresh: true }),
       syncStaffPlayerFeedbackStatus(activeRuntime, { refresh: true }),
       syncIdpHistoryFeedback(activeRuntime, canEdit, { refresh: true }),
     ]))
@@ -250,6 +253,7 @@ function paint(activeRuntime = runtime) {
   if (previous?.root === root && previous.markup === markup) {
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
+    void syncIdpClipDeliveries(activeRuntime);
     void syncStaffPlayerFeedbackStatus(activeRuntime);
     return;
   }
@@ -271,6 +275,7 @@ function paint(activeRuntime = runtime) {
   }
   mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
   void syncIdpShareStatus(activeRuntime);
+  void syncIdpClipDeliveries(activeRuntime);
   void syncStaffPlayerFeedbackStatus(activeRuntime);
   restoreSearchFocus(activeRuntime, searchFocus);
   setupIdpClipPreviewPlayback(activeRuntime);
@@ -382,7 +387,7 @@ export function handleInput(event) {
   if (handleIdpPlayerBoardInput(event, runtime)) return;
   const target = event?.target;
   if (target?.matches?.("[data-idp-clip-search]")) {
-    runtime?.store.setState({ ui: { clipBankSearchQuery: target.value || "" } });
+    runtime?.store.setState({ ui: { clipBankSearchQuery: target.value || "", clipBankVisibleCount: idpClipBankPageSize } });
     return;
   }
   if (target?.matches?.("[data-idp-search]")) {
@@ -410,6 +415,15 @@ export function handleClick(event) {
   if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context)) {
     if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)
       || handleIdpClipSharingClick(event, runtime)) return;
+  }
+  if (event?.target?.closest?.("[data-idp-clip-show-more]")) {
+    event.preventDefault();
+    const root = getRoot(runtime?.context);
+    const previousCount = root?.querySelectorAll("[data-idp-clip-play]").length || 0;
+    const visibleCount = runtime?.store.getState().ui.clipBankVisibleCount || idpClipBankPageSize;
+    runtime?.store.setState({ ui: { clipBankVisibleCount: visibleCount + idpClipBankPageSize } });
+    root?.querySelectorAll("[data-idp-clip-play]")[previousCount]?.focus();
+    return;
   }
   if (event?.target?.closest?.("[data-idp-action-layer]")?.querySelector?.('[data-idp-create-focus][data-saving="true"]')) {
     event.preventDefault();
@@ -486,7 +500,7 @@ export function handleClick(event) {
     runtime?.store.setState({
       ui: {
         profileView,
-        ...(fromClipStatus ? { clipBankSearchQuery: "" } : {}),
+        ...(fromClipStatus ? { clipBankSearchQuery: "", clipBankVisibleCount: idpClipBankPageSize } : {}),
         actionMode: "",
         editEvidenceId: "",
         editGoalId: "",

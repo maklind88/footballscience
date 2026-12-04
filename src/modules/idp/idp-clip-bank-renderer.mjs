@@ -1,4 +1,5 @@
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
+import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
 function escapeHtml(value = "") {
   return String(value ?? "")
@@ -141,9 +142,9 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
       </button>
       ${showShare || canEdit ? `<div class="idp-clip-bank-row__actions">
         ${showShare ? `
-          <button type="button" class="idp-share-record-button idp-share-icon-button"
-            data-idp-clip-share="${escapeHtml(id)}" aria-label="Share clip with player"
-          >${renderPlayerShareIcon()}</button>
+          <button type="button" class="idp-share-record-button idp-share-icon-button idp-clip-bank-share"
+            data-idp-clip-share="${escapeHtml(id)}" data-idp-clip-delivery-id="${escapeHtml(clip.clipInstanceId)}"
+            aria-label="Share clip with player">${renderPlayerShareIcon()}<span data-idp-clip-delivery-label hidden></span></button>
         ` : ""}
         ${canEdit ? `
           <button
@@ -173,8 +174,10 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
     ? clips.filter((clip) => clipSearchBlob(clip).includes(normalizedQuery))
     : clips;
   const selectedIds = new Set(Array.isArray(ui.selectedClipBankIds) ? ui.selectedClipBankIds : []);
-  const selectedCount = clips.filter((clip) => selectedIds.has(clipKey(clip))).length;
-  const visibleClips = filteredClips.slice(0, 24);
+  const selected = clips.filter((clip) => selectedIds.has(clipKey(clip)));
+  const selectedShareCount = canShare ? selected.filter((clip) => clip.clipInstanceId).length : 0;
+  const visibleClips = filteredClips.slice(0, ui.clipBankVisibleCount || idpClipBankPageSize);
+  const more = Math.min(idpClipBankPageSize, filteredClips.length - visibleClips.length);
   const totalLabel = `${clips.length} ${clips.length === 1 ? "clip" : "clips"}`;
   const countLabel = normalizedQuery ? `${filteredClips.length} of ${totalLabel}` : totalLabel;
   return `
@@ -189,7 +192,8 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
             <span class="idp-search-icon" aria-hidden="true"></span>
             <input type="search" data-idp-clip-search value="${escapeHtml(query)}" placeholder="Search clips, date or principle" aria-label="Search clips" autocomplete="off" spellcheck="false">
           </label>
-          ${selectedCount ? `<button type="button" data-idp-clip-play-selected>Open selected (${escapeHtml(String(selectedCount))})</button>` : ""}
+          ${selected.length ? `<button type="button" data-idp-clip-play-selected>Open selected (${selected.length})</button>` : ""}
+          ${selectedShareCount ? `<button type="button" data-idp-clip-share-selected>Share selected (${selectedShareCount})</button>` : ""}
         </div>
       </header>
       <div class="idp-clip-bank-list">
@@ -197,7 +201,7 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
           ? visibleClips.map((clip) => renderClipCard(clip, selectedIds.has(clipKey(clip)), canEdit, canShare)).join("")
           : `<div class="idp-clip-bank-empty" role="status">${clips.length ? "No clips match this search." : "No clips yet"}</div>`}
       </div>
-      ${filteredClips.length > visibleClips.length ? `<div class="idp-clip-bank-more">${escapeHtml(String(filteredClips.length - visibleClips.length))} more clips in this player bank.</div>` : ""}
+      ${more > 0 ? `<div class="idp-clip-bank-more"><button type="button" data-idp-clip-show-more>Show ${more} more</button></div>` : ""}
     </article>
   `;
 }

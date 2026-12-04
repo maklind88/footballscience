@@ -269,7 +269,7 @@ test("Planner adds Lift and saves, copies and edits an Other event without chang
   await expect(edit).toHaveCount(0);
 });
 
-test("Planner reorders Lift and Training on one day, saves the order and offers undo", async ({ page }) => {
+test("Planner quick add appends Lift after Training and manual reordering persists", async ({ page }) => {
   await page.setViewportSize({ width: 1418, height: 754 });
   await openSchedule(page, "dark");
   const source = dateButton(page, "2027-01-05");
@@ -283,23 +283,23 @@ test("Planner reorders Lift and Training on one day, saves the order and offers 
   const lift = sourceDay.getByRole("button", { name: "Lift", exact: true });
   const training = sourceDay.getByRole("button", { name: "Training", exact: true });
   await expect(lift).toHaveCSS("background-color", "rgb(30, 73, 56)");
-  await expect(order).toHaveText(["Lift", "Training"]);
+  await expect(order).toHaveText(["Training", "Lift"]);
   const [liftBox, trainingBox] = await Promise.all([lift.boundingBox(), training.boundingBox()]);
   await page.mouse.move(liftBox.x + liftBox.width / 2, liftBox.y + liftBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(trainingBox.x + trainingBox.width * .75, trainingBox.y + trainingBox.height / 2, { steps: 9 });
-  await expect(training).toHaveAttribute("data-planner-insert", "after");
+  await page.mouse.move(trainingBox.x + trainingBox.width * .25, trainingBox.y + trainingBox.height / 2, { steps: 9 });
+  await expect(training).toHaveAttribute("data-planner-insert", "before");
   await page.mouse.up();
-  await expect(order).toHaveText(["Training", "Lift"]);
+  await expect(order).toHaveText(["Lift", "Training"]);
   await expect(page.locator("[data-planner-insert]")).toHaveCount(0);
 
   await page.reload();
-  await expect(order).toHaveText(["Training", "Lift"]);
-  await lift.press("Alt+ArrowLeft");
   await expect(order).toHaveText(["Lift", "Training"]);
+  await lift.press("Alt+ArrowRight");
+  await expect(order).toHaveText(["Training", "Lift"]);
   await expect(lift).toBeFocused();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(order).toHaveText(["Training", "Lift"]);
+  await expect(order).toHaveText(["Lift", "Training"]);
 
   await expect(day(page, "2027-01-06").getByRole("button", { name: "Existing plan", exact: true })).toBeVisible();
   const targetDay = day(page, "2027-01-07");
@@ -332,6 +332,7 @@ test("Planner adds one activity to Cmd-marked dates without adding duplicates", 
   for (const date of ["2027-01-05", "2027-01-07"]) {
     await expect(day(page, date).getByRole("button", { name: "Lift", exact: true })).toBeVisible();
   }
+  await expect(day(page, "2027-01-07").locator("[data-planner-event-id]")).toHaveText(["Recovery", "Lift"]);
   await expect(day(page, "2027-01-06")).not.toContainText("Lift");
   await second.press("Shift+F10");
   await menu.getByRole("menuitem", { name: "Lift", exact: true }).click();

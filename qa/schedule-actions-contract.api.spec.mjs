@@ -36,6 +36,26 @@ test("Schedule stores manual Planner order without changing dates, times or unre
   expect(editable.events.find((event) => event.id === "lift")).not.toHaveProperty("plannerOrder");
 });
 
+test("Schedule quick add appends to the existing Planner order without changing other dates or duplicating a plan", () => {
+  const date = "2027-01-05";
+  const training = { id: "training", date, type: "training", title: "Training", time: "08:00" };
+  const match = { id: "match", date, type: "match", title: "Match", time: "16:00", plannerOrder: 1 };
+  const travel = { id: "travel", date, type: "travel", title: "Travel" };
+  const nextDay = { id: "next", date: "2027-01-06", type: "training", title: "Training" };
+  const state = { events: [training, nextDay, travel, match] };
+  const options = { appendToPlannerDay: true };
+  const lift = { date, type: "training", title: "Lift" };
+  upsertScheduleEventFromValues(state, lift, "", options);
+  const savedEvents = state.events;
+  upsertScheduleEventFromValues(state, lift, "", options);
+  expect(state.events).toBe(savedEvents);
+  expect(state.events.find((event) => event.id === nextDay.id)).toBe(nextDay);
+  expect(state.events.find((event) => event.id === training.id)).toMatchObject({ time: "08:00", plannerOrder: 2 });
+  const restored = cloneScheduleState(JSON.parse(JSON.stringify(state)));
+  expect(sortSchedulePlannerEvents(restored.events.filter((event) => event.date === date)).map((event) => event.title))
+    .toEqual(["Match", "Training", "Travel", "Lift"]);
+});
+
 test("Schedule planner date selection keeps the visible month window", () => {
   const state = {
     selectedYear: 2027,

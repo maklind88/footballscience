@@ -990,7 +990,7 @@ export function createScheduleWorkspaceController(options = {}) {
         title: cleanTitle,
         note: "",
         color,
-      });
+      }, "", { appendToPlannerDay: quick });
     }
     const addedDays = draft.events.length - state.events.length;
     if (!addedDays) {

@@ -224,10 +224,17 @@ export function getScheduleEventsReorderedWithinDay(events, eventId, targetId, a
 
   const [moved] = current.splice(from, 1);
   current.splice(to, 0, moved);
-  const positions = new Map(current.map((event, index) => [event.id, index + 1]));
-  return events.map((event) => positions.has(event.id)
-    ? { ...event, plannerOrder: positions.get(event.id) }
-    : event);
+  return withPlannerDayOrder(events, current);
+}
+
+function withPlannerDayOrder(events, orderedDay) {
+  const date = orderedDay[0].date;
+  const positions = new Map(orderedDay.map((event, index) => [event.id, index + 1]));
+  return events.map((event) => {
+    if (event.date !== date) return event;
+    const order = positions.get(event.id);
+    return order && order !== event.plannerOrder ? { ...event, plannerOrder: order } : event;
+  });
 }
 
 export function startScheduleEventEdit(state, eventId) {
@@ -330,9 +337,17 @@ export function upsertScheduleEventFromValues(state, values = {}, editingEventId
         );
   } else {
     const nextEvent = cloneScheduleEvent(eventPayload);
+    const dayEvents = state.events.filter((item) => item.date === nextEvent.date);
     const signature = getScheduleEventDedupKey(nextEvent);
-    if (!state.events.some((item) => item.date === nextEvent.date && getScheduleEventDedupKey(item) === signature)) {
-      state.events.push(nextEvent);
+    if (!dayEvents.some((item) => getScheduleEventDedupKey(item) === signature)) {
+      if (options.appendToPlannerDay && dayEvents.length) {
+        state.events = withPlannerDayOrder(
+          [...state.events, nextEvent],
+          [...sortSchedulePlannerEvents(dayEvents), nextEvent]
+        );
+      } else {
+        state.events.push(nextEvent);
+      }
     }
   }
   return { changed: true, editingEventId: "" };

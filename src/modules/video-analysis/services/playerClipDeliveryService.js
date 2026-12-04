@@ -13,11 +13,21 @@ const verificationRetryDelaysMs = [400, 1200];
 const retryableVerificationStatuses = new Set([425, 502, 503, 504]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const maximumUnitClipPlayers = 11;
+export const maximumCoachMessageLength = 1000;
+
+function isSavedPlayerClip(clip) {
+  return [clip?.id, clip?.matchId, clip?.videoId].every((value) => uuid.test(value));
+}
 
 export function playerClipRecipients(clip = {}, roster = []) {
-  if (![clip.id, clip.matchId, clip.videoId].every((value) => uuid.test(value))) return [];
+  if (!isSavedPlayerClip(clip)) return [];
   const tagged = new Set(playerEntries(clip).map(({ id }) => id));
   return (Array.isArray(roster) ? roster : []).filter(({ id, name }) => id && name && tagged.has(id));
+}
+
+export function playerUnitClipRecipients(clip, roster = []) {
+  if (!isSavedPlayerClip(clip)) return [];
+  return (Array.isArray(roster) ? roster : []).filter(({ id, name, eligibleForUnit }) => id && name && eligibleForUnit === true);
 }
 
 export function playerClipDeliveryRange(clip, sourceDurationMs) {
@@ -109,11 +119,12 @@ async function registerExcerpt({ repository, clip, sourceId, manifest, rendered,
   return exportManifestId;
 }
 
-async function reserveExcerpt({ repository, clip, recipientIds, manifest, delivery, onStage }) {
+async function reserveExcerpt({ repository, clip, recipientIds, manifest, coachMessage, delivery, onStage }) {
   onStage("Preparing private storage…");
   return repository.reservePortableMedia({
     delivery: "player-clip",
     ...(recipientIds.length > 1 ? { shareMode: "unit" } : {}),
+    ...(coachMessage ? { coachMessage } : {}),
     matchId: clip.matchId,
     clipId: clip.id,
     exportManifestId: delivery.exportManifestId,
@@ -179,7 +190,7 @@ async function finishDelivery(repository, delivery, assetId, clipId, targetCount
 }
 
 export async function sharePlayerClip({
-  clip, title, range, recipientId, unitRecipientIds, videoRef, sourceId, win, repository, onStage, onReserved,
+  clip, title, range, recipientId, unitRecipientIds, coachMessage = "", videoRef, sourceId, win, repository, onStage, onReserved,
   attempt = {}, render = renderLocalMediaExport, publish = publishLocalMediaExport,
 }) {
   const recipientIds = unitRecipientIds ? [...new Set(unitRecipientIds)].sort() : [recipientId];
@@ -187,11 +198,14 @@ export async function sharePlayerClip({
     || recipientIds.length !== unitRecipientIds.length)) {
     throw new Error(`Choose 2 to ${maximumUnitClipPlayers} distinct players for a unit clip.`);
   }
+  const message = coachMessage.replace(/\r\n?/g, "\n").trim();
+  if (message.length > maximumCoachMessageLength) throw new Error(`Keep the message within ${maximumCoachMessageLength} characters.`);
+  const exportId = message
+    ? `player-clip-message-${await manifestSha256({ recipientIds, message }, win?.crypto)}`
+    : unitRecipientIds ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}` : `player-clip-${recipientId}`;
   const manifest = {
     schema: "football-science-analysis-export-v1",
-    exportId: unitRecipientIds
-      ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}`
-      : `player-clip-${recipientId}`,
+    exportId,
     title,
     range,
     preset: "review-720p",
@@ -208,7 +222,7 @@ export async function sharePlayerClip({
   delivery.exportManifestId ||= await registerExcerpt({
     repository, clip, sourceId, manifest, rendered: delivery.rendered, onStage,
   });
-  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientIds, manifest, delivery, onStage });
+  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientIds, manifest, coachMessage: message, delivery, onStage });
   const { asset, upload } = delivery.reservation;
   if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id, recipientIds.length);
   const assetId = asset?.id || upload?.assetId;

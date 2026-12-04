@@ -14,7 +14,7 @@ import { clipSourceDuration, createClipReviewSources } from "./timeline.clip-sou
 import { createClipDrawing } from "./timeline.clip-drawing.controller.js";
 import { createClipPresentationFullscreen } from "./timeline.clip-presentation-fullscreen.js";
 import { openPlayerClipShare } from "../controllers/playerClipShareController.js";
-import { playerClipRecipients, playerClipSourceId } from "../services/playerClipDeliveryService.js";
+import { playerClipRecipients, playerClipSourceId, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
 
 export function preserveTimelineViewport(root) {
   const ancestors = [];
@@ -205,7 +205,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     activeClip = structuredClone(clip);
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
     const state = getState();
-    const canShare = state.canEdit && playerClipRepository && playerClipRecipients(clip, state.players).length > 0;
+    const canShare = state.canEdit && playerClipRepository && (playerClipRecipients(clip, state.players).length > 0
+      || playerUnitClipRecipients(clip, state.players).length >= 2);
     stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
     baseline = readClipEditorDraft(dialog);
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
@@ -394,7 +395,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   function shareClipWithPlayer(trigger) {
     const state = getState();
     const recipients = playerClipRecipients(activeClip, state.players);
-    if (!state.canEdit || !playerClipRepository || !recipients.length) return;
+    const unitRecipients = playerUnitClipRecipients(activeClip, state.players);
+    if (!state.canEdit || !playerClipRepository || (!recipients.length && unitRecipients.length < 2)) return;
     // Use the verified original source, also when the preview shows an alternate angle.
     const videoRef = reviewSources?.playbackState(state, activeClip, true).videoRef;
     const sourceId = playerClipSourceId(state, activeClip, videoRef);
@@ -403,7 +405,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       ? Math.floor(video.duration * 1000) : clipSourceDuration(state, activeClip);
     preview?.pause();
     openPlayerClipShare({
-      clip: activeClip, recipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
+      clip: activeClip, recipients, unitRecipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
       onShared: (name) => {
         const notice = dialog?.querySelector("[data-clip-review-notice]");
         if (notice) notice.textContent = `Shared with ${name}.`;

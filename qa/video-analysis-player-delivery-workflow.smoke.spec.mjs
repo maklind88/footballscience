@@ -10,18 +10,18 @@ const clip = {
 };
 const assetId = "829a87bc-9a8d-4205-966e-fccaa83b6236";
 const recipients = [
-  { id: "player-first", name: "First Player" },
-  { id: "player-second", name: "Second Player" },
-  { id: "player-third", name: "Third Player" },
+  { id: "player-first", name: "First Player", roleGroup: "defender" },
+  { id: "player-second", name: "Second Player", roleGroup: "defender" },
+  { id: "player-third", name: "Third Player", roleGroup: "goalkeeper" },
 ];
 
-async function openDialog(page, { withSource = false } = {}) {
+async function openDialog(page, { withSource = false, individuallyTagged = recipients } = {}) {
   await page.route("**/__fs-player-delivery-test", (route) => route.fulfill({
     contentType: "text/html",
     body: '<html><body><button id="trigger">Share clip</button></body></html>',
   }));
   await page.goto("/__fs-player-delivery-test");
-  await page.evaluate(async ({ clip, recipients, withSource }) => {
+  await page.evaluate(async ({ clip, recipients, individuallyTagged, withSource }) => {
     const { createMediaProductionRepository } = await import("/src/modules/video-analysis/repositories/mediaProductionRepository.js");
     const { openPlayerClipShare } = await import("/src/modules/video-analysis/controllers/playerClipShareController.js");
     const { localVideoIdentifierForFile } = await import("/src/modules/video-analysis/services/localVideoBridgeService.js");
@@ -30,12 +30,12 @@ async function openDialog(page, { withSource = false } = {}) {
     const file = new File([new Uint8Array([1, 2, 3])], "source.mp4", { type: "video/mp4", lastModified: 10 });
     const videoRef = withSource ? { file, localVideoIdentifier: await localVideoIdentifierForFile(file) } : null;
     trigger.addEventListener("click", () => openPlayerClipShare({
-      clip, recipients, videoRef, trigger,
+      clip, recipients: individuallyTagged, unitRecipients: recipients, videoRef, trigger,
       sourceId: withSource ? "829a87bc-9a8d-4205-966e-fccaa83b6234" : "",
       sourceDurationMs: withSource ? 60_000 : 0,
       repository: createMediaProductionRepository(),
     }));
-  }, { clip, recipients, withSource });
+  }, { clip, recipients, individuallyTagged, withSource });
   await page.getByRole("button", { name: "Share clip" }).click();
   return page.getByRole("dialog");
 }
@@ -71,7 +71,7 @@ test("FS Player resumes an uploaded individual clip with the original disconnect
   expect(calls).toEqual(["player-clip-delivery-status", "resume-player-clip-delivery"]);
 });
 
-test("FS Player explicitly selects unit players and sends one protected upload", async ({ page }) => {
+test("FS Player previews a Squad unit, lets the coach refine it, and sends one protected clip with a message", async ({ page }) => {
   const writes = [];
   let rendered = 0;
   const sha = "a".repeat(64);
@@ -79,7 +79,8 @@ test("FS Player explicitly selects unit players and sends one protected upload",
     const request = route.request();
     if (request.method() === "GET") {
       const params = new URL(request.url()).searchParams;
-      expect(params.get("unitPlayerIds")).toBe(recipients.slice(0, 2).map(({ id }) => id).join(","));
+      const unitPlayers = params.get("unitPlayerIds");
+      if (unitPlayers) expect(unitPlayers).toMatch(/^player-first,player-second(,player-third)?$/);
       expect(params.get("recipientId")).toBe(recipients[0].id);
       return route.fulfill({ json: { deliveries: [] } });
     }
@@ -89,6 +90,7 @@ test("FS Player explicitly selects unit players and sends one protected upload",
     if (body.action === "reserve-portable-media") {
       expect(body.portableMedia).toMatchObject({
         shareMode: "unit",
+        coachMessage: "Step together.\nClose the middle.",
         shareTargets: recipients.slice(0, 2).map(({ id }) => ({ targetType: "player", targetId: id, accessLevel: "view" })),
       });
       return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
@@ -103,7 +105,8 @@ test("FS Player explicitly selects unit players and sends one protected upload",
     if (action === "jobs/render-export") {
       rendered++;
       const spec = JSON.parse(Buffer.from(route.request().headers()["x-football-science-export-spec"], "base64url").toString());
-      expect(spec.exportId).toMatch(/^player-clip-unit-[0-9a-f]{64}$/);
+      expect(spec.exportId).toMatch(/^player-clip-message-[0-9a-f]{64}$/);
+      expect(spec).not.toHaveProperty("coachMessage");
       return route.fulfill({ json: { statusUrl: "/__fs-player-delivery-bridge/render" } });
     }
     if (action === "render") return route.fulfill({ json: {
@@ -113,14 +116,17 @@ test("FS Player explicitly selects unit players and sends one protected upload",
     expect(action).toBe("publish");
     return route.fulfill({ json: { job: { status: "succeeded" } } });
   });
-  const dialog = await openDialog(page, { withSource: true });
+  const dialog = await openDialog(page, { withSource: true, individuallyTagged: recipients.slice(0, 1) });
   await expect(dialog.getByRole("combobox", { name: "Player" })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeHidden();
   await dialog.getByRole("button", { name: "Share as a unit" }).click();
   await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
-  await dialog.getByRole("checkbox", { name: "Second Player" }).check();
-  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
-  await dialog.getByRole("checkbox", { name: "First Player" }).check();
+  await dialog.getByRole("combobox", { name: "Unit", exact: true }).selectOption({ label: "GK + Back Line (3)" });
+  await expect(dialog.getByText("3 selected")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Second Player" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Third Player" }).uncheck();
+  await expect(dialog.getByText("2 selected")).toBeVisible();
+  await dialog.getByLabel("Message to players (optional)").fill("  Step together.\nClose the middle.  ");
   expect(writes).toEqual([]);
   await dialog.getByRole("button", { name: "Share unit clip" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player, Second Player.");

@@ -8,6 +8,7 @@ import { createReviewSections } from "./services/reviewSessionService.js";
 import { createDefaultTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
 import { createInitialMediaProductionState } from "./services/mediaProductionService.js";
 import { createInitialClipIntelligenceState } from "./services/clipAnalyticsService.js";
+import { selectPerformanceSquadPlayers } from "../performance/performance-squad-roster.mjs";
 
 const nonSquadRosterTypes = new Set([
   "academy",
@@ -43,7 +44,7 @@ export function isVideoAnalysisSquadPlayer(player = {}) {
   return true;
 }
 
-function normalizePlayer(player = {}) {
+function normalizePlayer(player = {}, eligibleForUnit = false) {
   const id = String(player.id || player.playerId || player.player_id || "").trim();
   const name = String(player.name || player.playerName || player.player_label || "").trim();
   if (!id || !name) return null;
@@ -52,12 +53,15 @@ function normalizePlayer(player = {}) {
     name,
     number: String(player.number || player.shirtNumber || player.shirt_number || ""),
     position: String(player.position || player.primaryRole || player.role || ""),
+    roleGroup: String(player.roleGroup || "").toLowerCase(),
+    eligibleForUnit,
   };
 }
 
 export function normalizeVideoAnalysisPlayers(state = {}) {
   const players = Array.isArray(state.players) ? state.players : [];
-  return players.filter(isVideoAnalysisSquadPlayer).map(normalizePlayer).filter(Boolean);
+  const eligible = new Set(selectPerformanceSquadPlayers(state));
+  return players.filter(isVideoAnalysisSquadPlayer).map((player) => normalizePlayer(player, eligible.has(player))).filter(Boolean);
 }
 
 export function createInitialVideoAnalysisState(context = {}) {

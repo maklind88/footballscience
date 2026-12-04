@@ -1,5 +1,5 @@
 import { templateHotkeyIssues } from "../services/codingTemplateService.js";
-import { formatCodingHotkey } from "../services/codingHotkeys.js";
+import { formatCodingHotkey, momentHotkeyActions, momentHotkeyIssues, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
@@ -79,7 +79,27 @@ function renderCodeButtonPreview(item = {}) {
   `;
 }
 
-function renderGroupReorderList(groups, selectedGroup, builder) {
+function renderMomentHotkeys(template, issues) {
+  const keys = momentHotkeysForTemplate(template, issues);
+  return `
+    <section class="video-analysis-builder-moment-hotkeys" aria-labelledby="tag-editor-moment-hotkeys">
+      <h3 id="tag-editor-moment-hotkeys">Moment hotkeys</h3>
+      ${momentHotkeyActions.map(([action, label]) => {
+        const issue = issues.get(action);
+        const value = issue ? template.settings?.momentHotkeys?.[action] : keys[action];
+        return `
+          <label>
+            <span>${label}</span>
+            <input type="text" maxlength="40" autocomplete="off" spellcheck="false"
+              data-video-analysis-moment-hotkey="${action}" value="${escapeHtml(formatCodingHotkey(value))}" placeholder="None"${issue ? ` aria-invalid="true" aria-describedby="tag-editor-moment-warning-${action}"` : ""}>
+          </label>
+          ${issue ? `<span id="tag-editor-moment-warning-${action}" class="video-analysis-hotkey-warning">${escapeHtml(issue)}</span>` : ""}
+        `;
+      }).join("")}
+    </section>`;
+}
+
+function renderGroupReorderList(groups, selectedGroup, builder, template, momentIssues) {
   const index = groups.findIndex(group => group.label === selectedGroup);
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups" aria-labelledby="tag-editor-groups">
@@ -114,6 +134,7 @@ function renderGroupReorderList(groups, selectedGroup, builder) {
         </label>
         <button type="button" data-video-analysis-add-button-group aria-label="Add group" title="Add group"${builder.newGroupName?.trim() ? "" : " disabled"}>${playerHeaderIcon("plus")}</button>
       </div>
+      ${renderMomentHotkeys(template, momentIssues)}
     </section>
   `;
 }
@@ -288,7 +309,8 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
     || null;
   const dirty = Boolean(state.codingSession?.templateDirty);
   const saving = state.status === "saving-template";
-  const saveDisabled = saving || !dirty;
+  const momentIssues = momentHotkeyIssues(template);
+  const saveDisabled = saving || !dirty || Boolean(momentIssues.size);
   return `
     <div class="video-analysis-template-overlay" data-video-analysis-template-overlay>
       <div class="video-analysis-template-overlay__backdrop" data-video-analysis-panel-mode="use" aria-hidden="true"></div>
@@ -307,7 +329,7 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
           ${state.status === "error" && state.error ? `<p class="video-analysis-editor-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
         </header>
         <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${saving ? " inert" : ""}>
-          ${renderGroupReorderList(groups, selectedGroup, builder)}
+          ${renderGroupReorderList(groups, selectedGroup, builder, template, momentIssues)}
           ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "")}
           ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}
         </div>

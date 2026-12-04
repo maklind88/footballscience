@@ -86,6 +86,7 @@ import {
   updateCodingButtonField,
   updateCodingButtonMsField,
 } from "./services/codingTemplateService.js";
+import { momentHotkeyIssues, updateMomentHotkey } from "./services/codingHotkeys.js";
 import {
   findReusableSameCategoryClip,
   resolveCodingTargetClip,
@@ -1661,6 +1662,7 @@ function paint(root, state) {
   const focusedLibraryFilter = root.querySelector("[data-video-analysis-library-filter]:focus")?.dataset.videoAnalysisLibraryFilter || "";
   const focusedIntelligenceQuery = Boolean(root.querySelector("[data-video-analysis-intelligence-query]:focus"));
   const focusedReviewNote = root.querySelector("[data-video-analysis-review-note]:focus")?.dataset.videoAnalysisReviewNote || "";
+  const focusedMomentHotkey = root.querySelector("[data-video-analysis-moment-hotkey]:focus")?.dataset.videoAnalysisMomentHotkey || "";
   const focusedButtonField = root.querySelector("[data-video-analysis-button-field]:focus")?.dataset.videoAnalysisButtonField || "";
   const focusedButtonMsField = root.querySelector("[data-video-analysis-button-ms-field]:focus")?.dataset.videoAnalysisButtonMsField || "";
   const focusedTemplateField = root.querySelector("[data-video-analysis-template-field]:focus")?.dataset.videoAnalysisTemplateField || "";
@@ -1724,7 +1726,9 @@ function paint(root, state) {
     togglePlayback,
   });
   const video = preservePaintedVideoElement(root, parkedFsPlayerVideo || previousFsPlayerVideo) || root.querySelector("[data-video-analysis-video]");
-  const nextFocus = focusedDraft
+  const nextFocus = focusedMomentHotkey
+    ? root.querySelector(`[data-video-analysis-moment-hotkey="${focusedMomentHotkey}"]`)
+    : focusedDraft
     ? root.querySelector(`[data-video-analysis-draft="${focusedDraft}"]`)
     : focusedFilter
       ? root.querySelector(`[data-video-analysis-filter="${focusedFilter}"]`)
@@ -3116,7 +3120,7 @@ async function loadCodingTemplates(options = {}) {
 async function saveCodingTemplate(context = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
-  if (state.status === "saving-template") return false;
+  if (state.status === "saving-template" || momentHotkeyIssues(state.template).size) return false;
   try {
     run.store.setState({ status: "saving-template", message: "Saving tag panel.", error: "" });
     const payload = await run.templates.save(state.template);
@@ -5786,6 +5790,15 @@ export function handleInput(event, context = {}) {
   const unitEditorField = target.closest("[data-video-analysis-unit-editor-name]");
   if (unitEditorField) {
     return updateUnitEditorDraft(unitEditorField.dataset.videoAnalysisUnitEditorName, unitEditorField.value, context);
+  }
+  const momentHotkey = target.closest("[data-video-analysis-moment-hotkey]");
+  if (momentHotkey) {
+    run.store.update((state) => ({
+      ...state,
+      template: updateMomentHotkey(state.template || {}, momentHotkey.dataset.videoAnalysisMomentHotkey, momentHotkey.value),
+      codingSession: codingTemplateBuilderPatch(state, {}, true),
+    }));
+    return true;
   }
   const buttonField = target.closest("[data-video-analysis-button-field]");
   if (buttonField) {

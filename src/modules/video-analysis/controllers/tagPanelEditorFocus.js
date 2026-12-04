@@ -70,7 +70,7 @@ export function handleTagPanelEditorKeydown(event, panel) {
     panel.querySelector(closeButton)?.click();
     return true;
   }
-  if ((event.metaKey || event.ctrlKey) && event.target.matches?.('[data-video-analysis-button-field$=":hotkey"]')) {
+  if ((event.metaKey || event.ctrlKey) && event.target.matches?.('[data-video-analysis-button-field$=":hotkey"], [data-video-analysis-moment-hotkey]')) {
     const hotkey = codingHotkeyFromEvent(event);
     if (!hotkey || codingHotkeyIssue(hotkey)) return false;
     event.preventDefault();

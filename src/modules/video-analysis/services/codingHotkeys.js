@@ -58,12 +58,53 @@ export function codingButtonsForHotkey(template, hotkey) {
   return visible.length ? visible : matches.filter(item => (item.targetField || item.type) !== "phase");
 }
 
-export function momentHotkeysForTemplate(template = {}) {
-  const defaults = { mg: "m", unit: "u", Positive: "1", Development: "2" };
-  const fallback = "34567890";
-  const assigned = new Set();
-  return Object.fromEntries(Object.entries(defaults).map(([action, preferred]) => {
-    const key = [preferred, ...fallback].find(candidate =>
+export const momentHotkeyActions = [
+  ["mg", "MG Principle", "m"],
+  ["unit", "Unit", "u"],
+  ["Positive", "Positive", "1"],
+  ["Development", "Development", "2"],
+];
+
+function momentHotkeyOverride(template, action) {
+  const value = template.settings?.momentHotkeys?.[action];
+  return typeof value === "string" ? normalizeCodingHotkey(value) : undefined;
+}
+
+export function updateMomentHotkey(template, action, value) {
+  if (!momentHotkeyActions.some(([id]) => id === action)) return template;
+  return {
+    ...template,
+    settings: {
+      ...template.settings,
+      momentHotkeys: { ...template.settings?.momentHotkeys, [action]: normalizeCodingHotkey(value) },
+    },
+  };
+}
+
+export function momentHotkeyIssues(template = {}) {
+  const issues = new Map();
+  for (const [action] of momentHotkeyActions) {
+    const key = momentHotkeyOverride(template, action);
+    if (!key) continue;
+    const type = codingHotkeyIssue(key);
+    const name = formatCodingHotkey(key);
+    const button = codingButtonsForHotkey(template, key)[0];
+    const sibling = momentHotkeyActions.find(([id]) => id !== action && momentHotkeyOverride(template, id) === key);
+    if (type === "reserved") issues.set(action, `${name} is reserved for a player, browser or system shortcut.`);
+    else if (type === "invalid") issues.set(action, "Use one key, with optional CMD or CTRL.");
+    else if (button || sibling) issues.set(action, `${name} is already used by ${button?.label || sibling?.[1] || "another button"}.`);
+  }
+  return issues;
+}
+
+export function momentHotkeysForTemplate(template = {}, issues = momentHotkeyIssues(template)) {
+  const overrides = new Map(momentHotkeyActions.map(([action]) => [action, momentHotkeyOverride(template, action)]));
+  // Explicit bindings take priority over automatic defaults, but never over another valid button.
+  const assigned = new Set([...overrides].filter(([action, key]) => key && !issues.has(action)).map(([, key]) => key));
+  return Object.fromEntries(momentHotkeyActions.map(([action, , preferred]) => {
+    const override = overrides.get(action);
+    if (override !== undefined) return [action, issues.has(action) ? "" : override];
+    const key = [preferred, ..."34567890"].find(candidate =>
       !assigned.has(candidate) && !codingButtonsForHotkey(template, candidate).length) || "";
     if (key) assigned.add(key);
     return [action, key];

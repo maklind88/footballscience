@@ -272,6 +272,17 @@
 .video-analysis-color-presets button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tag-editor-accent); }
 .video-analysis-hotkey-warning { color: var(--fs-warning, #81501a); font-size: 12px; }
 .video-analysis-hotkey-warning span { display: block; }
+.video-analysis-builder-moment-hotkeys {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-top: 1px solid var(--tag-editor-border);
+}
+.video-analysis-builder-moment-hotkeys h3 { margin: 0 0 3px; font-size: 13px; }
+.video-analysis-builder-moment-hotkeys label {
+  grid-template-columns: minmax(0, 1fr) minmax(76px, .7fr);
+  align-items: center;
+}
 .video-analysis-builder-empty { margin: 0; padding: 12px; color: var(--tag-editor-muted); font-size: 13px; }
 
 @media (max-width: 800px) {

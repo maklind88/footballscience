@@ -212,6 +212,69 @@ test("players, outcomes, Units and MG launchers return to neutral", async ({ pag
   await expect(page.locator(".video-analysis-mg-principle-chip.is-active")).toHaveCount(0);
 });
 
+test("Moment hotkeys are editable, validated and used after a reload", async ({ page }) => {
+  await openPlayer(page);
+  await page.locator('[data-video-analysis-panel-mode="edit"]').click();
+  const editor = page.getByRole("dialog", { name: "Tag panel editor" });
+  const fields = editor.getByRole("region", { name: "Moment hotkeys" });
+  const mg = fields.getByRole("textbox", { name: "MG Principle" });
+  const unit = fields.getByRole("textbox", { name: "Unit" });
+  const positive = fields.getByRole("textbox", { name: "Positive" });
+  const development = fields.getByRole("textbox", { name: "Development" });
+  const save = editor.getByRole("button", { name: "Save panel" });
+  await expect(mg).toHaveValue("M");
+  await expect(unit).toHaveValue("U");
+  await expect(positive).toHaveValue("1");
+  await expect(development).toHaveValue("2");
+
+  await editor.locator('[data-video-analysis-template-select-button="subPhase-build-up"]').click();
+  await editor.getByRole("textbox", { name: "Hotkey", exact: true }).fill("b");
+  await mg.fill("b");
+  await expect(mg).toHaveAccessibleDescription(/already used by Build Up/);
+  await expect(save).toBeDisabled();
+  await mg.fill("cmd+h");
+  await expect(mg).toHaveAccessibleDescription(/reserved/);
+  await mg.press("Meta+b");
+  await expect(mg).toHaveValue("CMD+B");
+  await expect(mg).toBeFocused();
+  await unit.press("Control+b");
+  await expect(unit).toHaveValue("CTRL+B");
+  await positive.fill("7");
+  await development.fill("7");
+  await expect(development).toHaveAccessibleDescription(/already used by Positive/);
+  await expect(save).toBeDisabled();
+  await development.fill("8");
+  await save.click();
+  await expect(editor.getByRole("status")).toHaveText("Saved");
+  const saved = await page.evaluate(() => window.__videoAnalysisRequests.find(r => r.action === "save-coding-template")?.body.template);
+  expect(saved.settings.momentHotkeys).toEqual({ mg: "cmd+b", unit: "ctrl+b", Positive: "7", Development: "8" });
+
+  await page.addInitScript(template => { window.__videoAnalysisSmokeCodingTemplate = template; }, saved);
+  await page.reload();
+  const moment = page.getByRole("region", { name: "Moment tags" });
+  await expect(moment.locator("kbd")).toHaveText(["CMD+B", "CTRL+B", "7", "8"]);
+  await page.keyboard.press("m");
+  await expect(page.getByRole("dialog", { name: "MG Principles" })).toBeHidden();
+  await page.keyboard.press("Meta+b");
+  const mgDialog = page.getByRole("dialog", { name: "MG Principles" });
+  await expect(mgDialog).toBeVisible();
+  await mgDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.keyboard.press("Control+b");
+  await expect(page.locator(".video-analysis-unit-chip").first()).toBeVisible();
+  await page.locator('[data-video-analysis-unit-close][aria-label="Close"]').click();
+
+  await page.locator(buildUp).click();
+  await expect(page.locator(buildUp).locator('[data-feedback-state="confirmed"]')).toBeVisible();
+  for (const [key, label] of [["7", "Positive"], ["8", "Development"]]) {
+    await page.keyboard.press(key);
+    await expect(page.locator(".video-analysis-notifications")).toContainText(`Clip marked ${label}.`);
+  }
+  const savedClips = await writes(page);
+  expect(savedClips.map(r => r.action)).toEqual(["save-tag", "save-clip", "save-clip"]);
+  expect(savedClips.slice(1).map(r => r.body.clip.id)).toEqual([savedClips[1].body.clip.id, savedClips[1].body.clip.id]);
+  expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
+});
+
 test("Outcome shortcuts classify the same sub-phase clip without creating another tag", async ({ page }) => {
   await openPlayer(page);
   await expect(page.locator(".video-analysis-outcome-tag-button .video-analysis-code-button__label")).toHaveText(["Pos", "Dev"]);

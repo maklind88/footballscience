@@ -647,7 +647,7 @@ body .platform-schedule-view.is-active {
 
 .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, auto) 2.75rem 3.5rem;
+  grid-template-columns: 2.75rem 3.5rem 2.75rem 2.75rem;
   align-items: center;
   gap: .4rem;
   max-inline-size: 100%;
@@ -657,19 +657,7 @@ body .platform-schedule-view.is-active {
   overflow: visible;
 }
 
-.schedule-month-label {
-  margin: 0;
-  min-width: 0;
-  padding-inline: .35rem;
-  color: var(--fs-text-strong);
-  font-size: .88rem;
-  font-weight: 650;
-  line-height: 1.3;
-  text-align: center;
-  white-space: normal;
-}
-
-.platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar > button {
+.platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar :is(.schedule-nav-button, .schedule-today-button, .schedule-date-jump-button) {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -686,9 +674,70 @@ body .platform-schedule-view.is-active {
   font-size: 1.1rem;
 }
 
+.schedule-date-jump { position: relative; }
+
+.schedule-date-jump-button {
+  display: grid;
+  place-items: center;
+  background: var(--fs-button-bg);
+  color: var(--fs-text-strong);
+}
+
+.schedule-date-jump-button:is(:hover, [aria-expanded="true"]) {
+  background: var(--fs-button-bg-hover);
+}
+
+.schedule-date-jump-panel {
+  position: absolute;
+  z-index: 60;
+  inset-block-start: calc(100% + .5rem);
+  inset-inline-end: 0;
+  width: min(16rem, calc(100vw - 2.5rem));
+  padding: .5rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
+  box-shadow: var(--fs-shadow);
+}
+
+.schedule-date-jump-panel form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+}
+
+.schedule-date-jump-panel :is(input, button) {
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .3rem .5rem;
+  border: 1px solid var(--fs-input-border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: .88rem;
+}
+
+.schedule-date-jump-panel input {
+  width: 100%;
+  background: var(--fs-input-bg);
+  color: var(--fs-text);
+}
+
+body.is-dark-mode .schedule-date-jump-panel input { color-scheme: dark; }
+
+.schedule-date-jump-panel button[type="submit"] {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+  font-weight: 650;
+}
+
+.schedule-date-jump-panel button[type="submit"]:hover {
+  background: var(--fs-control-action-hover);
+}
+
 @media (max-width: 540px) {
   .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
-    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem 3.5rem;
+    grid-template-columns: 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem;
     width: 100%;
   }
 }

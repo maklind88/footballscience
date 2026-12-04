@@ -16,6 +16,7 @@ import {
   upsertScheduleEventFromValues,
 } from "./schedule-actions.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
+import { bindScheduleDateJump } from "./schedule-date-jump.mjs";
 import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
 import { cloneScheduleState, formatScheduleDateValue, parseScheduleDateValue } from "./schedule-state.mjs";
@@ -2004,6 +2005,16 @@ export function createScheduleWorkspaceController(options = {}) {
       shiftWindow(getScheduleNavigationStepForState(getState()));
     });
     ui.scheduleTodayButton?.addEventListener?.("click", jumpToToday);
+    bindScheduleDateJump(ui.scheduleWorkspace, {
+      getDate: () => ensureState()?.selectedDate,
+      onSelect: (dateValue) => {
+        selectDate(dateValue, {
+          plannerWindowMonths: getPlannerVisibleMonthCount(),
+          scrollIntoView: true,
+        });
+        focusPlannerDate(dateValue);
+      },
+    });
     ui.schedulePlannerGrid?.addEventListener?.("click", handlePlannerClick);
     ui.schedulePlannerGrid?.addEventListener?.("dblclick", handlePlannerDblClick);
     ui.schedulePlannerGrid?.addEventListener?.("submit", handlePlannerSubmit);

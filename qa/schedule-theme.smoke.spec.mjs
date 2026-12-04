@@ -114,6 +114,7 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const previous = navigation.getByRole("button", { name: "Previous month", exact: true });
       const nextMonth = navigation.getByRole("button", { name: "Next month", exact: true });
       const today = navigation.getByRole("button", { name: "Today", exact: true });
+      const jump = navigation.getByRole("button", { name: "Go to date", exact: true });
       const interval = navigation.locator("#scheduleMonthTitle");
       const note = schedule.locator(".schedule-planner-note-indicator").first();
       const board = schedule.locator(".schedule-board-card");
@@ -125,8 +126,10 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       await expect(teamName).toHaveText("North Carolina Courage");
       await expect(crest).toBeVisible();
       await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-      await expect(interval).toBeVisible();
+      await expect(interval).toHaveAttribute("aria-live", "polite");
+      await expect(interval).toHaveClass("workspace-top-card__status");
       await expect(interval).toHaveText(/^September - /);
+      await expect(navigation.getByRole("button")).toHaveCount(4);
       await expect(previous).toHaveAttribute("id", "schedulePrevMonthButton");
       await expect(nextMonth).toHaveAttribute("id", "scheduleNextMonthButton");
       await expect(today).toHaveAttribute("id", "scheduleTodayButton");
@@ -167,7 +170,9 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const next = await months.nth(1).boundingBox();
       const header = await hero.boundingBox();
       const boardBox = await board.boundingBox();
-      await expectContained(header, [crest, title, teamName, navigation, previous, interval, nextMonth, today]);
+      await expectContained(header, [crest, title, teamName, navigation, previous, today, nextMonth, jump]);
+      const controls = await Promise.all([previous, today, nextMonth, jump].map(control => control.boundingBox()));
+      expect(controls.map(control => control.x)).toEqual(controls.map(control => control.x).sort((a, b) => a - b));
       expect(Math.abs(header.x - boardBox.x)).toBeLessThan(1);
       expect(Math.abs(header.width - boardBox.width)).toBeLessThan(1);
       if (width <= 540) {
@@ -175,7 +180,6 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
         expect(next.y).toBeGreaterThanOrEqual(first.y + first.height);
       } else {
         expect(header.height).toBeLessThanOrEqual(100);
-        expect(await interval.evaluate((el) => el.offsetHeight)).toBeLessThan(31);
         expect(first.y).toBe(next.y);
         expect(Math.abs(first.width - next.width)).toBeLessThan(1);
         const monthEnd = await months.first().locator(".schedule-planner-day").last().boundingBox();

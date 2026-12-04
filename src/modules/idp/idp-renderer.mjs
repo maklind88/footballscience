@@ -824,6 +824,32 @@ function goalProgress(goal = {}) {
   return Math.max(0, Math.min(100, Math.round((current / target) * 100)));
 }
 
+function renderGoalActions(goal, options) {
+  const id = escapeHtml(goal.id);
+  return `
+    <div class="idp-goal-actions" role="group" aria-label="Goal actions">
+      ${canSharePlayerDevelopment(options) ? renderIdpPlayerSharingButton("goal", goal) : ""}
+      <button type="button" data-idp-goal-checkin="${id}" aria-label="Check-in" title="Check-in">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-2M8 13l2.5 2.5L16 10"/>
+          <rect x="8" y="3" width="8" height="4" rx="1"/>
+        </svg>
+      </button>
+      <button type="button" data-idp-edit-goal="${id}" aria-label="Edit" title="Edit">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Zm9.5-14 4.5 4.5"/>
+        </svg>
+      </button>
+      <button type="button" data-idp-archive-goal="${id}" aria-label="Archive" title="Archive">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="4" width="18" height="4" rx="1"/>
+          <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8m-10 5h6"/>
+        </svg>
+      </button>
+    </div>
+  `;
+}
+
 function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   const checkins = goalCheckins(detail, goal.id);
   const linkedFocus = (detail.focuses || []).find((focus) => focus.id === goal.focusId);
@@ -836,11 +862,12 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
   return `
     <article class="idp-goal-card${isLeadership ? " is-leadership" : ""}">
       <header>
-        <div>
+        <div class="idp-goal-meta">
           <span>${escapeHtml(label)}</span>
-          <strong>${escapeHtml(goal.title || "Development goal")}</strong>
+          ${status.toLowerCase() === "active" ? "" : `<small class="idp-goal-status is-${escapeHtml(statusTone(status))}">${escapeHtml(status)}</small>`}
         </div>
-        ${status.toLowerCase() === "active" ? "" : `<small class="idp-goal-status is-${escapeHtml(statusTone(status))}">${escapeHtml(status)}</small>`}
+        <strong>${escapeHtml(goal.title || "Development goal")}</strong>
+        ${canEdit ? renderGoalActions(goal, options) : ""}
       </header>
       ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ""}
       <small class="idp-goal-focus-label">Focus: ${escapeHtml(linkedFocus?.title || (goal.focusId ? "Archived focus" : "No focus"))}</small>
@@ -856,14 +883,6 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
       ${renderPlayerGoalAttempts(playerAttempts)}
       <div class="idp-goal-footer">
         <small>${escapeHtml(latest.note ? `Latest: ${latest.note}` : latest.checkinOn ? `Last check-in ${formatShortDate(latest.checkinOn)}` : goal.dueOn ? `Due ${formatShortDate(goal.dueOn)}` : "No check-in yet")}</small>
-        ${canEdit ? `
-          <div class="idp-goal-actions">
-            ${canSharePlayerDevelopment(options) ? renderIdpPlayerSharingButton("goal", goal) : ""}
-            <button type="button" data-idp-goal-checkin="${escapeHtml(goal.id)}">Check-in</button>
-            <button type="button" data-idp-edit-goal="${escapeHtml(goal.id)}">Edit</button>
-            <button type="button" data-idp-archive-goal="${escapeHtml(goal.id)}">Archive</button>
-          </div>
-        ` : ""}
       </div>
     </article>
   `;

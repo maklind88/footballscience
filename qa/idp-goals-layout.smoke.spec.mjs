@@ -6,7 +6,7 @@ for (const width of [1450, 390]) {
     const profile = { playerId: "p1", playerName: "Carly Wickenheiser" };
     const focus = { id: "main-focus", focusLevel: "main", status: "Active", title: "Drive ball in Zone 2, change corridor and time blindside runs into the box while keeping the far-side passing lane available" };
     const goal = {
-      id: "goal-1", playerId: "p1", title: "Playing slower with more touches on the ball under pressure",
+      id: "4765b949-4f59-4303-9d91-1515353b0103", playerId: "p1", title: "Playing slower with more touches on the ball under pressure",
       description: "Recognise the available space before receiving and choose the next action with composure.",
       goalRole: "supporting", category: "Psychological", status: "active",
       metricLabel: "Player observations of composed decisions under pressure", metricType: "count",
@@ -24,8 +24,19 @@ for (const width of [1450, 390]) {
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>',
     }));
-    await page.route("**/api/idp?*", (route) => {
-      const action = new URL(route.request().url()).searchParams.get("action");
+    await page.route("**/api/idp**", (route) => {
+      const request = route.request();
+      expect(request.method()).toBe("GET");
+      const params = new URL(request.url()).searchParams;
+      const action = params.get("action");
+      if (action === "player-sharing") {
+        if (!params.has("kind")) return route.fulfill({ json: { sharing: { items: [] } } });
+        expect(params.get("kind")).toBe("goal");
+        expect(params.get("id")).toBe(goal.id);
+        return route.fulfill({ json: { sharing: { item: {
+          id: goal.id, kind: "goal", title: goal.title, revision: 0, sourceVersion: 1,
+        } } } });
+      }
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : {
         profile, focuses: [focus], goals, playerGoalAttempts,
         goalCheckins: [
@@ -41,7 +52,10 @@ for (const width of [1450, 390]) {
         const root = document.getElementById("idpWorkspace");
         root.addEventListener("click", module.handleClick);
         root.addEventListener("input", module.handleInput);
-        module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true });
+        module.render({
+          ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+          teamName: "North Carolina Courage", currentUser: { role: "coach" },
+        });
       });
       await page.locator('[data-idp-player="p1"]').click();
       await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
@@ -64,6 +78,26 @@ for (const width of [1450, 390]) {
     const statusBadges = card.locator(".idp-goal-status");
     await expect(card).toHaveCount(1);
     await expect(statusBadges).toHaveCount(0);
+    const actions = card.locator("header").getByRole("group", { name: "Goal actions" });
+    await expect(actions.getByRole("button")).toHaveCount(4);
+    await expect(actions.locator('svg[aria-hidden="true"]')).toHaveCount(4);
+    await expect(card.locator(".idp-goal-footer button")).toHaveCount(0);
+    const actionsBox = await actions.boundingBox();
+    const headerBox = await card.locator("header").boundingBox();
+    expect(headerBox.x + headerBox.width - actionsBox.x - actionsBox.width).toBeLessThan(1);
+    expect((await card.locator("header > strong").boundingBox()).y).toBeGreaterThanOrEqual(actionsBox.y + actionsBox.height);
+    await actions.getByRole("button", { name: "Share goal with player" }).locator("svg").click();
+    const sharing = page.getByRole("dialog", { name: "Share goal" });
+    await expect(sharing.getByText(goal.title, { exact: true })).toBeVisible();
+    await sharing.getByRole("button", { name: "Close", exact: true }).click();
+    await actions.getByRole("button", { name: "Check-in", exact: true }).locator("svg").click();
+    const checkin = page.getByRole("dialog", { name: "Goal check-in" });
+    await expect(checkin.locator('[name="goalId"]')).toHaveValue(goal.id);
+    await checkin.getByRole("button", { name: "Cancel", exact: true }).click();
+    await actions.getByRole("button", { name: "Archive", exact: true }).locator("svg").click();
+    const archive = page.getByRole("alertdialog", { name: "Archive goal?" });
+    await expect(archive.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+    await archive.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByText("Archived goal", { exact: true })).toHaveCount(0);
     await expect(card).toContainText(goal.metricLabel);
     await expect(card.locator(".idp-goal-footer")).toContainText(note);

@@ -295,7 +295,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   const observationShare = page.getByRole("button", { name: "Share observation with player", exact: true });
   await expect(focusShare.locator("svg")).toBeVisible();
   await expect(observationShare.locator("svg")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Share goal with player", exact: true })).toHaveText("Share with player");
+  await expect(page.getByRole("button", { name: "Share goal with player", exact: true }).locator("svg")).toBeVisible();
 
   const focusTip = focusShare.locator(".idp-share-tooltip");
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");

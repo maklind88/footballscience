@@ -36,8 +36,7 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
   const tracksStatus = batchStatusKinds.has(kind);
-  const iconOnly = tracksStatus || kind === "exercise";
-  return `<button type="button" class="idp-share-record-button${iconOnly ? " idp-share-icon-button" : ""}" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${tracksStatus ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${iconOnly ? renderPlayerShareIcon() : "Share with player"}</button>`;
+  return `<button type="button" class="idp-share-record-button idp-share-icon-button" data-idp-share-kind="${label}" data-idp-share-id="${record.id}" aria-label="Share ${label} with player"${tracksStatus ? ' data-idp-share-status="pending" aria-description="Checking sharing status."' : ""}>${renderPlayerShareIcon()}</button>`;
 }
 
 function validItem(item, kind, id) {

@@ -133,6 +133,76 @@ test("staff publishing requires active scoped Staff, an exact tagged roster play
   assert.equal((await check(staffDependencies({ video_clip_instances: { match_id: matchId, video_id: videoId, status: "archived" } }))).status, 400);
 });
 
+test("player clip reference reads overlap after the match check and keep validation precedence", { timeout: 2000 }, async () => {
+  const input = portable.normalizePortableReservation(reservation(), staff);
+  const dependencies = staffDependencies({ video_videos: null });
+  const checked = [];
+  let release;
+  const allReads = new Promise((resolve) => { release = resolve; });
+  const result = await governance.validateReservationReferences(input, staff, {
+    ...dependencies,
+    async readRows(table, params) {
+      checked.push(table);
+      if (checked.length === 6) release();
+      if (["video_videos", "video_sources", "video_clip_instances", "video_export_manifests"].includes(table)) {
+        await allReads;
+        if (table === "video_export_manifests") throw new Error("Later read interrupted");
+      }
+      return dependencies.readRows(table, params);
+    },
+  });
+  assert.deepEqual(checked, [
+    "video_clip_players", "video_matches", "video_videos", "video_sources", "video_clip_instances", "video_export_manifests",
+  ]);
+  assert.deepEqual(result, { ok: false, status: 400, reason: "The portable review video does not belong to this team and match." });
+
+  const generic = reservation();
+  delete generic.delivery;
+  checked.length = 0;
+  await governance.validateReservationReferences(portable.normalizePortableReservation(generic, staff), staff, {
+    ...dependencies,
+    readRows(table, params) {
+      checked.push(table);
+      return dependencies.readRows(table, params);
+    },
+  });
+  assert.deepEqual(checked, ["video_matches", "video_videos"]);
+});
+
+test("portable quota filters expired uploads before applying the row limit", async (t) => {
+  const now = Date.parse(sharedAt);
+  const timestamp = new Date(now).toISOString();
+  t.mock.method(Date, "now", () => now);
+  const input = portable.normalizePortableReservation(reservation(), staff);
+  const uploading = { status: "uploading", upload_expires_at: sharedAt, size_bytes: 2_104_000 };
+  const ready = { ...uploading, status: "ready" };
+  const readRows = (rows) => async (table, params) => {
+    assert.equal(table, "video_portable_media_assets");
+    assert.equal(params.get("organization_id"), "eq.club-ncc");
+    assert.equal(params.get("team_id"), "eq.team-ncc-first");
+    assert.equal(params.get("owner_id"), `eq.${actorId}`);
+    assert.equal(params.get("or"), `(status.eq.ready,and(status.eq.uploading,upload_expires_at.gt.${timestamp}))`);
+    assert.equal(params.get("limit"), "120");
+    return { ok: true, payload: rows.filter((row) => row.status === "ready" || (
+      row.status === "uploading" && Date.parse(row.upload_expires_at) > now
+    )).slice(0, Number(params.get("limit"))) };
+  };
+
+  const expiredAttempts = Array(600).fill(uploading);
+  const sharedClips = Array(119).fill(ready);
+  const at119 = [...expiredAttempts, ...sharedClips];
+  const at120 = [...at119, { ...uploading, upload_expires_at: new Date(now + 1000).toISOString() }];
+  assert.deepEqual(await governance.portableOwnerQuota(input, readRows(at119)), { ok: true });
+  assert.equal((await governance.portableOwnerQuota(input, readRows(at120))).status, 429);
+
+  const gib = 1024 ** 3;
+  const generic = { ...reservation(), delivery: undefined, sizeBytes: 10 * gib };
+  const review = portable.normalizePortableReservation(generic, staff);
+  const largeReviews = Array(12).fill({ ...ready, size_bytes: 20 * gib });
+  assert.deepEqual(await governance.portableOwnerQuota(review, readRows(largeReviews)), { ok: true });
+  assert.equal((await governance.portableOwnerQuota({ ...review, sizeBytes: review.sizeBytes + 1 }, readRows(largeReviews))).status, 429);
+});
+
 function mockPortableCompletion(t, { initial = {}, readObject = validPortableObject, loseReadyResponse = false } = {}) {
   for (const [key, value] of Object.entries({ SUPABASE_URL: config.url, SUPABASE_SECRET_KEY: config.serviceRoleKey })) {
     const previous = process.env[key];

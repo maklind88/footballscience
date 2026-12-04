@@ -20,6 +20,7 @@ async function openSchedule(page, mode = "light") {
       events: [
         { id: "existing", date: "2027-01-06", type: "off", title: "Existing plan" },
         { id: "recovery", date: "2027-01-07", type: "recovery", title: "Recovery" },
+        { id: "combined", date: "2027-01-09", type: "training", title: "Training/IDP" },
       ],
     }));
   }, mode);
@@ -50,9 +51,12 @@ for (const [width, height, mode] of [[1418, 754, "light"], [320, 540, "dark"]]) 
     });
     const menu = page.getByRole("menu", { name: menuName });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Training", "Lift", "Match", "Travel", "Other", "Add note", "Paste here"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Training", "Lift", "IDP", "Match", "Travel", "Other", "Add note", "Paste here"]);
     await expect(menu.getByRole("menuitem", { name: "Lift" }).locator("span")).toHaveCSS(
       "background-color", mode === "dark" ? "rgb(107, 213, 153)" : "rgb(37, 129, 71)"
+    );
+    await expect(menu.getByRole("menuitem", { name: "IDP", exact: true }).locator("span")).toHaveCSS(
+      "background-color", mode === "dark" ? "rgb(142, 220, 245)" : "rgb(55, 141, 182)"
     );
     const box = await menu.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(11);
@@ -164,6 +168,8 @@ test("Planner quick actions support keyboard focus, add, note and confirmed past
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Lift" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "IDP", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Match" })).toBeFocused();
   await page.keyboard.press("End");
   await expect(menu.getByRole("menuitem", { name: "Add note" })).toBeFocused();
@@ -267,6 +273,21 @@ test("Planner adds Lift and saves, copies and edits an Other event without chang
   await expect(edit.getByRole("textbox", { name: "Event name" })).toBeFocused();
   await edit.getByRole("button", { name: "Cancel" }).click();
   await expect(edit).toHaveCount(0);
+});
+
+test("Planner quick add appends a light-blue IDP without recoloring Training/IDP", async ({ page }) => {
+  await openSchedule(page);
+  const date = "2027-01-09";
+  const row = day(page, date);
+  const combined = row.getByRole("button", { name: "Training/IDP", exact: true });
+  const idp = row.getByRole("button", { name: "IDP", exact: true });
+  await dateButton(page, date).press("Shift+F10");
+  await page.getByRole("menu", { name: menuName }).getByRole("menuitem", { name: "IDP", exact: true }).click();
+  await expect(row.locator("[data-planner-event-id]")).toHaveText(["Training/IDP", "IDP"]);
+  await expect(idp).toHaveCSS("background-color", "rgb(216, 239, 251)");
+  await page.reload();
+  await expect(combined).toHaveClass(/is-training/);
+  await expect(idp).toHaveClass(/is-idp/);
 });
 
 test("Planner quick add appends Lift after Training and manual reordering persists", async ({ page }) => {

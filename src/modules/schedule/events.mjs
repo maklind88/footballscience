@@ -181,9 +181,11 @@ export function getSchedulePlannerOrderFields(event) {
 }
 
 export function getSchedulePlannerTone(event) {
-  return event.type === "training" && normalizeText(event.title).toLowerCase() === "lift"
-    ? "lift"
-    : scheduleEventTypes[event.type]?.tone ?? "training";
+  if (event.type === "training") {
+    const title = normalizeText(event.title).toLowerCase();
+    if (title === "lift" || title === "idp") return title;
+  }
+  return scheduleEventTypes[event.type]?.tone ?? "training";
 }
 
 export function normalizeScheduleState(rawValue, options = {}) {

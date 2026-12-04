@@ -67,6 +67,7 @@ function inferScheduleTypeFromPlannerTitle(title = "", fallbackType = "training"
 const plannerQuickActions = Object.freeze([
   Object.freeze({ key: "training", label: "Training", title: "Training", type: "training" }),
   Object.freeze({ key: "lift", label: "Lift", title: "Lift", type: "training" }),
+  Object.freeze({ key: "idp", label: "IDP", title: "IDP", type: "training" }),
   Object.freeze({ key: "match", label: "Match", title: "Match", type: "match" }),
   Object.freeze({ key: "travel", label: "Travel", title: "Travel", type: "travel" }),
   Object.freeze({ key: "other", label: "Other", type: "other" }),
@@ -1168,7 +1169,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const gap = 8;
     // Match the menu's CSS size limits, including on short screens.
     const overlayWidth = Math.min(216, viewportWidth - margin * 2);
-    const overlayHeight = Math.min(plannerDateSelection.size() > 1 ? 320 : 288, viewportHeight - margin * 2);
+    const overlayHeight = Math.min(plannerDateSelection.size() > 1 ? 352 : 320, viewportHeight - margin * 2);
     const left = rawX + overlayWidth + gap + margin <= viewportWidth ? rawX + gap : rawX - overlayWidth - gap;
     const top = rawY + overlayHeight + gap + margin <= viewportHeight ? rawY + gap : rawY - overlayHeight - gap;
     return {

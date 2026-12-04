@@ -1,4 +1,6 @@
 import { canViewHomeTask } from "./tasks.mjs";
+import { clampHomeSeasonDate } from "./home-season-dates.mjs";
+import { createHomeSeasonPicker } from "./home-season-picker.mjs";
 
 export const dashboardTaskStorageKey = "football-dashboard-tasks-v1";
 export const dashboardTutorialPrefsStorageKey = "football-dashboard-tutorial-prefs-v1";
@@ -32,6 +34,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     homeContextSelectors,
     homeCardsRenderer,
     scheduleMonthRenderer,
+    getSeasonAuthToken = noop,
     taskStorageKey = dashboardTaskStorageKey,
     tutorialPrefsStorageKey = dashboardTutorialPrefsStorageKey,
     newsSeenStorageKey = dashboardNewsSeenStorageKey,
@@ -73,6 +76,21 @@ export function createDashboardRuntimeController(dependencies = {}) {
   let popupsScheduledForUserId = null;
   let schedulePreviewMonthValue = "";
   let schedulePreviewSelectedDate = "";
+  let homeSeason = null;
+
+  const seasonPicker = createHomeSeasonPicker({
+    root: getElement("homeSeasonPicker"),
+    getAuthToken: getSeasonAuthToken,
+    doc: documentRef,
+    win,
+    onSelect: (season) => {
+      if (season?.id === homeSeason?.id && season?.startsOn === homeSeason?.startsOn && season?.endsOn === homeSeason?.endsOn) return;
+      homeSeason = season;
+      schedulePreviewMonthValue = "";
+      schedulePreviewSelectedDate = "";
+      if (getActiveWorkspaceId() === "home") Promise.resolve().then(renderCards).catch(noop);
+    },
+  });
 
   function getHomeClubIdentity(currentUser) {
     const structure = getPlatformStructureState();
@@ -198,7 +216,9 @@ export function createDashboardRuntimeController(dependencies = {}) {
   function getSessionPlannerState() { return homeContextSelectors.getSessionPlannerState(); }
   function getTodayValue() { return homeContextSelectors.getTodayValue(); }
   function getSessionTotalMinutes(session) { return homeContextSelectors.getSessionTotalMinutes(session); }
-  function getHomeContext(currentUser, users, tasks) { return homeContextSelectors.getHomeContext(currentUser, users, tasks); }
+  function getHomeContext(currentUser, users, tasks, season) {
+    return homeContextSelectors.getHomeContext(currentUser, users, tasks, season);
+  }
 
   function readAppearanceState() {
     return normalizeAppearanceConfig(readAppearanceRaw(appearanceStorageKey) || {});
@@ -369,9 +389,12 @@ export function createDashboardRuntimeController(dependencies = {}) {
       todayValue: options.todayValue || homeContextSelectors?.getTodayValue?.(),
       monthValue: schedulePreviewMonthValue,
       selectedDate: schedulePreviewSelectedDate,
+      season: homeSeason,
     }) || "";
     if (options.focusSelector) {
-      preview.querySelector?.(options.focusSelector)?.focus?.();
+      const target = preview.querySelector?.(options.focusSelector);
+      const focusTarget = target?.disabled ? preview.querySelector("[data-dashboard-select-schedule-date]") : target;
+      focusTarget?.focus?.();
     }
   }
 
@@ -394,16 +417,18 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
     const currentUser = getCurrentUser();
     if (!currentUser) {
+      seasonPicker.reset();
       ui.dashboardGrid.innerHTML = "";
       if (schedulePreview) {
         schedulePreview.innerHTML = "";
       }
       return;
     }
+    if (getActiveWorkspaceId() === "home") seasonPicker.refresh(currentUser.id);
     syncHomeClubIdentity(currentUser);
     const users = getUsers().filter((user) => user.status === "active");
     const context = {
-      ...getHomeContext(currentUser, users, readTasks()),
+      ...getHomeContext(currentUser, users, readTasks(), homeSeason),
       canViewLeaderboard: Boolean(canViewLeaderboard()),
     };
     const appearance = readAppearanceState();
@@ -458,7 +483,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
       return true;
     }
     const schedulePreviousButton = event.target.closest("[data-dashboard-schedule-prev]");
-    if (schedulePreviousButton) {
+    if (schedulePreviousButton && !schedulePreviousButton.disabled) {
       schedulePreviewMonthValue = scheduleMonthRenderer?.shiftMonthValue?.(
         schedulePreviousButton.dataset.dashboardScheduleMonth,
         -1
@@ -468,7 +493,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
       return true;
     }
     const scheduleNextButton = event.target.closest("[data-dashboard-schedule-next]");
-    if (scheduleNextButton) {
+    if (scheduleNextButton && !scheduleNextButton.disabled) {
       schedulePreviewMonthValue = scheduleMonthRenderer?.shiftMonthValue?.(
         scheduleNextButton.dataset.dashboardScheduleMonth,
         1
@@ -477,7 +502,8 @@ export function createDashboardRuntimeController(dependencies = {}) {
       renderSchedulePreview({ focusSelector: "[data-dashboard-schedule-next]" });
       return true;
     }
-    if (event.target.closest("[data-dashboard-schedule-today]")) {
+    const scheduleTodayButton = event.target.closest("[data-dashboard-schedule-today]");
+    if (scheduleTodayButton && !scheduleTodayButton.disabled) {
       schedulePreviewMonthValue = "";
       schedulePreviewSelectedDate = getTodayValue();
       renderSchedulePreview({ focusSelector: "[data-dashboard-schedule-today]" });
@@ -537,7 +563,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     const presentationButton = event.target.closest("[data-dashboard-open-presentation]");
     if (presentationButton) {
       const card = presentationButton.closest("[data-dashboard-presentation-card]");
-      const dateValue = schedulePreviewSelectedDate || getTodayValue();
+      const dateValue = schedulePreviewSelectedDate || clampHomeSeasonDate(getTodayValue(), homeSeason);
       const meetingType = card?.dataset.dashboardPresentationType || "team";
       openPresentationMode(dateValue, meetingType);
       return true;

@@ -152,7 +152,13 @@
   font-size: 0.58rem;
 }
 
-.dashboard-schedule-controls button:hover,
+.dashboard-schedule-controls button:disabled,
+.dashboard-schedule-day.is-outside-season {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dashboard-schedule-controls button:not(:disabled):hover,
 .dashboard-schedule-controls button:focus-visible {
   border-color: rgba(10, 132, 255, 0.45);
   color: #065ca8;
@@ -201,7 +207,7 @@
   transition: border-color 120ms ease, background 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
-.dashboard-schedule-day:hover,
+.dashboard-schedule-day:not(:disabled):hover,
 .dashboard-schedule-day:focus-visible {
   border-color: rgba(29, 29, 31, 0.28);
   background: #fff;

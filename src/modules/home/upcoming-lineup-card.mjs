@@ -195,6 +195,7 @@ export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = String) 
   const lineup = context.upcomingLineup || selectHomeUpcomingLineup();
   const history = Array.isArray(lineup.history) ? lineup.history : [];
   const matchMeta = cleanText(lineup.meta || lineup.dateValue);
+  const seasonHasEnded = Boolean(context.season && context.season.endsOn < context.todayValue);
 
   return `
     <article class="dashboard-panel dashboard-upcoming-lineup-card" aria-label="Upcoming match selection">
@@ -233,9 +234,10 @@ export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = String) 
         `
         : `
           <div class="dashboard-match-gateway-empty">
+            ${seasonHasEnded ? "<strong>This season has ended</strong>" : `
             <strong>No upcoming match</strong>
             <span>Add the next fixture in Schedule to prepare its squad and Starting XI.</span>
-            <button type="button" class="secondary dashboard-link-button" data-open-workspace="schedule">Open schedule</button>
+            <button type="button" class="secondary dashboard-link-button" data-open-workspace="schedule">Open schedule</button>`}
           </div>
         `}
       <footer class="dashboard-match-gateway-footer">

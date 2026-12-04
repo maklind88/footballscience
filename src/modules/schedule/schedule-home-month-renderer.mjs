@@ -5,6 +5,7 @@ import {
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
 import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
+import { clampHomeSeasonDate, isDateInHomeSeason } from "../home/home-season-dates.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -52,24 +53,28 @@ export function createScheduleHomeMonthRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
   const getNow = typeof options.getNow === "function" ? options.getNow : () => new Date();
 
-  function renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate) {
+  function renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate, season) {
     if (date.getMonth() !== monthIndex) {
       return '<span class="dashboard-schedule-day-spacer" aria-hidden="true"></span>';
     }
 
     const dateValue = formatScheduleDateValue(date);
-    const events = eventsByDate.get(dateValue) || [];
-    const mainEvent = getMainEvent(events);
-    const tone = scheduleEventTypes[mainEvent?.type]?.tone || "";
-    const colorStyle = mainEvent?.type === "other"
-      ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(mainEvent.color)]}"`
-      : "";
     const dateLabel = new Intl.DateTimeFormat("en-GB", {
       weekday: "long",
       day: "numeric",
       month: "long",
       year: "numeric",
     }).format(date);
+    if (!isDateInHomeSeason(dateValue, season)) {
+      return `<button type="button" class="dashboard-schedule-day is-outside-season" aria-label="${escapeHtml(`${dateLabel}. Outside selected season`)}" disabled>${date.getDate()}</button>`;
+    }
+
+    const events = eventsByDate.get(dateValue) || [];
+    const mainEvent = getMainEvent(events);
+    const tone = scheduleEventTypes[mainEvent?.type]?.tone || "";
+    const colorStyle = mainEvent?.type === "other"
+      ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(mainEvent.color)]}"`
+      : "";
     const eventLabel = mainEvent?.title || scheduleEventTypes[mainEvent?.type]?.label || "";
     const accessibleLabel = eventLabel ? `${dateLabel}. ${eventLabel}` : dateLabel;
 
@@ -106,16 +111,20 @@ export function createScheduleHomeMonthRenderer(options = {}) {
   }
 
   function render(context = {}) {
+    const { season = null } = context;
     const today = parseScheduleDateValue(context.todayValue, getNow());
     const todayValue = formatScheduleDateValue(today);
-    const displayedMonth = getMonthAnchor(context.monthValue, today);
+    const requestedDate = formatScheduleDateValue(parseScheduleDateValue(context.monthValue, today));
+    const displayedMonth = getMonthAnchor(clampHomeSeasonDate(requestedDate, season), today);
     const displayedMonthValue = formatScheduleDateValue(displayedMonth);
+    const displayedMonthKey = displayedMonthValue.slice(0, 7);
+    const atFirstMonth = season && displayedMonthKey === season.startsOn.slice(0, 7);
+    const atLastMonth = season && displayedMonthKey === season.endsOn.slice(0, 7);
     const year = displayedMonth.getFullYear();
     const monthIndex = displayedMonth.getMonth();
-    const selectedDate = String(context.selectedDate || "").startsWith(
-      `${year}-${String(monthIndex + 1).padStart(2, "0")}-`
-    )
-      ? String(context.selectedDate)
+    const requestedSelection = String(context.selectedDate || "");
+    const selectedDate = requestedSelection.startsWith(`${displayedMonthKey}-`) && isDateInHomeSeason(requestedSelection, season)
+      ? requestedSelection
       : "";
     const visibleTypes = new Set(
       Array.isArray(context.state?.visibleEventTypes)
@@ -123,7 +132,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
         : Object.keys(scheduleEventTypes)
     );
     const monthEvents = (Array.isArray(context.state?.events) ? context.state.events : []).filter(
-      (event) => event?.date?.startsWith(`${year}-${String(monthIndex + 1).padStart(2, "0")}-`) && visibleTypes.has(event.type)
+      (event) => event?.date?.startsWith(`${displayedMonthKey}-`) && isDateInHomeSeason(event.date, season) && visibleTypes.has(event.type)
     );
     const eventsByDate = new Map();
     monthEvents.forEach((event) => {
@@ -141,9 +150,9 @@ export function createScheduleHomeMonthRenderer(options = {}) {
             <h2>${escapeHtml(monthLabel)}</h2>
           </div>
           <div class="dashboard-schedule-controls" aria-label="Calendar month navigation">
-            <button type="button" data-dashboard-schedule-prev data-dashboard-schedule-month="${escapeHtml(displayedMonthValue)}" aria-label="Previous month">&larr;</button>
-            <button type="button" class="dashboard-schedule-today-button" data-dashboard-schedule-today aria-label="Go to today">Today</button>
-            <button type="button" data-dashboard-schedule-next data-dashboard-schedule-month="${escapeHtml(displayedMonthValue)}" aria-label="Next month">&rarr;</button>
+            <button type="button" data-dashboard-schedule-prev data-dashboard-schedule-month="${escapeHtml(displayedMonthValue)}" aria-label="Previous month"${atFirstMonth ? " disabled" : ""}>&larr;</button>
+            <button type="button" class="dashboard-schedule-today-button" data-dashboard-schedule-today aria-label="Go to today"${isDateInHomeSeason(todayValue, season) ? "" : " disabled"}>Today</button>
+            <button type="button" data-dashboard-schedule-next data-dashboard-schedule-month="${escapeHtml(displayedMonthValue)}" aria-label="Next month"${atLastMonth ? " disabled" : ""}>&rarr;</button>
           </div>
         </header>
         <div class="dashboard-schedule-weekdays" aria-hidden="true">
@@ -151,7 +160,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
         </div>
         <div class="dashboard-schedule-days">
           ${getMonthGridDates(year, monthIndex)
-            .map((date) => renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate))
+            .map((date) => renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate, season))
             .join("")}
         </div>
         ${renderLegend(monthEvents)}

@@ -1,5 +1,6 @@
 import { selectHomeTaskQueues } from "./tasks.mjs";
 import { selectHomeUpcomingLineup } from "./upcoming-lineup-card.mjs";
+import { isDateInHomeSeason } from "./home-season-dates.mjs";
 
 function addCalendarDays(date, days) {
   const nextDate = new Date(date);
@@ -111,8 +112,8 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     return Boolean(event.date && event.date < todayValue);
   }
 
-  function getUpcomingMatchEvents(todayValue = getTodayValue()) {
-    return getScheduleMatches().filter((event) => event.date >= todayValue && !isCompletedMatch(event, todayValue));
+  function getUpcomingMatchEvents(todayValue = getTodayValue(), matches = getScheduleMatches()) {
+    return matches.filter((event) => event.date >= todayValue && !isCompletedMatch(event, todayValue));
   }
 
   function getSessionForDate(dateValue) {
@@ -320,14 +321,17 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     });
   }
 
-  function getUpcomingMatchLineup(todayValue = getTodayValue(), nextMatch = null) {
+  function getUpcomingMatchLineup(todayValue = getTodayValue(), nextMatch = null, season = null) {
     const scheduleMatches = getScheduleMatches();
-    const match = nextMatch || getUpcomingMatchEvents(todayValue)[0] || null;
+    const visibleMatches = season ? scheduleMatches.filter((event) => isDateInHomeSeason(event.date, season)) : scheduleMatches;
+    const match = nextMatch && isDateInHomeSeason(nextMatch.date, season)
+      ? nextMatch
+      : getUpcomingMatchEvents(todayValue, visibleMatches)[0] || null;
     ensurePlayerProfilesState();
     const profileState = getPlayerProfilesState() || {};
     const presentationState = getPresentationState() || {};
     const players = Array.isArray(profileState.players) ? profileState.players : [];
-    const history = scheduleMatches
+    const history = visibleMatches
       .filter((event) => isCompletedMatch(event, todayValue))
       .sort((first, second) => `${second.date} ${second.time || ""}`.localeCompare(`${first.date} ${first.time || ""}`))
       .map((event) =>
@@ -351,7 +355,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     });
   }
 
-  function getHomeContext(currentUser, users, tasks) {
+  function getHomeContext(currentUser, users, tasks, season = null) {
     const todayValue = getTodayValue();
     getScheduleState();
     ensurePeriodizationState();
@@ -369,6 +373,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
       currentUser,
       users,
       tasks,
+      season,
       todayValue,
       todayEvents,
       todayMainEvent,
@@ -382,7 +387,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
         selectedPass: selectedPresentationPass,
       },
       microcycle,
-      upcomingLineup: getUpcomingMatchLineup(todayValue, nextMatch),
+      upcomingLineup: getUpcomingMatchLineup(todayValue, nextMatch, season),
       birthdayCalendar: getBirthdayCalendar(todayValue),
       personalOpenTasks: taskQueues.personalOpenTasks,
       myOpenTasks: taskQueues.myOpenTasks,

@@ -1,0 +1,291 @@
+.platform-home-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(.6rem, 1.45vw, 1.25rem);
+  min-width: 0;
+}
+
+.platform-home-hero-actions > .platform-home-club-mark {
+  flex: none;
+}
+
+.home-season-picker {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fs-text-strong);
+}
+
+.home-season-disclosure {
+  position: relative;
+}
+
+.home-season-trigger {
+  display: flex;
+  align-items: center;
+  gap: .48rem;
+  min-height: 2.5rem;
+  padding: .4rem .68rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-muted);
+  font-size: .78rem;
+  line-height: 1.2;
+  list-style: none;
+  cursor: pointer;
+}
+
+.home-season-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.home-season-trigger > strong {
+  min-width: 0;
+  max-width: clamp(5.5rem, 13vw, 11rem);
+  overflow: hidden;
+  color: var(--fs-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-season-trigger::after {
+  content: "";
+  flex: none;
+  width: .36rem;
+  height: .36rem;
+  margin-inline-start: .15rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.home-season-disclosure[open] > .home-season-trigger::after {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+.home-season-options {
+  position: absolute;
+  z-index: 140;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-end: 0;
+  width: min(17.5rem, calc(100vw - 3.5rem));
+  max-height: min(50vh, 23rem);
+  overflow: auto;
+  padding: .3rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 10px;
+  background: var(--fs-panel-bg-strong);
+  box-shadow: var(--fs-shadow-soft);
+}
+
+.home-season-options button {
+  display: grid;
+  gap: .13rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .44rem .6rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fs-text-strong);
+  box-shadow: none;
+  font: inherit;
+  font-size: .8rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.home-season-options button[aria-pressed="true"] {
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+}
+
+.home-season-picker :is(summary, button):hover {
+  transform: none;
+}
+
+.home-season-trigger:hover,
+.home-season-options button:hover,
+.home-season-options button:focus-visible {
+  background: var(--fs-button-bg-hover);
+}
+
+.home-season-options button > small {
+  color: var(--fs-text-muted);
+  font-size: .72rem;
+}
+
+.home-season-options .home-season-new {
+  margin-top: .2rem;
+  border-top: 1px solid var(--fs-border);
+  border-radius: 0 0 6px 6px;
+  color: var(--fs-control-action);
+  font-weight: 650;
+}
+
+.home-season-picker [hidden] {
+  display: none;
+}
+
+.home-season-status,
+.home-season-load-error {
+  color: var(--fs-text-muted);
+  font-size: .74rem;
+}
+
+.home-season-status {
+  margin: .45rem .6rem;
+}
+
+.home-season-load-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .13rem .34rem;
+  margin-top: .3rem;
+}
+
+.home-season-load-error button {
+  padding: .1rem .18rem;
+  border: 0;
+  background: transparent;
+  color: var(--fs-control-action);
+  box-shadow: none;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.home-season-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(.95rem, 3.5vw, 1.35rem);
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 12px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
+  box-shadow: var(--fs-shadow);
+}
+
+.home-season-dialog::backdrop {
+  background: rgba(15, 23, 42, .46);
+}
+
+.home-season-form {
+  display: grid;
+  gap: .9rem;
+}
+
+.home-season-form > :is(header, footer) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .55rem;
+}
+
+.home-season-form :is(h2, p) {
+  margin: 0;
+}
+
+.home-season-form h2 {
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.home-season-form header p {
+  margin-top: .3rem;
+  color: var(--fs-text-muted);
+  font-size: .83rem;
+}
+
+.home-season-form label {
+  display: grid;
+  gap: .32rem;
+  min-width: 0;
+  color: var(--fs-text-strong);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.home-season-form input,
+.home-season-form button {
+  min-width: 0;
+  min-height: 2.55rem;
+  padding: .4rem .65rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 7px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text-strong);
+  box-shadow: none;
+  font: inherit;
+}
+
+.home-season-form input {
+  width: 100%;
+  font-size: .92rem;
+  font-weight: 450;
+}
+
+.home-season-form .home-season-close {
+  min-width: 2.2rem;
+  min-height: 2.2rem;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+.home-season-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.home-season-form > footer {
+  justify-content: flex-end;
+}
+
+.home-season-form .home-season-submit {
+  border-color: var(--fs-button-primary-bg);
+  background: var(--fs-button-primary-bg);
+  color: var(--fs-button-primary-text);
+  font-weight: 650;
+}
+
+.home-season-form .home-season-form-error {
+  color: var(--fs-danger);
+  font-size: .82rem;
+}
+
+.home-season-picker :is(button, summary, input):focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  .platform-home-hero-actions {
+    display: contents;
+  }
+
+  .platform-home-hero-actions > .platform-home-club-mark {
+    grid-area: 1 / 2;
+  }
+
+  .platform-home-hero-actions > .home-season-picker {
+    grid-area: 2 / 1 / auto / -1;
+    justify-self: start;
+  }
+
+  .home-season-trigger > strong {
+    max-width: min(55vw, 16rem);
+  }
+
+  .home-season-options {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+}
+
+@media (max-width: 400px) {
+  .home-season-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

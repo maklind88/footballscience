@@ -105,6 +105,41 @@ test("Schedule renders the current month preview for Home from the shared schedu
   expect(selectedMarkup).not.toContain("Pitch 2");
 });
 
+test("Home schedule preview limits month navigation and event markers to a custom season", () => {
+  const renderer = createScheduleHomeMonthRenderer();
+  const season = { id: "winter", label: "2025/26", startsOn: "2025-08-15", endsOn: "2026-05-22" };
+  const state = {
+    events: [
+      { id: "before", date: "2025-08-14", type: "match", title: "Outside start" },
+      { id: "first", date: season.startsOn, type: "training", title: "First fixture" },
+      { id: "last", date: season.endsOn, type: "training", title: "Last fixture" },
+      { id: "after", date: "2026-05-23", type: "match", title: "Outside end" },
+    ],
+  };
+
+  const firstMonth = renderer.render({ season, state, todayValue: "2025-07-20", selectedDate: "2025-08-14" });
+  expect(firstMonth).toContain("<h2>August</h2>");
+  expect(firstMonth).toContain('aria-label="Previous month" disabled');
+  expect(firstMonth).toContain('aria-label="Go to today" disabled');
+  expect(firstMonth).toContain('aria-label="Next month">');
+  expect(firstMonth).toContain('data-dashboard-select-schedule-date="2025-08-15"');
+  expect(firstMonth).toContain("First fixture");
+  expect(firstMonth).toContain('class="dashboard-schedule-day is-outside-season" aria-label="Thursday, 14 August 2025. Outside selected season" disabled');
+  expect(firstMonth).not.toContain('data-dashboard-select-schedule-date="2025-08-14"');
+  expect(firstMonth).not.toContain("Outside start");
+  expect(firstMonth).not.toContain('aria-pressed="true"');
+
+  const lastMonth = renderer.render({ season, state, todayValue: "2026-05-22", monthValue: "2026-06-01" });
+  expect(lastMonth).toContain("<h2>May</h2>");
+  expect(lastMonth).toContain('aria-label="Previous month">');
+  expect(lastMonth).toContain('aria-label="Go to today">');
+  expect(lastMonth).toContain('aria-label="Next month" disabled');
+  expect(lastMonth).toContain('data-dashboard-select-schedule-date="2026-05-22"');
+  expect(lastMonth).toContain("Last fixture");
+  expect(lastMonth).not.toContain("Outside end");
+  expect(renderer.render({ state, todayValue: "2026-05-22" })).toContain("Outside end");
+});
+
 test("Schedule app integration delegates controller wiring to the module", () => {
   const app = readProjectFile("app-runtime.js");
   const index = readProjectFile("index.html");

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createDashboardHomeContextSelectors } from "../src/modules/home/dashboard-context-selectors.mjs";
+import { clampHomeSeasonDate, isDateInHomeSeason } from "../src/modules/home/home-season-dates.mjs";
 
 function createSelectors(overrides = {}) {
   const scheduleState = {
@@ -163,4 +164,67 @@ test("Home moves past matches out of the upcoming slot while preserving saved sq
       startingXi: { dateValue: "2026-05-29", meetingType: "team", target: "starting-xi" },
     },
   });
+});
+
+test("Home custom seasons include both dates and All seasons accepts unscoped dates", () => {
+  const season = { id: "winter", label: "2025/26", startsOn: "2025-08-15", endsOn: "2026-05-31" };
+  expect(isDateInHomeSeason("2025-08-15", season)).toBe(true);
+  expect(isDateInHomeSeason("2026-05-31", season)).toBe(true);
+  expect(isDateInHomeSeason("2025-08-14", season)).toBe(false);
+  expect(isDateInHomeSeason("2026-06-01", season)).toBe(false);
+  expect(isDateInHomeSeason("2026-06-01", null)).toBe(true);
+  expect(clampHomeSeasonDate("2025-08-14", season)).toBe(season.startsOn);
+  expect(clampHomeSeasonDate("2026-06-01", season)).toBe(season.endsOn);
+  expect(clampHomeSeasonDate("2026-02-01", season)).toBe("2026-02-01");
+  expect(clampHomeSeasonDate("2026-06-01", null)).toBe("2026-06-01");
+});
+
+test("Home filters visible matches by season without reassigning legacy decks", () => {
+  const season = { id: "winter", label: "2025/26", startsOn: "2025-08-15", endsOn: "2026-05-31" };
+  const futureMatch = { id: "outside-after", date: "2026-06-03", type: "match", title: "Summer opener" };
+  const events = [
+    { id: "outside-before", date: "2025-08-14", type: "match", title: "Preseason friendly" },
+    { id: "first", date: season.startsOn, type: "match", title: "Winter opener" },
+    { id: "last", date: season.endsOn, type: "match", title: "Winter finale" },
+    futureMatch,
+  ];
+  const selectors = createSelectors({
+    scheduleState: { events },
+    presentationState: {
+      decks: {
+        "2025-08-14": { infoSlides: [{ layout: "starting-xi", lineup: { gk: "p1" } }] },
+        "2025-08-15": { infoSlides: [{ layout: "match-squad", matchSquadPlayerIds: ["p1"] }] },
+        "2026-05-31": { infoSlides: [{ layout: "match-squad", matchSquadPlayerIds: ["p1"] }] },
+      },
+    },
+  });
+
+  const historical = selectors.getUpcomingMatchLineup("2026-06-01", futureMatch, season);
+  expect(historical.hasMatch).toBe(false);
+  expect(historical.history.map((match) => match.matchId)).toEqual(["last", "first"]);
+  expect(historical.history[1]).toMatchObject({ hasMatchSquad: true, hasStartingXi: false });
+  expect(selectors.getUpcomingMatchLineup("2026-06-01").history.map((match) => match.matchId))
+    .toEqual(["last", "first", "outside-before"]);
+  expect(selectors.getUpcomingMatchLineup("2025-08-14", events[0], season).matchId).toBe("first");
+  expect(selectors.getScheduleState().events).toEqual(events);
+});
+
+test("Home season selection affects the match card and leaves daily context on today", () => {
+  const selectors = createSelectors({
+    scheduleState: {
+      events: [{ id: "future", date: "2100-02-01", type: "match", title: "Future match" }],
+    },
+    getUpcomingPlayerProfileBirthdays: (players, options) => ({ referenceDate: options.referenceDate }),
+  });
+  const coach = { id: "coach-1" };
+  const season = { id: "historic", label: "2000", startsOn: "2000-01-01", endsOn: "2000-12-31" };
+  const all = selectors.getHomeContext(coach, [coach], []);
+  const scoped = selectors.getHomeContext(coach, [coach], [], season);
+  expect(scoped.season).toEqual(season);
+  expect(scoped.upcomingLineup.hasMatch).toBe(false);
+  expect(all.upcomingLineup.matchId).toBe("future");
+  expect(scoped.todayValue).toBe(all.todayValue);
+  expect(scoped.birthdayCalendar.referenceDate).toBe(all.todayValue);
+  expect(scoped.nextMatch).toEqual(all.nextMatch);
+  expect(scoped.alerts).toEqual(all.alerts);
 });

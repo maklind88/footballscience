@@ -1,0 +1,110 @@
+const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
+const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
+const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
+const { membershipCoversTeam } = require("./_lib/leaderboard-scope.js");
+const { resolveSquadTeam } = require("./_lib/leaderboard-database.js");
+const { isUuid } = require("./_lib/leaderboard-contract.js");
+const { createTeamSeason, listTeamSeasons } = require("./_lib/team-seasons-database.js");
+const { hasModulePermission, normalizeRole } = require("../src/core/permission-matrix.cjs");
+
+const route = "/api/team-seasons";
+const moduleId = "schedule";
+
+function resolveSeasonTeam(platform, action) {
+  const staff = (platform.scope?.memberships || []).filter((membership) =>
+    membership.relationship === "staff"
+      && normalizeRole(membership.role) !== "guest" && hasModulePermission(membership, moduleId, "read")
+  );
+  const candidates = (platform.scope?.teams || []).filter((team) =>
+    team.status === "active" && isUuid(team.id) && isUuid(team.organizationId)
+      && staff.some((membership) => membership.organizationId === team.organizationId && membershipCoversTeam(membership, team))
+  );
+  const team = [platform.actor?.profile?.primaryTeamId, platform.scope?.primary?.teamId]
+    .map((id) => candidates.find((candidate) => candidate.id === id)).find(Boolean)
+    || (candidates.length === 1 ? candidates[0] : null);
+  if (!team) return null;
+
+  const roles = staff.filter((membership) => membership.organizationId === team.organizationId && membershipCoversTeam(membership, team))
+    .map((membership) => normalizeRole(membership.role));
+  const canCreate = roles.some((role) => hasModulePermission({ role }, moduleId, "write"));
+  const role = roles.find((entry) => hasModulePermission({ role: entry }, moduleId, action)) || roles[0];
+  return { team, role, canCreate };
+}
+
+function isDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const instant = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(instant.valueOf()) && instant.toISOString().slice(0, 10) === value;
+}
+
+function parseSeason(body) {
+  const { teamId, startsOn, endsOn } = body || {};
+  const label = typeof body?.label === "string" ? body.label.trim() : "";
+  if (!isUuid(teamId) || !label || [...label].length > 80 || /[\u0000-\u001f\u007f]/.test(label)) return null;
+  if (!isDate(startsOn) || !isDate(endsOn) || startsOn > endsOn) return null;
+  return { teamId, label, startsOn, endsOn };
+}
+
+function createTeamSeasonsHandler({
+  readActor = getCurrentActor,
+  readScope = resolvePlatformActorScope,
+  readSquadTeam = resolveSquadTeam,
+  listSeasons = listTeamSeasons,
+  saveSeason = createTeamSeason,
+} = {}) {
+  return async (req, res) => {
+    sendCorsHeaders(res);
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method === "OPTIONS") {
+      res.statusCode = 200;
+      return res.end();
+    }
+    const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
+    if (!["GET", "POST"].includes(req.method)) return fail(405, "Method not allowed.");
+    const action = req.method === "POST" ? "write" : "read";
+
+    try {
+      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
+      const preflight = guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true, enforcePermission: false });
+      if (!preflight.ok) return;
+
+      const platform = await readScope(actor);
+      if (!platform.ok) return fail(platform.status || 503, "Platform team access could not be verified.");
+      if (platform.actor?.id !== actor.id || platform.actor.status !== "active") return fail(403, "Active staff access is required.");
+      const context = resolveSeasonTeam(platform, action);
+      if (!context) return fail(403, "An active staff membership for the current team is required.");
+      const { team, role, canCreate } = context;
+      const permission = enforceApiPermission(req, res, { route, moduleId, action, actor: { id: actor.id, role } });
+      if (!permission.ok) return;
+
+      let season;
+      if (action === "write") {
+        season = parseSeason(await parseJsonBody(req, { maxBytes: 4096 }));
+        if (!season) return fail(400, "Enter a season name and valid start and end dates in date order.");
+        if (season.teamId !== team.id) return fail(403, "The selected team has changed. Reload and try again.");
+      }
+
+      const mapping = await readSquadTeam({ teamId: team.id, organizationId: team.organizationId });
+      const squadTeam = mapping.squadTeam;
+      if (!mapping.ok) {
+        return fail(mapping.status || 503, "The Squad season catalogue for this team is unavailable.");
+      }
+      if (!isUuid(squadTeam?.id) || !isUuid(squadTeam?.organizationId)
+        || (squadTeam.id === team.id && squadTeam.organizationId !== team.organizationId)) {
+        return fail(409, "The Squad team mapping could not be verified.");
+      }
+
+      const result = season ? await saveSeason(squadTeam, actor.id, season) : await listSeasons(squadTeam);
+      if (!result.ok) return fail(result.status || 503, result.reason);
+      return season
+        ? sendJson(res, 201, { ok: true, season: result.season })
+        : sendJson(res, 200, { ok: true, team: { id: team.id, name: team.name }, canCreate, seasons: result.seasons });
+    } catch (error) {
+      if (error?.code === "BODY_TOO_LARGE") return fail(413, "Request body is too large.");
+      return fail(503, "The season catalogue is unavailable.");
+    }
+  };
+}
+
+module.exports = createTeamSeasonsHandler();
+module.exports.createTeamSeasonsHandler = createTeamSeasonsHandler;

@@ -92,6 +92,7 @@
     <link id=pb rel=stylesheet>
     <link id=hb rel=stylesheet>
     <link rel="stylesheet" href="src/modules/home/home-dashboard.css">
+    <link rel="stylesheet" href="src/modules/home/home-season-picker.css">
     <link id=mc rel=stylesheet>
     <link id=mr rel=stylesheet>
     <link id=mo rel=stylesheet>
@@ -283,10 +284,13 @@
                   <h1 id="dashboardClubName" class="workspace-heading">Football Science</h1>
                   <p id="dashboardGreeting" class="dashboard-welcome">Welcome back, Mak.</p>
                 </div>
-                <span id="dashboardClubMark" class="platform-home-club-mark" aria-label="Football Science logo">
-                  <img id="dashboardClubLogoImage" alt="" hidden />
-                  <strong id="dashboardClubLogoInitials" aria-hidden="true">FS</strong>
-                </span>
+                <div class="platform-home-hero-actions">
+                  <div id="homeSeasonPicker" class="home-season-picker" hidden></div>
+                  <span id="dashboardClubMark" class="platform-home-club-mark" aria-label="Football Science logo">
+                    <img id="dashboardClubLogoImage" alt="" hidden />
+                    <strong id="dashboardClubLogoInitials" aria-hidden="true">FS</strong>
+                  </span>
+                </div>
               </section>
               <div id="dashboardGrid" class="workspace-grid"></div>
             </div>

@@ -74,9 +74,11 @@ export function renderPresentationSetPieceBody(model = {}, slide = {}, escapeHtm
     <div class="presentation-set-piece-board">
       ${renderPresentationSetPieceBoard(setPiece, slide.id)}
     </div>
+    <div class="presentation-set-piece-dock">
     <div class="presentation-set-piece-phases" aria-label="Set piece phases">
-      ${phases.map((phase, index) => `<button type="button" class="${phase.id === activePhase.id ? "is-active" : ""}" data-presentation-set-piece-phase="${escapeHtml(phase.id)}" aria-label="Show phase ${index + 1}: ${escapeHtml(phase.title)}" ${phase.id === activePhase.id ? 'aria-current="step"' : ""}><b>${String(index + 1).padStart(2, "0")}</b><span>${escapeHtml(phase.title)}</span><small>${formatSeconds(phase.durationMs)}</small></button>`).join("")}
+      ${phases.map((phase, index) => `<button type="button" class="${phase.id === activePhase.id ? "is-active" : ""}" data-presentation-set-piece-phase="${escapeHtml(phase.id)}" title="${escapeHtml(phase.title)} · ${formatSeconds(phase.durationMs)}" aria-label="Show phase ${index + 1}: ${escapeHtml(phase.title)}" ${phase.id === activePhase.id ? 'aria-current="step"' : ""}><b>${String(index + 1).padStart(2, "0")}</b><span>${escapeHtml(phase.title)}</span><small>${formatSeconds(phase.durationMs)}</small></button>`).join("")}
     </div>
     ${renderPlayback({ ...setPiece, activePhaseId: activePhase.id }, escapeHtml)}
+    </div>
   </section>`;
 }

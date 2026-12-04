@@ -1,5 +1,12 @@
-.presentation-slide-set-piece .presentation-slide-body {
-  padding: 2.8rem 3.25rem 2.3rem;
+/* Keep the delivery shell compact; the source board owns all pitch geometry. */
+.presentation-slide-set-piece .presentation-slide-body,
+.presentation-mode-shell.is-presenting .presentation-slide-set-piece .presentation-slide-body {
+  padding: clamp(8px, 1.2cqw, 60px) clamp(10px, 1.4cqw, 80px) clamp(24px, 2.5cqw, 58px);
+}
+.presentation-slide-set-piece .presentation-corner-logo { display: none; }
+.presentation-slide-set-piece .presentation-slide-footer,
+.presentation-mode-shell.is-presenting .presentation-slide-set-piece .presentation-slide-footer {
+  right: 1.4cqw; bottom: .6cqw; font-size: clamp(10px, .82cqw, 24px);
 }
 
 .presentation-set-piece-layout {
@@ -7,45 +14,49 @@
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  gap: .7rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(5px, .6cqw, 14px);
 }
 
 .presentation-set-piece-heading {
   min-width: 0;
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 12px;
 }
 
 .presentation-set-piece-heading > div:first-child {
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
 }
 
 .presentation-set-piece-heading span,
 .presentation-set-piece-source-controls span {
   color: color-mix(in srgb, var(--presentation-slide-text) 62%, transparent);
-  font-size: .75rem;
+  font-size: clamp(10px, .82cqw, 22px);
   font-weight: 750;
   letter-spacing: 0;
   text-transform: uppercase;
 }
 
 .presentation-set-piece-heading h2 {
-  margin: .12rem 0 0;
+  margin: 0;
   overflow: hidden;
   color: var(--presentation-slide-text);
-  font-size: 2rem;
+  font-size: clamp(14px, 1.7cqw, 80px);
   line-height: 1.05;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .presentation-set-piece-heading p {
-  margin: .18rem 0 0;
+  margin: 0;
   color: color-mix(in srgb, var(--presentation-slide-text) 72%, transparent);
-  font-size: clamp(.8rem, 1.05cqw, 2.1rem);
+  font-size: clamp(12px, .95cqw, 60px);
   font-weight: 620;
 }
 
@@ -56,21 +67,22 @@
 }
 
 .presentation-set-piece-source-controls label {
-  min-width: 148px;
+  min-width: 0;
+  width: clamp(90px, 13cqw, 250px);
   display: grid;
   gap: .22rem;
 }
 
 .presentation-set-piece-source-controls select,
 .presentation-set-piece-speed select {
-  height: 34px;
+  height: clamp(28px, 2.8cqw, 54px);
   border: 1px solid color-mix(in srgb, var(--presentation-slide-text) 22%, transparent);
   border-radius: 5px;
   padding: 0 1.7rem 0 .55rem;
   color: var(--presentation-slide-text);
   background: color-mix(in srgb, var(--presentation-slide-bg) 84%, white 8%);
   font: inherit;
-  font-size: .7rem;
+  font-size: clamp(11px, .9cqw, 24px);
 }
 
 .presentation-set-piece-board {
@@ -79,11 +91,12 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #121915;
+  background: #fff;
+  border-radius: 6px;
 }
 
 .presentation-set-piece-board .spr-pitch {
-  width: auto;
+  width: 100%;
   max-width: 100%;
   height: 100%;
   max-height: 100%;
@@ -97,15 +110,15 @@
 }
 
 .presentation-set-piece-phases button {
-  min-width: 108px;
-  height: 34px;
+  min-width: 30px;
+  height: clamp(30px, 2.8cqw, 54px);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto;
   align-items: center;
   gap: .35rem;
   border: 1px solid color-mix(in srgb, var(--presentation-slide-text) 18%, transparent);
   border-radius: 5px;
-  padding: 0 .5rem;
+  padding: 0 .6rem;
   color: color-mix(in srgb, var(--presentation-slide-text) 72%, transparent);
   background: transparent;
   cursor: pointer;
@@ -146,8 +159,8 @@
 
 .presentation-set-piece-transport button,
 .presentation-set-piece-loop {
-  width: 32px;
-  height: 32px;
+  width: clamp(28px, 2.8cqw, 54px);
+  height: clamp(30px, 2.8cqw, 54px);
   display: grid;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--presentation-slide-text) 22%, transparent);
@@ -173,7 +186,7 @@
 }
 
 .presentation-set-piece-playhead {
-  min-width: 100px;
+  min-width: 40px;
   display: flex;
   flex: 1;
 }
@@ -196,7 +209,8 @@
 }
 
 .presentation-set-piece-speed {
-  width: 64px;
+  width: clamp(48px, 5cqw, 90px);
+  flex-shrink: 0;
 }
 
 .presentation-set-piece-speed select {
@@ -218,16 +232,43 @@
   color: var(--presentation-slide-text);
 }
 
-.presentation-mode-shell.is-presenting .presentation-set-piece-heading h2 {
-  font-size: clamp(2.45rem, 3.4cqw, 6.8rem);
+/* Phase buttons stay reachable, with their full names exposed on hover/focus. */
+.presentation-set-piece-dock {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2cqw, 24px);
+  min-width: 0;
 }
-
-@media (max-width: 900px) {
-  .presentation-set-piece-source-controls {
-    max-width: 48%;
-  }
-
-  .presentation-set-piece-source-controls label {
-    min-width: 0;
-  }
+.presentation-set-piece-dock .presentation-set-piece-phases { flex: 0 1 auto; max-width: 38%; }
+.presentation-set-piece-dock .presentation-set-piece-playback { flex: 1; }
+.presentation-set-piece-phases button span,
+.presentation-set-piece-phases button small,
+.presentation-set-piece-counter { display: none; }
+.presentation-set-piece-source-controls label > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.presentation-set-piece-heading > div:first-child > span { flex-basis: 100%; }
+.presentation-set-piece-heading h2 { max-width: 36cqw; }
+.presentation-set-piece-heading p { max-width: 24cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation-set-piece-source-controls { flex-shrink: 0; }
+.presentation-set-piece-phases button:focus-visible,
+.presentation-set-piece-playback :is(button, input, select):focus-visible { outline: 2px solid var(--presentation-accent); outline-offset: -2px; }
+@container (max-width: 650px) {
+  .presentation-set-piece-heading > div:first-child > span { display: none; }
+  .presentation-set-piece-heading p { display: none; }
+  .presentation-set-piece-source-controls { max-width: 50%; }
+  .presentation-set-piece-source-controls label { width: 50%; }
+  .presentation-set-piece-source-controls select { width: 100%; padding-inline: 4px; }
+  .presentation-set-piece-dock { gap: 5px; flex-wrap: wrap; }
+  .presentation-set-piece-dock .presentation-set-piece-phases { max-width: 100%; width: 100%; }
+  .presentation-set-piece-playback { gap: 4px; }
+}
+.presentation-set-piece-transport button,
+.presentation-set-piece-loop { padding: 0; font-size: clamp(13px, 1.2cqw, 30px); }
+.presentation-set-piece-transport button svg { display: block; width: 1.15em; height: 1.15em; }
+/* Slide navigation must not sit on top of the set-piece scrubber in fullscreen. */
+.presentation-mode-shell.is-presenting:has(.presentation-slide-set-piece) .presentation-footer-nav {
+  top: clamp(8px, 1cqh, 20px); right: clamp(12px, 1.4cqw, 40px);
+  bottom: auto; left: auto; transform: none;
 }

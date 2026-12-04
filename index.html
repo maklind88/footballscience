@@ -350,14 +350,21 @@
           <section class="workspace-view platform-schedule-view" data-workspace-view="schedule">
             <div id="scheduleWorkspace" class="schedule-workspace platform-module-shell">
               <header class="schedule-hero-card">
-                <div>
-                  <p class="placeholder-tag">Schedule</p>
-                  <h1 id="scheduleMonthTitle" class="schedule-title">Season Calendar</h1>
+                <div class="schedule-hero-lockup">
+                  <span id="scheduleTeamMark" class="schedule-team-mark" aria-hidden="true">
+                    <img alt="" hidden />
+                    <strong>FS</strong>
+                  </span>
+                  <div class="schedule-hero-copy">
+                    <h1>Schedule</h1>
+                    <p id="scheduleTeamName" class="schedule-team-name">Football Science</p>
+                  </div>
                 </div>
-                <div class="schedule-toolbar" aria-label="Calendar navigation">
+                <div class="schedule-toolbar" role="group" aria-label="Calendar navigation">
                   <button id="schedulePrevMonthButton" type="button" class="schedule-nav-button" aria-label="Previous month">←</button>
-                  <button id="scheduleTodayButton" type="button" class="schedule-today-button">Today</button>
+                  <p id="scheduleMonthTitle" class="schedule-month-label" aria-live="polite">Season Calendar</p>
                   <button id="scheduleNextMonthButton" type="button" class="schedule-nav-button" aria-label="Next month">→</button>
+                  <button id="scheduleTodayButton" type="button" class="schedule-today-button">Today</button>
                 </div>
               </header>
               <section class="schedule-layout">

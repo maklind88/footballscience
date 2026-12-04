@@ -25,6 +25,16 @@ async function expectFlat(locator) {
   await expect(locator).toHaveCSS("filter", "none");
 }
 
+async function expectContained(container, locators) {
+  for (const locator of locators) {
+    const box = await locator.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(container.x - 1);
+    expect(box.y).toBeGreaterThanOrEqual(container.y - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(container.x + container.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(container.y + container.height + 1);
+  }
+}
+
 async function checkCalendarContrast(board) {
   const metrics = await board.evaluate((element) => {
     const parse = (value) => {
@@ -96,19 +106,35 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
 
       await page.goto("/?workspace=schedule");
       const schedule = page.locator(".platform-schedule-view.is-active");
-      const today = schedule.getByRole("button", { name: "Today", exact: true });
+      const hero = schedule.locator(".schedule-hero-card");
+      const title = hero.getByRole("heading", { level: 1, name: "Schedule", exact: true });
+      const teamName = hero.locator(".schedule-team-name");
+      const crest = hero.locator(".schedule-team-mark img");
+      const navigation = hero.getByRole("group", { name: "Calendar navigation" });
+      const previous = navigation.getByRole("button", { name: "Previous month", exact: true });
+      const nextMonth = navigation.getByRole("button", { name: "Next month", exact: true });
+      const today = navigation.getByRole("button", { name: "Today", exact: true });
+      const interval = navigation.locator("#scheduleMonthTitle");
       const note = schedule.locator(".schedule-planner-note-indicator").first();
       const board = schedule.locator(".schedule-board-card");
       const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
       await expect(schedule).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
-      await expect(schedule.getByRole("heading", { level: 1 })).toHaveCSS(
-        "color", cssColor(dark ? [255, 255, 255] : [17, 24, 39])
-      );
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS("color", cssColor(dark ? [255, 255, 255] : [17, 24, 39]));
+      await expect(teamName).toHaveText("North Carolina Courage");
+      await expect(crest).toBeVisible();
+      await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+      await expect(interval).toBeVisible();
+      await expect(interval).toHaveText(/^September - /);
+      await expect(previous).toHaveAttribute("id", "schedulePrevMonthButton");
+      await expect(nextMonth).toHaveAttribute("id", "scheduleNextMonthButton");
+      await expect(today).toHaveAttribute("id", "scheduleTodayButton");
+      await expectFlat(hero);
       for (const selector of [".schedule-hero-card", ".schedule-board-card", ".schedule-planner-month"]) {
         const panel = schedule.locator(selector).first();
         await expect(panel).toHaveCSS("background-color",
-          selector === ".schedule-board-card" ? panelColor : "rgba(0, 0, 0, 0)");
+          selector === ".schedule-planner-month" ? "rgba(0, 0, 0, 0)" : panelColor);
         await expect(panel).toHaveCSS("background-image", "none");
       }
 
@@ -133,23 +159,38 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const months = board.locator(".schedule-planner-month");
       const first = await months.first().boundingBox();
       const next = await months.nth(1).boundingBox();
-      const header = await schedule.locator(".schedule-hero-card").boundingBox();
-      expect(header.height).toBeLessThanOrEqual(64);
+      const header = await hero.boundingBox();
+      const boardBox = await board.boundingBox();
+      await expectContained(header, [crest, title, teamName, navigation, previous, interval, nextMonth, today]);
+      expect(Math.abs(header.x - boardBox.x)).toBeLessThan(1);
+      expect(Math.abs(header.width - boardBox.width)).toBeLessThan(1);
       if (width <= 540) {
+        expect(header.height).toBeLessThanOrEqual(136);
         expect(next.y).toBeGreaterThanOrEqual(first.y + first.height);
       } else {
-        const title = schedule.getByRole("heading", { level: 1 });
-        await expect(title).toHaveText(/^September - /);
-        expect(await title.evaluate((el) => el.offsetHeight)).toBeLessThan(31);
+        expect(header.height).toBeLessThanOrEqual(100);
+        expect(await interval.evaluate((el) => el.offsetHeight)).toBeLessThan(31);
         expect(first.y).toBe(next.y);
         expect(Math.abs(first.width - next.width)).toBeLessThan(1);
         const monthEnd = await months.first().locator(".schedule-planner-day").last().boundingBox();
-        expect(monthEnd.y + monthEnd.height).toBeLessThanOrEqual(840);
+        expect(monthEnd.y + monthEnd.height).toBeLessThanOrEqual(840 + Math.max(0, header.height - 64));
       }
       await checkCalendarContrast(board);
       if ([1180, 390].includes(width)) {
         await page.screenshot({ path: testInfo.outputPath(`schedule-${mode}.png`), animations: "disabled" });
       }
+
+      const initialInterval = await interval.textContent();
+      await previous.click();
+      await expect(interval).toHaveText(/^August - /);
+      await nextMonth.click();
+      await expect(interval).toHaveText(initialInterval);
+      await nextMonth.click();
+      await expect(interval).toHaveText(/^October - /);
+      await today.click();
+      await expect(interval).toHaveText(initialInterval);
+      await expect(board.locator(`[data-schedule-date="${noteDate}"].is-selected`)).toBeVisible();
+      await expect(title).toHaveText("Schedule");
 
       if (dark) {
         await expectFlat(board);

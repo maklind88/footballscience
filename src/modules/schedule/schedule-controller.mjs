@@ -139,7 +139,7 @@ export function createScheduleWorkspaceController(options = {}) {
       confirmAction({
         eyebrow: "Schedule",
         cancelLabel: "Cancel",
-        ...options.getConfirmIdentity?.(),
+        ...options.getTeamIdentity?.(),
         ...config,
       })
     );
@@ -425,6 +425,7 @@ export function createScheduleWorkspaceController(options = {}) {
     renderer.renderWorkspace({
       ui,
       state,
+      teamIdentity: options.getTeamIdentity?.(),
       clipboard,
       editingEventId,
       plannerEditingEventId,

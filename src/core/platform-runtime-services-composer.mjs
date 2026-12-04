@@ -441,12 +441,13 @@ export function createPlatformRuntimeServices(deps = {}) {
     writeState: writeScheduleState,
     canEdit: canEditScheduleWorkspace,
     canCreateSession: canEditSessionPlanner,
-    getConfirmIdentity: () => {
+    getTeamIdentity: () => {
       const structure = platformStructureRuntimeService.getPlatformStructureState();
       const team = platformStructureRuntimeService.getPlatformTeamDisplayTeam(getCurrentPlatformUser(), structure);
       const club = structure.clubs.find((candidate) => candidate.id === team?.clubId);
       const identity = club || team;
       return {
+        teamName: identity?.name || "Football Science",
         logoUrl: getPlatformTeamLogoUrl?.(club) || getPlatformTeamLogoUrl?.(team),
         logoInitials: identity?.shortName,
         logoLabel: identity?.name ? `${identity.name} logo` : "",

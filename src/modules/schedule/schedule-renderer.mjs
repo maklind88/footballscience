@@ -559,6 +559,33 @@ ${escapeHtml(eventType.label)}
     return `${formatScheduleMonthLabel(startDate)} - ${formatScheduleMonthLabel(endDate)}`;
   }
 
+  function renderTeamIdentity(ui, identity = {}) {
+    const { teamName = "Football Science", logoUrl, logoInitials } = identity;
+    if (ui.scheduleTeamName && ui.scheduleTeamName.textContent !== teamName) {
+      ui.scheduleTeamName.textContent = teamName;
+    }
+    const mark = ui.scheduleTeamMark;
+    const logo = mark?.querySelector("img");
+    const initials = mark?.querySelector("strong");
+    if (!logo || !initials) return;
+    initials.textContent = logoInitials || teamName.split(/\s+/).map((word) => word[0]).join("").slice(0, 3).toUpperCase();
+    if (logo.getAttribute("src") === (logoUrl || null)) return;
+
+    logo.hidden = !logoUrl;
+    initials.hidden = Boolean(logoUrl);
+    mark.classList.toggle("has-logo", Boolean(logoUrl));
+    if (logoUrl) {
+      logo.onerror = () => {
+        logo.hidden = true;
+        initials.hidden = false;
+        mark.classList.remove("has-logo");
+      };
+      logo.src = logoUrl;
+    } else {
+      logo.removeAttribute("src");
+    }
+  }
+
   function renderWorkspace(context) {
     const { ui, state, clipboard, editingEventId, dayPanelMode, canEdit } = context;
     if (
@@ -577,7 +604,9 @@ ${escapeHtml(eventType.label)}
 
     ui.scheduleWorkspace?.classList.remove("is-overview-view");
     ui.scheduleWorkspace?.classList.add("is-planner-view");
-    ui.scheduleMonthTitle.textContent = getPlannerLabel(state, plannerMonthCount);
+    renderTeamIdentity(ui, context.teamIdentity);
+    const monthLabel = getPlannerLabel(state, plannerMonthCount);
+    if (ui.scheduleMonthTitle.textContent !== monthLabel) ui.scheduleMonthTitle.textContent = monthLabel;
     ui.scheduleMonthTitle.hidden = false;
     ui.schedulePlannerGrid.hidden = false;
     ui.schedulePlannerGrid.dataset.months = String(plannerMonthCount);

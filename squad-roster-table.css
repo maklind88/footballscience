@@ -24,7 +24,7 @@
 }
 
 .squad-table th:nth-child(6) {
-  width: max(19%, 11rem);
+  width: 11rem;
 }
 
 .squad-availability-cell {
@@ -251,6 +251,10 @@
 
   .platform-player-profiles-view .squad-table :is(th:nth-child(6), .squad-table-availability) {
     border-inline-start: 1px solid var(--fs-border);
+  }
+
+  .platform-player-profiles-view .squad-table-availability .squad-availability-cell {
+    max-width: none;
   }
 
   .platform-player-profiles-view .squad-player-cell {

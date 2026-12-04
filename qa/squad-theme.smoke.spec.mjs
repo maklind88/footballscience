@@ -89,7 +89,7 @@ async function openSquad(page, mode, width) {
 }
 
 test("Squad uses one availability column for the selected dates on desktop and mobile", async ({ page }) => {
-  const { view } = await openSquad(page, "light", 1440);
+  const { view } = await openSquad(page, "light", 1418);
   const squad = view.locator('[data-squad-roster-section="squad"]');
   const headers = squad.getByRole("columnheader");
   const playerRow = (id) => view.locator(`[data-player-profile-select="${id}"]`);
@@ -144,21 +144,27 @@ test("Squad uses one availability column for the selected dates on desktop and m
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
   await expect(guest).toHaveAttribute("title", "75% - 1 training");
 
-  await page.setViewportSize({ width: 1180, height: 754 });
   await expect(periodControl).toHaveAttribute("title", /10 Sept? 2025 – 14 Sept? 2026/);
-  const desktopGeometry = await page.evaluate(() => {
-    const header = document.querySelector('[data-squad-roster-section="squad"] .squad-availability-heading-cell');
-    const column = header.getBoundingClientRect();
-    const table = header.closest("table").getBoundingClientRect();
-    const label = header.querySelector(".squad-availability-heading > span").getBoundingClientRect();
-    const button = header.querySelector("[data-squad-availability-trigger]").getBoundingClientRect();
-    return {
-      fraction: column.width / table.width,
-      buttonFits: button.left >= label.right && button.right <= column.right && button.width > 28,
-    };
-  });
-  expect(desktopGeometry.fraction).toBeLessThanOrEqual(.23);
-  expect(desktopGeometry.buttonFits).toBe(true);
+  for (const [width, maxFraction] of [[1418, .20], [1180, .22]]) {
+    await page.setViewportSize({ width, height: 754 });
+    const desktopGeometry = await recorded.evaluate((metric) => {
+      const table = metric.closest("table");
+      const header = table.querySelector(".squad-availability-heading-cell");
+      const column = header.getBoundingClientRect();
+      const label = header.querySelector(".squad-availability-heading > span").getBoundingClientRect();
+      const button = header.querySelector("[data-squad-availability-trigger]").getBoundingClientRect();
+      const track = metric.querySelector(".squad-availability-track").getBoundingClientRect();
+      return {
+        fraction: column.width / table.getBoundingClientRect().width,
+        buttonFits: button.left >= label.right && button.right <= column.right && button.width > 28,
+        trackRightGap: column.right - track.right,
+      };
+    });
+    expect(desktopGeometry.fraction).toBeLessThanOrEqual(maxFraction);
+    expect(desktopGeometry.buttonFits).toBe(true);
+    expect(desktopGeometry.trackRightGap).toBeGreaterThanOrEqual(0);
+    expect(desktopGeometry.trackRightGap).toBeLessThanOrEqual(16);
+  }
 
   await page.setViewportSize({ width: 320, height: 850 });
   await expect(periodControl).toBeVisible();

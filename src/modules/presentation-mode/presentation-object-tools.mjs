@@ -1,3 +1,4 @@
+import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function presentationPlayers(state = {}) {
@@ -27,10 +28,13 @@ export function createObjectTools({ getRoot, getModel, getTarget, saveStyles, in
     const target = getTarget(); const steps = motionTimeline(styles);
     const atLimit = normalizeMotion(styles[target?.field]?.motion).length >= 24;
     const objectName = field => {
+      const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
+      if (shape) return assetByType.get(shape.type)?.label || "Shape";
       const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
       return String(box?.mediaName || box?.text || ({ 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || field.split('.').at(-1)).slice(0, 40);
     };
-    panel.innerHTML = `<p>${pending ? 'Drag the selected object to its destination.' : atLimit ? 'Maximum 24 steps per object. Remove a step to add another.' : target?.field ? 'Each step runs on a click.' : 'Select text, a portrait or an image.'}</p>
+    const notice = pending ? 'Drag the selected object to its destination.' : atLimit ? 'Maximum 24 steps per object.' : target?.field ? '' : 'Select an object.';
+    panel.innerHTML = `${notice ? `<p>${notice}</p>` : ''}
       <label>Duration <select data-motion-duration aria-label="Animation duration">${[[300,"Fast"],[600,"Normal"],[1000,"Slow"]].map(([value,label]) => `<option value="${value}" ${selectedDuration === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
       <div class="presentation-motion-effects">${Object.entries(labels).map(([key,label]) => `<button type="button" data-motion-add="${key}" ${target?.field && !atLimit ? '' : 'disabled'}>${label}</button>`).join('')}</div>
       ${pending ? '<button type="button" data-motion-cancel>Cancel destination</button>' : ''}

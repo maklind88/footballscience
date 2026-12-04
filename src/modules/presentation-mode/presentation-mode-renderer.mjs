@@ -1,3 +1,5 @@
+import { shapeOptions, symbolOptions, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
+import { renderAssetLibrary } from "./presentation-asset-library.mjs";
 import { createPresentationOverviewRenderer } from "./presentation-overview-renderer.mjs";
 import { renderPresentationToolIcon } from "./presentation-toolbar-icons.mjs";
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
@@ -53,37 +55,6 @@ function getTextColor(backgroundColor = "") {
 }
 
 const infoFontSizeOptions = [16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 88, 96, 104, 112, 120, 128];
-const symbolOptions = [
-  { value: "&#8226;", label: "bullet" },
-  { value: "&#8594;", label: "arrow right" },
-  { value: "&#8592;", label: "arrow left" },
-  { value: "&#8593;", label: "arrow up" },
-  { value: "&#8595;", label: "arrow down" },
-  { value: "&#10003;", label: "check" },
-  { value: "&#10005;", label: "cross" },
-  { value: "+", label: "plus" },
-  { value: "&#8722;", label: "minus" },
-  { value: "&#9733;", label: "star" },
-  { value: "&#9888;", label: "warning" },
-  { value: "&#9679;", label: "circle" },
-  { value: "&#9675;", label: "open circle" },
-  { value: "&#9632;", label: "square" },
-  { value: "&#9633;", label: "open square" },
-  { value: "&#9650;", label: "triangle" },
-  { value: "&#9670;", label: "diamond" },
-  { value: "&#8212;", label: "line" },
-  { value: "&#8596;", label: "two way arrow" },
-  { value: "&#10084;", label: "heart" },
-];
-const shapeOptions = [
-  { type: "rect", label: "Rectangle" },
-  { type: "circle", label: "Circle" },
-  { type: "triangle", label: "Triangle" },
-  { type: "diamond", label: "Diamond" },
-  { type: "line", label: "Line" },
-  { type: "arrow", label: "Arrow" },
-  { type: "star", label: "Star" },
-];
 
 function getSafeSize(value = "", fallback = "56") {
   const normalized = String(value || "").trim().toLowerCase();
@@ -198,7 +169,7 @@ export function createPresentationModeRenderer(options = {}) {
           ${renderToolbarIcon("theme")}
         </summary>
         <div class="presentation-theme-popover presentation-menu-panel" role="group" aria-label="Slide theme">
-          ${renderMenuHeader("Theme", escapeHtml, "Choose a look for this slide, then fine-tune its colors.")}
+          ${renderMenuHeader("Theme", escapeHtml)}
           <div class="presentation-theme-card-grid">
             ${presentationThemeOptions
               .filter((theme) => theme.value !== "custom")
@@ -473,56 +444,13 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderSymbolMenu() {
-    return renderToolPopover(
-      "Symbol",
-      `
-        <div class="presentation-symbol-grid" role="group" aria-label="Insert symbol">
-          ${symbolOptions
-            .map(
-              (symbol) => `
-                <button
-                  type="button"
-                  data-presentation-insert-symbol="${symbol.value}"
-                  title="${escapeHtml(`Insert ${symbol.label}`)}"
-                  aria-label="${escapeHtml(`Insert ${symbol.label}`)}"
-                >${symbol.value}</button>
-              `
-            )
-            .join("")}
-        </div>
-      `,
-      "data-presentation-symbol-menu",
-      { icon: "symbol" }
-    );
+    return renderToolPopover("Symbol", renderAssetLibrary("symbols", {}, escapeHtml),
+      "data-presentation-symbol-menu", { icon: "symbol" });
   }
 
   function renderShapeMenu(model = {}) {
-    return renderToolPopover(
-      "Shape",
-      `
-        <div class="presentation-shape-grid" role="group" aria-label="Add shape">
-          ${shapeOptions
-            .map(
-              (shape) => `
-                <button
-                  type="button"
-                  class="${model.shapeDrawTool === shape.type ? "is-active" : ""}"
-                  data-presentation-add-shape="${escapeHtml(shape.type)}"
-                  title="${escapeHtml(`Draw ${shape.label}`)}"
-                  aria-label="${escapeHtml(`Draw ${shape.label}`)}"
-                  aria-pressed="${model.shapeDrawTool === shape.type ? "true" : "false"}"
-                >
-                  <span class="presentation-shape-preview is-${escapeHtml(shape.type)}" aria-hidden="true"></span>
-                  <strong>${escapeHtml(shape.label)}</strong>
-                </button>
-              `
-            )
-            .join("")}
-        </div>
-      `,
-      "data-presentation-shape-menu",
-      { icon: "shape" }
-    );
+    return renderToolPopover("Shape", renderAssetLibrary("shapes", model, escapeHtml),
+      "data-presentation-shape-menu", { icon: "shape" });
   }
 
   function renderStyleMenu(style = {}) {
@@ -895,14 +823,16 @@ export function createPresentationModeRenderer(options = {}) {
             return `
               <button
                 type="button"
-                class="presentation-slide-shape is-${escapeHtml(type)}${isActive ? " is-selected" : ""}"
+                class="presentation-slide-shape is-${escapeHtml(type)}${hasVectorShape(type) ? " is-vector" : ""}${isActive ? " is-selected" : ""}"
                 data-presentation-shape
+                data-presentation-motion-field="shape.${escapeHtml(shape.id)}"
                 data-presentation-shape-id="${escapeHtml(shape.id)}"
                 data-presentation-slide-id="${escapeHtml(slide.id)}"
                 style="left: ${escapeHtml(shape.x)}%; top: ${escapeHtml(shape.y)}%; width: ${escapeHtml(shape.width)}%; height: ${escapeHtml(shape.height)}%; --presentation-shape-fill: ${escapeHtml(normalizeHexColor(shape.fillColor, "#38bdf8"))}; --presentation-shape-stroke: ${escapeHtml(normalizeHexColor(shape.strokeColor, "#f8fafc"))}; --presentation-shape-opacity: ${escapeHtml(opacity)};"
-                aria-label="${escapeHtml(`Move and resize ${type} shape`)}"
+                aria-label="${escapeHtml(`Move and resize ${hasVectorShape(type) ? assetByType.get(type)?.label : type} shape`)}"
                 title="Move or resize shape"
               >
+                ${hasVectorShape(type) ? renderAssetSvg(type) : ""}
                 ${renderResizeHandles("shape", shape.id, slide.id)}
               </button>
             `;

@@ -1,0 +1,43 @@
+/* A searchable, curated library; labels name objects without tutorial copy. */
+.presentation-control-bar.is-organized :is([data-presentation-shape-menu], [data-presentation-symbol-menu]) > .presentation-menu-panel {
+  width: min(480px, calc(100vw - 32px));
+}
+.presentation-asset-library { display: grid; gap: 14px; min-width: 0; }
+.presentation-asset-library input[type="search"] {
+  width: 100%; padding: 10px 12px; border: 1px solid #ffffff20; background: #0b1319;
+  color: #edf3f0; font: 400 13px/1.4 system-ui;
+}
+.presentation-asset-categories { display: flex; flex-wrap: wrap; gap: 6px; }
+.presentation-menu-panel .presentation-asset-categories button {
+  min-height: 32px; padding: 6px 12px; border: 1px solid transparent; border-radius: 18px;
+  background: transparent; color: #a6b9c4; font: 500 12px/1.3 system-ui;
+}
+.presentation-menu-panel .presentation-asset-categories button[aria-pressed="true"] { color: #bef6d6; background: #91edb61a; border-color: #91edb642; }
+.presentation-asset-results { display: grid; gap: 20px; }
+.presentation-asset-results h3 { margin: 0 0 10px; color: #94aab7; font: 600 10px/1.4 system-ui; letter-spacing: .09em; text-transform: uppercase; }
+.presentation-asset-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.presentation-menu-panel .presentation-asset-grid button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  min-width: 0; min-height: 90px; padding: 12px 6px 9px; border: 1px solid #ffffff12;
+  border-radius: 10px; background: #ffffff03; color: #d0e2ec; box-shadow: none;
+  font: 500 11px/1.25 system-ui; text-align: center; white-space: normal;
+}
+.presentation-menu-panel .presentation-asset-grid button:hover,
+.presentation-menu-panel .presentation-asset-grid button[aria-pressed="true"] { color: #bef6d6; background: #91edb60e; border-color: #91edb658; }
+.presentation-asset-preview { display: grid; place-items: center; width: 36px; height: 36px; font: 400 28px/1 system-ui; }
+.presentation-asset-preview svg { width: 36px; height: 36px; }
+.presentation-asset-empty { padding: 24px 0; color: #a6b9c4; font: 400 13px system-ui; text-align: center; }
+.presentation-asset-library [hidden] { display: none !important; }
+.presentation-slide .presentation-slide-shape.is-vector {
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
+}
+.presentation-slide-shape.is-vector > svg { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+@media (max-width: 600px) {
+  .presentation-control-bar.is-organized :is([data-presentation-shape-menu], [data-presentation-symbol-menu]) > .presentation-menu-panel { width: auto; }
+  .presentation-asset-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+.presentation-control-bar .presentation-menu-panel .presentation-asset-grid button > span:last-child {
+  font: 500 11px/1.3 system-ui; color: inherit; text-transform: none; letter-spacing: normal;
+}
+.presentation-control-bar .presentation-menu-panel .presentation-asset-preview { color: #d0e2ec; }

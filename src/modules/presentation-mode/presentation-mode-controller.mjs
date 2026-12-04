@@ -1,3 +1,5 @@
+import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
+import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { availableSlideTemplates, getSlideTemplateDefaults, slideTemplateOptions } from "./presentation-slide-templates.mjs";
 import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
 import { normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
@@ -56,7 +58,6 @@ const maxTextOverrideLength = 5000;
 const maxTextBoxesPerSlide = 12;
 const maxShapesPerSlide = 24;
 const maxUndoHistory = 80;
-const shapeTypes = new Set(["rect", "circle", "triangle", "diamond", "line", "arrow", "star"]);
 const textBoxKinds = new Set(["text", "symbol", "image", "video", "lineup"]);
 const resizeAxes = new Set(["n", "ne", "e", "se", "s", "sw", "w", "nw"]);
 const slideTemplateTypes = new Set(slideTemplateOptions.map(option => option.value));
@@ -966,7 +967,10 @@ export function createPresentationModeController(dependencies = {}) {
   let cancelSlideDialog = null;
   const motionPlayback = createMotionPlayback(win);
   const objectTools = createObjectTools({
-    getRoot: () => root, getModel: buildModel, getTarget: () => state.activeTextTarget,
+    getRoot: () => root, getModel: buildModel,
+    getTarget: () => state.activeShapeTarget
+      ? { ...state.activeShapeTarget, field: `shape.${state.activeShapeTarget.shapeId}` }
+      : state.activeTextTarget,
     playback: motionPlayback, render,
     saveStyles: (styles) => {
       motionPlayback.stop();
@@ -3502,6 +3506,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function getShapeDefaults(type = "rect") {
+    if (assetByType.get(type)?.icon) return { width: 10, height: 17.78 };
     if (type === "line") return { width: 30, height: 1.4 };
     if (type === "arrow") return { width: 26, height: 10 };
     if (type === "triangle") return { width: 14, height: 13 };
@@ -3531,7 +3536,7 @@ export function createPresentationModeController(dependencies = {}) {
             ...size,
             fillColor: "#38bdf8",
             opacity: 90,
-            strokeColor: "#f8fafc",
+            strokeColor: hasVectorShape(safeType) ? normalizePresentationSlideStyle(currentSlide.style, { accentColor: currentSlide.accentColor }).textColor : "#f8fafc",
           },
         ],
       }),
@@ -3601,6 +3606,10 @@ export function createPresentationModeController(dependencies = {}) {
     }
     writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
+      textFieldStyles: {
+        ...deck.textFieldStyles,
+        [safeSlideId]: Object.fromEntries(Object.entries(deck.textFieldStyles?.[safeSlideId] || {}).filter(([field]) => field !== `shape.${safeShapeId}`)),
+      },
       shapes: normalizeShapes({
         ...deck.shapes,
         [safeSlideId]: (deck.shapes?.[safeSlideId] || []).filter((shape) => shape.id !== safeShapeId),
@@ -3622,6 +3631,14 @@ export function createPresentationModeController(dependencies = {}) {
     const position = clampShapePosition(Number(sourceShape.x) + 3, Number(sourceShape.y) + 3, sourceShape.width, sourceShape.height);
     writeDeckForDate(state.dateValue, (currentDeck) => ({
       ...currentDeck,
+      textFieldStyles: {
+        ...currentDeck.textFieldStyles,
+        [safeSlideId]: {
+          ...currentDeck.textFieldStyles?.[safeSlideId],
+          ...(currentDeck.textFieldStyles?.[safeSlideId]?.[`shape.${safeShapeId}`]
+            ? { [`shape.${nextId}`]: structuredClone(currentDeck.textFieldStyles[safeSlideId][`shape.${safeShapeId}`]) } : {}),
+        },
+      },
       shapes: normalizeShapes({
         ...currentDeck.shapes,
         [safeSlideId]: [
@@ -4631,7 +4648,8 @@ export function createPresentationModeController(dependencies = {}) {
     event.preventDefault?.();
     event.stopPropagation?.();
     const previewElement = documentRef.createElement("div");
-    previewElement.className = `presentation-slide-shape is-${safeType} is-drawing-preview`;
+    previewElement.className = `presentation-slide-shape is-${safeType}${hasVectorShape(safeType) ? " is-vector" : ""} is-drawing-preview`;
+    if (hasVectorShape(safeType)) previewElement.innerHTML = renderAssetSvg(safeType);
     previewElement.setAttribute("aria-hidden", "true");
     previewElement.style.setProperty("--presentation-shape-fill", "#38bdf8");
     previewElement.style.setProperty("--presentation-shape-stroke", "#f8fafc");
@@ -5091,6 +5109,14 @@ export function createPresentationModeController(dependencies = {}) {
       copyActiveSlideToDate(targetDate);
       return;
     }
+    if (handleAssetLibraryEvent(event)) return;
+    const vectorButton = event.target.closest("[data-presentation-insert-vector]");
+    if (vectorButton) {
+      vectorButton.closest?.("details")?.removeAttribute?.("open");
+      state.shapeDrawTool = "";
+      addShape(vectorButton.dataset.presentationInsertVector);
+      return;
+    }
     const symbolButton = event.target.closest("[data-presentation-insert-symbol]");
     if (symbolButton) {
       addSymbolTextBox(symbolButton.dataset.presentationInsertSymbol);
@@ -5252,6 +5278,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (handleAssetLibraryEvent(event)) return;
     objectTools.input(event);
     const setPieceScrubber = event.target.closest("[data-presentation-set-piece-scrubber]");
     if (setPieceScrubber) {

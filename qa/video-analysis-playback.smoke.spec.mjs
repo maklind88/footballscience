@@ -833,9 +833,11 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
 
   await page.getByRole("tab", { name: "Telestrate" }).click();
   await expect(page.locator(".video-analysis-drawing-builder")).toBeVisible();
-  await expect(page.locator("[data-video-analysis-drawing-surface]")).toBeVisible();
+  const drawingSurface = page.locator("[data-video-analysis-drawing-surface]");
+  await expect(drawingSurface).toBeVisible();
   await expect(page.locator(".video-analysis-drawing-canvas")).toContainText(/Direct telestration layer|Local video source needed/);
-  const drawingSurfaceBox = await page.locator("[data-video-analysis-drawing-surface]").boundingBox();
+  await drawingSurface.scrollIntoViewIfNeeded();
+  const drawingSurfaceBox = await drawingSurface.boundingBox();
   expect(drawingSurfaceBox).toBeTruthy();
   await page.mouse.move(drawingSurfaceBox.x + 80, drawingSurfaceBox.y + 80);
   await page.mouse.down();
@@ -844,7 +846,8 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await expect(page.locator(".video-analysis-drawing-layer-list li")).toHaveCount(1);
   await expect(page.locator(".video-analysis-drawing-layer-list")).toContainText("arrow");
   await page.locator('[data-video-analysis-draw-tool="text"]').click();
-  const textDrawingSurfaceBox = await page.locator("[data-video-analysis-drawing-surface]").boundingBox();
+  await drawingSurface.scrollIntoViewIfNeeded();
+  const textDrawingSurfaceBox = await drawingSurface.boundingBox();
   expect(textDrawingSurfaceBox).toBeTruthy();
   await page.mouse.move(textDrawingSurfaceBox.x + 520, textDrawingSurfaceBox.y + 105);
   await page.mouse.down();

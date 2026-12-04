@@ -147,6 +147,7 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
     const [firstWorkspace] = workspaces[0];
     await page.goto(`/?workspace=${firstWorkspace}`, { waitUntil: "domcontentloaded" });
     let medical;
+    let sessionHeader;
     let gameModelHeader;
     for (const [id, title, controlSelector] of workspaces) {
       await test.step(title, async () => {
@@ -174,6 +175,25 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
         }
         await expect.poll(() => measureHeader(page)).toMatchObject({ identityInside: true, controlsInside: true });
+        if (id === "session-planner") sessionHeader = await measureHeader(page);
+        if (id === "analysis-room") {
+          const expectAligned = async () => {
+            const analysis = await measureHeader(page);
+            expect(analysis.surface).toEqual(sessionHeader.surface);
+            for (const metric of ["x", "y", "width"]) {
+              expect(Math.abs(analysis[metric] - sessionHeader[metric]), `Analysis Room matches Sessions' ${metric}`).toBeLessThanOrEqual(1);
+            }
+          };
+          await expectAligned();
+          await header.getByRole("button", { name: "FS Player", exact: true }).press("Enter");
+          const workstation = view.locator(".video-analysis-fs-player-workstation");
+          await expect(workstation).toBeVisible();
+          await expectAligned();
+          const board = await workstation.boundingBox();
+          expect(Math.abs(board.x - sessionHeader.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(board.width - sessionHeader.width)).toBeLessThanOrEqual(1);
+          await header.getByRole("button", { name: "Overview", exact: true }).press("Enter");
+        }
         if (id === "game-model") gameModelHeader = await measureHeader(page);
         if (id === "gameplan") {
           const gameplanHeader = await measureHeader(page);

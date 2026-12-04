@@ -12,7 +12,8 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-shell {
-  background: var(--fs-apple-canvas);
+  padding: 0;
+  background: transparent;
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tabs {

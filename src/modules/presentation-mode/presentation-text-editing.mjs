@@ -243,5 +243,10 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     }
   }
 
-  return { record, commit, leave, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
+  const hasPendingChanges = () => fields().some(element => {
+    const session = sessions.get(element);
+    return isCurrent(session) && session.dirty;
+  });
+
+  return { record, commit, leave, hasPendingChanges, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
 }

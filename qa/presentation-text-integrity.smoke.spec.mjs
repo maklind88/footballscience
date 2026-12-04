@@ -305,6 +305,7 @@ test("intentional slide deletion does not leave an obsolete draft that blocks br
   await openHarness(page);
   await page.locator(".presentation-info-body").fill("Text on a deliberately deleted slide");
   await page.locator(".presentation-info-body").blur();
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await page.locator("[data-presentation-delete-slide]").click();
   expect(await page.evaluate(() => window.textHarness.getDeck().infoSlides.some((slide) => slide.id === "team-info"))).toBe(false);
   expect(await page.evaluate(() => {

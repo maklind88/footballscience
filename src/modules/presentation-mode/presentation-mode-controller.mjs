@@ -1895,6 +1895,8 @@ export function createPresentationModeController(dependencies = {}) {
       dateLabel: formatDateLabel(dateValue),
       dateValue,
       editorOpen: state.editorOpen,
+      canUndo: state.undoStack.length > 0,
+      canRedo: state.redoStack.length > 0,
       event,
       activeShapeTarget: state.activeShapeTarget ? { ...state.activeShapeTarget } : null,
       activeTextTarget: state.activeTextTarget ? { ...state.activeTextTarget } : null,
@@ -2876,8 +2878,17 @@ export function createPresentationModeController(dependencies = {}) {
     }
   }
 
+  function syncHistoryControls() {
+    const pending = textEditing.hasPendingChanges();
+    const undo = root?.querySelector?.("[data-presentation-undo]");
+    const redo = root?.querySelector?.("[data-presentation-redo]");
+    if (undo) undo.disabled = !pending && state.undoStack.length === 0;
+    if (redo) redo.disabled = pending || state.redoStack.length === 0;
+  }
+
   function syncTextToolbar() {
     if (!root) return;
+    syncHistoryControls();
     objectTools.sync();
     lineupEditor.sync();
     syncActiveCanvasSelection();
@@ -2914,10 +2925,6 @@ export function createPresentationModeController(dependencies = {}) {
     });
     toolbar.querySelectorAll("[data-presentation-active-shape-opacity-value]").forEach((shapeOpacityValue) => {
       shapeOpacityValue.textContent = activeShape ? `${opacityValue}%` : "--";
-    });
-    const isInfoSlide = Boolean(state.activeTextTarget?.infoId);
-    toolbar.querySelectorAll("[data-presentation-active-info-only]").forEach((control) => {
-      control.disabled = !isInfoSlide;
     });
     const isTextBox = Boolean(state.activeTextTarget?.textBoxId);
     toolbar.querySelectorAll("[data-presentation-active-text-box-only]").forEach((control) => {
@@ -2971,7 +2978,7 @@ export function createPresentationModeController(dependencies = {}) {
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
     state.contextMenu = null;
-    root?.querySelectorAll("[data-presentation-text-toolbar] .presentation-tool-popover[open]").forEach((popover) => {
+    root?.querySelectorAll(".presentation-control-bar .presentation-tool-popover[open]").forEach((popover) => {
       popover.removeAttribute("open");
     });
     syncTextToolbar();
@@ -4990,11 +4997,11 @@ export function createPresentationModeController(dependencies = {}) {
       menu?.querySelector("summary")?.focus();
       return;
     }
-    const keepOpenMenu = event.target.closest(".presentation-new-slide-menu, .presentation-insert-menu, [data-presentation-theme-menu], [data-presentation-context-menu], [data-presentation-text-toolbar] .presentation-tool-popover");
+    const keepOpenMenu = event.target.closest(".presentation-new-slide-menu, .presentation-insert-menu, [data-presentation-theme-menu], [data-presentation-context-menu], .presentation-control-bar .presentation-tool-popover");
     if (!keepOpenMenu) {
       state.contextMenu = null;
       root.querySelector("[data-presentation-context-menu]")?.remove();
-      root.querySelectorAll(".presentation-new-slide-menu[open], .presentation-insert-menu[open], [data-presentation-theme-menu][open], [data-presentation-text-toolbar] .presentation-tool-popover[open]").forEach((menu) => {
+      root.querySelectorAll(".presentation-new-slide-menu[open], .presentation-insert-menu[open], [data-presentation-theme-menu][open], .presentation-control-bar .presentation-tool-popover[open]").forEach((menu) => {
         menu.removeAttribute("open");
       });
     }
@@ -5121,6 +5128,13 @@ export function createPresentationModeController(dependencies = {}) {
     }
     if (event.target.closest("[data-presentation-add-info-menu]")) {
       openSlideChooser();
+      return;
+    }
+    if (event.target.closest("[data-presentation-undo], [data-presentation-redo]")) {
+      textEditing.leave();
+      if (textEditing.hasPendingChanges()) return;
+      if (event.target.closest("[data-presentation-undo]")) undoDeckChange();
+      else redoDeckChange();
       return;
     }
     if (event.target.closest("[data-presentation-delete-slide]")) {
@@ -5318,11 +5332,15 @@ export function createPresentationModeController(dependencies = {}) {
   });
 
   function recordPresentationTextDraft(element) {
-    return textEditing.record(element);
+    const recorded = textEditing.record(element);
+    syncHistoryControls();
+    return recorded;
   }
 
   function commitPresentationTextField(target) {
-    return textEditing.commit(target?.closest?.("[data-presentation-text-field]"));
+    const committed = textEditing.commit(target?.closest?.("[data-presentation-text-field]"));
+    syncHistoryControls();
+    return committed;
   }
 
   function shouldCommitPresentationTextOnEnter(event, target) {

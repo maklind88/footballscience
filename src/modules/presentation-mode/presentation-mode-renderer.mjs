@@ -1,3 +1,4 @@
+import { renderPresentationToolIcon } from "./presentation-toolbar-icons.mjs";
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
@@ -437,13 +438,13 @@ export function createPresentationModeRenderer(options = {}) {
   function renderControlBar(model = {}) {
     const slide = model.slides[model.slideIndex] || model.slides[0];
     const readOnlySlide = Boolean(slide?.readOnly);
-    const canDeleteSlide = Boolean(slide?.infoSlide?.id && !readOnlySlide);
     return `
       <header class="presentation-control-bar is-organized">
         <div class="presentation-control-brand">
           ${renderLogo(model.brand)}
           <div>
             <strong>Presentation Mode</strong>
+            <small>${escapeHtml(model.meetingLabel || "Team Meeting")}</small>
           </div>
         </div>
         <div class="presentation-control-edit-slot">
@@ -453,7 +454,7 @@ export function createPresentationModeRenderer(options = {}) {
           ${readOnlySlide ? "" : renderInsertControl(model)}
           ${readOnlySlide ? "" : renderThemeControl(slide)}
           ${renderNewSlideControl(model)}
-          <button type="button" class="presentation-tool-button" data-presentation-delete-slide ${canDeleteSlide ? "" : "disabled"} title="${canDeleteSlide ? "Delete current slide" : "Only custom slides can be deleted"}">Delete Slide</button>
+          ${renderSlideActions(model, slide)}
 
         </div>
         <div class="presentation-control-actions">
@@ -476,15 +477,11 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderNewSlideControl() {
-    return `<button type="button" class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout" aria-haspopup="dialog">New Slide</button>`;
+    return `<button type="button" class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout" aria-haspopup="dialog">${renderToolbarIcon("add")}New Slide</button>`;
   }
 
-  function renderToolbarIcon(type = "tool", label = "") {
-    return `
-      <span class="presentation-keynote-icon is-${escapeHtml(type)}" aria-hidden="true">
-        ${label ? `<span>${escapeHtml(label)}</span>` : ""}
-      </span>
-    `;
+  function renderToolbarIcon(type = "tool") {
+    return renderPresentationToolIcon(type);
   }
 
   function renderToolbarButton(label = "", icon = "tool", attributes = "", options = {}) {
@@ -649,47 +646,36 @@ export function createPresentationModeRenderer(options = {}) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor || model.accentColor });
     return `
       <section class="presentation-editor-strip presentation-text-toolbar" data-presentation-text-toolbar aria-label="Text tools">
+        <div class="presentation-history-controls" role="group" aria-label="Edit history">
+          ${renderToolbarButton("Undo", "undo", `data-presentation-undo aria-label="Undo" title="Undo" ${model.canUndo ? "" : "disabled"}`)}
+          ${renderToolbarButton("Redo", "redo", `data-presentation-redo aria-label="Redo" title="Redo" ${model.canRedo ? "" : "disabled"}`)}
+        </div>
         ${renderToolbarButton("Text", "text", "data-presentation-add-text-box title=\"Add text box\" aria-label=\"Add text box\"", { iconLabel: "A" })}
         ${renderShapeMenu(model)}
         ${renderSymbolMenu()}
         ${renderObjectTools(model, renderToolPopover)}
         ${renderColorMenu(style)}
         ${renderStyleMenu(style)}
-        <span class="presentation-toolbar-separator" aria-hidden="true"></span>
-        ${renderToolbarButton("Duplicate", "duplicate", "data-presentation-duplicate-info data-presentation-active-info-only disabled title=\"Duplicate slide\" aria-label=\"Duplicate slide\"", { utility: true })}
-        ${renderSendSlideMenu(model, slide)}
+
       </section>
     `;
   }
 
-  function renderSendSlideMenu(model = {}, slide = {}) {
-    if (!slide?.infoSlide?.id || slide.readOnly) {
-      return "";
-    }
+  function renderSlideActions(model = {}, slide = {}) {
+    const editable = Boolean(slide?.infoSlide?.id && !slide.readOnly);
     return renderToolPopover(
-      "Send",
-      `
-        <div class="presentation-send-slide-panel">
-          <header>
-            <strong>Copy to date</strong>
-            <small>Original remains on ${escapeHtml(model.dateLabel || model.dateValue)}.</small>
-          </header>
-          <label>
-            <span>Destination</span>
-            <input
-              type="date"
-              value="${escapeHtml(model.sendDateValue || "")}"
-              data-presentation-send-date
-              aria-label="Destination date"
-            />
-          </label>
-          <button type="button" class="presentation-send-slide-action" data-presentation-send-slide>
-            Copy &amp; open
-          </button>
-        </div>
-      `,
-      "data-presentation-send-slide-menu",
-      { icon: "send" }
+      "Slide",
+      `<div class="presentation-slide-action-list">
+        <button type="button" data-presentation-duplicate-info="${escapeHtml(slide.infoSlide?.id || "")}" ${editable ? "" : "disabled"} aria-label="Duplicate slide">${renderToolbarIcon("duplicate")}<span>Duplicate slide<small>Create an independent copy</small></span></button>
+        <button type="button" data-presentation-delete-slide ${editable ? "" : "disabled"} title="${editable ? "Delete current slide" : "Only custom slides can be deleted"}" class="is-destructive">${renderToolbarIcon("trash")}<span>Delete slide<small>${editable ? "Can be restored with Undo" : "This slide is part of the meeting"}</small></span></button>
+      </div>
+      ${editable ? `<div class="presentation-send-slide-panel">
+        <header><strong>Copy to another meeting</strong><small>Original remains on ${escapeHtml(model.dateLabel || model.dateValue)}.</small></header>
+        <label><span>Destination date</span><input type="date" value="${escapeHtml(model.sendDateValue || "")}" data-presentation-send-date aria-label="Destination date" /></label>
+        <button type="button" class="presentation-send-slide-action" data-presentation-send-slide>Copy &amp; open</button>
+      </div>` : ""}`,
+      `data-presentation-slide-actions-menu ${editable ? "data-presentation-send-slide-menu" : ""}`,
+      { icon: "more", ariaLabel: "Slide actions", title: "Slide actions" }
     );
   }
 

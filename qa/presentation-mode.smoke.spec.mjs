@@ -255,8 +255,8 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   expect(dateIconStyle.iconDisplay).toBe("block");
   expect(dateIconStyle.borderColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(dateIconStyle.iconBorderColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(dateIconStyle.controlWidth).toBeGreaterThanOrEqual(175);
-  expect(dateIconStyle.inputWidth).toBeGreaterThanOrEqual(175);
+  expect(dateIconStyle.controlWidth).toBeGreaterThanOrEqual(130);
+  expect(dateIconStyle.inputWidth).toBeGreaterThanOrEqual(130);
   expect(dateIconStyle.inputPaddingRight).not.toBe("0px");
   expect(dateIconStyle.width).not.toBe("auto");
   const datePickerButton = presentation.locator("[data-presentation-date-picker]");
@@ -303,7 +303,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     const buttonStyle = getComputedStyle(button);
     return {
       aboveSlide: popoverRect.top < slideRect.top,
-      readableButton: buttonStyle.color === "rgb(248, 250, 252)",
+      readableButton: buttonStyle.color === "rgb(211, 223, 230)",
       cardCount: document.querySelectorAll("[data-presentation-theme-preset]").length,
     };
   });
@@ -643,6 +643,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await waitForViewportSettle(page);
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(lineupSlide).toHaveCount(0);
   const insertMenu = presentation.locator("[data-presentation-insert-menu]");
@@ -771,6 +772,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(imagePanel.locator("[data-presentation-resize-info-media]")).toHaveCount(0);
   await presentation.locator("[data-presentation-exit-fullscreen]").click();
   await expect(presentation).not.toHaveClass(/is-presenting/);
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(presentation.locator(".presentation-slide-tabs")).not.toContainText("Question");
   await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
@@ -793,6 +795,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(videoSlide.locator("video.presentation-info-media-object")).toHaveAttribute("src", /^blob:/);
   await expect(videoSlide.locator(".presentation-info-media-caption")).toContainText("film-room-clip.mp4");
   await expect(videoSlide.locator("[data-presentation-info-media-pick='video']")).toContainText("Replace Video");
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(presentation.locator(".presentation-slide-tabs")).not.toContainText("Video Analysis");
   await presentation.locator('[data-presentation-goto="1"]').click();
@@ -1060,6 +1063,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     return slideRect.width <= stageRect.width + 1 && slideRect.height <= stageRect.height + 1;
   });
   await expect(presentation).toContainText("Arrive ready");
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(presentation.locator(".presentation-slide-info")).toHaveCount(0);
   await expect(presentation.locator(".presentation-slide-tabs")).not.toContainText("Daily Info");

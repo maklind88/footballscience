@@ -112,6 +112,7 @@ test('portraits and motion survive object duplication, slide duplication and cop
   await page.locator('[data-presentation-context-action="duplicate-object"]').click();
   await expect(page.locator('.has-image')).toHaveCount(2);
   await page.locator('[data-presentation-info-field="title"]').click();
+  await page.getByLabel("Slide actions", {exact:true}).click();
   await page.locator('[data-presentation-duplicate-info]').click();
   await expect(page.locator('.has-image')).toHaveCount(2);
   const source = await page.evaluate(()=>window.controller.buildModel().slides[window.controller.buildModel().slideIndex]);

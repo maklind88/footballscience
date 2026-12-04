@@ -86,7 +86,7 @@ test('slide name survives background render and failed save; cancellation and Es
 for (const width of [1414, 1024, 390]) {
   test(`all editor menus stay in viewport, are exclusive, and Escape returns focus at ${width}px`, async ({ page }) => {
     await open(page, { width, height: 844 });
-    const menus = ['[data-presentation-insert-menu]', '[data-presentation-theme-menu]', '[data-presentation-shape-menu]', '[data-presentation-symbol-menu]', '[data-presentation-players-menu]', '[data-presentation-motion-menu]', '[data-presentation-color-menu]', '[data-presentation-style-menu]'];
+    const menus = ['[data-presentation-insert-menu]', '[data-presentation-theme-menu]', '[data-presentation-shape-menu]', '[data-presentation-symbol-menu]', '[data-presentation-players-menu]', '[data-presentation-motion-menu]', '[data-presentation-color-menu]', '[data-presentation-style-menu]', '[data-presentation-slide-actions-menu]'];
     for (const selector of menus) {
       const summary = page.locator(`${selector} > summary`);
       await summary.click();
@@ -185,4 +185,64 @@ test('source selection is explicit, preserved through refresh and validated agai
   await choose(page,'set-piece');
   await expect(create(page)).toBeDisabled();
   await expect(page.locator('[data-source-hint]')).toContainText('No saved routines');
+});
+
+for (const width of [1414, 1024, 390]) {
+  test(`toolbar fits at ${width}px and keeps controls reachable`, async ({page}) => {
+    await open(page, {width,height:754});
+    const bar = page.locator('.presentation-control-bar');
+    const box = await bar.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x+box.width).toBeLessThanOrEqual(width);
+    if (width === 1414) expect(box.height).toBeLessThanOrEqual(76);
+    if (width === 390) expect(box.height).toBeLessThanOrEqual(212);
+    expect(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    for (const label of ['Undo','Redo','Add text box','Shape','Symbol','Players','Animate','Color','Style','Slide actions','Choose new slide layout','Start fullscreen']) {
+      const target=page.getByLabel(label,{exact:true});
+      await expect(target).toBeVisible();
+      const rect=await target.boundingBox();
+      expect(rect.x).toBeGreaterThanOrEqual(box.x);
+      expect(rect.x+rect.width).toBeLessThanOrEqual(box.x+box.width+1);
+    }
+    await page.screenshot({path:`/private/tmp/presentation-toolbar-${width}.png`});
+  });
+}
+
+test('slide actions duplicate the current slide without requiring a text selection; visible history restores deletion', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  const before = await slides(page);
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  await expect(page.getByRole('button',{name:'Duplicate slide',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Duplicate slide',exact:true}).click();
+  const duplicate=(await slides(page)).at(-1);
+  expect(duplicate.title).toBe('Team Information Copy');
+  expect(duplicate.body).toBe(before[0].body);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  expect((await slides(page)).map(slide=>slide.id)).toEqual(before.map(slide=>slide.id));
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  expect((await slides(page)).at(-1).id).toBe(duplicate.id);
+  await page.getByLabel('Slide actions',{exact:true}).click();
+  await page.locator('[data-presentation-delete-slide]').click();
+  expect((await slides(page)).map(slide=>slide.id)).not.toContain(duplicate.id);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  expect((await slides(page)).map(slide=>slide.id)).toContain(duplicate.id);
+});
+
+test('history buttons commit pending text before undo and preserve an unsaved draft if commit fails', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  const body=page.locator('.presentation-info-body');
+  const original=await body.inputValue();
+  await body.fill('Keep the whole change');
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(body).toHaveValue(original);
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(body).toHaveValue('Keep the whole change');
+  await body.fill('Recover this draft');
+  await page.evaluate(()=>{window.failWrite=true;});
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(body).toHaveValue('Recover this draft');
+  await expect(page.locator('[data-presentation-recovered-text]')).toHaveValue('Recover this draft');
 });

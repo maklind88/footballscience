@@ -7,7 +7,7 @@ const descriptions = {
   Animate: 'Build an ordered sequence of clicks for this slide.',
   Color: 'Select an object to change its colors.',
   Style: 'Format the selected object or adjust the slide.',
-  Send: 'Copy this slide to a meeting on another date.',
+  Slide: 'Manage the current slide or copy it to another meeting.',
 };
 
 export function renderMenuHeader(title, escapeHtml, description = descriptions[title] || '') {

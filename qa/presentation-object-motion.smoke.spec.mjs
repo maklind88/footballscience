@@ -217,3 +217,11 @@ for (const width of [1414, 390]) {
     await expect(panel.locator('li')).toHaveCount(2);
   });
 }
+
+test('cover animation object names describe the content instead of storage fields', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-motion-menu] > summary').click();
+  await expect(page.locator('[data-motion-target] option')).toHaveText(['Choose an object','Cover title','Cover date','Team name','Footer date']);
+  await page.locator('[data-motion-target]').selectOption('cover.dateLabel');
+  await expect(page.locator('[data-motion-add="fade-in"]')).toBeEnabled();
+});

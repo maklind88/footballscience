@@ -31,7 +31,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
       if (shape) return assetByType.get(shape.type)?.label || "Shape";
       const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
-      return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.date': 'Cover date', 'footer.team': 'Team name', 'footer.date': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || field.split('.').at(-1)).slice(0, 40);
+      return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.dateLabel': 'Cover date', 'footer.teamName': 'Team name', 'footer.dateLabel': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || [...root.querySelectorAll('[data-presentation-motion-field]')].find(el => el.dataset.presentationMotionField === field)?.getAttribute('aria-label') || 'Object').slice(0, 40);
     };
     const targets = [...root.querySelectorAll('[data-presentation-motion-field]')].map(el => ({ field: el.dataset.presentationMotionField, name: objectName(el.dataset.presentationMotionField) }));
     panel.innerHTML = renderMotionPanel({ targets, selected: targets.some(t => t.field === target?.field) ? target.field : '', steps, name: objectName, duration: selectedDuration, pending, atLimit, playback: playback.status() });

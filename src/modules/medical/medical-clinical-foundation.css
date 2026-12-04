@@ -65,7 +65,7 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 }
 
 #medicalTeamWorkspace .medical-hero {
-  min-height: 0;
+  min-height: var(--workspace-top-card-height);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

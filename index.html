@@ -288,16 +288,16 @@
                   <div class="workspace-top-card__copy">
                     <h1 class="workspace-heading workspace-top-card__title">Home</h1>
                     <p id="dashboardClubName" class="workspace-top-card__club">Football Science</p>
-                    <div class="platform-home-welcome">
-                      <p id="dashboardDate" class="workspace-date"></p>
-                      <p id="dashboardGreeting" class="dashboard-welcome">Welcome back, Mak.</p>
-                    </div>
                   </div>
                 </div>
                 <div class="platform-home-hero-actions workspace-top-card__actions">
                   <div id="homeSeasonPicker" class="home-season-picker" hidden></div>
                 </div>
               </section>
+              <div class="platform-home-welcome">
+                <p id="dashboardDate" class="workspace-date"></p>
+                <p id="dashboardGreeting" class="dashboard-welcome">Welcome back, Mak.</p>
+              </div>
               <div id="dashboardGrid" class="workspace-grid"></div>
             </div>
           </section>
@@ -342,7 +342,7 @@
                   <p class="workspace-top-card__club">Football Science</p>
                 </div>
               </div>
-              <div id="teamAccountViews" class="team-account-views workspace-settings-nav" role="group" aria-label="Team account views" hidden>
+              <div id="teamAccountViews" class="team-account-views workspace-settings-nav workspace-top-card__actions" role="group" aria-label="Team account views" hidden>
                 <button type="button" data-team-account-view="staff" aria-controls="staffWorkspace" aria-pressed="true">Staff accounts</button>
                 <button type="button" data-team-account-view="player" aria-controls="teamPlayerAppWorkspace" aria-pressed="false">Player App</button>
               </div>
@@ -386,7 +386,7 @@
                     <p id="scheduleTeamName" class="schedule-team-name workspace-top-card__club">Football Science</p>
                   </div>
                 </div>
-                <div class="schedule-toolbar" role="group" aria-label="Calendar navigation">
+                <div class="schedule-toolbar workspace-top-card__actions" role="group" aria-label="Calendar navigation">
                   <button id="schedulePrevMonthButton" type="button" class="schedule-nav-button" aria-label="Previous month">←</button>
                   <p id="scheduleMonthTitle" class="schedule-month-label" aria-live="polite">Season Calendar</p>
                   <button id="scheduleNextMonthButton" type="button" class="schedule-nav-button" aria-label="Next month">→</button>

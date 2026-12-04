@@ -51,6 +51,22 @@
   align-items: center;
 }
 
+.spr-header-controls {
+  display: contents;
+}
+
+@media (min-width: 1024px) {
+  #setPiecesRoomWorkspace .spr-header.workspace-top-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .spr-header-controls {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+  }
+}
+
 #setPiecesRoomWorkspace .spr-header.workspace-top-card .workspace-top-card__club {
   margin: .25rem 0 0;
   color: var(--fs-text-muted);

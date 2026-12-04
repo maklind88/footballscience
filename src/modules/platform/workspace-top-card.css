@@ -1,4 +1,6 @@
 .workspace-top-card {
+  --workspace-top-card-height: 0px;
+  --workspace-top-card-wrap: wrap;
   --workspace-top-card-padding: .9rem 1rem;
   --workspace-top-card-title-size: 2rem;
   --workspace-top-card-title-line-height: 1.1;
@@ -8,12 +10,12 @@
 
 body .platform-content .workspace-view .workspace-top-card {
   display: flex;
-  flex-flow: row wrap;
+  flex-flow: row var(--workspace-top-card-wrap);
   align-items: center;
   justify-content: space-between;
   gap: var(--workspace-top-card-gap);
   min-width: 0;
-  min-height: 0;
+  min-height: var(--workspace-top-card-height);
   padding: var(--workspace-top-card-padding);
   border: 1px solid var(--fs-border);
   border-radius: 8px;
@@ -95,6 +97,25 @@ body .platform-content .workspace-view .workspace-top-card__club {
 .workspace-top-card__actions {
   min-width: 0;
   max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .workspace-top-card {
+    --workspace-top-card-height: calc(var(--workspace-top-card-logo-size, 4rem) + 1.8rem + 2px);
+    --workspace-top-card-wrap: nowrap;
+  }
+
+  .workspace-top-card__copy :is(.workspace-top-card__title, .workspace-top-card__club) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body .platform-content .workspace-view .workspace-top-card > .workspace-top-card__actions {
+    align-self: center;
+    margin-inline-start: auto;
+    justify-content: flex-end;
+  }
 }
 
 @media (max-width: 540px) {

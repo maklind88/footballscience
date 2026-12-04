@@ -1,33 +1,89 @@
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
-import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
+import { installSetPiecesCentralFixture, setPiecesKey } from "./helpers/set-pieces-central-fixture.mjs";
 
 const workspaces = [
-  ["home", "Home"],
+  ["medical-team", "Medical Room", ".medical-header-dates button"],
+  ["home", "Home", ".home-season-trigger"],
   ["schedule", "Schedule", "#scheduleTodayButton"],
   ["periodization", "Periodization", "#periodizationMonthSelect"],
-  ["medical-team", "Medical Room", ".medical-header-dates button"],
   ["session-planner", "Session Planner", ".session-date-strip button"],
   ["player-profiles", "Squad Room", "[data-player-profile-new-open]"],
   ["idp", "Player Development"],
   ["analysis-room", "Analysis Room", ".analysis-room-tabs button"],
   ["set-pieces-room", "Set Pieces Room", '[data-set-piece-action="edit-mode"]'],
   ["game-model", "Game Model", "[data-gm-view]"],
-  ["performance-room", "Performance Room", "[data-pr-focus]"],
+  ["performance-room", "Performance Room", ".pr-next-match"],
   ["scouting", "Scouting", ".scouting-settings-menu summary"],
-  ["gameplan", "Gameplan"],
-  ["transfer-room", "Transfer Room"],
+  ["gameplan", "Gameplan", "[data-gameplan-open-select]"],
+  ["transfer-room", "Transfer Room", ".transfer-room-tabs button"],
   ["staff", "Team"],
   ["admin", "Access & Users", ".admin-settings-nav button"],
   ["my-profile", "Profile"],
   ["settings", "Settings"],
 ];
 
-for (const [mode, width] of [["light", 1418], ["dark", 390]]) {
+const scheduleKey = "football-schedule-v1";
+const matchDate = "2026-12-12";
+const schedule = JSON.stringify({
+  importVersion: "ncc-2026-numbers-v1",
+  selectedDate: "2026-12-04",
+  selectedYear: 2026,
+  selectedMonthIndex: 11,
+  events: [{ id: "qa-workspace-card-match", date: matchDate, type: "match", title: "Riverside FC" }],
+});
+
+async function measureHeader(page) {
+  return page.evaluate(() => {
+    const card = document.querySelector(".workspace-view.is-active .workspace-top-card");
+    if (!card) return null;
+    const bounds = card.getBoundingClientRect();
+    const centerY = (box) => box.top + box.height / 2;
+    const contains = (box) => box.width > 0 && box.height > 0
+      && box.left >= bounds.left - 1 && box.right <= bounds.right + 1
+      && box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+    const identity = card.querySelector(".workspace-top-card__identity");
+    const identityBox = identity.getBoundingClientRect();
+    const actions = card.querySelector(":scope > .workspace-top-card__actions");
+    const actionsBox = actions?.getBoundingClientRect();
+    const controls = "button, summary, select, input:not([type=hidden])";
+    const controlElements = [
+      ...(actions?.matches(controls) ? [actions] : []),
+      ...(actions?.querySelectorAll(controls) ?? []),
+    ];
+    const visibleControls = controlElements
+      .filter((control) => control.checkVisibility({ visibilityProperty: true }))
+      .map((control) => ({
+        label: control.getAttribute("aria-label") || control.textContent.trim(),
+        bounds: control.getBoundingClientRect(),
+      }));
+    return {
+      height: bounds.height,
+      identityInside: [identity, ...identity.querySelectorAll("h1, .workspace-top-card__mark, .workspace-top-card__club")]
+        .every((element) => contains(element.getBoundingClientRect())),
+      controlsInside: visibleControls.every((control) => contains(control.bounds)),
+      offCenterControls: visibleControls.filter((control) => Math.abs(centerY(control.bounds) - centerY(bounds)) > 1)
+        .map((control) => ({ label: control.label, offset: centerY(control.bounds) - centerY(bounds) })),
+      identityCenter: centerY(identityBox) - centerY(bounds),
+      actions: actionsBox?.width > 0 && actionsBox.height > 0 ? {
+        inside: contains(actionsBox),
+        separated: identityBox.right <= actionsBox.left + 1,
+        rightInset: bounds.right - actionsBox.right,
+        rightmostControlInset: visibleControls.length
+          ? bounds.right - Math.max(...visibleControls.map((control) => control.bounds.right))
+          : null,
+        center: centerY(actionsBox) - centerY(bounds),
+      } : null,
+    };
+  });
+}
+
+for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
   test(`Workspace top cards show the club and fit at ${width}px in ${mode} mode`, async ({ page, baseURL }) => {
-    test.setTimeout(100_000);
+    test.setTimeout(140_000);
     const origin = new URL(baseURL).origin;
     await page.setViewportSize({ width, height: 780 });
+    await page.clock.setFixedTime(new Date("2026-12-04T16:00:00Z"));
     await page.route("**/*", (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -41,21 +97,46 @@ for (const [mode, width] of [["light", 1418], ["dark", 390]]) {
         ? { ok: true, user: fixture.actor, canPreviewWorkspaces: true }
         : { ok: true, users: [fixture.actor], roles: ["admin", "coach"] } });
     });
+    await page.route("**/api/team-seasons", (route) => route.fulfill({ json: {
+      ok: true,
+      team: { id: "423faaf2-9a7a-4892-a851-b37516d24387", name: "North Carolina Courage" },
+      seasons: [],
+      canCreate: true,
+    } }));
+    await page.route("**/api/app-state**", (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ json: {
+        ok: true,
+        entries: { [scheduleKey]: schedule, [setPiecesKey]: JSON.stringify(fixture.state) },
+        metadata: {
+          [scheduleKey]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" },
+          [setPiecesKey]: { revision: fixture.revision, organizationId: "set-pieces-org", moduleId: "set-pieces-room" },
+        },
+      } });
+    });
     await enableSelectablePlatformTheme(page);
     await page.addInitScript((mode) => {
       localStorage.setItem("football-platform-theme-mode-v1", mode);
       localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ dismissedAt: "2026-12-04T16:00:00Z" }));
     }, mode);
 
+    const desktop = width >= 1024;
+    const [firstWorkspace] = workspaces[0];
+    await page.goto(`/?workspace=${firstWorkspace}`, { waitUntil: "domcontentloaded" });
+    let medical;
     for (const [id, title, controlSelector] of workspaces) {
       await test.step(title, async () => {
-        await page.goto(`/?workspace=${id}`, { waitUntil: "domcontentloaded" });
+        if (id !== firstWorkspace) {
+          await page.evaluate((workspaceId) => {
+            window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId } }));
+          }, id);
+        }
         const view = page.locator(".workspace-view.is-active");
         const header = view.locator(".workspace-top-card").first();
         const heading = header.getByRole("heading", { name: title, level: 1, exact: true });
         const mark = header.locator(".workspace-top-card__mark");
         const club = header.locator(".workspace-top-card__club");
-        await expect(page.locator("body")).toHaveAttribute("data-active-workspace", id);
+        await expect(page.locator("body")).toHaveAttribute("data-active-workspace", id, { timeout: 25_000 });
         await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
         await expect(heading).toBeVisible();
         await expect(club).toHaveText("North Carolina Courage");
@@ -64,16 +145,36 @@ for (const [mode, width] of [["light", 1418], ["dark", 390]]) {
         await expect(header).toHaveCSS("border-radius", "8px");
         await expect(header).toHaveCSS("box-shadow", "none");
         await expect(heading).toHaveCSS("font-size", width > 540 ? "32px" : "26.4px");
-        const fits = await header.evaluate((card) => {
-          const bounds = card.getBoundingClientRect();
-          return [...card.querySelectorAll(".workspace-top-card__identity, .workspace-top-card__title, .workspace-top-card__mark")]
-            .every((node) => {
-              const rect = node.getBoundingClientRect();
-              return rect.width > 0 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
-            });
-        });
-        expect(fits).toBe(true);
-        if (controlSelector) await expect(view.locator(controlSelector).first()).toBeVisible();
+        if (controlSelector) {
+          const controlScope = id === "admin" ? view : header;
+          await expect(controlScope.locator(controlSelector).first()).toBeVisible();
+        }
+        await expect.poll(() => measureHeader(page)).toMatchObject({ identityInside: true, controlsInside: true });
+        if (!desktop) return;
+
+        if (id === "medical-team") {
+          medical = await measureHeader(page);
+          expect(medical.actions).not.toBeNull();
+          expect(Math.abs(medical.actions.center)).toBeLessThanOrEqual(1);
+        }
+
+        await expect.poll(async () => Math.abs((await measureHeader(page))?.height - medical.height), {
+          message: `${title} matches Medical Room's header height`,
+        }).toBeLessThanOrEqual(1);
+
+        const geometry = await measureHeader(page);
+        expect(Math.abs(geometry.identityCenter)).toBeLessThanOrEqual(1);
+        expect(geometry.offCenterControls).toEqual([]);
+        if (controlSelector && id !== "admin") expect(geometry.actions).not.toBeNull();
+        if (geometry.actions) {
+          expect(geometry.actions).toMatchObject({ inside: true, separated: true });
+          expect(Math.abs(geometry.actions.rightInset - medical.actions.rightInset)).toBeLessThanOrEqual(1);
+          expect(Math.abs(geometry.actions.center - medical.actions.center)).toBeLessThanOrEqual(1);
+          if (id === "gameplan") {
+            expect(geometry.actions.rightmostControlInset).not.toBeNull();
+            expect(Math.abs(geometry.actions.rightmostControlInset - medical.actions.rightmostControlInset)).toBeLessThanOrEqual(1);
+          }
+        }
       });
     }
   });

@@ -223,7 +223,8 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await bootApp(page);
   await openWorkspace(page, "gameplan");
   await expect(page.locator("#gameplanWorkspace .gameplan-shell")).toBeVisible();
-  await expect(page.locator("#gameplanWorkspace h1")).toHaveText("Rivals FC");
+  await expect(page.locator("#gameplanWorkspace .workspace-top-card h1")).toHaveText("Gameplan");
+  await expect(page.locator("#gameplanWorkspace .gp-command-identity h2")).toHaveText("Rivals FC");
   const preparation = page.getByRole("region", { name: "Training this week" });
   const focusPanel = page.getByRole("region", { name: "Match focus" });
   await expect(focusPanel.locator(".is-suggestion")).toHaveCount(3);
@@ -461,7 +462,7 @@ test("Gameplan deletion is confirmed, archived, and keeps the next plan stable",
   await page.locator("[data-gameplan-delete]").click();
   await page.getByRole("button", { name: "Delete gameplan" }).click();
   await expect(page.locator("[data-gameplan-open-select] option")).toHaveCount(1);
-  await expect(page.locator("#gameplanWorkspace h1")).toHaveText("Next Opponent");
+  await expect(page.locator("#gameplanWorkspace .gp-command-identity h2")).toHaveText("Next Opponent");
 
   const firstDeleteState = await page.evaluate(() => JSON.parse(window.localStorage.getItem("football-gameplan-v1") || "{}"));
   expect(firstDeleteState.activeGameplanId).toBe("delete-plan-2");

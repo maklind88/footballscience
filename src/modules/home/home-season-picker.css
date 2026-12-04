@@ -255,6 +255,19 @@
   outline-offset: 2px;
 }
 
+@media (min-width: 1024px) {
+  .home-season-picker {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: .625rem;
+  }
+
+  .home-season-load-error {
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 680px) {
   .home-season-trigger > strong {
     max-width: min(55vw, 16rem);

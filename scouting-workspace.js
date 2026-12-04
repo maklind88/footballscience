@@ -10942,7 +10942,7 @@ function renderScoutingSettingsMenu() {
     return "";
   }
   return `
-    <details class="scouting-settings-menu">
+    <details class="scouting-settings-menu workspace-top-card__actions">
       <summary aria-label="Open scouting settings" title="Scouting settings">⚙</summary>
       <div class="scouting-settings-panel">
         <div class="scouting-settings-panel-head">

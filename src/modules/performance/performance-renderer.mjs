@@ -275,7 +275,7 @@ export function renderPerformanceRoom(ctx) {
       ${renderWorkspaceTopCardIdentity({ title: "Performance Room", identity: { name: teamName, logoUrl: teamLogo } })}
       ${match && !ctx.isSample ? action(escape, "source", "schedule", `<span>Next match</span><strong>${escape(match.title || "Match")}</strong>
         <small>${dateLabel(match.date)}${match.time ? ` · ${escape(match.time)}` : ""}</small>`,
-        ` class="pr-next-match" data-pr-date="${match.date}"`) : ""}
+        ` class="pr-next-match workspace-top-card__actions" data-pr-date="${match.date}" title="${escape(match.title || "Match")}"`) : ""}
     </header>
     <div class="pr-toolbar">
       <nav class="pr-navigation" aria-label="Performance Room">

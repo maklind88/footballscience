@@ -61,7 +61,7 @@ function renderAnalysisRoomTabIcon(icon) {
 
 function renderAnalysisRoomTabs(activeId = "fs-player") {
   return `
-    <nav class="analysis-room-tabs" aria-label="Analysis Room sections">
+    <nav class="analysis-room-tabs workspace-top-card__actions" aria-label="Analysis Room sections">
       ${analysisRoomTabs.filter((tab) => tab.disabled !== true).map((tab) => {
         const active = tab.id === activeId;
         return `

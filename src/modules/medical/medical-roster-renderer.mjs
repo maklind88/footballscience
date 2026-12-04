@@ -48,7 +48,7 @@ export function createMedicalRosterRenderer({
       return date;
     });
     return `
-<nav class="medical-header-dates" aria-label="Medical recommendation dates">
+<nav class="medical-header-dates workspace-top-card__actions" aria-label="Medical recommendation dates">
 <button type="button" class="medical-icon-button" data-medical-shift-date="-7" aria-label="Previous week">&larr;</button>
 <div class="medical-header-week">
 ${dates.map((date) => {

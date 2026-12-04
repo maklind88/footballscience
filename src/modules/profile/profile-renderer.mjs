@@ -26,7 +26,7 @@ export function createProfileWorkspaceRenderer({
     <section class="profile-shell">
       <header class="workspace-top-card">
         ${renderWorkspaceTopCardIdentity({ title: "Profile" })}
-        <div class="profile-top-card-account">
+        <div class="profile-top-card-account workspace-top-card__actions">
           ${renderUserAvatar(user, "profile-avatar")}
           <div>
             <h2 class="profile-title">${escapeHtml(formatUserName(user))}</h2>

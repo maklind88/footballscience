@@ -232,7 +232,7 @@ export function renderGameModelWorkspace(model) {
   return `<div class="gm-workspace">
     <header class="gm-header workspace-top-card">
       ${renderWorkspaceTopCardIdentity({ title: "Game Model" })}
-      <button type="button" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
+      <button type="button" class="workspace-top-card__actions" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
     </header>
     ${skillsView ? renderTechnicalSkills(skillsPositionId, renderPositionFilter(skillsPositionId, disabled))
       : !catalog ? `${renderFeedback(model)}

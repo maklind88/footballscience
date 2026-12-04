@@ -86,7 +86,7 @@
 
 #sessionPlannerWorkspace .session-planner-hero {
   container: session-header / inline-size;
-  flex-flow: row wrap;
+  flex-flow: row var(--workspace-top-card-wrap);
   align-items: center;
   gap: .75rem 1.25rem;
   box-shadow: none;

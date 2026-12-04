@@ -493,8 +493,10 @@ export function renderSetPiecesWorkspace(options = {}) {
   return `<section class="spr-shell ${ui.presentationMode ? "is-presenting" : "is-editing"} ${ui.inspectorCollapsed ? "is-inspector-collapsed" : ""}" data-set-pieces-room>
     <header class="spr-header workspace-top-card">
       ${renderTeamIdentity(team, true)}
-      <div class="spr-header-mode">${renderWorkspaceModeSwitch(ui, Boolean(play))}</div>
-      ${renderHeaderActions(state, ui, saveStateClass, saveMessage)}
+      <div class="spr-header-controls workspace-top-card__actions">
+        <div class="spr-header-mode">${renderWorkspaceModeSwitch(ui, Boolean(play))}</div>
+        ${renderHeaderActions(state, ui, saveStateClass, saveMessage)}
+      </div>
     </header>
     ${renderSetPieceLibraryLayer(state, ui)}
     ${ui.notice ? `<div class="spr-notice is-${escapeSetPieceHtml(ui.notice.tone || "warning")}" role="status"><span>${escapeSetPieceHtml(ui.notice.message)}</span><button type="button" data-set-piece-action="dismiss-notice" aria-label="Dismiss message" title="Dismiss">×</button></div>` : ""}

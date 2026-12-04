@@ -24,7 +24,7 @@
 
 #scoutingWorkspace > .scouting-shell > .scouting-hero.workspace-top-card {
   flex-flow: row nowrap;
-  min-height: 0 !important;
+  min-height: var(--workspace-top-card-height) !important;
   gap: var(--workspace-top-card-gap) !important;
   padding: var(--workspace-top-card-padding) !important;
   border-color: var(--fs-border);

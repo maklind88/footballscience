@@ -99,6 +99,7 @@ ${context.canEdit ? "" : "disabled"}
 +
 </button>
 </div>
+</header>
 <div class="squad-command-tools" aria-label="Squad list controls">
 <div class="squad-list-tools">
 <label class="squad-search-field">
@@ -128,7 +129,6 @@ ${context.rosterFilterOptionsMarkup || ""}
 </select>
 </div>
 </div>
-</header>
 ${context.messageMarkup || ""}
 ${context.pendingImportMarkup || ""}
 <section class="squad-workspace-layout squad-workspace-layout-list-first">

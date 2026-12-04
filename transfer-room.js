@@ -652,25 +652,20 @@ function renderStatusOption(value, label, selectedValue) {
   return `<option value="${escapeHtml(value)}" ${value === selectedValue ? "selected" : ""}>${escapeHtml(label)}</option>`;
 }
 
-function renderBudgetHero() {
+function renderBudgetBoard() {
   const team = activeContext?.team || {};
   const budget = calculateBudget();
   const capTone = budget.capSpace < 0 ? "is-danger" : budget.capSpace < budget.cap * 0.08 ? "is-warn" : "is-good";
   return `
-    <header class="transfer-room-hero workspace-top-card">
-      <div class="transfer-room-hero-main">
-        ${renderWorkspaceTopCardIdentity({ title: "Transfer Room" })}
-        <p class="transfer-room-hero-label">Confidential</p>
+    <div class="transfer-room-cap-board ${capTone}">
+      <span class="transfer-room-hero-label">Confidential</span>
+      <span>Projected cap space${team.name ? ` · ${escapeHtml(team.name)}` : ""}</span>
+      <strong data-transfer-budget-value="capSpace">${formatMoney(budget.capSpace)}</strong>
+      <div class="transfer-room-cap-track" aria-label="Salary cap usage">
+        <i data-transfer-budget-bar style="width:${Math.min(100, budget.utilization).toFixed(1)}%"></i>
       </div>
-      <div class="transfer-room-cap-board ${capTone}">
-        <span>Projected cap space${team.name ? ` · ${escapeHtml(team.name)}` : ""}</span>
-        <strong data-transfer-budget-value="capSpace">${formatMoney(budget.capSpace)}</strong>
-        <div class="transfer-room-cap-track" aria-label="Salary cap usage">
-          <i data-transfer-budget-bar style="width:${Math.min(100, budget.utilization).toFixed(1)}%"></i>
-        </div>
-        <small data-transfer-budget-value="capUsage">${formatPercent(budget.utilization)} of ${formatMoney(budget.cap)} cap</small>
-      </div>
-    </header>
+      <small data-transfer-budget-value="capUsage">${formatPercent(budget.utilization)} of ${formatMoney(budget.cap)} cap</small>
+    </div>
   `;
 }
 
@@ -1985,14 +1980,17 @@ export function render(context = {}) {
   }
   root.innerHTML = `
     <section class="transfer-room-shell">
-      ${renderBudgetHero()}
-      <nav class="transfer-room-tabs" aria-label="Transfer Room sections">
-        ${renderTabButton("overview", "Overview")}
-        ${renderTabButton("squad", "Squad Plan")}
-        ${renderTabButton("targets", "Targets")}
-        ${renderTabButton("scenarios", "Scenarios")}
-        ${renderTabButton("rules", "Rules")}
-      </nav>
+      <header class="transfer-room-hero workspace-top-card">
+        ${renderWorkspaceTopCardIdentity({ title: "Transfer Room" })}
+        <nav class="transfer-room-tabs workspace-top-card__actions" aria-label="Transfer Room sections">
+          ${renderTabButton("overview", "Overview")}
+          ${renderTabButton("squad", "Squad Plan")}
+          ${renderTabButton("targets", "Targets")}
+          ${renderTabButton("scenarios", "Scenarios")}
+          ${renderTabButton("rules", "Rules")}
+        </nav>
+      </header>
+      ${renderBudgetBoard()}
       ${renderNotice()}
       ${renderBody()}
       ${renderTargetProfileModal()}

@@ -28,14 +28,9 @@
   margin: 0 auto;
 }
 
-#gameplanWorkspace .gp-command-heading {
-  display: grid;
-  gap: .75rem;
-  min-width: 0;
-}
-
 #gameplanWorkspace .gp-command-identity {
   min-width: 0;
+  margin-block: .875rem;
 }
 
 #gameplanWorkspace .gp-command-identity > span,
@@ -116,6 +111,23 @@
   width: min(260px, 100%);
   padding: 0 32px 0 11px;
   font-size: 13px;
+}
+
+@media (min-width: 1024px) {
+  #gameplanWorkspace .gp-command-head-actions {
+    align-items: center;
+  }
+
+  #gameplanWorkspace .gp-command-plan-picker {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+  }
+
+  #gameplanWorkspace .gp-command-plan-picker select {
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
 }
 
 #gameplanWorkspace .gp-command-mode {

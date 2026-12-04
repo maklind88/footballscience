@@ -54,16 +54,8 @@ export function renderGameplanCommandHeader(model = {}) {
   const heading = current.key === nextKey ? "Next match" : plan.date < today ? "Past match" : "Upcoming match";
   return `
     <header class="gp-command-header workspace-top-card">
-      <div class="gp-command-heading">
-        ${identity}
-        <div class="gp-command-identity">
-          <span>${heading}</span>
-          <h2>${escapeHtml(plan.title || plan.opponent || "Match plan")}</h2>
-          <p>${escapeHtml(meta)}</p>
-          <output class="gp-command-sync-status" data-gameplan-sync-status>${escapeHtml(syncLabel)}</output>
-        </div>
-      </div>
-      <div class="gp-command-head-actions">
+      ${identity}
+      <div class="gp-command-head-actions workspace-top-card__actions">
         <label class="gp-command-plan-picker">
           <span>Match plan</span>
           <select data-gameplan-open-select aria-label="Select match plan">
@@ -88,6 +80,12 @@ export function renderGameplanCommandHeader(model = {}) {
         }
       </div>
     </header>
+    <div class="gp-command-identity">
+      <span>${heading}</span>
+      <h2>${escapeHtml(plan.title || plan.opponent || "Match plan")}</h2>
+      <p>${escapeHtml(meta)}</p>
+      <output class="gp-command-sync-status" data-gameplan-sync-status>${escapeHtml(syncLabel)}</output>
+    </div>
   `;
 }
 

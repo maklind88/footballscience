@@ -71,6 +71,25 @@
 .pr-next-match::after { content: "›"; grid-column: 2; grid-row: 1; justify-self: end; line-height: 1; color: var(--pr-blue); }
 .pr-room .pr-next-match:hover { background: var(--pr-hover); }
 
+@media (min-width: 1024px) {
+  .pr-room .pr-next-match {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: clamp(16.25rem, 27vw, 21rem);
+    min-width: 0;
+    padding-block: .4rem;
+    align-content: center;
+    line-height: 1.25;
+  }
+
+  .pr-next-match strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pr-next-match small { white-space: nowrap; }
+}
+
 .pr-toolbar {
   display: flex;
   flex-wrap: wrap-reverse;

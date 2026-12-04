@@ -28,13 +28,6 @@
   box-shadow: 0 18px 44px rgba(27, 38, 32, 0.08);
 }
 
-#transferRoomWorkspace .transfer-room-hero .transfer-room-hero-main {
-  flex: 1 1 16rem;
-  min-width: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
 .transfer-room-hero-label,
 .transfer-room-section-head p,
 .transfer-room-settings p {
@@ -44,11 +37,6 @@
   font-weight: 800;
   letter-spacing: 0;
   text-transform: uppercase;
-}
-
-.transfer-room-hero .transfer-room-hero-label {
-  margin: .4rem 0 0;
-  color: var(--fs-text-muted);
 }
 
 .transfer-room-hero-tags {
@@ -74,13 +62,13 @@
 }
 
 .transfer-room-cap-board {
-  flex: 0 1 22rem;
-  min-width: min(100%, 16rem);
-  padding: 22px;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
+  gap: .45rem;
   background: #172019;
   color: #f9fbf6;
 }
@@ -1794,12 +1782,5 @@
 
   .transfer-room-audit-list article {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 540px) {
-  #transferRoomWorkspace .transfer-room-hero .transfer-room-hero-main,
-  .transfer-room-hero .transfer-room-cap-board {
-    flex: none;
   }
 }

@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: .15rem .7rem;
-  margin-top: .25rem;
+  padding-inline: 1rem;
 }
 
 .platform-home-welcome :is(.workspace-date, .dashboard-welcome) {

@@ -136,13 +136,29 @@ test("Squad uses one availability column for the selected dates on desktop and m
   await expect(periodPopover).toBeVisible();
   await expect(periodLabel).toHaveText("Season");
 
-  await startDate.fill("2026-09-10");
+  await startDate.fill("2025-09-10");
   await apply.click();
   await expect(periodPopover).toBeHidden();
   await expect(periodControl).toBeFocused();
-  await expect(periodLabel).toHaveText(/10 Sept? – 14 Sept? 2026/);
+  await expect(periodLabel).toHaveText(/10 Sept? 2025 – 14 Sept? 2026/);
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
   await expect(guest).toHaveAttribute("title", "75% - 1 training");
+
+  await page.setViewportSize({ width: 1180, height: 754 });
+  await expect(periodControl).toHaveAttribute("title", /10 Sept? 2025 – 14 Sept? 2026/);
+  const desktopGeometry = await page.evaluate(() => {
+    const header = document.querySelector('[data-squad-roster-section="squad"] .squad-availability-heading-cell');
+    const column = header.getBoundingClientRect();
+    const table = header.closest("table").getBoundingClientRect();
+    const label = header.querySelector(".squad-availability-heading > span").getBoundingClientRect();
+    const button = header.querySelector("[data-squad-availability-trigger]").getBoundingClientRect();
+    return {
+      fraction: column.width / table.width,
+      buttonFits: button.left >= label.right && button.right <= column.right && button.width > 28,
+    };
+  });
+  expect(desktopGeometry.fraction).toBeLessThanOrEqual(.23);
+  expect(desktopGeometry.buttonFits).toBe(true);
 
   await page.setViewportSize({ width: 320, height: 850 });
   await expect(periodControl).toBeVisible();
@@ -155,7 +171,7 @@ test("Squad uses one availability column for the selected dates on desktop and m
   const mobilePopover = await periodPopover.boundingBox();
   expect(mobilePopover.x).toBeGreaterThanOrEqual(0);
   expect(mobilePopover.x + mobilePopover.width).toBeLessThanOrEqual(321);
-  await expect(startDate).toHaveValue("2026-09-10");
+  await expect(startDate).toHaveValue("2025-09-10");
   await expect(endDate).toHaveValue("2026-09-14");
   await startDate.fill("2026-09-14");
   await apply.click();

@@ -163,6 +163,7 @@ function getSquadPlayers() {
 function getGameplanPreparation(plan = {}) {
   return buildGameplanPreparation({
     plan: getGameplanFixturePlan(plan),
+    scheduleMatches: getScheduleMatches(),
     sessionState: readStorageJson(sessionPlannerStorageKey),
     periodizationState: readStorageJson(periodizationStorageKey),
   });

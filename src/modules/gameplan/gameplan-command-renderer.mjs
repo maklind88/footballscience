@@ -144,6 +144,7 @@ function renderLineupPanel(model = {}) {
       })
     : "";
   const hasXi = lineup.startingPlayerIds.length > 0;
+  const benchCount = lineup.benchPlayers.length;
   return `
     <section class="gp-command-lineup" aria-label="Match selection">
       <header class="gp-command-section-head">
@@ -161,10 +162,10 @@ function renderLineupPanel(model = {}) {
           ${lineup.slots.map((slot) => renderPitchPlayer(slot, escapeHtml)).join("")}
         </div>` : `<p class="gp-command-muted">No starting XI in Presentation yet.</p>`}
       <footer class="gp-command-bench">
-        <header class="gp-command-section-head"><h3>Bench${lineup.benchPlayerIds.length ? ` <small>${lineup.benchPlayerIds.length}</small>` : ""}</h3><div class="gp-command-source-actions">${squadLink}</div></header>
+        <header class="gp-command-section-head"><h3>Bench${hasXi && lineup.hasMatchSquad ? ` <small>${benchCount}</small>` : ""}</h3><div class="gp-command-source-actions">${squadLink}</div></header>
         <div class="gp-command-bench-list">
           ${
-            lineup.benchPlayers.length
+            benchCount
               ? lineup.benchPlayers
                   .map(
                     (player) => `<article>${renderAvatar(player, escapeHtml)}<span>${escapeHtml(player.name || "Player")}</span></article>`
@@ -269,9 +270,9 @@ function renderFocusPanel(model = {}) {
 }
 
 function renderPreparation(model = {}) {
-  const { preparation, formatDate, escapeHtml, mode, miniGamePrinciples } = model;
+  const { preparation, plan, formatDate, escapeHtml, mode, miniGamePrinciples } = model;
   const { days, teamCandidates, miniGameCandidates } = preparation;
-  if (!days.length) return "";
+  if (!plan.date) return "";
   const phases = gameplanCommandPhases.map((phase) => ({
     ...phase,
     team: teamCandidates.filter((candidate) => candidate.phaseKey === phase.key),
@@ -279,7 +280,11 @@ function renderPreparation(model = {}) {
   })).filter((phase) => phase.team.length || phase.mini.length);
   return `
     <section class="gp-command-preparation" aria-label="Training this week">
-      <header class="gp-command-section-head"><div><h2>Training this week</h2><small>${escapeHtml(formatDate(days[0].date))} &ndash; ${escapeHtml(formatDate(days.at(-1).date))}</small></div></header>
+      <header class="gp-command-section-head"><div><h2>Training this week</h2>${
+        days.length ? `<small>${escapeHtml(formatDate(days[0].date))}${
+          days.length > 1 ? ` &ndash; ${escapeHtml(formatDate(days.at(-1).date))}` : ""
+        }</small>` : ""
+      }</div></header>
       ${phases.length ? phases.map((phase) => `
         <details class="gp-command-phase" open>
           <summary><strong>${phase.label}</strong><span>${phase.team.length + phase.mini.length}</span></summary>
@@ -287,12 +292,12 @@ function renderPreparation(model = {}) {
           ${phase.mini.map((candidate) => {
             const added = miniGamePrinciples.some((item) => item.principle === candidate.principle);
             return `<article class="gp-command-candidate">
-              <div><strong>${escapeHtml(candidate.principle)}</strong><small>Mini-game · ${escapeHtml(candidate.sources.join(" + "))}</small></div>
+              <div><strong>${escapeHtml(candidate.principle)}</strong><small>Mini-game · ${escapeHtml([...candidate.dates.map(formatDate), candidate.sources.join(" + ")].join(" · "))}</small></div>
               ${mode === "edit" ? `<button type="button" data-gameplan-add-mini-candidate="${escapeHtml(candidate.id)}" ${added ? "disabled" : ""}>${added ? "Assigned" : "Assign"}<span class="gp-sr-only"> ${escapeHtml(candidate.principle)}</span></button>` : ""}
             </article>`;
           }).join("")}
         </details>
-      `).join("") : '<p class="gp-command-muted">No team or mini-game principles logged for MD-5 to MD-1.</p>'}
+      `).join("") : '<p class="gp-command-muted">No training principles linked to this fixture.</p>'}
     </section>
   `;
 }

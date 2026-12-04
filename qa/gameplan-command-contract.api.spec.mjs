@@ -132,6 +132,51 @@ test("Gameplan reads the relevant Presentation XI and derives the bench from Mat
   expect(selection.status).toBe("ready");
 });
 
+test("Gameplan excludes earlier fixtures and follow-up from both training sources", () => {
+  const plan = { date: "2026-09-06", matchEventId: "selected" };
+  const scheduleMatches = [
+    { date: "2026-09-06", id: "selected" },
+    { date: "2026-09-02", id: "previous" },
+  ];
+  const days = {
+    "2026-09-01": { matchDay: "MD-5", teamPrinciples: ["Before the previous match"] },
+    "2026-09-02": { teamPrinciples: ["Previous match day"] },
+    "2026-09-03": { teamPrinciples: ["Automatic MD+1"] },
+    "2026-09-04": { matchDay: "Match Day +2", teamPrinciples: ["Previous match review"] },
+    "2026-09-05": { matchDay: "MD\u22121", teamPrinciples: ["Final preparation"] },
+    "2026-09-06": { teamPrinciples: ["Current match day"] },
+  };
+  for (const day of Object.values(days)) day.matchPhases = ["In Possession"];
+  const sessions = Object.fromEntries(Object.keys(days).map((date) => [date, {
+    blocks: [{ id: date, phase: "In Possession", principles: `Session cue ${date}` }],
+  }]));
+  const preparation = buildGameplanPreparation({
+    plan, scheduleMatches, periodizationState: { days }, sessionState: { sessions },
+  });
+  expect(preparation.days.map((day) => day.date)).toEqual(["2026-09-05"]);
+  expect(preparation.entries.map(({ principle, source }) => [principle, source])).toEqual([
+    ["Final preparation", "Periodization"],
+    ["Session cue 2026-09-05", "Session Planner"],
+  ]);
+});
+
+test("a matching explicit preparation tag wins and ambiguous fixtures stay empty", () => {
+  const plan = { date: "2026-09-06", matchEventId: "selected" };
+  const days = {
+    "2026-09-03": { matchDay: "Match Day -3", matchPhases: ["In Possession"], teamPrinciples: ["Planned for next match"] },
+    "2026-09-04": { matchDay: "Match Day -1", matchPhases: ["In Possession"], teamPrinciples: ["Wrong preparation offset"] },
+  };
+  const input = {
+    plan, periodizationState: { days },
+    scheduleMatches: [{ date: "2026-09-02", id: "previous" }, { date: plan.date, id: plan.matchEventId }],
+  };
+  expect(buildGameplanPreparation(input).entries.map((entry) => entry.principle)).toEqual(["Planned for next match"]);
+  expect(buildGameplanPreparation({
+    ...input,
+    scheduleMatches: [...input.scheduleMatches, { date: plan.date, id: "other-same-day-match" }],
+  }).entries).toEqual([]);
+});
+
 test("new Gameplans start empty instead of seeding synthetic coaching content", () => {
   const plan = createGameplanFromMatch({
     id: "match-1",

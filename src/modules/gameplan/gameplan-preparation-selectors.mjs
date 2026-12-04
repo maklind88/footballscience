@@ -1,4 +1,5 @@
 import {
+  createPeriodizationStateAdapter,
   normalizePeriodizationMultiValue,
   periodizationMiniGamePrinciplesBySubPhase,
   periodizationPhaseLibrary,
@@ -106,6 +107,33 @@ function getPreparationDates(matchDateValue = "", lookbackDays = 5) {
     const daysBeforeMatch = lookbackDays - index;
     date.setDate(date.getDate() - daysBeforeMatch);
     return { date: formatDateValue(date), mdLabel: `MD-${daysBeforeMatch}` };
+  });
+}
+
+function getMatchPreparationDates(plan, scheduleMatches, periodizationState) {
+  const dates = getPreparationDates(plan.date);
+  if (!dates.length) return [];
+
+  const matches = scheduleMatches.filter((match) => parseDateValue(match.date));
+  const matchDayFixtures = matches.filter((match) => match.date === plan.date);
+  if (matchDayFixtures.length > 1) return [];
+  if (plan.matchEventId && matchDayFixtures.length && matchDayFixtures[0].id !== plan.matchEventId) return [];
+
+  const previousMatchDate = matches.map((match) => match.date).filter((date) => date < plan.date).sort().at(-1) || "";
+  const fixtureDates = unique([...matches.map((match) => match.date), plan.date]);
+  const matchEvents = fixtureDates.map((date) => ({ date, type: "match" }));
+  const { getPeriodizationAutoMd } = createPeriodizationStateAdapter({
+    getAllScheduleEvents: () => matchEvents,
+  });
+
+  return dates.filter(({ date, mdLabel }) => {
+    if (date <= previousMatchDate) return false;
+    const day = periodizationState.days?.[date];
+    const storedTag = String(day?.matchDay || "").trim();
+    const tag = storedTag && storedTag.toUpperCase() !== "N/A" ? storedTag : getPeriodizationAutoMd(date);
+    const normalizedTag = tag.replace(/[\u2010-\u2015\u2212]/g, "-");
+    const offset = normalizedTag.match(/^(?:match\s*day|md)\s*-\s*(\d+)$/i);
+    return Boolean(offset && Number(offset[1]) === Number(mdLabel.slice(3)));
   });
 }
 
@@ -221,8 +249,8 @@ function aggregateCandidates(entries = [], kind = "team") {
   });
 }
 
-export function buildGameplanPreparation({ plan = {}, sessionState = {}, periodizationState = {} } = {}) {
-  const preparationDates = getPreparationDates(plan.date, 5);
+export function buildGameplanPreparation({ plan = {}, scheduleMatches = [], sessionState = {}, periodizationState = {} } = {}) {
+  const preparationDates = getMatchPreparationDates(plan, scheduleMatches, periodizationState);
   const entries = [];
   const days = preparationDates.map(({ date, mdLabel }) => {
     const periodizationDay = periodizationState.days?.[date] || {};

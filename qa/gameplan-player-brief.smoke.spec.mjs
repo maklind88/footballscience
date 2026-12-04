@@ -59,6 +59,7 @@ async function seedGameplanEvidenceSources(page) {
         viewMode: "month",
         overviewSpan: 6,
         events: [
+          { id: "qa-previous-match", date: "2026-05-28", type: "match", title: "Previous Match" },
           {
             id: "qa-gameplan-match",
             date: "2026-06-03",
@@ -86,6 +87,10 @@ async function seedGameplanEvidenceSources(page) {
       JSON.stringify({
         selectedDate: "2026-05-30",
         sessions: {
+          "2026-05-31": {
+            date: "2026-05-31",
+            blocks: [{ id: "qa-follow-up", phase: "In Possession", principles: "QA previous match session review" }],
+          },
           "2026-05-30": {
             id: "session-2026-05-30",
             date: "2026-05-30",
@@ -121,6 +126,11 @@ async function seedGameplanEvidenceSources(page) {
         selectedMonthIndex: 4,
         selectedDate: "2026-05-30",
         days: {
+          "2026-05-31": {
+            matchDay: "Match Day +3",
+            matchPhases: ["In Possession"],
+            teamPrinciples: ["QA previous match periodization review"],
+          },
           "2026-05-30": {
             daySchedule: "Training",
             matchDay: "Match Day -4",
@@ -139,7 +149,7 @@ async function seedGameplanEvidenceSources(page) {
           "2026-05-30": {
             updatedAt: "2026-06-01T12:00:00.000Z",
             infoSlides: [
-              { layout: "match-squad", matchSquadPlayerIds: ["qa-player-1", "qa-player-2", "qa-player-3"] },
+              { layout: "match-squad", matchSquadPlayerIds: ["qa-player-1", "qa-player-2", "qa-player-3", "qa-no-longer-in-roster"] },
               {
                 layout: "starting-xi",
                 formation: "4-3-3",
@@ -201,8 +211,12 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await openWorkspace(page, "gameplan");
   await expect(page.locator("#gameplanWorkspace .gameplan-shell")).toBeVisible();
   await expect(page.locator("#gameplanWorkspace h1")).toHaveText("Rivals FC");
-  await expect(page.getByRole("region", { name: "Training this week" })).toContainText("Create width");
+  const preparation = page.getByRole("region", { name: "Training this week" });
+  await expect(preparation).toContainText("Create width");
+  await expect(preparation).not.toContainText(/QA previous match/);
   await expect(page.locator(".gp-command-lineup")).toContainText("QA Captain");
+  await expect(page.getByRole("heading", { name: "Bench 1", exact: true })).toBeVisible();
+  await expect(page.locator(".gp-command-bench-list article")).toHaveCount(1);
   await page.locator("[data-gameplan-open-select]").selectOption("qa-past-plan");
   await expect(page.locator(".gp-command-identity")).toContainText("Past match");
   await page.getByRole("button", { name: "Go to next match" }).click();
@@ -211,6 +225,7 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toHaveCount(0);
   await page.locator('[data-gameplan-plan-mode="edit"]').click();
+  await expect(preparation).not.toContainText(/QA previous match/);
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toBeVisible();
   await expect(page.locator(".gameplan-lineup-editor")).toHaveCount(0);
   await expect(page.locator(".gp-command-lineup")).toContainText("QA Captain");

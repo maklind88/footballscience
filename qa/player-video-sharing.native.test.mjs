@@ -190,7 +190,7 @@ function mockPortableCompletion(t, { initial = {}, readObject = validPortableObj
 }
 
 function validPortableObject() {
-  return Response.json({ size: reservation().sizeBytes, mimetype: "video/mp4" });
+  return Response.json({ size: reservation().sizeBytes, content_type: "video/mp4", metadata: null });
 }
 
 const completePlayerClip = (actor = staff) => portableDatabase.completePortableMedia({ assetId }, actor);
@@ -241,12 +241,14 @@ test("concurrent player clip completions recover the ready result after an ambig
 });
 
 test("player clip completion handles invalid metadata and expiry while generic reviews retain their verification flow", async (t) => {
-  for (const [{ size, mimetype }, label] of [
+  for (const [object, label] of [
     [{ size: 5, mimetype: "video/mp4" }, "size"],
     [{ size: reservation().sizeBytes, mimetype: "application/octet-stream" }, "MIME"],
+    [{ size: reservation().sizeBytes, content_type: "image/png", metadata: { contentType: "video/mp4" } }, "Storage MIME with conflicting user metadata"],
+    [{ size: null, content_type: "video/mp4", metadata: { size: reservation().sizeBytes } }, "missing Storage size with conflicting user metadata"],
   ]) {
     await t.test(`rejects invalid ${label}`, async (subtest) => {
-      const { row, calls } = mockPortableCompletion(subtest, { readObject: () => Response.json({ size, mimetype }) });
+      const { row, calls } = mockPortableCompletion(subtest, { readObject: () => Response.json(object) });
       assert.equal((await completePlayerClip()).status, 409);
       assert.equal(row.status, "failed");
       assert.deepEqual(calls.writes, ["failed"]);

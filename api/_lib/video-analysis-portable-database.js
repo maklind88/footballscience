@@ -207,11 +207,17 @@ async function reservePortableMedia(payload = {}, actor = {}) {
 }
 
 function objectSize(value = {}) {
-  return Number(value.size ?? value.metadata?.size ?? value.metadata?.contentLength ?? value.metadata?.content_length) || 0;
+  const size = Object.hasOwn(value, "size")
+    ? value.size
+    : value.metadata?.size ?? value.metadata?.contentLength ?? value.metadata?.content_length;
+  return Number(size) || 0;
 }
 
 function objectMime(value = {}) {
-  return normalizeText(value.mimetype || value.mimeType || value.contentType || value.metadata?.mimetype || value.metadata?.contentType, 120).toLowerCase();
+  const mimeType = Object.hasOwn(value, "content_type")
+    ? value.content_type
+    : value.mimetype || value.mimeType || value.contentType || value.metadata?.mimetype || value.metadata?.contentType;
+  return normalizeText(mimeType, 120).toLowerCase();
 }
 
 async function completedAssetResponse(asset, actor) {

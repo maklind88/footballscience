@@ -1,4 +1,11 @@
-export const playerProfileRoleOptions = ["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "RW", "ST"];
+export const playerProfileRoleFamilies = [
+  { key: "goalkeeper", label: "Goalkeeper", roles: ["GK"] },
+  { key: "defender", label: "Defenders", roles: ["LB", "CB", "RB", "LWB", "RWB"] },
+  { key: "midfielder", label: "Midfielders", roles: ["6", "8", "10"] },
+  { key: "forward", label: "Forwards", roles: ["LW", "RW", "ST"] },
+];
+
+export const playerProfileRoleOptions = playerProfileRoleFamilies.flatMap(({ roles }) => roles);
 
 export const squadFormationOptions = [
   {

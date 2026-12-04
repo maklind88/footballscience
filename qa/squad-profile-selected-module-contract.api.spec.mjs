@@ -25,7 +25,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
   };
   let activeTabKey = "overview";
   const renderer = createSquadProfileSelectedRenderer({
-    escapeHtml: (value) => String(value ?? "").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
+    escapeHtml: (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
     canEditPlayerProfiles: () => true,
     getActiveTab: () => activeTabKey,
     getPlayerProfileDisplayBirthDateValue: () => "2000-01-01",
@@ -64,20 +64,28 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
   expect(panelMarkup).toContain('id="playerProfileEditForm"');
   expect(panelMarkup).toContain('name="playerId"');
   expect(panelMarkup).toContain("Planning Profile");
+  expect(panelMarkup.match(/<section class="squad-overview-group(?: [^"]*)?"/g)).toHaveLength(3);
+  expect(panelMarkup).toContain("Player details");
+  expect(panelMarkup).toContain("Position &amp; roles");
+  expect(panelMarkup).toContain("Roster &amp; availability");
+  expect(panelMarkup).toContain('name="name" value="Mak Player"');
+  expect(panelMarkup).toContain('name="number" value="8"');
+  expect(panelMarkup).toContain('name="birthDate" type="date" value="2000-01-01"');
+  expect(panelMarkup).toContain('name="position" value="CM"');
   expect(panelMarkup).not.toContain("Role Suitability");
   expect(panelMarkup).not.toContain("Player Development System");
   expect(panelMarkup).toContain("Open Player Development");
-  expect(panelMarkup).toContain('<label class="squad-tab-field-overview">\n              <span>Primary role</span>');
+  expect(panelMarkup).toMatch(/<label class="squad-tab-field-overview">\s*<span(?: [^>]*)?>\s*Primary role\s*<\/span>/);
   expect(panelMarkup).toContain('class="squad-role-select" name="primaryRole"');
   expect(panelMarkup).not.toContain('<label class="squad-tab-field-roles">\n              <span>Primary role</span>');
-  expect(panelMarkup).toContain('<fieldset class="squad-tab-field-overview squad-secondary-role-field">\n              <legend>Secondary roles</legend>');
+  expect(panelMarkup).toMatch(/<fieldset class="squad-tab-field-overview squad-secondary-role-field">\s*<legend>\s*Secondary roles\s*<\/legend>/);
   expect(panelMarkup).toContain('class="squad-secondary-role-picker"');
   expect(panelMarkup).toContain('type="checkbox" name="secondaryRoles" value="10" checked');
   expect(panelMarkup).not.toContain('class="squad-role-select squad-role-select-scroll"');
   expect(panelMarkup).not.toContain('<label class="squad-tab-field-roles">\n              <span>Secondary roles</span>');
-  expect(panelMarkup).toContain('<label class="squad-tab-field-overview">\n              <span>Role group</span>');
+  expect(panelMarkup).toMatch(/<label class="squad-tab-field-overview">\s*<span(?: [^>]*)?>\s*Role group\s*<\/span>/);
   expect(panelMarkup).not.toContain('<label class="squad-tab-field-roles">\n              <span>Role group</span>');
-  expect(panelMarkup).toContain('<label class="squad-tab-field-overview">\n              <span>Preferred side</span>');
+  expect(panelMarkup).toMatch(/<label class="squad-tab-field-overview">\s*<span(?: [^>]*)?>\s*Preferred side\s*<\/span>/);
   expect(panelMarkup).not.toContain('<label class="squad-tab-field-roles">\n              <span>Preferred side</span>');
   expect(panelMarkup).not.toContain("Individual Development Plan");
   expect(panelMarkup).not.toContain('name="idpPrimaryFocus"');

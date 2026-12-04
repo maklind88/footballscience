@@ -1,3 +1,4 @@
+import { playerProfileRoleFamilies } from "./player-profile-options.mjs";
 import { createSquadPlayerHistoryTimeline } from "./squad-player-history-timeline.mjs";
 
 const defaultEscapeHtml = (value) =>
@@ -44,16 +45,22 @@ export function createSquadProfileSupportRenderer({
 
   const renderSecondaryRoleChoices = (selectedRoles = [], { disabled = false } = {}) => {
     const selected = new Set(selectedRoles);
-    return playerProfileRoleOptions
-      .map(
-        (role) => `
-                <label class="squad-secondary-role-option">
-                  <input type="checkbox" name="secondaryRoles" value="${escapeHtml(role)}" ${selected.has(role) ? "checked" : ""} ${disabled ? "disabled" : ""} />
-                  <span>${escapeHtml(role)}</span>
-                </label>
-              `
-      )
-      .join("");
+    return playerProfileRoleFamilies.map(({ key, label, roles }) => {
+      const choices = playerProfileRoleOptions.filter((role) => roles.includes(role));
+      if (!choices.length) return "";
+      return `
+        <div class="squad-secondary-role-group" data-role-family="${key}" role="group" aria-label="${escapeHtml(label)}">
+          <span class="squad-secondary-role-group-label" aria-hidden="true">${escapeHtml(label)}</span>
+          <div class="squad-secondary-role-choices">
+            ${choices.map((role) => `
+              <label class="squad-secondary-role-option">
+                <input type="checkbox" name="secondaryRoles" value="${escapeHtml(role)}" ${selected.has(role) ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                <span class="squad-secondary-role-chip">${escapeHtml(role)}</span>
+              </label>
+            `).join("")}
+          </div>
+        </div>`;
+    }).join("");
   };
 
   const renderOptionSet = (options, selectedKey = "") =>

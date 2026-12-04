@@ -4,6 +4,7 @@ import {
   playerProfileChangeFieldDefinitions,
   playerProfileIdpStatusOptions,
   playerProfilePreferredSideOptions,
+  playerProfileRoleFamilies,
   playerProfileRoleGroupOptions,
   playerProfileRoleOptions,
   playerProfileRosterTypeAliases,
@@ -125,10 +126,7 @@ export function createPlayerProfileHelpers(options = {}) {
 
   function getPlayerProfileRoleGroupForRole(role, position = "") {
     const roleKey = normalizePlayerProfileRole(role, getDefaultPlayerProfileRole({ position }));
-    if (roleKey === "GK") return "goalkeeper";
-    if (["LB", "CB", "RB", "LWB", "RWB"].includes(roleKey)) return "defender";
-    if (["6", "8", "10"].includes(roleKey)) return "midfielder";
-    return "forward";
+    return playerProfileRoleFamilies.find(({ roles }) => roles.includes(roleKey))?.key || "forward";
   }
 
   function normalizePlayerProfileName(value = "") {

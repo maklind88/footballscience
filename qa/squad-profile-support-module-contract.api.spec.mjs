@@ -97,9 +97,17 @@ test("Squad profile support renderer owns option lists, support panels, and add-
   expect(renderer.renderRoleOptions("CB")).toContain('value="CB" selected');
   expect(renderer.renderSecondaryRoleOptions(["8"])).toContain('value="8" selected');
   const secondaryRoleChoices = renderer.renderSecondaryRoleChoices(["8"]);
-  expect(secondaryRoleChoices).toContain('type="checkbox" name="secondaryRoles" value="8" checked');
-  expect(secondaryRoleChoices).toContain('<span>8</span>');
-  expect(renderer.renderSecondaryRoleChoices([], { disabled: true })).toContain('value="GK"  disabled');
+  for (const group of ["Goalkeeper", "Defenders", "Midfielders", "Forwards"]) {
+    expect(secondaryRoleChoices).toContain(group);
+  }
+  expect(secondaryRoleChoices).toContain('class="squad-secondary-role-chip"');
+  const nativeRoles = (markup) => [...markup.matchAll(/<input type="checkbox" name="secondaryRoles" value="([^"]+)"([^>]*)>/g)];
+  expect(nativeRoles(secondaryRoleChoices).map(([, role]) => role)).toEqual(["GK", "CB", "8", "10", "ST"]);
+  expect(nativeRoles(secondaryRoleChoices).filter(([, , flags]) => /\bchecked\b/.test(flags)).map(([, role]) => role)).toEqual(["8"]);
+  const readOnlyRoles = nativeRoles(renderer.renderSecondaryRoleChoices(["8"], { disabled: true }));
+  expect(readOnlyRoles).toHaveLength(5);
+  expect(readOnlyRoles.every(([, , flags]) => /\bdisabled\b/.test(flags))).toBe(true);
+  expect(readOnlyRoles.find(([, role]) => role === "8")?.[2]).toMatch(/\bchecked\b/);
   expect(renderer.renderOptionSet([{ key: "active", label: "Active" }], "active")).toContain("Active");
   const medicalPanel = renderer.renderMedicalPanel(player);
   expect(medicalPanel).toContain("Medical Snapshot");

@@ -9404,6 +9404,16 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
       temporaryFrom: "",
       temporaryTo: "",
     });
+  const primaryRole = await modal.locator('select[name="primaryRole"]').inputValue();
+  const roleInputs = modal.locator('input[type="checkbox"][name="secondaryRoles"]');
+  const previousRoles = await roleInputs.evaluateAll((inputs) => inputs.filter((input) => input.checked).map((input) => input.value));
+  const addedRole = await modal
+    .locator(`input[type="checkbox"][name="secondaryRoles"]:not(:checked):not([value="${primaryRole}"])`)
+    .first()
+    .getAttribute("value");
+  const roleCheckbox = modal.locator(`input[type="checkbox"][name="secondaryRoles"][value="${addedRole}"]`);
+  await roleCheckbox.press("Space");
+  await expect(roleCheckbox).toBeChecked();
   const photoUploadInput = modal.locator("[data-player-profile-photo-upload]");
   await expect(photoUploadInput).toHaveCount(1);
   await photoUploadInput.setInputFiles({
@@ -9456,6 +9466,7 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
             return player
               ? {
                   coachNotes: player.coachNotes || "",
+                  secondaryRoles: player.secondaryRoles,
                   countsInSquad: player.countsInSquad,
                   photoUploaded: /^data:image\//.test(player.photoUrl || ""),
                   rosterType: player.rosterType || "",
@@ -9470,6 +9481,7 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
     )
     .toMatchObject({
       coachNotes: coachNote,
+      secondaryRoles: expect.arrayContaining([...previousRoles, addedRole]),
       countsInSquad: true,
       photoUploaded: true,
       rosterType: "squad",
@@ -9481,6 +9493,9 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForPlatformShell(page);
   await expectStorageContains(page, playerProfilesKey, coachNote);
+  await openWorkspace(page, "player-profiles");
+  await page.locator(`[data-player-profile-select="${playerId}"]`).click();
+  await expect(roleCheckbox).toBeChecked();
 });
 
 test("Squad profile roster type moves players between squad and training guests", async ({ page }) => {

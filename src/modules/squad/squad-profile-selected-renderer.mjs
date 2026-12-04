@@ -6,6 +6,18 @@ const defaultEscapeHtml = (value) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 
+const overviewIcons = {
+  player: '<circle cx="12" cy="8" r="3"/><path d="M6 19v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V19"/>',
+  pitch: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4"/><circle cx="12" cy="12" r="2.5"/>',
+  roster: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8h6m-6 5 2 2 4-4"/>',
+};
+
+function overviewHeading(icon, label) {
+  return `<h3 class="squad-overview-heading">
+    <span class="squad-overview-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false">${overviewIcons[icon]}</svg></span>${label}
+  </h3>`;
+}
+
 export function createSquadProfileSelectedRenderer({
   escapeHtml = defaultEscapeHtml,
   canEditPlayerProfiles,
@@ -37,6 +49,95 @@ export function createSquadProfileSelectedRenderer({
   renderPlayerProfileStatusChip,
   renderPlayerProfileTabs,
 } = {}) {
+  function renderOverview(player, canEdit) {
+    const disabled = canEdit ? "" : "disabled";
+    const temporaryFields = playerProfileCountsInSquad(player) ? "" : `
+      <label class="squad-tab-field-overview squad-overview-temporary-group">
+        <span>Temporary group</span>
+        <input name="temporaryGroup" value="${escapeHtml(player.temporaryGroup)}" placeholder="Academy Training Group" ${disabled} />
+      </label>
+      <label class="squad-tab-field-overview">
+        <span>Temporary from</span>
+        <input name="temporaryFrom" type="date" value="${escapeHtml(player.temporaryFrom)}" ${disabled} />
+      </label>
+      <label class="squad-tab-field-overview">
+        <span>Temporary to</span>
+        <input name="temporaryTo" type="date" value="${escapeHtml(player.temporaryTo)}" ${disabled} />
+      </label>`;
+
+    return `
+      <div class="squad-form-grid squad-core-grid squad-profile-overview">
+        <section class="squad-overview-group squad-overview-details">
+          ${overviewHeading("player", "Player details")}
+          <div class="squad-overview-fields">
+            <label class="squad-tab-field-overview">
+              <span>Name</span>
+              <input name="name" value="${escapeHtml(player.name)}" ${canEdit ? "required" : "disabled"} />
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Number</span>
+              <input name="number" value="${escapeHtml(player.number)}" inputmode="numeric" ${disabled} />
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Birth date</span>
+              <input name="birthDate" type="date" value="${escapeHtml(getPlayerProfileDisplayBirthDateValue(player))}" ${disabled} />
+            </label>
+          </div>
+        </section>
+        <section class="squad-overview-group squad-overview-roles">
+          ${overviewHeading("pitch", "Position &amp; roles")}
+          <div class="squad-overview-fields">
+            <label class="squad-tab-field-overview">
+              <span>Position</span>
+              <input name="position" value="${escapeHtml(player.position)}" ${disabled} />
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Primary role</span>
+              <select class="squad-role-select" name="primaryRole" ${disabled}>
+                ${renderPlayerProfileRoleOptions(player.primaryRole)}
+              </select>
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Role group</span>
+              <select name="roleGroup" ${disabled}>
+                ${renderPlayerProfileOptionSet(playerProfileRoleGroupOptions, player.roleGroup)}
+              </select>
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Preferred side</span>
+              <select name="preferredSide" ${disabled}>
+                ${renderPlayerProfileOptionSet(playerProfilePreferredSideOptions, player.preferredSide)}
+              </select>
+            </label>
+          </div>
+          <fieldset class="squad-tab-field-overview squad-secondary-role-field">
+            <legend>Secondary roles</legend>
+            <div class="squad-secondary-role-picker">
+              ${renderPlayerProfileSecondaryRoleChoices(player.secondaryRoles, { disabled: !canEdit })}
+            </div>
+          </fieldset>
+        </section>
+        <section class="squad-overview-group squad-overview-roster">
+          ${overviewHeading("roster", "Roster &amp; availability")}
+          <div class="squad-overview-fields">
+            <label class="squad-tab-field-overview">
+              <span>Availability status</span>
+              <select name="status" ${disabled}>
+                ${renderPlayerProfileOptionSet(playerProfileStatusOptions, player.status)}
+              </select>
+            </label>
+            <label class="squad-tab-field-overview">
+              <span>Roster type</span>
+              <select name="rosterType" ${disabled}>
+                ${renderPlayerProfileOptionSet(playerProfileRosterTypeOptions, player.rosterType)}
+              </select>
+            </label>
+            ${temporaryFields}
+          </div>
+        </section>
+      </div>`;
+  }
+
   const renderSelectedPanel = (player) => {
     if (!player) {
       return `
@@ -53,7 +154,6 @@ export function createSquadProfileSelectedRenderer({
     const activeTabTitle = getPlayerProfileOption(playerProfileTabOptions, activeTab).label;
     const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id);
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
-    const isSquadPlayer = playerProfileCountsInSquad(player);
     const removePlayerAction =
       activeTab === "history" && isCurrentPlatformUserAdmin()
         ? `
@@ -64,30 +164,6 @@ export function createSquadProfileSelectedRenderer({
       </article>
     `
         : "";
-    const rosterTypeField = `
-            <label class="squad-tab-field-overview">
-              <span>Roster type</span>
-              <select name="rosterType" ${canEdit ? "" : "disabled"}>
-                ${renderPlayerProfileOptionSet(playerProfileRosterTypeOptions, player.rosterType)}
-              </select>
-            </label>
-          `;
-    const temporaryRosterFields = isSquadPlayer
-      ? ""
-      : `
-            <label class="squad-tab-field-overview">
-              <span>Temporary group</span>
-              <input name="temporaryGroup" value="${escapeHtml(player.temporaryGroup)}" placeholder="Academy Training Group" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Temporary from</span>
-              <input name="temporaryFrom" type="date" value="${escapeHtml(player.temporaryFrom)}" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Temporary to</span>
-              <input name="temporaryTo" type="date" value="${escapeHtml(player.temporaryTo)}" ${canEdit ? "" : "disabled"} />
-            </label>
-          `;
     const idpStatusControl =
       activeTab === "idp"
         ? `
@@ -127,56 +203,7 @@ export function createSquadProfileSelectedRenderer({
             </div>
             ${idpStatusControl}
           </header>
-          <div class="squad-form-grid squad-core-grid">
-            <label class="squad-tab-field-overview">
-              <span>Name</span>
-              <input name="name" value="${escapeHtml(player.name)}" ${canEdit ? "required" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Number</span>
-              <input name="number" value="${escapeHtml(player.number)}" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Birth date</span>
-              <input name="birthDate" type="date" value="${escapeHtml(getPlayerProfileDisplayBirthDateValue(player))}" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Position</span>
-              <input name="position" value="${escapeHtml(player.position)}" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Primary role</span>
-              <select class="squad-role-select" name="primaryRole" ${canEdit ? "" : "disabled"}>
-                ${renderPlayerProfileRoleOptions(player.primaryRole)}
-              </select>
-            </label>
-            <fieldset class="squad-tab-field-overview squad-secondary-role-field">
-              <legend>Secondary roles</legend>
-              <div class="squad-secondary-role-picker">
-                ${renderPlayerProfileSecondaryRoleChoices(player.secondaryRoles, { disabled: !canEdit })}
-              </div>
-            </fieldset>
-            <label class="squad-tab-field-overview">
-              <span>Role group</span>
-              <select name="roleGroup" ${canEdit ? "" : "disabled"}>
-                ${renderPlayerProfileOptionSet(playerProfileRoleGroupOptions, player.roleGroup)}
-              </select>
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Preferred side</span>
-              <select name="preferredSide" ${canEdit ? "" : "disabled"}>
-                ${renderPlayerProfileOptionSet(playerProfilePreferredSideOptions, player.preferredSide)}
-              </select>
-            </label>
-            <label class="squad-tab-field-overview">
-              <span>Availability status</span>
-              <select name="status" ${canEdit ? "" : "disabled"}>
-                ${renderPlayerProfileOptionSet(playerProfileStatusOptions, player.status)}
-              </select>
-            </label>
-            ${rosterTypeField}
-            ${temporaryRosterFields}
-          </div>
+          ${renderOverview(player, canEdit)}
           <section class="squad-idp-editor squad-tab-panel-idp">
             <div class="squad-idp-handoff">
               <div>

@@ -43,7 +43,7 @@ async function openSquad(page, mode, width) {
   await page.clock.setFixedTime(new Date("2026-09-15T16:00:00Z"));
   await page.addInitScript(({ injured, available, managedGuest, internationalDuty }) => {
     const players = [
-      { id: injured, name: "Contrast QA Injured", primaryRole: "CB" },
+      { id: injured, name: "Contrast QA Injured", primaryRole: "CB", secondaryRoles: ["LB", "6"] },
       { id: available, name: "Contrast QA Available", primaryRole: "CB" },
       { id: managedGuest, name: "Status QA Managed", primaryRole: "CB", status: "managed", rosterType: "guest", countsInSquad: false },
       { id: internationalDuty, name: "Status QA International", primaryRole: "CB", status: "national-team" },
@@ -279,8 +279,25 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(activeTab).toHaveText("Overview");
       await expect(activeTab).toHaveCSS("background-color", cssRgb(dark ? [38, 62, 91] : [234, 244, 255]));
       await expectContrast(activeTab);
+      const primaryRole = dialog.getByRole("combobox", { name: "Primary role", exact: true });
+      await expect(primaryRole).toHaveCSS("height", await dialog.getByLabel("Position", { exact: true }).evaluate(
+        (control) => getComputedStyle(control).height,
+      ));
+      const selectedRole = dialog.locator(".squad-secondary-role-option > input:checked + .squad-secondary-role-chip").first();
+      await expect(selectedRole).toHaveText("LB");
+      await expectContrast(selectedRole);
       const roleLegend = dialog.locator(".squad-secondary-role-field > legend");
       await expectContrast(roleLegend, ".squad-editor-section");
+      const rolePicker = dialog.locator(".squad-secondary-role-picker");
+      for (const group of ["Goalkeeper", "Defenders", "Midfielders", "Forwards"]) {
+        await expect(rolePicker.getByText(group, { exact: true })).toBeVisible();
+      }
+      const roleInputs = rolePicker.locator('input[type="checkbox"][name="secondaryRoles"]');
+      expect(await roleInputs.evaluateAll((inputs) => inputs.map((input) => input.value)))
+        .toEqual(["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "RW", "ST"]);
+      if (mobile) {
+        expect(await rolePicker.evaluate((picker) => picker.scrollWidth - picker.clientWidth)).toBeLessThanOrEqual(1);
+      }
       if (dark) await expect(dialog.locator(".squad-profile-modal-close")).toHaveCSS("box-shadow", "none");
       if (width === 1440 || width === 390) {
         await page.screenshot({ path: testInfo.outputPath("profile.png"), animations: "disabled" });

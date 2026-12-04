@@ -61,11 +61,6 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     String(localToday.getDate()).padStart(2, "0"),
   ].join("-");
   const now = new Date().toISOString();
-  const selectedDayLabel = new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(new Date(`${dateValue}T00:00:00`));
 
   await page.addInitScript(
     ({ dateValue: seededDate, now: seededNow, keys }) => {
@@ -225,9 +220,10 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(card).not.toContainText("Matchday Presentation Training");
   await expect(card.locator("[data-dashboard-presentation-date]")).toHaveCount(0);
   const homeCalendar = page.locator("#dashboardSchedulePreview");
-  await homeCalendar.locator(`[data-dashboard-select-schedule-date="${dateValue}"]`).click();
-  await expect(homeCalendar.locator("#dashboardScheduleDayTitle")).toHaveText(selectedDayLabel);
-  await expect(homeCalendar.getByText("Matchday Presentation Training", { exact: true })).toBeVisible();
+  const calendarDay = homeCalendar.locator(`[data-dashboard-select-schedule-date="${dateValue}"]`);
+  await calendarDay.click();
+  await expect(calendarDay).toHaveAttribute("aria-pressed", "true");
+  await expect(calendarDay).toHaveAccessibleName(/Matchday Presentation Training/);
 
   await card.locator("[data-dashboard-open-presentation]").click();
   const presentation = page.locator("[data-presentation-mode-shell]");

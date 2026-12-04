@@ -5234,7 +5234,7 @@ test("Schedule Today anchors Planner to the real current date", async ({ page })
     });
 });
 
-test("Home places compact meeting cards side by side beside the calendar and opens selected day details", async ({ page }) => {
+test("Home places compact meeting cards side by side and selects dates without expanding the calendar", async ({ page }) => {
   const lineupSlotIds = ["gk", "lb", "lcb", "rcb", "rb", "lcm", "cm", "rcm", "lw", "st", "rw"];
   const lineupPlayers = lineupSlotIds.map((slotId, index) => ({
     id: `home-lineup-${index + 1}`,
@@ -5477,29 +5477,36 @@ test("Home places compact meeting cards side by side beside the calendar and ope
   await calendar.locator("[data-dashboard-schedule-next]").click();
   await calendar.locator("[data-dashboard-schedule-today]").click();
   await expect(calendar.locator("h2")).toHaveText("May");
-  await expect(calendar.locator("#dashboardScheduleDayTitle")).toHaveText("Saturday 9 May");
-  const expandedCalendarHeight = await calendar.evaluate((element) => element.getBoundingClientRect().height);
+  await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-05-09"]')).toHaveAttribute("aria-pressed", "true");
+  const calendarHeight = await calendar.evaluate((element) => element.getBoundingClientRect().height);
   const stableHomeCardHeightsAfter = await stableHomeCardLocator.evaluateAll((cards) =>
     cards.map((card) => card.getBoundingClientRect().height)
   );
-  expect(expandedCalendarHeight).toBeGreaterThan(calendarBox.height + 60);
+  expect(Math.abs(calendarHeight - calendarBox.height)).toBeLessThanOrEqual(1.5);
   stableHomeCardHeightsAfter.forEach((height, index) => {
     expect(Math.abs(height - stableHomeCardHeightsBefore[index])).toBeLessThanOrEqual(1.5);
   });
-  await expect
-    .poll(() => calendar.locator(".dashboard-schedule-day-panel").evaluate((panel) => window.getComputedStyle(panel).opacity))
-    .toBe("1");
-
-  await calendar.locator('[data-dashboard-select-schedule-date="2026-05-16"]').click();
+  const matchDay = calendar.locator('[data-dashboard-select-schedule-date="2026-05-16"]');
+  await matchDay.click();
   await expect(page.locator('[data-workspace-view="home"].is-active')).toBeVisible();
-  await expect(calendar.locator("#dashboardScheduleDayTitle")).toHaveText("Saturday 16 May");
-  await expect(calendar.locator(".dashboard-schedule-day-event")).toContainText("NCC - Boston");
-  await calendar.locator('[data-dashboard-open-schedule-date="2026-05-16"]').click();
+  await expect(matchDay).toHaveAttribute("aria-pressed", "true");
+  await expect(matchDay).toHaveAccessibleName(/NCC - Boston/);
+  await expect(calendar.locator(".dashboard-schedule-day-panel")).toHaveCount(0);
+  await birthdayCard.locator("[data-dashboard-open-birthday-calendar]").click();
+  await expect(birthdayModal).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(birthdayModal).toHaveCount(0);
+  await expect(matchDay).toHaveAttribute("aria-pressed", "true");
+  await matchDay.press("Escape");
+  await expect(matchDay).toHaveAttribute("aria-pressed", "false");
+  await expect(matchDay).toBeFocused();
 
+  await openWorkspace(page, "schedule");
   await expect(page.locator('[data-workspace-view="schedule"].is-active')).toBeVisible();
   await expect(page.locator("#scheduleOverviewViewButton")).toHaveCount(0);
   await expect(page.locator("#schedulePlannerViewButton")).toHaveCount(0);
   await expect(page.locator("#schedulePlannerGrid")).toBeVisible();
+  await page.locator('.schedule-planner-date[data-schedule-date="2026-05-16"]').click();
   await expect(page.locator('.schedule-planner-day.is-selected[data-schedule-date="2026-05-16"]')).toBeVisible();
 
   await openWorkspace(page, "home");

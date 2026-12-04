@@ -9,7 +9,7 @@ function expectCardBelow(card, anchor) {
 }
 
 for (const width of [390, 800, 1440]) {
-  test(`Home birthdays follow the Schedule card when it grows at ${width}px`, async ({ page }) => {
+  test(`Home date selection preserves the Schedule and birthdays layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.route("**/__home_layout__", (route) => route.fulfill({
       contentType: "text/html",
@@ -29,29 +29,29 @@ for (const width of [390, 800, 1440]) {
         Object.assign(link, { rel: "stylesheet", href, onload: resolve, onerror: reject });
         document.head.append(link);
       })));
-      const [{ createDashboardHomeCardsRenderer }, { createScheduleHomeMonthRenderer }] = await Promise.all([
+      const [{ createDashboardHomeCardsRenderer }, { createDashboardRuntimeController }, { createScheduleHomeMonthRenderer }] = await Promise.all([
         import("/src/modules/home/dashboard-renderer.mjs"),
+        import("/src/modules/home/dashboard-runtime-controller.mjs"),
         import("/src/modules/schedule/schedule-home-month-renderer.mjs"),
       ]);
-      const home = createDashboardHomeCardsRenderer().render({
-        myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [],
-        users: [], alerts: [], canViewLeaderboard: true,
-      }, "");
-      document.body.innerHTML = `<main class="platform-home-view is-active"><div id="dashboardGrid">${home}</div></main>`;
-      const calendar = document.querySelector("#dashboardSchedulePreview");
-      const monthRenderer = createScheduleHomeMonthRenderer();
-      const date = "2026-05-09";
-      const renderCalendar = (selectedDate = "") => {
-        calendar.innerHTML = monthRenderer.render({ todayValue: date, monthValue: date, selectedDate });
-      };
-      renderCalendar();
-      calendar.addEventListener("click", (event) => {
-        const selectedDay = event.target.closest("[data-dashboard-select-schedule-date]");
-        if (selectedDay) renderCalendar(selectedDay.dataset.dashboardSelectScheduleDate);
+      document.body.innerHTML = '<main class="platform-home-view is-active"><div id="dashboardGrid"></div></main>';
+      const dashboardGrid = document.getElementById("dashboardGrid");
+      const runtime = createDashboardRuntimeController({
+        getUi: () => ({ dashboardGrid }),
+        getCurrentUser: () => ({ id: "coach" }),
+        canViewLeaderboard: () => true,
+        homeContextSelectors: {
+          getTodayValue: () => "2026-05-09",
+          getHomeContext: () => ({
+            myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [], users: [], alerts: [],
+          }),
+        },
+        homeCardsRenderer: createDashboardHomeCardsRenderer(),
+        scheduleMonthRenderer: createScheduleHomeMonthRenderer(),
+        openPresentationMode: (date) => { dashboardGrid.dataset.presentedDate = date; },
       });
-      calendar.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") renderCalendar();
-      });
+      runtime.bindInteractions();
+      runtime.renderCards();
     });
 
     const measure = () => page.evaluate(() => {
@@ -70,15 +70,30 @@ for (const width of [390, 800, 1440]) {
     expectCardBelow(before.birthday, before.calendar);
     expectCardBelow(before.leaderboard, before.teamMeeting);
 
-    const day = page.getByRole("button", { name: "Saturday, 9 May 2026", exact: true });
-    await day.click();
-    const expanded = await measure();
-    expect(expanded.calendar.bottom - before.calendar.bottom).toBeGreaterThan(60);
-    expectCardBelow(expanded.birthday, expanded.calendar);
-    expect(expanded.leaderboard).toEqual(before.leaderboard);
-    await page.screenshot({ path: test.info().outputPath(`home-calendar-expanded-${width}.png`), fullPage: true });
+    const calendar = page.locator("#dashboardSchedulePreview");
+    const day = calendar.getByRole("button", { name: "Sunday, 10 May 2026", exact: true });
+    const inlineDay = calendar.locator(".dashboard-schedule-day-panel");
+    await expect(day).toHaveAttribute("aria-pressed", "false");
+    await day.press("Enter");
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await expect(day).toBeFocused();
+    await expect(inlineDay).toHaveCount(0);
+    expect(await measure()).toEqual(before);
+    await page.locator('[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]').click();
+    await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-presented-date", "2026-05-10");
 
-    await day.press("Escape");
+    await calendar.getByRole("button", { name: "Next month" }).click();
+    await expect(calendar.getByRole("heading")).toHaveText("June");
+    await calendar.getByRole("button", { name: "Previous month" }).click();
+    await expect(day).toHaveAttribute("aria-pressed", "false");
+    await expect(inlineDay).toHaveCount(0);
+    expect(await measure()).toEqual(before);
+
+    const today = calendar.getByRole("button", { name: "Go to today" });
+    await today.click();
+    await expect(today).toBeFocused();
+    await expect(calendar.getByRole("button", { name: "Saturday, 9 May 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(inlineDay).toHaveCount(0);
     expect(await measure()).toEqual(before);
   });
 }

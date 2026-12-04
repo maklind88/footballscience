@@ -81,57 +81,6 @@ export function createScheduleHomeMonthRenderer(options = {}) {
     `;
   }
 
-  function renderSelectedDay(selectedDate, eventsByDate) {
-    if (!selectedDate) {
-      return "";
-    }
-    const date = parseScheduleDateValue(selectedDate, getNow());
-    const dateLabel = new Intl.DateTimeFormat("en-GB", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).format(date);
-    const events = [...(eventsByDate.get(selectedDate) || [])].sort((first, second) =>
-      `${first.time || "99:99"} ${first.title || ""}`.localeCompare(
-        `${second.time || "99:99"} ${second.title || ""}`
-      )
-    );
-
-    return `
-      <section class="dashboard-schedule-day-panel" aria-labelledby="dashboardScheduleDayTitle">
-        <header>
-          <div>
-            <p>Selected day</p>
-            <h3 id="dashboardScheduleDayTitle">${escapeHtml(dateLabel)}</h3>
-          </div>
-          <button type="button" class="dashboard-schedule-panel-close" data-dashboard-close-schedule-day aria-label="Close day details">&times;</button>
-        </header>
-        <div class="dashboard-schedule-day-events">
-          ${events.length
-            ? events
-                .map((event) => {
-                  const eventType = scheduleEventTypes[event.type];
-                  const typeLabel = eventType?.label || "Plan";
-                  const tone = eventType?.tone || "off";
-                  return `
-                    <article class="dashboard-schedule-day-event is-${escapeHtml(tone)}">
-                      <div class="dashboard-schedule-day-event-meta">
-                        <span>${escapeHtml(typeLabel)}</span>
-                        ${event.time ? `<time>${escapeHtml(event.time)}</time>` : ""}
-                      </div>
-                      <h4>${escapeHtml(event.title || typeLabel)}</h4>
-                      ${event.note ? `<p>${escapeHtml(event.note)}</p>` : ""}
-                    </article>
-                  `;
-                })
-                .join("")
-            : '<div class="dashboard-schedule-day-empty"><strong>No plans</strong><span>This day is clear.</span></div>'}
-        </div>
-        <button type="button" class="dashboard-schedule-open-button" data-dashboard-open-schedule-date="${escapeHtml(selectedDate)}">Open Schedule</button>
-      </section>
-    `;
-  }
-
   function renderLegend(monthEvents = []) {
     const types = Array.from(new Set(monthEvents.map((event) => event.type)))
       .filter((type) => scheduleEventTypes[type])
@@ -201,7 +150,6 @@ export function createScheduleHomeMonthRenderer(options = {}) {
             .join("")}
         </div>
         ${renderLegend(monthEvents)}
-        ${renderSelectedDay(selectedDate, eventsByDate)}
       </article>
     `;
   }

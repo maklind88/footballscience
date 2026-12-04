@@ -92,12 +92,13 @@ test("Schedule renders the current month preview for Home from the shared schedu
   });
 
   expect(selectedMarkup).toContain("<h2>September</h2>");
-  expect(selectedMarkup).toContain("Tuesday, 1 September");
-  expect(selectedMarkup).toContain("Next month training");
-  expect(selectedMarkup).toContain("10:30");
-  expect(selectedMarkup).toContain("Pitch 2");
-  expect(selectedMarkup).toContain('data-dashboard-open-schedule-date="2026-09-01"');
-  expect(selectedMarkup).toContain('class="dashboard-schedule-day is-selected has-event is-training"');
+  const selectedDay = selectedMarkup.match(/<button\b[^>]*data-dashboard-select-schedule-date="2026-09-01"[^>]*>/)?.[0];
+  expect(selectedDay).toContain('class="dashboard-schedule-day is-selected has-event is-training"');
+  expect(selectedDay).toContain('aria-label="Tuesday, 1 September 2026. Next month training"');
+  expect(selectedDay).toContain('aria-pressed="true"');
+  expect(selectedMarkup).not.toContain("dashboard-schedule-day-panel");
+  expect(selectedMarkup).not.toContain("data-dashboard-open-schedule-date");
+  expect(selectedMarkup).not.toContain("Pitch 2");
 });
 
 test("Schedule app integration delegates controller wiring to the module", () => {

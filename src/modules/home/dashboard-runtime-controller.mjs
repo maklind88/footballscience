@@ -491,14 +491,6 @@ export function createDashboardRuntimeController(dependencies = {}) {
       });
       return true;
     }
-    if (event.target.closest("[data-dashboard-close-schedule-day]")) {
-      const selectedDate = schedulePreviewSelectedDate;
-      schedulePreviewSelectedDate = "";
-      renderSchedulePreview({
-        focusSelector: `[data-dashboard-select-schedule-date="${selectedDate}"]`,
-      });
-      return true;
-    }
     const toggleTaskButton = event.target.closest("[data-dashboard-toggle-task]");
     if (toggleTaskButton) {
       const task = readTasks().find((candidate) => candidate.id === toggleTaskButton.dataset.dashboardToggleTask);
@@ -653,8 +645,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
     if (event.key !== "Escape") {
       return false;
     }
-    const schedulePreview = getElement("dashboardSchedulePreview") || getUi().dashboardSchedulePreview;
-    if (schedulePreviewSelectedDate && schedulePreview) {
+    const modalRoot = getElement("dashboardModalRoot");
+    if (!modalRoot || modalRoot.hidden) {
+      const schedulePreview = event.target?.closest?.("#dashboardSchedulePreview");
+      if (!schedulePreviewSelectedDate || !schedulePreview) return false;
       const selectedDate = schedulePreviewSelectedDate;
       schedulePreviewSelectedDate = "";
       renderSchedulePreview({
@@ -662,10 +656,6 @@ export function createDashboardRuntimeController(dependencies = {}) {
         focusSelector: `[data-dashboard-select-schedule-date="${selectedDate}"]`,
       });
       return true;
-    }
-    const modalRoot = getElement("dashboardModalRoot");
-    if (!modalRoot || modalRoot.hidden) {
-      return false;
     }
     const user = getCurrentUser();
     if (modalRoot.querySelector("#dashboardTutorialShowNext")) {

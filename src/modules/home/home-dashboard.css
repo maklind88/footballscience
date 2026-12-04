@@ -83,7 +83,6 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   .dashboard-match-gateway-empty strong,
   .dashboard-match-history-item header strong,
   .dashboard-schedule-month-card > header h2,
-  .dashboard-schedule-day-panel > header h3,
   .leaderboard-home-head h2,
   .dashboard-todo-columns h3
 ) {
@@ -106,7 +105,6 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   .dashboard-match-history-item header span,
   .dashboard-match-history-menu > p,
   .dashboard-schedule-month-card > header p,
-  .dashboard-schedule-day-panel > header p,
   .dashboard-schedule-weekdays span,
   .leaderboard-home-head p,
   .leaderboard-home-copy > span,
@@ -148,17 +146,17 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   background: var(--fs-button-bg-hover) !important;
 }
 
-.platform-home-view :is(.dashboard-schedule-month-card > header, .dashboard-schedule-day-panel) {
+.platform-home-view .dashboard-schedule-month-card > header {
   border-color: var(--fs-border);
 }
 
-.platform-home-view :is(.dashboard-schedule-controls button, .dashboard-schedule-panel-close) {
+.platform-home-view .dashboard-schedule-controls button {
   border-color: var(--fs-border-strong) !important;
   background: var(--fs-button-bg) !important;
   color: var(--fs-text) !important;
 }
 
-.platform-home-view :is(.dashboard-schedule-controls button, .dashboard-schedule-panel-close):hover {
+.platform-home-view .dashboard-schedule-controls button:hover {
   background: var(--fs-button-bg-hover) !important;
   color: var(--fs-control-action) !important;
 }
@@ -178,8 +176,7 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   .leaderboard-home-open,
   .dashboard-match-selection-row,
   .dashboard-match-history summary,
-  .dashboard-schedule-controls button,
-  .dashboard-schedule-panel-close
+  .dashboard-schedule-controls button
 ):focus-visible,
 body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day):focus-visible {
   outline: 2px solid var(--fs-control-action) !important;

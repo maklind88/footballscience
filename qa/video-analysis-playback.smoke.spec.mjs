@@ -1540,21 +1540,29 @@ test("Code window fills tag buttons from top to bottom before the next column", 
       return { id: button.dataset.videoAnalysisCodeButton, x, y, width };
     });
     const launchers = el.parentElement.querySelectorAll(".video-analysis-moment-tag-row > button");
-    const outcomes = el.parentElement.querySelectorAll(".video-analysis-outcome-tag-button");
+    const outcomeGroup = el.parentElement.querySelector(".video-analysis-outcome-buttons");
+    const outcomes = outcomeGroup.querySelectorAll(".video-analysis-outcome-tag-button");
+    const columns = [...new Set(buttons.map(button => button.x))];
+    const outcomeRect = outcomeGroup.getBoundingClientRect();
+    const unitRect = launchers[1].getBoundingClientRect();
+    const outcomeGap = parseFloat(getComputedStyle(outcomeGroup).columnGap);
     return {
       ids: buttons.map(button => button.id),
       visualIds: [...buttons].sort((a, b) => a.x - b.x || a.y - b.y).map(button => button.id),
-      columns: new Set(buttons.map(button => button.x)).size,
+      columns: columns.length,
       firstTwoVertical: buttons[0].x === buttons[1].x && buttons[0].y < buttons[1].y,
       overflow: el.scrollWidth > el.clientWidth,
       launchersAligned: launchers.length === 2 && [...launchers].every(launcher => {
         const { x, width } = launcher.getBoundingClientRect();
         return buttons.some(button => Math.abs(button.x - x) < 0.5 && Math.abs(button.width - width) < 0.5);
       }),
-      outcomesHalfWidth: outcomes.length === 2 && launchers.length === 2 && [...outcomes].every(outcome => (
-        Math.abs(outcome.getBoundingClientRect().width * 2 - launchers[0].getBoundingClientRect().width) < 0.5
-        && outcome.scrollWidth <= outcome.clientWidth + 1
-      )),
+      outcomesFitColumn: Math.abs(outcomeRect.width - unitRect.width) < 0.5
+        && Math.abs(outcomeRect.x - (columns[2] ?? columns[0])) < 0.5
+        && (columns.length >= 3 ? Math.abs(outcomeRect.y - unitRect.y) < 0.5 : outcomeRect.y >= unitRect.bottom)
+        && outcomes.length === 2 && [...outcomes].every(outcome => (
+          Math.abs(outcome.getBoundingClientRect().width * 2 + outcomeGap - outcomeRect.width) < 0.5
+          && outcome.scrollWidth <= outcome.clientWidth + 1
+        )),
     };
   });
   const desktop = await readOrder();
@@ -1563,7 +1571,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
   expect(desktop.visualIds).toEqual(desktop.ids);
   expect(desktop.overflow).toBe(false);
   expect(desktop.launchersAligned).toBe(true);
-  expect(desktop.outcomesHalfWidth).toBe(true);
+  expect(desktop.outcomesFitColumn).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("tag-column-order-desktop.png") });
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 760 });
@@ -1573,7 +1581,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
     expect(mobile.visualIds).toEqual(desktop.ids);
     expect(mobile.overflow).toBe(false);
     expect(mobile.launchersAligned).toBe(true);
-    expect(mobile.outcomesHalfWidth).toBe(true);
+    expect(mobile.outcomesFitColumn).toBe(true);
   }
   await page.setViewportSize({ width: 1418, height: 763 });
   await page.locator("[data-video-analysis-code-mode]").click();
@@ -1583,7 +1591,7 @@ test("Code window fills tag buttons from top to bottom before the next column", 
     visualIds: desktop.ids,
     overflow: false,
     launchersAligned: true,
-    outcomesHalfWidth: true,
+    outcomesFitColumn: true,
   });
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => item.action === "save-coding-template"))).toEqual([]);
 });

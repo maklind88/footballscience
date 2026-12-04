@@ -2243,11 +2243,10 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 }
 
 .video-analysis-outcome-buttons {
-  --video-analysis-outcome-columns: var(--video-analysis-moment-cols, 2);
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
 }
 
 .video-analysis-code-window-dock .video-analysis-mg-picker-button,
@@ -2266,11 +2265,10 @@ html.is-video-analysis-fs-player-fullscreen:fullscreen {
 
 .video-analysis-code-window-dock .video-analysis-outcome-tag-button {
   box-sizing: border-box;
-  flex: 0 0 calc((100% - (var(--video-analysis-outcome-columns) - 1) * var(--video-analysis-moment-column-gap)) / var(--video-analysis-outcome-columns) / 2);
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding-inline: 2px;
+  gap: 1px;
+  padding: 2px;
   text-align: center;
   overflow-wrap: anywhere;
 }

@@ -1,3 +1,4 @@
+import { availableSlideTemplates, getSlideTemplateDefaults, slideTemplateOptions } from "./presentation-slide-templates.mjs";
 import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
 import { normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
 import { createLineupBoardEditor } from "./presentation-lineup-board-editor.mjs";
@@ -58,7 +59,7 @@ const maxUndoHistory = 80;
 const shapeTypes = new Set(["rect", "circle", "triangle", "diamond", "line", "arrow", "star"]);
 const textBoxKinds = new Set(["text", "symbol", "image", "video", "lineup"]);
 const resizeAxes = new Set(["n", "ne", "e", "se", "s", "sw", "w", "nw"]);
-const slideTemplateTypes = new Set(["title", "title-subtitle", "text", "bullets", "media", "split", "video", "match-squad", "starting-xi", "set-piece", "leaderboard", "blank"]);
+const slideTemplateTypes = new Set(slideTemplateOptions.map(option => option.value));
 const localMediaKinds = new Set(["image", "video"]);
 const infoSlideMergeFields = [
   "layout",
@@ -304,32 +305,6 @@ function normalizeSlideTemplate(value = "") {
   return slideTemplateTypes.has(template) ? template : "bullets";
 }
 
-function getSlideTemplateDefaults(template = "bullets") {
-  const layout = normalizeSlideTemplate(template);
-  const defaults = {
-    title: { title: "Title", body: "", fontSize: "72", accentColor: "#38bdf8" },
-    "title-subtitle": { title: "Title", body: "Subtitle", fontSize: "60", accentColor: "#38bdf8" },
-    text: { title: "Text", body: "Write your notes here", fontSize: "48", accentColor: "#38bdf8" },
-    bullets: { title: "Information", body: "- First point\n- Second point\n- Third point", fontSize: "56", accentColor: "#38bdf8" },
-    media: { title: "Image", body: "Caption or notes", fontSize: "44", accentColor: "#38bdf8", mediaKind: "image" },
-    split: { title: "Text + Image", body: "Supporting text", fontSize: "44", accentColor: "#38bdf8" },
-    video: { title: "Video Analysis", body: "- Clip focus\n- Player cues\n- Team principles", fontSize: "44", accentColor: "#facc15", mediaKind: "video" },
-    "match-squad": { title: "Match Squad", body: "", fontSize: "48", accentColor: "#22c55e" },
-    "starting-xi": { title: "Starting XI", body: "", fontSize: "56", accentColor: "#22c55e" },
-    "set-piece": { title: "Set Piece", body: "", fontSize: "56", accentColor: "#22c55e" },
-    leaderboard: { title: "Leaderboard", body: "", fontSize: "56", accentColor: "#22c55e" },
-    blank: { title: "Blank", body: "", fontSize: "56", accentColor: "#38bdf8" },
-  };
-  return {
-    layout,
-    title: defaults[layout].title,
-    body: defaults[layout].body,
-    fontSize: defaults[layout].fontSize,
-    accentColor: defaults[layout].accentColor,
-    textColor: "#f8fafc",
-    mediaKind: defaults[layout].mediaKind || "",
-  };
-}
 
 function normalizeLineupFormation(value = "") {
   return normalizePresentationLineupFormation(value);
@@ -3799,45 +3774,55 @@ export function createPresentationModeController(dependencies = {}) {
     return templateDefaults.title || "New Slide";
   }
 
-  function addInfoSlide(sourceSlide = null, template = "bullets", requestedTitle = "") {
+  function openSlideChooser(initialLayout = "bullets") {
+    textEditing.leave();
+    const model = buildModel();
+    const dateValue = state.dateValue, meetingType = state.meetingType;
+    const afterSlideId = model.slides[state.slideIndex]?.id;
+    cancelSlideDialog?.();
+    cancelSlideDialog = openPresentationSlideDialog({
+      documentRef,
+      templates: availableSlideTemplates({ meetingType, canViewLeaderboard: mayViewLeaderboard() }),
+      initialLayout,
+      getDefaultTitle: layout => getNewSlideDefaultTitle(layout, getSlideTemplateDefaults(layout)),
+      catalog: getSetPiecePresentationCatalog(getSetPiecesState(), getPlayerProfilesState()),
+      onSubmit: ({ layout, title, playId, variantId }) => {
+        if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
+          throw new Error("The presentation changed. Reopen New Slide to continue.");
+        }
+        addInfoSlide(null, layout, title, { afterSlideId, playId, variantId });
+      },
+      onDone: focusActiveTextElement,
+    });
+  }
+
+  function addInfoSlide(sourceSlide = null, template = "bullets", requestedTitle = "", options = {}) {
     const templateDefaults = getSlideTemplateDefaults(template);
     if (templateDefaults.layout === "set-piece" && state.meetingType !== "team") {
       return;
     }
     if (templateDefaults.layout === "leaderboard" && !mayViewLeaderboard()) {
-      return;
+      throw new Error("Leaderboard access is no longer available.");
     }
     const setPieceCatalog = templateDefaults.layout === "set-piece"
       ? getSetPiecePresentationCatalog(getSetPiecesState(), getPlayerProfilesState())
       : [];
-    const defaultSetPiecePlay = setPieceCatalog[0] || null;
-    const defaultSetPieceVariant = defaultSetPiecePlay?.variants?.[0] || null;
-    if (!sourceSlide && !requestedTitle && !["set-piece", "leaderboard"].includes(templateDefaults.layout)) {
-      const dateValue = state.dateValue, meetingType = state.meetingType;
-      cancelSlideDialog?.();
-      cancelSlideDialog = openPresentationSlideDialog({
-        documentRef,
-        title: getNewSlideDefaultTitle(templateDefaults.layout, templateDefaults),
-        onSubmit: title => {
-          if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
-            throw new Error("The presentation changed. Open New Slide again.");
-          }
-          addInfoSlide(null, template, title);
-        },
-        onDone: focusActiveTextElement,
-      });
-      return;
+    const defaultSetPiecePlay = setPieceCatalog.find(play => play.id === options.playId) || null;
+    const defaultSetPieceVariant = defaultSetPiecePlay?.variants?.find(variant => variant.id === options.variantId) || null;
+    if (templateDefaults.layout === "set-piece" && !defaultSetPieceVariant) {
+      throw new Error("That routine or variant is no longer available. Reopen New Slide to choose another.");
     }
     const nextId = `info-${state.dateValue}-${Date.now()}`;
     const title = sourceSlide
       ? `${sourceSlide.title || "Information"} Copy`
-      : ["set-piece", "leaderboard"].includes(templateDefaults.layout)
-        ? templateDefaults.title
-        : requestedTitle;
+      : requestedTitle;
     if (!title) {
       return;
     }
     const currentSlideIds = buildModel().slides.map((slide) => slide.id).filter(Boolean);
+    const insertionIndex = currentSlideIds.indexOf(options.afterSlideId);
+    const nextSlideOrder = [...currentSlideIds];
+    nextSlideOrder.splice(insertionIndex >= 0 ? insertionIndex + 1 : nextSlideOrder.length, 0, nextId);
     writeDeckForDate(state.dateValue, (deck) => {
       const nextSlide = normalizeInfoSlide(
         sourceSlide
@@ -3862,7 +3847,7 @@ export function createPresentationModeController(dependencies = {}) {
       return {
         ...deck,
         infoSlides: [...deck.infoSlides, nextSlide],
-        slideOrder: normalizeSlideOrder([...currentSlideIds.filter((slideId) => slideId !== nextSlide.id), nextSlide.id]),
+        slideOrder: normalizeSlideOrder(nextSlideOrder),
       };
     });
     const model = buildModel();
@@ -5134,10 +5119,8 @@ export function createPresentationModeController(dependencies = {}) {
       addTextBox();
       return;
     }
-    const addInfoButton = event.target.closest("[data-presentation-add-info]");
-    if (addInfoButton) {
-      addInfoButton.closest?.("details")?.removeAttribute?.("open");
-      addInfoSlide(null, addInfoButton.dataset.presentationAddInfo || "bullets");
+    if (event.target.closest("[data-presentation-add-info-menu]")) {
+      openSlideChooser();
       return;
     }
     if (event.target.closest("[data-presentation-delete-slide]")) {

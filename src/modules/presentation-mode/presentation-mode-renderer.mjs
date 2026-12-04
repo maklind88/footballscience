@@ -1,5 +1,4 @@
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
-import { renderLayoutGallery } from "./presentation-layout-gallery.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
 import {
@@ -82,80 +81,6 @@ const shapeOptions = [
   { type: "line", label: "Line" },
   { type: "arrow", label: "Arrow" },
   { type: "star", label: "Star" },
-];
-const slideTemplateOptions = [
-  {
-    value: "title",
-    label: "Title",
-    description: "Large headline",
-    preview: ["wide"],
-  },
-  {
-    value: "title-subtitle",
-    label: "Title + Subtitle",
-    description: "Headline and support line",
-    preview: ["wide", "short"],
-  },
-  {
-    value: "text",
-    label: "Text",
-    description: "Open writing area",
-    preview: ["line", "line", "line"],
-  },
-  {
-    value: "bullets",
-    label: "Bullets",
-    description: "Meeting points",
-    preview: ["wide", "line", "line"],
-  },
-  {
-    value: "media",
-    label: "Image",
-    description: "Local image with notes",
-    preview: ["media", "short"],
-  },
-  {
-    value: "split",
-    label: "Text + Image",
-    description: "Text and visual",
-    preview: ["split", "line"],
-  },
-  {
-    value: "video",
-    label: "Video",
-    description: "Local clip with controls",
-    preview: ["screen", "line", "line"],
-  },
-  {
-    value: "match-squad",
-    label: "Match Squad",
-    description: "Select squad players",
-    preview: ["cards", "cards", "cards"],
-  },
-  {
-    value: "starting-xi",
-    label: "Starting XI",
-    description: "Formation with 11 players",
-    preview: ["pitch", "cards"],
-  },
-  {
-    value: "set-piece",
-    label: "Set Piece",
-    description: "Linked tactical routine",
-    preview: ["pitch", "line"],
-  },
-  {
-    value: "leaderboard",
-    label: "Leaderboard",
-    description: "Current monthly standings",
-    preview: ["trophy", "podium"],
-  },
-  {
-    value: "blank",
-    label: "Blank",
-    description: "Free canvas",
-    preview: [],
-  },
 ];
 
 function getSafeSize(value = "", fallback = "56") {
@@ -550,21 +475,8 @@ export function createPresentationModeRenderer(options = {}) {
     </details>`;
   }
 
-  function renderNewSlideControl(model = {}) {
-    const availableTemplates = slideTemplateOptions.filter(
-      (template) => (
-        (template.value !== "set-piece" || model.meetingType === "team")
-        && (template.value !== "leaderboard" || model.canViewLeaderboard)
-      )
-    );
-    return `
-      <details class="presentation-new-slide-menu">
-        <summary class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout">
-          New Slide
-        </summary>
-        ${renderLayoutGallery(availableTemplates, escapeHtml)}
-      </details>
-    `;
+  function renderNewSlideControl() {
+    return `<button type="button" class="presentation-tool-button presentation-new-slide-button" data-presentation-add-info-menu aria-label="Choose new slide layout" aria-haspopup="dialog">New Slide</button>`;
   }
 
   function renderToolbarIcon(type = "tool", label = "") {

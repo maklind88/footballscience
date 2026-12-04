@@ -26,14 +26,3 @@ export function renderLayoutPreview(kind) {
   }
   return `<svg viewBox="0 0 160 90" aria-hidden="true" focusable="false"><rect width="160" height="90" rx="4" fill="#eef3ef"/>${content}</svg>`;
 }
-
-export function renderLayoutGallery(templates, escapeHtml) {
-  const football = new Set(['match-squad','starting-xi','set-piece','leaderboard']);
-  return `<div class="presentation-new-slide-popover presentation-layout-gallery" role="group" aria-label="New slide layout">
-    <header class="presentation-layout-gallery-header"><button type="button" class="presentation-layout-close" data-presentation-close-layouts aria-label="Close layout chooser">×</button><strong class="presentation-new-slide-heading">Choose Layout</strong><p>Start with a layout. Make it yours.</p></header>
-    ${[['Compose',false],['Football',true]].map(([label,isFootball])=>{
-      const items=templates.filter(t=>football.has(t.value)===isFootball);
-      return items.length?`<section class="presentation-layout-gallery-section" aria-label="${label}"><h3>${label}</h3><div class="presentation-layout-gallery-grid">${items.map(t=>`<button type="button" data-presentation-add-info="${escapeHtml(t.value)}"><span class="presentation-layout-thumbnail">${renderLayoutPreview(t.value)}</span><span class="presentation-layout-caption"><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.description)}</small></span></button>`).join('')}</div></section>`:'';
-    }).join('')}
-  </div>`;
-}

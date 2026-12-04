@@ -1,3 +1,4 @@
+import { availableSlideTemplates } from "../src/modules/presentation-mode/presentation-slide-templates.mjs";
 import { expect, test } from "@playwright/test";
 import {
   createPresentationModeController,
@@ -326,18 +327,10 @@ test("Presentation Mode builds cover, info, overview and block slides from exist
   expect(controlHtml).toContain("data-presentation-insert-symbol");
   expect(controlHtml).toContain("data-presentation-add-info-menu");
   expect(controlHtml).toContain("data-presentation-add-info");
-  expect(controlHtml).toContain("presentation-new-slide-popover");
+  expect(controlHtml).toContain('aria-haspopup="dialog"');
   expect(controlHtml.replace(/\s+/g, " ")).toContain("New Slide");
-  expect(controlHtml).toContain("Choose Layout");
-  expect(controlHtml).toContain('data-presentation-add-info="text"');
-  expect(controlHtml).toContain('data-presentation-add-info="title-subtitle"');
-  expect(controlHtml).toContain('data-presentation-add-info="video"');
-  expect(controlHtml).toContain('data-presentation-add-info="match-squad"');
-  expect(controlHtml).toContain('data-presentation-add-info="starting-xi"');
-  expect(controlHtml).not.toContain('data-presentation-add-info="leaderboard"');
-  expect(controlHtml).toContain("Match Squad");
-  expect(controlHtml).toContain("Starting XI");
-  expect(controlHtml).toContain("Bullets");
+  expect(availableSlideTemplates(model).map(item => item.value)).toEqual(expect.arrayContaining(['text', 'title-subtitle', 'video', 'match-squad', 'starting-xi']));
+  expect(availableSlideTemplates(model).map(item => item.value)).not.toContain('leaderboard');
   expect(controlHtml).toContain("data-presentation-delete-slide");
   expect(controlHtml).toContain("Only custom slides can be deleted");
   expect(controlHtml).not.toContain("data-presentation-send-slide-menu");
@@ -899,8 +892,7 @@ test("Leaderboard layout reads the current standings and presents every scorer a
 
   expect(model.canViewLeaderboard).toBe(true);
   expect(slide.leaderboard.standings).toEqual(standings);
-  expect(controls).toContain('data-presentation-add-info="leaderboard"');
-  expect(controls).toContain("Current monthly standings");
+  expect(availableSlideTemplates(model).map(item => item.value)).toContain('leaderboard');
   expect(markup).not.toContain("presentation-leaderboard-trophy");
   expect(markup).not.toContain("Monthly competition");
   expect(markup).toContain("presentation-leaderboard-podium");
@@ -1447,8 +1439,8 @@ test("Team Meeting links and deduplicates a live Set Pieces variant", () => {
   expect(harness.root.innerHTML).toContain(`presentation-set-piece-${first.slideId}-arrow-run`);
   expect(harness.root.innerHTML).toContain('class="spr-home-avatar is-initials"');
   expect(harness.root.innerHTML).not.toContain('class="spr-home-avatar-photo"');
-  expect(renderer.renderControlBar(model)).toContain("Linked tactical routine");
-  expect(renderer.renderControlBar({ ...model, meetingType: "technical" })).not.toContain("Linked tactical routine");
+  expect(availableSlideTemplates(model).map(item => item.value)).toContain('set-piece');
+  expect(availableSlideTemplates({ ...model, meetingType: 'technical' }).map(item => item.value)).not.toContain('set-piece');
   expect(controller.getSetPieceReferenceUsage({ playId: play.id })).toMatchObject({ count: 1, dates: ["2026-08-16"] });
   expect(controller.getSetPieceReferenceUsage({ playId: play.id, variantId: variant.id }).slideIds).toEqual([first.slideId]);
 });

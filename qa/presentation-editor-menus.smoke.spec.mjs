@@ -7,7 +7,11 @@ async function open(page, viewport = { width: 1414, height: 763 }) {
   await page.evaluate(async () => {
     window.prompt = () => { throw new Error('prompt() is not supported.'); };
     const { createPresentationModeController, createPresentationModeRenderer } = await import('/src/modules/presentation-mode/index.mjs');
-    window.controller = createPresentationModeController({ documentRef: document, win: window, renderer: createPresentationModeRenderer(), getTodayValue: () => '2026-12-03',
+    const {createSetPiecePlay, normalizeSetPiecesState} = await import('/src/modules/set-pieces-room/state.mjs');
+    const play = createSetPiecePlay({title: 'Near post'});
+    play.variants.push({...structuredClone(play.variants[0]), id: 'far-option', title: 'Far post'});
+    window.source = normalizeSetPiecesState({plays:[play]});
+    window.controller = createPresentationModeController({ documentRef: document, win: window, renderer: createPresentationModeRenderer(), getTodayValue: () => '2026-12-03', getSetPiecesState: () => window.source, canViewLeaderboard: () => true,
       readJson: (key, fallback) => JSON.parse(localStorage.getItem(key) || 'null') || fallback,
       writeJson: (key, value) => { if (window.failWrite) throw new Error('Storage unavailable'); localStorage.setItem(key, JSON.stringify(value)); },
       isEditableTarget: target => Boolean(target.closest('input,textarea,select,[contenteditable=true]')) });
@@ -19,24 +23,30 @@ async function choose(page, layout) {
   await page.locator(`[data-presentation-add-info="${layout}"]`).click();
 }
 const name = page => page.getByRole('textbox', { name: 'Slide name', exact: true });
-const create = page => page.getByRole('button', { name: 'Create slide', exact: true });
+const create = page => page.getByRole('button', { name: 'Add slide', exact: false });
 const slides = page => page.evaluate(() => window.controller.getDeckForDate().infoSlides);
 
 test('New Slide works without browser prompts for every available layout and survives reopening and reload', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await open(page);
+  await page.getByLabel('Choose new slide layout', { exact: true }).click();
   const layouts = await page.locator('[data-presentation-add-info]').evaluateAll(items => items.map(item => item.dataset.presentationAddInfo));
+  await page.getByRole('button', {name:'Cancel',exact:true}).click();
   for (const layout of layouts) {
     const before = (await slides(page)).length;
     await choose(page, layout);
-    if (!['set-piece', 'leaderboard'].includes(layout)) {
-      await expect(name(page)).toBeFocused();
+    if (layout !== 'set-piece') {
       await name(page).fill(`Meeting ${layout}`);
       await name(page).press('Enter');
+    } else {
+      await expect(create(page)).toBeDisabled();
+      await page.getByLabel('Routine', {exact:true}).selectOption({label:'Near post'});
+      await page.getByLabel('Variant', {exact:true}).selectOption('far-option');
+      await create(page).click();
     }
     expect(await slides(page)).toHaveLength(before + 1);
     await expect(page.locator('.presentation-slide-dialog')).toHaveCount(0);
-    await expect(page.locator('.presentation-slide-tabs button').last()).toHaveClass(/is-active/);
+    await expect(page.locator('.presentation-slide-tabs button.is-active')).toContainText(layout === 'set-piece' ? 'Near post' : 'Meeting');
   }
   const saved = await slides(page);
   await page.getByRole('button', { name: 'Close presentation', exact: true }).click();
@@ -76,7 +86,7 @@ test('slide name survives background render and failed save; cancellation and Es
 for (const width of [1414, 1024, 390]) {
   test(`all editor menus stay in viewport, are exclusive, and Escape returns focus at ${width}px`, async ({ page }) => {
     await open(page, { width, height: 844 });
-    const menus = ['[data-presentation-insert-menu]', '[data-presentation-theme-menu]', '.presentation-new-slide-menu', '[data-presentation-shape-menu]', '[data-presentation-symbol-menu]', '[data-presentation-players-menu]', '[data-presentation-motion-menu]', '[data-presentation-color-menu]', '[data-presentation-style-menu]'];
+    const menus = ['[data-presentation-insert-menu]', '[data-presentation-theme-menu]', '[data-presentation-shape-menu]', '[data-presentation-symbol-menu]', '[data-presentation-players-menu]', '[data-presentation-motion-menu]', '[data-presentation-color-menu]', '[data-presentation-style-menu]'];
     for (const selector of menus) {
       const summary = page.locator(`${selector} > summary`);
       await summary.click();
@@ -114,4 +124,65 @@ test('keyboard activation creates a slide and Insert symbols remain actual chara
   await expect(symbol).toHaveText('✓'); await symbol.focus(); await symbol.press('Space');
   await expect(page.locator('[data-presentation-text-box-kind="symbol"]')).toContainText('✓');
   await expect(page.locator('.presentation-info-title')).toHaveValue('Keyboard meeting');
+});
+
+for (const width of [1414, 1024, 390]) {
+  test(`chooser is usable at ${width}px with a contained dialog and reachable actions`, async ({page}) => {
+    await open(page, {width, height:754});
+    await page.getByLabel('Choose new slide layout', {exact:true}).click();
+    const dialog = page.getByRole('dialog', {name:'New slide'});
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(width); expect(bounds.y+bounds.height).toBeLessThanOrEqual(754);
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    for (const layout of ['title', 'blank', 'set-piece', 'split']) {
+      await page.locator(`[data-presentation-add-info="${layout}"]`).click();
+      await expect(page.locator(`[data-presentation-add-info="${layout}"]`)).toHaveAttribute('aria-pressed','true');
+    }
+    await name(page).fill('Smaller screen');
+    await page.screenshot({path:`/private/tmp/slide-chooser-${width}.png`});
+    await create(page).click();
+    expect((await slides(page)).at(-1)).toMatchObject({layout:'split', title:'Smaller screen'});
+    await page.getByLabel('Choose new slide layout',{exact:true}).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('Choose new slide layout',{exact:true})).toBeFocused();
+  });
+}
+
+test('new slides are inserted after the current slide; undo and redo restore the exact deck', async ({page}) => {
+  await open(page);
+  const initial = await page.evaluate(() => window.controller.getDeckForDate());
+  const ids = await page.evaluate(() => window.controller.buildModel().slides.map(slide => slide.id));
+  await choose(page, 'text'); await name(page).fill('Between cover and information'); await create(page).click();
+  const saved = await page.evaluate(() => window.controller.getDeckForDate());
+  const id = saved.infoSlides.at(-1).id;
+  expect(saved.slideOrder).toEqual([ids[0],id,...ids.slice(1)]);
+  await page.locator('[data-presentation-add-info-menu]').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await slides(page)).toMatchObject(initial.infoSlides);
+  expect((await slides(page)).map(slide=>slide.id)).toEqual(initial.infoSlides.map(slide=>slide.id));
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect((await page.evaluate(() => window.controller.getDeckForDate())).slideOrder).toEqual(saved.slideOrder);
+});
+
+test('source selection is explicit, preserved through refresh and validated again before saving', async ({page}) => {
+  await open(page);
+  const before = await slides(page);
+  await choose(page,'set-piece');
+  await expect(create(page)).toBeDisabled();
+  await page.getByLabel('Routine',{exact:true}).selectOption({label:'Near post'});
+  await page.getByLabel('Variant',{exact:true}).selectOption('far-option');
+  await page.evaluate(() => window.controller.render());
+  await expect(page.getByLabel('Variant',{exact:true})).toHaveValue('far-option');
+  await page.evaluate(() => { window.savedSource = window.source; window.source = {plays:[]}; });
+  await create(page).click();
+  expect(await slides(page)).toEqual(before);
+  await expect(page.getByRole('alert')).toContainText('could not be saved');
+  await page.evaluate(() => {window.source = window.savedSource;});
+  await create(page).click();
+  expect((await slides(page)).at(-1).setPieceVariantId).toBe('far-option');
+  await page.evaluate(() => {window.source = {plays:[]};});
+  await choose(page,'set-piece');
+  await expect(create(page)).toBeDisabled();
+  await expect(page.locator('[data-source-hint]')).toContainText('No saved routines');
 });

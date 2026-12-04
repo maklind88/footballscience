@@ -162,3 +162,56 @@ test("bundled FFmpeg burns an ASS primitive into exported video pixels", async (
     await fs.rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test("a plain player clip starts on the requested frame between source keyframes", async () => {
+  const engineModule = await import(moduleUrl("desktop/local-video-app/local-video-server/ffmpeg-engine.mjs"));
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "fs-player-clip-seek-test-"));
+  const inputPath = path.join(tempDir, "input.mp4");
+  const outputPath = path.join(tempDir, "output.mp4");
+  const width = 96;
+  const height = 64;
+  const fps = 25;
+  const startMs = 360;
+  const endMs = 840;
+  const durationMs = endMs - startMs;
+  const startFrame = startMs * fps / 1000;
+  const frameCount = durationMs * fps / 1000;
+  const sampleRate = 48_000;
+  try {
+    // One keyframe at the beginning, with a unique luma value for every frame.
+    await run(ffmpegPath, [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=${fps}:d=1`,
+      "-f", "lavfi", "-i", `sine=frequency=440:sample_rate=${sampleRate}:duration=1`,
+      "-vf", "geq=lum='32+8*N':cb=128:cr=128",
+      "-c:v", "libx264", "-crf", "0", "-g", String(fps), "-sc_threshold", "0",
+      "-pix_fmt", "yuv420p", "-c:a", "aac", inputPath,
+    ]);
+    await engineModule.createFfmpegEngine({ ffmpegPath }).renderExport(inputPath, outputPath, {
+      exportId: "player-clip-test", startMs, endMs, height: 720, crf: 18,
+    });
+
+    const frames = await run(ffmpegPath, [
+      "-hide_banner", "-loglevel", "error", "-i", outputPath,
+      "-an", "-f", "rawvideo", "-pix_fmt", "yuv420p", "pipe:1",
+    ]);
+    const frameBytes = width * height * 3 / 2;
+    const centerOffset = (height / 2) * width + width / 2;
+    expect(frames.length).toBe(frameCount * frameBytes);
+    for (let index = 0; index < frameCount; index++) {
+      const expectedLuma = 32 + 8 * (startFrame + index);
+      expect(Math.abs(frames[index * frameBytes + centerOffset] - expectedLuma)).toBeLessThanOrEqual(3);
+    }
+
+    const audio = await run(ffmpegPath, [
+      "-hide_banner", "-loglevel", "error", "-i", outputPath,
+      "-map", "0:a:0", "-ac", "1", "-ar", String(sampleRate), "-f", "s16le", "pipe:1",
+    ]);
+    const expectedAudioSamples = durationMs * sampleRate / 1000;
+    // AAC is packetized in 1024-sample frames.
+    expect(Math.abs(audio.length / 2 - expectedAudioSamples)).toBeLessThanOrEqual(1024);
+    expect(audio.some((byte) => byte !== 0)).toBe(true);
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+});

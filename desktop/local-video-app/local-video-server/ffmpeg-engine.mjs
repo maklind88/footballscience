@@ -135,6 +135,11 @@ export function createFfmpegEngine(options = {}) {
         ? Number(specification.height)
         : 1080;
       const composited = Boolean(specification.overlayPath);
+      const playerClip = !composited && String(specification.exportId || "").startsWith("player-clip-");
+      const input = ["-i", inputPath];
+      const seek = ["-ss", (startMs / 1000).toFixed(3)];
+      // Re-encoding preserves accurate cuts when FFmpeg seeks before decoding the input.
+      const source = playerClip ? [...seek, ...input] : [...input, ...seek];
       const filters = [
         `scale=-2:min(${height}\\,ih)`,
         ...(composited ? [`ass=filename='${escapeFilterPath(specification.overlayPath)}'`] : []),
@@ -145,8 +150,7 @@ export function createFfmpegEngine(options = {}) {
         "-hide_banner",
         "-progress", "pipe:1",
         "-nostats",
-        "-i", inputPath,
-        "-ss", (startMs / 1000).toFixed(3),
+        ...source,
         "-t", (durationMs / 1000).toFixed(3),
         "-map", "0:v:0",
         "-map", "0:a:0?",

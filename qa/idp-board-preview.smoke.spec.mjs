@@ -152,10 +152,11 @@ for (const width of [1450, 390]) {
   });
 }
 
-test("Staff only shares a saved exercise after confirming the player preview", async ({ page }) => {
+test("Staff shares the exercise from its own row after confirming the player preview", async ({ page }) => {
   const saved = { ...interventions[0], id: "cdbcbb1f-ada2-4fc0-87ae-421b4da71422", rowVersion: 6 };
+  const other = { ...interventions[1], id: "f39c655d-31b5-40c6-a916-9ef69463955f" };
   const draft = { ...interventions[1], id: "798baa44-231f-4756-ba94-f3993eab09a7", status: "draft" };
-  const writes = await mount(page, { exercises: [saved, draft], courageCoach: true });
+  const writes = await mount(page, { exercises: [saved, other, draft], courageCoach: true });
   const previewRequests = [];
   let item = {
     id: saved.id, kind: "exercise", title: saved.title, description: "Protect the ball under pressure.",
@@ -177,20 +178,27 @@ test("Staff only shares a saved exercise after confirming the player preview", a
     return route.fulfill({ json: { ok: true, sharing: { item } } });
   });
 
-  const share = page.locator('[aria-label="Board actions"]')
-    .getByRole("button", { name: "Share exercise with player", exact: true });
-  await page.locator(`[data-idp-board-select="${draft.id}"]`).click();
-  await expect(share).toHaveCount(0);
+  const shareName = { name: "Share exercise with player", exact: true };
+  const bank = page.getByRole("region", { name: "Individual exercise bank", exact: true });
+  const entries = bank.locator(".idp-exercise-entry");
+  const savedRow = entries.filter({ has: page.locator(`[data-idp-board-select="${saved.id}"]`) });
+  const draftRow = entries.filter({ has: page.locator(`[data-idp-board-select="${draft.id}"]`) });
+  const share = savedRow.getByRole("button", shareName);
+  await expect(bank.getByRole("button", shareName)).toHaveCount(2);
+  await expect(page.locator('[aria-label="Board actions"]').getByRole("button", shareName)).toHaveCount(0);
+  await expect(draftRow.getByRole("button", shareName)).toHaveCount(0);
   await page.locator("[data-idp-board-new]").click();
   const editor = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
   await expect(editor).toBeVisible();
-  await expect(share).toHaveCount(0);
+  const unsavedRow = entries.filter({ hasText: "Draft exercise" });
+  await expect(unsavedRow).toHaveCount(1);
+  await expect(unsavedRow.getByRole("button", { ...shareName, includeHidden: true })).toHaveCount(0);
   await editor.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
   await expect(editor).toBeHidden();
-  await page.locator(`[data-idp-board-select="${saved.id}"]`).click();
+  const otherSelect = page.locator(`[data-idp-board-select="${other.id}"]`);
+  await otherSelect.click();
   await expect(share).toBeVisible();
   await expect(share.locator("svg")).toBeVisible();
-  await expect(share).toHaveCSS("width", "34px");
   await expect(share.locator(".idp-share-tooltip")).toBeHidden();
   await share.hover();
   await expect(share.locator(".idp-share-tooltip")).toHaveText("Share with player");
@@ -217,10 +225,12 @@ test("Staff only shares a saved exercise after confirming the player preview", a
   }]);
 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(otherSelect).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 390, height: 850 });
   await expect(share).toBeInViewport({ ratio: 1 });
-  await expect(share).toHaveCSS("width", "34px");
   await share.hover();
   const tooltip = share.locator(".idp-share-tooltip");
   await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.repaintIdpAsViewer());
+  await expect(bank.getByRole("button", shareName)).toHaveCount(0);
 });

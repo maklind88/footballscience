@@ -100,7 +100,7 @@ function exerciseMatchesSearch(item = {}, query = "") {
   ].some((value) => normalizeText(value).toLowerCase().includes(normalizedQuery));
 }
 
-function renderExerciseEntry(item, block, canEdit, uiState, detail, { draft = false, index = 0 } = {}) {
+function renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare = false, draft = false, index = 0 } = {}) {
   const id = draft ? IDP_PLAYER_BOARD_NEW_EXERCISE_ID : item.id;
   const selected = draft
     ? uiState.idpPlayerBoardSelectedInterventionId === id
@@ -109,6 +109,9 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { draft = fa
   const title = draft ? "Draft exercise" : normalizeText(item.title, `Exercise ${index + 1}`);
   const objective = draft ? "Unsaved individual board" : normalizeText(item.objective || item.coachingCue, "Individual intervention");
   const frameCount = Array.isArray(item.boardState?.tacticalFrames) ? item.boardState.tacticalFrames.length : 1;
+  const shareButton = canShare && !draft
+    ? renderIdpPlayerSharingButton("exercise", { id, status: item.status || "active" })
+    : "";
   return `
     <article class="idp-exercise-entry${selected ? " is-active" : ""}">
       <div class="idp-exercise-entry-head">
@@ -117,13 +120,14 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { draft = fa
           <small>${escapeHtml(objective)}</small>
           ${draft ? "" : `<em>${frameCount} frame${frameCount === 1 ? "" : "s"}</em>`}
         </button>
-        ${canEdit ? `<div class="idp-exercise-entry-actions">
-          <button type="button" data-idp-board-edit-details="${escapeHtml(id)}" aria-expanded="${editing}" aria-label="Edit exercise: ${escapeHtml(title)}" title="Edit exercise">
+        ${canEdit || shareButton ? `<div class="idp-exercise-entry-actions">
+          ${shareButton}
+          ${canEdit ? `<button type="button" data-idp-board-edit-details="${escapeHtml(id)}" aria-expanded="${editing}" aria-label="Edit exercise: ${escapeHtml(title)}" title="Edit exercise">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5L8 21H3v-5L16 3Zm-2 2 5 5"/></svg>
-          </button>
-          ${draft ? "" : `<button type="button" data-idp-board-delete="${escapeHtml(id)}" data-idp-board-row-version="${escapeHtml(String(item.rowVersion || 0))}" aria-label="Delete exercise: ${escapeHtml(title)}" title="Delete exercise">
+          </button>` : ""}
+          ${canEdit && !draft ? `<button type="button" data-idp-board-delete="${escapeHtml(id)}" data-idp-board-row-version="${escapeHtml(String(item.rowVersion || 0))}" aria-label="Delete exercise: ${escapeHtml(title)}" title="Delete exercise">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
-          </button>`}
+          </button>` : ""}
         </div>` : ""}
       </div>
       ${editing ? `<section class="idp-exercise-link-details" aria-label="Edit exercise">
@@ -136,7 +140,7 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { draft = fa
   `;
 }
 
-function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiState = {}, detail = {}) {
+function renderExerciseBank(interventions, block, canEdit, uiState, detail, canShare) {
   const playerName = normalizeText(detail.profile?.playerName);
   const bankTitle = playerName ? `${playerName} · Exercise Bank` : "Exercise Bank";
   const savedInterventions = interventions.filter((item) => {
@@ -185,7 +189,7 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
       <div class="idp-player-board-bank-list">
         ${hasDraftSelected ? renderExerciseEntry({}, block, canEdit, uiState, detail, { draft: true }) : ""}
         ${filteredInterventions.length ? visibleInterventions.map((item, index) =>
-          renderExerciseEntry(item, block, canEdit, uiState, detail, { index })
+          renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare, index })
         ).join("") : hasDraftSelected ? "" : `
           <div class="idp-player-board-bank-empty">
             <span>${searchQuery ? "No exercises match your search." : "No saved exercises yet."}</span>
@@ -202,7 +206,7 @@ function renderExerciseBank(interventions = [], block = {}, canEdit = false, uiS
   `;
 }
 
-function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, canShare, playerName }) {
+function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, playerName }) {
   return `
     <div class="idp-player-board-stage-head">
       <div>
@@ -210,7 +214,6 @@ function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, canS
         <strong>${escapeHtml(normalizeText(playerName, "Player"))}</strong>
       </div>
       <div class="idp-player-board-actions" aria-label="Board actions">
-        ${canShare && !block.isDraft ? renderIdpPlayerSharingButton("exercise", { id: block.interventionId, status: block.status }) : ""}
         <button type="button" data-idp-board-preview ${hasBoardContent ? "" : "disabled"}>Preview</button>
         <button type="button" data-idp-board-open ${canEdit ? "" : "disabled"}>Edit</button>
       </div>
@@ -266,11 +269,11 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, 
     <section class="idp-profile-subpage idp-profile-player-board-page">
       <article class="idp-player-board-panel">
         <aside class="idp-player-board-sidebar">
-          ${renderExerciseBank(interventions, block, canEdit, uiState, detail)}
+          ${renderExerciseBank(interventions, block, canEdit, uiState, detail, canShare)}
         </aside>
         <div class="idp-player-board-visual-stack">
           <div class="idp-player-board-stage">
-            ${renderBoardStage(renderer, block, { hasBoardContent, canEdit, canShare, playerName: detail.profile?.playerName })}
+            ${renderBoardStage(renderer, block, { hasBoardContent, canEdit, playerName: detail.profile?.playerName })}
           </div>
         </div>
       </article>

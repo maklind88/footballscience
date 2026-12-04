@@ -19,6 +19,7 @@ function videoParams(playerId, id, publicationWindow) {
   const columns = ["id", "organization_id", "team_id", "clip_id", "export_manifest_id", "title", "published_at",
     "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
+  if (publicationWindow) columns.push("owner_id");
   query.set("select", columns.join(","));
   query.set("status", "eq.ready");
   query.set("visibility", "eq.targets");

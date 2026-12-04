@@ -85,14 +85,28 @@ for (const width of [1450, 390]) {
   test(`Staff Preview plays a saved 1v1 without editing at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const writes = await mount(page);
-    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    const actions = page.locator(".idp-player-board-actions");
+    const preview = actions.getByRole("button", { name: "Preview", exact: true });
+    const edit = actions.getByRole("button", { name: "Edit", exact: true });
     const dialog = page.getByRole("dialog", { name: "Exercise visual preview", exact: true });
     const playback = dialog.locator("[data-session-readonly-playback]");
     const startBoard = playback.locator(".session-readonly-source");
     const animation = playback.locator(".session-tactical-playback-surface");
     const frame = playback.locator("[data-session-tactical-playback-status]");
     const play = playback.locator('[data-session-tactical-playback="play"]');
-    await preview.click();
+    for (const button of [preview, edit]) {
+      await expect(button).toHaveText("");
+      await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box.width).toBe(box.height);
+    }
+    await edit.locator("svg").click();
+    const editor = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
+    await expect(editor).toBeVisible();
+    await editor.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
+    await expect(editor).toBeHidden();
+
+    await preview.locator("svg").click();
     await expect(dialog.getByRole("button", { name: "Close preview", exact: true })).toBeFocused();
     await expect(dialog.getByRole("heading", { name: "1v1", exact: true })).toBeVisible();
     await expect(startBoard.locator(".session-pitch-diagram")).toHaveClass(/\bsession-pitch-diagram-mode-full-wide\b/);
@@ -121,6 +135,7 @@ for (const width of [1450, 390]) {
     const speed = playback.getByLabel("Playback speed");
     await speed.focus();
     await page.evaluate(() => window.repaintIdpAsViewer());
+    await expect(edit).toBeDisabled();
     await expect(speed).toBeFocused();
     await expect.poll(() => pitchPosition(attacker(animation))).toBeCloseTo(30, 1);
 

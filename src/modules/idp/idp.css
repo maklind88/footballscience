@@ -5324,7 +5324,37 @@ body.is-dark-mode .idp-player-board-bank-list em {
   padding: 0 14px;
 }
 
-.idp-player-board-actions button:hover,
+.idp-player-board-actions button {
+  display: inline-grid;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  width: 36px;
+}
+
+.idp-player-board-actions button > svg {
+  fill: none;
+  height: 18px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  width: 18px;
+}
+
+.idp-player-board-actions button:focus-visible {
+  outline: 2px solid var(--idp-teal);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .idp-player-board-actions button {
+    height: 44px;
+    width: 44px;
+  }
+}
+
+.idp-player-board-actions button:enabled:hover,
 .idp-player-board-empty button:hover {
   border-color: rgba(13, 79, 134, .26);
   box-shadow: 0 12px 28px rgba(13, 79, 134, .12);
@@ -5584,10 +5614,6 @@ body.is-dark-mode .idp-player-board-editor-details textarea {
     width: 100%;
   }
 
-  .idp-player-board-actions {
-    justify-content: flex-start;
-  }
-
   .idp-player-board-pitch-preview .session-visual-board {
     margin: 0 auto;
     min-height: 420px;
@@ -5604,18 +5630,6 @@ body.is-dark-mode .idp-player-board-editor-details textarea {
 }
 
 @media (max-width: 560px) {
-  .idp-player-board-stage-head {
-    grid-template-columns: 1fr;
-  }
-
-  .idp-player-board-stage-head .idp-player-board-actions {
-    justify-self: stretch;
-  }
-
-  .idp-player-board-actions button {
-    flex: 1 1 0;
-  }
-
   .idp-player-board-editor-actions {
     justify-content: stretch;
   }

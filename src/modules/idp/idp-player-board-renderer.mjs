@@ -214,8 +214,12 @@ function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, play
         <strong>${escapeHtml(normalizeText(playerName, "Player"))}</strong>
       </div>
       <div class="idp-player-board-actions" aria-label="Board actions">
-        <button type="button" data-idp-board-preview ${hasBoardContent ? "" : "disabled"}>Preview</button>
-        <button type="button" data-idp-board-open ${canEdit ? "" : "disabled"}>Edit</button>
+        <button type="button" data-idp-board-preview aria-label="Preview" title="Preview" ${hasBoardContent ? "" : "disabled"}>
+          ${renderer.renderActionIcon("eye")}
+        </button>
+        <button type="button" data-idp-board-open aria-label="Edit" title="Edit" ${canEdit ? "" : "disabled"}>
+          ${renderer.renderActionIcon("pencil")}
+        </button>
       </div>
     </div>
     <div class="idp-player-board-pitch-preview${hasBoardContent ? " has-content" : " is-empty"}">

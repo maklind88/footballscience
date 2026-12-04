@@ -730,6 +730,10 @@ body .platform-schedule-view.is-active {
   background: color-mix(in srgb, var(--fs-text) 3%, transparent) !important;
 }
 
+.platform-schedule-view .schedule-planner-day:not(:first-child) {
+  border-block-start-color: color-mix(in srgb, var(--fs-text) 5%, transparent) !important;
+}
+
 .platform-schedule-view .schedule-planner-day[data-weekday="1"]:not(:first-child) {
   border-block-start-color: var(--fs-border) !important;
 }

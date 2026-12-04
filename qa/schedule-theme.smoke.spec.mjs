@@ -147,9 +147,15 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
 
       const selectedDay = board.locator(".schedule-planner-day.is-selected");
       const emptyWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-09-07"]');
+      const regularWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-09-08"]');
       const weekend = board.locator('.schedule-planner-day[data-schedule-date="2026-09-06"]');
       await expect(emptyWeekday).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(emptyWeekday).toHaveCSS("border-top-color", dark ? cssColor([255, 255, 255, .12]) : cssColor([29, 29, 31, .1]));
+      for (const day of [regularWeekday, weekend]) {
+        await expect(day).toHaveCSS("border-top-width", "1px");
+        await expect(day).toHaveCSS("border-top-color", /(?:\/ 0\.05|, 0\.05)\)$/);
+      }
+      await expect(board.locator(".schedule-planner-day").first()).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
       await expect(weekend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(selectedDay).toHaveCSS("background-color", dark ? cssColor([38, 55, 46]) : cssColor([234, 244, 255]));
       await expect(selectedDay).toHaveCSS("box-shadow", "none");

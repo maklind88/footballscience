@@ -90,18 +90,20 @@ function renderMomentHotkeys(template, issues) {
         const issue = issues.get(action);
         const value = issue ? template.settings?.momentHotkeys?.[action] : keys[action];
         return `
-          <label>
-            <span>${label}</span>
-            <input type="text" maxlength="40" autocomplete="off" spellcheck="false"
-              data-video-analysis-moment-hotkey="${action}" value="${escapeHtml(formatCodingHotkey(value))}" placeholder="None"${issue ? ` aria-invalid="true" aria-describedby="tag-editor-moment-warning-${action}"` : ""}>
-          </label>
-          ${issue ? `<span id="tag-editor-moment-warning-${action}" class="video-analysis-hotkey-warning">${escapeHtml(issue)}</span>` : ""}
+          <div>
+            <label>
+              <span>${label}</span>
+              <input type="text" maxlength="40" autocomplete="off" spellcheck="false"
+                data-video-analysis-moment-hotkey="${action}" value="${escapeHtml(formatCodingHotkey(value))}" placeholder="None"${issue ? ` aria-invalid="true" aria-describedby="tag-editor-moment-warning-${action}"` : ""}>
+            </label>
+            ${issue ? `<span id="tag-editor-moment-warning-${action}" class="video-analysis-hotkey-warning">${escapeHtml(issue)}</span>` : ""}
+          </div>
         `;
       }).join("")}
     </section>`;
 }
 
-function renderGroupReorderList(groups, selectedGroup, builder, template, momentIssues) {
+function renderGroupReorderList(groups, selectedGroup, builder) {
   const index = groups.findIndex(group => group.label === selectedGroup);
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups" aria-labelledby="tag-editor-groups">
@@ -136,7 +138,6 @@ function renderGroupReorderList(groups, selectedGroup, builder, template, moment
         </label>
         <button type="button" data-video-analysis-add-button-group aria-label="Add group" title="Add group"${builder.newGroupName?.trim() ? "" : " disabled"}>${playerHeaderIcon("plus")}</button>
       </div>
-      ${renderMomentHotkeys(template, momentIssues)}
     </section>
   `;
 }
@@ -158,7 +159,7 @@ function renderBuilderGroupMoveButton(groupLabel, direction, disabled = false) {
   `;
 }
 
-function renderButtonReorderList(group = {}, selectedButtonId = "") {
+function renderButtonReorderList(group, selectedButtonId, template, momentIssues) {
   const count = group.buttons?.length || 0;
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-buttons" aria-labelledby="tag-editor-buttons">
@@ -194,6 +195,7 @@ function renderButtonReorderList(group = {}, selectedButtonId = "") {
         `).join("")}
         ${count ? "" : `<p class="video-analysis-builder-empty" data-video-analysis-template-drop-button-empty="${escapeHtml(group.label || "Custom")}">No tag buttons</p>`}
       </div>
+      ${renderMomentHotkeys(template, momentIssues)}
     </section>
   `;
 }
@@ -335,8 +337,8 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
         </header>
         ${renderTagPanelPicker(state, locked)}
         <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${saving ? " inert" : ""}>
-          ${renderGroupReorderList(groups, selectedGroup, builder, template, momentIssues)}
-          ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "")}
+          ${renderGroupReorderList(groups, selectedGroup, builder)}
+          ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "", template, momentIssues)}
           ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}
         </div>
       </section>

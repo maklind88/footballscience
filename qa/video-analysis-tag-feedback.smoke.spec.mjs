@@ -306,11 +306,18 @@ for (const width of [1418, 390]) {
     const picker = editor.getByRole("combobox", { name: "Tag panel", exact: true });
     const codePicker = page.locator('[data-video-analysis-select-tag-panel="code"]');
     const closeEditor = editor.getByRole("button", { name: "Close panel editor" });
+    const tagButtons = editor.getByRole("region", { name: "Tag buttons", exact: true });
+    const momentHotkeys = tagButtons.getByRole("region", { name: "Moment hotkeys" });
     await expect(picker).toHaveValue(standard.id);
+    await expect(editor.getByRole("region", { name: "Groups", exact: true }).getByRole("region", { name: "Moment hotkeys" })).toHaveCount(0);
+    await expect(tagButtons.locator(":scope > :last-child")).toHaveClass("video-analysis-builder-moment-hotkeys");
     await editor.screenshot({ path: testInfo.outputPath("tag-panels-editor.png") });
     await editor.getByRole("button", { name: "New panel", exact: true }).click();
     await expect(name).toBeFocused();
     await expect(editor.getByText("No tag buttons", { exact: true })).toBeVisible();
+    for (const [label, key] of [["MG Principle", "M"], ["Unit", "U"], ["Positive", "1"], ["Development", "2"]]) {
+      await expect(momentHotkeys.getByRole("textbox", { name: label, exact: true })).toHaveValue(key);
+    }
     await name.fill("Training");
     await editor.getByRole("button", { name: "Add button", exact: true }).click();
     await editor.getByRole("textbox", { name: "Button name" }).fill("Counterpress");

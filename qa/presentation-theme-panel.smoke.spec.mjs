@@ -70,6 +70,9 @@ test('Custom colors validate HEX, apply as one undo step and explain adjusted te
   await panel(page).getByLabel('Text HEX',{exact:true}).fill('#fff');
   await panel(page).getByLabel('Accent HEX',{exact:true}).fill('#8844cc');
   await panel(page).getByLabel('Tint HEX',{exact:true}).fill('#ddeeff');
+  expect((await saved(page)).slideStyles).toEqual(before);
+  await expect(panel(page).getByLabel('Slide accent color',{exact:true})).toHaveValue('#8844cc');
+  expect(await panel(page).locator('.presentation-theme-custom-preview .presentation-theme-sample').evaluate(el=>el.style.getPropertyValue('--sample-accent'))).toBe('#8844cc');
   await panel(page).getByLabel('Tint HEX',{exact:true}).press('Enter');
   await expect(panel(page).getByRole('status')).toContainText('adjusted');
   await expect(panel(page).locator('.presentation-theme-current strong')).toHaveText('Custom colors');

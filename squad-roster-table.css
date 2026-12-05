@@ -848,14 +848,7 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
 }
 
 .platform-player-profiles-view .squad-table .squad-availability-heading-cell {
-  padding-block: .3rem;
-}
-
-.platform-player-profiles-view .squad-availability-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
+  padding: 0;
 }
 
 .platform-player-profiles-view .squad-availability-period-trigger {
@@ -884,7 +877,7 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   border-color: var(--squad-control-edge);
 }
 
-.platform-player-profiles-view .squad-availability-period-trigger > span {
+.platform-player-profiles-view .squad-availability-period-trigger:not(.is-column-heading) > [data-squad-availability-summary] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -895,6 +888,45 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   width: .72rem;
   height: .72rem;
   color: var(--fs-text-muted);
+}
+
+.platform-player-profiles-view .squad-availability-period-trigger.is-column-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "heading icon" "period period";
+  gap: .12rem .42rem;
+  width: 100%;
+  padding: .36rem .68rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--fs-control-action);
+  line-height: 1.15;
+  text-align: start;
+}
+
+.platform-player-profiles-view .squad-availability-period-trigger.is-column-heading:hover {
+  background: var(--fs-button-bg-hover);
+}
+
+.platform-player-profiles-view .squad-availability-heading-label {
+  grid-area: heading;
+  color: var(--fs-text-muted);
+  font-size: .64rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.platform-player-profiles-view .squad-availability-period-trigger.is-column-heading > [data-squad-availability-summary] {
+  grid-area: period;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.platform-player-profiles-view .squad-availability-period-trigger.is-column-heading > svg {
+  grid-area: icon;
+  color: currentColor;
 }
 
 .platform-player-profiles-view .squad-availability-popover {
@@ -1016,7 +1048,7 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   .platform-player-profiles-view .squad-table .squad-availability-heading-cell {
     display: block;
     width: 100%;
-    padding: .2rem .45rem;
+    max-width: none;
     border: 1px solid var(--fs-border);
     border-radius: 8px;
   }
@@ -1049,7 +1081,8 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   box-shadow: none !important;
 }
 
-.platform-player-profiles-view .squad-board-shell .squad-player-row:focus-visible {
+.platform-player-profiles-view .squad-board-shell .squad-player-row:focus-visible,
+.platform-player-profiles-view .squad-board-shell .squad-availability-period-trigger.is-column-heading:focus-visible {
   outline-offset: -2px;
 }
 

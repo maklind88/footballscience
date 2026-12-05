@@ -227,6 +227,7 @@ test("Squad uses one availability column for the selected dates on desktop and m
   const missing = playerAvailability(available);
   const guest = playerAvailability(managedGuest);
   const periodControl = view.locator("[data-squad-availability-trigger]");
+  const periodHeading = periodControl.getByText("Availability", { exact: true });
   const periodLabel = periodControl.locator("[data-squad-availability-summary]");
   const periodPopover = view.locator("[data-squad-availability-popover]");
   const periodForm = periodPopover.locator("[data-squad-availability-form]");
@@ -250,14 +251,14 @@ test("Squad uses one availability column for the selected dates on desktop and m
   });
   const closedRowOffset = await rowOffset();
 
-  await periodControl.click();
+  await periodHeading.click();
   await expect(periodPopover).toBeVisible();
   await expect.poll(rowOffset).toBeCloseTo(closedRowOffset, 0);
   await page.keyboard.press("Escape");
   await expect(periodPopover).toBeHidden();
   await expect(periodControl).toBeFocused();
 
-  await periodControl.click();
+  await periodControl.press("Enter");
   await startDate.fill("2026-09-15");
   await endDate.fill("2026-09-14");
   await apply.click();
@@ -280,23 +281,31 @@ test("Squad uses one availability column for the selected dates on desktop and m
       const table = metric.closest("table");
       const header = table.querySelector(".squad-availability-heading-cell");
       const column = header.getBoundingClientRect();
-      const label = header.querySelector(".squad-availability-heading > span").getBoundingClientRect();
-      const button = header.querySelector("[data-squad-availability-trigger]").getBoundingClientRect();
+      const control = header.querySelector("[data-squad-availability-trigger]");
+      const button = control.getBoundingClientRect();
+      const heading = control.querySelector(".squad-availability-heading-label").getBoundingClientRect();
+      const period = control.querySelector("[data-squad-availability-summary]");
       const track = metric.querySelector(".squad-availability-track").getBoundingClientRect();
       return {
         fraction: column.width / table.getBoundingClientRect().width,
-        buttonFits: button.left >= label.right && button.right <= column.right && button.width > 28,
+        buttonFillsColumn: Math.abs(button.width - column.width) <= 2,
+        periodFits: heading.bottom <= period.getBoundingClientRect().top && period.scrollWidth <= period.clientWidth + 1,
         trackRightGap: column.right - track.right,
       };
     });
     expect(desktopGeometry.fraction).toBeLessThanOrEqual(maxFraction);
-    expect(desktopGeometry.buttonFits).toBe(true);
+    expect(desktopGeometry.buttonFillsColumn).toBe(true);
+    expect(desktopGeometry.periodFits).toBe(true);
     expect(desktopGeometry.trackRightGap).toBeGreaterThanOrEqual(0);
     expect(desktopGeometry.trackRightGap).toBeLessThanOrEqual(16);
   }
 
   await page.setViewportSize({ width: 320, height: 850 });
   await expect(periodControl).toBeVisible();
+  const mobileControl = await periodControl.boundingBox();
+  const mobileTable = await squad.locator(".squad-table").boundingBox();
+  expect(mobileControl.height).toBeGreaterThanOrEqual(44);
+  expect(mobileControl.width).toBeGreaterThanOrEqual(mobileTable.width - 4);
   await expect(playerRow(injured).locator("td.squad-table-availability")).toHaveAttribute("data-label", "Availability");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   const mobileClosedRowOffset = await rowOffset();

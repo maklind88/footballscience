@@ -186,7 +186,7 @@ export function createSquadRosterRenderer({
 
   const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => {
     const periodTrigger = options.showAvailabilityPicker
-      ? renderSquadAvailabilityTrigger(options.availabilityRange, escapeHtml)
+      ? renderSquadAvailabilityTrigger(options.availabilityRange, escapeHtml, { columnHeading: true })
       : "";
     return `
     <div class="squad-table-wrap">
@@ -200,7 +200,7 @@ export function createSquadRosterRenderer({
             <th>IDP</th>
             ${periodTrigger ? `
               <th class="squad-availability-heading-cell" scope="col" aria-label="Availability">
-                <div class="squad-availability-heading"><span>Availability</span>${periodTrigger}</div>
+                ${periodTrigger}
               </th>` : '<th scope="col">Availability</th>'}
           </tr>
         </thead>

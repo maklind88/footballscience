@@ -9,11 +9,12 @@ const formSelector = "[data-squad-availability-form]";
 const errorSelector = "[data-squad-availability-error]";
 export const squadAvailabilityTriggerSelector = "[data-squad-availability-trigger]";
 
-export function renderSquadAvailabilityTrigger(range, escapeHtml) {
+export function renderSquadAvailabilityTrigger(range, escapeHtml, { columnHeading = false } = {}) {
   const period = escapeHtml(formatSquadAvailabilityPeriod(range));
   return `
-    <button type="button" class="squad-availability-period-trigger" data-squad-availability-trigger
+    <button type="button" class="squad-availability-period-trigger${columnHeading ? " is-column-heading" : ""}" data-squad-availability-trigger
       popovertarget="${popoverId}" aria-label="Availability period: ${period}" title="${period}">
+      ${columnHeading ? '<span class="squad-availability-heading-label">Availability</span>' : ""}
       <span data-squad-availability-summary>${period}</span>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

@@ -3877,7 +3877,6 @@ export function createPresentationModeController(dependencies = {}) {
     textEditing.leave();
     const model = buildModel();
     const dateValue = state.dateValue, meetingType = state.meetingType;
-    const afterSlideId = model.slides[state.slideIndex]?.id;
     const inheritedStyle = { ...model.slides[state.slideIndex]?.style };
     cancelSlideDialog?.();
     cancelSlideDialog = openPresentationSlideDialog({
@@ -3901,7 +3900,7 @@ export function createPresentationModeController(dependencies = {}) {
         if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
           throw new Error("The presentation changed. Reopen New Slide to continue.");
         }
-        addInfoSlide(null, layout, title, { afterSlideId, playId, variantId, style: inheritedStyle });
+        addInfoSlide(null, layout, title, { playId, variantId, style: inheritedStyle });
       },
       onDone: focusActiveTextElement,
     });
@@ -3931,9 +3930,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     const currentSlideIds = buildModel().slides.map((slide) => slide.id).filter(Boolean);
-    const insertionIndex = currentSlideIds.indexOf(options.afterSlideId);
-    const nextSlideOrder = [...currentSlideIds];
-    nextSlideOrder.splice(insertionIndex >= 0 ? insertionIndex + 1 : nextSlideOrder.length, 0, nextId);
+    const nextSlideOrder = [...currentSlideIds, nextId];
     writeDeckForDate(state.dateValue, (deck) => {
       const nextSlide = normalizeInfoSlide(
         sourceSlide

@@ -40,7 +40,7 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
         <p class="presentation-chooser-error" role="alert" data-error></p>
       </section>
     </div>
-    <footer><span>After the current slide</span><div><button type="button" data-cancel>Cancel</button><button type="submit">Add slide</button></div></footer>
+    <footer><span>Added at the end</span><div><button type="button" data-cancel>Cancel</button><button type="submit">Add slide</button></div></footer>
   </form>`;
   const input = dialog.querySelector('input');
   const routine = dialog.querySelector('[name="routine"]');

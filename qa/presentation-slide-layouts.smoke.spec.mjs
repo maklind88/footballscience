@@ -73,8 +73,11 @@ test('all twelve layouts support their intended content, persistence, deletion a
   const video=await videoFile(page);
   const image={name:'board.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#97c4b1"/><circle cx="300" cy="200" r="90" fill="#233c46"/></svg>')};
   for(const layout of layouts) {
+    await page.getByLabel('Go to Cover',{exact:true}).click();
+    const previousOrder = await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id));
     await add(page,layout);
     const id=(await deck(page)).infoSlides.at(-1).id;
+    expect(await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id))).toEqual([...previousOrder,id]);
     const title=root(page).locator('.presentation-info-title');
     const body=root(page).locator('.presentation-info-body');
     if(layout==='blank') {
@@ -130,6 +133,7 @@ test('all twelve layouts support their intended content, persistence, deletion a
     const saved=(await deck(page)).infoSlides.find(s=>s.id===id);
     await open(page);
     expect((await deck(page)).infoSlides.find(s=>s.id===id)).toEqual(saved);
+    expect(await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id))).toEqual([...previousOrder,id]);
     const index=await page.evaluate(id=>window.controller.buildModel().slides.findIndex(s=>s.id===id),id);
     await root(page).locator(`[data-presentation-goto="${index}"]`).click();
     if(['media','split','video'].includes(layout)) await expect(root(page).locator('.presentation-info-media-panel.has-media')).toBeVisible();
@@ -219,4 +223,20 @@ for(const width of [1418,390]) test(`preview and all creation controls are reach
     await expect(page.locator('[data-preview-loading]')).toBeHidden();
     await page.screenshot({path:`/private/tmp/chooser-${layout}-${width}.png`});
   }
+});
+
+test('new slides append to a custom order when created from its middle',async({page})=>{
+  await open(page);
+  const order=await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id).reverse());
+  await page.evaluate(order=>{
+    window.controller.writeDeckForDate('2026-12-03',d=>({...d,slideOrder:order}));
+    window.controller.render();
+  },order);
+  await root(page).locator('[data-presentation-goto="1"]').click();
+  await add(page,'text');
+  const id=(await deck(page)).infoSlides.at(-1).id;
+  expect(await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id))).toEqual([...order,id]);
+  await expect(root(page).locator('.presentation-info-title')).toHaveValue('Review text');
+  await open(page);
+  expect(await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id))).toEqual([...order,id]);
 });

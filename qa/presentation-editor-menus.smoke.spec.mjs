@@ -152,14 +152,14 @@ for (const width of [1414, 1024, 390]) {
   });
 }
 
-test('new slides are inserted after the current slide; undo and redo restore the exact deck', async ({page}) => {
+test('new slides append to the deck; undo and redo restore the exact deck', async ({page}) => {
   await open(page);
   const initial = await page.evaluate(() => window.controller.getDeckForDate());
   const ids = await page.evaluate(() => window.controller.buildModel().slides.map(slide => slide.id));
-  await choose(page, 'text'); await name(page).fill('Between cover and information'); await create(page).click();
+  await choose(page, 'text'); await name(page).fill('At the end'); await create(page).click();
   const saved = await page.evaluate(() => window.controller.getDeckForDate());
   const id = saved.infoSlides.at(-1).id;
-  expect(saved.slideOrder).toEqual([ids[0],id,...ids.slice(1)]);
+  expect(saved.slideOrder).toEqual([...ids,id]);
   await page.locator('[data-presentation-add-info-menu]').focus();
   await page.keyboard.press('ControlOrMeta+z');
   expect(await slides(page)).toMatchObject(initial.infoSlides);
@@ -257,7 +257,7 @@ for (const width of [1418, 390]) {
     await open(page, {width, height:754});
     await page.getByLabel('Slide actions',{exact:true}).click();
     const panel=page.getByRole('group',{name:'Slide tools',exact:true});
-    await expect(panel).toContainText('Cover');
+    await expect(panel.locator('.presentation-slide-identity')).toHaveCount(0);
     await expect(panel).toContainText('generated from the meeting');
     await expect(panel.getByRole('button',{name:'Duplicate slide',exact:true})).toHaveCount(0);
     await expect(panel.getByRole('button',{name:'Delete slide',exact:true})).toHaveCount(0);
@@ -266,7 +266,7 @@ for (const width of [1418, 390]) {
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await page.locator('[data-presentation-goto="1"]').click();
     await page.getByLabel('Slide actions',{exact:true}).click();
-    await expect(panel).toContainText('Team Information');
+    await expect(panel.locator('.presentation-slide-identity')).toHaveCount(0);
     await expect(panel.getByRole('button',{name:'Duplicate slide',exact:true})).toBeEnabled();
     await expect(panel.getByRole('button',{name:'Delete slide',exact:true})).toBeEnabled();
     const bounds=await panel.boundingBox();

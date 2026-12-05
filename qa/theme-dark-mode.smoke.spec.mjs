@@ -269,7 +269,7 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
         if (isDark) await expect(card).toHaveCSS("box-shadow", "none");
       }
       await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
-      await expectColor(home.locator(".dashboard-welcome"), "color", isDark ? [196, 201, 209] : [110, 110, 115]);
+      await expect(home.locator(".platform-home-welcome")).toHaveCount(0);
       await expectColor(birthday, "border-left-color", isDark ? [245, 177, 80] : [154, 82, 8]);
       await expectColor(birthday, "background-color", isDark ? [33, 29, 24] : [255, 250, 242]);
       await expect(home.locator(".dashboard-schedule-day.is-match").first()).toHaveCSS(

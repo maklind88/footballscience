@@ -1,0 +1,44 @@
+/* A quiet, readable composition for meeting notes. Native fields remain the source of truth. */
+.presentation-mode-shell .presentation-slide .presentation-info-sheet.is-layout-bullets {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1px minmax(0, 1fr);
+  gap: 2.6cqw;
+  padding: 4.3cqw 5.5cqw 4.2cqw;
+}
+.presentation-mode-shell .presentation-slide .is-layout-bullets .presentation-info-title {
+  min-height: 5.2cqw;
+  font-size: 4.3cqw;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.presentation-mode-shell .presentation-slide .is-layout-bullets .presentation-info-rule {
+  width: 100%; height: 1px; border-radius: 0;
+  background: linear-gradient(to right, var(--presentation-info-accent) 0 7cqw, var(--presentation-panel-border-strong) 7cqw 100%);
+}
+.presentation-mode-shell .presentation-slide .is-layout-bullets .presentation-info-body {
+  --presentation-editable-fit-size: 3.5cqw;
+  min-height: 0;
+  padding: .3cqw 0 0;
+  height: 100%;
+  overflow: auto;
+  border-radius: 0;
+  font-size: min(var(--presentation-info-body-size, 3.5cqw), var(--presentation-editable-fit-size));
+  font-weight: 550;
+  letter-spacing: -.018em;
+  line-height: 1.72;
+  tab-size: 2;
+}
+
+@media (max-width: 640px) {
+  .presentation-mode-shell .presentation-slide .presentation-info-sheet.is-layout-bullets {
+    gap: 2cqw; padding: 2.2cqw 2.5cqw 5.5cqw;
+  }
+  .presentation-mode-shell .presentation-slide .is-layout-bullets .presentation-info-body { line-height: 1.5; --presentation-editable-fit-size: 3.3cqw; }
+  .presentation-mode-shell .presentation-slide-info:has(.is-layout-bullets) .presentation-slide-footer {
+    font-size: 2.1cqw; right: 4cqw; bottom: 2.4cqw; gap: 1cqw;
+  }
+  .presentation-mode-shell .presentation-slide-info:has(.is-layout-bullets) .presentation-corner-logo .presentation-logo-corner {
+    width: 6cqw; height: 6cqw; padding: .5cqw;
+  }
+}

@@ -313,9 +313,11 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
     || null;
   const dirty = Boolean(state.codingSession?.templateDirty);
   const saving = state.status === "saving-template";
+  const archiving = state.status === "archiving-template";
+  const busy = saving || archiving;
   const momentIssues = momentHotkeyIssues(template);
   const nameIssue = tagPanelNameIssue(state);
-  const locked = saving || Boolean(state.codingSession?.openTag);
+  const locked = busy || Boolean(state.codingSession?.openTag);
   const saveDisabled = locked || !dirty || Boolean(nameIssue || momentIssues.size);
   return `
     <div class="video-analysis-template-overlay" data-video-analysis-template-overlay>
@@ -327,16 +329,16 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
           </div>
           <label class="video-analysis-template-title-field">
             <span>Panel name</span>
-            <input type="text" maxlength="180" data-video-analysis-template-field="title" value="${escapeHtml(template.title ?? "")}"${saving ? " disabled" : ""}${nameIssue ? ' aria-invalid="true" aria-describedby="tag-editor-name-issue"' : ""}>
+            <input type="text" maxlength="180" data-video-analysis-template-field="title" value="${escapeHtml(template.title ?? "")}"${busy ? " disabled" : ""}${nameIssue ? ' aria-invalid="true" aria-describedby="tag-editor-name-issue"' : ""}>
           </label>
-          <span class="video-analysis-editor-status" role="status"${dirty ? " data-video-analysis-template-dirty" : ""}>${saving ? "Saving..." : dirty ? "Unsaved changes" : "Saved"}</span>
+          <span class="video-analysis-editor-status" role="status"${dirty ? " data-video-analysis-template-dirty" : ""}>${archiving ? "Archiving..." : saving ? "Saving..." : dirty ? "Unsaved changes" : "Saved"}</span>
           <button type="button" class="video-analysis-template-save" data-video-analysis-save-template data-tag-editor-focus="save" ${saveDisabled ? "disabled" : ""}>Save panel</button>
-          <button type="button" class="video-analysis-template-close" data-video-analysis-panel-mode="use" data-tag-editor-focus="close" aria-label="Close panel editor" title="Close panel editor">${playerHeaderIcon("x")}</button>
+          <button type="button" class="video-analysis-template-close" data-video-analysis-panel-mode="use" data-tag-editor-focus="close" aria-label="Close panel editor" title="Close panel editor"${archiving ? " disabled" : ""}>${playerHeaderIcon("x")}</button>
           ${state.status === "error" && state.error ? `<p class="video-analysis-editor-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
           ${nameIssue ? `<p id="tag-editor-name-issue" class="video-analysis-editor-error">${escapeHtml(nameIssue)}</p>` : ""}
         </header>
         ${renderTagPanelPicker(state, locked)}
-        <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${saving ? " inert" : ""}>
+        <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${busy ? " inert" : ""}>
           ${renderGroupReorderList(groups, selectedGroup, builder)}
           ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "", template, momentIssues)}
           ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}

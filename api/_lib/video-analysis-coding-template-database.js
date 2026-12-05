@@ -320,6 +320,8 @@ async function findCodingTemplate(template = {}) {
 async function saveCodingTemplateRow(template = {}) {
   const existing = await findCodingTemplate(template);
   if (!existing.ok) return existing;
+  const inactive = { ok: false, status: 409, reason: "This tag panel was archived. Reload and select another panel." };
+  if (existing.payload?.status === "archived") return inactive;
   const settings = {
     ...(template.settings || {}),
     defaultClipDurationMs: template.defaultClipDurationMs,
@@ -351,12 +353,14 @@ async function saveCodingTemplateRow(template = {}) {
   }
   const params = buildTeamParams(template);
   params.set("id", `eq.${existing.payload.id}`);
-  const patched = await patchRows("video_coding_templates", params, row);
+  params.set("status", "eq.active");
+  let patched = await patchRows("video_coding_templates", params, row);
   if (!patched.ok && isMissingColumn(patched, "video_coding_templates", TEMPLATE_BEHAVIOR_COLUMNS)) {
-    const fallbackPatched = await patchRows("video_coding_templates", params, omitColumns(row, TEMPLATE_BEHAVIOR_COLUMNS));
-    return fallbackPatched.ok ? { ok: true, payload: fallbackPatched.payload?.[0] || existing.payload } : fallbackPatched;
+    patched = await patchRows("video_coding_templates", params, omitColumns(row, TEMPLATE_BEHAVIOR_COLUMNS));
   }
-  return patched.ok ? { ok: true, payload: patched.payload?.[0] || existing.payload } : patched;
+  if (!patched.ok) return patched;
+  const saved = rowList(patched)[0];
+  return saved ? { ok: true, payload: saved } : inactive;
 }
 
 function buttonRow(button = {}, template = {}, templateId = "") {
@@ -527,7 +531,26 @@ async function saveCodingTemplate(payload, actor) {
   };
 }
 
+async function archiveCodingTemplate(payload, actor) {
+  rejectForbiddenPayload(payload);
+  const id = normalizeUuid(payload.templateId);
+  if (!id) return { ok: false, status: 400, reason: "A saved tag panel is required." };
+  const params = buildIdParams(actorScope(actor), id);
+  params.set("status", "eq.active");
+  params.set("is_default", "eq.false");
+  params.set("settings", 'cs.{"customTagPanel":true}');
+  // Tags reference both the template and its buttons. Leave those records in place.
+  const result = await patchRows("video_coding_templates", params, {
+    status: "archived",
+    archived_at: new Date().toISOString(),
+  });
+  if (!result.ok) return result;
+  if (!rowList(result).length) return { ok: false, status: 404, reason: "This tag panel cannot be archived." };
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, archivedId: id } };
+}
+
 module.exports = {
+  archiveCodingTemplate,
   listCodingTemplates,
   normalizeCodingTemplatePayload,
   saveCodingTemplate,

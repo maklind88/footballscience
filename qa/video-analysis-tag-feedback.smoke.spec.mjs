@@ -378,6 +378,70 @@ for (const width of [1418, 390]) {
   });
 }
 
+test("archive removes only the chosen custom panel and reload keeps the original tags", async ({ page }) => {
+  const standard = { ...createDefaultCodingTemplate(), id: "a31b0175-5b87-4367-a80d-fc6d897ac7b1", title: "FS Standard Tag Panel", isDefault: true };
+  const accidental = {
+    id: "037018d2-8743-4322-b430-186237755a66", databaseId: "037018d2-8743-4322-b430-186237755a66",
+    title: "Accidental panel", isDefault: false, settings: { customTagPanel: true }, buttons: [],
+  };
+  const remaining = { ...accidental, id: "037018d2-8743-4322-b430-186237755a67", databaseId: "037018d2-8743-4322-b430-186237755a67", title: "Training" };
+  await page.addInitScript(({ panels, accidentalId }) => {
+    window.__videoAnalysisSmokeRequest = (url, options) => {
+      const action = url.searchParams.get("action");
+      if (action === "coding-templates") {
+        return Response.json({ ok: true, templates: panels.filter(panel => panel.id !== sessionStorage.getItem("archived-panel")) });
+      }
+      if (action === "archive-coding-template") {
+        const { templateId } = JSON.parse(options.body);
+        if (!window.smokeArchiveReady) return Response.json({ ok: false, reason: "Network unavailable." }, { status: 503 });
+        if (templateId !== accidentalId) return Response.json({ ok: false }, { status: 404 });
+        sessionStorage.setItem("archived-panel", templateId);
+        return Response.json({ ok: true, archivedId: templateId });
+      }
+      return null;
+    };
+  }, { panels: [standard, accidental, remaining], accidentalId: accidental.id });
+  await openPlayer(page);
+  const readClips = () => page.evaluate(async () => (await (await fetch("/api/video-analysis?action=clips")).json()).clips);
+  const clips = await readClips();
+  expect(clips.length).toBeGreaterThan(0);
+  await page.locator('[data-video-analysis-panel-mode="edit"]').click();
+  const editor = page.getByRole("dialog", { name: "Tag panel editor" });
+  const picker = editor.getByRole("combobox", { name: "Tag panel", exact: true });
+  const archive = editor.getByRole("button", { name: "Archive panel", exact: true });
+  const prompt = page.getByRole("alertdialog", { name: "Archive tag panel?" });
+  const archives = () => page.evaluate(() => window.__videoAnalysisRequests.filter(request => request.action === "archive-coding-template"));
+  await expect(archive).toHaveCount(0);
+  await picker.selectOption(accidental.id);
+  await archive.click();
+  await expect(prompt).toContainText("Accidental panel");
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(prompt).toHaveCount(0);
+  expect(await archives()).toEqual([]);
+  await expect(picker).toHaveValue(accidental.id);
+
+  await archive.click();
+  await prompt.getByRole("button", { name: "Archive panel" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Network unavailable.");
+  await expect(prompt).toHaveCount(0);
+  await expect(picker).toHaveValue(accidental.id);
+  await page.evaluate(() => { window.smokeArchiveReady = true; });
+  await archive.click();
+  await prompt.getByRole("button", { name: "Archive panel" }).click();
+  await expect(picker).toHaveValue(standard.id);
+  await expect(picker.locator("option")).toHaveText(["FS Standard Tag Panel", "Training"]);
+  await expect(archive).toHaveCount(0);
+  expect((await archives()).at(-1).body.templateId).toBe(accidental.id);
+  expect(await writes(page)).toEqual([]);
+  expect(await readClips()).toEqual(clips);
+  await page.reload();
+  const codePicker = page.locator('[data-video-analysis-select-tag-panel="code"]');
+  await expect(codePicker).toHaveValue(standard.id);
+  await expect(codePicker.locator("option")).toHaveText(["FS Standard Tag Panel", "Training"]);
+  await expect(page.locator(buildUp)).toBeVisible();
+  expect(await readClips()).toEqual(clips);
+});
+
 test("Outcome shortcuts classify the same sub-phase clip without creating another tag", async ({ page }) => {
   await openPlayer(page);
   await expect(page.locator(".video-analysis-outcome-tag-button .video-analysis-code-button__label")).toHaveText(["Pos", "Dev"]);

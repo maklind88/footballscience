@@ -1,7 +1,7 @@
 import { confirmPlatformAction } from "../../../core/platform-confirm-dialog.mjs";
 import { momentHotkeyIssues } from "../services/codingHotkeys.js";
 import {
-  codingSessionForTagPanel, createTagPanelDraft, savedTagPanels, selectTagPanel,
+  canArchiveTagPanel, codingSessionForTagPanel, createTagPanelDraft, savedTagPanels, selectTagPanel,
   tagPanelCatalog, tagPanelId, tagPanelNameIssue,
 } from "../services/tagPanelCatalogService.js";
 
@@ -54,7 +54,7 @@ export function createTagPanelCatalogController({ store, repository, getContext,
 
   async function save() {
     const state = store.getState();
-    if (blocked(state) || !state.canEdit || !state.codingSession?.templateDirty || tagPanelNameIssue(state) || momentHotkeyIssues(state.template).size) return false;
+    if (changing || blocked(state) || !state.canEdit || !state.codingSession?.templateDirty || tagPanelNameIssue(state) || momentHotkeyIssues(state.template).size) return false;
     saving = true;
     const context = getContext();
     try {
@@ -129,5 +129,48 @@ export function createTagPanelCatalogController({ store, repository, getContext,
     }
   }
 
-  return { changePanel, load, save };
+  async function archive() {
+    const state = store.getState();
+    if (changing || blocked(state) || !canArchiveTagPanel(state)) return false;
+    const templateId = tagPanelId(state.template);
+    const saved = savedTagPanels(state).find(panel => tagPanelId(panel) === templateId);
+    if (!saved) return false;
+    changing = true;
+    const context = getContext();
+    try {
+      const confirmed = await confirmPlatformAction({
+        eyebrow: "Tag panels",
+        title: "Archive tag panel?",
+        message: `Remove "${saved.title}" from the team's tag panels? Saved tags and playlists will not change.${state.codingSession?.templateDirty ? " Unsaved panel edits will be discarded." : ""}`,
+        confirmLabel: "Archive panel",
+        tone: "danger",
+        win: context.win || window,
+      });
+      const current = store.getState();
+      if (!confirmed || current.template !== state.template || blocked(current) || !canArchiveTagPanel(current)) return false;
+      saving = true;
+      store.setState({ status: "archiving-template", message: "", error: "" });
+      const { archivedId } = await repository.archive(templateId);
+      if (archivedId !== templateId) throw new Error("Could not confirm that the tag panel was archived.");
+      const panels = tagPanelCatalog(savedTagPanels(store.getState()).filter(panel => tagPanelId(panel) !== templateId));
+      const fallback = panels.find(panel => panel.isDefault) || panels[0];
+      panelPreference(context, tagPanelId(fallback));
+      store.update(value => ({
+        ...selectTagPanel(value, fallback),
+        codingPanels: panels,
+        status: "ready",
+        message: "Tag panel archived.",
+        error: "",
+      }));
+      return true;
+    } catch (error) {
+      store.setState({ status: "error", error: error.message || "Could not archive tag panel.", message: "" });
+      return false;
+    } finally {
+      saving = false;
+      changing = false;
+    }
+  }
+
+  return { archive, changePanel, load, save };
 }

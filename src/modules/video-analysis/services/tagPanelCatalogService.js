@@ -3,6 +3,12 @@ import { createDefaultCodingTemplate } from "./codingTemplateService.js";
 export const tagPanelId = panel => String(panel?.databaseId || panel?.id || "");
 const normalizedName = value => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
 
+export function canArchiveTagPanel(state) {
+  const panel = state.template;
+  return Boolean(state.canEdit && panel?.databaseId && panel.isDefault === false
+    && panel.settings?.customTagPanel === true && !state.codingSession?.templateDraftBaseId);
+}
+
 export function savedTagPanels(state) {
   return state.codingPanels?.length ? state.codingPanels : state.template ? [state.template] : [];
 }

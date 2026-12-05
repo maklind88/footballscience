@@ -4696,6 +4696,7 @@ export function handleClick(event, context = {}) {
   }
   const panelModeButton = target.closest("[data-video-analysis-panel-mode]");
   if (panelModeButton) {
+    if (run.store.getState().status === "archiving-template") return true;
     if (panelModeButton.dataset.videoAnalysisPanelMode === "use" && run.store.getState().codingSession?.templateDraftBaseId) {
       void run.tagPanels.changePanel("close");
       return true;
@@ -4720,6 +4721,10 @@ export function handleClick(event, context = {}) {
   if (createTagPanel) {
     createTagPanel.focus({ preventScroll: true });
     void run.tagPanels.changePanel(createTagPanel.dataset.videoAnalysisCreateTagPanel);
+    return true;
+  }
+  if (target.closest("[data-video-analysis-archive-tag-panel]")) {
+    void run.tagPanels.archive();
     return true;
   }
   if (target.closest("[data-video-analysis-save-template]")) {

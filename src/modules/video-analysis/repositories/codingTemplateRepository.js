@@ -25,5 +25,11 @@ export function createCodingTemplateRepository(context = {}) {
         getAuthToken
       );
     },
+    archive(templateId) {
+      const action = "archive-coding-template";
+      return requestJson(buildVideoAnalysisApiUrl(action), {
+        method: "POST", body: JSON.stringify({ action, templateId }),
+      }, getAuthToken);
+    },
   };
 }

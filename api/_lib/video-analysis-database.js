@@ -23,7 +23,7 @@ const {
   selectRows,
 } = require("./video-analysis-database-core.js");
 const { DISCONNECTED_VIDEO_STATUS, disconnectVideoLink, listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
-const { listCodingTemplates, saveCodingTemplate } = require("./video-analysis-coding-template-database.js");
+const { archiveCodingTemplate, listCodingTemplates, saveCodingTemplate } = require("./video-analysis-coding-template-database.js");
 const {
   archivePresentation,
   getPresentation,
@@ -956,9 +956,9 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 60);
-  if (action === "disconnect-video-link") {
+  if (action === "disconnect-video-link" || action === "archive-coding-template") {
     if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
-    const result = await disconnectVideoLink(body, actor);
+    const result = action === "disconnect-video-link" ? await disconnectVideoLink(body, actor) : await archiveCodingTemplate(body, actor);
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   const result =

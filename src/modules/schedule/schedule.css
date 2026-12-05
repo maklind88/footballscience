@@ -844,11 +844,13 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
   background: var(--fs-button-bg-hover) !important;
 }
 
-.platform-schedule-view .schedule-planner-day.is-selected {
+.platform-schedule-view .schedule-planner-day:is(.is-selected, .is-date-drag-preview) {
   background: var(--fs-button-selected-bg) !important;
   border-inline-start-color: var(--fs-control-action) !important;
   box-shadow: none;
 }
+
+.schedule-planner-grid.is-date-drag-armed { user-select: none; }
 
 .platform-schedule-view .schedule-planner-day.is-today:not(.is-selected, .is-drop-target) {
   box-shadow: none;

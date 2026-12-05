@@ -371,6 +371,64 @@ test("Planner adds one activity to Cmd-marked dates without adding duplicates", 
   await expect(page.getByRole("button", { name: "Team photos", exact: true })).toHaveCount(0);
 });
 
+test("Planner modifier-drag marks a block of days across months and keeps earlier marks", async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 754 });
+  await openSchedule(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const first = dateButton(page, "2027-01-02");
+  const from = dateButton(page, "2027-01-04");
+  const to = dateButton(page, "2027-02-06");
+  const selected = page.locator('.schedule-planner-date[aria-pressed="true"]');
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.keyboard.down(modifier);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+  const preview = page.locator(".schedule-planner-day.is-date-drag-preview");
+  await expect(preview).toHaveCount(6);
+  await page.mouse.up();
+  await page.keyboard.up(modifier);
+
+  await expect(preview).toHaveCount(0);
+  expect(await selected.evaluateAll((nodes) => nodes.map((node) => node.dataset.scheduleDate))).toEqual([
+    "2027-01-02", "2027-01-04", "2027-01-05", "2027-01-06", "2027-02-04", "2027-02-05", "2027-02-06",
+  ]);
+  await from.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: menuName });
+  await expect(menu).toContainText("7 days selected");
+  await menu.getByRole("menuitem", { name: "IDP", exact: true }).click();
+  await expect(page.locator("#schedulePlannerGrid").getByRole("button", { name: "IDP", exact: true })).toHaveCount(7);
+  await expect(day(page, "2027-01-03")).not.toContainText("IDP");
+});
+
+test("Escape cancels an in-progress Planner date drag without clearing existing marks", async ({ page }) => {
+  await openSchedule(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const first = dateButton(page, "2027-01-02");
+  const from = dateButton(page, "2027-01-04");
+  const to = dateButton(page, "2027-01-07");
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.keyboard.down(modifier);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+  const preview = page.locator(".schedule-planner-day.is-date-drag-preview");
+  await expect(preview).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up(modifier);
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(from).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('.schedule-planner-date[aria-pressed="true"]')).toHaveCount(1);
+});
+
 test("Planner pastes to Ctrl-marked dates and confirms one batch deletion without removing notes", async ({ page }) => {
   await openSchedule(page);
   const source = dateButton(page, "2027-01-07");

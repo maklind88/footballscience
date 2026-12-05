@@ -18,6 +18,7 @@ import {
 } from "./schedule-actions.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { bindScheduleDateJump } from "./schedule-date-jump.mjs";
+import { bindSchedulePlannerDateDrag } from "./schedule-planner-date-drag.mjs";
 import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
 import { cloneScheduleState, formatScheduleDateValue, parseScheduleDateValue } from "./schedule-state.mjs";
@@ -541,6 +542,18 @@ export function createScheduleWorkspaceController(options = {}) {
         plannerWindowMonths: getPlannerVisibleMonthCount(),
       });
     }
+    focusPlannerDate(dateValue);
+  }
+
+  function finishPlannerDateDrag(dates, anchorDate) {
+    suppressNextPlannerClick();
+    if (!dates.length) return;
+    plannerDateSelection.restore([...plannerDateSelection.values(), ...dates]);
+    const dateValue = dates.includes(anchorDate) ? anchorDate : dates[0];
+    selectDate(dateValue, {
+      preservePlannerDates: true,
+      plannerWindowMonths: getPlannerVisibleMonthCount(),
+    });
     focusPlannerDate(dateValue);
   }
 
@@ -2153,6 +2166,12 @@ export function createScheduleWorkspaceController(options = {}) {
     ui.schedulePlannerGrid?.addEventListener?.("pointermove", handlePlannerPointerMove);
     ui.schedulePlannerGrid?.addEventListener?.("pointerup", handlePlannerPointerUp);
     ui.schedulePlannerGrid?.addEventListener?.("pointercancel", handlePlannerPointerCancel);
+    bindSchedulePlannerDateDrag(ui.schedulePlannerGrid, {
+      doc, win,
+      canSelect: () => isActive() && canEdit() && !plannerMenu && !plannerNoteDate,
+      onStart: flushPlannerSingleClick,
+      onFinish: finishPlannerDateDrag,
+    });
     ui.scheduleDayCard?.addEventListener?.("click", handleDayCardClick);
     ui.scheduleEventList?.addEventListener?.("click", handleEventListClick);
     ui.scheduleCopyDayButton?.addEventListener?.("click", copySelectedDay);

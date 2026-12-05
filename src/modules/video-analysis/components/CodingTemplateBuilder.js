@@ -2,6 +2,8 @@ import { canonicalCodingTargetField, groupCodingTemplateButtons } from "../servi
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
 import { renderMiniGamePrincipleLauncher, renderMiniGamePrinciplePicker } from "./MiniGamePrinciplePicker.js";
 import { renderPanelBuilderOverlay } from "./PanelBuilderOverlay.js";
+import { renderTagPanelSelect } from "./TagPanelPicker.js";
+import { savedTagPanels } from "../services/tagPanelCatalogService.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { ariaCodingHotkey, codingHotkeyIssue, formatCodingHotkey, isTagPanelGroup, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
 import { escapeHtml } from "./renderHelpers.js";
@@ -128,9 +130,9 @@ export function renderCodingTemplateBuilder(state = {}) {
   return `
     <section class="video-analysis-template-builder is-coding${editing ? " has-edit-overlay" : ""}" data-video-analysis-code-window>
       <div class="video-analysis-panel-header">
-        <div>
+        <div class="video-analysis-code-panel-identity">
           <p class="video-analysis-kicker">Code Window</p>
-          <h3>${escapeHtml(template.title || "Football Science Coding")}</h3>
+          ${savedTagPanels(state).length > 1 && !editing ? renderTagPanelSelect(state, "code") : `<h3>${escapeHtml(template.title || "Football Science Coding")}</h3>`}
         </div>
         <div class="video-analysis-template-actions">
           <button type="button" class="video-analysis-code-window-edit" data-video-analysis-panel-mode="edit" aria-haspopup="dialog" title="Edit tag panel">

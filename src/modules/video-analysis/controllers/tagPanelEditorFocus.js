@@ -18,6 +18,7 @@ export function preserveTagPanelEditor(root) {
   const previous = root.querySelector(editor);
   const active = root.ownerDocument.activeElement;
   const focusKey = previous?.contains(active) ? active.dataset.tagEditorFocus : "";
+  const startingPanel = ["new-panel", "duplicate-panel"].includes(focusKey);
   const previousId = activeButtonId(previous);
   const addingButton = previous?.contains(active) && active.matches(
     "[data-video-analysis-add-code-button-group], [data-video-analysis-add-button-group], [data-video-analysis-duplicate-code-button]",
@@ -39,6 +40,12 @@ export function preserveTagPanelEditor(root) {
       return;
     }
     if (panel.contains(root.ownerDocument.activeElement)) return;
+    if (startingPanel && panel.querySelector("[data-video-analysis-template-dirty]")) {
+      const name = panel.querySelector('[data-video-analysis-template-field="title"]');
+      name?.focus({ preventScroll: true });
+      name?.select();
+      return;
+    }
 
     const selected = panel.querySelector(pressedButton);
     const newSelection = previousId !== activeButtonId(panel);

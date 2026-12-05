@@ -216,8 +216,6 @@ export function createInitialVideoAnalysisState(context = {}) {
     message: "",
     error: "",
   };
-  return {
-    ...initialState,
-    ...(context.videoAnalysisInitialState || context.initialVideoAnalysisState || {}),
-  };
+  const seed = context.videoAnalysisInitialState || context.initialVideoAnalysisState || {};
+  return { ...initialState, codingPanels: [seed.template || template], ...seed };
 }

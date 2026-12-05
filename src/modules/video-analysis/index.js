@@ -34,6 +34,8 @@ import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { videoAnalysisOutcomes } from "./constants/outcomes.js";
 import { normalizeTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
 import { createCodingTemplateRepository } from "./repositories/codingTemplateRepository.js";
+import { createTagPanelCatalogController } from "./controllers/tagPanelCatalogController.js";
+import { tagPanelId } from "./services/tagPanelCatalogService.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
 import { createClipIntelligenceRepository } from "./repositories/clipIntelligenceRepository.js";
 import { createPlaylistRepository } from "./repositories/playlistRepository.js";
@@ -86,7 +88,7 @@ import {
   updateCodingButtonField,
   updateCodingButtonMsField,
 } from "./services/codingTemplateService.js";
-import { momentHotkeyIssues, updateMomentHotkey } from "./services/codingHotkeys.js";
+import { updateMomentHotkey } from "./services/codingHotkeys.js";
 import {
   findReusableSameCategoryClip,
   resolveCodingTargetClip,
@@ -241,7 +243,10 @@ function createRuntime(context = {}) {
     context,
     store,
     timelineRowOrder,
-    templates: createCodingTemplateRepository(context),
+    tagPanels: createTagPanelCatalogController({
+      store, repository: createCodingTemplateRepository(context),
+      getContext: () => runtime?.context || context, shouldLoadMetadata,
+    }),
     clips: createClipRepository({
       ...context,
       getCollaborationContext: collaborationRuntime.operationContext,
@@ -3084,72 +3089,12 @@ export function handleDrop(event, context = {}) {
   return true;
 }
 
-function codingSessionForTemplate(template = {}, currentSession = {}) {
-  return {
-    ...currentSession,
-    mode: template.defaultMode || currentSession.mode || "instant",
-    defaultClipDurationMs: Number(template.defaultClipDurationMs || currentSession.defaultClipDurationMs || 15000),
-    preRollMs: Number(template.preRollMs || 0),
-    postRollMs: Number(template.postRollMs || template.defaultClipDurationMs || currentSession.postRollMs || 15000),
-  };
-}
-
-async function loadCodingTemplates(options = {}) {
-  const run = runtime;
-  if (!run) return;
-  if (!shouldLoadMetadata(run.context, run.store.getState())) return;
-  try {
-    const payload = await run.templates.list(20);
-    const template = Array.isArray(payload.templates) ? payload.templates[0] : null;
-    if (!template?.buttons?.length) return;
-    run.store.update((current) => ({
-      ...current,
-      template,
-      codingSession: {
-        ...codingSessionForTemplate(template, current.codingSession || {}),
-        templateDirty: false,
-      },
-      message: options.silent ? current.message : "Tag panel loaded.",
-      error: options.silent ? current.error : "",
-    }));
-  } catch {
-    if (!options.silent) run.store.setState({ error: "Could not load tag panel." });
-  }
-}
-
-async function saveCodingTemplate(context = {}) {
-  const run = ensureRuntime(context);
-  const state = run.store.getState();
-  if (state.status === "saving-template" || momentHotkeyIssues(state.template).size) return false;
-  try {
-    run.store.setState({ status: "saving-template", message: "Saving tag panel.", error: "" });
-    const payload = await run.templates.save(state.template);
-    const template = payload.template || state.template;
-    run.store.update((current) => ({
-      ...current,
-      status: "ready",
-      template,
-      codingSession: {
-        ...codingSessionForTemplate(template, current.codingSession || {}),
-        panelMode: current.codingSession?.panelMode || "edit",
-        templateDirty: false,
-      },
-      message: "Tag panel saved.",
-      error: "",
-    }));
-    return true;
-  } catch (error) {
-    run.store.setState({ status: "error", message: "", error: error.message || "Could not save tag panel." });
-    return false;
-  }
-}
-
 async function initialize(context = {}) {
   const run = ensureRuntime(context);
   run.store.setState({ status: "loading", error: "", ...browserFileAccessCapabilities(context.win || window) });
   try {
     await libraryController().loadLibrary();
-    await loadCodingTemplates({ silent: true });
+    await run.tagPanels.load({ silent: true });
     if (run.store.getState().view !== "library") await loadClips();
     await loadSavedSearches();
     await loadPresentations({ skipSources: true });
@@ -4751,6 +4696,10 @@ export function handleClick(event, context = {}) {
   }
   const panelModeButton = target.closest("[data-video-analysis-panel-mode]");
   if (panelModeButton) {
+    if (panelModeButton.dataset.videoAnalysisPanelMode === "use" && run.store.getState().codingSession?.templateDraftBaseId) {
+      void run.tagPanels.changePanel("close");
+      return true;
+    }
     run.store.update((state) => ({
       ...state,
       codingSession: {
@@ -4767,8 +4716,14 @@ export function handleClick(event, context = {}) {
     }));
     return true;
   }
+  const createTagPanel = target.closest("[data-video-analysis-create-tag-panel]");
+  if (createTagPanel) {
+    createTagPanel.focus({ preventScroll: true });
+    void run.tagPanels.changePanel(createTagPanel.dataset.videoAnalysisCreateTagPanel);
+    return true;
+  }
   if (target.closest("[data-video-analysis-save-template]")) {
-    saveCodingTemplate(context);
+    void run.tagPanels.save();
     return true;
   }
   const addTemplateGroup = target.closest("[data-video-analysis-add-button-group]");
@@ -6033,6 +5988,17 @@ export function handleChange(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  const panelSelect = target.closest("[data-video-analysis-select-tag-panel]");
+  if (panelSelect) {
+    const id = panelSelect.value;
+    panelSelect.value = tagPanelId(run.store.getState().template);
+    void run.tagPanels.changePanel("select", id).then(changed => {
+      if (changed && panelSelect.dataset.videoAnalysisSelectTagPanel === "code") {
+        getRoot(context)?.querySelector('[data-video-analysis-select-tag-panel="code"]')?.focus({ preventScroll: true });
+      }
+    });
+    return true;
+  }
   if (run.mediaRuntime.controller.handleChange(event)) return true;
   if (run.spatialRuntime.controller.handleChange(event)) return true;
   if (run.trackingRuntime.controller.handleChange(event)) return true;

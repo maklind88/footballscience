@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createDefaultCodingTemplate } from "../src/modules/video-analysis/services/codingTemplateService.js";
 
 const panel = ".video-analysis-template-scroll";
 const buildUp = '[data-video-analysis-code-button="subPhase-build-up"]';
@@ -274,6 +275,101 @@ test("Moment hotkeys are editable, validated and used after a reload", async ({ 
   expect(savedClips.slice(1).map(r => r.body.clip.id)).toEqual([savedClips[1].body.clip.id, savedClips[1].body.clip.id]);
   expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
 });
+
+for (const width of [1418, 390]) {
+  test(`multiple tag panels stay independent and keep the selected panel after reload at ${width}px`, async ({ page }, testInfo) => {
+    const standard = { ...createDefaultCodingTemplate(), id: "a31b0175-5b87-4367-a80d-fc6d897ac7b1", title: "FS Standard Tag Panel", isDefault: true };
+    standard.buttons.find(button => button.label === "Build Up").hotkey = "b";
+    standard.buttons[0].databaseId = "e62a88f1-15b2-4c7c-af9b-d2a77bb26721";
+    await page.setViewportSize({ width, height: 780 });
+    await page.addInitScript(standard => {
+      window.__videoAnalysisSmokeRequest = (url, options) => {
+        const storageKey = "smoke-tag-panels";
+        const panels = JSON.parse(sessionStorage.getItem(storageKey) || "null") || [standard];
+        const action = url.searchParams.get("action");
+        if (action === "coding-templates") return Response.json({ ok: true, templates: panels });
+        if (action !== "save-coding-template") return null;
+        const template = JSON.parse(options.body).template;
+        const index = panels.findIndex(panel => panel.id === template.id);
+        if (index < 0) panels.push({ ...template, databaseId: template.id });
+        else panels[index] = { ...template, databaseId: template.id };
+        sessionStorage.setItem(storageKey, JSON.stringify(panels));
+        return Response.json({ ok: true, template: panels.find(panel => panel.id === template.id) });
+      };
+    }, standard);
+    await openPlayer(page);
+    const openEditor = () => page.locator('[data-video-analysis-panel-mode="edit"]').click();
+    await openEditor();
+    const editor = page.getByRole("dialog", { name: "Tag panel editor" });
+    const name = editor.getByRole("textbox", { name: "Panel name" });
+    const save = editor.getByRole("button", { name: "Save panel" });
+    const picker = editor.getByRole("combobox", { name: "Tag panel", exact: true });
+    const codePicker = page.locator('[data-video-analysis-select-tag-panel="code"]');
+    const closeEditor = editor.getByRole("button", { name: "Close panel editor" });
+    await expect(picker).toHaveValue(standard.id);
+    await editor.screenshot({ path: testInfo.outputPath("tag-panels-editor.png") });
+    await editor.getByRole("button", { name: "New panel", exact: true }).click();
+    await expect(name).toBeFocused();
+    await expect(editor.getByText("No tag buttons", { exact: true })).toBeVisible();
+    await name.fill("Training");
+    await editor.getByRole("button", { name: "Add button", exact: true }).click();
+    await editor.getByRole("textbox", { name: "Button name" }).fill("Counterpress");
+    await editor.getByRole("textbox", { name: "Hotkey", exact: true }).fill("k");
+    await editor.getByRole("textbox", { name: "MG Principle" }).fill("y");
+    await name.fill("FS Standard Tag Panel");
+    await expect(name).toHaveAccessibleDescription(/already has this name/);
+    await expect(save).toBeDisabled();
+    await name.fill("Training");
+    await save.click();
+    await expect(editor.getByRole("status")).toHaveText("Saved");
+    const trainingId = await picker.inputValue();
+    expect(trainingId).not.toBe(standard.id);
+    await closeEditor.click();
+    await expect(codePicker).toHaveValue(trainingId);
+    await expect(page.locator(buildUp)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Counterpress/ })).toBeVisible();
+    await page.keyboard.press("k");
+    await expect.poll(async () => (await writes(page)).at(-1)?.body.clip.codingTemplateId).toBe(trainingId);
+    await codePicker.selectOption(standard.id);
+    await expect(page.locator(buildUp)).toBeVisible();
+    await expect(page.locator("[data-video-analysis-mg-principles-open] kbd")).toHaveText("M");
+
+    await openEditor();
+    await editor.getByRole("button", { name: "Duplicate", exact: true }).click();
+    await expect(name).toHaveValue("FS Standard Tag Panel copy");
+    await name.fill("Opposition");
+    await save.click();
+    await expect(editor.getByRole("status")).toHaveText("Saved");
+    const copyId = await picker.inputValue();
+    const panels = await page.evaluate(() => JSON.parse(sessionStorage.getItem("smoke-tag-panels")));
+    const copy = panels.find(panel => panel.id === copyId);
+    expect(panels[0]).toEqual(standard);
+    expect(copy.buttons.map(({ label, hotkey }) => [label, hotkey])).toEqual(standard.buttons.map(({ label, hotkey }) => [label, hotkey]));
+    expect(copy.buttons.some(button => button.databaseId)).toBe(false);
+    expect(copy.isDefault).toBe(false);
+    await name.fill("Unsaved edits");
+    await picker.selectOption(trainingId);
+    const prompt = page.getByRole("dialog", { name: "Discard unsaved panel changes?" });
+    await prompt.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(prompt).toHaveCount(0);
+    await expect(name).toHaveValue("Unsaved edits");
+    await picker.selectOption(trainingId);
+    await prompt.getByRole("button", { name: "Discard changes", exact: true }).click();
+    await expect(name).toHaveValue("Training");
+    await expect(prompt).toHaveCount(0);
+    await editor.getByRole("button", { name: "New panel", exact: true }).click();
+    await closeEditor.click();
+    await prompt.getByRole("button", { name: "Discard changes", exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(codePicker).toHaveValue(trainingId);
+    await page.reload();
+    await expect(codePicker).toHaveValue(trainingId);
+    await expect(page.locator("[data-video-analysis-mg-principles-open] kbd")).toHaveText("Y");
+    await codePicker.selectOption(copyId);
+    await expect(page.locator(buildUp)).toBeVisible();
+    await expect(codePicker.locator("option")).toHaveText(["FS Standard Tag Panel", "Training", "Opposition"]);
+  });
+}
 
 test("Outcome shortcuts classify the same sub-phase clip without creating another tag", async ({ page }) => {
   await openPlayer(page);

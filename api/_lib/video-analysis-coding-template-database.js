@@ -341,9 +341,10 @@ async function saveCodingTemplateRow(template = {}) {
     settings,
   };
   if (!existing.payload?.id) {
-    const inserted = await insertRow("video_coding_templates", row);
+    const newRow = template.id && template.settings?.customTagPanel ? { ...row, id: template.id } : row;
+    const inserted = await insertRow("video_coding_templates", newRow);
     if (!inserted.ok && isMissingColumn(inserted, "video_coding_templates", TEMPLATE_BEHAVIOR_COLUMNS)) {
-      const fallbackInserted = await insertRow("video_coding_templates", omitColumns(row, TEMPLATE_BEHAVIOR_COLUMNS));
+      const fallbackInserted = await insertRow("video_coding_templates", omitColumns(newRow, TEMPLATE_BEHAVIOR_COLUMNS));
       return fallbackInserted.ok ? { ok: true, payload: fallbackInserted.payload?.[0] || null } : fallbackInserted;
     }
     return inserted.ok ? { ok: true, payload: inserted.payload?.[0] || null } : inserted;

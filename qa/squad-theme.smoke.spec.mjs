@@ -119,6 +119,10 @@ test("Squad shows Player Development status and opens the matching player's Clip
   await expect(cell(available)).toHaveCount(0);
   const shortcut = cell(injured).getByRole("link", { name: `Clips to Review for ${playerName}. Open Clip Bank.` });
   await expect(shortcut).toBeVisible();
+  await expect(shortcut).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await view.locator(`[data-player-profile-select="${injured}"]`).press("Tab");
+  await expect(shortcut).toBeFocused();
+  await expect(shortcut).toHaveCSS("outline-style", "solid");
   await shortcut.press("Enter");
 
   const idpView = page.locator('[data-workspace-view="idp"].is-active');
@@ -163,6 +167,7 @@ test("Squad IDP attention links open the matching player's form without saving",
   await view.getByRole("button", { name: "Show 1", exact: true }).click();
   await expect(cell(guest.id)).toHaveText("On Track");
   await expect(cell(guest.id).getByRole("link")).toHaveCount(0);
+  await expect(cell(guest.id).getByText("On Track", { exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   for (const [index, { id, name, label, form }] of targets.entries()) {
     if (index) await page.goto("/?workspace=player-profiles");
     const shortcut = cell(id).getByRole("link", { name: `${label} for ${name}. Open Player Development.` });

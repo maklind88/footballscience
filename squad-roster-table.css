@@ -246,12 +246,11 @@
   align-items: center;
   width: fit-content;
   max-width: 100%;
-  gap: .25rem;
-  padding: .25rem .45rem;
-  border-radius: 6px;
-  background: var(--fs-control-muted);
+  gap: .38rem;
+  padding-block: .25rem;
+  background: transparent;
   color: var(--fs-text-strong);
-  font-size: .72rem;
+  font-size: .75rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -1043,7 +1042,8 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   background: var(--fs-control-action-hover) !important;
 }
 
-.platform-player-profiles-view .squad-board-shell :is(button, input, select, textarea, summary, .squad-player-row):focus-visible {
+.platform-player-profiles-view .squad-board-shell :is(button, input, select, textarea, summary, .squad-player-row):focus-visible,
+.platform-player-profiles-view .squad-board-shell a.squad-idp-work-status:focus-visible {
   outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
   box-shadow: none !important;

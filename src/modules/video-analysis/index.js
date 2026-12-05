@@ -8,7 +8,7 @@ import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controlle
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
-import { selectTimelineGroup } from "./timeline/timeline.selection.js";
+import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE_MS, VIDEO_SHUTTLE_MAX_FRAME_MS,
   videoShuttleHorizontalDelta, videoShuttleHasHorizontalIntent, videoShuttleSpeedFromDelta } from "./services/videoShuttleGesture.js";
@@ -203,6 +203,7 @@ function createRuntime(context = {}) {
   const store = createVideoAnalysisStore(context);
   const timelineRowOrder = createTimelineRowOrderController({
     store, getContext: () => runtime?.context || context, getRoot: () => getRoot(runtime?.context || context),
+    onSelectRange: keys => selectTimelineRowRange(store, runtime?.context || context, keys),
   });
   let collaborationRuntime = null;
   const timelineWorkspaceRuntime = createVideoAnalysisTimelineWorkspaceRuntime({
@@ -2231,6 +2232,18 @@ function visibleTimelineLanes(state = {}) {
   return { laneMode, lanes: runtime?.timelineRowOrder.orderLanes(lanes, state) || lanes };
 }
 
+function selectTimelineRowRange(store, context, keys) {
+  const restoreViewport = preserveTimelineViewport(getRoot(context));
+  const picked = new Set(keys);
+  store.update((state) => {
+    const { laneMode, lanes } = visibleTimelineLanes(state);
+    const rows = lanes.filter(lane => picked.has(lane.id))
+      .map(lane => ({ key: lane.id, label: lane.label, clips: lane.clips }));
+    return selectTimelineRows(state, rows, { laneMode, extend: true });
+  });
+  restoreViewport();
+}
+
 function categoryPayloadFromButton(button = {}) {
   const value = String(
     button.dataset.videoAnalysisTimelineCategoryOpen
@@ -2697,6 +2710,8 @@ function timelineDeleteEventTarget(event = {}, context = {}) {
 
 function timelineDeleteIntent(event = {}, state = {}, context = {}) {
   const target = timelineDeleteEventTarget(event, context);
+  const pickedRows = selectedTimelineRowKeys(state.timeline, normalizeTimelineLaneMode(state.timeline?.laneMode));
+  if (pickedRows?.size > 1 && !target?.closest?.(".video-analysis-timeline-module [data-video-analysis-seek]")) return null;
   const categoryButton = target?.closest?.("[data-video-analysis-timeline-category]");
   if (categoryButton) {
     if (categoryButton.dataset.videoAnalysisPlaylistRow) return null;
@@ -5139,10 +5154,12 @@ export function handleClick(event, context = {}) {
     const clips = findTimelineCategoryClips(run.store.getState(), laneMode, label, rowId);
     if (timelineClipEditor(context).handleRowClick(event, clips, categorySelectButton)) return true;
     const restoreViewport = preserveTimelineViewport(getRoot(context));
-    run.store.update(current => selectTimelineGroup(current, clips, {
-      toggle: Boolean(event.metaKey || event.ctrlKey || event.shiftKey),
-      category: { laneMode: normalizeTimelineLaneMode(laneMode), label, rowId },
-    }));
+    const toggle = Boolean(event.metaKey || event.ctrlKey || event.shiftKey);
+    const mode = normalizeTimelineLaneMode(laneMode);
+    const key = categorySelectButton.dataset.videoAnalysisRowDrag;
+    run.store.update(current => key && !rowId
+      ? selectTimelineRows(current, [{ key, label, clips }], { laneMode: mode, toggle })
+      : selectTimelineGroup(current, clips, { toggle, category: { laneMode: mode, label, rowId } }));
     restoreViewport();
     return true;
   }

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { selectTimelineGroup, timelineReviewSelection } from "../src/modules/video-analysis/timeline/timeline.selection.js";
+import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys, timelineReviewSelection } from "../src/modules/video-analysis/timeline/timeline.selection.js";
 import { createClipReview } from "../src/modules/video-analysis/timeline/timeline.clip-review.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
 import { buildPlaylistTimeline, createPlaylistRowSaver, playlistTimelineLanes } from "../src/modules/video-analysis/timeline/timeline.playlist-rows.js";
@@ -26,6 +26,27 @@ test("CMD row selection toggles groups, retains overlapping clips once and opens
   expect(current.selectedClipId).not.toBe("clip-2");
   current = selectTimelineGroup(current, [clips[1]]);
   expect(current.timeline.selectedClipIds).toEqual(["clip-2"]);
+});
+
+test("explicit row selection keeps overlapping rows independent and reviews the clip union", () => {
+  const initial = state(), before = structuredClone(initial);
+  const laneMode = "all";
+  const build = { key: "Sub-phase / Build Up", label: "Build Up", clips: clips.slice(0, 2) };
+  const player = { key: "Player / Example", label: "Example", clips: [clips[1]] };
+  const other = { key: "Sub-phase / High Press", label: "High Press", clips: [clips[2]] };
+  const picked = current => [...selectedTimelineRowKeys(current.timeline, laneMode)];
+  const first = selectTimelineRows(initial, [build], { laneMode });
+  expect(picked(first)).toEqual([build.key]);
+  expect(picked(selectTimelineRows(first, [player], { laneMode }))).toEqual([player.key]);
+  let current = selectTimelineRows(first, [player, other], { laneMode, extend: true });
+  expect(picked(current)).toEqual([build.key, player.key, other.key]);
+  expect(current.timeline.selectedClipIds).toEqual(["clip-1", "clip-2", "clip-3"]);
+  expect(timelineReviewSelection(current, player.clips)).toEqual(clips);
+  current = selectTimelineRows(current, [build], { laneMode, toggle: true });
+  expect(picked(current)).toEqual([player.key, other.key]);
+  expect(current.timeline.selectedClipIds).toEqual(["clip-2", "clip-3"]);
+  expect(selectedTimelineRowKeys({ ...current.timeline, selectedClipIds: [] }, laneMode)).toBeNull();
+  expect(initial).toEqual(before);
 });
 
 test("playlist order and per-playlist edits never mutate source clips", () => {

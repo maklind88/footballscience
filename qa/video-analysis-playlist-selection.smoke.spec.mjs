@@ -256,12 +256,14 @@ for (const [width, height, native] of [[1440, 820, true], [390, 844, false], [32
   await row(page, "High Press").dblclick();
   const review = popup(page);
   const stage = review.locator(".video-analysis-clip-editor__stage");
+  const media = review.locator(".video-analysis-clip-editor__media");
   const present = review.getByRole("button", { name: "Present", exact: true });
   const exit = review.getByRole("button", { name: "Exit presentation", exact: true });
   const current = review.locator(".video-analysis-clip-review__now-playing");
   await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
   await present.click();
-  await expect(exit).toBeFocused();
+  await expect(media).toBeFocused();
+  await expect(exit).toBeVisible();
   await expect(review.getByRole("button", { name: "Close", exact: true })).not.toBeVisible();
   await expect(queue(page).first()).not.toBeVisible();
   await expect(current).toContainText("Clip 1 of 2");

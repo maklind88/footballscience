@@ -25,6 +25,7 @@ import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleServic
 import { formatClipEditorTime } from "./timeline.clip-editor.renderer.js";
 import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
+import { selectedTimelineRowKeys } from "./timeline.selection.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
 function outcomeClass(outcome = "") {
@@ -177,6 +178,7 @@ function laneDisplayLabel(label = "", laneMode = "phase") {
 }
 
 function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", selectedClipIds = new Set(), timeline = {}, buttonLookup = {}, density = {}) {
+  const selectedRows = selectedTimelineRowKeys(timeline, laneMode);
   const visibleLanes = lanes
     .map((lane) => ({
       lane,
@@ -200,7 +202,7 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
     `;
   }
   return visibleLanes.map(({ lane, visibleClips }) => {
-    const selected = lane.clips.length > 0 && lane.clips.every(clip => selectedClipIds.has(clip.id));
+    const selected = selectedRows?.has(lane.id) ?? (lane.clips.length > 0 && lane.clips.every(clip => selectedClipIds.has(clip.id)));
     const hitInsets = timelineClipHitInsets(visibleClips, window);
     const countLabel = window.mode === "focus" && visibleClips.length !== lane.clips.length
       ? `${visibleClips.length}/${lane.clips.length}`

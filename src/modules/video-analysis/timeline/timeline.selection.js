@@ -18,11 +18,64 @@ export function selectTimelineGroup(state, clips, { toggle = false, category = n
   return {
     ...state, selectedClipId,
     timeline: {
-      ...state.timeline, selectedClipIds: [...selected], selectedReviewClips: versions, editorOpen: false,
+      ...state.timeline, selectedClipIds: [...selected], selectedReviewClips: versions, rowSelection: null, editorOpen: false,
       selectedCategory: {
         ...state.timeline?.selectedCategory, ...category,
         activeClipId: selectedClipId, viewOpen: false, menuOpen: false,
         keyboardDeleteScope: category ? "category" : "clip",
+      },
+    },
+  };
+}
+
+function activeRowSelection(timeline, laneMode) {
+  const selection = timeline?.rowSelection;
+  return selection && selection.laneMode === laneMode && selection.clipIds === timeline.selectedClipIds ? selection : null;
+}
+
+export function selectedTimelineRowKeys(timeline, laneMode) {
+  const selection = activeRowSelection(timeline, laneMode);
+  return selection ? new Set(selection.rows.map(row => row.key)) : null;
+}
+
+export function selectTimelineRows(state, rows, { laneMode, toggle = false, extend = toggle } = {}) {
+  if (!rows.length) return state;
+  const current = new Set(timelineSelectedClipIds(state));
+  const previous = activeRowSelection(state.timeline, laneMode);
+  // The first click of a double-click on an already selected row keeps the full review selection.
+  const keep = extend || rows.every(row => previous
+    ? previous.rows.some(entry => entry.key === row.key)
+    : row.clips.every(clip => current.has(clip.id)));
+  const selectedRows = new Map(keep ? previous?.rows.map(row => [row.key, row]) : []);
+  const individual = new Set(keep ? previous?.individual || current : []);
+  const versions = keep ? { ...state.timeline?.selectedReviewClips } : {};
+  for (const row of rows) {
+    const clipIds = row.clips.map(clip => clip.id).filter(Boolean);
+    if (toggle && selectedRows.has(row.key)) {
+      selectedRows.delete(row.key);
+    } else if (toggle && clipIds.length && clipIds.every(id => individual.has(id))) {
+      for (const id of clipIds) individual.delete(id);
+    } else if (clipIds.length) {
+      selectedRows.set(row.key, { key: row.key, label: row.label, clipIds });
+      for (const id of clipIds) individual.delete(id);
+      for (const clip of row.clips) versions[clip.id] = clip;
+    }
+  }
+  const entries = [...selectedRows.values()];
+  const selected = new Set([...individual, ...entries.flatMap(row => row.clipIds)]);
+  const clipIds = [...selected];
+  for (const id of Object.keys(versions)) if (!selected.has(id)) delete versions[id];
+  const activeRow = rows.map(row => selectedRows.get(row.key)).find(Boolean) || entries.at(-1);
+  const activeClipId = activeRow?.clipIds[0] || clipIds.at(-1) || "";
+  return {
+    ...state,
+    selectedClipId: activeClipId,
+    timeline: {
+      ...state.timeline, selectedClipIds: clipIds, selectedReviewClips: versions, editorOpen: false,
+      rowSelection: { laneMode, rows: entries, individual: [...individual], clipIds },
+      selectedCategory: {
+        laneMode, label: activeRow?.label || "", activeClipId, viewOpen: false, menuOpen: false,
+        keyboardDeleteScope: activeRow ? "category" : "clip",
       },
     },
   };

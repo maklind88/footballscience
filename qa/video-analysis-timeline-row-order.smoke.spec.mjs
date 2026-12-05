@@ -44,6 +44,57 @@ async function beginDrag(page, source, target, after = false) {
   await page.mouse.move(x, targetY(await target.boundingBox()));
 }
 
+async function beginRange(page, first, last, modifier) {
+  await first.scrollIntoViewIfNeeded();
+  await last.scrollIntoViewIfNeeded();
+  const from = await first.boundingBox(), to = await last.boundingBox();
+  await page.keyboard.down(modifier);
+  await page.mouse.move(from.x + 45, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 45, to.y + to.height / 2, { steps: 5 });
+}
+
+test("CMD click and reverse drag add rows without reordering, seeking or saving tags", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 772 });
+  await open(page);
+  const original = await order(page);
+  const build = label(page, "Build Up"), high = label(page, "High Press");
+  const finishing = label(page, "Finishing Phase"), throws = label(page, "Throw-ins");
+  const previews = page.locator(`${rows}.is-row-range-preview`);
+  const playhead = page.locator(".video-analysis-fs-player-timeline .video-analysis-playhead");
+  const before = await playhead.getAttribute("style");
+  await build.click({ modifiers: ["Meta"] });
+  await beginRange(page, throws, high, "Meta");
+  await expect(previews).toHaveCount(2);
+  await expect(high.locator("..")).toHaveClass(/is-row-range-preview/);
+  await expect(finishing.locator("..")).not.toHaveClass(/is-row-range-preview/);
+  await expect(page.locator(".video-analysis-row-ghost")).toHaveCount(0);
+  await expect(throws).toHaveAttribute("aria-pressed", "false");
+  await page.screenshot({ path: testInfo.outputPath("row-range-preview.png") });
+  await page.mouse.up();
+  await page.keyboard.up("Meta");
+  await expect(previews).toHaveCount(0);
+  for (const picked of [build, high, throws]) await expect(picked).toHaveAttribute("aria-pressed", "true");
+  await expect(finishing).toHaveAttribute("aria-pressed", "false");
+
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  await beginRange(page, build, high, modifier);
+  await expect(previews).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await page.keyboard.up(modifier);
+  await expect(previews).toHaveCount(0);
+  await expect(finishing).toHaveAttribute("aria-pressed", "false");
+  await throws.click({ modifiers: [modifier] });
+  await expect(throws).toHaveAttribute("aria-pressed", "false");
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(high).toHaveAttribute("aria-pressed", "true");
+  await expect(playhead).toHaveAttribute("style", before);
+  expect(await order(page)).toEqual(original);
+  await expect(page.locator("[data-video-analysis-clip-editor]")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => request.action?.startsWith("save-")))).toEqual([]);
+});
+
 test("drag moves the whole row, persists after reload and leaves clip times untouched", async ({ page }, testInfo) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

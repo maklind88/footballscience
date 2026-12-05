@@ -142,19 +142,11 @@ export function createPlatformDisplayHelpers(options = {}) {
   function renderPlatformTeamLogoMark(team = {}, renderOptions = {}) {
     const teamName = normalizeText(team?.name || renderOptions.teamName, "Team");
     const logoUrl = getPlatformTeamLogoUrl(team);
-    const canUpload = Boolean(renderOptions.canUpload);
     const content = logoUrl
       ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(`${teamName} logo`)}" />`
       : `<strong>${escapeHtml(getPlatformTeamLogoInitials(team, teamName))}</strong>`;
-    const uploadInput = canUpload
-      ? `<input type="file" accept="image/*" data-squad-team-logo-upload aria-label="Upload team logo" />`
-      : "";
-    const uploadDot = canUpload ? `<span class="squad-team-logo-upload-dot" aria-hidden="true">+</span>` : "";
-    const className = `squad-module-mark squad-team-logo-mark${logoUrl ? " has-logo" : " is-empty"}${canUpload ? " can-upload" : ""}`;
-    const label = logoUrl ? `Change ${teamName} logo` : `Upload ${teamName} logo`;
-    return canUpload
-      ? `<label class="${className}" title="${escapeHtml(label)}">${content}${uploadInput}${uploadDot}</label>`
-      : `<span class="${className}" aria-label="${escapeHtml(`${teamName} logo`)}">${content}</span>`;
+    const className = `squad-module-mark squad-team-logo-mark${logoUrl ? " has-logo" : " is-empty"}`;
+    return `<span class="${className}" aria-label="${escapeHtml(`${teamName} logo`)}">${content}</span>`;
   }
 
   function renderUserAvatar(user, className) {

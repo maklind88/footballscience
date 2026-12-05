@@ -21,6 +21,9 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       profileMenu: ui.profileMenu,
       profileWorkspace: ui.profileWorkspace,
       staffWorkspace: ui.staffWorkspace,
+      teamLogoUploadControl: ui.teamLogoUploadControl,
+      teamLogoUploadInput: ui.teamLogoUploadInput,
+      teamLogoUploadStatus: ui.teamLogoUploadStatus,
     },
     win,
     state: {
@@ -63,6 +66,7 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       togglePasswordInputVisibility: actions.togglePasswordInputVisibility,
       updateDashboardTask: actions.updateDashboardTask,
       updatePlatformUserFromPayload: actions.updatePlatformUserFromPayload,
+      uploadTeamLogo: actions.uploadTeamLogo,
     },
   });
 
@@ -239,7 +243,6 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       renderPlayerProfilesWorkspace: actions.renderPlayerProfilesWorkspace,
       savePlayerProfileEditForm: actions.savePlayerProfileEditForm,
       uploadPlayerProfilePhoto: actions.uploadPlayerProfilePhoto,
-      uploadSquadTeamLogo: actions.uploadSquadTeamLogo,
     },
   });
 

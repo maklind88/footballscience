@@ -28,6 +28,64 @@
   color: var(--team-ink);
 }
 
+.team-workspace-crest {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.team-logo-upload {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.65rem;
+}
+
+.team-logo-upload:focus-within {
+  outline: 2px solid var(--team-accent);
+  outline-offset: 2px;
+}
+
+.team-logo-upload input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.team-logo-upload[aria-busy="true"] input {
+  cursor: progress;
+}
+
+.team-logo-upload-icon {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  border: 2px solid var(--team-surface);
+  border-radius: 50%;
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.team-logo-upload-status {
+  margin: 0;
+  color: var(--team-muted);
+  font-size: 0.76rem;
+}
+
+.team-logo-upload-status:not(:empty) {
+  margin-block-start: 0.22rem;
+}
+
 .team-account-views {
   display: inline-flex;
   gap: .25rem;

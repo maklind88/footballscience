@@ -110,13 +110,12 @@ test("Team logo helper rejects unsafe SVG logos", async () => {
   ).rejects.toThrow("Choose a simpler SVG logo");
 });
 
-test("Team logo helper rasterizes images without cropping or JPEG fallback", async () => {
+test("Team logo helper saves raster logos as PNG without cropping", async () => {
   const deps = createTeamLogoTestDeps();
   const dataUrl = await createTeamLogoDataUrl({ name: "crest.png", type: "image/png", size: 1024 }, deps);
 
-  expect(dataUrl).toContain("data:image/webp");
-  expect(deps.formats).toContain("image/webp");
-  expect(deps.formats).not.toContain("image/jpeg");
+  expect(dataUrl).toContain("data:image/png");
+  expect(deps.formats).toEqual(["image/png"]);
   expect(deps.revoked).toEqual(["blob:logo"]);
   const firstDraw = deps.drawCalls[0];
   expect(firstDraw.slice(1, 5)).toEqual([0, 0, 1200, 800]);

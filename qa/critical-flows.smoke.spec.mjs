@@ -8695,6 +8695,54 @@ test("Squad removal archives matching Medical player and removes planner availab
   await expect(page.locator(".session-player-board-token", { hasText: playerName })).toHaveCount(0);
 });
 
+test("Team crest uploads the active club logo and Squad Room displays it", async ({ page }) => {
+  await bootApp(page);
+  await openWorkspace(page, "staff");
+  const team = page.locator('[data-workspace-view="staff"].is-active');
+  const teamCrest = team.locator("[data-workspace-club-mark] img");
+  await expect(teamCrest).toHaveAttribute("src", /north-carolina-courage\.svg/);
+  const upload = team.getByLabel("Upload team logo", { exact: true });
+  await expect(upload).toHaveAttribute("data-team-logo-upload", "");
+  await expect(upload).toBeVisible();
+  await expect(upload).toBeEnabled();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    team.getByTitle("Change team logo", { exact: true }).click(),
+  ]);
+  expect(await chooser.element().getAttribute("data-team-logo-upload")).not.toBeNull();
+  await chooser.setFiles({
+    name: "club-logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Q6wAAAABJRU5ErkJggg==",
+      "base64"
+    ),
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const structure = JSON.parse(window.localStorage.getItem("football-platform-structure-v1") || "{}");
+        return structure.teams?.find((team) => team.id === "team-north-carolina-courage")?.logoUrl || "";
+      })
+    )
+    .toMatch(/^data:image\/png;base64,/);
+  await expect(team.getByRole("status").filter({ hasText: "Team logo saved." })).toBeVisible();
+  await expect(teamCrest).toBeVisible();
+  await expect(teamCrest).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect.poll(() => teamCrest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  const teamLogoSrc = await teamCrest.getAttribute("src");
+
+  await openWorkspace(page, "player-profiles");
+  const squadCrest = page.locator(".squad-command-mark.has-logo");
+  const uploadedLogo = squadCrest.locator(".squad-team-logo-mark img");
+  await expect(uploadedLogo).toBeVisible();
+  await expect(uploadedLogo).toHaveAttribute("src", teamLogoSrc);
+  await expect(squadCrest.locator('input[type="file"]')).toHaveCount(0);
+  await expect.poll(() => uploadedLogo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(squadCrest).toHaveCSS("width", "64px");
+  await expect(squadCrest).toHaveCSS("height", "64px");
+});
+
 test("Squad add creates a Medical roster slot and Session Planner placement", async ({ page }) => {
   const playerName = `QA Squad Placement ${Date.now()}`;
   let squadAgeRequests = 0;
@@ -8796,11 +8844,10 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
   await page.waitForTimeout(200);
   expect(squadAgeRequests).toBe(1);
   await expect
-    .poll(async () => {
-      const playerCell = await page.locator(".squad-player-row").first().locator("td").nth(0).boundingBox();
-      return playerCell ? Math.round(playerCell.width) : 999;
-    })
-    .toBeLessThanOrEqual(290);
+    .poll(() => squadList.locator(".squad-table-player").first().evaluate((cell) =>
+      cell.getBoundingClientRect().width / cell.closest("table").getBoundingClientRect().width
+    ))
+    .toBeLessThanOrEqual(1 / 3);
   await expect
     .poll(async () => {
       const ageCell = await page.locator(".squad-player-row").first().locator("td").nth(1).boundingBox();
@@ -8814,8 +8861,9 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
   await expect(page.locator(".squad-player-row").first().locator(".squad-availability-cell")).toHaveCount(1);
   await expect(page.locator(".squad-player-row").first()).not.toContainText("Squad player");
   const firstIdpCell = page.locator(".squad-player-row").first().locator(".squad-idp-cell");
-  await expect(firstIdpCell).toContainText(/IDP|Review|Monitor/);
-  await expect(firstIdpCell).toContainText(/Review|Next:|follow-up|No IDP focus|No active IDP/);
+  const idpStatus = firstIdpCell.locator(".squad-idp-work-status");
+  await expect(idpStatus).toBeVisible();
+  await expect(idpStatus).toHaveText("No Active Focus");
   await expect(firstIdpCell).not.toContainText("Distribution, claiming");
   const squadSearch = page.locator("[data-player-profile-search]").first();
   await squadSearch.click();
@@ -8825,28 +8873,6 @@ test("Squad add creates a Medical roster slot and Session Planner placement", as
     .poll(() => page.evaluate(() => document.activeElement?.matches("[data-player-profile-search]") || false))
     .toBe(true);
   await squadSearch.fill("");
-  await page.locator("[data-squad-team-logo-upload]").setInputFiles({
-    name: "riverside-logo.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Q6wAAAABJRU5ErkJggg==",
-      "base64"
-    ),
-  });
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const structure = JSON.parse(window.localStorage.getItem("football-platform-structure-v1") || "{}");
-        return structure.teams?.find((team) => team.id === "team-riverside-first")?.logoUrl || "";
-      })
-    )
-    .toMatch(/^data:image\//);
-  const squadCrest = page.locator(".squad-command-mark.has-logo");
-  const uploadedLogo = squadCrest.locator(".squad-team-logo-mark img");
-  await expect(uploadedLogo).toBeVisible();
-  await expect.poll(() => uploadedLogo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-  await expect(squadCrest).toHaveCSS("width", "64px");
-  await expect(squadCrest).toHaveCSS("height", "64px");
 
   await page.locator("[data-player-profile-new-open]").click();
   const form = page.locator("#playerProfileNewPlayerForm:visible").first();

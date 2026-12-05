@@ -128,6 +128,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
   const profileStaffWorkspaceController = createProfileStaffWorkspaceController({
     getActiveWorkspaceId: () => deps.getHubState()?.activeWorkspaceId,
     canAdminManageUser: (...args) => deps.getSafeWorkspaceId?.("admin") === "admin" && deps.canAdminManageUser?.(...args),
+    canEditTeam: () => deps.canCurrentUserEditWorkspace?.("staff") === true,
     getAssignableRolesForUser: deps.getAssignableRolesForUser,
     getCurrentUser: deps.getCurrentPlatformUser,
     getScopedUsers: deps.getScopedPlatformUsers,
@@ -170,7 +171,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
       };
       return {
         name: teamName,
-        logoMarkup: deps.renderPlatformTeamLogoMark?.(team, { teamName, canUpload: false }) || "",
+        logoMarkup: deps.renderPlatformTeamLogoMark?.(team, { teamName }) || "",
       };
     },
     canEdit: () => deps.canCurrentUserEditWorkspace?.("set-pieces-room") !== false,

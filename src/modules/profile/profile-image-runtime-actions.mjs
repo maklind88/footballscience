@@ -2,6 +2,7 @@ export function createProfileImageRuntimeActions(deps = {}) {
   const {
     buildPlayerProfileOperationFeedback = (_result, fallback) => fallback,
     canEditPlayerProfiles = () => false,
+    canEditTeam = () => false,
     createProfileImageDataUrl: createProfileImageDataUrlFromModule = () => Promise.reject(new Error("The image could not be prepared.")),
     createTeamLogoDataUrl: createTeamLogoDataUrlFromModule = createProfileImageDataUrlFromModule,
     documentRef = globalThis.document,
@@ -37,36 +38,30 @@ export function createProfileImageRuntimeActions(deps = {}) {
     });
   }
 
-  async function uploadSquadTeamLogo(file) {
-    if (!canEditPlayerProfiles()) {
-      renderPlayerProfilesWorkspace({
-        status: "warning",
-        lines: ["Your role cannot update the team logo."],
-      });
-      return;
-    }
-    if (!file) {
-      return;
-    }
-    const structure = readPlatformStructureState();
-    const team = getPlatformTeamDisplayTeam(getCurrentPlatformUser(), structure);
-    if (!team?.id) {
-      renderPlayerProfilesWorkspace({
-        status: "warning",
-        lines: ["No active team was available for logo upload."],
-      });
-      return;
-    }
+  async function uploadTeamLogo(file) {
+    if (!file) return null;
+    if (!canEditTeam()) return { ok: false, message: "Your role cannot update the team logo." };
+    const user = getCurrentPlatformUser();
+    const team = getPlatformTeamDisplayTeam(user, readPlatformStructureState());
+    if (!user?.id || !team?.id) return { ok: false, message: "No active team was available for logo upload." };
     try {
       const logoUrl = await createTeamLogoDataUrl(file);
-      writePlatformTeamLogo(team.id, logoUrl);
-      renderPlayerProfilesWorkspace("Team logo saved.");
+      const currentUser = getCurrentPlatformUser();
+      const currentTeam = getPlatformTeamDisplayTeam(currentUser, readPlatformStructureState());
+      if (!canEditTeam() || currentUser?.id !== user.id || currentTeam?.id !== team.id) {
+        return { ok: false, message: "Team access changed. Choose the logo again from Team." };
+      }
+      const saved = writePlatformTeamLogo(team.id, logoUrl);
+      if (saved?.id !== team.id || saved.logoUrl !== logoUrl) {
+        return { ok: false, message: "Team logo could not be saved." };
+      }
+      return { ok: true, message: "Team logo saved." };
     } catch (error) {
       const message =
         error?.name === "QuotaExceededError"
           ? "Team logo could not be saved because local storage is full."
           : String(error?.message || "Team logo could not be saved.").replace(/profile image/gi, "team logo");
-      renderPlayerProfilesWorkspace(message);
+      return { ok: false, message };
     }
   }
 
@@ -118,6 +113,6 @@ export function createProfileImageRuntimeActions(deps = {}) {
     createTeamLogoDataUrl,
     handlePhotoInput,
     uploadPlayerProfilePhoto,
-    uploadSquadTeamLogo,
+    uploadTeamLogo,
   };
 }

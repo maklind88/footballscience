@@ -2369,6 +2369,7 @@ workspaceModuleRuntimeController = platformRuntimeServices.workspaceModuleRuntim
 const profileImageRuntimeActions = createProfileImageRuntimeActions({
 buildPlayerProfileOperationFeedback,
 canEditPlayerProfiles,
+canEditTeam: () => canCurrentUserEditWorkspace("staff"),
 createProfileImageDataUrl: createProfileImageDataUrlFromModule,
 createTeamLogoDataUrl: createTeamLogoDataUrlFromModule,
 documentRef: document,
@@ -2388,7 +2389,7 @@ const {
 createProfileImageDataUrl,
 handlePhotoInput,
 uploadPlayerProfilePhoto,
-uploadSquadTeamLogo,
+uploadTeamLogo,
 } = profileImageRuntimeActions;
 function renderAdminRoleOptions(actor, selectedRole = "coach") { return adminStructureRenderer.renderRoleOptions(actor, selectedRole); }
 function renderAdminTeamOptions(actor, structure, selectedTeamId = "") { return adminStructureRenderer.renderTeamOptions(actor, structure, selectedTeamId); }
@@ -5135,7 +5136,7 @@ setMedicalInjuryPlanDraft, setMedicalInjuryPlanDraftFromPlan, setMedicalSelected
 stripPasswordConfirmation, syncPlatformStructureWithUsers, syncPlatformUserFromAuth, toggleMedicalBulkPlayer,
 togglePasswordInputVisibility, transferRoomRuntime, updateDashboardTask, updateMedicalBulkActivityControls,
 updateMedicalGovernancePolicy, updateMedicalInjuryPlan, updateMedicalPlanClearance, updateMedicalPlayerProfile,
-updatePlatformUserFromPayload, uploadPlayerProfilePhoto, uploadSquadTeamLogo, upsertMedicalPlayers, withUiTimeout, writeWorkspaceHubState,
+updatePlatformUserFromPayload, uploadPlayerProfilePhoto, uploadTeamLogo, upsertMedicalPlayers, withUiTimeout, writeWorkspaceHubState,
 },
 });
 ui.dashboardChatWidgetRoot?.addEventListener("change", (event) => {

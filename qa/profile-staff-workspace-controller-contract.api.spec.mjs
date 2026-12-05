@@ -15,14 +15,18 @@ test("Profile and staff workspace controller renders profile tasks and selected 
   const ui = {
     profileWorkspace: { innerHTML: "" },
     staffWorkspace: { innerHTML: "" },
+    teamLogoUploadControl: { hidden: true },
+    teamLogoUploadInput: { disabled: true },
   };
   let selectedStaffUserId = "";
+  let canEditTeam = false;
   const users = [
     { id: "user-1", firstName: "Mak", role: "coach" },
     { id: "user-2", firstName: "Ana", role: "analyst" },
   ];
   const controller = createProfileStaffWorkspaceController({
     getActiveWorkspaceId: () => "my-profile",
+    canEditTeam: () => canEditTeam,
     getAssignableRolesForUser: () => ["coach", "analyst"],
     getCurrentUser: () => users[0],
     getScopedUsers: (sourceUsers) => sourceUsers,
@@ -61,4 +65,11 @@ test("Profile and staff workspace controller renders profile tasks and selected 
   selectedStaffUserId = "user-2";
   controller.renderStaffWorkspace("Ready.");
   expect(ui.staffWorkspace.innerHTML).toBe("staff:user-2:true:true:Ready.");
+  expect(ui.teamLogoUploadControl.hidden).toBe(true);
+  expect(ui.teamLogoUploadInput.disabled).toBe(true);
+
+  canEditTeam = true;
+  controller.renderStaffWorkspace();
+  expect(ui.teamLogoUploadControl.hidden).toBe(false);
+  expect(ui.teamLogoUploadInput.disabled).toBe(false);
 });

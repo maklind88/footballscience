@@ -2325,7 +2325,7 @@ function createDelegatedTeamLogoStructureWrite(actor, rawValue, previousRawValue
   const previousTopLevel = { ...previousState, teams: [] };
   const incomingTopLevel = { ...incomingState, teams: [] };
   if (!isSameJsonValue(previousTopLevel, incomingTopLevel) || previousState.teams.length !== incomingState.teams.length) {
-    return { ok: false, status: 403, reason: "Only the active team logo can be changed from Player Profiles." };
+    return { ok: false, status: 403, reason: "Only the active team logo can be changed from Team." };
   }
 
   const changedTeams = [];
@@ -2333,7 +2333,7 @@ function createDelegatedTeamLogoStructureWrite(actor, rawValue, previousRawValue
     const previousTeam = previousState.teams[index] || {};
     const incomingTeam = incomingState.teams[index] || {};
     if (!isSameJsonValue(omitTeamLogoFields(previousTeam), omitTeamLogoFields(incomingTeam))) {
-      return { ok: false, status: 403, reason: "Only the active team logo can be changed from Player Profiles." };
+      return { ok: false, status: 403, reason: "Only the active team logo can be changed from Team." };
     }
     const previousLogoUrl = getTeamLogoUrlCandidate(previousTeam);
     const incomingLogoUrl = getTeamLogoUrlCandidate(incomingTeam);
@@ -2343,7 +2343,7 @@ function createDelegatedTeamLogoStructureWrite(actor, rawValue, previousRawValue
   }
 
   if (changedTeams.length !== 1) {
-    return { ok: false, status: 403, reason: "Exactly one team logo must change from Player Profiles." };
+    return { ok: false, status: 403, reason: "Exactly one team logo must change from Team." };
   }
 
   const [change] = changedTeams;
@@ -3045,14 +3045,14 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     if (removed) {
       return { ok: false, reason: "Club/team structure cannot be removed through central sync." };
     }
-    if (["admin", "club-admin"].includes(String(actor?.role || "").trim().toLowerCase())) {
+    const role = normalizeActorRole(actor);
+    if (role === "admin" || role === "club-admin") {
       return { ok: true, value: rawValue };
     }
-    const accessConfig = await readWorkspaceAccessConfig();
-    if (canActorEditWorkspace(actor, "player-profiles", accessConfig)) {
+    if (role === "team-admin") {
       return createDelegatedTeamLogoStructureWrite(actor, rawValue, context.previousEntry?.value || "");
     }
-    return { ok: false, reason: "Only platform or club admins can sync club/team structure." };
+    return { ok: false, reason: "You do not have edit access for Team." };
   }
 
   if (key === TRANSFER_ROOM_KEY) {
@@ -3515,7 +3515,6 @@ async function listStateObjects(options = {}) {
 const BATCH_ACCESS_DENIAL_REASONS = new Set([
   "Only admins can sync this data centrally.",
   "Only admins can remove workspace settings.",
-  "Only platform or club admins can sync club/team structure.",
   "You do not have access to Transfer Room.",
   "Only team admins can remove Transfer Room state.",
 ]);

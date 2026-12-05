@@ -41,6 +41,31 @@ export function bindProfileStaffRuntimeBindings(deps = {}) {
   const { actions = {}, state = {}, ui = {}, win = globalThis } = deps;
   const controllers = {};
 
+  const { teamLogoUploadControl, teamLogoUploadInput, teamLogoUploadStatus } = ui;
+  if (teamLogoUploadInput?.addEventListener && teamLogoUploadControl && teamLogoUploadStatus) {
+    let uploading = false;
+    teamLogoUploadInput.addEventListener("change", async () => {
+      const file = teamLogoUploadInput.files?.[0];
+      teamLogoUploadInput.value = "";
+      if (!file || uploading || teamLogoUploadInput.disabled) return;
+      uploading = true;
+      const userId = getCurrentUser(actions)?.id;
+      teamLogoUploadControl.setAttribute("aria-busy", "true");
+      teamLogoUploadStatus.textContent = "Saving team logo…";
+      try {
+        const result = await actions.uploadTeamLogo?.(file);
+        if (getCurrentUser(actions)?.id !== userId) return;
+        if (result?.ok) actions.renderWorkspaceChrome?.();
+        teamLogoUploadStatus.textContent = result?.message || "Team logo could not be saved.";
+      } catch {
+        if (getCurrentUser(actions)?.id === userId) teamLogoUploadStatus.textContent = "Team logo could not be saved.";
+      } finally {
+        uploading = false;
+        teamLogoUploadControl.removeAttribute("aria-busy");
+      }
+    });
+  }
+
   function snapshotStaffCreateUserDraft(createUserForm) {
     if (!createUserForm) return;
     const values = actions.getPlatformFormValues?.(createUserForm) ?? {};

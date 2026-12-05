@@ -140,18 +140,11 @@ function createRasterTeamLogoDataUrl(file, options) {
           throw new Error("The logo could not be read.");
         }
         const outputSizes = [512, 448, 384, 320, 256, 192, 128];
-        const outputFormats = [
-          ["image/webp", [0.86, 0.76, 0.66, 0.56]],
-          ["image/png", [undefined]],
-        ];
         const logoCanvas = documentRef.createElement("canvas");
         const logoContext = logoCanvas.getContext("2d");
         if (!logoContext) {
           throw new Error("The logo could not be prepared.");
         }
-        logoContext.imageSmoothingEnabled = true;
-        logoContext.imageSmoothingQuality = "high";
-        let fallbackDataUrl = "";
         for (const outputSize of outputSizes) {
           logoCanvas.width = outputSize;
           logoCanvas.height = outputSize;
@@ -166,23 +159,12 @@ function createRasterTeamLogoDataUrl(file, options) {
           const targetX = Math.round((outputSize - targetWidth) / 2);
           const targetY = Math.round((outputSize - targetHeight) / 2);
           logoContext.drawImage(image, 0, 0, naturalWidth, naturalHeight, targetX, targetY, targetWidth, targetHeight);
-          for (const [format, qualities] of outputFormats) {
-            for (const quality of qualities) {
-              const candidate =
-                typeof quality === "number" ? logoCanvas.toDataURL(format, quality) : logoCanvas.toDataURL(format);
-              if (!fallbackDataUrl || candidate.length < fallbackDataUrl.length) {
-                fallbackDataUrl = candidate;
-              }
-              if (candidate.length <= maxUploadDataUrlLength) {
-                resolve(candidate);
-                return;
-              }
-            }
+          // PNG preserves transparency and stays distinct from legacy Courage logo data.
+          const candidate = logoCanvas.toDataURL("image/png");
+          if (candidate.length <= maxUploadDataUrlLength) {
+            resolve(candidate);
+            return;
           }
-        }
-        if (fallbackDataUrl.length <= maxUploadDataUrlLength) {
-          resolve(fallbackDataUrl);
-          return;
         }
         throw new Error("Team logo is too large. Choose a simpler SVG or image under 1 MB.");
       } catch (error) {

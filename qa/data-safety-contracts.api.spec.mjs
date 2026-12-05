@@ -426,7 +426,7 @@ test("central app-state rejects unversioned writes once module data exists", asy
   }
 });
 
-test("central app-state lets Player Profiles editors update only their own team logo", async () => {
+test("central app-state lets only Team admins update their own team logo through delegation", async () => {
   const env = snapshotEnv(supabaseEnvKeys);
   const originalFetch = global.fetch;
   clearEnv(supabaseEnvKeys);
@@ -436,6 +436,7 @@ test("central app-state lets Player Profiles editors update only their own team 
 
   const key = "football-platform-structure-v1";
   const path = `global/${key}.json`;
+  const hubKey = "football-workspace-hub-v3";
   const previousStructure = {
     version: 1,
     activeClubId: "club-ncc",
@@ -452,6 +453,12 @@ test("central app-state lets Player Profiles editors update only their own team 
         season: "2026",
         status: "active",
       },
+      {
+        id: "team-reserve",
+        clubId: "club-ncc",
+        name: "Reserve Team",
+        logoUrl: "data:image/webp;base64,b2xk",
+      },
     ],
     memberships: [],
   };
@@ -460,30 +467,46 @@ test("central app-state lets Player Profiles editors update only their own team 
     encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#123" d="M0 0h10v10H0z"/></svg>');
   const nextStructure = {
     ...previousStructure,
-    teams: previousStructure.teams.map((team) => ({ ...team, logoUrl: svgLogo })),
+    teams: previousStructure.teams.map((team) =>
+      team.id === "team-ncc-first" ? { ...team, logoUrl: svgLogo } : team
+    ),
   };
-  const storage = createAppStateFetchMock(
-    {
-      [path]: createAppStateStorageEntry(key, previousStructure, { revision: 2 }),
-    },
-    "team-admin"
-  );
-  global.fetch = storage.fetchMock;
+  const initialObjects = {
+    [path]: createAppStateStorageEntry(key, previousStructure, { revision: 2 }),
+    [`global/${hubKey}.json`]: createAppStateStorageEntry(hubKey, {
+      workspaceAccess: { staff: { view: ["analyst", "coach"], edit: ["analyst"] } },
+    }),
+  };
+  const saveLogo = (role, structure) => callHandler(appStateHandler, {
+    method: "POST",
+    url: "/api/app-state",
+    headers: { authorization: `Bearer logo-update-${role}` },
+    body: JSON.stringify({ key, value: JSON.stringify(structure), metadata: { baseRevision: 2 } }),
+  });
 
   try {
-    const response = await callHandler(appStateHandler, {
-      method: "POST",
-      url: "/api/app-state",
-      headers: {
-        authorization: "Bearer logo-update-token",
-      },
-      body: JSON.stringify({
-        key,
-        value: JSON.stringify(nextStructure),
-        metadata: { baseRevision: 2 },
-      }),
-    });
+    for (const role of ["coach", "analyst"]) {
+      const staffMember = createAppStateFetchMock(initialObjects, role);
+      global.fetch = staffMember.fetchMock;
+      const denied = await saveLogo(role, nextStructure);
+      expect(denied.status).toBe(403);
+      expect(denied.payload.reason).toBe("You do not have edit access for Team.");
+      expect(staffMember.writes.some((write) => write.objectPath === path)).toBe(false);
+    }
 
+    const teamAdmin = createAppStateFetchMock(initialObjects, "team-admin");
+    global.fetch = teamAdmin.fetchMock;
+    const otherTeam = await saveLogo("team-admin", {
+      ...previousStructure,
+      teams: previousStructure.teams.map((team) =>
+        team.id === "team-reserve" ? { ...team, logoUrl: svgLogo } : team
+      ),
+    });
+    expect(otherTeam.status).toBe(403);
+    expect(otherTeam.payload.reason).toBe("You can only update your own team logo.");
+    expect(teamAdmin.writes.some((write) => write.objectPath === path)).toBe(false);
+
+    const response = await saveLogo("team-admin", nextStructure);
     expect(response.status).toBe(200);
     expect(response.payload).toMatchObject({
       ok: true,
@@ -491,11 +514,8 @@ test("central app-state lets Player Profiles editors update only their own team 
       revision: 3,
       merged: true,
     });
-    const structureWrite = storage.writes.find((write) => write.objectPath === path);
-    const writtenStructure = JSON.parse(structureWrite.entry.value);
-    expect(writtenStructure.teams[0].logoUrl).toBe(svgLogo);
-    expect(writtenStructure.teams[0].name).toBe("North Carolina Courage");
-    expect(writtenStructure.clubs).toEqual(previousStructure.clubs);
+    const structureWrite = teamAdmin.writes.find((write) => write.objectPath === path);
+    expect(JSON.parse(structureWrite.entry.value)).toEqual(nextStructure);
   } finally {
     global.fetch = originalFetch;
     restoreEnv(env);

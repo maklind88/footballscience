@@ -58,14 +58,11 @@ test("Platform display helpers own role label display text", () => {
   expect(getPlatformRoleLabel("unknown-role")).toBe("Coach");
 });
 
-test("Platform display helpers own team logo initials, upload, and image markup", () => {
-  const uploadMarkup = helpers.renderPlatformTeamLogoMark(
-    { name: "Riverside FC", shortName: "RFC" },
-    { canUpload: true }
-  );
-  expect(uploadMarkup).toContain("squad-team-logo-mark is-empty can-upload");
-  expect(uploadMarkup).toContain("<strong>RFC</strong>");
-  expect(uploadMarkup).toContain("data-squad-team-logo-upload");
+test("Platform display helpers own read-only team logo and initials markup", () => {
+  const initialsMarkup = helpers.renderPlatformTeamLogoMark({ name: "Riverside FC", shortName: "RFC" });
+  expect(initialsMarkup).toContain("squad-team-logo-mark is-empty");
+  expect(initialsMarkup).toContain("<strong>RFC</strong>");
+  expect(initialsMarkup).not.toContain("<input");
 
   const imageMarkup = helpers.renderPlatformTeamLogoMark({
     name: "A&B Team",
@@ -74,6 +71,7 @@ test("Platform display helpers own team logo initials, upload, and image markup"
   expect(imageMarkup).toContain("squad-team-logo-mark has-logo");
   expect(imageMarkup).toContain('src="https://cdn.example.com/a&amp;b.png"');
   expect(imageMarkup).toContain('alt="A&amp;B Team logo"');
+  expect(imageMarkup).not.toContain("<input");
 });
 
 test("Platform display helpers use the canonical Courage SVG instead of legacy raster logos", () => {

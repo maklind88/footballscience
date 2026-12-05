@@ -368,7 +368,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       roleGroupOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRoleGroupOptions, deps.getPlayerProfilesRoleGroupFilter()),
       rosterSectionsMarkup,
       searchQuery: deps.getPlayerProfilesSearchQuery(),
-      teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName, canUpload: canEdit }),
+      teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName }),
       teamName: squadTeamName,
     });
     queuePlayerProfileAgeHydration();

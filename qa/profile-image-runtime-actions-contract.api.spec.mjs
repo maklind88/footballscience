@@ -14,6 +14,7 @@ function createHarness(options = {}) {
   const actions = createProfileImageRuntimeActions({
     buildPlayerProfileOperationFeedback: (result, fallback) => result?.message || fallback,
     canEditPlayerProfiles: () => options.canEdit !== false,
+    canEditTeam: () => options.canEditTeam !== false,
     createProfileImageDataUrl: async (file, imageOptions) => {
       calls.push(["create-data-url", file?.name || "", imageOptions.maxUploadDataUrlLength, imageOptions.documentRef?.name || ""]);
       if (options.imageError) {
@@ -42,7 +43,10 @@ function createHarness(options = {}) {
       return { ok: true, message: "Player image saved." };
     },
     URLRef: { name: "url-ref" },
-    writePlatformTeamLogo: (teamId, logoUrl) => calls.push(["write-logo", teamId, logoUrl]),
+    writePlatformTeamLogo: (teamId, logoUrl) => {
+      calls.push(["write-logo", teamId, logoUrl]);
+      return options.logoWriteFailed ? null : { id: teamId, logoUrl };
+    },
   });
   return { actions, calls, state };
 }
@@ -54,12 +58,12 @@ test("profile image runtime actions own profile/team upload orchestration outsid
   const packageJson = JSON.parse(readProjectFile("package.json"));
 
   expect(appSource).toContain("createProfileImageRuntimeActions({");
-  expect(appSource).not.toContain("async function uploadSquadTeamLogo(file)");
+  expect(appSource).not.toContain("async function uploadTeamLogo(file)");
   expect(appSource).not.toContain("async function uploadPlayerProfilePhoto(playerId, file)");
   expect(appSource).not.toContain("function handlePhotoInput(playerPhotoInput)");
   expect(appSource).not.toContain("function createProfileImageDataUrl(file)");
 
-  expect(moduleSource).toContain("async function uploadSquadTeamLogo(file)");
+  expect(moduleSource).toContain("async function uploadTeamLogo(file)");
   expect(moduleSource).toContain("async function uploadPlayerProfilePhoto(playerId, file)");
   expect(moduleSource).toContain("function handlePhotoInput(playerPhotoInput)");
   expect(moduleSource).toContain("function createTeamLogoDataUrl(file)");
@@ -69,15 +73,16 @@ test("profile image runtime actions own profile/team upload orchestration outsid
   expect(packageJson.scripts["qa:contracts"]).toContain("qa/profile-image-runtime-actions-contract.api.spec.mjs");
 });
 
-test("profile image runtime actions preserve team logo save behavior", async () => {
-  const { actions, calls } = createHarness();
+test("Team logo saves with Team edit access even without Squad edit access", async () => {
+  const { actions, calls } = createHarness({ canEdit: false });
 
-  await actions.uploadSquadTeamLogo({ name: "badge.svg", type: "image/svg+xml" });
+  await expect(actions.uploadTeamLogo({ name: "badge.svg", type: "image/svg+xml" })).resolves.toEqual({
+    ok: true, message: "Team logo saved.",
+  });
 
   expect(calls).toEqual([
     ["create-logo-data-url", "badge.svg", 123456, "document-ref"],
     ["write-logo", "team-1", "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E"],
-    ["render", "Team logo saved."],
   ]);
 });
 
@@ -107,13 +112,20 @@ test("profile image runtime actions preserve player photo save and input behavio
 });
 
 test("profile image runtime actions preserve warning and error feedback", async () => {
-  const blocked = createHarness({ canEdit: false });
-  await blocked.actions.uploadSquadTeamLogo({ name: "badge.png" });
-  expect(blocked.calls).toEqual([["render", { status: "warning", lines: ["Your role cannot update the team logo."] }]]);
+  const blocked = createHarness({ canEditTeam: false });
+  await expect(blocked.actions.uploadTeamLogo({ name: "badge.png" })).resolves.toEqual({
+    ok: false, message: "Your role cannot update the team logo.",
+  });
+  expect(blocked.calls).toEqual([]);
 
   const noTeam = createHarness({ team: null });
-  await noTeam.actions.uploadSquadTeamLogo({ name: "badge.png" });
-  expect(noTeam.calls).toEqual([["render", { status: "warning", lines: ["No active team was available for logo upload."] }]]);
+  await expect(noTeam.actions.uploadTeamLogo({ name: "badge.png" })).resolves.toEqual({
+    ok: false, message: "No active team was available for logo upload.",
+  });
+  const failedLogo = createHarness({ logoWriteFailed: true });
+  await expect(failedLogo.actions.uploadTeamLogo({ name: "badge.png" })).resolves.toEqual({
+    ok: false, message: "Team logo could not be saved.",
+  });
 
   const quotaError = new Error("Profile image too large");
   quotaError.name = "QuotaExceededError";

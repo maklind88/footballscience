@@ -332,13 +332,20 @@
           <section class="workspace-view platform-staff-view" data-workspace-view="staff">
             <header class="team-workspace-heading workspace-settings-title platform-module-shell workspace-top-card">
               <div class="workspace-top-card__identity" data-workspace-club-identity>
-                <span class="workspace-top-card__mark" data-workspace-club-mark aria-hidden="true">
-                  <img alt="" hidden />
-                  <strong>FS</strong>
+                <span class="team-workspace-crest">
+                  <span class="workspace-top-card__mark" data-workspace-club-mark aria-hidden="true">
+                    <img alt="" hidden />
+                    <strong>FS</strong>
+                  </span>
+                  <label id="teamLogoUploadControl" class="team-logo-upload" title="Change team logo" hidden>
+                    <input id="teamLogoUploadInput" type="file" accept="image/*,.svg" data-team-logo-upload aria-label="Upload team logo" disabled />
+                    <span class="team-logo-upload-icon" aria-hidden="true">+</span>
+                  </label>
                 </span>
                 <div class="workspace-top-card__copy">
                   <h1 class="workspace-top-card__title">Team</h1>
                   <p class="workspace-top-card__club">Football Science</p>
+                  <p id="teamLogoUploadStatus" class="team-logo-upload-status" role="status"></p>
                 </div>
               </div>
               <div id="teamAccountViews" class="team-account-views workspace-settings-nav workspace-top-card__actions" role="group" aria-label="Team account views" hidden>

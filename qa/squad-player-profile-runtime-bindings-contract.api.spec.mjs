@@ -123,7 +123,6 @@ function createHarness({ canEdit = true } = {}) {
       renderPlayerProfilesRosterListOnly: () => calls.push("render-list"),
       renderPlayerProfilesWorkspace: (message) => calls.push(["render", message]),
       savePlayerProfileEditForm: () => ({ ok: true }),
-      uploadSquadTeamLogo: (file) => calls.push(`upload-logo:${file?.name || ""}`),
     },
   });
   return { calls, controllers, mutable, workspace };

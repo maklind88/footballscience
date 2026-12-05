@@ -9,6 +9,7 @@ const staffNameOrder = new Intl.Collator(undefined, { sensitivity: "base" });
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
     getActiveWorkspaceId = () => "",
+    canEditTeam = () => false,
     getAssignableRolesForUser = () => [],
     getCurrentUser = () => null,
     getScopedUsers = (users) => users,
@@ -130,6 +131,10 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const structure = syncStructure(users);
     const scope = JSON.stringify([user?.id, user?.role, user?.status, user?.clubId, user?.teamId]);
     const sameScope = directoryScope === scope;
+    const mayUploadLogo = Boolean(user) && canEditTeam();
+    if (ui.teamLogoUploadControl) ui.teamLogoUploadControl.hidden = !mayUploadLogo;
+    if (ui.teamLogoUploadInput) ui.teamLogoUploadInput.disabled = !mayUploadLogo;
+    if (!sameScope && ui.teamLogoUploadStatus) ui.teamLogoUploadStatus.textContent = "";
     const listScroll = sameScope ? ui.staffWorkspace.querySelector?.(".staff-user-list")?.scrollTop : 0;
     const oldFocus = win.document?.activeElement;
     const focusedSearch = sameScope && oldFocus?.matches?.("[data-staff-search]");

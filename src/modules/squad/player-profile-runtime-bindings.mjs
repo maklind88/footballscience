@@ -330,13 +330,6 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       syncNewPlayerTemporaryFields(newPlayerForm, event.target.value);
       return;
     }
-    const teamLogoInput = event.target.closest("[data-squad-team-logo-upload]");
-    if (teamLogoInput) {
-      const file = teamLogoInput.files?.[0] ?? null;
-      teamLogoInput.value = "";
-      void actions.uploadSquadTeamLogo?.(file);
-      return;
-    }
     const playerPhotoInput = event.target.closest("[data-player-profile-photo-upload]");
     if (playerPhotoInput) {
       const playerId = playerPhotoInput.dataset.playerProfilePhotoUpload || "";

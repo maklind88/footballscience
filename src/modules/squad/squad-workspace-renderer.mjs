@@ -116,7 +116,7 @@ data-player-profile-search
 </svg>
 </label>
 <select data-player-profile-role-group-filter aria-label="Filter by role group">
-<option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All groups</option>
+<option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All</option>
 ${context.roleGroupOptionsMarkup || ""}
 </select>
 </div>

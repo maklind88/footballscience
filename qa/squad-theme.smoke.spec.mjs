@@ -384,7 +384,7 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   const guestToggle = guestSection.getByRole("button", { name: "Show 1", exact: true });
   await expect(tools.getByRole("combobox")).toHaveCount(1);
   await expect(roleFilter).toHaveValue("all");
-  await expect(roleFilter.locator("option:checked")).toHaveText("All groups");
+  await expect(roleFilter.locator("option:checked")).toHaveText("All");
   await expect(guestToggle).toHaveAttribute("aria-expanded", "false");
   await guestToggle.click();
 

@@ -259,7 +259,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return deps.playerProfileRosterUiSelectors.getVisibleProfiles(getProfilesState().players, {
       query: deps.getPlayerProfilesSearchQuery(),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
-      rosterFilter: deps.getPlayerProfilesRosterFilter(),
     });
   }
 
@@ -272,16 +271,11 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return deps.squadRosterRenderer.renderStatusChip(statusKey, medicalSnapshot);
   }
 
-  function getRosterStatusFilter() {
-    return ui.playerProfilesWorkspace?.querySelector?.("[data-player-profile-status-filter]")?.value || "all";
-  }
-
   function renderSquadRosterSections(visiblePlayers = [], summaries = {}) {
     return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, {
       ...summaries,
       availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       idpStatuses: idpStatusFeed.getStatuses(),
-      statusFilter: getRosterStatusFilter(),
     });
   }
 
@@ -372,10 +366,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
       roleGroupOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRoleGroupOptions, deps.getPlayerProfilesRoleGroupFilter()),
-      rosterFilterOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRosterFilterOptions, deps.getPlayerProfilesRosterFilter()),
       rosterSectionsMarkup,
       searchQuery: deps.getPlayerProfilesSearchQuery(),
-      statusFilter: getRosterStatusFilter(),
       teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName, canUpload: canEdit }),
       teamName: squadTeamName,
     });

@@ -73,7 +73,6 @@ function createHarness({ canEdit = true } = {}) {
     newModalOpen: true,
     profileState: { players: [{ id: "p-1", name: "Ada Lovelace" }] },
     roleGroupFilter: "",
-    rosterFilter: "",
     searchQuery: "",
   };
   const controllers = bindPlayerProfileRuntimeBindings({
@@ -89,7 +88,6 @@ function createHarness({ canEdit = true } = {}) {
       setPlayerProfilesTemporarySectionCollapsed: (value) => { mutable.collapsed = value; },
       setPlayerProfilesSearchQuery: (value) => { mutable.searchQuery = value; },
       setPlayerProfilesRoleGroupFilter: (value) => { mutable.roleGroupFilter = value; },
-      setPlayerProfilesRosterFilter: (value) => { mutable.rosterFilter = value; },
       setPlayerProfileModalOpen: (value) => { mutable.modalOpen = value; },
       setPlayerProfileNewPlayerModalOpen: (value) => { mutable.newModalOpen = value; },
     },
@@ -213,12 +211,6 @@ test("Player profile runtime bindings preserve filters, search, remove, and new-
     closest: { "[data-player-profile-role-group-filter]": { value: "defender" } },
   })));
   expect(mutable.roleGroupFilter).toBe("defender");
-
-  const callsBeforeStatusFilter = calls.length;
-  workspace.listeners.change(createEvent(createTarget({
-    closest: { "[data-player-profile-status-filter]": { value: "limited" } },
-  })));
-  expect(calls.slice(callsBeforeStatusFilter)).toEqual(["render-list"]);
 
   await workspace.listeners.click(createEvent(createTarget({
     closest: { "[data-player-profile-remove]": { dataset: { playerProfileRemove: "p-1" } } },

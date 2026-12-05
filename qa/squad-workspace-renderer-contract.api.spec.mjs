@@ -34,10 +34,8 @@ test("Squad workspace renderer owns squad shell and filter controls", () => {
     playerModalMarkup: '<section data-player-modal></section>',
     roleGroupFilter: "midfield",
     roleGroupOptionsMarkup: '<option value="midfield" selected>Midfield</option>',
-    rosterFilterOptionsMarkup: '<option value="squad" selected>Squad</option>',
     rosterSectionsMarkup: '<table data-roster></table>',
     searchQuery: "Mak",
-    statusFilter: "return-date",
     teamLogoMarkup: '<span data-logo></span>',
     teamName: "North Carolina Courage",
   });
@@ -48,8 +46,10 @@ test("Squad workspace renderer owns squad shell and filter controls", () => {
   expect(markup).toContain("data-player-profile-new-open");
   expect(markup).toContain("disabled");
   expect(markup).toContain("data-roster");
-  expect(markup).toContain('data-player-profile-status-filter aria-label="Filter by status"');
-  expect(markup).toContain('<option value="return-date" selected>Expected return date</option>');
+  expect(markup).toContain('data-player-profile-role-group-filter aria-label="Filter by role group"');
+  expect(markup).toContain('<option value="midfield" selected>Midfield</option>');
+  expect(markup).not.toContain('data-player-profile-roster-filter');
+  expect(markup).not.toContain('data-player-profile-status-filter');
   expect(markup).toContain("data-player-modal");
   expect(markup).not.toContain("Birthday Calendar");
 });

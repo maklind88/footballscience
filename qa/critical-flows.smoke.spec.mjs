@@ -8946,27 +8946,18 @@ test("Academy Squad add is available for session planning without Medical cleara
   await expect(guestRow).toContainText("Academy training");
   await expect(guestRow).not.toContainText("Squad depth");
   await expect(squadSection.locator(".squad-player-row", { hasText: playerName })).toHaveCount(0);
-  const rosterFilter = page.getByLabel("Filter by roster type");
-  await rosterFilter.selectOption("squad");
-  await expect(guestSection).toHaveCount(0);
-  await rosterFilter.selectOption("academy");
-  await expect(guestSection).toBeVisible();
-  await expect(guestRow).toBeVisible();
-  await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
   await guestToggle.click();
   await expect(guestToggle).toHaveAttribute("aria-expanded", "false");
   await expect(guestSection.locator(".squad-player-row", { hasText: playerName })).toHaveCount(0);
   await guestToggle.click();
   await expect(guestToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(guestRow).toBeVisible();
-  await rosterFilter.selectOption("all");
   await expect(squadSection).toBeVisible();
   await expect(guestRow).toBeVisible();
-  const squadBox = await squadSection.boundingBox();
-  const guestBox = await guestSection.boundingBox();
-  expect(squadBox).not.toBeNull();
-  expect(guestBox).not.toBeNull();
-  expect(guestBox.y).toBeGreaterThan(squadBox.y);
+  await expect.poll(() => squadSection.or(guestSection).evaluateAll((sections) => {
+    const squad = sections.find((section) => section.dataset.squadRosterSection === "squad");
+    const guests = sections.find((section) => section.dataset.squadRosterSection === "temporary");
+    return Boolean(squad && guests && guests.getBoundingClientRect().top > squad.getBoundingClientRect().top);
+  })).toBe(true);
   await expect
     .poll(() =>
       page.evaluate(
@@ -9129,7 +9120,6 @@ test("Squad Room filters legacy Medical training guests outside their active dat
 
   const search = page.getByRole("searchbox", { name: "Search squad" });
   const roleFilter = page.getByLabel("Filter by role group");
-  const rosterFilter = page.getByLabel("Filter by roster type");
   await search.fill(playerName);
   await expect(guestRow).toBeVisible();
   await expect(trialistRow).toHaveCount(0);
@@ -9142,13 +9132,6 @@ test("Squad Room filters legacy Medical training guests outside their active dat
   await expect(guestRow).toHaveCount(0);
 
   await roleFilter.selectOption("all");
-  await rosterFilter.selectOption("trialist");
-  await expect(trialistRow).toBeVisible();
-  await expect(guestRow).toHaveCount(0);
-  await rosterFilter.selectOption("squad");
-  await expect(guestSection).toHaveCount(0);
-
-  await rosterFilter.selectOption("all");
   await expect(guestRow).toBeVisible();
   await expect(trialistRow).toBeVisible();
 

@@ -811,7 +811,7 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
 }
 
 .platform-player-profiles-view .squad-list-tools {
-  grid-template-columns: minmax(10rem, 1.5fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 15rem);
 }
 
 .platform-player-profiles-view .squad-list-tools :is(input, select) {

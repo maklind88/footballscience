@@ -376,19 +376,9 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       actions.importSquadDataFoundationFile?.(file);
       return;
     }
-    if (event.target.closest("[data-player-profile-status-filter]")) {
-      renderRosterListOnly();
-      return;
-    }
     const roleGroupFilter = event.target.closest("[data-player-profile-role-group-filter]");
     if (roleGroupFilter) {
       setStateValue(state, "PlayerProfilesRoleGroupFilter", roleGroupFilter.value);
-      renderWorkspace();
-      return;
-    }
-    const rosterFilter = event.target.closest("[data-player-profile-roster-filter]");
-    if (rosterFilter) {
-      setStateValue(state, "PlayerProfilesRosterFilter", rosterFilter.value);
       renderWorkspace();
     }
   };

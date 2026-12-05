@@ -375,46 +375,44 @@ test("Squad uses one availability column for the selected dates on desktop and m
   await expect(recorded).toHaveAttribute("title", "50% - 2 trainings");
 });
 
-test("Squad status filters use the displayed restriction and expected return date across both sections", async ({ page }) => {
+test("Squad Room uses the same search and group filter for Squad and Training guests", async ({ page }) => {
   const { view, search } = await openSquad(page, "light", 390);
   const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
-  const statusFilter = view.getByLabel("Filter by status");
-  const roleFilter = view.getByLabel("Filter by role group");
-  const rosterFilter = view.getByLabel("Filter by roster type");
-  await expect(statusFilter).toHaveValue("all");
-  await view.getByRole("button", { name: "Show 1", exact: true }).click();
-  await expect(row(managedGuest)).toBeVisible();
+  const tools = view.locator(".squad-list-tools");
+  const roleFilter = tools.getByRole("combobox", { name: "Filter by role group" });
+  const guestSection = view.locator('[data-squad-roster-section="temporary"]');
+  const guestToggle = guestSection.getByRole("button", { name: "Show 1", exact: true });
+  await expect(tools.getByRole("combobox")).toHaveCount(1);
+  await expect(roleFilter).toHaveValue("all");
+  await expect(roleFilter.locator("option:checked")).toHaveText("All groups");
+  await expect(guestToggle).toHaveAttribute("aria-expanded", "false");
+  await guestToggle.click();
+
+  await search.fill("QA");
+  await expect(row(injured)).toBeVisible();
+  await expect(row(available)).toBeVisible();
   await expect(row(internationalDuty)).toBeVisible();
-
-  await statusFilter.focus();
-  await statusFilter.selectOption("limited");
-  await expect(statusFilter).toBeFocused();
-  await expect(row(injured)).toBeVisible();
-  await expect(row(managedGuest)).toContainText("Managed load");
-  await expect(row(available)).toHaveCount(0);
-  await expect(row(internationalDuty)).toHaveCount(0);
-
-  await statusFilter.selectOption("return-date");
+  await expect(row(managedGuest)).toBeVisible();
   await expect(row(injured).locator(".squad-return-date")).toContainText("Expected back");
-  await expect(row(managedGuest)).toHaveCount(0);
-  await expect(row(available)).toHaveCount(0);
-  await roleFilter.selectOption("forward");
-  await expect(view.getByText("No players found. Adjust the search or filters.")).toBeVisible();
-  await expect(statusFilter).toHaveValue("return-date");
-  await roleFilter.selectOption("all");
-  await expect(row(injured)).toBeVisible();
+  await expect(row(managedGuest)).toContainText("Managed load");
 
-  await statusFilter.selectOption("limited");
+  await roleFilter.selectOption("forward");
+  await expect(row(injured)).toHaveCount(0);
+  await expect(guestSection).toHaveCount(0);
+  await expect(view.getByText("No players found. Adjust the search or filters.")).toBeVisible();
+  await expect(search).toHaveValue("QA");
+
+  await roleFilter.selectOption("defender");
+  await expect(row(injured)).toBeVisible();
+  await expect(row(managedGuest)).toBeVisible();
+
   await search.fill("Status QA Managed");
   await expect(row(managedGuest)).toBeVisible();
   await expect(row(injured)).toHaveCount(0);
-  await rosterFilter.selectOption("squad");
-  await expect(row(managedGuest)).toHaveCount(0);
-  await rosterFilter.selectOption("all");
-  await expect(row(managedGuest)).toBeVisible();
+  await expect(roleFilter).toHaveValue("defender");
 
   await search.clear();
-  await statusFilter.selectOption("all");
+  await roleFilter.selectOption("all");
   await expect(row(available)).toBeVisible();
   await expect(row(internationalDuty)).toBeVisible();
 });

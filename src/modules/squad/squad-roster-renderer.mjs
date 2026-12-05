@@ -2,8 +2,6 @@ import { renderSquadAvailabilityTrigger } from "./squad-availability-period-cont
 import { coachLabel, statusTone } from "../idp/idp-status-presentation.mjs";
 import { getIdpAttentionLink } from "../idp/idp-player-route.mjs";
 
-const limitedStatusKeys = new Set(["injured", "managed", "rehab", "unavailable"]);
-
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -254,23 +252,8 @@ export function createSquadRosterRenderer({
       medicalSnapshotsByPlayerId: summaries.medicalSnapshotsByPlayerId,
       idpStatuses: summaries.idpStatuses,
     };
-    let matchedPlayers = visiblePlayers;
-    const { statusFilter } = summaries;
-    if (statusFilter === "limited" || statusFilter === "return-date") {
-      const matchedSnapshots = new Map();
-      matchedPlayers = visiblePlayers.filter((player) => {
-        const snapshot = getRosterMedicalSnapshot(player, renderOptions);
-        const statusKey = getPlayerProfileEffectiveStatusFromSnapshot(player, snapshot);
-        const matches = statusFilter === "limited"
-          ? limitedStatusKeys.has(statusKey)
-          : Boolean(getExpectedReturnLabel(statusKey, snapshot));
-        if (matches) matchedSnapshots.set(player.id, snapshot);
-        return matches;
-      });
-      renderOptions.medicalSnapshotsByPlayerId = matchedSnapshots;
-    }
-    const squadPlayers = matchedPlayers.filter(playerProfileCountsInSquad);
-    const matchedPlayerIds = new Set(matchedPlayers.map((player) => player.id));
+    const squadPlayers = visiblePlayers.filter(playerProfileCountsInSquad);
+    const matchedPlayerIds = new Set(visiblePlayers.map((player) => player.id));
     const temporaryPlayers = getAllTemporaryPlayerProfiles().filter((player) => matchedPlayerIds.has(player.id));
     if (!squadPlayers.length && !temporaryPlayers.length) {
       return renderRosterSection({

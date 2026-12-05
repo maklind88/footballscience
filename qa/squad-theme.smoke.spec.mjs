@@ -77,6 +77,14 @@ async function openSquad(page, mode, width) {
         actor: "QA Coach",
         createdAt: "2026-09-13T18:00:00Z",
         changes: [{ field: "Primary role", from: "LB", to: "CB" }],
+      }, {
+        id: "qa-squad-profile-history-roster",
+        playerId: injured,
+        type: "profile-updated",
+        summary: "Updated shirt number",
+        actor: "QA Coach",
+        createdAt: "2026-09-14T16:00:00Z",
+        changes: [{ field: "Number", from: "14", to: "18" }],
       }],
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
@@ -84,9 +92,11 @@ async function openSquad(page, mode, width) {
       records: [{
         id: "qa-squad-theme-earlier-training", playerId: injured, date: "2026-09-10",
         activityType: "training", status: "available", participation: 100, actualParticipation: 100,
+        createdAt: "2026-09-10T16:00:00Z",
       }, {
         id: "qa-squad-theme-training", playerId: injured, date: "2026-09-14",
         activityType: "training", status: "unavailable", participation: 0, actualParticipation: 0,
+        createdAt: "2026-09-14T18:00:00Z",
       }, {
         id: "qa-squad-theme-guest-training", playerId: managedGuest, date: "2026-09-14",
         activityType: "training", status: "modified", participation: 75, actualParticipation: 75,
@@ -454,7 +464,7 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
     }
 
     async function capturePanel(key) {
-      if (width === 1440 || ["overview", "medical", "notes", "history"].includes(key)) {
+      if (width === 1440 || ["overview", "medical", "notes", "history", "history-expanded"].includes(key)) {
         await dialog.screenshot({ path: testInfo.outputPath(`profile-${key}.png`), animations: "disabled" });
       }
     }
@@ -504,10 +514,66 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
 
     await openPanel("history", "Player Work History");
     const history = dialog.getByRole("list", { name: "History for Contrast QA Injured" });
-    await expect(history.getByText("Updated training role", { exact: true })).toBeVisible();
-    await expect(history.getByText("Squad Room · QA Coach", { exact: true })).toBeVisible();
+    const visibleDays = history.locator("[data-squad-history-day]:visible");
+    const dayKeys = () => visibleDays.evaluateAll((days) => days.map((day) => day.querySelector("h3 time")?.dateTime));
+    const event = (source) => history.locator(`[data-squad-history-source="${source}"]`);
+    const roleEdit = event("squad").filter({ hasText: "Updated training role" });
+    const disclosure = roleEdit.locator("details");
+    const summary = disclosure.locator("summary");
+    const body = disclosure.locator(".squad-history-details");
+    const filter = (source) => dialog.locator(`button[data-squad-history-filter="${source}"]`);
+    const allDays = ["2026-09-14", "2026-09-13", "2026-09-10", "2026-09-01"];
+    await expect.poll(dayKeys).toEqual(allDays);
+    const latestEntries = visibleDays.first().locator("summary");
+    await expect(latestEntries).toHaveText([/Medical recommendation/, /Updated shirt number/]);
+    await expect(roleEdit).toHaveCSS("display", "grid");
+    await expect(summary).toContainText(/Squad Room/);
+    await expect(summary).toContainText(/QA Coach/);
+    await expect(disclosure).toHaveJSProperty("open", false);
+    await expect(body).toBeHidden();
+    await expect(filter("all")).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.locator("#playerProfileEditForm")).toBeHidden();
     await capturePanel("history");
+
+    await summary.press("Enter");
+    await expect(disclosure).toHaveJSProperty("open", true);
+    await expect(body).toBeVisible();
+    await expect(body).toContainText(/Primary role/);
+    await expect(summary).toHaveCSS("outline-style", "solid");
+    await expect(summary).toHaveCSS("outline-width", "2px");
+    await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+    await capturePanel("history-expanded");
+    await summary.press("Space");
+    await expect(disclosure).toHaveJSProperty("open", false);
+    await expect(summary).toBeFocused();
+
+    await filter("squad").press("Enter");
+    await expect(filter("squad")).toHaveAttribute("aria-pressed", "true");
+    await expect(filter("all")).toHaveAttribute("aria-pressed", "false");
+    await expect(filter("squad")).toBeFocused();
+    await expect.poll(dayKeys).toEqual(["2026-09-14", "2026-09-13"]);
+    await expect(history.locator('[data-squad-history-source="medical"]:visible')).toHaveCount(0);
+
+    await filter("medical").press("Enter");
+    await expect(filter("medical")).toHaveAttribute("aria-pressed", "true");
+    await expect(filter("squad")).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(dayKeys).toEqual(["2026-09-14", "2026-09-10", "2026-09-01"]);
+    await expect(history.locator('[data-squad-history-source="squad"]:visible')).toHaveCount(0);
+
+    await filter("all").press("Enter");
+    await expect(filter("all")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(dayKeys).toEqual(allDays);
+
+    const lastSummary = history.locator("summary:visible").last();
+    const remove = dialog.getByRole("button", { name: "Remove player", exact: true });
+    await lastSummary.press("Tab");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(lastSummary).toBeFocused();
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

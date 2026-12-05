@@ -1,6 +1,7 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
 import { createSquadAvailabilityPeriodControls } from "./squad-availability-period-controls.mjs";
+import { handleSquadHistoryFilter } from "./squad-profile-history-renderer.mjs";
 import { closeSecondaryRolePopover, prepareSecondaryRolePopover, syncSecondaryRoleExpanded, updateSecondaryRolePopover } from "./squad-secondary-role-popover.mjs";
 
 export const playerProfileTextDraftStorageKey = "football-player-profile-text-drafts-v1";
@@ -60,7 +61,7 @@ function syncNewPlayerTemporaryFields(form, rosterType) {
 
 function getDialogFocusableElements(dialog) {
   return Array.from(dialog?.querySelectorAll?.(
-    'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), details > summary:first-of-type, [tabindex]:not([tabindex="-1"])'
   ) || []).filter((element) =>
     element.getAttribute?.("aria-hidden") !== "true" && !element.closest?.("[hidden]")
     && (!element.getClientRects || element.getClientRects().length > 0)
@@ -145,7 +146,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onClick = async (event) => {
-    if (availabilityPeriodControls.click(event) || prepareSecondaryRolePopover(event)) return;
+    if (availabilityPeriodControls.click(event) || prepareSecondaryRolePopover(event) || handleSquadHistoryFilter(event)) return;
     const retrySave = event.target.closest("[data-player-profile-retry-save]");
     if (retrySave) {
       const result = actions.savePlayerProfileEditForm?.(retrySave.closest("#playerProfileEditForm"));

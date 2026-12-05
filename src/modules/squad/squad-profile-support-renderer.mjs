@@ -1,5 +1,6 @@
 import { playerProfileRoleFamilies } from "./player-profile-options.mjs";
 import { createSquadPlayerHistoryTimeline } from "./squad-player-history-timeline.mjs";
+import { renderSquadPlayerHistory } from "./squad-profile-history-renderer.mjs";
 
 const profileTabIcons = {
   overview: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-9 0v10"/>',
@@ -20,7 +21,6 @@ const defaultEscapeHtml = (value) =>
 
 export function createSquadProfileSupportRenderer({
   escapeHtml = defaultEscapeHtml,
-  formatPlayerProfileChangeTime,
   formatMedicalDateLabel = (value) => String(value || ""),
   getActiveTab,
   getMedicalPlayerInjuryPlans = () => [],
@@ -37,9 +37,6 @@ export function createSquadProfileSupportRenderer({
   playerProfileTabOptions = [],
   resolvePlayerWorkActorLabel = (_actorId, fallback = "Football Science") => fallback,
 } = {}) {
-  const formatHistoryTime = (value) =>
-    typeof formatPlayerProfileChangeTime === "function" ? formatPlayerProfileChangeTime(value) : String(value || "");
-
   const renderRoleOptions = (selectedRole = "") =>
     playerProfileRoleOptions
       .map((role) => `<option value="${escapeHtml(role)}" ${role === selectedRole ? "selected" : ""}>${escapeHtml(role)}</option>`)
@@ -168,33 +165,6 @@ export function createSquadProfileSupportRenderer({
     </article>`;
   };
 
-  const renderHistoryRows = (entries = []) => {
-    if (!entries.length) {
-      return '<p class="squad-change-empty">No player work has been recorded yet.</p>';
-    }
-    return entries.map((entry) => `
-      <li class="squad-change-row squad-work-history-row">
-        <header>
-          <div>
-            <strong>${escapeHtml(entry.title || "Player work updated")}</strong>
-            <p class="squad-work-history-meta">
-              <span>${escapeHtml(entry.module || "Player")} · ${escapeHtml(entry.actor || "Football Science")}</span>
-              <time datetime="${escapeHtml(entry.createdAt)}">${escapeHtml(formatHistoryTime(entry.createdAt))}</time>
-            </p>
-          </div>
-          <em>${escapeHtml(entry.typeLabel || "update")}</em>
-        </header>
-        ${entry.summary ? `<p class="squad-work-history-summary">${escapeHtml(entry.summary)}</p>` : ""}
-        ${entry.details.length ? `<dl class="squad-change-diff">
-          ${entry.details.slice(0, 8).map((detail) => `
-            <div>
-              <dt>${escapeHtml(detail.label)}</dt>
-              <dd>${escapeHtml(detail.value)}</dd>
-            </div>`).join("")}
-        </dl>` : ""}
-      </li>`).join("");
-  };
-
   const renderHistoryPanel = (player) => {
     const playerEntries = createSquadPlayerHistoryTimeline({
       player,
@@ -206,17 +176,7 @@ export function createSquadProfileSupportRenderer({
       formatMedicalDateLabel,
       resolveActorLabel: resolvePlayerWorkActorLabel,
     });
-    return `
-    <article class="squad-profile-section squad-profile-information squad-change-history">
-      <h2 class="squad-profile-information-title">Player Work History</h2>
-      <div class="squad-change-history-grid squad-change-history-grid-single">
-        ${playerEntries.length
-          ? `<ol class="squad-change-list" role="list" aria-label="History for ${escapeHtml(player.name)}">
-            ${renderHistoryRows(playerEntries)}
-          </ol>`
-          : renderHistoryRows()}
-      </div>
-    </article>`;
+    return renderSquadPlayerHistory({ name: player.name, entries: playerEntries, escapeHtml });
   };
 
   const renderTabs = () => `
@@ -348,8 +308,6 @@ ${escapeHtml(tab.label)}
     renderOptionSet,
     renderMedicalPanel,
     renderFuturePanel,
-    renderChangeLogRows: renderHistoryRows,
-    renderHistoryRows,
     renderHistoryPanel,
     renderTabs,
     renderNewPlayerCard,

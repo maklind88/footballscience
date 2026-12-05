@@ -3417,7 +3417,7 @@ export async function handleClick(event, context = activeContext) {
     const mode = planModeTrigger.dataset.gameplanPlanMode || "edit";
     setGameplanPlanMode(mode);
     rerenderGameplan();
-    document.querySelector('#gameplanWorkspace [data-gameplan-plan-mode][aria-pressed="true"]')?.focus();
+    document.querySelector("#gameplanWorkspace .gp-command-tools [data-gameplan-plan-mode]")?.focus();
     return;
   }
   if (event.target.closest("[data-gameplan-add-staff]")) {

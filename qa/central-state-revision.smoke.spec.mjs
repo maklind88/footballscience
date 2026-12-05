@@ -567,14 +567,14 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
     const focus = await openPlan(page);
     const status = page.locator("[data-gameplan-sync-status]");
     const edit = page.getByRole("button", { name: "Edit plan", exact: true });
-    const briefing = page.getByRole("button", { name: "Briefing", exact: true });
+    const done = page.getByRole("button", { name: "Done", exact: true });
     const add = focus.getByRole("button", { name: "Add focus", exact: true });
     const principle = focus.getByRole("textbox", { name: "Principle", exact: true });
     await edit.click();
     await add.click();
     await expect.poll(() => bases).toEqual([7]);
     await principle.fill("Press together on the first pass");
-    await briefing.click();
+    await done.click();
     await expect(status).toHaveText("Saving...");
     await expect(status).toBeVisible();
     expect(bases).toEqual([7]);
@@ -589,7 +589,7 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
     await principle.fill("Press together on the back pass");
     await expect(status).toBeEmpty();
     expect(serverPrinciples()).toEqual(["Press together on the back pass"]);
-    await briefing.click();
+    await done.click();
     await page.reload({ waitUntil: "domcontentloaded" });
     await openPlan(page);
     await expect(focus).toContainText("Press together on the back pass");

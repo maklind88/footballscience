@@ -36,15 +36,6 @@ function getTargetLabel(item = {}, playersById = new Map()) {
   return "Team";
 }
 
-function renderPlanModeSwitch({ mode }) {
-  return `
-    <div class="gp-command-mode" aria-label="Plan mode">
-      <button type="button" class="${mode === "briefing" ? "is-active" : ""}" aria-pressed="${mode === "briefing"}" data-gameplan-plan-mode="briefing">Briefing</button>
-      <button type="button" class="${mode === "edit" ? "is-active" : ""}" aria-pressed="${mode === "edit"}" data-gameplan-plan-mode="edit">Edit plan</button>
-    </div>
-  `;
-}
-
 export function renderGameplanCommandHeader(model = {}) {
   const { plan, fixtureView, isPreview, canCreate, escapeHtml, formatDate, syncLabel = "" } = model;
   const identity = renderWorkspaceTopCardIdentity({ title: "Gameplan" });
@@ -95,6 +86,9 @@ export function renderGameplanCommandHeader(model = {}) {
 
 export function renderGameplanCommandTabs(model = {}) {
   const { activeTab = "plan", canEdit, canDelete, mode, plan, escapeHtml } = model;
+  const isEditing = mode === "edit";
+  const showEditAction = activeTab === "plan" && canEdit;
+  const showDelete = activeTab === "plan" && isEditing && canDelete;
   const tabs = [
     ["plan", "Plan"],
     ["staff", "Staff"],
@@ -103,19 +97,15 @@ export function renderGameplanCommandTabs(model = {}) {
   ];
   return `
     <div class="gp-command-toolbar">
-    <nav class="gp-command-tabs" aria-label="Gameplan sections">
-      ${tabs
-        .map(
-          ([tab, label]) =>
-            `<button type="button" class="${activeTab === tab ? "is-active" : ""}" ${activeTab === tab ? 'aria-current="page"' : ""} data-gameplan-tab="${tab}">${label}</button>`
-        )
-        .join("")}
-    </nav>
-    <div class="gp-command-tools">
-      ${activeTab === "plan" && canEdit ? renderPlanModeSwitch(model) : ""}
-      ${activeTab === "plan" && mode === "edit" && canDelete
-        ? `<button type="button" class="gp-command-delete" data-gameplan-delete="${escapeHtml(plan.id)}">Delete plan</button>` : ""}
-    </div>
+      <nav class="gp-command-tabs" aria-label="Gameplan sections">
+        ${tabs.map(([tab, label]) =>
+          `<button type="button"${activeTab === tab ? ' aria-current="page"' : ""} data-gameplan-tab="${tab}">${label}</button>`
+        ).join("")}
+      </nav>
+      ${showEditAction || showDelete ? `<div class="gp-command-tools" role="group" aria-label="Plan actions">
+        ${showDelete ? `<button type="button" class="gp-command-delete" data-gameplan-delete="${escapeHtml(plan.id)}">Delete plan</button>` : ""}
+        ${showEditAction ? `<button type="button" class="${isEditing ? "gp-command-primary" : "gp-command-secondary"}" data-gameplan-plan-mode="${isEditing ? "briefing" : "edit"}">${isEditing ? "Done" : "Edit plan"}</button>` : ""}
+      </div>` : ""}
     </div>
   `;
 }

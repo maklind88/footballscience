@@ -260,6 +260,55 @@ test("Gameplan preview keeps the create action with the fixture and groups unset
   await expect(view.getByRole("navigation", { name: "Gameplan sections" })).toBeVisible();
 });
 
+test("Gameplan keeps one clear current section and separates plan actions", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
+  await seedGameplanEvidenceSources(page, true);
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+
+  const toolbar = page.locator("#gameplanWorkspace .gp-command-toolbar");
+  const nav = toolbar.getByRole("navigation", { name: "Gameplan sections" });
+  const tabs = nav.getByRole("button");
+  const current = nav.locator('[aria-current="page"]');
+  const actions = toolbar.getByRole("group", { name: "Plan actions" });
+  const edit = actions.getByRole("button", { name: "Edit plan", exact: true });
+  const done = actions.getByRole("button", { name: "Done", exact: true });
+  await expect(tabs).toHaveText(["Plan", "Staff", "Player Brief", "Matchday"]);
+  await expect(current).toHaveText("Plan");
+  await expect(actions.getByRole("button")).toHaveCount(1);
+  await edit.press("Enter");
+  await expect(done).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Match intention", exact: true })).toBeVisible();
+  await done.press("Enter");
+  await expect(edit).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Match intention", exact: true })).toHaveCount(0);
+
+  for (const name of ["Staff", "Player Brief", "Matchday"]) {
+    await nav.getByRole("button", { name, exact: true }).press("Enter");
+    await expect(current).toHaveText(name);
+    await expect(current).toBeFocused();
+    await expect(actions).toHaveCount(0);
+  }
+  expect(await current.evaluate((button) => getComputedStyle(button).backgroundColor))
+    .not.toBe(await tabs.first().evaluate((button) => getComputedStyle(button).backgroundColor));
+  await toolbar.screenshot({ path: testInfo.outputPath("gameplan-navigation-desktop.png") });
+
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(current).toBeVisible();
+  expect(await nav.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll("button"), (button) => {
+      const rect = button.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      return rect.height >= 44 && rect.left >= bounds.left && rect.right <= bounds.right + 1 &&
+        Math.abs(rect.top - bounds.top) < 1 && label.getClientRects().length === 1;
+    }).every(Boolean);
+  })).toBe(true);
+  await toolbar.screenshot({ path: testInfo.outputPath("gameplan-navigation-mobile.png") });
+});
+
 test("Gameplan Player Brief portal is audience-gated and records player receipts", async ({ context, page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -288,7 +337,7 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(focusPanel.locator(".gp-command-focus-item")).toHaveCount(3);
   await expect(focusPanel.getByText("Draft", { exact: true })).toHaveCount(3);
   await expect(page.locator("#gameplanWorkspace [data-gameplan-tab]")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Edit plan", exact: true })).toBeVisible();
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toHaveCount(0);
   await page.locator('[data-gameplan-plan-mode="edit"]').click();
   await expect(preparation).not.toContainText(/QA previous match/);
@@ -447,7 +496,7 @@ test("existing plans can use, edit and clear training suggestions", async ({ pag
   const principleField = focusPanel.getByRole("textbox", { name: "Principle", exact: true }).last();
   await expect(principleField).toBeFocused();
   await principleField.fill("Keep the first pass simple");
-  await page.getByRole("button", { name: "Briefing", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(focusPanel).toContainText("Keep the first pass simple");
   await page.getByRole("button", { name: "Edit plan", exact: true }).click();
   for (let index = 0; index < 3; index += 1) await remove.first().click();

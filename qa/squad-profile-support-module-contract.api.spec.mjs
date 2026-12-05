@@ -75,8 +75,8 @@ test("Squad profile support renderer owns option lists, support panels, and add-
       trainingAvailability: {
         hasData: true,
         loggedCount: 2,
-        week: { average: 75, count: 2 },
-        month: { average: 75, count: 2 },
+        week: { average: null, count: 0 },
+        month: { average: 0, count: 2 },
         season: { average: 75, count: 2 },
         lastTwoWeeks: { average: 75, count: 2 },
         lastFive: { average: 75, count: 2 },
@@ -114,8 +114,8 @@ test("Squad profile support renderer owns option lists, support panels, and add-
   expect(medicalPanel).toContain("Training availability");
   expect(medicalPanel).toContain("squad-training-availability-windows");
   expect(medicalPanel).toContain('style="--availability:75%"');
-  expect(medicalPanel).toContain("<span>7d</span>");
-  expect(medicalPanel).toContain("<strong>75%</strong>");
+  expect(medicalPanel).toMatch(/<span>7d<\/span>\s*<strong>–<\/strong>/);
+  expect(medicalPanel).toMatch(/<span>30d<\/span>\s*<strong>0%<\/strong>/);
   expect(renderer.renderFuturePanel(player)).toContain("Match / Load / Analysis");
   const historyPanel = renderer.renderHistoryPanel(player);
   expect(historyPanel).toContain("Player Work History");

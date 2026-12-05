@@ -43,7 +43,20 @@ async function openSquad(page, mode, width) {
   await page.clock.setFixedTime(new Date("2026-09-15T16:00:00Z"));
   await page.addInitScript(({ injured, available, managedGuest, internationalDuty }) => {
     const players = [
-      { id: injured, name: "Contrast QA Injured", primaryRole: "CB", secondaryRoles: ["LB", "6"] },
+      {
+        id: injured,
+        name: "Contrast QA Injured",
+        primaryRole: "CB",
+        secondaryRoles: ["LB", "6"],
+        idp: { status: "active" },
+        coachNotes: "Check in before the next training session.",
+        futureData: {
+          analysisNotes: "Review first-half positioning.",
+          performanceNotes: "Monitor high-speed running.",
+          scoutingNotes: "Track build-up decisions.",
+          matchData: [{ id: "qa-match" }],
+        },
+      },
       { id: available, name: "Contrast QA Available", primaryRole: "CB" },
       { id: managedGuest, name: "Status QA Managed", primaryRole: "CB", status: "managed", rosterType: "guest", countsInSquad: false },
       { id: internationalDuty, name: "Status QA International", primaryRole: "CB", status: "national-team" },
@@ -54,7 +67,17 @@ async function openSquad(page, mode, width) {
     localStorage.setItem("football-platform-theme-mode-v1", "auto");
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
       schemaVersion: 3, rosterVersion: "qa-squad-theme", selectedPlayerId: injured,
-      players, removedPlayerIds: [],
+      players,
+      removedPlayerIds: [],
+      changeLog: [{
+        id: "qa-squad-profile-history",
+        playerId: injured,
+        type: "profile-updated",
+        summary: "Updated training role",
+        actor: "QA Coach",
+        createdAt: "2026-09-13T18:00:00Z",
+        changes: [{ field: "Primary role", from: "LB", to: "CB" }],
+      }],
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
       players,
@@ -385,6 +408,121 @@ test("Squad status filters use the displayed restriction and expected return dat
   await expect(row(available)).toBeVisible();
   await expect(row(internationalDuty)).toBeVisible();
 });
+
+for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
+  test(`Squad profile presents each tab and keeps keyboard focus at ${width}px in ${mode}`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { view } = await openSquad(page, mode, width);
+    const player = view.locator(`[data-player-profile-select="${injured}"]`);
+    const dialog = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+    const close = dialog.getByRole("button", { name: "Close player profile" });
+    const tabs = dialog.locator(".squad-profile-tabs");
+    const tab = (key) => tabs.locator(`[data-player-profile-tab="${key}"]`);
+
+    await player.press("Enter");
+    await expect(close).toBeFocused();
+    await expect(tabs.getByRole("button")).toHaveText(["Overview", "IDP", "Medical", "Performance", "Notes", "History"]);
+    await expect(tabs.locator('button svg[aria-hidden="true"]')).toHaveCount(6);
+    await expect.poll(() => tabs.evaluate((nav, narrow) => {
+      const navBounds = nav.getBoundingClientRect();
+      const icons = Array.from(nav.querySelectorAll("button svg"), (icon) => icon.getBoundingClientRect());
+      const buttons = Array.from(nav.querySelectorAll("button"), (button) => button.getBoundingClientRect());
+      return {
+        allIconsCompact: icons.every(({ width, height }) => width > 0 && width <= 24 && height > 0 && height <= 24),
+        allTabsFit: nav.scrollWidth <= nav.clientWidth + 1 && buttons.every(({ left, right, top, bottom }) =>
+          left >= navBounds.left - 1 && right <= navBounds.right + 1 && top >= navBounds.top - 1 && bottom <= navBounds.bottom + 1
+        ),
+        touchTargets: !narrow || buttons.every(({ width, height }) => width >= 44 && height >= 44),
+      };
+    }, width < 760)).toEqual({ allIconsCompact: true, allTabsFit: true, touchTargets: true });
+
+    async function checkPanel(key, title) {
+      await expect(tabs.locator('[aria-current="true"]')).toHaveCount(1);
+      await expect(tab(key)).toHaveAttribute("aria-current", "true");
+      await expect(dialog.locator(".squad-player-workbench")).toHaveAttribute("data-active-tab", key);
+      const heading = dialog.getByRole("heading", { name: title, exact: true });
+      await expect(heading).toHaveCount(1);
+      await expect(heading).toBeVisible();
+      await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+      if (key !== "history") await expect(dialog.locator("[data-player-profile-remove]")).toHaveCount(0);
+    }
+
+    async function openPanel(key, title) {
+      await tab(key).press("Enter");
+      await checkPanel(key, title);
+      await expect(tab(key)).toBeFocused();
+    }
+
+    async function capturePanel(key) {
+      if (width === 1440 || ["overview", "medical", "notes", "history"].includes(key)) {
+        await dialog.screenshot({ path: testInfo.outputPath(`profile-${key}.png`), animations: "disabled" });
+      }
+    }
+
+    const overviewName = dialog.getByRole("textbox", { name: "Name", exact: true });
+    await checkPanel("overview", "Profile settings");
+    await expect(overviewName).toHaveValue("Contrast QA Injured");
+    await expect(dialog.getByRole("combobox", { name: "Primary role" })).toHaveValue("CB");
+    await expect(dialog.locator('input[name="secondaryRoles"][value="LB"]')).toBeChecked();
+    await capturePanel("overview");
+
+    await openPanel("idp", "Player Development");
+    await expect(overviewName).toBeHidden();
+    await expect(dialog.getByRole("combobox", { name: "IDP status" })).toHaveValue("active");
+    const idpLink = dialog.getByRole("link", { name: "Open Player Development" });
+    await expect(idpLink).toHaveAttribute("href", `?workspace=idp&idpPlayer=${injured}`);
+    await capturePanel("idp");
+
+    await openPanel("medical", "Medical Snapshot");
+    const medical = dialog.locator(".squad-medical-snapshot");
+    await expect(medical.getByText("Current availability", { exact: true })).toBeVisible();
+    await expect(medical.getByRole("heading", { name: "Plan and recommendations" })).toBeVisible();
+    await expect(medical.getByText("Expected return", { exact: true })).toBeVisible();
+    await expect(medical.getByRole("heading", { name: "Training availability" })).toBeVisible();
+    await expect(dialog.locator("#playerProfileEditForm")).toBeHidden();
+    await capturePanel("medical");
+
+    await openPanel("performance", "Performance notes");
+    const records = dialog.locator(".squad-performance-records");
+    await expect(records.getByRole("heading", { name: "Match / Load / Analysis" })).toBeVisible();
+    const matchRecords = records.locator("dl > div").filter({ hasText: "Match records" }).locator("dd");
+    await expect(matchRecords).toHaveText("1");
+    await expect(dialog.getByRole("textbox", { name: "Performance notes" })).toHaveValue("Monitor high-speed running.");
+    await expect(dialog.getByRole("textbox", { name: "Scouting / analysis notes" })).toHaveValue("Track build-up decisions.");
+    const plan = dialog.getByRole("link", { name: "Open performance plan" });
+    await expect(plan).toHaveAttribute("href", `?workspace=performance-room&performancePlayer=${injured}`);
+    await capturePanel("performance");
+
+    await openPanel("notes", "Staff notes");
+    await expect(dialog.getByRole("textbox", { name: "Coach notes" })).toHaveValue("Check in before the next training session.");
+    const analysisNotes = dialog.getByRole("textbox", { name: "Analysis notes", exact: true });
+    await expect(analysisNotes).toHaveValue("Review first-half positioning.");
+    await expect(dialog.getByRole("textbox", { name: "Performance notes" })).toBeHidden();
+    await capturePanel("notes");
+    await analysisNotes.press("Tab");
+    await expect(close).toBeFocused();
+
+    await openPanel("history", "Player Work History");
+    const history = dialog.getByRole("list", { name: "History for Contrast QA Injured" });
+    await expect(history.getByText("Updated training role", { exact: true })).toBeVisible();
+    await expect(history.getByText("Squad Room · QA Coach", { exact: true })).toBeVisible();
+    await expect(dialog.locator("#playerProfileEditForm")).toBeHidden();
+    await capturePanel("history");
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(player).toBeFocused();
+
+    if (width === 1440) {
+      await player.press("Enter");
+      await tab("idp").press("Enter");
+      await idpLink.press("Enter");
+      await page.waitForURL((url) => url.searchParams.get("workspace") === "idp" && url.searchParams.get("idpPlayer") === injured);
+      const development = page.locator('[data-workspace-view="idp"].is-active');
+      await expect(development.getByRole("heading", { name: "Contrast QA Injured", exact: true })).toBeVisible({ timeout: 45_000 });
+    }
+  });
+}
 
 for (const width of [1440, 1024, 390, 320]) {
   for (const mode of ["light", "dark"]) {

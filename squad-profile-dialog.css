@@ -1,0 +1,272 @@
+.platform-player-profiles-view .squad-edit-player-modal {
+  width: min(66rem, 100%);
+  gap: 0;
+  padding: 0;
+  border-radius: 16px;
+}
+
+.squad-edit-player-modal .squad-profile-modal-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+
+.squad-edit-player-modal .squad-player-workbench {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+}
+
+.squad-edit-player-modal .squad-profile-identity {
+  padding: 1.05rem 1.3rem;
+  border: 0;
+  border-radius: 0;
+}
+
+.squad-edit-player-modal .squad-profile-identity header {
+  gap: .9rem;
+  padding-inline-end: 3.25rem;
+}
+
+.squad-edit-player-modal .squad-profile-identity h2 {
+  margin: 0 0 .25rem;
+  color: var(--fs-text-strong);
+  font-size: clamp(1.15rem, 2.2vw, 1.65rem);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.squad-edit-player-modal .squad-profile-identity header > div > span {
+  color: var(--fs-text-muted);
+  font-size: .82rem;
+  font-weight: 550;
+}
+
+.squad-edit-player-modal .squad-profile-avatar {
+  width: 3.65rem;
+  height: 3.65rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 11px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+}
+
+.squad-edit-player-modal .squad-profile-avatar img {
+  background: transparent;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.platform-player-profiles-view .squad-edit-player-modal .squad-profile-modal-close {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fs-text-strong);
+  box-shadow: none;
+}
+
+.platform-player-profiles-view .squad-edit-player-modal .squad-profile-modal-close:hover {
+  background: var(--fs-button-bg-hover);
+}
+
+.squad-edit-player-modal .squad-profile-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .22rem;
+  padding: .4rem 1.3rem;
+  border: 0;
+  border-block: 1px solid var(--fs-border);
+  border-radius: 0;
+  overflow: visible;
+}
+
+.squad-edit-player-modal .squad-profile-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .35rem .26rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.squad-edit-player-modal .squad-profile-tabs svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  flex: none;
+}
+
+.squad-edit-player-modal .squad-profile-content {
+  display: grid;
+  align-content: start;
+  gap: .8rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem 1.3rem;
+  background: var(--fs-page-bg);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.squad-edit-player-modal .squad-editor-section[hidden] {
+  display: none;
+}
+
+.squad-edit-player-modal .squad-editor-section {
+  padding: 1rem;
+}
+
+.squad-edit-player-modal :is(.squad-profile-panel-title, .squad-performance-plan-card h3) {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1.04rem;
+  font-weight: 750;
+}
+
+.squad-edit-player-modal .squad-profile-overview {
+  --squad-overview-control-height: 2.7rem;
+  grid-template-columns: minmax(13.5rem, 1fr) minmax(0, 1.9fr);
+  grid-template-areas: "details roles" "roster roles";
+  gap: .7rem 1rem;
+  align-items: start;
+}
+
+.squad-edit-player-modal .squad-overview-details { grid-area: details; }
+.squad-edit-player-modal .squad-overview-roster { grid-area: roster; }
+.squad-edit-player-modal .squad-overview-roles { grid-area: roles; }
+
+.squad-edit-player-modal :is(.squad-overview-details, .squad-overview-roles, .squad-overview-roster) .squad-overview-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .68rem;
+}
+
+.squad-edit-player-modal .squad-overview-details label:first-child { grid-column: 1 / -1; }
+
+.squad-edit-player-modal .squad-idp-editor {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: .8rem 1rem;
+}
+
+.squad-edit-player-modal .squad-idp-status-control {
+  margin: 0;
+  min-width: 0;
+  align-content: start;
+  gap: .4rem;
+  color: var(--fs-text-muted);
+  font-size: .76rem;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.squad-edit-player-modal .squad-profile-form .squad-idp-status-select {
+  min-height: 2.7rem;
+  border-radius: 7px;
+  background: var(--fs-input-bg) !important;
+  color: var(--fs-text-strong);
+  font-size: .84rem;
+  font-weight: 650;
+}
+
+.squad-edit-player-modal .squad-idp-profile-action {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: .55rem;
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+}
+
+.squad-edit-player-modal .squad-idp-profile-action p {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .84rem;
+}
+
+.squad-edit-player-modal .squad-profile-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .48rem .72rem;
+  border-radius: 7px;
+  background: var(--fs-control-selection) !important;
+  color: var(--fs-control-selection-text) !important;
+  box-shadow: none;
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.squad-edit-player-modal .squad-profile-action:hover { text-decoration: underline; }
+
+.squad-edit-player-modal .squad-performance-plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: .8rem 1rem;
+}
+
+.squad-edit-player-modal :is(.squad-idp-editor, .squad-data-editor, .squad-notes-editor) {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) .squad-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+}
+
+.squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) textarea {
+  min-height: 7.5rem;
+  resize: vertical;
+  font-size: .88rem;
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .squad-edit-player-modal .squad-profile-overview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "details" "roles" "roster";
+  }
+
+  .squad-edit-player-modal .squad-profile-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .squad-edit-player-modal :is(.squad-idp-editor, .squad-data-editor .squad-form-grid, .squad-notes-editor .squad-form-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .platform-player-profiles-view .squad-edit-player-modal { padding: 0; }
+
+  .squad-edit-player-modal .squad-profile-identity {
+    padding: max(.82rem, env(safe-area-inset-top)) .8rem .65rem;
+  }
+
+  .squad-edit-player-modal .squad-profile-avatar { inline-size: 3rem; block-size: 3rem; }
+  .squad-edit-player-modal .squad-profile-identity header { gap: .55rem; }
+  .squad-edit-player-modal .squad-profile-tabs { padding: .25rem .55rem; }
+  .squad-edit-player-modal .squad-profile-tabs button { font-size: .73rem; }
+  .squad-edit-player-modal .squad-profile-tabs svg { inline-size: .9rem; block-size: .9rem; }
+
+  .squad-edit-player-modal .squad-profile-content {
+    padding: .6rem .65rem max(.8rem, env(safe-area-inset-bottom));
+    scrollbar-gutter: auto;
+  }
+
+  .squad-edit-player-modal .squad-editor-section { padding: .75rem; }
+}

@@ -59,8 +59,11 @@ function syncNewPlayerTemporaryFields(form, rosterType) {
 
 function getDialogFocusableElements(dialog) {
   return Array.from(dialog?.querySelectorAll?.(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  ) || []).filter((element) => element.getAttribute?.("aria-hidden") !== "true" && !element.closest?.("[hidden]"));
+    'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  ) || []).filter((element) =>
+    element.getAttribute?.("aria-hidden") !== "true" && !element.closest?.("[hidden]")
+    && (!element.getClientRects || element.getClientRects().length > 0)
+  );
 }
 
 export function bindPlayerProfileRuntimeBindings(deps = {}) {
@@ -171,6 +174,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       setStateValue(state, "PlayerProfileActiveTab", helpers.normalizePlayerProfileTab?.(tabButton.dataset.playerProfileTab));
       renderWorkspace();
       setStateValue(state, "PlayerProfileAutosaveLastSignature", helpers.getPlayerProfileFormSignature?.(workspaceElement.querySelector("#playerProfileEditForm")));
+      workspaceElement.querySelector('.squad-profile-tabs [aria-current="true"]')?.focus({ preventScroll: true });
       return;
     }
     if (event.target.closest("[data-squad-data-export]")) {

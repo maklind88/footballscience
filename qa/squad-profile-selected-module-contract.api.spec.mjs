@@ -63,7 +63,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
   expect(panelMarkup).toContain("squad-player-workbench");
   expect(panelMarkup).toContain('id="playerProfileEditForm"');
   expect(panelMarkup).toContain('name="playerId"');
-  expect(panelMarkup).toContain("Planning Profile");
+  expect(panelMarkup).toContain("Profile settings");
   expect(panelMarkup.match(/<section class="squad-overview-group(?: [^"]*)?"/g)).toHaveLength(3);
   expect(panelMarkup).toContain("Player details");
   expect(panelMarkup).toContain("Position &amp; roles");
@@ -107,7 +107,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
 
   activeTabKey = "idp";
   const idpPanelMarkup = renderer.renderSelectedPanel(player);
-  expect(idpPanelMarkup).toContain("Player Development Status");
+  expect(idpPanelMarkup).toContain("Player Development");
   expect(idpPanelMarkup).toContain("squad-idp-status-control");
   expect(idpPanelMarkup).toContain('name="idpStatus"');
   expect(idpPanelMarkup).not.toContain("Player Development System");

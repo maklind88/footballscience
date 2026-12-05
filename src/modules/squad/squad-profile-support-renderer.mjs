@@ -1,6 +1,15 @@
 import { playerProfileRoleFamilies } from "./player-profile-options.mjs";
 import { createSquadPlayerHistoryTimeline } from "./squad-player-history-timeline.mjs";
 
+const profileTabIcons = {
+  overview: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-9 0v10"/>',
+  idp: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l8-8"/>',
+  medical: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M9 6V4h6v2m-3 4v6m-3-3h6"/>',
+  performance: '<path d="M4 4v16h16M7 15l4-4 3 2 5-7"/>',
+  notes: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
+  history: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6m2-3v5l3 2"/>',
+};
+
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -68,169 +77,122 @@ export function createSquadProfileSupportRenderer({
       .map((option) => `<option value="${escapeHtml(option.key)}" ${option.key === selectedKey ? "selected" : ""}>${escapeHtml(option.label)}</option>`)
       .join("");
 
+  const renderAvailabilityWindow = (label, item = {}) => {
+    const value = item?.average;
+    const numericAverage = value == null ? NaN : Number(value);
+    const average = Number.isFinite(numericAverage) ? Math.max(0, Math.min(100, numericAverage)) : null;
+    const tone = average === null ? "empty" : average >= 85 ? "high" : average >= 65 ? "medium" : "low";
+    return `
+    <div class="squad-training-availability-window is-${tone}" style="--availability:${average ?? 0}%">
+      <span>${escapeHtml(label)}</span>
+      <strong>${average === null ? "–" : `${average}%`}</strong>
+      <i aria-hidden="true"></i>
+    </div>`;
+  };
+
+  const renderTrainingAvailability = (availability = {}) => `
+    <section class="squad-training-availability-card squad-medical-support">
+      <header class="squad-training-availability-head">
+        <h3>Training availability</h3>
+        ${availability.hasData
+          ? `<span>${escapeHtml(availability.loggedCount)} logged training decision${availability.loggedCount === 1 ? "" : "s"}</span>`
+          : ""}
+      </header>
+      ${availability.hasData
+        ? `<div class="squad-training-availability-windows">
+          ${renderAvailabilityWindow("7d", availability.week)}
+          ${renderAvailabilityWindow("30d", availability.month)}
+          ${renderAvailabilityWindow("Season", availability.season)}
+        </div>`
+        : '<p class="squad-training-availability-empty">No training data yet</p>'}
+    </section>`;
+
   const renderMedicalPanel = (player) => {
     const snapshot = getPlayerProfileMedicalSnapshot(player.id);
-    const trainingAvailability = snapshot.trainingAvailability || {};
-    const getAvailabilityNumber = (item = {}) => {
-      const average = Number(item.average);
-      return Number.isFinite(average) ? Math.max(0, Math.min(100, average)) : null;
-    };
-    const renderAvailabilityValue = (item = {}) => {
-      const average = getAvailabilityNumber(item);
-      return average === null ? "--" : `${average}%`;
-    };
-    const getAvailabilityTone = (item = {}) => {
-      const average = getAvailabilityNumber(item);
-      if (average === null) return "empty";
-      if (average >= 85) return "high";
-      if (average >= 65) return "medium";
-      return "low";
-    };
-    const renderAvailabilityWindow = (label, item = {}) => {
-      const average = getAvailabilityNumber(item);
-      const styleValue = average === null ? 0 : average;
-      return `
-            <div class="squad-training-availability-window is-${escapeHtml(getAvailabilityTone(item))}" style="--availability:${styleValue}%">
-              <span>${escapeHtml(label)}</span>
-              <strong>${escapeHtml(renderAvailabilityValue(item))}</strong>
-              <i aria-hidden="true"></i>
-            </div>
-          `;
-    };
-    const trainingAvailabilityMarkup = trainingAvailability.hasData
-      ? `<div class="squad-training-availability-head">
-            <span>Training availability</span>
-            <strong>${escapeHtml(renderAvailabilityValue(trainingAvailability.season))}</strong>
-          </div>
-          <div class="squad-training-availability-windows">
-            ${renderAvailabilityWindow("7d", trainingAvailability.week)}
-            ${renderAvailabilityWindow("30d", trainingAvailability.month)}
-            ${renderAvailabilityWindow("Season", trainingAvailability.season)}
-          </div>
-          <small>${escapeHtml(trainingAvailability.loggedCount)} logged training decision${trainingAvailability.loggedCount === 1 ? "" : "s"}</small>`
-      : `<div class="squad-training-availability-head">
-            <span>Training availability</span>
-            <strong>--</strong>
-          </div>
-          <div class="squad-training-availability-empty">No training data yet</div>
-          <small>Log Medical recommendations to build 7d, 30d and season trends.</small>`;
     return `
-    <article class="squad-profile-section squad-medical-snapshot">
-      <header class="squad-section-head">
-        <div>
-          <p>Medical Snapshot</p>
-          <h2>Availability</h2>
-        </div>
-        <span class="squad-medical-cell medical-tone-${escapeHtml(snapshot.tone)}">${escapeHtml(snapshot.currentAvailability)}</span>
-      </header>
-      <div class="squad-snapshot-grid">
+    <article class="squad-profile-section squad-profile-information squad-medical-snapshot">
+      <header class="squad-medical-current">
+        <h2 class="squad-profile-information-title">Medical Snapshot</h2>
         <div>
           <span>Current availability</span>
-          <strong>${escapeHtml(snapshot.currentAvailability)}</strong>
+          <strong class="squad-medical-cell medical-tone-${escapeHtml(snapshot.tone)}">${escapeHtml(snapshot.currentAvailability)}</strong>
         </div>
-        <div>
-          <span>RTP / status</span>
-          <strong>${escapeHtml(snapshot.rtpStatus)}</strong>
-        </div>
-        <div>
-          <span>Coach note</span>
-          <strong>${escapeHtml(snapshot.coachNote || "No coach note")}</strong>
-        </div>
-        <div>
-          <span>Latest medical log</span>
-          <strong>${escapeHtml(snapshot.latestLogSummary)}</strong>
-        </div>
-        <div class="squad-training-availability-card">
-          ${trainingAvailabilityMarkup}
-        </div>
-        ${
-          snapshot.returnDateLabel
-            ? `<div>
-          <span>Expected return</span>
-          <strong>${escapeHtml(snapshot.returnDateLabel)}</strong>
-          ${snapshot.activeInjuryLabel ? `<small>${escapeHtml(snapshot.activeInjuryLabel)}</small>` : ""}
-        </div>`
-            : ""
-        }
-      </div>
-    </article>
-  `;
+      </header>
+      <section class="squad-medical-workflow">
+        <h3>Plan and recommendations</h3>
+        <dl class="squad-snapshot-grid squad-profile-facts">
+          <div>
+            <dt>RTP / status</dt>
+            <dd>${escapeHtml(snapshot.rtpStatus)}</dd>
+          </div>
+          ${snapshot.returnDateLabel ? `<div>
+            <dt>Expected return</dt>
+            <dd>
+              ${escapeHtml(snapshot.returnDateLabel)}
+              ${snapshot.activeInjuryLabel ? `<small>${escapeHtml(snapshot.activeInjuryLabel)}</small>` : ""}
+            </dd>
+          </div>` : ""}
+          <div>
+            <dt>Latest medical log</dt>
+            <dd>${escapeHtml(snapshot.latestLogSummary)}</dd>
+          </div>
+          <div class="squad-medical-coach-note">
+            <dt>Coach note</dt>
+            <dd>${escapeHtml(snapshot.coachNote || "No coach note")}</dd>
+          </div>
+        </dl>
+      </section>
+      ${renderTrainingAvailability(snapshot.trainingAvailability || {})}
+    </article>`;
   };
 
   const renderFuturePanel = (player) => {
-    const future = player.futureData;
+    const { matchData, load, minutes } = player.futureData;
     return `
-    <article class="squad-profile-section">
-      <header class="squad-section-head">
+    <article class="squad-profile-section squad-profile-information squad-performance-records">
+      <h2 class="squad-profile-information-title">Match / Load / Analysis</h2>
+      <dl class="squad-snapshot-grid squad-profile-facts">
         <div>
-          <p>Data Slots</p>
-          <h2>Match / Load / Analysis</h2>
-        </div>
-        <span>${future.matchData.length + future.load.length + future.minutes.length} linked items</span>
-      </header>
-      <div class="squad-snapshot-grid">
-        <div>
-          <span>Match data</span>
-          <strong>${future.matchData.length}</strong>
+          <dt>Match records</dt>
+          <dd>${matchData.length}</dd>
         </div>
         <div>
-          <span>Load</span>
-          <strong>${future.load.length}</strong>
+          <dt>Load records</dt>
+          <dd>${load.length}</dd>
         </div>
         <div>
-          <span>Minutes</span>
-          <strong>${future.minutes.length}</strong>
+          <dt>Minutes records</dt>
+          <dd>${minutes.length}</dd>
         </div>
-      </div>
-      <div class="squad-note-grid">
-        <p>${escapeHtml(future.performanceNotes || "Performance notes will live here.")}</p>
-        <p>${escapeHtml(future.scoutingNotes || "Scouting and analysis can be attached later.")}</p>
-      </div>
-    </article>
-  `;
+      </dl>
+    </article>`;
   };
 
   const renderHistoryRows = (entries = []) => {
     if (!entries.length) {
-      return `<p class="squad-change-empty">No player work has been recorded yet.</p>`;
+      return '<p class="squad-change-empty">No player work has been recorded yet.</p>';
     }
-    return entries
-      .map(
-        (entry) => `
-      <article class="squad-change-row squad-work-history-row">
+    return entries.map((entry) => `
+      <li class="squad-change-row squad-work-history-row">
         <header>
           <div>
             <strong>${escapeHtml(entry.title || "Player work updated")}</strong>
-            <span>${escapeHtml(entry.module || "Player")} · ${escapeHtml(entry.actor || "Football Science")} · ${escapeHtml(formatHistoryTime(entry.createdAt))}</span>
+            <p class="squad-work-history-meta">
+              <span>${escapeHtml(entry.module || "Player")} · ${escapeHtml(entry.actor || "Football Science")}</span>
+              <time datetime="${escapeHtml(entry.createdAt)}">${escapeHtml(formatHistoryTime(entry.createdAt))}</time>
+            </p>
           </div>
           <em>${escapeHtml(entry.typeLabel || "update")}</em>
         </header>
-        ${
-          entry.summary
-            ? `<p class="squad-work-history-summary">${escapeHtml(entry.summary)}</p>`
-            : ""
-        }
-        ${
-          entry.details.length
-            ? `<div class="squad-change-diff">
-${entry.details
-  .slice(0, 8)
-  .map(
-    (detail) => `
-                    <span>
-                      <b>${escapeHtml(detail.label)}</b>
-                      <small>${escapeHtml(detail.value)}</small>
-                    </span>
-                  `
-  )
-  .join("")}
-</div>`
-            : ""
-        }
-      </article>
-    `
-      )
-      .join("");
+        ${entry.summary ? `<p class="squad-work-history-summary">${escapeHtml(entry.summary)}</p>` : ""}
+        ${entry.details.length ? `<dl class="squad-change-diff">
+          ${entry.details.slice(0, 8).map((detail) => `
+            <div>
+              <dt>${escapeHtml(detail.label)}</dt>
+              <dd>${escapeHtml(detail.value)}</dd>
+            </div>`).join("")}
+        </dl>` : ""}
+      </li>`).join("");
   };
 
   const renderHistoryPanel = (player) => {
@@ -245,23 +207,16 @@ ${entry.details
       resolveActorLabel: resolvePlayerWorkActorLabel,
     });
     return `
-    <article class="squad-profile-section squad-change-history">
-      <header class="squad-section-head">
-        <div>
-          <p>Player Timeline</p>
-          <h2>Player Work History</h2>
-        </div>
-      </header>
+    <article class="squad-profile-section squad-profile-information squad-change-history">
+      <h2 class="squad-profile-information-title">Player Work History</h2>
       <div class="squad-change-history-grid squad-change-history-grid-single">
-        <section>
-          <h3>${escapeHtml(player.name)}</h3>
-          <div class="squad-change-list">
+        ${playerEntries.length
+          ? `<ol class="squad-change-list" role="list" aria-label="History for ${escapeHtml(player.name)}">
             ${renderHistoryRows(playerEntries)}
-          </div>
-        </section>
+          </ol>`
+          : renderHistoryRows()}
       </div>
-    </article>
-  `;
+    </article>`;
   };
 
   const renderTabs = () => `
@@ -275,6 +230,7 @@ class="${tab.key === getActiveTab() ? "is-active" : ""}"
 ${tab.key === getActiveTab() ? 'aria-current="true"' : ""}
 data-player-profile-tab="${escapeHtml(tab.key)}"
 >
+${profileTabIcons[tab.key] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${profileTabIcons[tab.key]}</svg>` : ""}
 ${escapeHtml(tab.label)}
 </button>
 `

@@ -12,6 +12,13 @@ const overviewIcons = {
   roster: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8h6m-6 5 2 2 4-4"/>',
 };
 
+const editablePanelTitles = {
+  overview: "Profile settings",
+  idp: "Player Development",
+  performance: "Performance notes",
+  notes: "Staff notes",
+};
+
 function overviewHeading(icon, label) {
   return `<h3 class="squad-overview-heading">
     <span class="squad-overview-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false">${overviewIcons[icon]}</svg></span>${label}
@@ -151,7 +158,7 @@ export function createSquadProfileSelectedRenderer({
     }
     const canEdit = canEditPlayerProfiles();
     const activeTab = normalizePlayerProfileTab(getActiveTab());
-    const activeTabTitle = getPlayerProfileOption(playerProfileTabOptions, activeTab).label;
+    const panelTitle = editablePanelTitles[activeTab];
     const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id);
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
     const removePlayerAction =
@@ -159,7 +166,7 @@ export function createSquadProfileSelectedRenderer({
         ? `
       <article class="squad-profile-section squad-history-danger-zone">
         <div class="squad-form-actions">
-          <button type="button" class="squad-danger-button" data-player-profile-remove="${escapeHtml(player.id)}">Remove</button>
+          <button type="button" class="squad-danger-button" data-player-profile-remove="${escapeHtml(player.id)}">Remove player</button>
         </div>
       </article>
     `
@@ -181,91 +188,66 @@ export function createSquadProfileSelectedRenderer({
         <header>
           ${renderPlayerProfileAvatarUpload(player, canEdit)}
           <div>
-            <p>Player Profile</p>
             <h2>${escapeHtml(player.name)}</h2>
-            <span>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" - "))}</span>
+            <span>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" · "))}</span>
           </div>
           ${renderPlayerProfileStatusChip(effectiveStatus, medicalSnapshot)}
         </header>
       </article>
       ${renderPlayerProfileTabs()}
-      <article class="squad-profile-section squad-editor-section">
+      <div class="squad-profile-content">
+      ${activeTab === "performance" ? `
+        ${canOpenPerformancePlan() && !player.archivedAt && !player.deletedAt ? `
+          <section class="squad-profile-section squad-performance-plan-card">
+            <h3>Physical load plan</h3>
+            <a class="squad-profile-action" href="?workspace=performance-room&amp;performancePlayer=${escapeHtml(encodeURIComponent(player.id))}">Open performance plan</a>
+          </section>` : ""}
+        ${renderPlayerProfileFuturePanel(player)}` : ""}
+      <article class="squad-profile-section squad-editor-section"${panelTitle ? "" : " hidden"}>
         <form id="playerProfileEditForm" class="squad-profile-form">
           <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
           <div data-player-profile-save-feedback hidden>
             <p role="status"></p>
             <button type="button" data-player-profile-retry-save>Retry save</button>
           </div>
-          <header class="squad-section-head">
-            <div>
-              <p>${escapeHtml(activeTabTitle)}</p>
-              <h2>${escapeHtml(activeTab === "idp" ? "Player Development Status" : activeTab === "performance" ? "Performance Record" : activeTab === "notes" ? "Staff Notes" : "Planning Profile")}</h2>
-            </div>
-            ${idpStatusControl}
-          </header>
+          ${panelTitle ? `<h3 class="squad-profile-panel-title">${escapeHtml(panelTitle)}</h3>` : ""}
           ${renderOverview(player, canEdit)}
           <section class="squad-idp-editor squad-tab-panel-idp">
-            <div class="squad-idp-handoff">
-              <div>
-                <span>Current focus</span>
-                <strong>Managed in Player Development</strong>
-                <small>Create, edit and review the player's focus inside the Player Development Profile.</small>
-              </div>
-              <a class="squad-idp-system-link" href="?workspace=idp">Open Player Development</a>
-            </div>
-            <div class="squad-idp-status-note">
-              Squad Room only controls whether the player's IDP is active or paused. Development focus, observations and reviews are stored centrally in Player Development.
+            ${idpStatusControl}
+            <div class="squad-idp-profile-action">
+              <p>Open this player's focus, observations and reviews.</p>
+              <a class="squad-profile-action squad-idp-system-link" href="?workspace=idp&amp;idpPlayer=${escapeHtml(encodeURIComponent(player.id))}">Open Player Development</a>
             </div>
           </section>
           <section class="squad-data-editor squad-tab-panel-performance">
-            <header class="squad-section-head">
-              <div>
-                <p>Reports</p>
-                <h2>Performance / Scouting Notes</h2>
-              </div>
-            </header>
             <div class="squad-form-grid">
               <label>
                 <span>Performance notes</span>
-                <textarea name="performanceNotes" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.performanceNotes)}</textarea>
+                <textarea name="performanceNotes" rows="5" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.performanceNotes)}</textarea>
               </label>
               <label>
                 <span>Scouting / analysis notes</span>
-                <textarea name="scoutingNotes" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.scoutingNotes)}</textarea>
+                <textarea name="scoutingNotes" rows="5" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.scoutingNotes)}</textarea>
               </label>
             </div>
           </section>
           <section class="squad-notes-editor squad-tab-panel-notes">
-            <header class="squad-section-head">
-              <div>
-                <p>Notes</p>
-                <h2>Staff Notes</h2>
-              </div>
-            </header>
             <div class="squad-form-grid">
-              <label class="squad-form-wide">
+              <label>
                 <span>Coach notes</span>
-                <textarea name="coachNotes" rows="4" ${canEdit ? "" : "disabled"}>${escapeHtml(player.coachNotes || "")}</textarea>
+                <textarea name="coachNotes" rows="7" ${canEdit ? "" : "disabled"}>${escapeHtml(player.coachNotes || "")}</textarea>
               </label>
-              <label class="squad-form-wide">
+              <label>
                 <span>Analysis notes</span>
-                <textarea name="analysisNotes" rows="4" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.analysisNotes || "")}</textarea>
+                <textarea name="analysisNotes" rows="7" ${canEdit ? "" : "disabled"}>${escapeHtml(player.futureData.analysisNotes || "")}</textarea>
               </label>
             </div>
           </section>
         </form>
       </article>
       ${activeTab === "medical" ? renderPlayerProfileMedicalPanel(player) : ""}
-      ${activeTab === "performance" ? `
-        ${canOpenPerformancePlan() && !player.archivedAt && !player.deletedAt ? `
-          <section class="squad-profile-section">
-            <header class="squad-section-head">
-              <h2>Physical load plan</h2>
-              <a href="?workspace=performance-room&amp;performancePlayer=${escapeHtml(encodeURIComponent(player.id))}">Open performance plan</a>
-            </header>
-          </section>` : ""}
-        ${renderPlayerProfileFuturePanel(player)}` : ""}
       ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player)}${removePlayerAction}` : ""}
+      </div>
     </aside>
   `;
   };
@@ -277,7 +259,7 @@ export function createSquadProfileSelectedRenderer({
     return `
     <div class="squad-profile-modal-overlay" data-player-profile-modal-overlay>
       <div
-        class="squad-profile-modal"
+        class="squad-profile-modal squad-edit-player-modal"
         role="dialog"
         aria-modal="true"
         aria-label="${escapeHtml(`${player.name} player profile`)}"

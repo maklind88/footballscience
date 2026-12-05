@@ -181,7 +181,7 @@ test("removal affects the playlist only and a failed save keeps changes availabl
   await page.getByRole("button", { name: "Edit clip", exact: true }).click();
   await page.locator("[data-video-analysis-clip-editor-delete]").click();
   await page.locator("[data-video-analysis-clip-editor-delete-confirm]").click();
-  expect(await queueIds(page)).toEqual([id(2)]);
+  await expect(page.locator("[data-clip-review-current]")).toHaveAttribute("data-clip-review-current", id(2));
   await page.locator("[data-playlist-name]").fill("One clip");
   await page.evaluate(() => {
     const original = window.fetch;
@@ -197,7 +197,7 @@ test("removal affects the playlist only and a failed save keeps changes availabl
   await page.locator("[data-playlist-save]").click();
   await expect(page.locator("[data-review-playlist] [role=alert]")).toContainText("revision conflict");
   await expect(page.locator("[data-playlist-name]")).toHaveValue("One clip");
-  await expect(queue(page)).toHaveCount(1);
+  await expect(page.locator("[data-clip-review-current]")).toHaveAttribute("data-clip-review-current", id(2));
   await page.locator("[data-playlist-save]").click();
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => ["archive-clip", "delete-clip", "save-clip"].includes(request.action)))).toEqual([]);
@@ -320,7 +320,7 @@ for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playl
   const strip = await page.locator("[data-review-playlist]").boundingBox();
   const headerBounds = await header.boundingBox();
   const toolBounds = await tools.boundingBox();
-  expect(headerBounds.y + headerBounds.height).toBeLessThan(screen.y);
+  expect(headerBounds.y + headerBounds.height).toBeLessThanOrEqual(screen.y);
   expect(toolBounds.x + toolBounds.width).toBeLessThanOrEqual(headerBounds.x + headerBounds.width);
   expect(await tools.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(strip.y).toBeGreaterThan(screen.y + screen.height);

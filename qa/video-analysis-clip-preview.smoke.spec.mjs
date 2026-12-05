@@ -169,6 +169,8 @@ test("editing pauses a shuttle and Done returns to the same video without resett
 
 test("clip preview reconnects from the modal and preserves unsaved fields across repaint", async ({ page }) => {
   await open(page, { media: false });
+  const transport = page.getByRole("group", { name: "Clip playback" });
+  await expect(transport).toBeHidden();
   await edit(page);
   await fieldLocator(page, "note").fill("Keep my draft");
   await back(page);
@@ -176,6 +178,7 @@ test("clip preview reconnects from the modal and preserves unsaved fields across
   await page.locator(popup).getByRole("button", { name: "Reconnect local file" }).click();
   await (await chooser).setFiles(mediaPath);
   await expect.poll(() => page.locator(preview).evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
+  await expect(transport).toBeVisible();
   await expect(fieldLocator(page, "note")).toHaveValue("Keep my draft");
   await edit(page);
   await page.locator("[data-video-analysis-timeline-edit-save]").click();

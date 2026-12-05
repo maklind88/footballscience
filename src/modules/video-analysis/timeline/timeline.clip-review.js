@@ -10,6 +10,12 @@ function reviewClipLabel(clip) {
   return (primary === "Neutral" ? clip.subPhase || clip.sub_phase : primary) || "Clip";
 }
 
+export function formatClipSourceRange(start, end) {
+  return Number.isFinite(start) && Number.isFinite(end)
+    ? `${formatVideoTime(start)} \u2013 ${formatVideoTime(end)}`
+    : "\u2014";
+}
+
 export function createClipReview(clips = [], title = "Clips", { preserveOrder = false } = {}) {
   const unique = [...new Map(clips.filter(clip => clip?.id).map(clip => [clip.id, clip])).values()];
   const entries = (preserveOrder ? unique : unique.sort(byClipTime))
@@ -49,6 +55,18 @@ export function renderClipReview(review, activeId, singleClip = null) {
   }
   const index = review.entries.findIndex(entry => entry.clip.id === activeId);
   const current = review.entries[index]?.clip;
+  if (review.entries.length === 1 && current) {
+    return `<div class="video-analysis-clip-review video-analysis-clip-review--single" data-clip-review-nav data-clip-review-current="${escapeHtml(current.id)}">
+      <div class="video-analysis-clip-review__source-range">
+        ${playerHeaderIcon("clock")} <span>Source range</span>
+        <strong data-clip-review-range>${formatClipSourceRange(getClipStartMs(current), getClipEndMs(current))}</strong>
+      </div>
+      <div class="video-analysis-clip-review__now-playing">
+        <span>Clip 1 of 1</span>
+        <strong>${escapeHtml(reviewClipLabel(current))}</strong>
+      </div>
+    </div>`;
+  }
   return `<nav class="video-analysis-clip-review" data-clip-review-nav aria-label="${escapeHtml(review.title)} clips">
     <div class="video-analysis-clip-review__position">
       <button type="button" data-clip-review-step="-1" aria-label="Previous clip" title="Previous clip" ${index <= 0 ? "disabled" : ""}>${playerHeaderIcon("chevronLeft")}</button>

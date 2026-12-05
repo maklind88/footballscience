@@ -19,6 +19,7 @@ async function openTimeline(page, canEdit = true, durationMs = 625000) {
   await page.addInitScript(({ matchId, videoId, canEdit, durationMs }) => {
     window.__videoAnalysisSmokeClips = [{
       id: "popup-clip", revision: 3, match_id: matchId, video_id: videoId,
+      video_title: "Seattle 4 July - Match Camera (Wide Angle).mp4",
       start_ms: 67025, end_ms: 82025, sub_phase: "High Press", phase: "Out of Possession", outcome: "Neutral",
       players: [{ player_id: "p1", player_label: "Uno Shiragaki" }],
       tags: ["press"], notes: [{ note: "Original note" }],
@@ -38,7 +39,7 @@ async function openTimeline(page, canEdit = true, durationMs = 625000) {
   await expect(page.locator(clipSelector)).toBeVisible();
 }
 
-for (const width of [1470, 390]) {
+for (const width of [1470, 390, 320]) {
   test(`clip popup opens on double click without a focus panel at ${width}px`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -80,12 +81,17 @@ for (const width of [1470, 390]) {
     await expect(popup.locator("[data-video-analysis-clip-preview]")).toHaveCount(1);
     await expect(popup.getByRole("button", { name: "Reconnect local file" })).toBeVisible();
     await expect(popup.locator("[data-clip-preview-status]")).toHaveText("Video not connected");
-    await expect(popup.getByRole("button", { name: "Play clip", exact: true })).toBeDisabled();
-    await expect(popup.locator("[data-clip-review-select]")).toHaveCount(1);
-    await expect(popup.locator("[data-clip-review-select]")).toHaveAttribute("aria-pressed", "true");
-    const stripBox = await popup.locator("[data-clip-review-nav]").boundingBox();
-    const transportBox = await popup.locator(".video-analysis-clip-editor__transport").boundingBox();
-    expect(stripBox.y).toBeGreaterThanOrEqual(transportBox.y + transportBox.height);
+    await expect(popup.getByText("Seattle 4 July - Match Camera (Wide Angle).mp4", { exact: true })).toBeInViewport();
+    await expect(popup.locator("[data-clip-preview-play]")).toBeDisabled();
+    await expect(popup.getByRole("group", { name: "Clip playback" })).toBeHidden();
+    await expect(popup.getByRole("button", { name: "Draw", exact: true })).toBeDisabled();
+    await expect(popup.getByRole("button", { name: "Previous clip" })).toHaveCount(0);
+    await expect(popup.getByRole("button", { name: "Next clip" })).toHaveCount(0);
+    await expect(popup.locator("[data-clip-review-current]")).toHaveAttribute("data-clip-review-current", "popup-clip");
+    await expect(popup.locator("[data-clip-review-range]")).toHaveText("0:01:07 \u2013 0:01:22");
+    const rangeBox = await popup.locator("[data-clip-review-range]").boundingBox();
+    const screenBox = await popup.locator(".video-analysis-clip-editor__screen").boundingBox();
+    expect(rangeBox.y).toBeGreaterThanOrEqual(screenBox.y + screenBox.height);
     const box = await popup.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -110,6 +116,7 @@ for (const width of [1470, 390]) {
     await field(page, "duration").fill("16");
     await page.keyboard.press("Escape");
     await expect(field(page, "startMs")).toBeHidden();
+    await expect(popup.locator("[data-clip-review-range]")).toHaveText("0:01:07 \u2013 0:01:23");
     await expect(timingToggle).toBeFocused();
     await timingToggle.click();
     await expect(field(page, "duration")).toHaveValue("16");

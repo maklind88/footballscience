@@ -28,6 +28,11 @@ async function openTimeline(page, clips = null) {
     };
   }, { matchId, videoId, clips });
   await page.goto("/qa/video-analysis-browser-smoke.html?rectangles=1");
+  await page.locator("#analysisRoomWorkspace").evaluate(root => {
+    // Include the production layout selectors in geometry assertions.
+    root.parentElement.classList.add("platform-analysis-room-view");
+    root.classList.add("analysis-room-workspace");
+  });
   await expect(page.locator('[data-video-analysis-timeline-category-label="Sub-phase / High Press"]')).toBeVisible();
 }
 
@@ -195,7 +200,7 @@ for (const width of [1470, 390]) {
     await phase.dblclick();
     const popup = page.locator("[data-video-analysis-clip-editor]");
     await expect(popup.getByRole("heading")).toHaveText("In Possession");
-    await expect(popup.locator("[data-clip-review-select] strong")).toHaveText("1");
+    await expect(popup.locator("[data-clip-review-current]")).toBeVisible();
     await expect(popup.locator("[data-video-analysis-principle-count]")).toHaveText("1");
     await popup.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(popup).not.toBeVisible();

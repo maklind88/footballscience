@@ -46,19 +46,17 @@ test("changing times retains playlist order and another clip's draft", () => {
   expect(clips[1].startMs).toBe(1000);
 });
 
-test("a single clip uses the same numbered strip with no unrelated clips", () => {
+test("a single clip shows source timing without unused navigation", () => {
   const html = renderClipReview(null, "a", clips[1]);
-  expect(html.match(/data-clip-review-select=/g)).toHaveLength(1);
-  expect(html).toContain('data-clip-review-select="a"');
-  expect(html).toContain('aria-pressed="true"');
-  expect(html).toContain("0:00:01 &ndash; 0:00:03");
-  expect(html).toContain('title="Previous clip" disabled');
-  expect(html).toContain('title="Next clip" disabled');
+  expect(html).toContain('data-clip-review-current="a"');
+  expect(html).toContain("0:00:01 \u2013 0:00:03");
+  expect(html).not.toContain("data-clip-review-select");
+  expect(html).not.toContain("data-clip-review-step");
   expect(renderClipReview(null, "a")).toBe("");
 });
 
 test("row review navigation escapes labels and exposes selection and unsaved state", () => {
-  const review = createClipReview([{ ...clips[0], id: 'x" onclick="bad()' }], '<img src=x>');
+  const review = createClipReview([{ ...clips[1], id: 'x" onclick="bad()' }, clips[0]], '<img src=x>');
   review.remember(review.entries[0].clip.id, { note: "changed" }, {});
   const html = renderClipReview(review, review.entries[0].clip.id);
   expect(html).not.toContain("<img");
@@ -66,5 +64,5 @@ test("row review navigation escapes labels and exposes selection and unsaved sta
   expect(html).toContain('aria-pressed="true"');
   expect(html).toContain("Unsaved");
   expect(html).toContain('title="Previous clip" disabled');
-  expect(html).toContain('title="Next clip" disabled');
+  expect(html).not.toContain('title="Next clip" disabled');
 });

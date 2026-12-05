@@ -298,7 +298,7 @@ test("a saved Seattle playlist with two sources rejects the wrong file without c
     await expect.poll(() => preview.evaluate(video => video.currentTime)).toBeGreaterThan(177.6);
     await next.click();
     await expect(preview).not.toHaveAttribute("src", /.+/);
-    await expect(review.getByRole("button", { name: "Play clip", exact: true })).toBeDisabled();
+    await expect(review.locator("[data-clip-preview-play]")).toBeDisabled();
     const connect = async path => {
       const choose = page.waitForEvent("filechooser");
       await review.getByRole("button", { name: "Reconnect local file" }).click();

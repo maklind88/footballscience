@@ -46,8 +46,8 @@ export function renderReviewPlaylistIdentity(review, playlist, canEdit, presenti
   return `
     <div class="video-analysis-clip-review__identity-meta">
       <span>${kind}</span>
-      ${presenting ? "" : `<span>${review.entries.length} ${review.entries.length === 1 ? "clip" : "clips"}</span>
-        <span class="${reviewPlaylistDirty(review, playlist) ? "is-unsaved" : ""}" role="status" data-playlist-status>${saveStatus(review, playlist)}</span>`}
+      ${!presenting && (playlist.saved || review.entries.length > 1) ? `<span>${review.entries.length} ${review.entries.length === 1 ? "clip" : "clips"}</span>` : ""}
+      ${presenting ? "" : `<span class="video-analysis-clip-review__save-status${reviewPlaylistDirty(review, playlist) ? " is-unsaved" : ""}" role="status" data-playlist-status>${saveStatus(review, playlist)}</span>`}
     </div>
     <h2 id="video-analysis-clip-editor-title"${presenting ? "" : ' data-playlist-title class="video-analysis-clip-review__sr-only"'}>${title}</h2>
     ${presenting ? "" : `<div class="video-analysis-clip-review__name">

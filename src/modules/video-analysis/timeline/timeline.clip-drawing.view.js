@@ -2,11 +2,11 @@ import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { clipDrawingTools } from "./timeline.clip-drawing.model.js";
 
 const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus" };
-const toolButton = (key, label, icon, attrs = "", text = "") =>
-  `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${attrs}>${playerHeaderIcon(icon)}${text}</button>`;
+const toolButton = (key, label, icon, attrs = "") =>
+  `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${attrs}>${playerHeaderIcon(icon)}</button>`;
 
 export function renderClipDrawToggle() {
-  return toolButton("toggle", "Draw", "paintbrush", 'aria-expanded="false" aria-controls="clip-drawing-tools" disabled', '<span>Draw</span>');
+  return toolButton("toggle", "Draw", "paintbrush", 'aria-expanded="false" aria-controls="clip-drawing-tools" disabled');
 }
 
 export function renderClipDrawingOverlay(canEdit) {

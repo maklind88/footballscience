@@ -2,7 +2,7 @@ import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-edi
 import { clipTimingInMs, clipTimingIssue, formatClipSeconds } from "./timeline.clip-timing.js";
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
-import { createClipReview, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
+import { createClipReview, formatClipSourceRange, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
 import { bindClipPrincipleSearch, updateClipPrincipleCount } from "./timeline.clip-principles.js";
 import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
 import { getClipPrimaryLabel } from "./timeline.selectors.js";
@@ -180,6 +180,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
     review?.remember(activeClip.id, draft, baseline);
     if (playlist) updateReviewPlaylistStatus(dialog, review, playlist);
+    const range = dialog.querySelector("[data-clip-review-range]");
+    if (range) {
+      const { startMs, endMs } = previewTiming();
+      range.textContent = formatClipSourceRange(startMs, endMs);
+    }
     const button = [...dialog.querySelectorAll("[data-clip-review-select]")].find(item => item.dataset.clipReviewSelect === activeClip.id);
     if (button) {
       button.querySelector("[data-clip-review-dirty]").hidden = !dirty;

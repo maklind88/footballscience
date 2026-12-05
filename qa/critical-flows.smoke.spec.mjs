@@ -9412,15 +9412,32 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
       temporaryTo: "",
     });
   const primaryRole = await modal.locator('select[name="primaryRole"]').inputValue();
-  const roleInputs = modal.locator('input[type="checkbox"][name="secondaryRoles"]');
-  const previousRoles = await roleInputs.evaluateAll((inputs) => inputs.filter((input) => input.checked).map((input) => input.value));
-  const addedRole = await modal
-    .locator(`input[type="checkbox"][name="secondaryRoles"]:not(:checked):not([value="${primaryRole}"])`)
-    .first()
-    .getAttribute("value");
-  const roleCheckbox = modal.locator(`input[type="checkbox"][name="secondaryRoles"][value="${addedRole}"]`);
-  await roleCheckbox.press("Space");
-  await expect(roleCheckbox).toBeChecked();
+  const roleTrigger = modal.getByRole("button", { name: "Secondary roles", exact: true });
+  const roleMenu = modal.locator("[data-squad-secondary-role-menu]");
+  const roleInputs = roleMenu.locator('input[type="checkbox"][name="secondaryRoles"]');
+  const roleCheckbox = (role) => roleMenu.locator(`input[name="secondaryRoles"][value="${role}"]`);
+  await expect(roleMenu).toBeHidden();
+  await roleTrigger.press("Enter");
+  await expect(roleMenu).toBeVisible();
+  const readSelectedRoles = () => roleInputs.evaluateAll((inputs) => inputs.filter((input) => input.checked).map((input) => input.value));
+  const previousRoles = await readSelectedRoles();
+  await expect(roleTrigger).toHaveText(previousRoles.length ? previousRoles.join(", ") : "Select roles");
+  const addedRoles = await roleInputs.evaluateAll(
+    (inputs, primary) => inputs.filter((input) => !input.checked && !input.disabled && input.value !== primary)
+      .slice(0, 2)
+      .map((input) => input.value),
+    primaryRole,
+  );
+  expect(addedRoles).toHaveLength(2);
+  for (const role of addedRoles) {
+    await roleCheckbox(role).press("Space");
+    await expect(roleCheckbox(role)).toBeChecked();
+    await expect(roleMenu).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(roleMenu).toBeHidden();
+  await expect(roleTrigger).toBeFocused();
+  await expect(roleTrigger).toHaveText((await readSelectedRoles()).join(", "));
   const photoUploadInput = modal.locator("[data-player-profile-photo-upload]");
   await expect(photoUploadInput).toHaveCount(1);
   await photoUploadInput.setInputFiles({
@@ -9488,7 +9505,7 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
     )
     .toMatchObject({
       coachNotes: coachNote,
-      secondaryRoles: expect.arrayContaining([...previousRoles, addedRole]),
+      secondaryRoles: expect.arrayContaining([...previousRoles, ...addedRoles]),
       countsInSquad: true,
       photoUploaded: true,
       rosterType: "squad",
@@ -9502,7 +9519,10 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
   await expectStorageContains(page, playerProfilesKey, coachNote);
   await openWorkspace(page, "player-profiles");
   await page.locator(`[data-player-profile-select="${playerId}"]`).click();
-  await expect(roleCheckbox).toBeChecked();
+  await expect(roleMenu).toBeHidden();
+  await roleTrigger.click();
+  await expect(roleMenu).toBeVisible();
+  for (const role of [...previousRoles, ...addedRoles]) await expect(roleCheckbox(role)).toBeChecked();
 });
 
 test("Squad profile roster type moves players between squad and training guests", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
 import { createSquadAvailabilityPeriodControls } from "./squad-availability-period-controls.mjs";
+import { closeSecondaryRolePopover, prepareSecondaryRolePopover, syncSecondaryRoleExpanded, updateSecondaryRolePopover } from "./squad-secondary-role-popover.mjs";
 
 export const playerProfileTextDraftStorageKey = "football-player-profile-text-drafts-v1";
 
@@ -144,7 +145,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onClick = async (event) => {
-    if (availabilityPeriodControls.click(event)) return;
+    if (availabilityPeriodControls.click(event) || prepareSecondaryRolePopover(event)) return;
     const retrySave = event.target.closest("[data-player-profile-retry-save]");
     if (retrySave) {
       const result = actions.savePlayerProfileEditForm?.(retrySave.closest("#playerProfileEditForm"));
@@ -363,6 +364,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         }
         return;
       }
+      updateSecondaryRolePopover(editForm, event.target);
       actions.queuePlayerProfileAutosave?.(editForm, 0);
       return;
     }
@@ -391,7 +393,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   };
 
   const onKeydown = (event) => {
-    if (availabilityPeriodControls.keydown(event)) return;
+    if (availabilityPeriodControls.keydown(event) || closeSecondaryRolePopover(event, workspaceElement)) return;
     if (event.key === "Escape") {
       if (workspaceElement.querySelector?.("[data-player-profile-new-modal-overlay]")) {
         event.preventDefault();
@@ -479,6 +481,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
   workspaceElement.addEventListener("focusin", onFocusin);
   workspaceElement.addEventListener("focusout", onFocusout);
   workspaceElement.addEventListener("keydown", onKeydown);
+  workspaceElement.addEventListener("beforetoggle", syncSecondaryRoleExpanded, true);
   workspaceElement.addEventListener("submit", onSubmit);
   win?.addEventListener?.("pagehide", textDraftStore.flush);
 

@@ -52,7 +52,7 @@ export function createSquadProfileSupportRenderer({
       .join("");
   };
 
-  const renderSecondaryRoleChoices = (selectedRoles = [], { disabled = false } = {}) => {
+  const renderSecondaryRoleChoices = (selectedRoles = [], { disabled = false, primaryRole = "" } = {}) => {
     const selected = new Set(selectedRoles);
     return playerProfileRoleFamilies.map(({ key, label, roles }) => {
       const choices = playerProfileRoleOptions.filter((role) => roles.includes(role));
@@ -63,7 +63,7 @@ export function createSquadProfileSupportRenderer({
           <div class="squad-secondary-role-choices">
             ${choices.map((role) => `
               <label class="squad-secondary-role-option">
-                <input type="checkbox" name="secondaryRoles" value="${escapeHtml(role)}" ${selected.has(role) ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                <input type="checkbox" name="secondaryRoles" value="${escapeHtml(role)}" ${selected.has(role) && role !== primaryRole ? "checked" : ""} ${disabled || role === primaryRole ? "disabled" : ""} />
                 <span class="squad-secondary-role-chip">${escapeHtml(role)}</span>
               </label>
             `).join("")}

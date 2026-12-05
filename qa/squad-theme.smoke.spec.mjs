@@ -614,21 +614,44 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(primaryRole).toHaveCSS("height", await dialog.getByLabel("Position", { exact: true }).evaluate(
         (control) => getComputedStyle(control).height,
       ));
-      const selectedRole = dialog.locator(".squad-secondary-role-option > input:checked + .squad-secondary-role-chip").first();
+      const roleField = dialog.locator(".squad-secondary-role-field");
+      const roleLegend = roleField.locator("legend");
+      await expectContrast(roleLegend, ".squad-editor-section");
+      const roleTrigger = roleField.getByRole("button", { name: "Secondary roles", exact: true });
+      const roleMenu = dialog.locator("[data-squad-secondary-role-menu]");
+      await expect(roleTrigger).toContainText(/LB.*6/);
+      await expect(roleMenu).toBeHidden();
+      const collapsedHeight = (await roleField.boundingBox()).height;
+      expect(collapsedHeight).toBeLessThanOrEqual(72);
+
+      await roleTrigger.press("Enter");
+      await expect(roleMenu).toBeVisible();
+      expect((await roleField.boundingBox()).height).toBeCloseTo(collapsedHeight, 0);
+      const selectedRole = roleMenu.locator(".squad-secondary-role-option > input:checked + .squad-secondary-role-chip").first();
       await expect(selectedRole).toHaveText("LB");
       await expectContrast(selectedRole);
-      const roleLegend = dialog.locator(".squad-secondary-role-field > legend");
-      await expectContrast(roleLegend, ".squad-editor-section");
-      const rolePicker = dialog.locator(".squad-secondary-role-picker");
       for (const group of ["Goalkeeper", "Defenders", "Midfielders", "Forwards"]) {
-        await expect(rolePicker.getByText(group, { exact: true })).toBeVisible();
+        await expect(roleMenu.getByText(group, { exact: true })).toBeVisible();
       }
-      const roleInputs = rolePicker.locator('input[type="checkbox"][name="secondaryRoles"]');
+      const roleInputs = roleMenu.locator('input[type="checkbox"][name="secondaryRoles"]');
       expect(await roleInputs.evaluateAll((inputs) => inputs.map((input) => input.value)))
         .toEqual(["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "RW", "ST"]);
+      await expect(roleMenu.locator('input[name="secondaryRoles"][value="CB"]')).toBeDisabled();
       if (mobile) {
-        expect(await rolePicker.evaluate((picker) => picker.scrollWidth - picker.clientWidth)).toBeLessThanOrEqual(1);
+        const menuBounds = await roleMenu.boundingBox();
+        expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+        expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(width + 1);
+        expect(menuBounds.y).toBeGreaterThanOrEqual(0);
+        expect(menuBounds.y + menuBounds.height).toBeLessThanOrEqual(851);
+        expect(await roleMenu.evaluate((menu) => menu.scrollWidth - menu.clientWidth)).toBeLessThanOrEqual(1);
       }
+      if (width === 1440 || width === 390) {
+        await page.screenshot({ path: testInfo.outputPath("profile-secondary-roles.png"), animations: "disabled" });
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      await expect(roleMenu).toBeHidden();
+      await expect(roleTrigger).toBeFocused();
       if (dark) await expect(dialog.locator(".squad-profile-modal-close")).toHaveCSS("box-shadow", "none");
       if (width === 1440 || width === 390) {
         await page.screenshot({ path: testInfo.outputPath("profile.png"), animations: "disabled" });

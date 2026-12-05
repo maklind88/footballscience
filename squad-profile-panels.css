@@ -116,12 +116,67 @@
 }
 
 .platform-player-profiles-view .squad-secondary-role-field > legend {
-  margin: 0 0 .36rem;
+  margin: 0 0 .25rem;
   padding: 0;
   color: var(--fs-text-muted);
   font-size: .74rem;
   font-weight: 650;
   line-height: 1.2;
+}
+
+#playerProfileEditForm .squad-secondary-role-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  width: 100%;
+  min-height: var(--squad-overview-control-height);
+  padding: .35rem .66rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 7px;
+  background: var(--fs-input-bg) !important;
+  color: var(--fs-text-strong) !important;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.squad-secondary-role-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.squad-secondary-role-trigger::after {
+  flex: 0 0 .29rem;
+  width: .29rem;
+  height: .29rem;
+  margin-inline: .12rem .2rem;
+  transform: rotate(45deg);
+  border: solid var(--fs-text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+}
+
+.squad-secondary-role-trigger[aria-expanded="true"]::after { transform: rotate(225deg); }
+.squad-secondary-role-trigger:disabled { cursor: default; }
+
+.squad-secondary-role-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: .55rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 9px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, .17);
 }
 
 .platform-player-profiles-view .squad-secondary-role-picker {
@@ -218,6 +273,11 @@
 
 .platform-player-profiles-view .squad-secondary-role-option > input:disabled + .squad-secondary-role-chip {
   cursor: default;
+}
+
+.platform-player-profiles-view .squad-secondary-role-option > input:disabled:not(:checked) + .squad-secondary-role-chip {
+  background: transparent;
+  color: var(--fs-text-muted);
 }
 
 @media (max-width: 950px) {

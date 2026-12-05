@@ -1,3 +1,5 @@
+import { formatSecondaryRoles, squadSecondaryRolePopoverId } from "./squad-secondary-role-popover.mjs";
+
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -58,6 +60,8 @@ export function createSquadProfileSelectedRenderer({
 } = {}) {
   function renderOverview(player, canEdit) {
     const disabled = canEdit ? "" : "disabled";
+    const secondaryRoles = (player.secondaryRoles || []).filter((role) => role !== player.primaryRole);
+    const secondaryCaption = escapeHtml(formatSecondaryRoles(secondaryRoles));
     const temporaryFields = playerProfileCountsInSquad(player) ? "" : `
       <label class="squad-tab-field-overview squad-overview-temporary-group">
         <span>Temporary group</span>
@@ -119,8 +123,15 @@ export function createSquadProfileSelectedRenderer({
           </div>
           <fieldset class="squad-tab-field-overview squad-secondary-role-field">
             <legend>Secondary roles</legend>
-            <div class="squad-secondary-role-picker">
-              ${renderPlayerProfileSecondaryRoleChoices(player.secondaryRoles, { disabled: !canEdit })}
+            <button type="button" class="squad-secondary-role-trigger" data-squad-secondary-role-trigger
+              aria-label="Secondary roles" aria-describedby="squadSecondaryRoleCaption" aria-expanded="false" title="${secondaryCaption}"
+              popovertarget="${squadSecondaryRolePopoverId}" ${disabled}>
+              <span id="squadSecondaryRoleCaption" data-squad-secondary-role-caption>${secondaryCaption}</span>
+            </button>
+            <div id="${squadSecondaryRolePopoverId}" class="squad-secondary-role-menu" data-squad-secondary-role-menu popover="auto">
+              <div class="squad-secondary-role-picker">
+                ${renderPlayerProfileSecondaryRoleChoices(secondaryRoles, { disabled: !canEdit, primaryRole: player.primaryRole })}
+              </div>
             </div>
           </fieldset>
         </section>

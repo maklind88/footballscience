@@ -28,9 +28,27 @@
   background: transparent !important;
 }
 
-#gameplanWorkspace .gp-command-identity {
+#gameplanWorkspace .gp-command-fixture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
   min-width: 0;
-  margin-block: .875rem;
+  padding-block: 20px 16px;
+  border-bottom: 1px solid var(--fs-border-strong, var(--gp-line));
+}
+
+#gameplanWorkspace .gp-command-identity {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+#gameplanWorkspace .gp-command-fixture-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
 }
 
 #gameplanWorkspace .gp-command-identity > span,
@@ -50,7 +68,7 @@
 
 #gameplanWorkspace .gp-command-identity h2 {
   max-width: 760px;
-  margin: 5px 0 7px;
+  margin: 4px 0 5px;
   color: var(--gp-ink);
   font-size: 1.65rem;
   font-weight: 760;
@@ -64,6 +82,7 @@
   color: var(--gp-muted);
   font-size: 13px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 #gameplanWorkspace .gp-command-head-actions {
@@ -81,7 +100,6 @@
 
 #gameplanWorkspace .gp-command-sync-status {
   display: block;
-  margin-top: 4px;
   color: var(--gp-muted);
   font-size: 12px;
   line-height: 1.3;
@@ -136,6 +154,7 @@
 #gameplanWorkspace .gp-command-mode button,
 #gameplanWorkspace .gp-command-tabs button,
 #gameplanWorkspace .gp-command-header button,
+#gameplanWorkspace .gp-command-fixture button,
 #gameplanWorkspace .gp-command-tools button,
 #gameplanWorkspace .gp-command-focus-empty button,
 #gameplanWorkspace .gp-command-section-head button,
@@ -192,10 +211,16 @@
 }
 
 #gameplanWorkspace .gp-command-primary {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 14px;
   background: #154f3e;
   color: #ffffff;
+}
+
+#gameplanWorkspace .gp-command-fixture > button {
+  flex: none;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
 #gameplanWorkspace .gp-command-delete {

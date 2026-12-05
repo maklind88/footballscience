@@ -214,6 +214,52 @@ async function seedGameplanEvidenceSources(page, hasSavedPlan = false) {
   }, hasSavedPlan);
 }
 
+test("Gameplan preview keeps the create action with the fixture and groups unset selections", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00Z"));
+  await page.addInitScript(() => {
+    localStorage.setItem("football-schedule-v1", JSON.stringify({
+      importVersion: "ncc-2026-numbers-v1",
+      events: [
+        { id: "qa-fixture-preview", date: "2026-12-06", type: "match", title: "Riverside FC" },
+        { id: "qa-fixture-long", date: "2026-12-10", type: "match", title: "A Longer Opponent Name in the Invitational Cup" },
+      ],
+    }));
+  });
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+
+  const view = page.locator("#gameplanWorkspace");
+  const fixture = view.locator(".gp-command-fixture");
+  const create = fixture.getByRole("button", { name: "Create plan", exact: true });
+  const matchSelection = view.getByRole("region", { name: "Match selection", exact: true });
+  const picker = view.getByRole("combobox", { name: "Select match plan" });
+  await expect(fixture.getByRole("heading", { name: "Riverside FC", exact: true })).toBeVisible();
+  await expect(create).toHaveAttribute("data-gameplan-create-match", "qa-fixture-preview");
+  await expect(view.getByRole("region", { name: "Match focus" })).toContainText("No training focus available.");
+  await expect(matchSelection).toContainText("Not selected");
+  await expect(matchSelection).toContainText("Match squad not set");
+  await expect(matchSelection.getByRole("button", { name: "Presentation", exact: true })).toBeVisible();
+  await expect(matchSelection.locator(".gp-command-pitch")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("gameplan-preview-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const longFixture = picker.getByRole("option", { name: /A Longer Opponent Name/ });
+  await picker.selectOption(await longFixture.getAttribute("value"));
+  await expect(create).toHaveAttribute("data-gameplan-create-match", "qa-fixture-long");
+  expect(await fixture.evaluate((element) => {
+    const title = element.querySelector("h2").getBoundingClientRect();
+    const action = element.querySelector("button").getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    return action.right <= bounds.right + 1 && (action.left >= title.right - 1 || action.top >= title.bottom - 1);
+  })).toBe(true);
+  expect(await view.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("gameplan-preview-mobile.png"), fullPage: true });
+  await view.getByRole("button", { name: "Go to next match", exact: true }).click();
+  await create.click();
+  await expect(create).toHaveCount(0);
+  await expect(view.getByRole("navigation", { name: "Gameplan sections" })).toBeVisible();
+});
+
 test("Gameplan Player Brief portal is audience-gated and records player receipts", async ({ context, page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));

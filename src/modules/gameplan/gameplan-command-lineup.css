@@ -1,7 +1,5 @@
 #gameplanWorkspace .gp-command-plan {
-  display: grid;
-  gap: 24px;
-  padding-top: 20px;
+  padding-top: 12px;
 }
 
 #gameplanWorkspace .gp-command-objective {
@@ -45,20 +43,44 @@
 
 #gameplanWorkspace .gp-command-primary-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 20px clamp(18px, 4%, 45px);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(18px, 3%, 36px);
   align-items: start;
 }
 
 #gameplanWorkspace .gp-command-lineup {
   min-width: 0;
-  grid-column: 2;
-  grid-row: 1 / span 2;
 }
 
-#gameplanWorkspace .gp-command-support {
-  grid-column: 1;
+#gameplanWorkspace :is(.gp-command-focus, .gp-command-lineup) > .gp-command-section-head {
+  border-bottom: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-command-selection-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 14px;
+  min-block-size: 60px;
+  padding-block: 9px;
+}
+
+#gameplanWorkspace .gp-command-selection-row h3 {
+  margin: 0;
+  color: var(--gp-ink);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#gameplanWorkspace .gp-command-selection-row small {
+  color: var(--gp-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#gameplanWorkspace .gp-command-selection-row h3 small {
+  margin-inline-start: 4px;
 }
 
 #gameplanWorkspace .gp-command-preparation,
@@ -215,7 +237,11 @@
 }
 
 #gameplanWorkspace .gp-command-bench {
-  padding: 6px 0;
+  border-top: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-command-pitch + .gp-command-bench {
+  border-top: 0;
 }
 
 #gameplanWorkspace .gp-command-bench-list {
@@ -253,7 +279,6 @@
   overflow-wrap: anywhere;
 }
 
-#gameplanWorkspace .gp-command-bench-list p,
 #gameplanWorkspace .gp-command-prepared p,
 #gameplanWorkspace .gp-command-mini-list > p {
   margin: 0;

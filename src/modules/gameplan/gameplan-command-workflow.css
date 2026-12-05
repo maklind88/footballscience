@@ -12,6 +12,10 @@
   background: var(--gp-paper);
 }
 
+#gameplanWorkspace .gp-command-focus-item:first-child {
+  margin-block-start: 8px;
+}
+
 #gameplanWorkspace .gp-command-focus-item.is-approved {
   border-left: 3px solid var(--gp-green-bright);
 }
@@ -124,9 +128,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 14px;
-  background: var(--gp-soft);
-  border-radius: 8px;
+  min-block-size: 60px;
+  padding-block: 12px;
   color: var(--gp-muted);
 }
 

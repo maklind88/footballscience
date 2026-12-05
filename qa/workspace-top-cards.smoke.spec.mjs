@@ -94,7 +94,6 @@ async function measureHeader(page) {
         rightmostControlInset: visibleControls.length
           ? bounds.right - Math.max(...visibleControls.map((control) => control.bounds.right))
           : null,
-        adjacentControlGaps: visibleControls.slice(1).map((control, index) => control.bounds.left - visibleControls[index].bounds.right),
         center: centerY(actionsBox) - centerY(bounds),
       } : null,
     };
@@ -200,10 +199,7 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           for (const metric of ["x", "y", "width"]) {
             expect(Math.abs(gameplanHeader[metric] - gameModelHeader[metric]), `Gameplan matches Game Model's ${metric}`).toBeLessThanOrEqual(1);
           }
-          if (desktop) {
-            expect(gameplanHeader.actions.adjacentControlGaps).toHaveLength(1);
-            expect(gameplanHeader.actions.adjacentControlGaps[0]).toBeCloseTo(8, 0);
-          }
+          await expect(header.getByRole("button", { name: "Create plan", exact: true })).toHaveCount(0);
           await header.screenshot({ path: test.info().outputPath("gameplan-top-card.png") });
         }
 

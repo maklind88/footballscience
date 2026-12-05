@@ -73,19 +73,23 @@ export function renderGameplanCommandHeader(model = {}) {
             ? `<button type="button" class="gp-command-secondary" data-gameplan-next-fixture>Go to next match</button>`
             : ""
         }
-        ${
-          isPreview && canCreate
-            ? `<button type="button" class="gp-command-primary" data-gameplan-create-match="${escapeHtml(current.match.id)}">Create plan</button>`
-            : ""
-        }
       </div>
     </header>
-    <div class="gp-command-identity">
-      <span>${heading}</span>
-      <h2>${escapeHtml(plan.title || plan.opponent || "Match plan")}</h2>
-      <p>${escapeHtml(meta)}</p>
-      <output class="gp-command-sync-status" data-gameplan-sync-status>${escapeHtml(syncLabel)}</output>
-    </div>
+    <section class="gp-command-fixture" aria-labelledby="gameplan-match-title">
+      <div class="gp-command-identity">
+        <span>${heading}</span>
+        <h2 id="gameplan-match-title">${escapeHtml(plan.title || plan.opponent || "Match plan")}</h2>
+        <div class="gp-command-fixture-meta">
+          ${meta ? `<p>${escapeHtml(meta)}</p>` : ""}
+          <output class="gp-command-sync-status" data-gameplan-sync-status>${escapeHtml(syncLabel)}</output>
+        </div>
+      </div>
+      ${
+        isPreview && canCreate
+          ? `<button type="button" class="gp-command-primary" data-gameplan-create-match="${escapeHtml(current.match.id)}">Create plan</button>`
+          : ""
+      }
+    </section>
   `;
 }
 
@@ -150,35 +154,35 @@ function renderLineupPanel(model = {}) {
     : "";
   const hasXi = lineup.startingPlayerIds.length > 0;
   const benchCount = lineup.benchPlayers.length;
+  const benchStatus = !lineup.hasMatchSquad ? "Match squad not set" : !hasXi ? "Starting XI needed" : "No substitutes listed";
   return `
     <section class="gp-command-lineup" aria-label="Match selection">
-      <header class="gp-command-section-head">
+      <header class="gp-command-section-head"><h2>Match selection</h2></header>
+      <div class="gp-command-selection-row">
         <div>
-          <h2>Starting XI</h2>
-          ${hasXi ? `<small>${escapeHtml(lineup.formationLabel)} · ${lineup.startingPlayerIds.length}/11 selected</small>` : ""}
+          <h3>Starting XI</h3>
+          <small>${hasXi ? `${escapeHtml(lineup.formationLabel)} · ${lineup.startingPlayerIds.length}/11 selected` : "Not selected"}</small>
         </div>
         <div class="gp-command-source-actions">${xiLink}</div>
-      </header>
+      </div>
       ${hasXi ? `<div class="gp-command-pitch" role="group" aria-label="${escapeHtml(`${lineup.formationLabel} starting eleven`)}">
           <span class="gp-command-pitch-half" aria-hidden="true"></span>
           <span class="gp-command-pitch-circle" aria-hidden="true"></span>
           <span class="gp-command-pitch-box is-top" aria-hidden="true"></span>
           <span class="gp-command-pitch-box is-bottom" aria-hidden="true"></span>
           ${lineup.slots.map((slot) => renderPitchPlayer(slot, escapeHtml)).join("")}
-        </div>` : `<p class="gp-command-muted">No starting XI in Presentation yet.</p>`}
+        </div>` : ""}
       <footer class="gp-command-bench">
-        <header class="gp-command-section-head"><h3>Bench${hasXi && lineup.hasMatchSquad ? ` <small>${benchCount}</small>` : ""}</h3><div class="gp-command-source-actions">${squadLink}</div></header>
-        <div class="gp-command-bench-list">
-          ${
-            benchCount
-              ? lineup.benchPlayers
-                  .map(
-                    (player) => `<article>${renderAvatar(player, escapeHtml)}<span>${escapeHtml(player.name || "Player")}</span></article>`
-                  )
-                  .join("")
-              : `<p>${!lineup.hasMatchSquad ? "No match squad in Presentation yet." : !hasXi ? "Bench available once the XI is selected." : "No substitutes listed."}</p>`
-          }
+        <div class="gp-command-selection-row">
+          <div>
+            <h3>Bench${hasXi && lineup.hasMatchSquad ? ` <small>${benchCount}</small>` : ""}</h3>
+            ${benchCount ? "" : `<small>${benchStatus}</small>`}
+          </div>
+          ${squadLink ? `<div class="gp-command-source-actions">${squadLink}</div>` : ""}
         </div>
+        ${benchCount ? `<div class="gp-command-bench-list">
+          ${lineup.benchPlayers.map((player) => `<article>${renderAvatar(player, escapeHtml)}<span>${escapeHtml(player.name || "Player")}</span></article>`).join("")}
+        </div>` : ""}
       </footer>
       ${lineup.source === "Legacy Gameplan" ? '<p class="gp-command-muted">Saved Gameplan selection</p>' : ""}
     </section>
@@ -280,7 +284,7 @@ function renderFocusPanel(model = {}) {
         </div>` : ""}
       </header>
       <div class="gp-command-focus-list">
-        ${markup || `<div class="gp-command-focus-empty"><p>${isPreview ? "No plan for this fixture yet." : "No match focus selected."}</p>${mode !== "edit" && canEdit ? '<button type="button" data-gameplan-choose-focus>Choose focus</button>' : ""}</div>`}
+        ${markup || `<div class="gp-command-focus-empty"><p>${isPreview ? "No training focus available." : "No match focus selected."}</p>${mode !== "edit" && canEdit ? '<button type="button" data-gameplan-choose-focus>Choose focus</button>' : ""}</div>`}
       </div>
     </section>
   `;
@@ -425,12 +429,10 @@ export function renderGameplanCommandPlan(model = {}) {
         <div class="gp-command-work">
           ${renderCommandSummary(model)}
           ${renderFocusPanel(model)}
-        </div>
-        ${renderLineupPanel(model)}
-        <div class="gp-command-work gp-command-support">
           ${renderPreparation(model)}
           ${renderMiniPrinciples(model)}
         </div>
+        ${renderLineupPanel(model)}
       </div>
     </section>
   `;

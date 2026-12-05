@@ -42,18 +42,16 @@ body.is-dark-mode #gameplanWorkspace .gp-command-focus-item p {
   #gameplanWorkspace .gp-command-identity h2 {
     font-size: 1.35rem;
   }
+
+  #gameplanWorkspace .gp-command-fixture > button {
+    min-block-size: 44px;
+  }
 }
 
 @media (max-width: 880px) {
   #gameplanWorkspace .gp-command-primary-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    gap: 24px;
-  }
-
-  #gameplanWorkspace .gp-command-lineup {
-    grid-column: auto;
-    grid-row: auto;
+    gap: 18px;
   }
 
   #gameplanWorkspace .gp-command-pitch {

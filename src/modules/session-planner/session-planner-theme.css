@@ -53,16 +53,32 @@
 }
 
 #sessionPlannerWorkspace .session-media-goalkeeper-controls {
-  gap: .125rem;
-  border-radius: 7px;
+  gap: 0;
+  border-radius: 6px;
   background: var(--fs-control-muted);
 }
 
+#sessionPlannerWorkspace .session-media-goalkeeper-controls .session-block-gk-value {
+  padding-inline: .0625rem;
+  font-weight: 650;
+}
+
+#sessionPlannerWorkspace .session-media-goalkeeper-controls .session-block-gk-value:not(.is-over-available) {
+  background: transparent;
+  color: var(--fs-text-muted);
+}
+
 #sessionPlannerWorkspace .session-media-toolbar .session-media-goalkeeper-controls button {
-  width: 1.875rem;
-  min-block-size: 1.875rem;
+  width: 1.625rem;
+  min-block-size: 1.625rem;
+  border-radius: 6px;
   border-color: transparent !important;
   background: transparent !important;
+  color: var(--fs-text-muted) !important;
+}
+
+#sessionPlannerWorkspace .session-media-toolbar .session-media-goalkeeper-controls button:not([aria-disabled="true"]):hover {
+  background: var(--fs-button-bg-hover) !important;
 }
 
 #sessionPlannerWorkspace .session-media-toolbar button {

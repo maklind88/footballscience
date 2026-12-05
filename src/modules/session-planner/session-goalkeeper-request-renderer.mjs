@@ -4,6 +4,7 @@ export function renderTeamGoalkeeperRequest(block, { requirement, available, unc
   if (!block || (!editable && !requirement)) return "";
   const title = escapeHtml(block.title || block.label || "Empty block");
   const count = requirement?.count ?? 0;
+  const label = editable && count === 0 ? "GK" : `GK ${count}`;
   const hasShortfall = Number.isInteger(available) && count > available;
   const detail = escapeHtml([
     `${count} requested`,
@@ -20,7 +21,7 @@ export function renderTeamGoalkeeperRequest(block, { requirement, available, unc
         <button type="button" data-session-team-gk-count="${blockId}" data-session-team-gk-delta="-1"
           aria-label="Request one fewer goalkeeper for ${title}" aria-disabled="${count <= 0}">−</button>
       ` : ""}
-      <span class="session-block-gk-value${hasShortfall ? " is-over-available" : ""}" data-session-team-gk-value>GK ${count}</span>
+      <span class="session-block-gk-value${hasShortfall ? " is-over-available" : ""}" data-session-team-gk-value>${label}</span>
       ${editable ? `
         <button type="button" data-session-team-gk-count="${blockId}" data-session-team-gk-delta="1"
           aria-label="Request one more goalkeeper for ${title}" aria-disabled="${!Number.isInteger(available) || count >= available}">+</button>

@@ -2938,6 +2938,11 @@ export function createPresentationModeController(dependencies = {}) {
 
   function syncActiveCanvasSelection() {
     if (!root || typeof root.querySelectorAll !== "function") return;
+    root.querySelectorAll("[data-presentation-shape]").forEach((element) => {
+      element.classList.toggle("is-selected", !state.presenting &&
+        element.dataset.presentationSlideId === state.activeShapeTarget?.slideId &&
+        element.dataset.presentationShapeId === state.activeShapeTarget?.shapeId);
+    });
     const activeTextElement = getActiveTextElement();
     root.querySelectorAll("[data-presentation-active-text='true']").forEach((element) => {
       if (element !== activeTextElement) {

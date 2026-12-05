@@ -1,0 +1,55 @@
+/* Editor chrome is independent of the slide theme and never paints over content. */
+.presentation-mode-shell {
+  --presentation-selection: #648ba5;
+  --presentation-selection-hover: #91a8b880;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-field]:is(:hover, :focus, [data-presentation-active-text="true"]) {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px solid var(--presentation-selection-hover);
+  outline-offset: 2px;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-field]:is(:focus, [data-presentation-active-text="true"]) {
+  outline-color: var(--presentation-selection);
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell:is(.is-text, .is-symbol) .presentation-free-text-box,
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell.is-selected .presentation-free-text-box[data-presentation-active-text="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell .presentation-free-text-box {
+  outline: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell.is-symbol::after {
+  display: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-slide-shape:is(:hover, :focus-visible, .is-selected, .is-dragging, .is-resizing),
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell:is(:hover, :focus-visible, .is-selected, .is-dragging, .is-resizing) {
+  outline: 1px solid var(--presentation-selection-hover);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-slide-shape:is(:focus-visible, .is-selected, .is-dragging, .is-resizing),
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-free-text-box-shell:is(:focus-visible, .is-selected, .is-dragging, .is-resizing) {
+  outline-color: var(--presentation-selection);
+}
+/* Keep generous hit areas while drawing only four small corner handles. */
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-object-resize-handle {
+  width: 14px; height: 14px; margin: -7px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  opacity: 0; transform: none; transition: opacity 100ms ease;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide :is(.presentation-slide-shape, .presentation-free-text-box-shell):is(.is-selected, :focus-visible, .is-resizing) .presentation-object-resize-handle,
+.presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-object][data-presentation-active-text="true"] .presentation-object-resize-handle {
+  opacity: 1;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-object-resize-handle:is(.is-nw, .is-ne, .is-se, .is-sw)::after {
+  content: ""; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px;
+  box-sizing: border-box; border: 1px solid var(--presentation-selection);
+  border-radius: 1px; background: #fff; pointer-events: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide .presentation-object-resize-handle:is(.is-n, .is-e, .is-s, .is-w):hover::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 1px;
+  border: 1px solid var(--presentation-selection); background: #fff; pointer-events: none;
+}

@@ -27,10 +27,10 @@
 .presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel.is-selected .presentation-info-media-object {
   outline: 1px solid var(--presentation-selection); outline-offset: -1px;
 }
-.presentation-mode-shell .presentation-slide-info:has(.is-layout-media) .presentation-corner-logo { display: none; }
+.presentation-slide-info:has(.is-layout-media) .presentation-corner-logo { display: none; }
 @media (max-width: 640px) {
   .presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-pick { font-size: 10px; padding: 4px 7px; min-height: 24px; }
-  .presentation-mode-shell .presentation-slide-info:has(.is-layout-media) .presentation-slide-footer { font-size: 1.8cqw; bottom: 1.5cqw; right: 3cqw; gap: 1cqw; }
+  .presentation-slide-info:has(.is-layout-media) .presentation-slide-footer { font-size: 1.8cqw; bottom: 1.5cqw; right: 3cqw; gap: 1cqw; }
 }
 .presentation-slide .presentation-info-sheet.is-layout-title .presentation-info-title { max-width: 100%; }
 /* Fixed pixel minima otherwise push the second column outside smaller canvases. */

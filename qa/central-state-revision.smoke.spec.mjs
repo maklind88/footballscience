@@ -565,7 +565,7 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
   try {
     const { page } = tab;
     const focus = await openPlan(page);
-    const receipt = page.locator("[data-gameplan-sync-status]");
+    const status = page.locator("[data-gameplan-sync-status]");
     const edit = page.getByRole("button", { name: "Edit plan", exact: true });
     const briefing = page.getByRole("button", { name: "Briefing", exact: true });
     const add = focus.getByRole("button", { name: "Add focus", exact: true });
@@ -575,17 +575,19 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
     await expect.poll(() => bases).toEqual([7]);
     await principle.fill("Press together on the first pass");
     await briefing.click();
-    await expect(receipt).toHaveText("Saving...");
+    await expect(status).toHaveText("Saving...");
+    await expect(status).toBeVisible();
     expect(bases).toEqual([7]);
     releaseDraft();
-    await expect(receipt).toHaveText("Saved centrally");
+    await expect(status).toBeEmpty();
+    await expect(status).toBeHidden();
     expect(bases).toEqual([7, 8]);
     const serverPrinciples = () => JSON.parse(store.entries[key]).gameplans[0].matchFocus.focusItems.map(({ principle }) => principle);
     expect(serverPrinciples()).toEqual(["Press together on the first pass"]);
 
     await edit.click();
     await principle.fill("Press together on the back pass");
-    await expect(receipt).toHaveText("Saved centrally");
+    await expect(status).toBeEmpty();
     expect(serverPrinciples()).toEqual(["Press together on the back pass"]);
     await briefing.click();
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -595,11 +597,11 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
 
     await edit.click();
     await focus.getByRole("button", { name: "Remove focus", exact: true }).click();
-    await expect(receipt).toHaveText("Saved centrally");
+    await expect(status).toBeEmpty();
     expect(serverPrinciples()).toEqual([]);
     await add.click();
     await principle.fill("Protect the centre on turnover");
-    await expect(receipt).toHaveText("Saved centrally");
+    await expect(status).toBeEmpty();
     expect(serverPrinciples()).toEqual(["Protect the centre on turnover"]);
 
     cleanTab = await bootCentralPage(browser, baseURL, store, [], "gameplan-focus-clean-read", options);

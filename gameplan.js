@@ -1008,8 +1008,8 @@ function writeGameplanView() {
   } catch {}
 }
 
-export function updateGameplanSyncStatus(user, state, message) {
-  const label = state === "saved" ? message : state === "saving" ? "Saving..." : "Sync needs attention";
+export function updateGameplanSyncStatus(user, state) {
+  const label = state === "saved" ? "" : state === "saving" ? "Saving..." : "Sync needs attention";
   gameplanSyncStatus = { scope: getGameplanViewScope(user), label };
   const output = document.querySelector("#gameplanWorkspace [data-gameplan-sync-status]");
   if (output) output.textContent = getGameplanSyncLabel();

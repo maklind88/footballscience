@@ -41,14 +41,14 @@ async function openWorkspace(page, workspaceId, viewId = workspaceId) {
   await expect(page.locator(`[data-workspace-view="${viewId}"].is-active`)).toBeVisible();
 }
 
-async function seedGameplanEvidenceSources(page, hasSavedPlan = false) {
-  await page.addInitScript((savedPlan) => {
+async function seedGameplanEvidenceSources(page, hasSavedPlan = false, savedPlanFields = {}) {
+  await page.addInitScript(({ savedPlan, fields }) => {
     if (!localStorage.getItem("football-gameplan-v1")) {
       localStorage.setItem("football-gameplan-v1", JSON.stringify({
         activeGameplanId: "qa-past-plan",
         gameplans: [
           { id: "qa-past-plan", date: "2026-05-09", title: "Past Opponent" },
-          ...(savedPlan ? [{ id: "qa-saved-plan", matchEventId: "qa-gameplan-match", date: "2026-06-03", title: "Rivals FC" }] : []),
+          ...(savedPlan ? [{ id: "qa-saved-plan", matchEventId: "qa-gameplan-match", date: "2026-06-03", title: "Rivals FC", ...fields }] : []),
         ],
       }));
     }
@@ -211,7 +211,7 @@ async function seedGameplanEvidenceSources(page, hasSavedPlan = false) {
         ],
       })
     );
-  }, hasSavedPlan);
+  }, { savedPlan: hasSavedPlan, fields: savedPlanFields });
 }
 
 test("Gameplan preview keeps the create action with the fixture and groups unset selections", async ({ page }, testInfo) => {
@@ -309,6 +309,83 @@ test("Gameplan keeps one clear current section and separates plan actions", asyn
   await toolbar.screenshot({ path: testInfo.outputPath("gameplan-navigation-mobile.png") });
 });
 
+test("Gameplan Matchday reads first, opens editing on demand and shows saved priorities", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await seedGameplanEvidenceSources(page, true);
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+  const view = page.locator("#gameplanWorkspace");
+  const matchday = view.getByRole("button", { name: "Matchday", exact: true });
+  const edit = view.getByRole("button", { name: "Edit matchday", exact: true });
+  const done = view.getByRole("button", { name: "Done", exact: true });
+  const read = view.getByRole("region", { name: "Matchday briefing" });
+  const editor = view.getByRole("region", { name: "Edit matchday" });
+  await matchday.click();
+  await expect(read).toHaveText("Nothing planned for matchday yet.");
+  await expect(editor).toHaveCount(0);
+  const snapshot = () => page.evaluate(() => localStorage.getItem("football-gameplan-v1"));
+  const beforeEdit = await snapshot();
+  await edit.press("Enter");
+  await expect(done).toBeFocused();
+  await editor.getByRole("button", { name: "Add observation" }).click();
+  const observation = editor.getByRole("textbox", { name: "Observation", exact: true });
+  await expect(observation).toBeFocused();
+  expect(await snapshot()).toBe(beforeEdit);
+  await observation.fill("Rivals switch to a back three");
+  await editor.getByRole("textbox", { name: "Halftime message" }).fill("Stay connected when we press");
+  await editor.getByRole("button", { name: "Add trigger" }).click();
+  await editor.getByRole("textbox", { name: "Decision trigger title" }).fill("Switch the press");
+  await editor.getByRole("textbox", { name: "If", exact: true }).fill("Rivals build with three");
+  await editor.getByRole("textbox", { name: "Then", exact: true }).fill("Move the winger inside");
+  await editor.getByRole("button", { name: "Add item", exact: true }).click();
+  await editor.getByRole("textbox", { name: "Checklist item", exact: true }).fill("Confirm the press with staff");
+  await editor.getByRole("checkbox").check();
+  await editor.getByRole("textbox", { name: "Lessons", exact: true }).fill("Train the winger cue");
+  await done.press("Enter");
+  await expect(edit).toBeFocused();
+  await expect(read.locator("input, textarea, select")).toHaveCount(0);
+  await expect(read.getByRole("heading", { level: 2 })).toHaveText([
+    "Halftime", "Decision triggers", "Matchday checklist", "Observations", "After action",
+  ]);
+  await expect(read).toContainText("Stay connected when we press");
+  await expect(read).toContainText("Move the winger inside");
+  await expect(read).toContainText("1/1 complete");
+  await expect(read.getByText("Risks", { exact: true })).toHaveCount(0);
+  await expect(read.getByText("Rivals switch to a back three")).toBeHidden();
+  await read.getByText("Observations", { exact: true }).click();
+  await expect(read.getByText("Rivals switch to a back three")).toBeVisible();
+  await expect(read.getByText("Train the winger cue")).toBeHidden();
+  await read.getByText("After action", { exact: true }).click();
+  await expect(read.getByText("Train the winger cue")).toBeVisible();
+  await read.screenshot({ path: testInfo.outputPath("gameplan-matchday-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await view.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await read.screenshot({ path: testInfo.outputPath("gameplan-matchday-mobile.png") });
+  await edit.click();
+  await view.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(view.getByRole("button", { name: "Edit plan", exact: true })).toBeVisible();
+  await matchday.click();
+  await expect(editor).toHaveCount(0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openWorkspace(page, "gameplan");
+  await matchday.click();
+  await expect(read).toContainText("Stay connected when we press");
+  await expect(editor).toHaveCount(0);
+});
+
+test("Gameplan locked Matchday remains read-only", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
+  await seedGameplanEvidenceSources(page, true, { status: "locked", live: { halftime: { keyMessage: "Locked halftime cue" } } });
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+  await page.getByRole("button", { name: "Matchday", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Matchday briefing" })).toContainText("Locked halftime cue");
+  await expect(page.getByRole("button", { name: "Edit matchday", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Edit matchday" })).toHaveCount(0);
+});
+
 test("Gameplan Player Brief portal is audience-gated and records player receipts", async ({ context, page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -396,6 +473,7 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator(".gameplan-role-lens")).toContainText("Keeper Brief");
   await expect(page.locator(".gameplan-role-lens")).toContainText("Player-Safe View");
   await page.locator('[data-gameplan-tab="matchday"]').click();
+  await page.getByRole("button", { name: "Edit matchday", exact: true }).click();
   await expect(page.locator("#gameplanWorkspace")).toContainText("Halftime");
   await expect(page.locator("#gameplanWorkspace")).toContainText("Decision Triggers");
   await page.locator("[data-gameplan-add-scenario]").click();

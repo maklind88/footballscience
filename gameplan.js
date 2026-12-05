@@ -15,6 +15,7 @@ import {
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { getGameplanToday, resolveGameplanFixture } from "./src/modules/gameplan/gameplan-fixture-selection.mjs";
 import { selectGameplanFocusSuggestions } from "./src/modules/gameplan/gameplan-preparation-selectors.mjs";
+import { renderGameplanMatchdayBriefing } from "./src/modules/gameplan/gameplan-matchday-renderer.mjs";
 import {
   buildGameplanPreparation,
   getGameplanPhaseLabel,
@@ -41,6 +42,7 @@ let gameplanState = null;
 let fixtureSelection = "";
 let fixtureView = null;
 let gameplanView = null;
+let matchdayEdit = null;
 let gameplanSyncStatus = null;
 let signedPlayerBriefState = { token: "", status: "idle", payload: null, reason: "" };
 let signedPlayerBriefPromise = null;
@@ -1422,6 +1424,7 @@ function setActiveGameplan(gameplanId = "") {
   const state = getState();
   const option = getFixtureView().options.find((item) => item.key === gameplanId);
   if (!option && gameplanId) return;
+  matchdayEdit = null;
   fixtureSelection = gameplanId;
   if (option?.plan) state.activeGameplanId = option.plan.id;
   state.activeTab = "plan";
@@ -1445,7 +1448,13 @@ function setGameplanActiveTab(tabId = "") {
   } else {
     state.activeTab = "plan";
   }
+  if (state.activeTab !== "matchday") matchdayEdit = null;
   writeGameplanView();
+}
+
+function getMatchdayEdit(plan = getPlan()) {
+  return plan && matchdayEdit?.planId === plan.id && matchdayEdit.scope === getGameplanViewScope(getCurrentUser()) &&
+    canEditPlan(plan) ? matchdayEdit : null;
 }
 
 function setGameplanPlanMode(mode = "") {
@@ -1743,26 +1752,26 @@ function approveGameplanMeeting() {
 }
 
 function addGameplanObservation() {
-  if (!canEditPlan()) return;
-  mutateActiveGameplan((plan) => {
-    const live = plan.live || {};
-    live.observations = Array.isArray(live.observations) ? live.observations : [];
-    live.observations.unshift({
-      id: createGameplanLocalId("obs"),
-      minute: "",
-      phase: "",
-      ownerUserId: "",
-      observation: "",
-      action: "",
-      status: "watching",
-      createdAt: new Date().toISOString(),
-    });
-    plan.live = live;
-  });
+  const edit = getMatchdayEdit();
+  if (!edit) return "";
+  // Keep an empty draft in the editor until it contains a real observation.
+  edit.observation ||= { id: createGameplanLocalId("obs"), status: "watching", createdAt: new Date().toISOString() };
+  return edit.observation.id;
 }
 
 function updateGameplanObservation(observationId = "", patch = {}) {
   if (!canEditPlan()) return;
+  const edit = getMatchdayEdit();
+  if (edit?.observation?.id === observationId) {
+    const observation = { ...edit.observation, ...patch };
+    edit.observation = observation;
+    if (![observation.minute, observation.observation, observation.action].some((value) => value?.trim())) return;
+    mutateActiveGameplan((plan) => {
+      plan.live = { ...plan.live, observations: [observation, ...(plan.live?.observations || [])] };
+    });
+    edit.observation = null;
+    return;
+  }
   mutateActiveGameplan((plan) => {
     const live = plan.live || {};
     live.observations = (live.observations || []).map((entry) => (entry.id === observationId ? { ...entry, ...patch } : entry));
@@ -1772,6 +1781,11 @@ function updateGameplanObservation(observationId = "", patch = {}) {
 
 function removeGameplanObservation(observationId = "") {
   if (!canEditPlan()) return;
+  const edit = getMatchdayEdit();
+  if (edit?.observation?.id === observationId) {
+    edit.observation = null;
+    return;
+  }
   mutateActiveGameplan((plan) => {
     const live = plan.live || {};
     live.observations = (live.observations || []).filter((entry) => entry.id !== observationId);
@@ -2586,6 +2600,7 @@ function getGameplanCommandModel(plan = {}, isPreview = false) {
     canCreate: canEditWorkspace(),
     activeTab: useSavedView ? getState().activeTab || "plan" : "plan",
     mode: useSavedView ? getGameplanPlanMode(plan) : "briefing",
+    matchdayEditing: !isPreview && Boolean(getMatchdayEdit(plan)),
     canEdit: !isPreview && canEditPlan(plan),
     canDelete: !isPreview && canDeleteGameplan(),
     syncLabel: getGameplanSyncLabel(),
@@ -3179,15 +3194,16 @@ function renderObservationCard(item) {
   `;
 }
 
-function renderMatchdayTab(plan) {
+function renderMatchdayEditor(plan) {
   const live = plan.live || {};
   const halftime = live.halftime || {};
-  const observations = live.observations || [];
+  const draft = getMatchdayEdit(plan)?.observation;
+  const observations = [...(draft ? [draft] : []), ...(live.observations || [])];
   const scenarioCards = (plan.scenarioCards || []).slice(0, 3);
   const review = plan.review || {};
   const disabled = !canEditPlan();
   return `
-    <section class="gameplan-panel gameplan-matchday-grid">
+    <section class="gameplan-panel gameplan-matchday-grid" aria-label="Edit matchday">
       <section class="gameplan-card">
         <header><span>Halftime</span></header>
         <div class="gameplan-form-grid">
@@ -3211,19 +3227,6 @@ function renderMatchdayTab(plan) {
       </section>
       <section class="gameplan-card">
         <header>
-          <span>Observations</span>
-          <button type="button" data-gameplan-add-observation ${disabled ? "disabled" : ""}>Add observation</button>
-        </header>
-        <div class="gameplan-observation-list">
-          ${
-            observations.length
-              ? observations.map(renderObservationCard).join("")
-              : `<div class="gameplan-empty-small">No matchday observations yet.</div>`
-          }
-        </div>
-      </section>
-      <section class="gameplan-card">
-        <header>
           <span>Matchday Checklist</span>
           <button type="button" data-gameplan-add-check ${disabled ? "disabled" : ""}>Add item</button>
         </header>
@@ -3232,10 +3235,10 @@ function renderMatchdayTab(plan) {
             .map(
               (item) => `
                 <article class="gameplan-check-item ${item.done ? "is-done" : ""}">
-                  <input type="checkbox" data-gameplan-check-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} ${disabled ? "disabled" : ""}>
-                  <input class="gameplan-check-stage" value="${escapeHtml(item.stage)}" data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="stage" ${disabled ? "disabled" : ""}>
-                  <input value="${escapeHtml(item.title)}" data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="title" ${disabled ? "disabled" : ""}>
-                  <select data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="ownerUserId" ${disabled ? "disabled" : ""}>
+                  <input type="checkbox" aria-label="Complete ${escapeHtml(item.title || "checklist item")}" data-gameplan-check-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} ${disabled ? "disabled" : ""}>
+                  <input class="gameplan-check-stage" aria-label="Checklist stage" value="${escapeHtml(item.stage)}" data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="stage" ${disabled ? "disabled" : ""}>
+                  <input aria-label="Checklist item" value="${escapeHtml(item.title)}" data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="title" ${disabled ? "disabled" : ""}>
+                  <select aria-label="Checklist owner" data-gameplan-check="${escapeHtml(item.id)}" data-gameplan-check-field="ownerUserId" ${disabled ? "disabled" : ""}>
                     ${renderUserOptions(item.ownerUserId)}
                   </select>
                   <button type="button" data-gameplan-remove-check="${escapeHtml(item.id)}" ${disabled ? "disabled" : ""}>Remove</button>
@@ -3244,6 +3247,13 @@ function renderMatchdayTab(plan) {
             )
             .join("")}
         </div>
+      </section>
+      <section class="gameplan-card">
+        <header>
+          <span>Observations</span>
+          <button type="button" data-gameplan-add-observation ${disabled ? "disabled" : ""}>Add observation</button>
+        </header>
+        <div class="gameplan-observation-list">${observations.map(renderObservationCard).join("")}</div>
       </section>
       <section class="gameplan-card">
         <header><span>After Action</span></header>
@@ -3261,7 +3271,7 @@ function renderActiveTab(plan, model) {
   const tab = model.activeTab;
   if (tab === "staff") return renderStaffTab(plan);
   if (tab === "player-brief") return renderPlayerBriefTab(plan);
-  if (tab === "matchday") return renderMatchdayTab(plan);
+  if (tab === "matchday") return model.matchdayEditing ? renderMatchdayEditor(plan) : renderGameplanMatchdayBriefing(plan, model);
   return renderPlanTab(plan, model);
 }
 
@@ -3420,6 +3430,16 @@ export async function handleClick(event, context = activeContext) {
     document.querySelector("#gameplanWorkspace .gp-command-tools [data-gameplan-plan-mode]")?.focus();
     return;
   }
+  const matchdayModeTrigger = event.target.closest("[data-gameplan-matchday-mode]");
+  if (matchdayModeTrigger) {
+    const plan = getPlan();
+    if (!plan || getState().activeTab !== "matchday" || !canEditPlan(plan)) return;
+    matchdayEdit = matchdayModeTrigger.dataset.gameplanMatchdayMode === "edit"
+      ? { planId: plan.id, scope: getGameplanViewScope(getCurrentUser()) } : null;
+    rerenderGameplan();
+    document.querySelector("#gameplanWorkspace [data-gameplan-matchday-mode]")?.focus();
+    return;
+  }
   if (event.target.closest("[data-gameplan-add-staff]")) {
     addGameplanStaffResponsibility();
     rerenderGameplan();
@@ -3557,8 +3577,9 @@ export async function handleClick(event, context = activeContext) {
     return;
   }
   if (event.target.closest("[data-gameplan-add-observation]")) {
-    addGameplanObservation();
+    const id = addGameplanObservation();
     rerenderGameplan();
+    if (id) document.querySelector(`#gameplanWorkspace [data-gameplan-observation="${id}"][data-gameplan-observation-field="observation"]`)?.focus();
     return;
   }
   const removeObservationTrigger = event.target.closest("[data-gameplan-remove-observation]");

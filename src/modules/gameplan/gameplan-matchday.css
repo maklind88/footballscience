@@ -1,0 +1,122 @@
+#gameplanWorkspace .gp-matchday-briefing {
+  display: grid;
+  gap: 20px;
+  padding-block-start: 12px;
+}
+
+#gameplanWorkspace .gp-matchday-priorities {
+  display: grid;
+  gap: 18px 28px;
+  min-width: 0;
+}
+
+@container gameplan (min-width: 760px) {
+  #gameplanWorkspace .gp-matchday-priorities.has-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+#gameplanWorkspace .gp-matchday-section {
+  min-width: 0;
+}
+
+#gameplanWorkspace .gp-matchday-section h2 {
+  margin: 0;
+  padding-block: 10px;
+  color: var(--gp-ink);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+#gameplanWorkspace .gp-matchday-section h3 {
+  margin: 0;
+  color: var(--gp-ink);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#gameplanWorkspace .gp-matchday-message {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 2px solid var(--gp-green);
+  background: var(--gp-soft);
+  color: var(--gp-ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#gameplanWorkspace .gp-matchday-fields {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+#gameplanWorkspace .gp-matchday-section :is(dt, small) {
+  color: var(--gp-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#gameplanWorkspace .gp-matchday-section dt {
+  font-weight: 700;
+}
+
+#gameplanWorkspace .gp-matchday-section dd {
+  margin: 2px 0 0;
+  color: var(--gp-ink);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#gameplanWorkspace .gp-matchday-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#gameplanWorkspace .gp-matchday-list > li {
+  padding-block: 10px;
+  border-top: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-matchday-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+
+#gameplanWorkspace .gp-matchday-row-head small.is-complete {
+  color: var(--gp-green);
+}
+
+#gameplanWorkspace .gp-matchday-follow-up > details {
+  padding-block: 4px;
+  border-top: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-matchday-follow-up summary {
+  padding-inline: 4px;
+  cursor: pointer;
+}
+
+#gameplanWorkspace .gp-matchday-follow-up summary h2 {
+  display: inline-block;
+  margin-inline-start: 4px;
+  font-size: 14px;
+}
+
+#gameplanWorkspace .gp-matchday-follow-up summary:focus-visible {
+  outline: 2px solid var(--gp-blue);
+  outline-offset: 1px;
+}

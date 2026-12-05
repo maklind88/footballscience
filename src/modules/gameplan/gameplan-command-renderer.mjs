@@ -85,10 +85,11 @@ export function renderGameplanCommandHeader(model = {}) {
 }
 
 export function renderGameplanCommandTabs(model = {}) {
-  const { activeTab = "plan", canEdit, canDelete, mode, plan, escapeHtml } = model;
+  const { activeTab = "plan", canEdit, canDelete, mode, matchdayEditing, plan, escapeHtml } = model;
   const isEditing = mode === "edit";
   const showEditAction = activeTab === "plan" && canEdit;
   const showDelete = activeTab === "plan" && isEditing && canDelete;
+  const showMatchdayAction = activeTab === "matchday" && canEdit;
   const tabs = [
     ["plan", "Plan"],
     ["staff", "Staff"],
@@ -102,9 +103,10 @@ export function renderGameplanCommandTabs(model = {}) {
           `<button type="button"${activeTab === tab ? ' aria-current="page"' : ""} data-gameplan-tab="${tab}">${label}</button>`
         ).join("")}
       </nav>
-      ${showEditAction || showDelete ? `<div class="gp-command-tools" role="group" aria-label="Plan actions">
+      ${showEditAction || showDelete || showMatchdayAction ? `<div class="gp-command-tools" role="group" aria-label="${showMatchdayAction ? "Matchday actions" : "Plan actions"}">
         ${showDelete ? `<button type="button" class="gp-command-delete" data-gameplan-delete="${escapeHtml(plan.id)}">Delete plan</button>` : ""}
         ${showEditAction ? `<button type="button" class="${isEditing ? "gp-command-primary" : "gp-command-secondary"}" data-gameplan-plan-mode="${isEditing ? "briefing" : "edit"}">${isEditing ? "Done" : "Edit plan"}</button>` : ""}
+        ${showMatchdayAction ? `<button type="button" class="${matchdayEditing ? "gp-command-primary" : "gp-command-secondary"}" data-gameplan-matchday-mode="${matchdayEditing ? "briefing" : "edit"}">${matchdayEditing ? "Done" : "Edit matchday"}</button>` : ""}
       </div>` : ""}
     </div>
   `;

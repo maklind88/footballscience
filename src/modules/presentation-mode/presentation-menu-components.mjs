@@ -12,12 +12,12 @@ export function renderInsertGallery({ escapeHtml }) {
     ${renderMenuHeader('Insert', escapeHtml)}
     <div class="presentation-insert-content-list">
       ${[
-        ['text', 'Text', 'Start typing', 'data-presentation-add-text-box'],
-        ['image', 'Image', 'From your device', 'data-presentation-add-media="image"'],
-        ['video', 'Video', 'From your device', 'data-presentation-add-media="video"'],
-      ].map(([kind, label, detail, action]) => `<button type="button" ${action} aria-label="${label}" class="presentation-insert-content-card is-${kind}">
+        ['text', 'Text', 'data-presentation-add-text-box'],
+        ['image', 'Image', 'data-presentation-add-media="image"'],
+        ['video', 'Video', 'data-presentation-add-media="video"'],
+      ].map(([kind, label, action]) => `<button type="button" ${action} aria-label="${label}" class="presentation-insert-content-card is-${kind}">
         <span class="presentation-insert-content-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[kind]}</svg></span>
-        <span class="presentation-insert-content-label"><strong>${label}</strong><small>${detail}</small></span><span class="presentation-insert-content-plus" aria-hidden="true">+</span>
+        <span class="presentation-insert-content-label"><strong>${label}</strong></span>
       </button>`).join('')}
     </div>
     <p class="presentation-insert-local-note">Images and videos stay on this device.</p>

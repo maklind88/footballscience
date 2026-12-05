@@ -961,6 +961,7 @@ export function createPresentationModeRenderer(options = {}) {
             data-presentation-text-multiline="true"
             ${getActiveTextAttribute(model, frameSlide, "info.body")}
             aria-label="Info slide content"
+            ${infoSlide.layout === "media" && !model.presenting ? 'placeholder="Add a caption"' : ""}
             spellcheck="true"
             ${getTextFieldStyleAttribute(frameSlide, "info.body")}
             ${readonly}

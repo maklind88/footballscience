@@ -81,7 +81,7 @@ export function getSlideTemplateDefaults(template = "bullets") {
     "title-subtitle": { title: "Title", body: "Subtitle", fontSize: "60", accentColor: "#38bdf8" },
     text: { title: "Text", body: "Write your notes here", fontSize: "48", accentColor: "#38bdf8" },
     bullets: { title: "Information", body: "- First point\n- Second point\n- Third point", fontSize: "56", accentColor: "#38bdf8" },
-    media: { title: "Image", body: "Caption or notes", fontSize: "44", accentColor: "#38bdf8", mediaKind: "image" },
+    media: { title: "Image", body: "", fontSize: "44", accentColor: "#38bdf8", mediaKind: "image" },
     split: { title: "Text + Image", body: "Supporting text", fontSize: "44", accentColor: "#38bdf8" },
     video: { title: "Video Analysis", body: "- Clip focus\n- Player cues\n- Team principles", fontSize: "44", accentColor: "#facc15", mediaKind: "video" },
     "match-squad": { title: "Match Squad", body: "", fontSize: "48", accentColor: "#22c55e" },

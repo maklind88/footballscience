@@ -1,16 +1,36 @@
-/* Image is a visual-first slide; Text + Image retains the split composition. */
+/* A photograph leads; its editable title and caption share a quiet caption row. */
 .presentation-slide .presentation-info-sheet.is-layout-media {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 1.4cqw;
-  padding: 2cqw 6cqw 3.6cqw 2cqw;
+  grid-template-columns: minmax(0, .32fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 4.2cqw;
+  gap: 1.2cqw 2cqw;
+  padding: .6cqw 1.8cqw 2.8cqw;
 }
-.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-title { grid-column: 1; grid-row: 1; font-size: 4cqw; min-height: 4.5cqw; }
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-title {
+  grid-column: 1; grid-row: 2; min-height: 0; height: 100%;
+  font-size: 2.2cqw; font-weight: 650; letter-spacing: -.02em;
+}
 .presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-rule { display: none; }
-.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel { grid-column: 1; grid-row: 2; }
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel { grid-column: 1 / -1; grid-row: 1; }
 .presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-body {
-  grid-column: 1; grid-row: 3; height: 2.8em; min-height: 0;
-  --presentation-editable-fit-size: 1.9cqw; font-weight: 600; line-height: 1.3;
+  grid-column: 2; grid-row: 2; height: 100%; min-height: 0; padding: .6cqw 0 0;
+  --presentation-editable-fit-size: 1.6cqw; font-size: min(var(--presentation-info-body-size, 1.6cqw), var(--presentation-editable-fit-size)); font-weight: 450; line-height: 1.4;
+}
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-body::placeholder { color: var(--presentation-panel-muted); opacity: .65; }
+.presentation-mode-shell.is-presenting .presentation-slide .is-layout-media .presentation-info-body::placeholder { color: transparent; }
+/* The image element follows the photograph's real bounds, without stretching a portrait across the stage. */
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel.is-image .presentation-info-media-object {
+  inset: 0; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%;
+}
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel.is-selected {
+  outline: none;
+}
+.presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-panel.is-selected .presentation-info-media-object {
+  outline: 1px solid var(--presentation-selection); outline-offset: -1px;
+}
+.presentation-mode-shell .presentation-slide-info:has(.is-layout-media) .presentation-corner-logo { display: none; }
+@media (max-width: 640px) {
+  .presentation-slide .presentation-info-sheet.is-layout-media .presentation-info-media-pick { font-size: 10px; padding: 4px 7px; min-height: 24px; }
+  .presentation-mode-shell .presentation-slide-info:has(.is-layout-media) .presentation-slide-footer { font-size: 1.8cqw; bottom: 1.5cqw; right: 3cqw; gap: 1cqw; }
 }
 .presentation-slide .presentation-info-sheet.is-layout-title .presentation-info-title { max-width: 100%; }
 /* Fixed pixel minima otherwise push the second column outside smaller canvases. */

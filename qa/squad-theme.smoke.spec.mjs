@@ -611,11 +611,14 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
     await expect(overviewName).toHaveValue("Contrast QA Injured");
     await expect(dialog.getByRole("combobox", { name: "Primary role" })).toHaveValue("CB");
     await expect(dialog.locator('input[name="secondaryRoles"][value="LB"]')).toBeChecked();
+    const idpStatus = dialog.getByRole("combobox", { name: "IDP status", exact: true });
+    await expect(idpStatus).toBeVisible();
+    await expect(idpStatus).toHaveValue("active");
     await capturePanel("overview");
 
     await openPanel("idp", "Player Development");
     await expect(overviewName).toBeHidden();
-    await expect(dialog.getByRole("combobox", { name: "IDP status" })).toHaveValue("active");
+    await expect(idpStatus).toHaveCount(0);
     const idpLink = dialog.getByRole("link", { name: "Open Player Development" });
     await expect(idpLink).toHaveAttribute("href", `?workspace=idp&idpPlayer=${injured}`);
     await capturePanel("idp");

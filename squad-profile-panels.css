@@ -112,7 +112,7 @@
   content: "";
 }
 
-.platform-player-profiles-view .squad-overview-temporary-group {
+.platform-player-profiles-view :is(.squad-overview-temporary-group, .squad-overview-idp-field) {
   grid-column: 1 / -1;
 }
 

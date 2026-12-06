@@ -148,29 +148,7 @@
 .squad-edit-player-modal .squad-overview-details label:first-child { grid-column: 1 / -1; }
 
 .squad-edit-player-modal .squad-idp-editor {
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-  gap: .8rem 1rem;
-}
-
-.squad-edit-player-modal .squad-idp-status-control {
-  margin: 0;
-  min-width: 0;
-  align-content: start;
-  gap: .4rem;
-  color: var(--fs-text-muted);
-  font-size: .76rem;
-  font-weight: 650;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.squad-edit-player-modal .squad-profile-form .squad-idp-status-select {
-  min-height: 2.7rem;
-  border-radius: 7px;
-  background: var(--fs-input-bg) !important;
-  color: var(--fs-text-strong);
-  font-size: .84rem;
-  font-weight: 650;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .squad-edit-player-modal .squad-idp-profile-action {
@@ -245,7 +223,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .squad-edit-player-modal :is(.squad-idp-editor, .squad-data-editor .squad-form-grid, .squad-notes-editor .squad-form-grid) {
+  .squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) .squad-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

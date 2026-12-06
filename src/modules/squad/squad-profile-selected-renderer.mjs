@@ -58,7 +58,7 @@ export function createSquadProfileSelectedRenderer({
   renderPlayerProfileStatusChip,
   renderPlayerProfileTabs,
 } = {}) {
-  function renderOverview(player, canEdit) {
+  function renderOverview(player, canEdit, activeTab) {
     const disabled = canEdit ? "" : "disabled";
     const secondaryRoles = (player.secondaryRoles || []).filter((role) => role !== player.primaryRole);
     const secondaryCaption = escapeHtml(formatSecondaryRoles(secondaryRoles));
@@ -153,6 +153,13 @@ export function createSquadProfileSelectedRenderer({
               </select>
             </label>
             ${temporaryFields}
+            ${activeTab === "overview" ? `
+              <label class="squad-tab-field-overview squad-overview-idp-field">
+                <span>IDP status</span>
+                <select name="idpStatus" ${disabled}>
+                  ${renderPlayerProfileOptionSet(playerProfileIdpStatusOptions, player.idp?.status || "active")}
+                </select>
+              </label>` : ""}
           </div>
         </section>
       </div>`;
@@ -184,17 +191,6 @@ export function createSquadProfileSelectedRenderer({
       </article>
     `
         : "";
-    const idpStatusControl =
-      activeTab === "idp"
-        ? `
-          <label class="squad-idp-status-control">
-            <span>IDP status</span>
-            <select class="squad-idp-status-select" name="idpStatus" ${canEdit ? "" : "disabled"} aria-label="IDP status">
-              ${renderPlayerProfileOptionSet(playerProfileIdpStatusOptions, player.idp?.status || "active")}
-            </select>
-          </label>
-        `
-        : "";
     return `
     <aside class="squad-player-workbench" data-active-tab="${escapeHtml(activeTab)}" aria-label="Selected player profile">
       <article class="squad-profile-identity">
@@ -224,9 +220,8 @@ export function createSquadProfileSelectedRenderer({
             <button type="button" data-player-profile-retry-save>Retry save</button>
           </div>
           ${panelTitle ? `<h3 class="squad-profile-panel-title">${escapeHtml(panelTitle)}</h3>` : ""}
-          ${renderOverview(player, canEdit)}
+          ${renderOverview(player, canEdit, activeTab)}
           <section class="squad-idp-editor squad-tab-panel-idp">
-            ${idpStatusControl}
             <div class="squad-idp-profile-action">
               <p>Open this player's focus, observations and reviews.</p>
               <a class="squad-profile-action squad-idp-system-link" href="?workspace=idp&amp;idpPlayer=${escapeHtml(encodeURIComponent(player.id))}">Open Player Development</a>

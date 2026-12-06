@@ -302,11 +302,11 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   await expect(gps.getByText(/2 recorded sessions/)).toBeVisible();
   const baseline = card.getByRole("region", { name: "Player baseline" });
   await expect(baseline.getByRole("row", { name: /^Distance / }).getByRole("cell"))
-    .toHaveText([/4.5 km\s*2 sessions/, "4 km", "+0.5 km"]);
+    .toHaveText([/4.5 km\s*2 sessions/, /4 km\s*Saved/, "+0.5 km"]);
   await expect(baseline.getByRole("row", { name: /^HSR / }).getByRole("cell"))
-    .toHaveText([/420 m\s*1 session/, "500 m", "−80 m"]);
+    .toHaveText([/420 m\s*1 session/, /500 m\s*Saved/, "−80 m"]);
   await expect(baseline.getByRole("row", { name: /^Sprint / }).getByRole("cell"))
-    .toHaveText([/35 m\s*1 session/, "0 m", "+35 m"]);
+    .toHaveText([/35 m\s*1 session/, /0 m\s*Saved/, "+35 m"]);
   const rpe = card.getByRole("region", { name: "Session RPE" });
   await expect(rpe.getByRole("listitem")).toHaveCount(1);
   await expect(rpe.getByRole("listitem")).toContainText("Training session");
@@ -319,7 +319,7 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   await expect(date).toHaveValue("2026-09-07");
   await expect(gps.getByText("GPS is not connected for this team.")).toBeVisible();
   await expect(baseline.getByRole("row", { name: /^Distance / }).getByRole("cell"))
-    .toHaveText(["—", "4 km", "—"]);
+    .toHaveText(["—", /4 km\s*Saved/, "—"]);
   await expect(rpe.getByText("No RPE responses for this week.")).toBeVisible();
   expect(requests).toHaveLength(4);
   for (const week of ["2026-09-14", "2026-09-07"]) {
@@ -341,15 +341,72 @@ test("Squad Performance allows GPS and skips individual RPE requests for a coach
   await page.route("**/api/performance-load-plan?*", (route) => {
     const query = Object.fromEntries(new URL(route.request().url()).searchParams);
     requests.push(query);
+    if (query.view === "gps-player-baseline") {
+      return route.fulfill({ json: { ok: true, week: query.week, playerId: query.player,
+        gpsBaseline: { status: "ready", from: "2026-08-17", through: "2026-09-13", minimumSessions: 3, metrics: {} },
+      } });
+    }
     const records = [{ kind: "baseline", subjectKey: "team", activityId: "", targets: { distance: 5200 } }];
     return route.fulfill({ json: { ok: true, week: query.week, records, gpsActuals: { status: "ready", rows: [] } } });
   });
   const dialog = await openSquadStaffProfile(page, "coach", 1418, "Performance");
   const card = dialog.getByRole("region", { name: "Player performance data" });
   await expect(card.getByText("No linked GPS data for this week.")).toBeVisible();
-  await expect(card.getByText("No personal baseline saved in Performance Room.")).toBeVisible();
+  await expect(card.getByRole("region", { name: "Player baseline" }).getByText("0 sessions found")).toHaveCount(3);
   await expect(card.getByRole("region", { name: "Session RPE" })).toBeHidden();
-  expect(requests).toEqual([{ week: "2026-09-14" }]);
+  expect(requests).toEqual([
+    { week: "2026-09-14" },
+    { view: "gps-player-baseline", week: "2026-09-14", player: injured },
+  ]);
+});
+
+test("Squad Performance uses GPS history for missing metrics and retries the selected historical week", async ({ page }) => {
+  const historyQueries = [];
+  await page.route("**/api/performance-load-plan?*", (route) => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    const base = { ok: true, week: query.week };
+    const previous = query.week === "2026-09-07";
+    if (query.view === "checkins") return route.fulfill({
+      json: { ...base, players: [], wellness: [], linkedPlayerIds: [], activities: [], rpe: [] },
+    });
+    if (query.view === "gps-player-baseline") {
+      historyQueries.push(query);
+      if (previous && historyQueries.length === 2) return route.fulfill({ status: 503, json: { ok: false } });
+      return route.fulfill({ json: { ...base, playerId: query.player, gpsBaseline: {
+        status: "ready", minimumSessions: 3,
+        from: previous ? "2026-08-10" : "2026-08-17", through: previous ? "2026-09-06" : "2026-09-13",
+        metrics: { distance: { count: 5, average: previous ? 3000 : 4000 },
+          hsr: { count: 2, average: null }, sprint: { count: 7, average: 70 } },
+      } } });
+    }
+    return route.fulfill({ json: { ...base,
+      records: [{ kind: "baseline", subjectKey: `player:${injured}`, activityId: "", targets: { sprint: 0 } }],
+      gpsActuals: { status: "ready", rows: [
+        { playerId: injured, activityId: "training", metrics: { distance: 5000, hsr: 300, sprint: 30 }, comparable: ["hsr", "sprint"] },
+      ] },
+    } });
+  });
+
+  const dialog = await openSquadStaffProfile(page, "performance", 320, "Performance");
+  const baseline = dialog.getByRole("region", { name: "Player baseline" });
+  const distance = baseline.getByRole("row", { name: /^Distance / });
+  const sprint = baseline.getByRole("row", { name: /^Sprint / });
+  await expect(distance.getByRole("cell")).toHaveText([/5 km\s*1 session/, /4 km\s*GPS history · 5 sessions/, "+1 km"]);
+  await expect(baseline.getByRole("row", { name: /^HSR / }).getByRole("cell")).toHaveText([/300 m\s*1 session/, /—\s*2 sessions found/, "—"]);
+  await expect(sprint.getByRole("cell")).toHaveText([/30 m\s*1 session/, /0 m\s*Saved/, "+30 m"]);
+  await expect(baseline.getByText(/17 Aug – 13 Sept 2026/)).toBeVisible();
+  await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+
+  await dialog.getByLabel("Week of").fill("2026-09-10");
+  await expect(baseline.getByText("GPS history could not be loaded.")).toBeVisible();
+  await expect(sprint.getByText("Saved")).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "GPS summary" }).getByText("5 km")).toBeVisible();
+  await expect(dialog.getByText("No RPE responses for this week.")).toBeVisible();
+  await baseline.getByRole("button", { name: "Try again" }).click();
+  await expect(distance.getByRole("cell")).toHaveText([/5 km\s*1 session/, /3 km\s*GPS history · 5 sessions/, "+2 km"]);
+  await expect(baseline.getByText(/10 Aug – 6 Sept 2026/)).toBeVisible();
+  expect(historyQueries).toEqual(["2026-09-14", "2026-09-07", "2026-09-07"].map((week) =>
+    ({ view: "gps-player-baseline", week, player: injured })));
 });
 
 test("Squad shows Player Development status and opens the matching player's Clip Bank", async ({ page }) => {

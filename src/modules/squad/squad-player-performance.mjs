@@ -16,17 +16,18 @@ function element(doc, tag, text, className) {
   return node;
 }
 
-function showStatus(host, message, retry) {
-  const doc = host.ownerDocument;
+function statusNodes(doc, message, retry) {
   const status = element(doc, "p", message, "squad-performance-message");
   status.setAttribute("role", "status");
-  host.replaceChildren(status);
-  if (retry) {
-    const button = element(doc, "button", "Try again", "squad-performance-retry");
-    button.type = "button";
-    button.addEventListener("click", retry);
-    host.append(button);
-  }
+  if (!retry) return [status];
+  const button = element(doc, "button", "Try again", "squad-performance-retry");
+  button.type = "button";
+  button.addEventListener("click", retry);
+  return [status, button];
+}
+
+function showStatus(host, message, retry) {
+  host.replaceChildren(...statusNodes(host.ownerDocument, message, retry));
 }
 
 function sumMeasured(values) {
@@ -41,12 +42,21 @@ function getGpsMetrics(rows) {
   });
 }
 
-function renderBaseline(host, records, playerId, metrics, sample) {
-  const saved = records.find((record) => record?.kind === "baseline" &&
-    record.subjectKey === `player:${playerId}` && record.activityId === "")?.targets;
-  const isSet = ({ key }) => Number.isFinite(saved?.[key]) && saved[key] >= 0;
-  if (!loadMetrics.some(isSet)) return showStatus(host, "No personal baseline saved in Performance Room.");
+const isMeasure = (value) => Number.isFinite(value) && value >= 0;
+const sessionLabel = (count) => `${count} ${count === 1 ? "session" : "sessions"}`;
 
+function resolveBaseline(saved, history, key) {
+  if (isMeasure(saved?.[key])) return { value: saved[key], source: "Saved" };
+  if (history?.status !== "ready") return {};
+  const prior = history.metrics[key];
+  const count = Number.isSafeInteger(prior?.count) && prior.count > 0 ? prior.count : 0;
+  if (count >= history.minimumSessions && isMeasure(prior.average)) {
+    return { value: prior.average, source: `GPS history · ${sessionLabel(count)}` };
+  }
+  return { source: `${sessionLabel(count)} found` };
+}
+
+function renderBaseline(host, { saved, metrics, sample, history, message, retry }) {
   const doc = host.ownerDocument;
   const table = element(doc, "table", "", "squad-performance-baseline-table");
   const head = table.createTHead().insertRow();
@@ -58,19 +68,27 @@ function renderBaseline(host, records, playerId, metrics, sample) {
   const body = table.createTBody();
   for (const { metric, total, count } of metrics) {
     const average = !sample && count ? total / count : null;
-    const baseline = isSet(metric) ? saved[metric.key] : null;
+    const { value, source } = resolveBaseline(saved, history, metric.key);
     const row = body.insertRow();
     const header = element(doc, "th", metric.short);
     header.scope = "row";
     row.append(header);
     const actual = row.insertCell();
     actual.append(element(doc, "strong", formatGpsValue(average, metric)));
-    if (average !== null) actual.append(element(doc, "small", `${count} ${count === 1 ? "session" : "sessions"}`));
-    row.insertCell().textContent = baseline === null ? "Not set" : formatGpsValue(baseline, metric);
-    row.insertCell().textContent = average === null ? "—" : deltaText(average, baseline, metric) || "—";
+    if (average !== null) actual.append(element(doc, "small", sessionLabel(count)));
+    const reference = row.insertCell();
+    reference.append(element(doc, "strong", formatGpsValue(value, metric)));
+    if (source) reference.append(element(doc, "small", source));
+    row.insertCell().textContent = average === null ? "—" : deltaText(average, value, metric) || "—";
   }
-  const note = element(doc, "p", "Per session · Compared with the current saved player baseline.", "squad-performance-message");
-  host.replaceChildren(table, note);
+  const note = element(doc, "p", "Per session.", "squad-performance-message");
+  if (history?.status === "ready") {
+    const format = { day: "numeric", month: "short" };
+    const through = dateLabel(history.through, { ...format, year: "numeric" });
+    const from = dateLabel(history.from, history.from.slice(0, 4) !== history.through.slice(0, 4) ? { ...format, year: "numeric" } : format);
+    note.textContent = `Per session · GPS history ${from} – ${through} · Minimum ${sessionLabel(history.minimumSessions)} per metric.`;
+  }
+  host.replaceChildren(table, note, ...(message ? statusNodes(doc, message, retry) : []));
 }
 
 function renderGps(host, gpsActuals, rows, metrics, retry) {
@@ -213,8 +231,27 @@ export function createSquadPlayerPerformanceMount({
         const rows = gpsActuals?.status === "ready" && Array.isArray(gpsActuals.rows)
           ? gpsActuals.rows.filter((row) => row?.playerId === playerId && row.metrics) : [];
         const metrics = getGpsMetrics(rows);
-        renderBaseline(baseline, records, playerId, metrics, gpsActuals?.sample === true);
         renderGps(body, gpsActuals, rows, metrics, load);
+        const saved = records.find((record) => record?.kind === "baseline" &&
+          record.subjectKey === `player:${playerId}` && record.activityId === "")?.targets;
+        const data = { saved, metrics, sample: gpsActuals?.sample === true };
+        if (loadMetrics.every(({ key }) => isMeasure(saved?.[key]))) {
+          renderBaseline(baseline, data);
+          return;
+        }
+        const stillVisible = () => isCurrent() && !signal.aborted;
+        const loadHistory = () => {
+          if (!stillVisible()) return;
+          renderBaseline(baseline, { ...data, message: "Calculating baseline from GPS history…" });
+          void api.readGpsPlayerBaseline(week, playerId, signal).then((history) => {
+            if (!stillVisible()) return;
+            const message = history.status === "not-connected" ? "GPS history is not connected for this team." : "";
+            renderBaseline(baseline, { ...data, history, message });
+          }, () => {
+            if (stillVisible()) renderBaseline(baseline, { ...data, message: "GPS history could not be loaded.", retry: loadHistory });
+          });
+        };
+        loadHistory();
       }, () => showStatus(baseline, "Player baseline could not be loaded."));
       if (canReadRpe) show(rpe, "RPE", api.readCheckins(week, playerId, signal), renderRpe);
     }

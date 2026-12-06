@@ -1,7 +1,7 @@
 import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
 import { clipTimingInMs, clipTimingIssue, formatClipSeconds, formatClipTiming } from "./timeline.clip-timing.js";
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
-import { phaseForSubPhase } from "../services/footballLanguageService.js";
+import { clipEditorClassificationEdits, clipEditorClassificationIssue } from "./timeline.clip-classification.js";
 import { createClipReview, formatClipSourceRange, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
 import { bindClipPrincipleSearch, updateClipPrincipleCount } from "./timeline.clip-principles.js";
 import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
@@ -194,7 +194,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
 
   function restoreDraft(draft) {
     if (!draft) return;
-    field("subPhase").innerHTML = clipEditorSubPhaseOptions(draft.fields.phase, draft.fields.subPhase);
+    field("subPhase").innerHTML = clipEditorSubPhaseOptions(draft.fields.phase, draft.fields.subPhase, activeClip);
     for (const [name, value] of Object.entries(draft.fields)) if (field(name)) field(name).value = value;
     dialog.querySelectorAll("[data-video-analysis-timeline-edit-principle]").forEach(input => { input.checked = draft.principles.includes(input.value); });
     updateClipPrincipleCount(dialog);
@@ -338,8 +338,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     }
     if (name === "phase") {
       const current = field("subPhase").value;
-      field("subPhase").innerHTML = clipEditorSubPhaseOptions(field("phase").value, current);
-      if (phaseForSubPhase(current, field("phase").value) !== field("phase").value) field("subPhase").value = "";
+      field("subPhase").innerHTML = clipEditorSubPhaseOptions(field("phase").value, current, activeClip);
     }
     updateClipPrincipleCount(dialog);
     rememberDraft();
@@ -357,10 +356,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       field(issue.field).focus();
       throw new Error(issue.message);
     }
-    if (!field("subPhase").value) {
+    const classificationIssue = clipEditorClassificationIssue(activeClip, { phase: field("phase").value, subPhase: field("subPhase").value });
+    if (classificationIssue) {
       setEditingOpen(true);
       field("subPhase").focus();
-      throw new Error("Choose a sub-phase.");
+      throw new Error(`${classificationIssue}.`);
     }
     for (const [name, value] of Object.entries(formatClipTiming(timing))) field(name).value = value;
   }
@@ -369,18 +369,24 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     rememberDraft();
     // Validate every draft before replacing any local clip version.
     const versions = review.entries.filter(entry => entry.draft).map(entry => {
-      const fields = entry.draft.fields;
+      const { phase, subPhase, ...fields } = entry.draft.fields;
+      const classification = { phase, subPhase };
       const timing = clipTimingInMs(fields, entry.clip);
       const { startMs, endMs } = timing;
       const total = clipSourceDuration(getState(), entry.clip);
       if (clipTimingIssue(timing, total)) {
         throw new Error("Check the start and end times of the edited clips before saving.");
       }
-      if (!fields.subPhase) throw new Error("Choose a sub-phase for the edited clips before saving.");
-      return playlistClipVersion(entry.clip, { ...fields, startMs, endMs, miniGamePrincipleIds: entry.draft.principles });
+      const classificationIssue = clipEditorClassificationIssue(entry.clip, classification);
+      if (classificationIssue) throw new Error(`${classificationIssue} before saving the playlist.`);
+      return playlistClipVersion(entry.clip, {
+        ...fields, ...clipEditorClassificationEdits(entry.clip, classification),
+        startMs, endMs, miniGamePrincipleIds: entry.draft.principles,
+      });
     });
     versions.forEach(clip => review.saved(clip));
     activeClip = structuredClone(review.entries.find(entry => entry.clip.id === activeClip.id)?.clip || activeClip);
+    field("subPhase").innerHTML = clipEditorSubPhaseOptions(field("phase").value, field("subPhase").value, activeClip);
     baseline = readClipEditorDraft(dialog);
   }
 

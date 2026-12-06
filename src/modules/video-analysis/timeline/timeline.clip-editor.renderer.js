@@ -1,9 +1,7 @@
 import { escapeHtml, optionList } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { videoAnalysisOutcomes } from "../constants/outcomes.js";
-import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { videoAnalysisPhases } from "../constants/phases.js";
-import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { getClipPrimaryLabel, getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
 import { renderClipReview } from "./timeline.clip-review.js";
 import { renderClipPrinciples, renderClipPrincipleTool } from "./timeline.clip-principles.js";
@@ -11,6 +9,7 @@ import { renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylis
 import { renderPlayerPairTool, renderPlayerPairOverlay } from "./timeline.player-pair.view.js";
 import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.view.js";
 import { formatClipTiming } from "./timeline.clip-timing.js";
+import { clipEditorClassification, clipEditorSubPhases } from "./timeline.clip-classification.js";
 
 export function formatClipEditorTime(ms = 0) {
   const value = Math.max(0, Math.round(ms));
@@ -28,18 +27,16 @@ function timeField(label, name, value) {
   </label>`;
 }
 
-export function clipEditorSubPhaseOptions(phase, current = "") {
-  const choices = [...new Set([current, ...videoAnalysisSubPhases, "Offensive Transition", "Defensive Transition"])]
-    .filter(value => value && phaseForSubPhase(value, phase) === phase);
-  return `<option value="">Choose sub-phase</option>${optionList(choices, current)}`;
+export function clipEditorSubPhaseOptions(phase, current, clip) {
+  const placeholder = clipEditorClassification(clip).subPhase ? "Choose sub-phase" : "No sub-phase";
+  return `<option value="">${placeholder}</option>${optionList(clipEditorSubPhases(phase, clip), current)}`;
 }
 
 export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, title = "", review = null, playlist = null, returnToLibrary = false, presenting = false } = {}) {
   const start = getClipStartMs(clip);
   const end = getClipEndMs(clip);
   const timing = formatClipTiming(clip);
-  const subPhase = clip.subPhase || clip.sub_phase || "";
-  const phase = phaseForSubPhase(subPhase, clip.phase);
+  const { phase, subPhase } = clipEditorClassification(clip);
   const phases = [...new Set([phase, ...videoAnalysisPhases])].filter(Boolean);
   return `
     <header${playlist ? ' class="video-analysis-clip-editor__playlist-header"' : ""}>
@@ -109,7 +106,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         <legend>Clip details</legend>
         <div class="video-analysis-clip-editor__classification">
           <label><span>Phase</span><select data-video-analysis-timeline-edit-field="phase">${optionList(phases, phase)}</select></label>
-          <label><span>Sub-phase</span><select data-video-analysis-timeline-edit-field="subPhase">${clipEditorSubPhaseOptions(phase, subPhase)}</select></label>
+          <label><span>Sub-phase</span><select data-video-analysis-timeline-edit-field="subPhase">${clipEditorSubPhaseOptions(phase, subPhase, clip)}</select></label>
           <label><span>Outcome</span><select data-video-analysis-timeline-edit-field="outcome">${optionList(videoAnalysisOutcomes, clip.outcome)}</select></label>
         </div>
         <label><span>Tags</span><input type="text" data-video-analysis-timeline-edit-field="tags" value="${escapeHtml((clip.tags || []).join(", "))}"></label>

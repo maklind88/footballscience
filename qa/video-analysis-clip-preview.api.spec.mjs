@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { clipPreviewRange } from "../src/modules/video-analysis/timeline/timeline.clip-preview.controller.js";
 import { clipEditorSubPhaseOptions } from "../src/modules/video-analysis/timeline/timeline.clip-editor.renderer.js";
+import { clipEditorClassification, clipEditorClassificationEdits, clipEditorClassificationIssue, clipEditorSubPhases } from "../src/modules/video-analysis/timeline/timeline.clip-classification.js";
 import { editTimelineClip } from "../src/modules/video-analysis/services/clipEditingService.js";
 
 test("clip preview rejects invalid or unavailable ranges without clamping away match time", () => {
@@ -29,7 +30,31 @@ test("clip editor filters compatible sub-phases and preserves custom values", ()
   expect(clipEditorSubPhaseOptions("In Possession", "High Press")).not.toContain('value="High Press"');
   expect(clipEditorSubPhaseOptions("In Possession", "High Press")).toContain('value="Build Up"');
   expect(clipEditorSubPhaseOptions("Offensive Transition")).toContain('value="Offensive Transition"');
-  expect(clipEditorSubPhaseOptions("Custom phase", "Custom category")).toContain('value="Custom category"');
+  const custom = { phase: "Custom phase", subPhase: "Custom category" };
+  expect(clipEditorSubPhaseOptions("Custom phase", "Custom category", custom)).toContain('value="Custom category" selected');
+  expect(clipEditorSubPhases("Set Pieces", custom)).toEqual(["Defensive Set Pieces", "Offensive Set Pieces", "Throw-ins"]);
+  expect(clipEditorClassificationIssue(custom, { phase: "Set Pieces", subPhase: "Custom category" })).toBe("Choose a sub-phase for this phase");
   expect(editTimelineClip({ subPhase: "Custom category", phase: "Custom phase" }, { phase: "Set Pieces" }).phase).toBe("Set Pieces");
   expect(editTimelineClip({ subPhase: "High Press" }, { phase: "In Possession" }).phase).toBe("Out of Possession");
+});
+
+test("clip editor distinguishes saved phase and label markers from actual sub-phases", () => {
+  const phaseOnly = { phase: "Out of Possession", subPhase: "Out of Possession" };
+  const selection = clipEditorClassification(phaseOnly);
+  expect(selection).toEqual({ phase: "Out of Possession", subPhase: "" });
+  expect(clipEditorSubPhases(selection.phase, phaseOnly)).toEqual([
+    "High Press vs GK", "High Press", "Block Defending", "Box Defending",
+  ]);
+  expect(clipEditorSubPhaseOptions(selection.phase, "", phaseOnly)).toContain("No sub-phase");
+  expect(clipEditorClassificationIssue(phaseOnly, selection)).toBe("");
+  expect(clipEditorClassificationEdits(phaseOnly, selection)).toEqual({});
+  expect(clipEditorClassificationEdits(phaseOnly, { phase: "Set Pieces", subPhase: "" })).toEqual({ phase: "Set Pieces", subPhase: "Phase" });
+  expect(clipEditorClassificationEdits(phaseOnly, { ...selection, subPhase: "High Press" })).toEqual({
+    phase: "Out of Possession", subPhase: "High Press",
+  });
+  for (const marker of ["Phase", "Player", "Unit", "Outcome", "MG Principle"]) {
+    expect(clipEditorClassification({ phase: "In Possession", subPhase: marker }).subPhase).toBe("");
+  }
+  expect(clipEditorClassification({ phase: "Defensive Transition", subPhase: "Defensive Transition" }).subPhase)
+    .toBe("Defensive Transition");
 });

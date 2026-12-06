@@ -15,8 +15,8 @@ const expectSaved = async page => {
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
 };
 
-async function openTimeline(page, canEdit = true, durationMs = 625000) {
-  await page.addInitScript(({ matchId, videoId, canEdit, durationMs }) => {
+async function openTimeline(page, canEdit = true, durationMs = 625000, classification = {}) {
+  await page.addInitScript(({ matchId, videoId, canEdit, durationMs, classification }) => {
     window.__videoAnalysisSmokeClips = [{
       id: "popup-clip", revision: 3, match_id: matchId, video_id: videoId,
       video_title: "Seattle 4 July - Match Camera (Wide Angle).mp4",
@@ -25,6 +25,7 @@ async function openTimeline(page, canEdit = true, durationMs = 625000) {
       tags: ["press"], notes: [{ note: "Original note" }],
       descriptors: [{ type: "unit", value: "Back Line" }],
       metadata: { clipKind: "player", source: "existing-coding" },
+      ...classification,
     }];
     window.__videoAnalysisInitialState = {
       view: "workspace", canEdit,
@@ -32,9 +33,9 @@ async function openTimeline(page, canEdit = true, durationMs = 625000) {
       video: { id: videoId, match_id: matchId },
       source: { id: "source-1", match_id: matchId, video_id: videoId, local_video_identifier: "existing-video" },
       videoRef: { durationMs, displayName: "Seattle 4 July" },
-      timeline: { laneMode: "player", selectedClipIds: [], zoom: 1, history: [] },
+      timeline: { laneMode: classification.metadata?.clipKind === "phase" ? "phase" : "player", selectedClipIds: [], zoom: 1, history: [] },
     };
-  }, { matchId, videoId, canEdit, durationMs });
+  }, { matchId, videoId, canEdit, durationMs, classification });
   await page.goto("/qa/video-analysis-browser-smoke.html?clip-popup=1");
   await expect(page.locator(clipSelector)).toBeVisible();
 }
@@ -170,6 +171,35 @@ test("saving a note leaves the existing millisecond boundaries intact", async ({
   await expectSaved(page);
   const saved = await page.evaluate(() => window.__videoAnalysisRequests.find(request => request.action === "save-timeline").body.timeline);
   expect(saved.rows[0].query.clipEdits["popup-clip"]).toMatchObject({ startMs: 67025, endMs: 82025, note: "Metadata only" });
+  expect(await writes(page)).toEqual([]);
+});
+
+test("phase-only clips show real sub-phases and preserve the original on a notes-only save", async ({ page }) => {
+  await openTimeline(page, true, 625000, { sub_phase: "Out of Possession", metadata: { clipKind: "phase" } });
+  await page.locator(clipSelector).dblclick();
+  await edit(page);
+  const phase = field(page, "phase"), subPhase = field(page, "subPhase");
+  await expect(phase).toHaveValue("Out of Possession");
+  await expect(subPhase).toHaveValue("");
+  await expect(subPhase.locator("option")).toHaveText(["No sub-phase", "High Press vs GK", "High Press", "Block Defending", "Box Defending"]);
+  await phase.selectOption("Set Pieces");
+  await expect(subPhase.locator("option")).toHaveText(["No sub-phase", "Defensive Set Pieces", "Offensive Set Pieces", "Throw-ins"]);
+  await phase.selectOption("Out of Possession");
+  await field(page, "note").fill("Phase-only review");
+  await page.locator("[data-video-analysis-timeline-edit-save]").click();
+  await expectSaved(page);
+  const lastEdit = () => page.evaluate(() => {
+    const save = window.__videoAnalysisRequests.filter(request => request.action === "save-timeline").at(-1);
+    return save.body.timeline.rows[0].query.clipEdits["popup-clip"];
+  });
+  expect(await lastEdit()).toMatchObject({ note: "Phase-only review", startMs: 67025, endMs: 82025 });
+  expect(await lastEdit()).not.toHaveProperty("subPhase");
+
+  await edit(page);
+  await subPhase.selectOption("Block Defending");
+  await page.locator("[data-video-analysis-timeline-edit-save]").click();
+  await expectSaved(page);
+  expect(await lastEdit()).toMatchObject({ phase: "Out of Possession", subPhase: "Block Defending" });
   expect(await writes(page)).toEqual([]);
 });
 

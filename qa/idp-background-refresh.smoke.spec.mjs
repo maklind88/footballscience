@@ -174,7 +174,7 @@ for (const [width, expectedColumns, overallStatus] of [
     const bankShortcut = row.getByRole("button", { name: clipsShortcutName, exact: true });
     const clipBankTab = page.getByRole("button", { name: "Clip Bank", exact: true });
     const clipSearch = page.getByRole("searchbox", { name: "Search clips" });
-    const clip = page.getByRole("button", { name: "Play clip: No sub-phase, Test Player training clip", exact: true });
+    const clip = page.getByRole("button", { name: "Play clip: Training, No date, 0:00", exact: true });
     if (overallStatus === clipsStatus) {
       if (width === 390) await bankShortcut.press("Enter");
       else await bankShortcut.click();

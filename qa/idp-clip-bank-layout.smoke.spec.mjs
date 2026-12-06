@@ -121,10 +121,10 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
     const crossing = bank.locator(".idp-clip-bank-row").filter({ has: page.locator(`[data-idp-clip-play="${crossingLinkId}"]`) });
     const defending = bank.locator(".idp-clip-bank-row").filter({ hasText: "NCC - Denver" });
-    await expect(crossing.locator(".idp-clip-bank-row__identity strong")).toHaveText("Attacking the box");
-    await expect(crossing.locator(".idp-clip-bank-row__source")).toHaveText("Training · 2026-11-03");
-    await expect(defending.locator(".idp-clip-bank-row__identity strong")).toHaveText("No sub-phase");
-    await expect(defending.locator(".idp-clip-bank-row__source")).toHaveText("NCC - Denver · 2026-11-01");
+    await expect(crossing.locator(".idp-clip-bank-row__identity strong")).toHaveText("Training");
+    await expect(crossing.locator(".idp-clip-bank-row__source")).toHaveText("2026-11-03");
+    await expect(defending.locator(".idp-clip-bank-row__identity strong")).toHaveText("NCC - Denver");
+    await expect(defending.locator(".idp-clip-bank-row__source")).toHaveText("2026-11-01");
     const shared = crossing.locator("[data-idp-clip-receipt]");
     const viewed = defending.locator("[data-idp-clip-receipt]");
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
@@ -139,7 +139,7 @@ for (const width of [1450, 768, 390]) {
     await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
     await expect(receiptDialog.getByRole("button", { name: "Resume sharing" })).toBeHidden();
     await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
-    const play = crossing.getByRole("button", { name: "Play clip: Attacking the box, Crossing practice" });
+    const play = crossing.getByRole("button", { name: "Play clip: Training, 2026-11-03, 0:01", exact: true });
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
     await expect(play.getByText("Play", { exact: true })).toHaveCount(0);
     await expect(play.locator(".idp-clip-bank-play")).toHaveCount(0);
@@ -163,7 +163,7 @@ for (const width of [1450, 768, 390]) {
       expect(timing.x).toBeGreaterThan(identity.x + identity.width);
     }
     if (width === 390) await play.press("Enter");
-    else await play.getByText("Attacking the box", { exact: true }).click();
+    else await play.getByText("Training", { exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Crossing practice");
     await expect(preview.locator(".idp-clip-preview-queue")).toHaveCount(0);
@@ -309,6 +309,9 @@ for (const width of [1450, 768, 390]) {
     await bank.getByRole("searchbox").fill("Crossing");
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(1);
     await expect(bank).toContainText("1 of 2 clips");
+    await bank.getByRole("searchbox").fill("Attacking the box");
+    await expect(crossing).toBeVisible();
+    await expect(defending).toHaveCount(0);
     await bank.getByRole("searchbox").fill("no-match");
     await expect(bank.getByRole("status")).toHaveText("No clips match this search.");
     await expect(bank).toContainText("0 of 2 clips");

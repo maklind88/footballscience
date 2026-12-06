@@ -1,5 +1,4 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
-import { clipEditorClassification } from "../video-analysis/timeline/timeline.clip-classification.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
@@ -65,10 +64,8 @@ function dateLabel(clip = {}) {
 }
 
 function sourceTitle(clip = {}) {
-  return normalizeText(
-    clip.matchTitle || clip.videoTitle || (clip.eventType === "match" ? "Match video" : "Training video"),
-    "Training video"
-  );
+  return normalizeText(clip.matchTitle || clip.videoTitle)
+    || (eventTypeLabel(clip) === "Match" ? "Match video" : "Training video");
 }
 
 function sourceMeta(clip = {}) {
@@ -119,12 +116,12 @@ function renderClipShareButton(clip, { showReceipt = false } = {}) {
 
 function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
-  const { subPhase } = clipEditorClassification(clip);
-  const title = subPhase && subPhase.toLowerCase() !== "uncoded" ? subPhase : "No sub-phase";
-  const source = sourceTitle(clip);
-  const clipLabel = escapeHtml(`${title}, ${source}`);
-  const sourceLine = `${eventTypeLabel(clip) === "Match" ? source : "Training"} · ${dateLabel(clip)}`;
-  const metadata = [formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
+  const eventType = eventTypeLabel(clip);
+  const title = eventType === "Match" ? sourceTitle(clip) : eventType;
+  const date = dateLabel(clip);
+  const startTime = formatClipTime(clip.startMs);
+  const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
+  const metadata = [startTime, durationLabel(clip)].filter(Boolean).join(" · ");
   const [principle, ...morePrinciples] = principleLabels(clip);
   const outcome = normalizeText(clip.outcome);
   const showShare = canShare && clip.clipInstanceId;
@@ -139,7 +136,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
         <span class="idp-clip-bank-row__details">
           <span class="idp-clip-bank-row__identity">
             <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
-            <span class="idp-clip-bank-row__source" title="${escapeHtml(sourceLine)}">${escapeHtml(sourceLine)}</span>
+            <span class="idp-clip-bank-row__source">${escapeHtml(date)}</span>
           </span>
           <small class="idp-clip-bank-row__timing">${escapeHtml(metadata)}</small>
           ${outcome || principle ? `<span class="idp-clip-bank-row__meta">

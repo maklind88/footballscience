@@ -56,7 +56,7 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
       canEdit,
       clipBank: [
         { id: "new-clip", status: "New", videoTitle: "Pending clip from training" },
-        { id: "reviewed-clip", status: "Reviewed", videoTitle: "Reviewed match clip" },
+        { id: "reviewed-clip", status: "Reviewed", eventType: "match", matchTitle: "Reviewed match clip" },
         { id: "linked-clip", status: "Linked To Focus", videoTitle: "Linked match clip" },
         { id: "archived-clip", status: "Archived", videoTitle: "Archived clip" },
       ],

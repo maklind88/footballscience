@@ -2331,9 +2331,10 @@ test("idp clip bank is a date-sorted organizer with play queue metadata", () => 
   expect(html).toContain("Open selected (1)");
   expect(html).toContain("data-idp-clip-play=\"bank-new\"");
   expect(html).toContain("idp-clip-bank-row__actions");
-  expect(html).toContain('aria-label="Play clip: Build Up, NCC - Louisville"');
+  expect(html).toContain('aria-label="Play clip: NCC - Louisville, 2026-06-27, 19:38"');
   expect(html).not.toContain("idp-clip-bank-play");
-  expect(html).toContain("NCC - Louisville · 2026-06-27");
+  expect(html).toContain('<strong title="NCC - Louisville">NCC - Louisville</strong>');
+  expect(html).toContain('<span class="idp-clip-bank-row__source">2026-06-27</span>');
   expect(html).toContain("data-idp-clip-remove=\"bank-new\"");
   expect(html).toContain("Remove from Clip Bank");
   expect(html).toContain("Remove clip from Clip Bank");

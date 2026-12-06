@@ -9380,7 +9380,7 @@ test("Squad profile modal autosaves edits and keeps its size across tabs", async
   const idpStatus = modal.getByRole("combobox", { name: "IDP status", exact: true });
   const nextIdpStatus = await idpStatus.inputValue() === "monitor" ? "review" : "monitor";
   await idpStatus.selectOption(nextIdpStatus);
-  await modal.locator('[data-player-profile-tab="idp"]').click();
+  await modal.locator('[data-player-profile-tab="history"]').click();
   await expect(idpStatus).toHaveCount(0);
   await expect.poll(() => page.evaluate(({ key, id }) =>
     JSON.parse(localStorage.getItem(key) || "{}").players?.find((player) => player.id === id)?.idp?.status,

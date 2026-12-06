@@ -73,7 +73,7 @@
 
 .squad-edit-player-modal .squad-profile-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: .22rem;
   padding: .4rem 1.3rem;
   border: 0;
@@ -147,27 +147,6 @@
 
 .squad-edit-player-modal .squad-overview-details label:first-child { grid-column: 1 / -1; }
 
-.squad-edit-player-modal .squad-idp-editor {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.squad-edit-player-modal .squad-idp-profile-action {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: .55rem;
-  min-width: 0;
-  padding: .8rem;
-  border: 1px solid var(--fs-border);
-  border-radius: 8px;
-}
-
-.squad-edit-player-modal .squad-idp-profile-action p {
-  margin: 0;
-  color: var(--fs-text-muted);
-  font-size: .84rem;
-}
-
 .squad-edit-player-modal .squad-profile-action {
   display: inline-flex;
   align-items: center;
@@ -193,7 +172,7 @@
   padding: .8rem 1rem;
 }
 
-.squad-edit-player-modal :is(.squad-idp-editor, .squad-data-editor, .squad-notes-editor) {
+.squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) {
   padding: 0;
   border: 0;
   background: transparent !important;
@@ -220,8 +199,11 @@
   }
 
   .squad-edit-player-modal .squad-profile-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
   }
+
+  .squad-edit-player-modal .squad-profile-tabs button { flex: 1 1 30%; }
 
   .squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) .squad-form-grid {
     grid-template-columns: minmax(0, 1fr);

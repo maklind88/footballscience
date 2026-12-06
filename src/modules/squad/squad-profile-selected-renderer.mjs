@@ -16,7 +16,6 @@ const overviewIcons = {
 
 const editablePanelTitles = {
   overview: "Profile settings",
-  idp: "Player Development",
   performance: "Performance notes",
   notes: "Staff notes",
 };
@@ -221,12 +220,6 @@ export function createSquadProfileSelectedRenderer({
           </div>
           ${panelTitle ? `<h3 class="squad-profile-panel-title">${escapeHtml(panelTitle)}</h3>` : ""}
           ${renderOverview(player, canEdit, activeTab)}
-          <section class="squad-idp-editor squad-tab-panel-idp">
-            <div class="squad-idp-profile-action">
-              <p>Open this player's focus, observations and reviews.</p>
-              <a class="squad-profile-action squad-idp-system-link" href="?workspace=idp&amp;idpPlayer=${escapeHtml(encodeURIComponent(player.id))}">Open Player Development</a>
-            </div>
-          </section>
           <section class="squad-data-editor squad-tab-panel-performance">
             <div class="squad-form-grid">
               <label>

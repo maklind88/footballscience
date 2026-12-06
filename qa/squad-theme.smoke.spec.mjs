@@ -568,8 +568,8 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
 
     await player.press("Enter");
     await expect(close).toBeFocused();
-    await expect(tabs.getByRole("button")).toHaveText(["Overview", "IDP", "Medical", "Performance", "Notes", "History"]);
-    await expect(tabs.locator('button svg[aria-hidden="true"]')).toHaveCount(6);
+    await expect(tabs.getByRole("button")).toHaveText(["Overview", "Medical", "Performance", "Notes", "History"]);
+    await expect(tabs.locator('button svg[aria-hidden="true"]')).toHaveCount(5);
     await expect.poll(() => tabs.evaluate((nav, narrow) => {
       const navBounds = nav.getBoundingClientRect();
       const icons = Array.from(nav.querySelectorAll("button svg"), (icon) => icon.getBoundingClientRect());
@@ -616,14 +616,9 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
     await expect(idpStatus).toHaveValue("active");
     await capturePanel("overview");
 
-    await openPanel("idp", "Player Development");
+    await openPanel("medical", "Medical Snapshot");
     await expect(overviewName).toBeHidden();
     await expect(idpStatus).toHaveCount(0);
-    const idpLink = dialog.getByRole("link", { name: "Open Player Development" });
-    await expect(idpLink).toHaveAttribute("href", `?workspace=idp&idpPlayer=${injured}`);
-    await capturePanel("idp");
-
-    await openPanel("medical", "Medical Snapshot");
     const medical = dialog.locator(".squad-medical-snapshot");
     await expect(medical.getByText("Current availability", { exact: true })).toBeVisible();
     await expect(medical.getByRole("heading", { name: "Plan and recommendations" })).toBeVisible();
@@ -718,15 +713,6 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(player).toBeFocused();
-
-    if (width === 1440) {
-      await player.press("Enter");
-      await tab("idp").press("Enter");
-      await idpLink.press("Enter");
-      await page.waitForURL((url) => url.searchParams.get("workspace") === "idp" && url.searchParams.get("idpPlayer") === injured);
-      const development = page.locator('[data-workspace-view="idp"].is-active');
-      await expect(development.getByRole("heading", { name: "Contrast QA Injured", exact: true })).toBeVisible({ timeout: 45_000 });
-    }
   });
 }
 

@@ -5,7 +5,6 @@ import { renderSquadTrainingAvailabilityCard } from "./squad-profile-training-av
 
 const profileTabIcons = {
   overview: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-9 0v10"/>',
-  idp: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l8-8"/>',
   medical: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M9 6V4h6v2m-3 4v6m-3-3h6"/>',
   performance: '<path d="M4 4v16h16M7 15l4-4 3 2 5-7"/>',
   notes: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
@@ -163,15 +162,18 @@ export function createSquadProfileSupportRenderer({
     });
   };
 
-  const renderTabs = () => `
+  const renderTabs = () => {
+    const requestedTab = getActiveTab();
+    const activeTab = playerProfileTabOptions.find(({ key }) => key === requestedTab)?.key || "overview";
+    return `
     <nav class="squad-profile-tabs" aria-label="Player profile sections">
       ${playerProfileTabOptions
         .map(
           (tab) => `
 <button
 type="button"
-class="${tab.key === getActiveTab() ? "is-active" : ""}"
-${tab.key === getActiveTab() ? 'aria-current="true"' : ""}
+class="${tab.key === activeTab ? "is-active" : ""}"
+${tab.key === activeTab ? 'aria-current="true"' : ""}
 data-player-profile-tab="${escapeHtml(tab.key)}"
 >
 ${profileTabIcons[tab.key] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${profileTabIcons[tab.key]}</svg>` : ""}
@@ -182,6 +184,7 @@ ${escapeHtml(tab.label)}
         .join("")}
     </nav>
   `;
+  };
 
   const getDraftValue = (draft = {}, key = "") => String(draft?.[key] ?? "").trim();
 

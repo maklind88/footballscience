@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { createSquadProfileSelectedRenderer, playerProfileTabOptions } from "../src/modules/squad/index.mjs";
+import { createSquadProfileSelectedRenderer, createSquadProfileSupportRenderer, playerProfileTabOptions }
+  from "../src/modules/squad/index.mjs";
+import { createPlayerProfileHelpers } from "../src/modules/squad/player-profile-helpers.mjs";
 
 const optionSet = (options, selectedKey = "") =>
   options.map((option) => `<option value="${option.key}" ${option.key === selectedKey ? "selected" : ""}>${option.label}</option>`).join("");
@@ -24,6 +26,10 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
     coachNotes: "Ready",
   };
   let activeTabKey = "overview";
+  const { renderTabs } = createSquadProfileSupportRenderer({
+    getActiveTab: () => activeTabKey,
+    playerProfileTabOptions,
+  });
   const renderer = createSquadProfileSelectedRenderer({
     escapeHtml: (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
     canEditPlayerProfiles: () => true,
@@ -34,7 +40,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
     getPlayerProfileOption: (options, key) => options.find((option) => option.key === key) || options[0],
     isCurrentPlatformUserAdmin: () => true,
     isProfileModalOpen: () => true,
-    normalizePlayerProfileTab: (tab) => tab,
+    normalizePlayerProfileTab: createPlayerProfileHelpers().normalizePlayerProfileTab,
     playerProfileCareerPhaseOptions: [{ key: "prime", label: "Prime" }],
     playerProfileIdpStatusOptions: [{ key: "active", label: "Active" }],
     playerProfilePreferredSideOptions: [{ key: "center", label: "Center" }],
@@ -42,10 +48,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
     playerProfileRosterTypeOptions: [{ key: "squad", label: "Squad" }],
     playerProfileSquadStatusOptions: [{ key: "important", label: "Important" }],
     playerProfileStatusOptions: [{ key: "available", label: "Available" }],
-    playerProfileTabOptions: [
-      { key: "overview", label: "Overview" },
-      { key: "idp", label: "IDP" },
-    ],
+    playerProfileTabOptions,
     playerProfileCountsInSquad: () => true,
     renderPlayerProfileAvatarUpload: () => '<span class="avatar-upload"></span>',
     renderPlayerProfileFuturePanel: () => "",
@@ -56,7 +59,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
     renderPlayerProfileScoutingSpider: () => "<article>Performance Radar</article>",
     renderPlayerProfileSecondaryRoleChoices: () => '<label class="squad-secondary-role-option"><input type="checkbox" name="secondaryRoles" value="10" checked /><span>10</span></label>',
     renderPlayerProfileStatusChip: () => '<span class="squad-status-pill">Available</span>',
-    renderPlayerProfileTabs: () => '<nav class="squad-profile-tabs"></nav>',
+    renderPlayerProfileTabs: renderTabs,
   });
 
   const panelMarkup = renderer.renderSelectedPanel(player);
@@ -74,7 +77,7 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
   expect(panelMarkup).toContain('name="position" value="CM"');
   expect(panelMarkup).not.toContain("Role Suitability");
   expect(panelMarkup).not.toContain("Player Development System");
-  expect(panelMarkup).toContain("Open Player Development");
+  expect(panelMarkup).not.toContain("Open Player Development");
   expect(panelMarkup).toMatch(/<label class="squad-tab-field-overview">\s*<span(?: [^>]*)?>\s*Primary role\s*<\/span>/);
   expect(panelMarkup).toContain('class="squad-role-select" name="primaryRole"');
   expect(panelMarkup).not.toContain('<label class="squad-tab-field-roles">\n              <span>Primary role</span>');
@@ -107,11 +110,11 @@ test("Squad selected profile renderer owns selected workbench and modal markup",
   expect(modalMarkup).toContain("Mak Player player profile");
 
   activeTabKey = "idp";
-  const idpPanelMarkup = renderer.renderSelectedPanel(player);
-  expect(idpPanelMarkup).toContain("Player Development");
-  expect(idpPanelMarkup).toContain("Open Player Development");
-  expect(idpPanelMarkup).not.toContain('name="idpStatus"');
-  expect(idpPanelMarkup).not.toContain("Player Development System");
+  const legacyTabMarkup = renderer.renderSelectedPanel(player);
+  expect(legacyTabMarkup).toContain('data-active-tab="overview"');
+  expect(legacyTabMarkup).toMatch(/aria-current="true"\s+data-player-profile-tab="overview"/);
+  expect(legacyTabMarkup).toContain('name="idpStatus"');
+  expect(legacyTabMarkup).not.toContain("Open Player Development");
 });
 
 test("Squad selected profile renderer keeps remove action on history only", () => {
@@ -166,5 +169,5 @@ test("Squad selected profile renderer keeps remove action on history only", () =
 });
 
 test("Squad player profile tabs keep role editing in overview", () => {
-  expect(playerProfileTabOptions.map((tab) => tab.key)).toEqual(["overview", "idp", "medical", "performance", "notes", "history"]);
+  expect(playerProfileTabOptions.map((tab) => tab.key)).toEqual(["overview", "medical", "performance", "notes", "history"]);
 });

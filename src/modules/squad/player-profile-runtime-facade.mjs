@@ -9,6 +9,7 @@ import { createSquadIdpStatusFeed } from "./squad-idp-status-feed.mjs";
 import { createSquadPlayerActivityFeed } from "./squad-player-activity-feed.mjs";
 import { replaceSquadHistoryPanel } from "./squad-profile-history-renderer.mjs";
 import { createSquadTrainingAvailabilityCard } from "./squad-profile-training-availability.mjs";
+import { createSquadPlayerWellnessMount } from "./squad-player-wellness.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -48,6 +49,15 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
   }
+
+  const mountPlayerWellness = createSquadPlayerWellnessMount({
+    getCurrentUser: deps.getCurrentPlatformUser,
+    getTeamId: () => deps.getPlatformTeamDisplayTeam?.(
+      deps.getCurrentPlatformUser?.(), deps.getPlatformStructureState?.()
+    )?.id,
+    getAccessToken: deps.getPlatformApiAccessToken,
+    fetchImpl: deps.fetchRef,
+  });
 
   const trainingAvailabilityCard = createSquadTrainingAvailabilityCard({
     getToday: () => deps.formatDateValue?.(new Date()) || getNow().slice(0, 10),
@@ -409,6 +419,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     wireActivityHistoryControls(historyPanel);
     historyFeed.open(historyPanel ? selectedPlayer?.id : "", !selectedPlayer || deps.playerProfileCountsInSquad?.(selectedPlayer) !== false);
     const trainingHistory = ui.playerProfilesWorkspace.querySelector("[data-squad-training-history]");
+    const wellness = ui.playerProfilesWorkspace.querySelector("[data-squad-wellness]");
+    mountPlayerWellness(wellness, selectedPlayer?.id);
     if (trainingHistory && selectedPlayer) {
       trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id);
     }

@@ -137,6 +137,127 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
   return { view, search };
 }
 
+const wellnessActorId = "3fd78bdf-d76b-420b-ac7a-db043171ce47";
+const wellnessTeamId = "e752e3e1-cc9c-4421-88ff-87ffcefcc43e";
+
+async function openMedicalProfileForWellness(page, role, width) {
+  const { view } = await openSquad(page, "light", width);
+  await page.evaluate(({ role, id }) => {
+    const store = window.platformAuthStore;
+    const staff = { ...store.getCurrentUser(), id, role, status: "active" };
+    window.platformAuthStore = { ...store, getAccessToken: async () => "squad-wellness.fixture" };
+    store.writeUsers([staff, ...store.getUsers().filter((user) => user.id !== id)]);
+    store.setCurrentUser(id);
+  }, { role, id: wellnessActorId });
+  await view.locator(`[data-player-profile-select="${injured}"]`).press("Enter");
+  const dialog = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+  await dialog.getByRole("button", { name: "Medical", exact: true }).click();
+  return dialog;
+}
+
+test("Squad Medical shows the selected player's body report with the existing Medical scope", async ({ page }) => {
+  const requests = [];
+  const lateResponse = Promise.withResolvers();
+  const organizationId = "d676ee45-7627-41b3-8976-027aa720beaa";
+  await page.route("**/api/platform-identity", (route) => route.fulfill({ json: {
+    ok: true,
+    schema: "footballscience-platform-identity-scope-v1",
+    actor: { id: wellnessActorId, role: "medical", status: "active" },
+    scope: {
+      organizations: [{ id: organizationId, status: "active" }],
+      teams: [{ id: wellnessTeamId, slug: "north-carolina-courage", organizationId, status: "active" }],
+      memberships: [{ role: "medical", status: "active", scope: "team", organizationId, teamId: wellnessTeamId }],
+    },
+  } }));
+  await page.route("**/api/performance-load-plan?*", async (route) => {
+    const request = route.request();
+    const query = Object.fromEntries(new URL(request.url()).searchParams);
+    requests.push([request.method(), query]);
+    if (query.player === available) {
+      await lateResponse.promise;
+      return route.fulfill({ json: { ok: true, reports: [] } });
+    }
+    return route.fulfill({ json: {
+      ok: true,
+      reports: [
+        {
+          date: "2026-09-15",
+          bodyReport: { version: 1, mapVersion: "athlete-v1", mode: "reported", sensations: [
+            { id: "42e41f35-a43b-4f20-a56a-96205382e0b1", region: "left-knee", view: "front", type: "soreness", intensity: 5,
+              point: { view: "front", x: 0.62, y: 0.72 }, note: "Private player note" },
+            { id: "42e41f35-a43b-4f20-a56a-96205382e0b2", region: "right-calf", view: "back", type: "tightness", intensity: 3 },
+          ] },
+        },
+        { date: "2026-09-14", bodyReport: { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] } },
+      ],
+    } });
+  });
+  const dialog = await openMedicalProfileForWellness(page, "medical", 320);
+  const card = dialog.getByRole("region", { name: "Player App check-in" });
+  await expect(card.getByRole("heading", { name: "Body map" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Left knee, 1 report/i })).toBeVisible();
+  await expect(card.getByText("Private player note")).toHaveCount(0);
+  const athlete = card.locator(".medical-wellness-heatmap-athlete");
+  await expect(athlete).toHaveAttribute("src", "/assets/wellness/athlete-front.png");
+  await expect(card.locator(".medical-wellness-heatmap-marker").first()).toHaveAttribute("style", /left: 62%/);
+  await card.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(athlete).toHaveAttribute("src", "/assets/wellness/athlete-back.png");
+  await expect(card.getByRole("button", { name: /Right calf, 1 report/i })).toBeVisible();
+  await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+  await card.getByLabel("Body report date").selectOption("2026-09-14");
+  await expect(card.getByText("No symptoms reported.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect(requests).toEqual([["GET", { view: "wellness-body-reports", teamId: wellnessTeamId, player: injured }]]);
+
+  await dialog.getByRole("button", { name: "Close player profile" }).click();
+  const nextPlayer = page.locator(`[data-player-profile-select="${available}"]`);
+  await nextPlayer.press("Enter");
+  const nextDialog = page.getByRole("dialog", { name: "Contrast QA Available player profile" });
+  try {
+    await nextDialog.getByRole("button", { name: "Medical", exact: true }).click();
+    await expect.poll(() => requests[1]?.[1].player).toBe(available);
+    await expect(nextDialog.getByText("Loading Player App check-in…", { exact: true })).toBeVisible();
+    await nextDialog.getByRole("button", { name: "Close player profile" }).click();
+  } finally {
+    lateResponse.resolve();
+  }
+  await expect(nextDialog).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Player App check-in" })).toHaveCount(0);
+});
+
+test("Squad shows Player App ratings to authorized Performance staff and skips check-in reads for coaches", async ({ page }) => {
+  const requests = [];
+  const answers = { sleepQuality: "4 / 5", fatigue: "2 / 5", soreness: "3 / 5", stress: "1 / 5" };
+  await page.route("**/api/performance-load-plan?*", (route) => {
+    const request = route.request();
+    const query = Object.fromEntries(new URL(request.url()).searchParams);
+    requests.push([request.method(), query]);
+    return route.fulfill({ json: {
+      ok: true, week: "2026-09-14", players: [], activities: [], linkedPlayerIds: [], rpe: [],
+      wellness: [
+        { playerId: injured, date: "2026-09-15", source: "player", ...answers },
+        { playerId: available, date: "2026-09-15", source: "player", ...answers, sleepQuality: "5 / 5" },
+        { playerId: injured, date: "2026-09-16", source: "player", ...answers, sleepQuality: "5 / 5" },
+      ],
+    } });
+  });
+  const dialog = await openMedicalProfileForWellness(page, "performance", 1418);
+  const card = dialog.getByRole("region", { name: "Player App check-in" });
+  await expect(card.getByText("Submitted for 15 Sept 2026")).toBeVisible();
+  await expect(card.locator("dd")).toHaveText(Object.values(answers));
+  await expect(card.getByRole("heading", { name: "Body map" })).toHaveCount(0);
+  await page.evaluate(() => {
+    const store = window.platformAuthStore;
+    const current = store.getCurrentUser();
+    const coach = { ...current, id: "7c27c4ea-314e-4dca-a06c-ee73be51cc98", role: "coach" };
+    store.writeUsers([coach, ...store.getUsers()]);
+    store.setCurrentUser(coach.id);
+  });
+  await expect(card).toBeHidden();
+  expect(requests).toEqual([["GET", { view: "checkins", week: "2026-09-14", player: injured }]]);
+});
+
 test("Squad shows Player Development status and opens the matching player's Clip Bank", async ({ page }) => {
   const playerName = "Contrast QA Injured";
   const profile = { player_id: injured, player_name: playerName, status: "active" };

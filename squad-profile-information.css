@@ -115,6 +115,48 @@
   background: transparent !important;
 }
 
+.squad-profile-modal .squad-wellness-checkin[hidden] { display: none; }
+
+.squad-wellness-checkin [data-squad-wellness-body],
+.squad-wellness-body {
+  display: grid;
+  min-width: 0;
+  gap: 0.55rem;
+}
+
+.squad-wellness-body { container-type: inline-size; }
+
+.squad-wellness-checkin :is(.squad-wellness-date, .squad-wellness-message) {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: 0.8rem;
+}
+
+label.squad-wellness-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.squad-wellness-checkin :is(select, .squad-wellness-retry) {
+  min-height: 2.6rem;
+  padding: 0.36rem 0.65rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 7px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text-strong);
+  font: inherit;
+}
+
+.squad-wellness-retry { justify-self: start; }
+
+@media (min-width: 640px) {
+  .squad-profile-modal:not(.squad-new-player-modal) .squad-profile-facts.squad-wellness-ratings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .squad-training-availability-head {
   display: flex;
   flex-wrap: wrap;

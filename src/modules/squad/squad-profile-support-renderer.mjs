@@ -109,6 +109,10 @@ export function createSquadProfileSupportRenderer({
           </div>
         </dl>
       </section>
+      <section class="squad-medical-support squad-wellness-checkin" data-squad-wellness hidden aria-label="Player App check-in">
+        <h3>Player App check-in</h3>
+        <div data-squad-wellness-body></div>
+      </section>
       ${renderSquadTrainingAvailabilityCard()}
     </article>`;
   };

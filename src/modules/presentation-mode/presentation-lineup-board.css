@@ -94,3 +94,10 @@
 .presentation-lineup-board [data-lineup-color-status]:not(:empty) { position: absolute; top: 100%; left: 2%; right: 2%; z-index: 2; padding: 2cqw; font-size: 2.8cqw; background: #fef3c7; color: #78350f; }
 
 .presentation-lineup-board > header > [data-lineup-formation] { margin-left: auto; width: 42%; flex-basis: 42%; max-width: 48%; font-size: 3cqw; font-weight: 600; }
+
+/* A non-modal picker leaves the formation available for direct position swaps. */
+.presentation-lineup-picker { z-index: 200; }
+.presentation-lineup-board button.is-filled { cursor: grab; touch-action: none; user-select: none; }
+.presentation-lineup-board .is-lineup-dragging { opacity: .35; }
+.presentation-lineup-board .is-lineup-drop-target .presentation-lineup-board-avatar { outline: 2px solid #1687b6; outline-offset: 3px; background: #d9f0fa; }
+.presentation-lineup-drag-ghost { position: fixed; z-index: 220; pointer-events: none; transform: translate(-50%, -50%); margin: 0; border: 2px solid #fff; font: 700 14px system-ui; box-shadow: 0 8px 20px #102b3c40; }

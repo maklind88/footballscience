@@ -5322,6 +5322,7 @@ export function createPresentationModeController(dependencies = {}) {
     ) {
       return;
     }
+    if (lineupEditor.down(event)) return;
     if (objectTools.down(event)) return;
     const infoMediaResizeHandle = event.target.closest("[data-presentation-resize-info-media]");
     if (infoMediaResizeHandle) {
@@ -5353,7 +5354,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     const dragHandle = event.target.closest("[data-presentation-drag-text-box]");
-    if (dragHandle && !event.target.closest("[data-lineup-color], video, button")) {
+    if (dragHandle && !event.target.closest("[data-lineup-color], [data-lineup-formation], video, button")) {
       beginTextBoxDrag(event, dragHandle);
       return;
     }
@@ -5622,6 +5623,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function handleKeydown(event) {
+    if (event.key === "Escape" && lineupEditor.escape()) { event.preventDefault(); return; }
     if (event.target.closest?.('[data-lineup-picker]')) {
       if (event.key === 'Escape') { event.preventDefault(); lineupEditor.escape(); }
       return;
@@ -5884,6 +5886,9 @@ export function createPresentationModeController(dependencies = {}) {
     }
     state.bound = true;
     documentRef.addEventListener("pointerdown", handleTextActivation, true);
+    documentRef.addEventListener("pointermove", event => lineupEditor.move(event), { capture: true, passive: false });
+    documentRef.addEventListener("pointerup", event => lineupEditor.up(event), true);
+    documentRef.addEventListener("pointercancel", () => lineupEditor.cancel(), true);
     documentRef.addEventListener("pointermove", event => objectTools.move(event), true);
     documentRef.addEventListener("pointerup", event => objectTools.up(event), true);
     documentRef.addEventListener("pointercancel", event => objectTools.up(event), true);

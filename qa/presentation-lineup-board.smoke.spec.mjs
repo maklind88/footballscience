@@ -277,3 +277,76 @@ test('every formation transition retains all players and legacy lineups default 
     expect(JSON.stringify(normalizeLineupBoard(after,to.id))).toBe(JSON.stringify(after));
   }
 });
+
+async function dragSlot(page, source, destination) {
+  const a = await source.boundingBox(), b = await destination.boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});
+  await page.mouse.up();
+}
+
+test('drag swaps occupied positions with picker open, moves to empty positions, and supports undo and reload', async ({page}) => {
+  await open(page); await insert(page,1);
+  const slot = id => board(page).locator(`[data-lineup-slot="${id}"]`);
+  await slot('gk').click(); await choose(page,'p1'); await choose(page,'p2');
+  await expect(page.locator('[data-lineup-picker]')).toBeVisible();
+  const bounds = await board(page).boundingBox();
+  await dragSlot(page,slot('gk'),slot('lb'));
+  expect((await assignments(page))[0]).toEqual({gk:'p2',lb:'p1'});
+  await expect(page.locator('[data-lineup-picker]')).toHaveCount(0);
+  expect(await board(page).boundingBox()).toEqual(bounds);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect((await assignments(page))[0]).toEqual({gk:'p1',lb:'p2'});
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect((await assignments(page))[0]).toEqual({gk:'p2',lb:'p1'});
+  await dragSlot(page,slot('lb'),slot('st'));
+  expect((await assignments(page))[0]).toEqual({gk:'p2',st:'p1'});
+  await open(page);
+  expect((await assignments(page))[0]).toEqual({gk:'p2',st:'p1'});
+});
+
+test('drag cancellation, other boards, concurrent changes and failed saves never silently replace positions', async ({page}) => {
+  await open(page); await insert(page);
+  const slot = id => board(page).first().locator(`[data-lineup-slot="${id}"]`);
+  await slot('gk').click(); await choose(page,'p1'); await page.keyboard.press('Escape');
+  const before = await assignments(page);
+  await dragSlot(page,slot('gk'),board(page).nth(1).locator('[data-lineup-slot="gk"]'));
+  expect(await assignments(page)).toEqual(before);
+  const a=await slot('gk').boundingBox(), b=await slot('st').boundingBox();
+  async function start() {
+    await page.mouse.move(a.x+a.width/2,a.y+a.height/2); await page.mouse.down();
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:6});
+  }
+  await start(); await page.keyboard.press('Escape'); await page.mouse.up();
+  expect(await assignments(page)).toEqual(before);
+  await expect(page.locator('.presentation-lineup-drag-ghost')).toHaveCount(0);
+  await start(); await page.dispatchEvent('body','pointercancel',{pointerId:1}); await page.mouse.up();
+  expect(await assignments(page)).toEqual(before);
+  await start();
+  await page.evaluate(() => { window.controller.writeDeckForDate('2026-11-06', d => ({...d, textBoxes:{...d.textBoxes,'teams-test':d.textBoxes['teams-test'].map((box,i)=> i ? box : {...box,lineup:{gk:'p3'}})}})); });
+  await page.mouse.up();
+  expect((await assignments(page))[0]).toEqual({gk:'p3'});
+  await page.evaluate(() => window.controller.render());
+  await page.evaluate(() => window.failWrite=true);
+  await dragSlot(page,slot('gk'),slot('st'));
+  expect((await assignments(page))[0]).toEqual({gk:'p3'});
+  await expect(board(page).first().locator('[data-lineup-color-status]')).toContainText('Position change could not be saved');
+  await expect(page.locator('.presentation-lineup-drag-ghost')).toHaveCount(0);
+});
+
+test('touch drag moves one player without moving the lineup board', async ({page}) => {
+  await open(page,{width:390,height:844}); await insert(page,1);
+  await board(page).locator('[data-lineup-slot="gk"]').click(); await choose(page,'p1'); await page.keyboard.press('Escape');
+  const before=await board(page).boundingBox();
+  const a=await board(page).locator('[data-lineup-slot="gk"]').boundingBox();
+  const b=await board(page).locator('[data-lineup-slot="st"]').boundingBox();
+  const session=await page.context().newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a.x+a.width/2,y:a.y+a.height/2}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  expect((await assignments(page))[0]).toEqual({st:'p1'});
+  expect(await board(page).boundingBox()).toEqual(before);
+  await session.detach();
+});

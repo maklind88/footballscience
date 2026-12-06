@@ -1,8 +1,10 @@
+import { createLineupDrag } from './presentation-lineup-drag.mjs';
 import { getLineupBoardFormation, remapLineupBoard } from './presentation-lineup-formations.mjs';
 import { syncLineupFormationPreviews } from './presentation-player-library.mjs';
 import { lineupBoardColors, lineupBoardColor, normalizeLineupBoard, assignLineupBoardPlayer, escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
 
 export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select, render, maxBoxes = 12 }) {
+  const drag = createLineupDrag({ getRoot, getModel, commit: movePlayer });
   let target = null;
   let query = "";
   let insertFormation = "4-3-3";
@@ -17,12 +19,14 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     return { model, slide, box };
   }
   function close() {
+    drag.cancel();
     const previous = target; target = null;
     getRoot()?.querySelector('[data-lineup-picker]')?.remove();
     getRoot()?.querySelectorAll('.is-lineup-editing').forEach(e => e.classList.remove('is-lineup-editing'));
     if (previous) [...(getRoot()?.querySelectorAll('[data-lineup-slot]') || [])].find(e => e.dataset.lineupBoard === previous.box && e.dataset.lineupSlot === previous.slot)?.focus();
   }
   function sync() {
+    drag.sync();
     syncLineupFormationPreviews(getRoot(), insertFormation);
     const { model, box } = context();
     if (!box) { if (target) close(); return; }
@@ -54,7 +58,7 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
       dialog.querySelectorAll('[data-lineup-player]').forEach(button => { button.hidden = !button.dataset.playerName.includes(event.target.value.trim().toLowerCase()); if (!button.hidden) visible++; });
       dialog.querySelector('[data-lineup-no-results]').hidden = visible > 0;
     });
-    root.append(dialog); dialog.showModal();
+    root.append(dialog); dialog.show();
     const search = dialog.querySelector('input');
     search.dispatchEvent(new root.ownerDocument.defaultView.Event('input', { bubbles: true }));
     search.focus();
@@ -80,7 +84,21 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     if (!context().slide.textBoxes?.some(b => b.id === additions[0].id)) { report('Could not save the lineup. Please try again.'); return; }
     select(slide.id, additions[0].id); render();
   }
+  function movePlayer(slide, box, slot, playerId) {
+    const next = assignLineupBoardPlayer(box.lineup, slot, playerId, box.formation);
+    const failure = () => {
+      const board = [...getRoot().querySelectorAll('[data-lineup-board]')].find(el => el.dataset.lineupBoard === box.id)?.closest('.presentation-lineup-board');
+      const status = board?.querySelector('[data-lineup-color-status]');
+      if (status) status.textContent = 'Position change could not be saved. Try again.';
+    };
+    try { updateBoxes(slide.id, boxes => boxes.map(b => b.id === box.id ? { ...b, lineup: next } : b)); }
+    catch { failure(); return; }
+    const saved = context().slide?.textBoxes?.find(b => b.id === box.id);
+    if (JSON.stringify(normalizeLineupBoard(saved?.lineup, box.formation)) !== JSON.stringify(next)) { failure(); return; }
+    close(); select(slide.id, box.id); render();
+  }
   function click(event) {
+    if (drag.consumeClick()) { event.preventDefault(); return true; }
     const el = event.target.closest('[data-lineup-insert],[data-lineup-slot],[data-lineup-player],[data-lineup-clear],[data-lineup-done]');
     if (!el) return false;
     const { model, slide, box } = context();
@@ -135,5 +153,5 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     if (Object.entries(patch).some(([key, expected]) => JSON.stringify(saved?.[key]) !== JSON.stringify(expected))) { failure(); return true; }
     close(); select(slide.id, box.id); render(); return true;
   }
-  return { click, change, sync, close, escape() { if (!target) return false; close(); return true; } };
+  return { click, change, sync, close, down: drag.down, move: drag.move, up: drag.up, cancel: drag.cancel, escape() { if (drag.cancel()) return true; if (!target) return false; close(); return true; } };
 }

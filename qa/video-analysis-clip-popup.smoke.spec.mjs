@@ -216,7 +216,7 @@ test("clip popup changes phase, sub-phase and principles without creating a new 
   await back(page);
   await page.getByRole("button", { name: "MG Principles", exact: true }).click();
   await page.locator("[data-video-analysis-timeline-edit-principle]").first().check();
-  await page.locator("[data-clip-principles-back]").last().click();
+  await page.locator("[data-clip-principles-save]").click();
   await edit(page);
   await field(page, "note").fill("Build up with support");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
@@ -231,6 +231,57 @@ test("clip popup changes phase, sub-phase and principles without creating a new 
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await expectSaved(page);
   await expect(field(page, "phase")).toHaveValue("Offensive Transition");
+  expect(await writes(page)).toEqual([]);
+});
+
+test("Cancel, close and Escape restore only the current MG Principles selection", async ({ page }) => {
+  await openTimeline(page);
+  await page.locator(clipSelector).dblclick();
+  const tool = page.getByRole("button", { name: "MG Principles", exact: true });
+  const picker = page.getByRole("dialog", { name: "MG Principles", exact: true });
+  const checkboxes = page.locator("[data-video-analysis-timeline-edit-principle]");
+  const first = checkboxes.nth(0), second = checkboxes.nth(1);
+  const status = page.locator("[data-playlist-status]");
+
+  await tool.click();
+  await first.check();
+  await expect(picker.locator("[data-clip-principles-selected]")).toHaveText("1 selected");
+  await picker.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(status).toHaveText("Not saved");
+  await expect(first).not.toBeChecked();
+
+  await tool.click();
+  await first.check();
+  await picker.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(status).toHaveText("Unsaved");
+  await edit(page);
+  await field(page, "note").fill("Keep this separate note");
+  await back(page);
+
+  for (const dismiss of [
+    () => picker.getByRole("button", { name: "Cancel", exact: true }).click(),
+    () => picker.getByRole("button", { name: "Close MG Principles", exact: true }).click(),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    await tool.click();
+    await first.uncheck();
+    await second.check();
+    await dismiss();
+    await expect(picker).toBeHidden();
+    await expect(tool).toBeFocused();
+    await expect(first).toBeChecked();
+    await expect(second).not.toBeChecked();
+    await expect(field(page, "note")).toHaveValue("Keep this separate note");
+    await expect(status).toHaveText("Unsaved");
+  }
+
+  const acceptedId = await first.getAttribute("value");
+  await expectSaved(page);
+  const saved = await page.evaluate(() => window.__videoAnalysisRequests.find(request => request.action === "save-timeline").body.timeline);
+  expect(saved.rows[0].query.clipEdits["popup-clip"]).toMatchObject({
+    note: "Keep this separate note", miniGamePrincipleIds: [acceptedId],
+  });
   expect(await writes(page)).toEqual([]);
 });
 

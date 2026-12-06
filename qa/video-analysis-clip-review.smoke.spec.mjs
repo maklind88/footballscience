@@ -144,7 +144,7 @@ test("row editing retains independent per-clip playlist drafts", async ({ page }
   await back(page);
   await page.getByRole("button", { name: "MG Principles", exact: true }).click();
   await page.locator("[data-video-analysis-timeline-edit-principle]").first().check();
-  await page.locator("[data-clip-principles-back]").last().click();
+  await page.locator("[data-clip-principles-save]").click();
   await expect(page.locator(select(1)).getByText("Unsaved", { exact: true })).toBeVisible();
   await page.locator(select(2)).click();
   await edit(page);

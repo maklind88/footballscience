@@ -19,7 +19,7 @@ export function renderClipPrinciples(clip, canEdit) {
     || a.label.localeCompare(b.label));
   return `<dialog id="video-analysis-clip-principles-dialog" class="video-analysis-clip-editor__edit-dialog video-analysis-clip-principles" aria-labelledby="video-analysis-clip-principles-title">
     <header><h2 id="video-analysis-clip-principles-title">MG Principles</h2>
-      <button type="button" data-clip-principles-back aria-label="Back to video" title="Back to video">${playerHeaderIcon("x")}</button></header>
+      <button type="button" data-clip-principles-cancel aria-label="Close MG Principles" title="Close MG Principles">${playerHeaderIcon("x")}</button></header>
     <div class="video-analysis-clip-principles__search">
       <input type="search" data-clip-principles-search aria-label="Search MG Principles" placeholder="Search MG Principles" autocomplete="off" aria-controls="video-analysis-clip-principles-list">
       <span data-clip-principles-results role="status"></span>
@@ -32,7 +32,7 @@ export function renderClipPrinciples(clip, canEdit) {
     </fieldset>
     <p class="video-analysis-clip-editor__error" role="alert" hidden></p>
     <footer><span data-clip-principles-selected>${selected.size} selected</span>
-      <button type="button" data-clip-principles-back>Back</button>
+      <button type="button" data-clip-principles-cancel>${canEdit ? "Cancel" : "Close"}</button>
       ${canEdit ? '<button type="submit" class="video-analysis-clip-editor__save" data-clip-principles-save>Done</button>' : ""}
     </footer>
   </dialog>`;
@@ -45,6 +45,14 @@ export function updateClipPrincipleCount(dialog) {
   badge.hidden = !count;
   dialog.querySelector("[data-clip-principles-open]").setAttribute("aria-description", `${count} selected`);
   dialog.querySelector("[data-clip-principles-selected]").textContent = `${count} selected`;
+}
+
+export function restoreClipPrinciples(dialog, selected) {
+  const ids = new Set(selected);
+  for (const input of dialog.querySelectorAll("[data-video-analysis-timeline-edit-principle]")) {
+    input.checked = ids.has(input.value);
+  }
+  updateClipPrincipleCount(dialog);
 }
 
 export function bindClipPrincipleSearch(dialog) {

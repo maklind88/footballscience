@@ -63,12 +63,15 @@ for (const [width, kind] of [[1470, "subPhase"], [390, "player"]]) {
     await page.screenshot({ path: testInfo.outputPath(`principle-search-${width}.png`) });
     await page.keyboard.press("Escape");
     await expect(tool).toBeFocused();
-    await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");
+    await expect(page.locator("[data-playlist-status]")).toHaveText("Not saved");
+    await expect(page.locator("[data-video-analysis-principle-count]")).toHaveText("1");
     await page.getByRole("button", { name: "Edit clip", exact: true }).click();
     await expect(page.locator(`${editPanel} [data-video-analysis-timeline-edit-principle]`)).toHaveCount(0);
     await expect(page.locator(field("subPhase"))).toHaveValue("High Press");
     await page.getByRole("button", { name: "Back to video", exact: true }).click();
     await tool.click();
+    await search.fill("");
+    for (const id of ["ballside", "drive-past-press"]) await page.locator(option(id)).check();
     await page.locator("[data-clip-principles-save]").click();
     await expect(page.locator(panel)).not.toBeVisible();
     await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");

@@ -3,7 +3,7 @@ import { clipTimingInMs, clipTimingIssue, formatClipSeconds, formatClipTiming } 
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { clipEditorClassificationEdits, clipEditorClassificationIssue } from "./timeline.clip-classification.js";
 import { createClipReview, formatClipSourceRange, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
-import { bindClipPrincipleSearch, updateClipPrincipleCount } from "./timeline.clip-principles.js";
+import { bindClipPrincipleSearch, restoreClipPrinciples, updateClipPrincipleCount } from "./timeline.clip-principles.js";
 import { createReviewPlaylist, renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools, bindReviewPlaylist, reviewPlaylistDirty, updateReviewPlaylistStatus } from "./timeline.playlist.controller.js";
 import { getClipPrimaryLabel } from "./timeline.selectors.js";
 import { normalizePlaylistEdits, playlistClipVersion } from "./timeline.playlist-clips.js";
@@ -60,6 +60,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let saveReview = null;
   const disabledControls = new Map();
   let baseline = null;
+  let principlesAtOpen = null;
   let editorTitle = "";
   let restoreViewport = null;
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
@@ -97,8 +98,15 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       drawing?.dismiss();
       preview?.setBusy(true);
       dialog.querySelector("[data-clip-review-close-confirm]").hidden = true;
-      if (!panel.open) panel.showModal();
+      if (!panel.open) {
+        if (principles) principlesAtOpen = readClipEditorDraft(dialog).principles;
+        panel.showModal();
+      }
     } else {
+      if (principles && principlesAtOpen) {
+        restoreClipPrinciples(dialog, principlesAtOpen);
+        principlesAtOpen = null;
+      }
       panel.close();
       preview?.setBusy(false);
     }
@@ -132,6 +140,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     lastClick = null;
     review = null;
     baseline = null;
+    principlesAtOpen = null;
     const root = getRoot();
     if (returnPlaylistKey) {
       const button = [...(root?.querySelectorAll("[data-playlist-library-open]") || [])]
@@ -196,8 +205,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     if (!draft) return;
     field("subPhase").innerHTML = clipEditorSubPhaseOptions(draft.fields.phase, draft.fields.subPhase, activeClip);
     for (const [name, value] of Object.entries(draft.fields)) if (field(name)) field(name).value = value;
-    dialog.querySelectorAll("[data-video-analysis-timeline-edit-principle]").forEach(input => { input.checked = draft.principles.includes(input.value); });
-    updateClipPrincipleCount(dialog);
+    restoreClipPrinciples(dialog, draft.principles);
   }
 
   function renderCurrentClip(clip) {
@@ -207,6 +215,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     preview?.dispose();
     editDialog()?.close();
     principlesDialog()?.close();
+    principlesAtOpen = null;
     activeClip = structuredClone(clip);
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
     const state = getState();
@@ -325,7 +334,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
 
   function timingChanged(event) {
     const name = event.target.dataset.videoAnalysisTimelineEditField;
-    if (!name && !event.target.hasAttribute("data-video-analysis-timeline-edit-principle")) return;
+    if (event.target.hasAttribute("data-video-analysis-timeline-edit-principle")) {
+      updateClipPrincipleCount(dialog);
+      return;
+    }
+    if (!name) return;
     if (["startMs", "endMs", "duration"].includes(name)) {
       const { startMs, endMs, durationMs } = readTiming(null);
       if (name === "duration") {
@@ -340,7 +353,6 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       const current = field("subPhase").value;
       field("subPhase").innerHTML = clipEditorSubPhaseOptions(field("phase").value, current, activeClip);
     }
-    updateClipPrincipleCount(dialog);
     rememberDraft();
     showError();
   }
@@ -396,7 +408,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const principles = principlesDialog().open;
     if (!principles) {
       try { validateActiveClip(); } catch (error) { showError(error.message); return; }
-    }
+    } else principlesAtOpen = null;
     rememberDraft();
     setEditingOpen(false, true, principles);
   }
@@ -496,7 +508,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
         return;
       }
       if (event.target.closest("[data-clip-principles-open]")) { setEditingOpen(true, true, true); return; }
-      if (event.target.closest("[data-clip-principles-back]")) { setEditingOpen(false, true, true); return; }
+      if (event.target.closest("[data-clip-principles-cancel]")) { setEditingOpen(false, true, true); return; }
       if (event.target.closest("[data-clip-edit-open], [data-clip-details-open]")) { setEditingOpen(true, true); return; }
       if (event.target.closest("[data-clip-edit-back]")) { setEditingOpen(false, true); return; }
       if (event.target.closest("[data-clip-review-discard]")) { close(); return; }

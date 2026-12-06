@@ -177,11 +177,12 @@ export function createSquadProfileSupportRenderer({
       getMedicalRtpPhaseOption,
       formatMedicalDateLabel,
       resolveActorLabel: resolvePlayerWorkActorLabel,
-      limit: limit + 1,
+      limit: Infinity,
     });
     return renderSquadPlayerHistory({
       name: player.name,
-      entries: playerEntries.slice(0, limit),
+      entries: playerEntries,
+      limit,
       loading: history.loading,
       failedSources: history.failedSources,
       limitedFeedback: history.limitedFeedback,

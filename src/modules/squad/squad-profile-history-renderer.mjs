@@ -39,7 +39,7 @@ function renderDetails(details, escapeHtml) {
   </dl>`;
 }
 
-function renderEvent({ entry, time }, escapeHtml) {
+function renderEvent({ entry, time, hidden }, escapeHtml) {
   const details = entry.details.slice(0, 8);
   const source = getSource(entry);
   const summary = entry.summary || details.map(({ label }) => label).join(" · ");
@@ -54,7 +54,7 @@ function renderEvent({ entry, time }, escapeHtml) {
         <span>${escapeHtml(entry.actor)}</span>
       </span>
     </span>`;
-  return `<li class="squad-history-event" data-squad-history-source="${source}" data-squad-history-event="${escapeHtml(`${source}:${entry.id}`)}">
+  return `<li class="squad-history-event" data-squad-history-source="${source}" data-squad-history-event="${escapeHtml(`${source}:${entry.id}`)}"${hidden ? " hidden" : ""}>
     ${time ? `<time class="squad-history-event-time" datetime="${escapeHtml(entry.createdAt)}">${escapeHtml(time)}</time>` : ""}
     ${details.length ? `<details class="squad-history-disclosure">
       <summary class="squad-history-event-summary">${heading}<span class="squad-history-chevron" aria-hidden="true"></span></summary>
@@ -63,10 +63,27 @@ function renderEvent({ entry, time }, escapeHtml) {
   </li>`;
 }
 
-export function renderSquadPlayerHistory({ name, entries, loading, failedSources = [], limitedFeedback, feedbackUnavailable, hasOlderActivity, escapeHtml }) {
+function limitDaysBySource(entries, limit) {
+  let count = 0;
+  const sourceCounts = new Map();
+  return groupByDay(entries).map((day) => {
+    const events = [];
+    for (const event of day.events) {
+      const source = getSource(event.entry);
+      const sourceCount = (sourceCounts.get(source) || 0) + 1;
+      sourceCounts.set(source, sourceCount);
+      if (sourceCount <= limit) events.push({ ...event, hidden: count >= limit });
+      count += 1;
+    }
+    return { ...day, events };
+  }).filter(({ events }) => events.length);
+}
+
+export function renderSquadPlayerHistory({ name, entries, limit = 80, loading, failedSources = [], limitedFeedback, feedbackUnavailable, hasOlderActivity, escapeHtml }) {
   const availableSources = new Set(entries.map(getSource));
   const hasMultipleSources = availableSources.size > 1;
-  return `<article class="squad-profile-section squad-profile-information squad-profile-history"${loading ? ' aria-busy="true"' : ""}>
+  const days = limitDaysBySource(entries, limit);
+  return `<article class="squad-profile-section squad-profile-information squad-profile-history" data-squad-history-limit="${limit}"${loading ? ' aria-busy="true"' : ""}>
     <header class="squad-history-head">
       <h2 class="squad-profile-information-title">Player Work History</h2>
       ${hasMultipleSources ? `<div class="squad-history-filters" role="group" aria-label="Filter history by source">
@@ -74,7 +91,7 @@ export function renderSquadPlayerHistory({ name, entries, loading, failedSources
       </div>` : ""}
     </header>
     ${entries.length ? `<ol class="squad-history-timeline" role="list" aria-label="History for ${escapeHtml(name)}">
-      ${groupByDay(entries).map(({ key, label, events }) => `<li class="squad-history-day" data-squad-history-day>
+      ${days.map(({ key, label, events }) => `<li class="squad-history-day" data-squad-history-day${events.every((event) => event.hidden) ? " hidden" : ""}>
         <h3>${key ? `<time datetime="${key}">${escapeHtml(label)}</time>` : label}</h3>
         <ul class="squad-history-events" role="list">
           ${events.map((event) => renderEvent(event, escapeHtml)).join("")}
@@ -106,10 +123,14 @@ function setSquadHistoryFilter(panel, source) {
   for (const filter of filters) {
     filter.setAttribute("aria-pressed", String(filter.dataset.squadHistoryFilter === source));
   }
+  const limit = Number(panel.dataset.squadHistoryLimit);
+  let shown = 0;
   for (const day of panel.querySelectorAll("[data-squad-history-day]")) {
     let hasVisibleEvents = false;
     for (const row of day.querySelectorAll("[data-squad-history-source]")) {
-      row.hidden = source !== "all" && row.dataset.squadHistorySource !== source;
+      const matches = source === "all" || row.dataset.squadHistorySource === source;
+      row.hidden = !matches || shown >= limit;
+      if (!row.hidden) shown += 1;
       hasVisibleEvents ||= !row.hidden;
     }
     day.hidden = !hasVisibleEvents;

@@ -47,6 +47,19 @@ function readyAsset(targetCount, shareMode) {
   };
 }
 
+test("FS Player opens the player picker without duplicate unit labels", async ({ page }) => {
+  const dialog = await openDialog(page, { individuallyTagged: [] });
+  await expect(dialog).toHaveAccessibleName("Share with a player");
+  await expect(dialog.getByRole("group", { name: "Players", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Player group", exact: true })).toBeVisible();
+  await expect(dialog.getByText("Unit players", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Unit", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("FS Player resumes an uploaded individual clip with the original disconnected", async ({ page }) => {
   const calls = [];
   await page.route("**/api/video-analysis?*", (route) => {
@@ -65,6 +78,7 @@ test("FS Player resumes an uploaded individual clip with the original disconnect
     return route.fulfill({ json: { asset: readyAsset(1) } });
   });
   const dialog = await openDialog(page);
+  await expect(dialog).toHaveAccessibleName("Share with a player");
   await dialog.getByRole("combobox", { name: "Player", exact: true }).selectOption(recipients[0].id);
   await dialog.getByRole("button", { name: "Resume share" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player.");
@@ -120,8 +134,9 @@ test("FS Player previews a Squad unit, lets the coach refine it, and sends one p
   await expect(dialog.getByRole("combobox", { name: "Player" })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeHidden();
   await dialog.getByRole("button", { name: "Share as a unit" }).click();
+  await expect(dialog).toHaveAccessibleName("Share with a player");
   await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
-  await dialog.getByRole("combobox", { name: "Unit", exact: true }).selectOption({ label: "GK + Back Line (3)" });
+  await dialog.getByRole("combobox", { name: "Player group", exact: true }).selectOption({ label: "GK + Back Line (3)" });
   await expect(dialog.getByText("3 selected")).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Second Player" })).toBeChecked();
   await dialog.getByRole("checkbox", { name: "Third Player" }).uncheck();

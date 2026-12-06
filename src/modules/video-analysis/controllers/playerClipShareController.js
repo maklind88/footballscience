@@ -34,7 +34,7 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
   const groups = units.map(({ label, players }, index) => `<option value="${index}">${escapeHtml(label)} (${players.length})</option>`).join("");
   return `
     <header>
-      <h2 id="video-analysis-player-clip-share-title">${startInUnitMode ? "Share as a unit" : "Share with player"}</h2>
+      <h2 id="video-analysis-player-clip-share-title">Share with a player</h2>
       ${hasUnit && !startInUnitMode ? '<button type="button" data-player-clip-unit-toggle aria-expanded="false" aria-controls="video-analysis-player-clip-unit">Share as a unit</button>' : ""}
     </header>
     <form data-player-clip-share-form>
@@ -45,11 +45,10 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
         </select>
       </label>
       ${hasUnit ? `
-        <fieldset id="video-analysis-player-clip-unit" data-player-clip-unit ${startInUnitMode ? "" : "hidden"}>
-          <legend>Unit players</legend>
-          ${groups ? `<label class="video-analysis-player-clip-share__unit"><span>Unit</span><select name="unitGroup">
+        <fieldset id="video-analysis-player-clip-unit" data-player-clip-unit aria-label="Players" ${startInUnitMode ? "" : "hidden"}>
+          ${groups ? `<select name="unitGroup" class="video-analysis-player-clip-share__unit" aria-label="Player group">
             <option value="">Choose players manually</option>${groups}
-          </select></label>` : ""}
+          </select>` : ""}
           <div class="video-analysis-player-clip-share__players">${unitOptions}</div>
           <p data-player-clip-recipient-count></p>
         </fieldset>` : ""}
@@ -93,7 +92,6 @@ export function openPlayerClipShare({
   const titleField = dialog.querySelector("[data-player-clip-title]");
   const messageField = dialog.querySelector("[data-player-clip-message]");
   const recipientCount = dialog.querySelector("[data-player-clip-recipient-count]");
-  const heading = dialog.querySelector("h2");
   const attempt = {};
   let inUnitMode = !recipients.length;
   let busy = false;
@@ -173,7 +171,6 @@ export function openPlayerClipShare({
 
   unitToggle?.addEventListener("click", () => {
     inUnitMode = !inUnitMode;
-    heading.textContent = inUnitMode ? "Share as a unit" : "Share with player";
     unitToggle.textContent = inUnitMode ? "Share individually" : "Share as a unit";
     unitToggle.setAttribute("aria-expanded", String(inUnitMode));
     individual.hidden = inUnitMode;

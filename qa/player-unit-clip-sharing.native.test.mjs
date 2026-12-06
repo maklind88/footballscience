@@ -28,13 +28,16 @@ test("unit sharing requires explicit mode and a bounded set of distinct view-onl
 
   const individual = { ...value, shareMode: undefined, shareTargets: [target(players[0])] };
   assert.equal(portable.normalizePortableReservation(individual, staff).manifest.shareMode, undefined);
+  const singleSquad = portable.normalizePortableReservation({ ...value, shareTargets: individual.shareTargets }, staff);
+  assert.equal(singleSquad.manifest.shareMode, "unit");
+  assert.deepEqual(singleSquad.targets, [target(players[0])]);
   assert.throws(() => portable.normalizePortableReservation({ ...value, shareMode: undefined }, staff), { status: 400 });
   assert.throws(() => portable.normalizePortableReservation(individual, { ...staff, teamId: "other-team" }), { status: 403 });
 
   const maxTargets = Array.from({ length: MAX_UNIT_CLIP_RECIPIENTS }, (_, index) => target(`player-${index}`));
   assert.equal(portable.normalizePortableReservation({ ...value, shareTargets: maxTargets }, staff).targets.length, MAX_UNIT_CLIP_RECIPIENTS);
   for (const shareTargets of [
-    [target(players[0])],
+    [],
     [target(players[0]), target(players[0])],
     [target(players[0]), target(players[1]), target(players[0])],
     [target(players[0]), { targetType: "team", targetId: staff.teamId, accessLevel: "view" }],
@@ -56,6 +59,11 @@ test("unit sharing allows explicitly selected squad players without clip tags", 
     readRows: async () => assert.fail("Unit recipient eligibility does not depend on player clip tags"),
   };
   assert.deepEqual(await governance.validatePlayerClipRecipients(input, staff, access), { ok: true });
+  const single = { ...input, targets: [input.targets[0]] };
+  assert.deepEqual(await governance.validatePlayerClipRecipients(single, staff, access), { ok: true });
+  assert.equal((await governance.validatePlayerClipRecipients(single, staff, {
+    ...access, readRoster: async () => [{ id: players[1] }],
+  })).status, 400);
   assert.equal((await governance.validatePlayerClipRecipients(input, staff, {
     ...access, readRoster: async () => [{ id: players[0] }, { id: "active-but-unselected" }],
   })).status, 400);

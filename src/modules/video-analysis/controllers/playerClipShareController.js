@@ -28,14 +28,14 @@ function sourceUnavailable(sourceReady, sourceId, range) {
 
 function renderShareForm(recipients, unitRecipients, units, title, range, unavailable) {
   const startInUnitMode = !recipients.length;
-  const hasUnit = unitRecipients.length >= 2;
+  const hasUnit = unitRecipients.length > 0;
   const options = recipients.map(({ id, name }) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("");
   const unitOptions = unitRecipients.map(({ id, name }) => `<label><input type="checkbox" name="unitPlayer" value="${escapeHtml(id)}"><span>${escapeHtml(name)}</span></label>`).join("");
   const groups = units.map(({ label, players }, index) => `<option value="${index}">${escapeHtml(label)} (${players.length})</option>`).join("");
   return `
     <header>
       <h2 id="video-analysis-player-clip-share-title">Share with a player</h2>
-      ${hasUnit && !startInUnitMode ? '<button type="button" data-player-clip-unit-toggle aria-expanded="false" aria-controls="video-analysis-player-clip-unit">Share as a unit</button>' : ""}
+      ${hasUnit && !startInUnitMode ? '<button type="button" data-player-clip-unit-toggle aria-expanded="false" aria-controls="video-analysis-player-clip-unit">Choose from squad</button>' : ""}
     </header>
     <form data-player-clip-share-form>
       <label data-player-clip-individual ${startInUnitMode ? "hidden" : ""}><span>Player</span>
@@ -120,11 +120,11 @@ export function openPlayerClipShare({
     form.elements.title.disabled = canResume || delivered;
     messageField.hidden = (canResume && !reservedHere) || delivered;
     form.elements.coachMessage.readOnly = canResume && reservedHere;
-    messageField.querySelector("span").textContent = inUnitMode ? "Message to players (optional)" : "Message to player (optional)";
+    messageField.querySelector("span").textContent = selection.length > 1 ? "Message to players (optional)" : "Message to player (optional)";
     if (recipientCount) recipientCount.textContent = `${selection.length} selected`;
     submit.disabled = busy || checking || delivered || unitPending || (!canResume && Boolean(unavailable))
-      || selection.length < (inUnitMode ? 2 : 1) || selection.length > maximumUnitClipPlayers;
-    submit.textContent = canResume ? "Resume share" : inUnitMode ? "Share unit clip" : "Share clip";
+      || !selection.length || selection.length > maximumUnitClipPlayers;
+    submit.textContent = canResume ? "Resume share" : selection.length > 1 ? "Share unit clip" : "Share clip";
   }
 
   async function refreshDeliveryStatus() {
@@ -134,8 +134,8 @@ export function openPlayerClipShare({
     delivered = false;
     checking = false;
     const selection = selectedRecipients();
-    if (!selection.length || (inUnitMode && selection.length < 2) || selection.length > maximumUnitClipPlayers) {
-      showStatus(inUnitMode ? `Choose 2 to ${maximumUnitClipPlayers} squad players.` : "");
+    if (!selection.length || selection.length > maximumUnitClipPlayers) {
+      showStatus(inUnitMode ? `Choose 1 to ${maximumUnitClipPlayers} squad players.` : "");
       updateSubmit(selection);
       return;
     }
@@ -171,7 +171,7 @@ export function openPlayerClipShare({
 
   unitToggle?.addEventListener("click", () => {
     inUnitMode = !inUnitMode;
-    unitToggle.textContent = inUnitMode ? "Share individually" : "Share as a unit";
+    unitToggle.textContent = inUnitMode ? "Choose tagged player" : "Choose from squad";
     unitToggle.setAttribute("aria-expanded", String(inUnitMode));
     individual.hidden = inUnitMode;
     form.elements.player.disabled = inUnitMode;
@@ -231,7 +231,7 @@ export function openPlayerClipShare({
           onStage: showStatus,
           onReserved: ({ assetId, status, shareMode }) => {
             reservedHere = true;
-            previous = { assetId, status, shareMode, clipId: clip.id, recipientId: recipientIds[0] };
+            previous = { assetId, status, shareMode, targetCount: recipientIds.length, clipId: clip.id, recipientId: recipientIds[0] };
           },
         });
       }

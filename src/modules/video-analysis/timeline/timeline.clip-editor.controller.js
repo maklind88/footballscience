@@ -220,7 +220,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
     const state = getState();
     const canShare = state.canEdit && playerClipRepository && (playerClipRecipients(clip, state.players).length > 0
-      || playerUnitClipRecipients(clip, state.players).length >= 2);
+      || playerUnitClipRecipients(clip, state.players).length > 0);
     stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
     baseline = readClipEditorDraft(dialog);
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
@@ -417,7 +417,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const state = getState();
     const recipients = playerClipRecipients(activeClip, state.players);
     const unitRecipients = playerUnitClipRecipients(activeClip, state.players);
-    if (!state.canEdit || !playerClipRepository || (!recipients.length && unitRecipients.length < 2)) return;
+    if (!state.canEdit || !playerClipRepository || (!recipients.length && !unitRecipients.length)) return;
     // Use the verified original source, also when the preview shows an alternate angle.
     const videoRef = reviewSources?.playbackState(state, activeClip, true).videoRef;
     const sourceId = playerClipSourceId(state, activeClip, videoRef);

@@ -119,11 +119,11 @@ async function registerExcerpt({ repository, clip, sourceId, manifest, rendered,
   return exportManifestId;
 }
 
-async function reserveExcerpt({ repository, clip, recipientIds, manifest, coachMessage, delivery, onStage }) {
+async function reserveExcerpt({ repository, clip, recipientIds, unit, manifest, coachMessage, delivery, onStage }) {
   onStage("Preparing private storage…");
   return repository.reservePortableMedia({
     delivery: "player-clip",
-    ...(recipientIds.length > 1 ? { shareMode: "unit" } : {}),
+    ...(unit ? { shareMode: "unit" } : {}),
     ...(coachMessage ? { coachMessage } : {}),
     matchId: clip.matchId,
     clipId: clip.id,
@@ -138,15 +138,14 @@ async function reserveExcerpt({ repository, clip, recipientIds, manifest, coachM
   });
 }
 
-function confirmDelivery(response, clipId, assetId, targetCount) {
+function confirmDelivery(response, clipId, assetId, { unit, targetCount }) {
   const { asset } = response || {};
-  const unit = asset?.manifest?.shareMode === "unit";
   const countMatches = targetCount == null
-    ? Number.isSafeInteger(asset?.targetCount) && asset.targetCount >= 2 && asset.targetCount <= maximumUnitClipPlayers
+    ? Number.isSafeInteger(asset?.targetCount) && asset.targetCount >= 1 && asset.targetCount <= maximumUnitClipPlayers
     : asset?.targetCount === targetCount;
   if (!assetId || asset?.id !== assetId || asset.status !== "ready" || asset.clipId !== clipId
     || asset.manifest?.delivery !== "player-clip" || asset.visibility !== "targets"
-    || !countMatches || unit !== (targetCount !== 1)) {
+    || !countMatches || unit !== (asset.manifest.shareMode === "unit")) {
     throw new Error("The clip share could not be confirmed. Try again.");
   }
   return response;
@@ -155,26 +154,26 @@ function confirmDelivery(response, clipId, assetId, targetCount) {
 export async function recoverPlayerClipDelivery({ clipId, recipientId, delivery, repository, onStage, targetCount }) {
   if (delivery?.clipId !== clipId || delivery.recipientId !== recipientId || !delivery.assetId
     || !["ready", "uploading"].includes(delivery.status)) return null;
-  if (delivery.shareMode === "unit" && targetCount === 1) return null;
+  const unit = delivery.shareMode === "unit";
+  if (unit && targetCount != null && delivery.targetCount !== targetCount) return null;
   onStage?.("Checking the previous share…");
   try {
     const result = await repository.resumePlayerClipDelivery(
       { clipId, recipientId, assetId: delivery.assetId }, { signal: AbortSignal.timeout(verificationTimeoutMs) },
     );
-    const expectedTargets = delivery.shareMode === "unit" ? targetCount : 1;
-    return confirmDelivery(result, clipId, delivery.assetId, expectedTargets);
+    return confirmDelivery(result, clipId, delivery.assetId, { unit, targetCount: unit ? targetCount : 1 });
   } catch (error) {
     if ([410, 425].includes(error?.status)) return null;
     throw error;
   }
 }
 
-async function finishDelivery(repository, delivery, assetId, clipId, targetCount, onStage, retryDelays = []) {
+async function finishDelivery(repository, delivery, assetId, clipId, confirmation, onStage, retryDelays = []) {
   onStage("Verifying the share…");
   for (let attemptIndex = 0; ; attemptIndex++) {
     try {
       const result = await repository.completePortableMedia(assetId, { signal: AbortSignal.timeout(verificationTimeoutMs) });
-      return confirmDelivery(result, clipId, assetId, targetCount);
+      return confirmDelivery(result, clipId, assetId, confirmation);
     } catch (error) {
       if ([404, 409, 410].includes(error?.status)) {
         delivery.reservation = null;
@@ -194,15 +193,19 @@ export async function sharePlayerClip({
   attempt = {}, render = renderLocalMediaExport, publish = publishLocalMediaExport,
 }) {
   const recipientIds = unitRecipientIds ? [...new Set(unitRecipientIds)].sort() : [recipientId];
-  if (unitRecipientIds && (recipientIds.length < 2 || recipientIds.length > maximumUnitClipPlayers
+  const unit = Boolean(unitRecipientIds);
+  if (unit && (!recipientIds.length || recipientIds.length > maximumUnitClipPlayers
     || recipientIds.length !== unitRecipientIds.length)) {
-    throw new Error(`Choose 2 to ${maximumUnitClipPlayers} distinct players for a unit clip.`);
+    throw new Error(`Choose 1 to ${maximumUnitClipPlayers} distinct squad players.`);
   }
+  const confirmation = { unit, targetCount: recipientIds.length };
   const message = coachMessage.replace(/\r\n?/g, "\n").trim();
   if (message.length > maximumCoachMessageLength) throw new Error(`Keep the message within ${maximumCoachMessageLength} characters.`);
+  // Keep one-player squad exports distinct from tagged-player exports with the same message.
+  const messageKey = unit && recipientIds.length === 1 ? { recipientIds, message, shareMode: "unit" } : { recipientIds, message };
   const exportId = message
-    ? `player-clip-message-${await manifestSha256({ recipientIds, message }, win?.crypto)}`
-    : unitRecipientIds ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}` : `player-clip-${recipientId}`;
+    ? `player-clip-message-${await manifestSha256(messageKey, win?.crypto)}`
+    : unit ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}` : `player-clip-${recipientId}`;
   const manifest = {
     schema: "football-science-analysis-export-v1",
     exportId,
@@ -222,19 +225,19 @@ export async function sharePlayerClip({
   delivery.exportManifestId ||= await registerExcerpt({
     repository, clip, sourceId, manifest, rendered: delivery.rendered, onStage,
   });
-  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientIds, manifest, coachMessage: message, delivery, onStage });
+  delivery.reservation ||= await reserveExcerpt({ repository, clip, recipientIds, unit, manifest, coachMessage: message, delivery, onStage });
   const { asset, upload } = delivery.reservation;
-  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id, recipientIds.length);
+  if (asset?.status === "ready" && !upload) return confirmDelivery(delivery.reservation, clip.id, asset.id, confirmation);
   const assetId = asset?.id || upload?.assetId;
   if (!assetId || !upload) {
     delivery.reservation = null;
     throw new Error("Could not prepare private clip storage.");
   }
-  onReserved?.({ assetId, clipId: clip.id, status: "uploading", recipientIds, ...(unitRecipientIds ? { shareMode: "unit" } : {}) });
+  onReserved?.({ assetId, clipId: clip.id, status: "uploading", recipientIds, ...(unit ? { shareMode: "unit" } : {}) });
 
   if (delivery.uploadAttempted) {
     try {
-      return await finishDelivery(repository, delivery, assetId, clip.id, recipientIds.length, onStage);
+      return await finishDelivery(repository, delivery, assetId, clip.id, confirmation, onStage);
     } catch (error) {
       if (error?.status !== 425) throw error;
     }
@@ -257,5 +260,5 @@ export async function sharePlayerClip({
     }
     throw error;
   }
-  return finishDelivery(repository, delivery, assetId, clip.id, recipientIds.length, onStage, verificationRetryDelaysMs);
+  return finishDelivery(repository, delivery, assetId, clip.id, confirmation, onStage, verificationRetryDelaysMs);
 }

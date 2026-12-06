@@ -55,7 +55,8 @@ test("FS Player opens the player picker without duplicate unit labels", async ({
   await expect(dialog.getByText("Unit players", { exact: true })).toHaveCount(0);
   await expect(dialog.getByText("Unit", { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
+  await expect(dialog.getByRole("status")).toHaveText("Choose 1 to 11 squad players.");
+  await expect(dialog.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
 });
@@ -85,16 +86,18 @@ test("FS Player resumes an uploaded individual clip with the original disconnect
   expect(calls).toEqual(["player-clip-delivery-status", "resume-player-clip-delivery"]);
 });
 
-test("FS Player previews a Squad unit, lets the coach refine it, and sends one protected clip with a message", async ({ page }) => {
+async function expectSquadShare(page, targetCount) {
   const writes = [];
+  const statusLookups = [];
   let rendered = 0;
   const sha = "a".repeat(64);
+  const chosen = recipients.slice(0, targetCount);
   await page.route("**/api/video-analysis?*", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
       const params = new URL(request.url()).searchParams;
       const unitPlayers = params.get("unitPlayerIds");
-      if (unitPlayers) expect(unitPlayers).toMatch(/^player-first,player-second(,player-third)?$/);
+      if (unitPlayers) statusLookups.push(unitPlayers);
       expect(params.get("recipientId")).toBe(recipients[0].id);
       return route.fulfill({ json: { deliveries: [] } });
     }
@@ -105,12 +108,12 @@ test("FS Player previews a Squad unit, lets the coach refine it, and sends one p
       expect(body.portableMedia).toMatchObject({
         shareMode: "unit",
         coachMessage: "Step together.\nClose the middle.",
-        shareTargets: recipients.slice(0, 2).map(({ id }) => ({ targetType: "player", targetId: id, accessLevel: "view" })),
+        shareTargets: chosen.map(({ id }) => ({ targetType: "player", targetId: id, accessLevel: "view" })),
       });
       return route.fulfill({ json: { asset: { id: assetId, status: "uploading" }, upload: { assetId } } });
     }
     expect(body).toEqual({ action: "complete-portable-media", assetId });
-    return route.fulfill({ json: { asset: readyAsset(2, "unit") } });
+    return route.fulfill({ json: { asset: readyAsset(targetCount, "unit") } });
   });
   await page.route("**/__fs-player-delivery-bridge/**", (route) => {
     const action = new URL(route.request().url()).pathname.split("/__fs-player-delivery-bridge/")[1];
@@ -130,21 +133,52 @@ test("FS Player previews a Squad unit, lets the coach refine it, and sends one p
     expect(action).toBe("publish");
     return route.fulfill({ json: { job: { status: "succeeded" } } });
   });
-  const dialog = await openDialog(page, { withSource: true, individuallyTagged: recipients.slice(0, 1) });
-  await expect(dialog.getByRole("combobox", { name: "Player" })).toBeVisible();
-  await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeHidden();
-  await dialog.getByRole("button", { name: "Share as a unit" }).click();
+  const onePlayer = targetCount === 1;
+  const dialog = await openDialog(page, { withSource: true, individuallyTagged: onePlayer ? [] : recipients.slice(0, 1) });
+  if (onePlayer) {
+    await dialog.getByRole("checkbox", { name: "First Player" }).check();
+  } else {
+    await expect(dialog.getByRole("combobox", { name: "Player", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("checkbox", { name: "First Player" })).toBeHidden();
+    await dialog.getByRole("button", { name: "Choose from squad" }).click();
+    await expect(dialog.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
+    await dialog.getByRole("combobox", { name: "Player group", exact: true }).selectOption({ label: "GK + Back Line (3)" });
+    await expect(dialog.getByText("3 selected")).toBeVisible();
+    await expect(dialog.getByRole("checkbox", { name: "Second Player" })).toBeChecked();
+    await dialog.getByRole("checkbox", { name: "Third Player" }).uncheck();
+  }
   await expect(dialog).toHaveAccessibleName("Share with a player");
-  await expect(dialog.getByRole("button", { name: "Share unit clip" })).toBeDisabled();
-  await dialog.getByRole("combobox", { name: "Player group", exact: true }).selectOption({ label: "GK + Back Line (3)" });
-  await expect(dialog.getByText("3 selected")).toBeVisible();
-  await expect(dialog.getByRole("checkbox", { name: "Second Player" })).toBeChecked();
-  await dialog.getByRole("checkbox", { name: "Third Player" }).uncheck();
-  await expect(dialog.getByText("2 selected")).toBeVisible();
-  await dialog.getByLabel("Message to players (optional)").fill("  Step together.\nClose the middle.  ");
+  await expect(dialog.getByText(`${targetCount} selected`)).toBeVisible();
+  await dialog.getByLabel(onePlayer ? "Message to player (optional)" : "Message to players (optional)").fill("  Step together.\nClose the middle.  ");
   expect(writes).toEqual([]);
-  await dialog.getByRole("button", { name: "Share unit clip" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player, Second Player.");
+  await dialog.getByRole("button", { name: onePlayer ? "Share clip" : "Share unit clip", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText(`Delivered to ${chosen.map(({ name }) => name).join(", ")}.`);
+  expect(statusLookups.at(-1)).toBe(chosen.map(({ id }) => id).join(","));
   expect(rendered).toBe(1);
   expect(writes).toEqual(["save-export-manifest", "reserve-portable-media", "complete-portable-media"]);
+}
+
+test("FS Player shares a protected clip with only one untagged squad player", async ({ page }) => {
+  await expectSquadShare(page, 1);
+});
+
+test("FS Player previews a squad unit, lets the coach refine it, and shares with several players", async ({ page }) => {
+  await expectSquadShare(page, 2);
+});
+
+test("FS Player resumes a pending one-player squad share without reconnecting the video", async ({ page }) => {
+  const recipientId = recipients[0].id;
+  await page.route("**/api/video-analysis?*", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      expect(new URL(request.url()).searchParams.get("unitPlayerIds")).toBe(recipientId);
+      return route.fulfill({ json: { deliveries: [{ clipId: clip.id, recipientId, status: "uploading", assetId, shareMode: "unit", targetCount: 1 }] } });
+    }
+    expect(request.postDataJSON()).toEqual({ action: "resume-player-clip-delivery", clipId: clip.id, recipientId, assetId });
+    return route.fulfill({ json: { asset: readyAsset(1, "unit") } });
+  });
+  const dialog = await openDialog(page, { individuallyTagged: [] });
+  await dialog.getByRole("checkbox", { name: "First Player" }).check();
+  await dialog.getByRole("button", { name: "Resume share" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Delivered to First Player.");
 });

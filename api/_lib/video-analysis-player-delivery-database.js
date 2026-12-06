@@ -47,7 +47,7 @@ function exactPlayerViewRecipients(asset, targets, scope) {
   if (!targets.length || !targets.every((target) => isPlayerViewTarget(target, asset, scope))) return [];
   const ids = targets.map((target) => target.target_id).sort();
   if (asset.manifest?.shareMode !== PLAYER_UNIT_SHARE_MODE) return ids.length === 1 ? ids : [];
-  return ids.length >= 2 && ids.length <= MAX_UNIT_CLIP_RECIPIENTS && new Set(ids).size === ids.length
+  return ids.length <= MAX_UNIT_CLIP_RECIPIENTS && new Set(ids).size === ids.length
     && asset.metadata?.playerClipRecipientCount === ids.length
     && asset.metadata.playerClipRecipientSha256 === recipientDigest(ids) ? ids : [];
 }
@@ -144,8 +144,7 @@ function statusRecord(delivery, clipId, { scope, recipientId, now, unitIds, unit
   const grant = delivery.recipients.find((target) => target?.target_id === recipientId && isPlayerViewTarget(target, delivery, scope));
   if (!grant) return null;
   const targetCount = delivery.share_mode === PLAYER_UNIT_SHARE_MODE ? Number(delivery.unit_count) : 1;
-  if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_UNIT_CLIP_RECIPIENTS
-    || (delivery.share_mode === PLAYER_UNIT_SHARE_MODE && targetCount < 2)) return null;
+  if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_UNIT_CLIP_RECIPIENTS) return null;
   if (unitDigest && (delivery.share_mode !== PLAYER_UNIT_SHARE_MODE || delivery.unit_digest !== unitDigest || targetCount !== unitIds.length)) return null;
   const expired = delivery.status === "uploading" && !(Date.parse(delivery.upload_expires_at) > now);
   const canManage = owned && canWrite;
@@ -183,9 +182,9 @@ async function listPlayerClipDeliveryStatus(query = {}, actor = {}, { readRows =
     return { ok: false, status: 400, reason: "Choose a recipient and up to 40 distinct clips." };
   }
   const unitIds = typeof query.unitPlayerIds === "string" ? query.unitPlayerIds.split(",").map(recipientIdOf) : [];
-  if (query.unitPlayerIds !== undefined && (unitIds.length < 2 || unitIds.length > MAX_UNIT_CLIP_RECIPIENTS
+  if (query.unitPlayerIds !== undefined && (!unitIds.length || unitIds.length > MAX_UNIT_CLIP_RECIPIENTS
     || unitIds.includes("") || !unitIds.includes(recipientId) || new Set(unitIds).size !== unitIds.length)) {
-    return { ok: false, status: 400, reason: "Choose the distinct players in this unit." };
+    return { ok: false, status: 400, reason: "Choose distinct squad players to check delivery." };
   }
   const includeTeamShared = query.includeTeamShared === "true";
   if (includeTeamShared && unitIds.length) {

@@ -86,6 +86,23 @@ test("unit status selects the exact group even when other shared clips have over
   assert.equal((await delivery.listPlayerClipDeliveryStatus({ ...request, unitPlayerIds: `${player},${player}` }, staff, access)).status, 400);
 });
 
+test("squad status matches one selected player without matching a group containing that player", async () => {
+  const digest = createHash("sha256").update(JSON.stringify([player])).digest("hex");
+  const request = { recipientId: player, clipIds: clip, unitPlayerIds: player };
+  const status = (unitCount) => delivery.listPlayerClipDeliveryStatus(request, staff, {
+    ...access,
+    readRows: async (_, params) => {
+      assert.equal(params.get("deliveries.metadata->>playerClipRecipientSha256"), `eq.${digest}`);
+      return { ok: true, payload: [{ id: clip, deliveries: [{ ...scope, owner_id: owner, clip_id: clip, id: assetId,
+        status: "ready", share_mode: "unit", unit_count: String(unitCount), unit_digest: digest, recipients: [targets(assetId)] }] }] };
+    },
+  });
+  const single = (await status(1)).payload.deliveries;
+  assert.equal(single.length, 1);
+  assert.equal(single[0].targetCount, 1);
+  assert.deepEqual((await status(2)).payload.deliveries, []);
+});
+
 test("video analysis routes status and resume to validation, with private status responses", async () => {
   const invoke = async (req) => {
     const headers = new Map();
@@ -207,6 +224,23 @@ test("both completion paths reject incomplete or replaced Unit grants", async (t
   state.roster = [player, teammate];
   assert.equal((await resume(teammate)).payload.asset.status, "ready");
   assert.equal((await portableDb.completePortableMedia({ assetId }, staff)).payload.asset.status, "ready");
+  assert.deepEqual(state.writes, ["ready"]);
+});
+
+test("one untagged squad recipient can resume delivery only with its exact private grant", async (t) => {
+  const { state, resume } = mockStorageAndLedger(t);
+  state.row.manifest.shareMode = "unit";
+  state.row.metadata = delivery.unitDeliveryMetadata({ manifest: state.row.manifest, targets: [{ targetId: player }] });
+  state.hasObject = true;
+  state.tagged = [];
+  state.grants = [targets(assetId, teammate)];
+  assert.equal((await resume(teammate)).status, 404);
+  assert.equal((await portableDb.completePortableMedia({ assetId }, staff)).status, 409);
+  assert.equal(state.objectReads, 0);
+  state.grants = [targets(assetId, player)];
+  const result = await resume();
+  assert.equal(result.payload.asset.status, "ready");
+  assert.equal(result.payload.asset.targetCount, 1);
   assert.deepEqual(state.writes, ["ready"]);
 });
 

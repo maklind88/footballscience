@@ -125,7 +125,7 @@ function isPlayerViewTarget(target) {
 
 function validPlayerClipTargets(requested, unique, unit) {
   if (!unit) return requested.length === 1 && isPlayerViewTarget(unique[0]);
-  return requested.length >= 2 && requested.length <= MAX_UNIT_CLIP_RECIPIENTS &&
+  return requested.length >= 1 && requested.length <= MAX_UNIT_CLIP_RECIPIENTS &&
     unique.length === requested.length && unique.every(isPlayerViewTarget) &&
     requested.every((target) => normalizeText(target.accessLevel ?? target.access_level ?? "view", 40).toLowerCase() === "view");
 }
@@ -185,7 +185,7 @@ function normalizePortableReservation(payload = {}, actor = {}) {
       !playerClipDurationMs(payload.manifest?.range) || !playerClipDurationMs(manifest.range) ||
       !validPlayerClipTargets(requestedTargets, uniqueTargets, unit)) {
       const message = unit
-        ? "Choose 2–11 different tagged players and render a 20–30 second clip before sharing with the unit."
+        ? "Choose 1 to 11 different squad players and render a 20–30 second clip before sharing."
         : "Choose one tagged player and render a 20–30 second clip before sharing.";
       const error = new Error(message);
       error.status = 400;

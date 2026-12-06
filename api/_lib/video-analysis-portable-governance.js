@@ -54,11 +54,11 @@ async function validatePlayerClipRecipients(input, actor, {
     .map(({ targetId }) => targetId));
   const unit = input.manifest?.shareMode === PLAYER_UNIT_SHARE_MODE;
   const invalidRecipients = unit
-    ? playerIds.size < 2 || playerIds.size > MAX_UNIT_CLIP_RECIPIENTS
+    ? playerIds.size < 1 || playerIds.size > MAX_UNIT_CLIP_RECIPIENTS
     : playerIds.size !== 1;
   if (invalidRecipients || playerIds.size !== targets.length) {
     return { ok: false, status: 400, reason: unit
-      ? "Choose distinct players on the active roster for this unit clip."
+      ? "Choose distinct players on the active roster."
       : "Choose one tagged player on the active roster." };
   }
   if (unit) {

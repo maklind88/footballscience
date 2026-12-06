@@ -279,7 +279,12 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
         { playerId: injured, activityId: "training", date: "2026-09-14", rating: 8 },
       ] } });
     }
-    return route.fulfill({ json: { ...base, records: [], gpsActuals: { status: prior ? "not-connected" : "ready", rows: [
+    const records = [
+      { kind: "plan", subjectKey: `player:${injured}`, activityId: "training", targets: { distance: 2000 } },
+      { kind: "baseline", subjectKey: `player:${available}`, activityId: "", targets: { distance: 8300, hsr: 1200, sprint: 200 } },
+      { kind: "baseline", subjectKey: `player:${injured}`, activityId: "", targets: { distance: 4000, hsr: 500, sprint: 0 } },
+    ];
+    return route.fulfill({ json: { ...base, records, gpsActuals: { status: prior ? "not-connected" : "ready", rows: [
       { playerId: injured, activityId: "training", metrics: { distance: 5200, hsr: 420, sprint: 35, maxSpeed: 28.4, hml: 330 },
         comparable: ["hsr", "sprint"], sessionDurationMinutes: 50 },
       { playerId: injured, activityId: "match", metrics: { distance: 3800, hsr: 200, maxSpeed: 31.2, hml: 140 },
@@ -295,6 +300,13 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   const gps = card.getByRole("region", { name: "GPS summary" });
   await expect(gps.locator("dd")).toHaveText(["9 km", "420 m", "35 m", "31.2 km/h", "470 m", "95 min"]);
   await expect(gps.getByText(/2 recorded sessions/)).toBeVisible();
+  const baseline = card.getByRole("region", { name: "Player baseline" });
+  await expect(baseline.getByRole("row", { name: /^Distance / }).getByRole("cell"))
+    .toHaveText([/4.5 km\s*2 sessions/, "4 km", "+0.5 km"]);
+  await expect(baseline.getByRole("row", { name: /^HSR / }).getByRole("cell"))
+    .toHaveText([/420 m\s*1 session/, "500 m", "−80 m"]);
+  await expect(baseline.getByRole("row", { name: /^Sprint / }).getByRole("cell"))
+    .toHaveText([/35 m\s*1 session/, "0 m", "+35 m"]);
   const rpe = card.getByRole("region", { name: "Session RPE" });
   await expect(rpe.getByRole("listitem")).toHaveCount(1);
   await expect(rpe.getByRole("listitem")).toContainText("Training session");
@@ -306,6 +318,8 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   await date.fill("2026-09-10");
   await expect(date).toHaveValue("2026-09-07");
   await expect(gps.getByText("GPS is not connected for this team.")).toBeVisible();
+  await expect(baseline.getByRole("row", { name: /^Distance / }).getByRole("cell"))
+    .toHaveText(["—", "4 km", "—"]);
   await expect(rpe.getByText("No RPE responses for this week.")).toBeVisible();
   expect(requests).toHaveLength(4);
   for (const week of ["2026-09-14", "2026-09-07"]) {
@@ -327,11 +341,13 @@ test("Squad Performance allows GPS and skips individual RPE requests for a coach
   await page.route("**/api/performance-load-plan?*", (route) => {
     const query = Object.fromEntries(new URL(route.request().url()).searchParams);
     requests.push(query);
-    return route.fulfill({ json: { ok: true, week: query.week, records: [], gpsActuals: { status: "ready", rows: [] } } });
+    const records = [{ kind: "baseline", subjectKey: "team", activityId: "", targets: { distance: 5200 } }];
+    return route.fulfill({ json: { ok: true, week: query.week, records, gpsActuals: { status: "ready", rows: [] } } });
   });
   const dialog = await openSquadStaffProfile(page, "coach", 1418, "Performance");
   const card = dialog.getByRole("region", { name: "Player performance data" });
   await expect(card.getByText("No linked GPS data for this week.")).toBeVisible();
+  await expect(card.getByText("No personal baseline saved in Performance Room.")).toBeVisible();
   await expect(card.getByRole("region", { name: "Session RPE" })).toBeHidden();
   expect(requests).toEqual([{ week: "2026-09-14" }]);
 });

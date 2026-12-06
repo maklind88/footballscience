@@ -172,6 +172,32 @@
   padding: .8rem 1rem;
 }
 
+.squad-edit-player-modal .squad-performance-baseline-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-bottom: .4rem;
+  color: var(--fs-text-strong);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.squad-performance-baseline-table :is(th, td) {
+  padding: .5rem .28rem;
+  border-bottom: 1px solid var(--fs-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.squad-performance-baseline-table :is(thead, small) {
+  color: var(--fs-text-muted);
+  font-size: .73rem;
+}
+
+.squad-performance-baseline-table small { display: block; }
+.squad-performance-baseline-table strong { font-weight: 700; }
+
 .squad-edit-player-modal :is(.squad-data-editor, .squad-notes-editor) {
   padding: 0;
   border: 0;

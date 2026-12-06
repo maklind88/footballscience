@@ -224,6 +224,10 @@ export function createSquadProfileSelectedRenderer({
                 <h4>GPS</h4>
                 <div data-squad-performance-gps></div>
               </section>
+              <section aria-label="Player baseline">
+                <h4>Player baseline</h4>
+                <div data-squad-performance-baseline></div>
+              </section>
               <section aria-label="Session RPE" hidden>
                 <div class="squad-performance-data-head">
                   <h4>Session RPE</h4>

@@ -1,7 +1,7 @@
 import { loadMetrics } from "../performance/performance-load-plan.mjs";
 import { createLoadPlanApi } from "../performance/performance-load-plan-api.mjs";
 import { dateLabel, isValidDate, weekDates } from "../performance/performance-overview.mjs";
-import { formatGpsValue, gpsSummaryMetrics } from "../performance/performance-week-gps.mjs";
+import { deltaText, formatGpsValue, gpsSummaryMetrics } from "../performance/performance-week-gps.mjs";
 
 const checkinRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
 const readRoles = new Set([...checkinRoles, "coach", "medical"]);
@@ -29,26 +29,65 @@ function showStatus(host, message, retry) {
   }
 }
 
-function renderGps(host, { gpsActuals }, playerId) {
+function sumMeasured(values) {
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+}
+
+function getGpsMetrics(rows) {
+  const comparable = rows.map(gpsSummaryMetrics);
+  return loadMetrics.map((metric) => {
+    const values = comparable.map((record) => record[metric.key]).filter(Number.isFinite);
+    return { metric, total: sumMeasured(values), count: values.length };
+  });
+}
+
+function renderBaseline(host, records, playerId, metrics, sample) {
+  const saved = records.find((record) => record?.kind === "baseline" &&
+    record.subjectKey === `player:${playerId}` && record.activityId === "")?.targets;
+  const isSet = ({ key }) => Number.isFinite(saved?.[key]) && saved[key] >= 0;
+  if (!loadMetrics.some(isSet)) return showStatus(host, "No personal baseline saved in Performance Room.");
+
+  const doc = host.ownerDocument;
+  const table = element(doc, "table", "", "squad-performance-baseline-table");
+  const head = table.createTHead().insertRow();
+  for (const label of ["Metric", "Week avg.", "Baseline", "Difference"]) {
+    const header = element(doc, "th", label);
+    header.scope = "col";
+    head.append(header);
+  }
+  const body = table.createTBody();
+  for (const { metric, total, count } of metrics) {
+    const average = !sample && count ? total / count : null;
+    const baseline = isSet(metric) ? saved[metric.key] : null;
+    const row = body.insertRow();
+    const header = element(doc, "th", metric.short);
+    header.scope = "row";
+    row.append(header);
+    const actual = row.insertCell();
+    actual.append(element(doc, "strong", formatGpsValue(average, metric)));
+    if (average !== null) actual.append(element(doc, "small", `${count} ${count === 1 ? "session" : "sessions"}`));
+    row.insertCell().textContent = baseline === null ? "Not set" : formatGpsValue(baseline, metric);
+    row.insertCell().textContent = average === null ? "—" : deltaText(average, baseline, metric) || "—";
+  }
+  const note = element(doc, "p", "Per session · Compared with the current saved player baseline.", "squad-performance-message");
+  host.replaceChildren(table, note);
+}
+
+function renderGps(host, gpsActuals, rows, metrics, retry) {
   if (gpsActuals?.status === "not-connected") return showStatus(host, "GPS is not connected for this team.");
-  if (gpsActuals?.status !== "ready" || !Array.isArray(gpsActuals.rows)) throw new Error("GPS unavailable");
-  const rows = gpsActuals.rows.filter((row) => row?.playerId === playerId && row.metrics);
+  if (gpsActuals?.status !== "ready" || !Array.isArray(gpsActuals.rows)) {
+    return showStatus(host, "GPS could not be loaded.", retry);
+  }
   if (!rows.length) return showStatus(host, "No linked GPS data for this week.");
 
   const doc = host.ownerDocument;
-  const comparable = rows.map(gpsSummaryMetrics);
-  const total = (values) => {
-    const measured = values.filter(Number.isFinite);
-    return measured.length ? measured.reduce((sum, value) => sum + value, 0) : null;
-  };
   const measure = (value, unit) => Number.isFinite(value) ? `${numberLabel.format(value)} ${unit}` : "—";
-  const data = loadMetrics.map((metric) =>
-    [metric.name, formatGpsValue(total(comparable.map((record) => record[metric.key])), metric)]);
+  const data = metrics.map(({ metric, total }) => [metric.name, formatGpsValue(total, metric)]);
   const speeds = rows.map(({ metrics }) => metrics.maxSpeed).filter(Number.isFinite);
   data.push(
     ["Max speed", measure(speeds.length ? Math.max(...speeds) : null, "km/h")],
-    ["HML distance", measure(total(rows.map(({ metrics }) => metrics.hml)), "m")],
-    ["GPS time", measure(total(rows.map(({ sessionDurationMinutes }) => sessionDurationMinutes)), "min")],
+    ["HML distance", measure(sumMeasured(rows.map(({ metrics }) => metrics.hml).filter(Number.isFinite)), "m")],
+    ["GPS time", measure(sumMeasured(rows.map(({ sessionDurationMinutes }) => sessionDurationMinutes).filter(Number.isFinite)), "min")],
   );
   const list = element(doc, "dl", "", "squad-profile-facts squad-performance-metrics");
   for (const [label, value] of data) {
@@ -57,8 +96,8 @@ function renderGps(host, { gpsActuals }, playerId) {
     list.append(fact);
   }
   const count = `${rows.length} recorded ${rows.length === 1 ? "session" : "sessions"}`;
-  const differentZones = rows.some((row, index) => ["hsr", "sprint"].some((key) =>
-    Number.isFinite(row.metrics[key]) && !Number.isFinite(comparable[index][key])));
+  const differentZones = rows.some((row) => ["hsr", "sprint"].some((key) =>
+    Number.isFinite(row.metrics[key]) && !row.comparable?.includes(key)));
   const scopeNote = differentZones ? " · HSR and sprint totals use matching speed zones." : "";
   const notes = element(doc, "p", `${gpsActuals.sample === true ? "Example GPS data · " : ""}${count}${scopeNote}`, "squad-performance-message");
   host.replaceChildren(list, notes);
@@ -113,6 +152,7 @@ export function createSquadPlayerPerformanceMount({
     let week = previous?.key === key ? previous.week : weekDates(initialDate)[0];
     const range = section.querySelector("[data-squad-performance-range]");
     const gps = section.querySelector("[data-squad-performance-gps]");
+    const baseline = section.querySelector("[data-squad-performance-baseline]");
     const rpe = section.querySelector("[data-squad-performance-rpe]");
     const rpeLink = section.querySelector("[data-squad-performance-checkins]");
     const canReadRpe = checkinRoles.has(user.role);
@@ -134,6 +174,7 @@ export function createSquadPlayerPerformanceMount({
       win.removeEventListener("pagehide", dispose);
       section.hidden = true;
       gps.replaceChildren();
+      baseline.replaceChildren();
       rpe.replaceChildren();
     }
     const state = { key, get week() { return week; }, dispose };
@@ -157,15 +198,24 @@ export function createSquadPlayerPerformanceMount({
 
       const api = createLoadPlanApi(getAccessToken, (url, init) =>
         fetchImpl(url, { ...init, signal: AbortSignal.any([init.signal, signal]) }));
-      const show = (body, label, data, paint) => {
+      const show = (body, label, data, paint, onError) => {
         showStatus(body, `Loading ${label}…`);
         void data.then((result) => {
           if (isCurrent() && !signal.aborted) paint(body, result, playerId, days);
         }).catch(() => {
-          if (isCurrent() && !signal.aborted) showStatus(body, `${label} could not be loaded.`, load);
+          if (!isCurrent() || signal.aborted) return;
+          showStatus(body, `${label} could not be loaded.`, load);
+          onError?.();
         });
       };
-      show(gps, "GPS", api.read(week), renderGps);
+      showStatus(baseline, "Loading player baseline…");
+      show(gps, "GPS", api.read(week), (body, { gpsActuals, records }) => {
+        const rows = gpsActuals?.status === "ready" && Array.isArray(gpsActuals.rows)
+          ? gpsActuals.rows.filter((row) => row?.playerId === playerId && row.metrics) : [];
+        const metrics = getGpsMetrics(rows);
+        renderBaseline(baseline, records, playerId, metrics, gpsActuals?.sample === true);
+        renderGps(body, gpsActuals, rows, metrics, load);
+      }, () => showStatus(baseline, "Player baseline could not be loaded."));
       if (canReadRpe) show(rpe, "RPE", api.readCheckins(week, playerId, signal), renderRpe);
     }
 

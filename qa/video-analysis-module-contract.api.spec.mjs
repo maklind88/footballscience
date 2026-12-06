@@ -522,7 +522,7 @@ test("video analysis workstation keeps controls out of the video player", () => 
   const timelineInteraction = read("src/modules/video-analysis/timeline/timeline.interaction.js");
   const timelineWrapper = read("src/modules/video-analysis/components/Timeline.js");
   const timeline = read("src/modules/video-analysis/timeline/timeline.renderer.js");
-  const intelligence = read("src/modules/video-analysis/components/ClipIntelligence.js");
+  const intelligence = read("src/modules/video-analysis/components/ClipIntelligenceAdvanced.js");
   expect(shell).not.toContain("renderCodingPanel");
   expect(templateBuilder).toContain("data-video-analysis-code-button");
   expect(templateBuilder).toContain("data-video-analysis-panel-mode");
@@ -1183,6 +1183,7 @@ test("coding template API preserves panel builder group and button ordering meta
 
 test("coding template persistence stays behind repositories and API actions", () => {
   const repository = read("src/modules/video-analysis/repositories/codingTemplateRepository.js");
+  const catalog = read("src/modules/video-analysis/controllers/tagPanelCatalogController.js");
   const clipRepository = read("src/modules/video-analysis/repositories/clipRepository.js");
   const shell = read("src/modules/video-analysis/index.js");
   const api = read("api/_lib/video-analysis-database.js");
@@ -1192,8 +1193,11 @@ test("coding template persistence stays behind repositories and API actions", ()
   expect(repository).toContain("save-coding-template");
   expect(repository).toContain("buildVideoAnalysisApiUrl");
   expect(shell).toContain("createCodingTemplateRepository");
-  expect(shell).toContain("loadCodingTemplates");
-  expect(shell).toContain("saveCodingTemplate");
+  expect(shell).toContain("createTagPanelCatalogController");
+  expect(shell).toContain("run.tagPanels.load(");
+  expect(shell).toContain("run.tagPanels.save(");
+  expect(catalog).toContain("repository.list(");
+  expect(catalog).toContain("repository.save(");
   expect(api).toContain("listCodingTemplates");
   expect(api).toContain("saveCodingTemplate");
   expect(clipRepository).toContain("trim-clip");

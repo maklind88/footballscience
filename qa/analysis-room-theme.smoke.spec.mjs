@@ -136,7 +136,12 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await expectContrast(room.getByRole("button", { name: "Clear filters", exact: true }));
         }
         if (name === "Clip Intelligence") {
-          await expectContrast(room.getByRole("searchbox", { name: "Natural language clip query" }), "::placeholder");
+          const search = room.getByRole("searchbox", { name: "Search clips", exact: true });
+          await expectContrast(search, "::placeholder");
+          await expectContrast(room.getByRole("button", { name: "Advanced analysis", exact: true }));
+          await search.fill("High Press");
+          await expectContrast(room.getByRole("button", { name: "Search", exact: true }));
+          await search.clear();
         }
         if (name === "FS Player") {
           await expectContrast(room.locator(".video-analysis-timeline-view-select").getByText("Timeline", { exact: true }));

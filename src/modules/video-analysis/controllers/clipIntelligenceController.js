@@ -1,10 +1,11 @@
 import { eventElement } from "../video-analysis.dom-events.js";
-import { normalizeClipAnalysisFacts } from "../services/clipAnalysisFactService.js";
+import { clipMatchesActiveVideo, normalizeClipAnalysisFacts } from "../services/clipAnalysisFactService.js";
 import {
-  clipsForIntelligenceState,
+  clipIntelligenceResultsInBrowseOrder,
   createInitialClipIntelligenceState,
   filterClipsByAnalysisQuery,
   filterClipsForMatrix,
+  maxClipIntelligenceHandoff,
 } from "../services/clipAnalyticsService.js";
 import { parseClipQuery, parseClipQueryRequest } from "../services/clipQueryLanguageService.js";
 import { createAnalysisReportPresentation } from "../services/analysisReportService.js";
@@ -14,7 +15,9 @@ const CORPUS_PAGE_SIZE = 500;
 const CORPUS_MAX_CLIPS = 20000;
 
 function currentClips(state = {}) {
-  return normalizeClipAnalysisFacts(state.intelligence?.corpus?.length ? state.intelligence.corpus : state.clips || []);
+  const intelligence = state.intelligence || {};
+  return normalizeClipAnalysisFacts(intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
+    ? intelligence.corpus : state.clips || []);
 }
 
 function queryContext(state = {}, clips = []) {
@@ -40,15 +43,18 @@ export function createClipIntelligenceController(options = {}) {
   const getRuntime = options.getRuntime || (() => null);
   const getWindow = options.getWindow || (() => globalThis.window);
   const loadPresentationSources = options.loadPresentationSources || (() => {});
+  const previewClip = options.previewClip;
+  let queryRequest = 0;
 
   async function loadCorpus({ force = false } = {}) {
     const run = getRuntime();
     if (!run) return [];
     const initial = run.store.getState();
-    if (!force && initial.intelligence?.corpus?.length) return initial.intelligence.corpus;
+    if (!force && initial.intelligence?.sourceScope === "team-corpus") return initial.intelligence.corpus;
     run.store.update((state) => ({
       ...state,
       intelligence: { ...(state.intelligence || {}), status: "loading", error: "" },
+      message: "",
     }));
     const byId = new Map();
     let offset = 0;
@@ -75,11 +81,10 @@ export function createClipIntelligenceController(options = {}) {
           sourceScope: "team-corpus",
           error: "",
         },
-        message: `${corpus.length} clips loaded for analysis.`,
       }));
       return corpus;
-    } catch (error) {
-      const fallback = normalizeClipAnalysisFacts(initial.clips || []);
+    } catch {
+      const fallback = normalizeClipAnalysisFacts(initial.allClips?.length ? initial.allClips : initial.clips || []);
       run.store.update((state) => ({
         ...state,
         intelligence: {
@@ -89,20 +94,23 @@ export function createClipIntelligenceController(options = {}) {
           corpusCount: fallback.length,
           corpusTruncated: false,
           sourceScope: "workspace",
-          error: error.message || "Team corpus could not be loaded.",
+          error: "Team clips are unavailable. Showing clips from Clip Library.",
         },
-        message: "Using clips from the current workspace.",
       }));
       return fallback;
     }
   }
 
-  async function runQuery() {
+  async function runQuery({ text, force = false } = {}) {
     const run = getRuntime();
     if (!run) return;
-    const corpus = await loadCorpus();
+    const search = String(text ?? run.store.getState().intelligence?.queryText ?? "").trim();
+    if (!search) return;
+    const requestId = ++queryRequest;
+    const corpus = await loadCorpus({ force });
+    if (requestId !== queryRequest || run !== getRuntime()) return;
     const state = run.store.getState();
-    const request = parseClipQueryRequest(state.intelligence?.queryText || "", queryContext(state, corpus));
+    const request = parseClipQueryRequest(search, queryContext(state, corpus));
     if (request.mode === "comparison") {
       const cohortA = { label: queryLabel(request.cohortA, "Cohort A"), query: request.cohortA.query };
       const cohortB = { label: queryLabel(request.cohortB, "Cohort B"), query: request.cohortB.query };
@@ -111,46 +119,45 @@ export function createClipIntelligenceController(options = {}) {
         ...current,
         intelligence: {
           ...(current.intelligence || {}),
-          status: "ready",
           active: true,
+          advancedOpen: true,
           querySpec: { version: 1, operator: "and", filters: {}, sort: "newest" },
           interpretation: request,
           resultClipIds: ids,
           resultsResolved: true,
           cohortA,
           cohortB,
-          error: "",
         },
         matrix: { ...(current.matrix || {}), selectedRow: "", selectedColumn: "" },
-        message: `${ids.length} clips across two cohorts.`,
+        message: "",
       }));
       return;
     }
-    const ids = resultIds(corpus, request.query);
+    const ids = request.recognized ? resultIds(corpus, request.query) : [];
     run.store.update((current) => ({
       ...current,
       intelligence: {
         ...(current.intelligence || {}),
-        status: "ready",
         active: true,
         querySpec: request.query,
         interpretation: request,
         resultClipIds: ids,
         resultsResolved: true,
-        error: "",
       },
       matrix: { ...(current.matrix || {}), selectedRow: "", selectedColumn: "" },
-      message: `${ids.length} clips match the analysis.`,
+      message: "",
     }));
   }
 
   function clearQuery() {
     const run = getRuntime();
     if (!run) return;
+    queryRequest += 1;
     run.store.update((state) => ({
       ...state,
       intelligence: {
         ...createInitialClipIntelligenceState(),
+        advancedOpen: state.intelligence?.advancedOpen === true,
         status: state.intelligence?.corpus?.length ? "ready" : "idle",
         corpus: state.intelligence?.corpus || [],
         corpusCount: state.intelligence?.corpusCount || 0,
@@ -158,7 +165,7 @@ export function createClipIntelligenceController(options = {}) {
         sourceScope: state.intelligence?.sourceScope || "workspace",
       },
       matrix: { ...(state.matrix || {}), selectedRow: "", selectedColumn: "" },
-      message: "Analysis query cleared.",
+      message: "",
     }));
   }
 
@@ -185,18 +192,16 @@ export function createClipIntelligenceController(options = {}) {
     });
   }
 
-  function selectResults() {
+  function selectResults({ clipId = "", useMatrix = false } = {}) {
     const run = getRuntime();
     if (!run) return;
     run.store.update((state) => {
-      const results = filterClipsForMatrix(
-        clipsForIntelligenceState(state),
-        state.matrix || {},
-        state.matrix?.selectedRow,
-        state.matrix?.selectedColumn,
-      ).slice(0, 500);
+      const clips = clipIntelligenceResultsInBrowseOrder(state);
+      const results = (clipId ? clips.filter((clip) => clip.id === clipId)
+        : useMatrix ? filterClipsForMatrix(clips, state.matrix, state.matrix?.selectedRow, state.matrix?.selectedColumn)
+          : clips).slice(0, maxClipIntelligenceHandoff);
       if (!results.length) return { ...state, message: "No analysis clips to select." };
-      return {
+      const next = {
         ...state,
         activeAnalysisRoomTab: "match-report",
         clipLibrary: {
@@ -210,6 +215,8 @@ export function createClipIntelligenceController(options = {}) {
         },
         message: `${results.length} analysis clips selected.`,
       };
+      return clipId && previewClip && clipMatchesActiveVideo(results[0], state)
+        ? { ...next, ...previewClip(next, [clipId]) } : next;
     });
   }
 
@@ -279,6 +286,16 @@ export function createClipIntelligenceController(options = {}) {
     return true;
   }
 
+  function handleSubmit(event) {
+    const form = eventElement(event)?.closest?.("[data-video-analysis-intelligence-search]");
+    if (!form) return false;
+    event.preventDefault();
+    if (getRuntime()?.store.getState().intelligence?.status !== "loading") {
+      void runQuery({ text: form.querySelector("[data-video-analysis-intelligence-query]")?.value });
+    }
+    return true;
+  }
+
   function handleClick(event) {
     const target = eventElement(event);
     if (!target?.closest) return false;
@@ -286,18 +303,39 @@ export function createClipIntelligenceController(options = {}) {
       printReport();
       return true;
     }
+    const quickSearch = target.closest("[data-video-analysis-intelligence-quick-search]");
+    if (quickSearch) {
+      const text = quickSearch.dataset.videoAnalysisIntelligenceQuickSearch;
+      getRuntime()?.store.update((state) => ({ ...state, intelligence: { ...state.intelligence, queryText: text } }));
+      void runQuery({ text });
+      return true;
+    }
+    const result = target.closest("[data-video-analysis-intelligence-open-clip]");
+    if (result) {
+      selectResults({ clipId: result.dataset.videoAnalysisIntelligenceOpenClip });
+      return true;
+    }
     const actionButton = target.closest("[data-video-analysis-intelligence-action]");
     if (!actionButton) return false;
     const action = actionButton.dataset.videoAnalysisIntelligenceAction;
-    if (action === "run") runQuery();
-    else if (action === "clear") clearQuery();
-    else if (action === "load") loadCorpus({ force: true });
-    else if (action === "set-a") setCohort("cohortA");
+    if (action === "clear") clearQuery();
+    else if (action === "toggle-advanced") {
+      getRuntime()?.store.update((state) => ({
+        ...state,
+        intelligence: { ...state.intelligence, advancedOpen: !state.intelligence?.advancedOpen },
+      }));
+      actionButton.ownerDocument.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]')?.focus({ preventScroll: true });
+    } else if (action === "load") {
+      const text = getRuntime()?.store.getState().intelligence?.interpretation?.text;
+      if (text) void runQuery({ text, force: true });
+      else void loadCorpus({ force: true });
+    } else if (action === "set-a") setCohort("cohortA");
     else if (action === "set-b") setCohort("cohortB");
-    else if (action === "select-results") selectResults();
+    else if (action === "open-results") selectResults();
+    else if (action === "select-results") selectResults({ useMatrix: true });
     else if (action === "report") buildReport();
     return true;
   }
 
-  return { handleChange, handleClick, handleInput, loadCorpus, runQuery };
+  return { handleChange, handleClick, handleInput, handleSubmit, loadCorpus, runQuery };
 }

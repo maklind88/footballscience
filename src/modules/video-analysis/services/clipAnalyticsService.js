@@ -26,6 +26,8 @@ export const clipAnalysisMetrics = Object.freeze([
   { id: "averageDuration", label: "Average duration" },
 ]);
 
+export const maxClipIntelligenceHandoff = 500;
+
 export function createInitialClipIntelligenceState() {
   return {
     status: "idle",
@@ -291,7 +293,7 @@ export function buildMatrixDrilldown(clips = [], config = {}) {
 
 export function clipsForIntelligenceState(state = {}) {
   const intelligence = state.intelligence || {};
-  const base = intelligence.active && intelligence.corpus?.length
+  const base = intelligence.sourceScope === "team-corpus" || (intelligence.active && intelligence.corpus?.length)
     ? intelligence.corpus
     : (state.allClips?.length ? state.allClips : state.clips || []);
   if (!intelligence.active) return normalizeClipAnalysisFacts(base);
@@ -300,4 +302,9 @@ export function clipsForIntelligenceState(state = {}) {
     return normalizeClipAnalysisFacts(base).filter((clip) => ids.has(String(clip.id)));
   }
   return filterClipsByAnalysisQuery(base, intelligence.querySpec);
+}
+
+export function clipIntelligenceResultsInBrowseOrder(state) {
+  return clipsForIntelligenceState(state).sort((a, b) => b.matchDate.localeCompare(a.matchDate)
+    || a.matchTitle.localeCompare(b.matchTitle) || a.startMs - b.startMs || a.id.localeCompare(b.id));
 }

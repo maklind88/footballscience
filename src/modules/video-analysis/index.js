@@ -411,6 +411,7 @@ function intelligenceControls(context = {}) {
       getRuntime: () => runtime,
       getWindow: () => runtime?.context?.win || context.win || window,
       loadPresentationSources,
+      previewClip: clipLibraryPreviewPatch,
     });
   }
   ensureRuntime(runtime?.context || context);
@@ -6310,6 +6311,7 @@ export function handleKeyup(event, context = {}) {
 }
 
 export function handleSubmit(event, context = {}) {
+  if (intelligenceControls(context).handleSubmit(event)) return true;
   const target = eventElement(event);
   if (!target?.closest("[data-video-analysis-form]")) return false;
   event.preventDefault();

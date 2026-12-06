@@ -65,7 +65,7 @@
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-calendar-overview, .video-analysis-playlist-library,
-  .video-analysis-clip-library-empty, .video-analysis-clip-library-card,
+  .video-analysis-clip-library-empty,
   .video-analysis-clip-library-preview__panel,
   .video-analysis-intelligence
 ) {
@@ -106,8 +106,7 @@
 }
 
 .platform-analysis-room-view #analysisRoomWorkspace :is(
-  .video-analysis-calendar-more, .video-analysis-calendar-day.is-empty,
-  .video-analysis-clip-library-group header, .video-analysis-clip-library-organizer
+  .video-analysis-calendar-more, .video-analysis-calendar-day.is-empty
 ) {
   border-color: var(--fs-border);
   background: var(--fs-control-muted);
@@ -218,9 +217,7 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace .video-ana
 
 body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-calendar-actions button, .video-analysis-library-search__filters button,
-  .video-analysis-clip-library-toolbar button, .video-analysis-clip-library-saved button,
   .video-analysis-intelligence-query button:not(.is-primary), .video-analysis-intelligence-actions button:not(.is-primary),
-  .video-analysis-clip-library-card__actions button, .video-analysis-clip-library-group header button,
   .video-analysis-player-tag-button:not(.is-active), .video-analysis-player-controls button:not(.is-active, .video-analysis-player-play),
   .video-analysis-player-view-button:not(.is-active), .video-analysis-icon-button, .video-analysis-empty-video__button
 ) {
@@ -336,25 +333,5 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="analysis-room"
 
   .platform-analysis-room-view #analysisRoomWorkspace .analysis-room-tab:nth-last-child(-n + 2) {
     grid-column: span 3;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library__search {
-    grid-column: 1 / -1;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace :is(
-    .video-analysis-clip-library-controls, .video-analysis-clip-library-organizer
-  ) {
-    flex-wrap: wrap;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library-saved {
-    justify-content: flex-start;
-    min-width: 0;
-  }
-
-  .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-clip-library-organizer > div:last-child {
-    flex-wrap: wrap;
-    min-width: 0;
   }
 }

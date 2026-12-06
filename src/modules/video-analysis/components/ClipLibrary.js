@@ -3,6 +3,7 @@ import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import {
   buildClipLibraryGroups,
   clipLibraryGroupModes,
+  clipStartMs,
   playerEntries,
 } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
@@ -22,11 +23,15 @@ function clipTitle(clip = {}) {
   if (isPlayerOnlyClip(clip)) return primaryPlayerLabel(clip);
   const phase = String(clip.phase || "Uncoded").trim();
   const subPhase = String(clip.subPhase || clip.sub_phase || "").trim();
-  return [subPhase, phase].filter(Boolean).join(" / ") || "Uncoded clip";
+  return [...new Set([subPhase, phase].filter(Boolean))].join(" / ") || "Uncoded clip";
 }
 
 function clipOutcome(clip = {}) {
   return String(clip.outcome || "Neutral").trim() || "Neutral";
+}
+
+function clipCountLabel(count) {
+  return `${count} ${count === 1 ? "clip" : "clips"}`;
 }
 
 function clipNotes(clip = {}) {
@@ -50,13 +55,13 @@ function renderFilters(state = {}) {
           ${playerHeaderIcon("search")}
           <input type="search" placeholder="Search clips" aria-label="Search clips" title="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
         </div>
-        <select data-video-analysis-filter="subPhase">
+        <select aria-label="Filter by sub-phase" data-video-analysis-filter="subPhase">
           <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
         </select>
-        <select data-video-analysis-filter="playerId">
+        <select aria-label="Filter by player" data-video-analysis-filter="playerId">
           <option value="">All players</option>${optionList(state.players || [], filters.playerId, (player) => player.id, (player) => player.name)}
         </select>
-        <select data-video-analysis-filter="miniGamePrincipleId">
+        <select aria-label="Filter by MG principle" data-video-analysis-filter="miniGamePrincipleId">
           <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
         </select>
       </div>
@@ -67,7 +72,7 @@ function renderFilters(state = {}) {
 
 function renderGroupModeButton(mode = {}, active = "subPhase") {
   return `
-    <button type="button" class="${mode.id === active ? "is-active" : ""}" data-video-analysis-clip-library-group="${escapeHtml(mode.id)}">
+    <button type="button" class="${mode.id === active ? "is-active" : ""}" aria-pressed="${mode.id === active}" data-video-analysis-clip-library-group="${escapeHtml(mode.id)}">
       ${escapeHtml(mode.label)}
     </button>
   `;
@@ -79,20 +84,19 @@ function selectedClipIds(state = {}) {
     .filter(Boolean));
 }
 
-function renderOrganizer(state = {}) {
-  const count = selectedClipIds(state).size;
+function renderOrganizer(count, clipCount) {
   return `
     <section class="video-analysis-clip-library-organizer" aria-label="Clip organizer">
-      <div>
-        <p class="video-analysis-kicker">Organizer</p>
-        <strong>${count ? `${count} selected` : "Select clips to play in order"}</strong>
+      <div class="video-analysis-clip-library-organizer__summary">
+        <strong>${clipCountLabel(clipCount)}</strong>
+        <span${count ? ' class="has-selection"' : ""}>${count} selected</span>
       </div>
       <div>
-        <button type="button" data-video-analysis-clip-library-play-selected ${count ? "" : "disabled"}>Play selected</button>
+        <button type="button" data-video-analysis-clip-library-play-selected ${count ? "" : "disabled"}>${playerHeaderIcon("play")}Play selected</button>
         <button type="button" data-video-analysis-clip-library-compare ${count > 1 ? "" : "disabled"}>Compare</button>
         <button type="button" data-video-analysis-clip-library-create-playlist ${count ? "" : "disabled"}>Create playlist</button>
         <button type="button" data-video-analysis-clip-library-build-report ${count ? "" : "disabled"}>Build report</button>
-        <button type="button" data-video-analysis-clip-library-clear-selected ${count ? "" : "disabled"}>Clear</button>
+        <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Clear selection" title="Clear selection" data-video-analysis-clip-library-clear-selected ${count ? "" : "disabled"}>${playerHeaderIcon("x")}</button>
       </div>
     </section>
   `;
@@ -127,9 +131,9 @@ function renderComparison(state = {}, clips = []) {
   `;
 }
 
-function renderPrinciples(clip = {}) {
+function renderPrinciples(clip = {}, showEmpty = true) {
   const principles = clipMiniGamePrincipleLabels(clip);
-  if (!principles.length) return `<span class="video-analysis-clip-library-muted">No MG principle</span>`;
+  if (!principles.length) return showEmpty ? `<span class="video-analysis-clip-library-muted">No MG principle</span>` : "";
   return `
     <span class="video-analysis-clip-library-principles">
       ${principles.map((principle) => `<em>${escapeHtml(principle)}</em>`).join("")}
@@ -137,12 +141,15 @@ function renderPrinciples(clip = {}) {
   `;
 }
 
-function renderClipSourceAction(clip = {}, state = {}) {
-  if (clipMatchesActiveVideo(clip, state)) {
-    return `<button type="button" data-video-analysis-clip-library-play="${escapeHtml(clip.id)}">Play</button>`;
-  }
+function renderClipSourceAction(clip = {}, state = {}, compact = false) {
+  const canPlay = clipMatchesActiveVideo(clip, state);
   const matchId = String(clip.matchId || clip.match_id || "").trim();
-  return `<button type="button" data-video-analysis-clip-library-open-source="${escapeHtml(matchId)}" ${matchId ? "" : "disabled"}>Source</button>`;
+  const command = canPlay ? `data-video-analysis-clip-library-play="${escapeHtml(clip.id)}"`
+    : `data-video-analysis-clip-library-open-source="${escapeHtml(matchId)}" ${matchId ? "" : "disabled"}`;
+  const label = canPlay ? "Play clip" : "Open source";
+  return `<button type="button" ${command} ${compact ? `class="video-analysis-clip-library-icon-button" aria-label="${label}" title="${label}"` : ""}>
+    ${compact ? playerHeaderIcon(canPlay ? "play" : "arrowUpRight") : canPlay ? "Play" : "Source"}
+  </button>`;
 }
 
 function formatSourceDate(value = "") {
@@ -176,59 +183,64 @@ function clipSourceLine(clip = {}, state = {}) {
   return [type, title, date].filter(Boolean).join(" · ");
 }
 
-function renderClip(clip = {}, state = {}) {
+function renderClip(clip, state, selected) {
   const note = clipNotes(clip);
   const descriptors = clipDescriptorSummary(clip);
   const clipId = String(clip.id || "");
-  const isSelected = selectedClipIds(state).has(clipId);
+  const title = clipTitle(clip);
+  const players = isPlayerOnlyClip(clip) ? [] : playerEntries(clip).map(({ label }) => label).filter(Boolean);
+  const outcome = clipOutcome(clip);
+  const tone = outcome === "Positive" ? "positive" : outcome === "Development" ? "development" : "neutral";
+  const start = clipStartMs(clip);
   return `
-    <article class="video-analysis-clip-library-card${isSelected ? " is-selected" : ""}" data-video-analysis-clip="${escapeHtml(clipId)}">
-      <label class="video-analysis-clip-library-card__select" aria-label="Select clip for organizer">
+    <article class="video-analysis-clip-library-card${selected.has(clipId) ? " is-selected" : ""}" data-video-analysis-clip="${escapeHtml(clipId)}">
+      <label class="video-analysis-clip-library-card__select">
         <input
           type="checkbox"
+          aria-label="Select ${escapeHtml(title)} at ${formatVideoTime(start)}"
           data-video-analysis-clip-library-select="${escapeHtml(clipId)}"
-          ${isSelected ? "checked" : ""}
+          ${selected.has(clipId) ? "checked" : ""}
         >
-        <span aria-hidden="true"></span>
       </label>
       <div class="video-analysis-clip-library-card__body">
-        <div class="video-analysis-clip-library-card__primary">
-          <strong>${escapeHtml(clipTitle(clip))}</strong>
-          <span class="video-analysis-clip-library-card__source">${escapeHtml(clipSourceLine(clip, state))}</span>
-        </div>
-        <div class="video-analysis-clip-library-card__meta">
-          <span>${escapeHtml(primaryPlayerLabel(clip))} · ${escapeHtml(clipOutcome(clip))}</span>
-          ${renderPrinciples(clip)}
-          ${descriptors ? `<small>${escapeHtml(descriptors)}</small>` : ""}
-          ${note ? `<p>${escapeHtml(note)}</p>` : ""}
-        </div>
+        <strong>${escapeHtml(title)}</strong>
+        <p class="video-analysis-clip-library-card__source">${escapeHtml(clipSourceLine(clip, state))}
+          <span class="video-analysis-clip-library-card__start" title="Start time">${formatVideoTime(start)}</span>
+        </p>
+      </div>
+      <div class="video-analysis-clip-library-card__meta">
+        <span class="video-analysis-clip-library-card__outcome is-${tone}">${escapeHtml(outcome)}</span>
+        ${players.length ? `<span title="${escapeHtml(players.join(", "))}">${escapeHtml(players[0])}${players.length > 1 ? ` +${players.length - 1}` : ""}</span>` : ""}
+        ${renderPrinciples(clip, false)}
+        ${descriptors ? `<span>${escapeHtml(descriptors)}</span>` : ""}
+        ${note ? `<p>${escapeHtml(note)}</p>` : ""}
       </div>
       <div class="video-analysis-clip-library-card__actions">
-        ${renderClipSourceAction(clip, state)}
-        <button type="button" data-video-analysis-review="${escapeHtml(clipId)}">Add to playlist</button>
+        ${renderClipSourceAction(clip, state, true)}
+        <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Add to playlist" title="Add to playlist" data-video-analysis-review="${escapeHtml(clipId)}">${playerHeaderIcon("plus")}</button>
       </div>
     </article>
   `;
 }
 
-function renderGroup(group = {}, groupBy = "subPhase", state = {}) {
+function renderGroup(group, groupBy, state, selected) {
   return `
     <section class="video-analysis-clip-library-group">
       <header>
         <div>
           <h3>${escapeHtml(group.label)}</h3>
-          <span>${escapeHtml(`${group.clips.length} clips · ${formatVideoTime(group.durationMs)}`)}</span>
+          <span>${clipCountLabel(group.clips.length)} · ${formatVideoTime(group.durationMs)}</span>
         </div>
         <button
           type="button"
           data-video-analysis-clip-library-add-group="${escapeHtml(groupBy)}"
           data-video-analysis-clip-library-group-value="${escapeHtml(group.label)}"
         >
-          Add group
+          ${playerHeaderIcon("plus")}Add group
         </button>
       </header>
       <div class="video-analysis-clip-library-grid">
-        ${group.clips.map((clip) => renderClip(clip, state)).join("")}
+        ${group.clips.map((clip) => renderClip(clip, state, selected)).join("")}
       </div>
     </section>
   `;
@@ -239,6 +251,7 @@ export function renderClipLibrary(state = {}) {
   const previewClips = Array.isArray(state.allClips) ? state.allClips : clips;
   const groupBy = state.clipLibrary?.groupBy || "subPhase";
   const groups = buildClipLibraryGroups(clips, groupBy);
+  const selected = selectedClipIds(state);
   const analysisResults = Array.isArray(state.clipLibrary?.analysisResults);
   return `
     <section class="video-analysis-clip-library" aria-label="Clip library" data-video-analysis-clip-library>
@@ -248,14 +261,15 @@ export function renderClipLibrary(state = {}) {
       </section>` : renderFilters(state)}
       <section class="video-analysis-clip-library-controls">
         <div class="video-analysis-mode-toggle" role="group" aria-label="Group clips by">
+          <span class="video-analysis-clip-library-controls__label" aria-hidden="true">Group by</span>
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
         ${analysisResults ? "" : renderClipSavedSearches(state.savedSearches || [], { outcome: state.filters?.outcome })}
       </section>
-      ${renderOrganizer(state)}
+      ${renderOrganizer(selected.size, clips.length)}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">
-        ${groups.length ? groups.map((group) => renderGroup(group, groupBy, state)).join("") : `
+        ${groups.length ? groups.map((group) => renderGroup(group, groupBy, state, selected)).join("") : `
           <section class="video-analysis-clip-library-empty">
             <h3>No clips found</h3>
           </section>

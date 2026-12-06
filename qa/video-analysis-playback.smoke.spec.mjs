@@ -873,7 +873,7 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await expect(page.locator(".video-analysis-filters")).toHaveCount(0);
 });
 
-test("Video Analysis Clip Library groups clips by searchable football metadata", async ({ page }) => {
+test("Video Analysis Clip Library groups clips by searchable football metadata", async ({ page }, testInfo) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;
     Object.defineProperty(HTMLMediaElement.prototype, "play", {
@@ -962,7 +962,12 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(filters.locator('[data-video-analysis-filter="outcome"]')).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);
-  await expect(page.locator('[data-video-analysis-clip-library-select="clip-build-third"]')).toBeVisible();
+  const firstClip = library.locator('[data-video-analysis-clip="clip-build-third"]');
+  await expect(firstClip.getByRole("checkbox", { name: "Select Build Up / In Possession at 0:00:12" })).toBeVisible();
+  await expect(firstClip.locator(".video-analysis-clip-library-card__start")).toHaveText("0:00:12");
+  await expect(firstClip.locator(".video-analysis-clip-library-card__outcome")).toHaveText("Positive");
+  await expect(firstClip.getByRole("button", { name: "Add to playlist" })).toBeVisible();
+  await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 clips");
   await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toBeDisabled();
   await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
@@ -975,8 +980,10 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
 
   await page.locator('[data-video-analysis-clip-library-select="clip-build-third"]').check({ force: true });
+  await expect(firstClip).toHaveClass(/is-selected/);
   await page.locator('[data-video-analysis-clip-library-select="clip-press-counter"]').check({ force: true });
   await expect(page.locator(".video-analysis-clip-library-organizer")).toContainText("2 selected");
+  await library.screenshot({ path: testInfo.outputPath("clip-library-desktop.png") });
   await page.locator("[data-video-analysis-clip-library-compare]").click();
   await expect(page.locator(".video-analysis-clip-comparison")).toBeVisible();
   await expect(page.locator(".video-analysis-clip-comparison article")).toHaveCount(2);
@@ -1015,6 +1022,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(library.getByText("Outcome filter: Positive", { exact: true })).toHaveCount(0);
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await library.getByRole("button", { name: "Outcome", exact: true }).click();
+  await expect(library.getByRole("button", { name: "Outcome", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveText(["Positive", "Development"]);
 
   await page.locator('[data-video-analysis-clip-library-group="miniGamePrinciple"]').click();
@@ -1035,6 +1043,19 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(page.locator("[data-video-analysis-presentation-module]")).toBeVisible();
   await expect(page.locator("[data-video-analysis-presentation-title]")).toHaveValue("FS Player Analysis Report");
   await expect(page.locator('[data-video-analysis-presentation-drop-section="player-focus"]')).toContainText("2");
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect.poll(() => firstClip.evaluate((clipRow) => {
+    const row = clipRow.getBoundingClientRect();
+    const title = clipRow.querySelector("strong").getBoundingClientRect();
+    const actions = clipRow.querySelector(".video-analysis-clip-library-card__actions").getBoundingClientRect();
+    return {
+      rowFits: row.width > 0 && row.left >= 0 && row.right <= window.innerWidth,
+      actionsFit: title.right <= actions.left && actions.right <= row.right,
+    };
+  })).toEqual({ rowFits: true, actionsFit: true });
+  await library.screenshot({ path: testInfo.outputPath("clip-library-mobile.png") });
 });
 
 test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, testInfo) => {

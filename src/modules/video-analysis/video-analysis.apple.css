@@ -87,9 +87,6 @@
 #analysisRoomWorkspace .video-analysis-fs-player-deck,
 #analysisRoomWorkspace .video-analysis-fs-player-timeline,
 #analysisRoomWorkspace .video-analysis-template-builder,
-#analysisRoomWorkspace .video-analysis-clip-library-toolbar,
-#analysisRoomWorkspace .video-analysis-clip-library-controls,
-#analysisRoomWorkspace .video-analysis-clip-library-group,
 #analysisRoomWorkspace .video-analysis-presentation-library,
 #analysisRoomWorkspace .video-analysis-presentation-builder-v2,
 #analysisRoomWorkspace .video-analysis-presenter-mode {
@@ -99,13 +96,6 @@
   box-shadow: var(--fs-apple-shadow);
 }
 
-#analysisRoomWorkspace .video-analysis-clip-library-card,
-#analysisRoomWorkspace .video-analysis-clip-library-toolbar input,
-#analysisRoomWorkspace .video-analysis-clip-library-toolbar select,
-#analysisRoomWorkspace .video-analysis-clip-library-toolbar button,
-#analysisRoomWorkspace .video-analysis-clip-library-saved button,
-#analysisRoomWorkspace .video-analysis-clip-library-group header button,
-#analysisRoomWorkspace .video-analysis-clip-library-card__actions button,
 #analysisRoomWorkspace .video-analysis-clip-library-preview__panel,
 #analysisRoomWorkspace .video-analysis-clip-library-preview__header button,
 #analysisRoomWorkspace .video-analysis-clip-library-preview__empty button {
@@ -117,10 +107,6 @@
 #analysisRoomWorkspace .video-analysis-clip-library-preview__panel {
   background: var(--fs-apple-surface-strong);
   box-shadow: 0 34px 110px rgba(4, 12, 8, 0.38);
-}
-
-#analysisRoomWorkspace .video-analysis-clip-library-group header {
-  background: rgba(247, 249, 248, 0.82);
 }
 
 #analysisRoomWorkspace .video-analysis-fs-player-deck {

@@ -1,17 +1,19 @@
-import { lineupBoardSlots, escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
+import { getLineupBoardFormation, lineupBoardFormations } from './presentation-lineup-formations.mjs';
+import { escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
 
-function pitch(color) {
+function pitch(color, formationId) {
   return `<svg viewBox="0 0 100 112" aria-hidden="true" class="presentation-lineup-preview" style="--preview-team:${color}">
     <rect x="3" y="3" width="94" height="106" rx="4" class="pitch-surface"/>
     <path d="M3 56H97 M29 3V20H71V3 M29 109V92H71V109" class="pitch-marking"/>
     <circle cx="50" cy="56" r="12" class="pitch-marking"/>
-    ${lineupBoardSlots.map(slot => `<circle cx="${slot.x}" cy="${slot.y + 6}" r="4" class="pitch-player"/>`).join('')}
+    ${getLineupBoardFormation(formationId).slots.map(slot => `<circle cx="${slot.x}" cy="${slot.y + 6}" r="4" class="pitch-player"/>`).join('')}
   </svg>`;
 }
 export function renderPlayerLibrary(players = []) {
   return `<div class="presentation-player-library">
     <section class="presentation-lineup-choices" aria-label="Lineups">
-      <div class="presentation-player-section-heading"><h3>Lineups</h3><span>4–3–3 · One 6, two 8s</span></div>
+      <div class="presentation-player-section-heading"><h3>Lineups</h3><span>10 outfield + GK</span></div>
+      <label class="presentation-lineup-formation-field">Formation<select data-lineup-insert-formation aria-label="Lineup formation">${lineupBoardFormations.map(option => `<option value="${option.id}">${option.label}</option>`).join('')}</select></label>
       <div class="presentation-lineup-choice-grid">
         <button type="button" data-lineup-insert="2" aria-label="Insert two lineups"><span class="presentation-lineup-preview-pair">${pitch('#65a6ff')}${pitch('#ff7b83')}</span><span class="presentation-lineup-choice-title">Two lineups <span aria-hidden="true">＋</span></span><small><i class="is-blue"></i>Blue <span>+</span> <i class="is-red"></i>Red</small></button>
         <button type="button" data-lineup-insert="1" aria-label="Insert one lineup"><span class="presentation-lineup-preview-pair">${pitch('#65a6ff')}</span><span class="presentation-lineup-choice-title">One lineup <span aria-hidden="true">＋</span></span><small><i class="is-blue"></i>Blue</small></button>
@@ -39,4 +41,14 @@ export function filterPlayerLibrary(input) {
   });
   library.querySelector('[data-player-result-count]').textContent = `${visible} ${visible === 1 ? 'player' : 'players'}`;
   library.querySelector('[data-player-no-results]').hidden = visible > 0;
+}
+
+export function syncLineupFormationPreviews(root, formationId) {
+  const select = root?.querySelector('[data-lineup-insert-formation]');
+  if (!select) return;
+  select.value = getLineupBoardFormation(formationId).id;
+  root.querySelectorAll('[data-lineup-insert]').forEach(button => {
+    button.querySelector('.presentation-lineup-preview-pair').innerHTML = pitch('#65a6ff', select.value)
+      + (button.dataset.lineupInsert === '2' ? pitch('#ff7b83', select.value) : '');
+  });
 }

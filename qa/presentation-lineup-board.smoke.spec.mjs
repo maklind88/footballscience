@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import {lineupBoardFormations, remapLineupBoard} from '../src/modules/presentation-mode/presentation-lineup-formations.mjs';
+import {normalizeLineupBoard} from '../src/modules/presentation-mode/presentation-lineup-board.mjs';
 async function open(page, viewport = {width:1414,height:763}) {
   await page.setViewportSize(viewport);
   await page.route('**/lineup-harness', r => r.fulfill({contentType:'text/html',body:'<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/presentation-mode.css"></head><body></body></html>'}));
@@ -87,6 +89,9 @@ test('clear, missing photo, search, native text keys, deletion and undo keep oth
 for(const viewport of [{width:1414,height:763},{width:1024,height:768},{width:390,height:844}]) {
   test(`lineups scale without overlapping circles or pitch bounds at ${viewport.width}px`,async({page})=>{
     await open(page,viewport);await insert(page);
+    for (const formation of ['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-3','4-1-4-1']) {
+    await board(page).first().getByLabel('Blue formation', {exact:true}).selectOption(formation);
+    await board(page).nth(1).getByLabel('Red formation', {exact:true}).selectOption(formation);
     const geometry=await board(page).evaluateAll(boards=>boards.map(b=>{
       const rect=b.getBoundingClientRect();
       const slots=[...b.querySelectorAll('.presentation-lineup-board-avatar')].map(e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,radius:getComputedStyle(e).borderRadius};});
@@ -98,6 +103,7 @@ for(const viewport of [{width:1414,height:763},{width:1024,height:768},{width:39
       expect(s.x).toBeGreaterThanOrEqual(b.x);expect(s.x+s.w).toBeLessThanOrEqual(b.x+b.w+1);
       expect(s.y).toBeGreaterThanOrEqual(b.y);expect(s.y+s.h).toBeLessThanOrEqual(b.y+b.h+1);
       for(const t of b.slots.slice(i+1)) expect(s.x+s.w<=t.x||t.x+t.w<=s.x||s.y+s.h<=t.y||t.y+t.h<=s.y).toBe(true);
+    }
     }
   });
 }
@@ -212,3 +218,62 @@ for (const width of [1414, 390]) {
     await expect(page.locator('.is-player-portrait')).toHaveCount(1);
   });
 }
+
+test('formation choice drives previews and insertion; changes preserve eleven players, GK, undo and reload', async ({page}) => {
+  await open(page);
+  await page.locator('[data-presentation-players-menu] > summary').click();
+  const picker = page.getByLabel('Lineup formation', {exact:true});
+  await expect(picker).toHaveValue('4-3-3');
+  await picker.selectOption('4-2-3-1');
+  await expect(page.locator('[data-lineup-insert="1"] .pitch-player')).toHaveCount(11);
+  const preview = await page.locator('[data-lineup-insert="1"] .pitch-player').evaluateAll(nodes => nodes.map(n => [n.getAttribute('cx'), n.getAttribute('cy')]));
+  await page.locator('[data-lineup-insert="2"]').click();
+  await expect(board(page).first()).toHaveAttribute('aria-label','Blue 4-2-3-1');
+  const actual = await board(page).first().locator('[data-lineup-slot]').evaluateAll(nodes => nodes.map(n => [String(parseFloat(n.style.left)), String(parseFloat(n.style.top)+6)]));
+  expect(actual).toEqual(preview);
+  await board(page).first().locator('[data-lineup-slot="gk"]').click();
+  for (let i=1; i<=11; i++) await choose(page,`p${i}`);
+  const before = (await assignments(page))[0];
+  for (const formation of ['3-5-2','3-4-3','4-4-2','4-1-4-1','4-3-3']) {
+    await board(page).first().getByLabel('Blue formation',{exact:true}).selectOption(formation);
+    await expect(board(page).first()).toHaveAttribute('aria-label',`Blue ${formation}`);
+    await expect(board(page).nth(1)).toHaveAttribute('aria-label','Red 4-2-3-1');
+    const next = (await assignments(page))[0];
+    expect(Object.values(next).sort()).toEqual(Object.values(before).sort());
+    expect(next.gk).toBe('p1');
+    await expect(board(page).first().locator('[data-lineup-slot]')).toHaveCount(11);
+  }
+  await expect(board(page).first().locator('[data-lineup-slot="dm"]')).toHaveAttribute('style', /top:49%/);
+  const final = (await assignments(page))[0];
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(board(page).first()).toHaveAttribute('aria-label','Blue 4-1-4-1');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(board(page).first()).toHaveAttribute('aria-label','Blue 4-3-3');
+  expect((await assignments(page))[0]).toEqual(final);
+  await open(page);
+  await expect(board(page).first()).toHaveAttribute('aria-label','Blue 4-3-3');
+  expect((await assignments(page))[0]).toEqual(final);
+  await page.evaluate(() => window.failWrite = true);
+  await board(page).first().getByLabel('Blue formation',{exact:true}).selectOption('3-5-2');
+  await expect(board(page).first().getByLabel('Blue formation',{exact:true})).toHaveValue('4-3-3');
+  await expect(board(page).first().locator('[data-lineup-color-status]')).toContainText('Formation could not be saved');
+  expect((await assignments(page))[0]).toEqual(final);
+  await page.evaluate(() => window.failWrite = false);
+  await page.locator('[data-presentation-start]').click();
+  await expect(page.locator('[data-lineup-formation]')).toHaveCount(0);
+  await expect(board(page).first().locator('header')).toContainText('4-3-3');
+});
+
+
+test('every formation transition retains all players and legacy lineups default to 4-3-3', () => {
+  expect(normalizeLineupBoard({gk:'keeper', dm:'six', lcm:'left-eight', rcm:'right-eight'})).toEqual({gk:'keeper',dm:'six',lcm:'left-eight',rcm:'right-eight'});
+  for (const from of lineupBoardFormations) for (const to of lineupBoardFormations) {
+    const before = Object.fromEntries(from.slots.map((slot,i) => [slot.id, `p${i}`]));
+    const after = remapLineupBoard(before,from.id,to.id);
+    expect(to.slots).toHaveLength(11);
+    expect(to.id.split('-').reduce((sum,n) => sum+Number(n), 0)).toBe(10);
+    expect(after.gk).toBe(before.gk);
+    expect(Object.values(after).sort()).toEqual(Object.values(before).sort());
+    expect(JSON.stringify(normalizeLineupBoard(after,to.id))).toBe(JSON.stringify(after));
+  }
+});

@@ -46,3 +46,7 @@
   .presentation-control-bar .presentation-portrait-grid > button { padding: 10px 3px; }
   .presentation-control-bar .presentation-portrait-name { font-size: 11px; }
 }
+
+.presentation-control-bar .presentation-lineup-formation-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; font-size: 12px; color: #bacbd4; }
+.presentation-control-bar .presentation-lineup-formation-field select { width: 65%; min-height: 40px; padding: 8px 12px; border: 1px solid #3a4b56; border-radius: 8px; background: #101d25; color: #edf4f7; font: inherit; font-size: 14px; font-weight: 650; }
+.presentation-control-bar .presentation-lineup-formation-field select:focus-visible { outline: 2px solid #8be6b0; outline-offset: 2px; }

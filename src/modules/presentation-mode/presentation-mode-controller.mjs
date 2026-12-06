@@ -1,3 +1,4 @@
+import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
@@ -456,7 +457,7 @@ function normalizeTextBoxes(textBoxes = {}) {
             return {
               id,
               kind,
-              ...(kind === "lineup" ? { lineup: normalizeLineupBoard(safeBox.lineup) } : {}),
+              ...(kind === "lineup" ? { formation: getLineupBoardFormation(safeBox.formation).id, lineup: normalizeLineupBoard(safeBox.lineup, safeBox.formation) } : {}),
               x: Math.min(96 - width, Math.max(2, Number(safeBox.x) || 12)),
               y: Math.min(96 - height, Math.max(2, Number(safeBox.y) || 22)),
               width,

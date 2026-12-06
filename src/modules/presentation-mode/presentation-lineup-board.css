@@ -92,3 +92,5 @@
 .presentation-lineup-board > header > span:not([role]) { margin-left: auto; }
 .presentation-lineup-board [data-lineup-color-status]:empty { display: none; }
 .presentation-lineup-board [data-lineup-color-status]:not(:empty) { position: absolute; top: 100%; left: 2%; right: 2%; z-index: 2; padding: 2cqw; font-size: 2.8cqw; background: #fef3c7; color: #78350f; }
+
+.presentation-lineup-board > header > [data-lineup-formation] { margin-left: auto; width: 42%; flex-basis: 42%; max-width: 48%; font-size: 3cqw; font-weight: 600; }

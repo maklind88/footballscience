@@ -1,34 +1,22 @@
+import { getLineupBoardFormation, lineupBoardFormations } from './presentation-lineup-formations.mjs';
+export { lineupBoardSlots } from './presentation-lineup-formations.mjs';
 export const lineupBoardColors = Object.freeze({ Blue: '#2563eb', Red: '#dc2626', Yellow: '#eab308', Orange: '#ea580c', Green: '#16a34a', White: '#ffffff' });
 export function lineupBoardColor(box) {
   if (Object.hasOwn(lineupBoardColors, box.text)) return box.text;
   return box.text === 'Team B' ? 'Red' : 'Blue';
 }
-// Presentation-only formations. Player profiles remain the source of names and photos.
-export const lineupBoardSlots = Object.freeze([
-  { id: 'gk', label: 'GK', x: 50, y: 88 },
-  { id: 'lb', label: 'LB', x: 15, y: 68 },
-  { id: 'lcb', label: 'LCB', x: 38, y: 68 },
-  { id: 'rcb', label: 'RCB', x: 62, y: 68 },
-  { id: 'rb', label: 'RB', x: 85, y: 68 },
-  { id: 'dm', label: '6', x: 50, y: 49 },
-  { id: 'lcm', label: '8', x: 29, y: 34 },
-  { id: 'rcm', label: '8', x: 71, y: 34 },
-  { id: 'lw', label: 'LW', x: 17, y: 13 },
-  { id: 'st', label: '9', x: 50, y: 10 },
-  { id: 'rw', label: 'RW', x: 83, y: 13 },
-]);
 export const escapeLineupHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function normalizeLineupBoard(value) {
+export function normalizeLineupBoard(value, formationId) {
   const used = new Set();
-  return Object.fromEntries(lineupBoardSlots.flatMap(({id}) => {
+  return Object.fromEntries(getLineupBoardFormation(formationId).slots.flatMap(({id}) => {
     const playerId = typeof value?.[id] === 'string' ? value[id].trim().slice(0, 160) : '';
     if (!playerId || used.has(playerId)) return [];
     used.add(playerId); return [[id, playerId]];
   }));
 }
-export function assignLineupBoardPlayer(assignments, slot, playerId) {
-  const next = normalizeLineupBoard(assignments);
-  if (!lineupBoardSlots.some(s => s.id === slot)) return next;
+export function assignLineupBoardPlayer(assignments, slot, playerId, formationId) {
+  const next = normalizeLineupBoard(assignments, formationId);
+  if (!getLineupBoardFormation(formationId).slots.some(s => s.id === slot)) return next;
   const previous = next[slot];
   const source = Object.keys(next).find(id => next[id] === playerId);
   if (source && source !== slot) {
@@ -37,7 +25,7 @@ export function assignLineupBoardPlayer(assignments, slot, playerId) {
   }
   if (playerId) next[slot] = playerId;
   else delete next[slot];
-  return normalizeLineupBoard(next);
+  return normalizeLineupBoard(next, formationId);
 }
 export function lineupInitials(name) {
   return String(name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
@@ -45,13 +33,14 @@ export function lineupInitials(name) {
 export function renderLineupBoard(box, slide, model) {
   const esc = escapeLineupHtml;
   const players = new Map((model.presentationPlayers || []).map(p => [p.id, p]));
-  const assignments = normalizeLineupBoard(box.lineup);
+  const formation = getLineupBoardFormation(box.formation);
+  const assignments = normalizeLineupBoard(box.lineup, formation.id);
   const color = lineupBoardColor(box);
-  return `<section class="presentation-lineup-board" aria-label="${color} 4-3-3" style="--lineup-color:${lineupBoardColors[color]}">
-    <header data-presentation-drag-text-box="${esc(box.id)}" data-presentation-slide-id="${esc(slide.id)}">${model.presenting || slide.readOnly ? `<strong>${color}</strong>` : `<select data-lineup-color="${esc(box.id)}" aria-label="Team bib color">${Object.keys(lineupBoardColors).map(name => `<option value="${name}" ${name === color ? 'selected' : ''}>${name}</option>`).join('')}</select>`}<span>4–3–3</span><span role="alert" data-lineup-color-status></span></header>
+  return `<section class="presentation-lineup-board" aria-label="${color} ${formation.label}" style="--lineup-color:${lineupBoardColors[color]}">
+    <header data-presentation-drag-text-box="${esc(box.id)}" data-presentation-slide-id="${esc(slide.id)}">${model.presenting || slide.readOnly ? `<strong>${color}</strong>` : `<select data-lineup-color="${esc(box.id)}" aria-label="Team bib color">${Object.keys(lineupBoardColors).map(name => `<option value="${name}" ${name === color ? 'selected' : ''}>${name}</option>`).join('')}</select>`}${model.presenting || slide.readOnly ? `<span>${formation.label}</span>` : `<select data-lineup-formation="${esc(box.id)}" aria-label="${color} formation">${lineupBoardFormations.map(option => `<option value="${option.id}" ${option.id === formation.id ? 'selected' : ''}>${option.label}</option>`).join('')}</select>`}<span role="alert" data-lineup-color-status></span></header>
     <div class="presentation-lineup-board-pitch">
       <svg class="presentation-lineup-board-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="2" width="94" height="96" rx="1"/><path d="M3 50H97 M32 2V18H68V2 M40 2V8H60V2 M32 98V82H68V98 M40 98V92H60V98"/><ellipse cx="50" cy="50" rx="12" ry="9"/></svg>
-      ${lineupBoardSlots.map(slot => {
+      ${formation.slots.map(slot => {
         const playerId = assignments[slot.id], player = players.get(playerId);
         const name = player?.name || (playerId ? 'Unavailable player' : slot.label);
         const parts = name.trim().split(/\s+/);

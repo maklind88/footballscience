@@ -1,8 +1,11 @@
-import { lineupBoardColors, lineupBoardColor, lineupBoardSlots, normalizeLineupBoard, assignLineupBoardPlayer, escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
+import { getLineupBoardFormation, remapLineupBoard } from './presentation-lineup-formations.mjs';
+import { syncLineupFormationPreviews } from './presentation-player-library.mjs';
+import { lineupBoardColors, lineupBoardColor, normalizeLineupBoard, assignLineupBoardPlayer, escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
 
 export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select, render, maxBoxes = 12 }) {
   let target = null;
   let query = "";
+  let insertFormation = "4-3-3";
   function report(message) {
     const node = getRoot()?.querySelector("[data-lineup-save-status]") || getRoot()?.querySelector("[data-lineup-insert-status]");
     if (node) node.textContent = message;
@@ -20,24 +23,26 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     if (previous) [...(getRoot()?.querySelectorAll('[data-lineup-slot]') || [])].find(e => e.dataset.lineupBoard === previous.box && e.dataset.lineupSlot === previous.slot)?.focus();
   }
   function sync() {
+    syncLineupFormationPreviews(getRoot(), insertFormation);
     const { model, box } = context();
     if (!box) { if (target) close(); return; }
     const root = getRoot();
     root.querySelectorAll('[data-lineup-slot]').forEach(e => e.classList.toggle('is-lineup-editing', e.dataset.lineupBoard === box.id && e.dataset.lineupSlot === target.slot));
     let dialog = root.querySelector('[data-lineup-picker]');
-    const key = JSON.stringify([target, box.lineup, model.presentationPlayers]);
+    const key = JSON.stringify([target, box.formation, box.lineup, model.presentationPlayers]);
     if (dialog?.dataset.key === key) return;
     dialog?.remove();
     dialog = root.ownerDocument.createElement('dialog');
     dialog.className = `presentation-lineup-picker${Number(box.x) > 40 ? ' is-left' : ''}`; dialog.dataset.lineupPicker = ''; dialog.dataset.key = key;
     dialog.setAttribute('aria-label', 'Choose lineup player');
-    const assignments = normalizeLineupBoard(box.lineup);
-    const slot = lineupBoardSlots.find(s => s.id === target.slot);
+    const slots = getLineupBoardFormation(box.formation).slots;
+    const assignments = normalizeLineupBoard(box.lineup, box.formation);
+    const slot = slots.find(s => s.id === target.slot);
     dialog.innerHTML = `<header><div><small>${lineupBoardColor(box)} · ${Object.keys(assignments).length}/11</small><h2>${esc(slot.label)} <span>Choose player</span></h2></div><button type="button" data-lineup-done aria-label="Close player selection">×</button></header>
       <p>Choose a player. The next empty position opens automatically.</p>
       <p role="alert" data-lineup-save-status></p><input type="search" value="${esc(query)}" data-lineup-search placeholder="Search players" aria-label="Search lineup players">
       <div class="presentation-lineup-picker-list">${(model.presentationPlayers || []).map(p => {
-        const used = lineupBoardSlots.find(s => assignments[s.id] === p.id);
+        const used = slots.find(s => assignments[s.id] === p.id);
         return `<button type="button" data-lineup-player="${esc(p.id)}" data-player-name="${esc(p.name.toLowerCase())}" aria-pressed="${assignments[target.slot] === p.id}"><span class="presentation-lineup-picker-avatar">${p.photoUrl ? `<img src="${esc(p.photoUrl)}" alt="" loading="lazy">` : esc(lineupInitials(p.name))}</span><span>${esc(p.name)}${used ? `<small>${esc(used.label)} · ${used.id === slot.id ? 'Selected' : 'Swap here'}</small>` : ''}</span></button>`;
       }).join('')}</div><p data-lineup-no-results hidden>No matching players.</p>
       <footer><button type="button" data-lineup-clear ${assignments[slot.id] ? '' : 'disabled'}>Clear position</button><button type="button" data-lineup-done>Done</button></footer>`;
@@ -68,7 +73,7 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     const existing = boxes.filter(b => b.kind === 'lineup').length;
     const additions = Array.from({length:count}, (_, i) => ({
       id: `lineup-${stamp}-${i}`, kind: 'lineup', text: (existing + i) % 2 ? "Red" : "Blue",
-      x: count === 2 ? 5 + 47 * i : existing === 1 ? 52 : 5, y: 31, width: 43, height: 61, lineup: {},
+      x: count === 2 ? 5 + 47 * i : existing === 1 ? 52 : 5, y: 31, width: 43, height: 61, formation: insertFormation, lineup: {},
     }));
     try { updateBoxes(slide.id, current => [...current, ...additions]); }
     catch { report('Could not save the lineup. Please try again.'); return; }
@@ -90,35 +95,45 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     if (!box) { close(); return true; }
     const playerId = el.dataset.lineupPlayer || '';
     if (playerId && !model.presentationPlayers.some(p => p.id === playerId)) return true;
-    const next = assignLineupBoardPlayer(box.lineup, target.slot, playerId);
+    const next = assignLineupBoardPlayer(box.lineup, target.slot, playerId, box.formation);
     try { updateBoxes(slide.id, boxes => boxes.map(b => b.id === box.id ? { ...b, lineup: next } : b)); }
     catch { report('This selection could not be saved. Keep the picker open and try again.'); return true; }
     // Only advance after the existing persistence path confirms the new assignment.
     const saved = context().box;
-    if (JSON.stringify(normalizeLineupBoard(saved?.lineup)) !== JSON.stringify(next)) { report('This selection could not be saved. Keep the picker open and try again.'); return true; }
+    if (JSON.stringify(normalizeLineupBoard(saved?.lineup, box.formation)) !== JSON.stringify(next)) { report('This selection could not be saved. Keep the picker open and try again.'); return true; }
     query = '';
     if (playerId) {
-      const empty = lineupBoardSlots.find(s => !next[s.id]);
+      const empty = getLineupBoardFormation(box.formation).slots.find(s => !next[s.id]);
       if (empty) target.slot = empty.id;
       else close();
     }
     render(); return true;
   }
   function change(event) {
-    const input = event.target.closest('[data-lineup-color]');
+    const input = event.target.closest('[data-lineup-color],[data-lineup-formation],[data-lineup-insert-formation]');
     if (!input) return false;
     const { model, slide } = context();
-    const box = slide?.textBoxes?.find(b => b.id === input.dataset.lineupColor && b.kind === 'lineup');
-    if (!box || model.presenting || slide.readOnly || !Object.hasOwn(lineupBoardColors, input.value)) return true;
-    const color = input.value;
+    if (model.presenting || slide?.readOnly) return true;
+    if (input.hasAttribute('data-lineup-insert-formation')) {
+      insertFormation = getLineupBoardFormation(input.value).id;
+      syncLineupFormationPreviews(getRoot(), insertFormation);
+      return true;
+    }
+    const isFormation = input.hasAttribute('data-lineup-formation');
+    const id = isFormation ? input.dataset.lineupFormation : input.dataset.lineupColor;
+    const box = slide?.textBoxes?.find(b => b.id === id && b.kind === 'lineup');
+    if (!box || (!isFormation && !Object.hasOwn(lineupBoardColors, input.value))) return true;
+    const value = isFormation ? getLineupBoardFormation(input.value).id : input.value;
+    const patch = isFormation ? { formation: value, lineup: remapLineupBoard(box.lineup, box.formation, value) } : { text: value };
     const failure = () => {
-      input.value = lineupBoardColor(box);
-      input.closest('header').querySelector('[data-lineup-color-status]').textContent = 'Color could not be saved. Try again.';
+      input.value = isFormation ? getLineupBoardFormation(box.formation).id : lineupBoardColor(box);
+      input.closest('header').querySelector('[data-lineup-color-status]').textContent = `${isFormation ? 'Formation' : 'Color'} could not be saved. Try again.`;
     };
-    try { updateBoxes(slide.id, boxes => boxes.map(b => b.id === box.id ? { ...b, text: color } : b)); }
+    try { updateBoxes(slide.id, boxes => boxes.map(b => b.id === box.id ? { ...b, ...patch } : b)); }
     catch { failure(); return true; }
-    if (context().slide.textBoxes?.find(b => b.id === box.id)?.text !== color) { failure(); return true; }
-    select(slide.id, box.id); render(); return true;
+    const saved = context().slide.textBoxes?.find(b => b.id === box.id);
+    if (Object.entries(patch).some(([key, expected]) => JSON.stringify(saved?.[key]) !== JSON.stringify(expected))) { failure(); return true; }
+    close(); select(slide.id, box.id); render(); return true;
   }
   return { click, change, sync, close, escape() { if (!target) return false; close(); return true; } };
 }

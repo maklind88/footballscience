@@ -201,7 +201,7 @@
   background: var(--fs-control-muted);
 }
 
-.squad-profile-history .squad-history-filters button {
+.squad-profile-history :is(.squad-history-filters, .squad-history-footer) button {
   min-height: 2rem;
   padding: 0.3rem 0.58rem;
   border: 0;
@@ -214,7 +214,7 @@
   font-weight: 650;
 }
 
-.squad-profile-history .squad-history-filters button:hover {
+.squad-profile-history :is(.squad-history-filters, .squad-history-footer) button:hover {
   background: var(--fs-panel-bg-strong);
   color: var(--fs-text-strong);
 }
@@ -224,9 +224,25 @@
   color: var(--fs-control-selection-text);
 }
 
-.squad-profile-history :is(.squad-history-filters button, summary):focus-visible {
+.squad-profile-history :is(.squad-history-filters button, .squad-history-footer button, summary):focus-visible {
   outline: 2px solid var(--fs-control-action);
   outline-offset: 2px;
+}
+
+.squad-history-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--fs-border);
+  color: var(--fs-text-muted);
+  font-size: 0.78rem;
+}
+
+.squad-profile-history .squad-history-footer button {
+  background: var(--fs-control-muted);
+  color: var(--fs-control-selection-text);
 }
 
 .squad-history-timeline,
@@ -285,6 +301,14 @@
 
 .squad-history-event[data-squad-history-source="medical"] {
   --history-accent: var(--fs-success);
+}
+
+.squad-history-event[data-squad-history-source="idp"] {
+  --history-accent: var(--fs-control-action);
+}
+
+.squad-history-event[data-squad-history-source="player-app"] {
+  --history-accent: var(--fs-warning);
 }
 
 .squad-history-event::before {

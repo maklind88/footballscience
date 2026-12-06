@@ -74,6 +74,7 @@ const {
   revokePortableMedia,
 } = require("./video-analysis-portable-database.js");
 const { listPlayerClipDeliveryStatus } = require("./video-analysis-player-delivery-database.js");
+const { listPlayerClipHistory } = require("./video-analysis-player-clip-history.js");
 const { listAnalysisFacts } = require("./video-analysis-intelligence-database.js");
 const {
   attachClipSharingState,
@@ -923,6 +924,12 @@ function statusPayload(actor) {
 
 async function handleVideoAnalysisRequest(req, res, actor) {
   const url = new URL(req.url || "/api/video-analysis", "https://footballscience.local");
+  if (url.searchParams.get("action") === "player-clip-history") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await listPlayerClipHistory(Object.fromEntries(url.searchParams), actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (req.method === "GET") {
     const action = normalizeText(url.searchParams.get("action") || "clips", 40);
     const query = Object.fromEntries(url.searchParams.entries());

@@ -156,7 +156,7 @@ export function createSquadProfileSelectedRenderer({
       </div>`;
   }
 
-  const renderSelectedPanel = (player) => {
+  const renderSelectedPanel = (player, history) => {
     if (!player) {
       return `
       <aside class="squad-player-workbench">
@@ -257,13 +257,13 @@ export function createSquadProfileSelectedRenderer({
         </form>
       </article>
       ${activeTab === "medical" ? renderPlayerProfileMedicalPanel(player) : ""}
-      ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player)}${removePlayerAction}` : ""}
+      ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player, history)}${removePlayerAction}` : ""}
       </div>
     </aside>
   `;
   };
 
-  const renderModal = (player) => {
+  const renderModal = (player, history) => {
     if (!isProfileModalOpen() || !player) {
       return "";
     }
@@ -284,7 +284,7 @@ export function createSquadProfileSelectedRenderer({
         >
           &times;
         </button>
-        <div class="squad-profile-modal-body">${renderSelectedPanel(player)}</div>
+        <div class="squad-profile-modal-body">${renderSelectedPanel(player, history)}</div>
       </div>
     </div>
   `;

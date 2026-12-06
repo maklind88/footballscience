@@ -143,11 +143,33 @@ const createMedicalPlanEntry = ({
   };
 };
 
+function createSourceActivityEntry(entry, resolveActorLabel) {
+  if (entry?.source !== "idp" && entry?.source !== "player-app") return null;
+  const id = cleanText(entry.id);
+  const createdAt = cleanText(entry.createdAt);
+  const sortTime = getSortTime(createdAt);
+  const title = cleanText(entry.title);
+  if (!id || !sortTime || !title) return null;
+  const fallback = entry.source === "idp" ? "IDP staff" : entry.kind === "video.shared" ? "Staff" : "Player";
+  return {
+    id,
+    module: entry.source === "idp" ? "IDP" : "Player App",
+    typeLabel: cleanText(entry.kind),
+    title,
+    actor: entry.actorId ? resolveMedicalActor({ createdBy: entry.actorId }, resolveActorLabel, fallback) : fallback,
+    createdAt,
+    sortTime,
+    summary: cleanText(entry.summary),
+    details: [],
+  };
+}
+
 export function createSquadPlayerHistoryTimeline({
   player = {},
   profileChanges = [],
   medicalRecords = [],
   medicalPlans = [],
+  activity = [],
   getMedicalRecordStatus = () => ({ label: "" }),
   getMedicalRtpPhaseOption = () => ({ label: "" }),
   formatMedicalDateLabel = (value) => String(value || ""),
@@ -178,7 +200,8 @@ export function createSquadPlayerHistoryTimeline({
     })
   );
 
-  return [...profileEntries, ...medicalRecordEntries, ...medicalPlanEntries]
+  const activityEntries = (Array.isArray(activity) ? activity : []).map((entry) => createSourceActivityEntry(entry, resolveActorLabel)).filter(Boolean);
+  return [...profileEntries, ...medicalRecordEntries, ...medicalPlanEntries, ...activityEntries]
     .sort((first, second) => second.sortTime - first.sortTime)
     .slice(0, Math.max(1, Number(limit) || 80));
 }

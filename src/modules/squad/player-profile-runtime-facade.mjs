@@ -6,6 +6,8 @@ import { playerProfileSaveFailureMessage } from "./player-profile-feedback.mjs";
 import { createSquadMedicalStatusService } from "./squad-medical-status-service.mjs";
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
 import { createSquadIdpStatusFeed } from "./squad-idp-status-feed.mjs";
+import { createSquadPlayerActivityFeed } from "./squad-player-activity-feed.mjs";
+import { replaceSquadHistoryPanel } from "./squad-profile-history-renderer.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -44,6 +46,30 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const user = deps.getCurrentPlatformUser?.();
     const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
+  }
+
+  const historyFeed = createSquadPlayerActivityFeed({
+    getScope: () => {
+      const user = deps.getCurrentPlatformUser?.();
+      return user?.id ? JSON.stringify([getEditScope(), user.role, user.status]) : "";
+    },
+    getAuthToken: deps.getPlatformApiAccessToken,
+    onChange: updateActivityHistory,
+  });
+
+  function wireActivityHistoryControls(panel) {
+    panel?.querySelector("[data-squad-history-more]")?.addEventListener("click", historyFeed.loadOlder);
+    panel?.querySelector("[data-squad-history-retry]")?.addEventListener("click", historyFeed.retry);
+  }
+
+  function updateActivityHistory(playerId) {
+    const workspace = ui.playerProfilesWorkspace;
+    const panel = workspace?.querySelector(".squad-profile-history");
+    if (!panel || !workspace.closest('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) return;
+    const player = getSelectedPlayerProfile();
+    if (player?.id !== playerId) return;
+    const markup = deps.squadProfileSupportRenderer.renderHistoryPanel(player, historyFeed.snapshot(playerId));
+    wireActivityHistoryControls(replaceSquadHistoryPanel(panel, markup));
   }
 
   const idpStatusFeed = createSquadIdpStatusFeed({
@@ -363,7 +389,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       messageMarkup: message ? deps.renderPlayerProfilesWorkspaceMessage(message) : "",
       newPlayerModalMarkup,
       pendingImportMarkup: renderPendingPlayerProfileImport(),
-      playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer),
+      playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer, historyFeed.snapshot(selectedPlayer?.id)),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
       roleGroupOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRoleGroupOptions, deps.getPlayerProfilesRoleGroupFilter()),
       rosterSectionsMarkup,
@@ -371,6 +397,9 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName }),
       teamName: squadTeamName,
     });
+    const historyPanel = ui.playerProfilesWorkspace.querySelector(".squad-profile-history");
+    wireActivityHistoryControls(historyPanel);
+    historyFeed.open(historyPanel ? selectedPlayer?.id : "", !selectedPlayer || deps.playerProfileCountsInSquad?.(selectedPlayer) !== false);
     queuePlayerProfileAgeHydration();
     squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
     void idpStatusFeed.refresh();

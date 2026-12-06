@@ -417,6 +417,65 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   await expect(row(internationalDuty)).toBeVisible();
 });
 
+test("Squad History combines saved IDP and Player App events and loads older activity", async ({ page }) => {
+  const makeEvent = (id, source, kind, title, createdAt) => ({ id, source, kind, title, createdAt });
+  const requested = [];
+  await page.route((url) => url.searchParams.get("action") === "player-history", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const playerId = params.get("playerId");
+    requested.push(playerId);
+    if (playerId !== injured) return route.fulfill({ json: { ok: true, events: [] } });
+    if (params.get("cursor") === "idp-older") return route.fulfill({ json: { ok: true, events: [
+      makeEvent("old-focus", "idp", "focus.archived", "Focus archived", "2026-08-01T16:00:00Z"),
+    ] } });
+    return route.fulfill({ json: { ok: true, nextCursor: "idp-older", events: [
+      makeEvent("focus-1", "idp", "focus.created", "Focus created", "2026-09-15T15:00:00Z"),
+      makeEvent("feedback-1", "player-app", "feedback.submitted", "Player App feedback submitted", "2026-09-15T12:00:00Z"),
+    ] } });
+  });
+  await page.route((url) => url.searchParams.get("action") === "player-clip-history", (route) => {
+    const playerId = new URL(route.request().url()).searchParams.get("recipientId");
+    return route.fulfill({ json: { ok: true, events: playerId === injured ? [
+      makeEvent("clip-1", "player-app", "video.shared", "Clip shared in Player App", "2026-09-15T14:00:00Z"),
+    ] : [] } });
+  });
+  await page.route((url) => url.searchParams.get("view") === "player-history", (route) => {
+    const playerId = new URL(route.request().url()).searchParams.get("playerId");
+    return route.fulfill({ json: { ok: true, events: playerId === injured ? [{
+      ...makeEvent("wellness-1", "player-app", "wellness", "Wellness submitted", "2026-09-15T13:00:00Z"),
+      privateNote: "Sensitive test data",
+    }] : [] } });
+  });
+  const { view } = await openSquad(page, "light", 390);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "qa-history-token"; });
+  await view.locator(`[data-player-profile-select="${injured}"]`).press("Enter");
+  const dialog = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+  expect(requested).toEqual([]);
+  await dialog.getByRole("button", { name: "History", exact: true }).click();
+  const history = dialog.locator(".squad-profile-history");
+  const latest = history.locator("[data-squad-history-day]").first().locator(".squad-history-event-copy > strong");
+  await expect(latest).toHaveText(["Focus created", "Clip shared in Player App", "Wellness submitted", "Player App feedback submitted"]);
+  await expect(history.getByText("Updated training role", { exact: true })).toBeVisible();
+  await expect(history).not.toContainText("Sensitive test data");
+
+  const filters = history.getByRole("group", { name: "Filter history by source" });
+  await filters.getByRole("button", { name: "IDP", exact: true }).click();
+  await expect(history.getByText("Clip shared in Player App", { exact: true })).toBeHidden();
+  await history.getByRole("button", { name: "Load older activity" }).click();
+  await expect(history.getByText("Focus archived", { exact: true })).toBeVisible();
+  await expect(filters.getByRole("button", { name: "IDP", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(history.getByRole("button", { name: "Load older activity" })).toBeHidden();
+  await filters.getByRole("button", { name: "Player App", exact: true }).click();
+  await expect(history.getByText("Wellness submitted", { exact: true })).toBeVisible();
+  await expect(history.getByText("Focus archived", { exact: true })).toBeHidden();
+  await dialog.getByRole("button", { name: "Close player profile" }).click();
+  await view.locator(`[data-player-profile-select="${available}"]`).press("Enter");
+  const nextDialog = view.getByRole("dialog", { name: "Contrast QA Available player profile" });
+  await nextDialog.getByRole("button", { name: "History", exact: true }).click();
+  await expect.poll(() => requested.includes(available)).toBe(true);
+  await expect(nextDialog.getByText("Wellness submitted", { exact: true })).toHaveCount(0);
+});
+
 for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
   test(`Squad profile presents each tab and keeps keyboard focus at ${width}px in ${mode}`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);

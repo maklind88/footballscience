@@ -3,7 +3,8 @@ const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-secur
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange } = require("./_lib/performance-gps-range.js");
-const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources } = require("./_lib/performance-load-sources.js");
+const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources } = require("./_lib/performance-load-sources.js");
+const { matchesPerformancePlayerHistoryTeam, parsePerformancePlayerHistoryQuery, readPerformancePlayerHistory } = require("./_lib/performance-player-history.js");
 
 const { callCheckinRpc, handleStaffCheckins } = require("./_lib/performance-checkins.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
@@ -17,6 +18,7 @@ const route = "/api/performance-load-plan";
 const metrics = ["distance", "hsr", "sprint"];
 const unavailable = "Saved load plans are temporarily unavailable. Try again.";
 const medicalReportUnavailable = "Wellness reports are temporarily unavailable.";
+const playerHistoryUnavailable = "Player App submissions are temporarily unavailable.";
 
 async function readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy, readActivities, heatmap }) {
   const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
@@ -121,6 +123,8 @@ function createPerformanceLoadPlanHandler({
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
+  readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
+  readHistory = readPerformancePlayerHistory,
 } = {}) {
   return async function performanceLoadPlan(req, res) {
     sendCorsHeaders(res);
@@ -140,21 +144,40 @@ function createPerformanceLoadPlanHandler({
           readActivities: readMedicalActivities,
           heatmap: view === "wellness-body-heatmap" });
       }
+      const playerHistory = view === "player-history";
+      if (playerHistory && req.method !== "GET") {
+        res.setHeader("Allow", "GET");
+        return fail(405, "Method not allowed.");
+      }
+      const historyQuery = playerHistory ? parsePerformancePlayerHistoryQuery(params) : null;
+      if (playerHistory && !historyQuery) return fail(400, "Choose one Squad player and a valid history page.");
       const write = req.method === "POST";
       const body = write ? await parseJsonBody(req, { maxBytes: 384 * 1024 }) : null;
       const week = write ? body?.week : params.get("week");
       const end = weekEnd(week);
       const gpsRange = !write && params.get("view") === "gps-range";
       const bounds = gpsRange ? gpsRangeBounds(params.get("from"), params.get("through")) : null;
-      if (gpsRange ? !bounds : !end) return fail(400, gpsRange ? "Choose a GPS range of up to 366 days." : "Choose the Monday of the plan week.");
+      if (!playerHistory && (gpsRange ? !bounds : !end)) return fail(400, gpsRange ? "Choose a GPS range of up to 366 days." : "Choose the Monday of the plan week.");
 
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
       const checkinsView = params.get("view") === "checkins";
-      const scope = await resolveTeam(platform, write || checkinsView ? "write" : "read");
+      const individualCheckins = checkinsView || playerHistory;
+      const scope = await resolveTeam(platform, write || individualCheckins ? "write" : "read");
       if (!scope) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
-      if (checkinsView && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
+      if (individualCheckins && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
+
+      if (playerHistory) {
+        if (!matchesPerformancePlayerHistoryTeam(platform, scope)) return fail(403, "Player App submissions are unavailable for this team.");
+        try {
+          const players = await readHistoryRoster();
+          if (!players.some(({ id }) => id === historyQuery.playerId)) return fail(404, "This Squad player is unavailable.");
+          return reply(200, await readHistory(scope, historyQuery));
+        } catch {
+          return fail(503, playerHistoryUnavailable);
+        }
+      }
 
       if (bounds) {
         const [snapshots, sources] = await Promise.all([

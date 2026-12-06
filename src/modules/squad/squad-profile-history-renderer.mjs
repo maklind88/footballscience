@@ -7,7 +7,12 @@ const sources = [
   ["all", "All activity"],
   ["squad", "Squad Room"],
   ["medical", "Medical"],
+  ["idp", "IDP"],
+  ["player-app", "Player App"],
 ];
+const sourceByModule = new Map([
+  ["Medical", "medical"], ["IDP", "idp"], ["Player App", "player-app"],
+]);
 
 function groupByDay(entries) {
   const days = new Map();
@@ -24,7 +29,7 @@ function groupByDay(entries) {
   return [...days.values()].sort((first, second) => second.key.localeCompare(first.key));
 }
 
-const getSource = (entry) => entry.module === "Medical" ? "medical" : "squad";
+const getSource = (entry) => sourceByModule.get(entry.module) || "squad";
 
 function renderDetails(details, escapeHtml) {
   return `<dl class="squad-history-details">
@@ -49,7 +54,7 @@ function renderEvent({ entry, time }, escapeHtml) {
         <span>${escapeHtml(entry.actor)}</span>
       </span>
     </span>`;
-  return `<li class="squad-history-event" data-squad-history-source="${source}">
+  return `<li class="squad-history-event" data-squad-history-source="${source}" data-squad-history-event="${escapeHtml(`${source}:${entry.id}`)}">
     ${time ? `<time class="squad-history-event-time" datetime="${escapeHtml(entry.createdAt)}">${escapeHtml(time)}</time>` : ""}
     ${details.length ? `<details class="squad-history-disclosure">
       <summary class="squad-history-event-summary">${heading}<span class="squad-history-chevron" aria-hidden="true"></span></summary>
@@ -58,13 +63,14 @@ function renderEvent({ entry, time }, escapeHtml) {
   </li>`;
 }
 
-export function renderSquadPlayerHistory({ name, entries, escapeHtml }) {
-  const hasMultipleSources = new Set(entries.map(getSource)).size > 1;
-  return `<article class="squad-profile-section squad-profile-information squad-profile-history">
+export function renderSquadPlayerHistory({ name, entries, loading, failedSources = [], limitedFeedback, feedbackUnavailable, hasOlderActivity, escapeHtml }) {
+  const availableSources = new Set(entries.map(getSource));
+  const hasMultipleSources = availableSources.size > 1;
+  return `<article class="squad-profile-section squad-profile-information squad-profile-history"${loading ? ' aria-busy="true"' : ""}>
     <header class="squad-history-head">
       <h2 class="squad-profile-information-title">Player Work History</h2>
       ${hasMultipleSources ? `<div class="squad-history-filters" role="group" aria-label="Filter history by source">
-        ${sources.map(([key, label]) => `<button type="button" data-squad-history-filter="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("")}
+        ${sources.filter(([key]) => key === "all" || availableSources.has(key)).map(([key, label]) => `<button type="button" data-squad-history-filter="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("")}
       </div>` : ""}
     </header>
     ${entries.length ? `<ol class="squad-history-timeline" role="list" aria-label="History for ${escapeHtml(name)}">
@@ -74,7 +80,15 @@ export function renderSquadPlayerHistory({ name, entries, escapeHtml }) {
           ${events.map((event) => renderEvent(event, escapeHtml)).join("")}
         </ul>
       </li>`).join("")}
-    </ol>` : '<p class="squad-change-empty">No player work has been recorded yet.</p>'}
+    </ol>` : loading ? "" : '<p class="squad-change-empty">No player work has been recorded yet.</p>'}
+    ${loading || failedSources.length || hasOlderActivity || limitedFeedback || feedbackUnavailable ? `<footer class="squad-history-footer">
+      ${loading ? '<span role="status">Loading activity…</span>' : ""}
+      ${failedSources.length && !loading ? `<span role="status">Some history is unavailable (${escapeHtml(failedSources.join(", "))}).</span>
+        <button type="button" data-squad-history-retry>Retry</button>` : ""}
+      ${hasOlderActivity ? `<button type="button" data-squad-history-more${loading ? " disabled" : ""}>Load older activity</button>` : ""}
+      ${limitedFeedback ? "<span>Player App feedback is limited to the most recent 50 submissions.</span>" : ""}
+      ${feedbackUnavailable ? '<span role="status">Player App feedback is temporarily unavailable.</span>' : ""}
+    </footer>` : ""}
   </article>`;
 }
 
@@ -82,10 +96,15 @@ export function handleSquadHistoryFilter(event) {
   const button = event.target.closest("[data-squad-history-filter]");
   const panel = button?.closest(".squad-profile-history");
   if (!panel) return false;
+  setSquadHistoryFilter(panel, button.dataset.squadHistoryFilter);
+  return true;
+}
 
-  const source = button.dataset.squadHistoryFilter;
-  for (const filter of panel.querySelectorAll("[data-squad-history-filter]")) {
-    filter.setAttribute("aria-pressed", String(filter === button));
+function setSquadHistoryFilter(panel, source) {
+  const filters = Array.from(panel.querySelectorAll("[data-squad-history-filter]"));
+  if (!filters.some((filter) => filter.dataset.squadHistoryFilter === source)) source = "all";
+  for (const filter of filters) {
+    filter.setAttribute("aria-pressed", String(filter.dataset.squadHistoryFilter === source));
   }
   for (const day of panel.querySelectorAll("[data-squad-history-day]")) {
     let hasVisibleEvents = false;
@@ -95,5 +114,40 @@ export function handleSquadHistoryFilter(event) {
     }
     day.hidden = !hasVisibleEvents;
   }
-  return true;
+}
+
+export function replaceSquadHistoryPanel(panel, markup) {
+  const documentRef = panel.ownerDocument;
+  const filter = panel.querySelector('[data-squad-history-filter][aria-pressed="true"]');
+  const opened = new Set(Array.from(panel.querySelectorAll("[data-squad-history-event] details[open]"),
+    (disclosure) => disclosure.closest("[data-squad-history-event]").dataset.squadHistoryEvent));
+  const active = documentRef.activeElement;
+  const focusInHistory = panel.contains(active);
+  const focusedEvent = focusInHistory && active.closest("[data-squad-history-event]")?.dataset.squadHistoryEvent;
+  const focusedFilter = focusInHistory && active.dataset.squadHistoryFilter;
+  const focusedAction = focusInHistory && ["more", "retry"].find((action) => active.hasAttribute(`data-squad-history-${action}`));
+  const modalBody = panel.closest(".squad-profile-modal-body");
+  const scrollTop = modalBody?.scrollTop;
+  const template = documentRef.createElement("template");
+  template.innerHTML = markup;
+  const next = template.content.firstElementChild;
+  panel.replaceWith(next);
+  setSquadHistoryFilter(next, filter?.dataset.squadHistoryFilter || "all");
+  let focusTarget;
+  for (const event of next.querySelectorAll("[data-squad-history-event]")) {
+    const disclosure = event.querySelector("details");
+    if (disclosure && opened.has(event.dataset.squadHistoryEvent)) disclosure.open = true;
+    if (focusedEvent && event.dataset.squadHistoryEvent === focusedEvent) focusTarget = event.querySelector("summary");
+  }
+  if (focusedFilter) {
+    focusTarget = Array.from(next.querySelectorAll("[data-squad-history-filter]"))
+      .find((button) => button.dataset.squadHistoryFilter === focusedFilter);
+  }
+  if (focusedAction) focusTarget = next.querySelector(`[data-squad-history-${focusedAction}]:not([disabled])`);
+  if (focusInHistory) {
+    focusTarget ||= next.closest("[role=dialog]")?.querySelector('[data-player-profile-tab="history"]');
+    focusTarget?.focus({ preventScroll: true });
+  }
+  if (modalBody) modalBody.scrollTop = scrollTop;
+  return next;
 }

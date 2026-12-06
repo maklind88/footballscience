@@ -165,9 +165,11 @@ export function createSquadProfileSupportRenderer({
     </article>`;
   };
 
-  const renderHistoryPanel = (player) => {
+  const renderHistoryPanel = (player, history = {}) => {
+    const limit = history.limit || 80;
     const playerEntries = createSquadPlayerHistoryTimeline({
       player,
+      activity: history.activity,
       profileChanges: getPlayerProfileChangeLog(player.id),
       medicalRecords: getMedicalPlayerRecords(player.id, { includeArchived: true }),
       medicalPlans: getMedicalPlayerInjuryPlans(player.id, { includeArchived: true }),
@@ -175,8 +177,18 @@ export function createSquadProfileSupportRenderer({
       getMedicalRtpPhaseOption,
       formatMedicalDateLabel,
       resolveActorLabel: resolvePlayerWorkActorLabel,
+      limit: limit + 1,
     });
-    return renderSquadPlayerHistory({ name: player.name, entries: playerEntries, escapeHtml });
+    return renderSquadPlayerHistory({
+      name: player.name,
+      entries: playerEntries.slice(0, limit),
+      loading: history.loading,
+      failedSources: history.failedSources,
+      limitedFeedback: history.limitedFeedback,
+      feedbackUnavailable: history.feedbackUnavailable,
+      hasOlderActivity: history.hasOlderActivity || playerEntries.length > limit,
+      escapeHtml,
+    });
   };
 
   const renderTabs = () => `

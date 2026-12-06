@@ -18,6 +18,7 @@ const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
+const { handleIdpPlayerHistory } = require("./idp-player-history.js");
 const { readStaffPlayerGoalAttempts } = require("./idp-goal-attempts.js");
 
 const IDP_SCHEMA = "footballscience-idp-v1";
@@ -1688,6 +1689,12 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
+  if (url.searchParams.get("action") === "player-history") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await handleIdpPlayerHistory({ actor, query: url.searchParams });
+    return sendJson(res, result.status, result.payload);
+  }
   const feedbackStatus = url.searchParams.get("action") === "player-feedback-status";
   if (feedbackStatus || url.searchParams.get("action") === "player-feedback") {
     res.setHeader("Cache-Control", "private, no-store");

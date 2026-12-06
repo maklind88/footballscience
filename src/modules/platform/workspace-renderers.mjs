@@ -257,7 +257,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     playerProfileCountsInSquad: deps.playerProfileCountsInSquad,
     renderPlayerProfileAvatarUpload,
     renderPlayerProfileFuturePanel: (player) => squadProfileSupportRenderer.renderFuturePanel(player),
-    renderPlayerProfileHistoryPanel: (player) => squadProfileSupportRenderer.renderHistoryPanel(player),
+    renderPlayerProfileHistoryPanel: squadProfileSupportRenderer.renderHistoryPanel,
     renderPlayerProfileMedicalPanel: (player) => squadProfileSupportRenderer.renderMedicalPanel(player),
     renderPlayerProfileOptionSet: (options, selectedKey) => squadProfileSupportRenderer.renderOptionSet(options, selectedKey),
     renderPlayerProfileRoleOptions: (selectedRole) => squadProfileSupportRenderer.renderRoleOptions(selectedRole),

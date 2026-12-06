@@ -28,9 +28,13 @@ function hasScope(row, scope) {
   return row?.organization_id === scope.organizationId && row.team_id === scope.teamId;
 }
 
+function matchesPlayerViewTarget(target, asset, scope) {
+  return hasScope(target, scope) && target.asset_id === asset.id && target.target_type === "player"
+    && target.access_level === "view" && Boolean(recipientIdOf(target.target_id));
+}
+
 function isPlayerViewTarget(target, asset, scope) {
-  return hasScope(target, scope) && target.asset_id === asset.id && target.status === "active"
-    && target.target_type === "player" && target.access_level === "view" && Boolean(recipientIdOf(target.target_id));
+  return matchesPlayerViewTarget(target, asset, scope) && target.status === "active";
 }
 
 function recipientDigest(ids) {
@@ -52,11 +56,21 @@ function exactPlayerViewRecipients(asset, targets, scope) {
     && asset.metadata.playerClipRecipientSha256 === recipientDigest(ids) ? ids : [];
 }
 
+function isPrimaryDeliveryTeam(platform, team, actorId) {
+  const primary = platform.scope?.primary;
+  const profile = platform.actor?.profile;
+  return platform.actor?.id === actorId && platform.actor.status === "active"
+    && Boolean(normalizeUuid(team.teamId) && normalizeUuid(team.organizationId))
+    && [primary?.teamId, profile?.primaryTeamId].every((id) => !id || id === team.teamId)
+    && [primary?.organizationId, profile?.primaryOrganizationId].every((id) => !id || id === team.organizationId);
+}
+
 async function playerDeliveryAccess(actor, {
   readScope = resolvePlatformActorScope,
   resolveTeam = resolvePerformanceTeam,
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
   includeTeamShared = false,
+  requirePrimaryTeam = false,
 } = {}) {
   const scope = actorScope(actor);
   if (!scope.actorId || scope.organizationId !== PLAYER_CLIP_SCOPE.organizationId || scope.teamId !== PLAYER_CLIP_SCOPE.teamId) {
@@ -66,7 +80,7 @@ async function playerDeliveryAccess(actor, {
     const platform = await readScope(actor);
     if (!platform.ok) return platform.status >= 500 ? unavailable : accessDenied;
     const team = await resolveTeam(platform, "read");
-    if (!team) return accessDenied;
+    if (!team || (requirePrimaryTeam && !isPrimaryDeliveryTeam(platform, team, scope.actorId))) return accessDenied;
     const canWrite = hasModulePermission(team.actor, "video-analysis", "write");
     const canReadClipBank = hasModulePermission(team.actor, "video-analysis", "read")
       && hasModulePermission(team.actor, "idp", "read");
@@ -249,7 +263,9 @@ async function validatePlayerClipResume({ clipId, recipientId, asset, targets, a
 
 module.exports = {
   exactPlayerViewRecipients,
+  hasScope,
   listPlayerClipDeliveryStatus,
+  matchesPlayerViewTarget,
   playerDeliveryAccess,
   recipientIdOf,
   unitDeliveryMetadata,

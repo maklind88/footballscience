@@ -181,15 +181,18 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
 
 for (const width of [1418, 1170, 390]) {
   test(`tool labels are not clipped and ball artwork fits its marker at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 767 });
+    await page.setViewportSize({ width, height: width === 1418 ? 756 : 767 });
     const { modal, errors } = await boot(page);
     const tools = modal.locator("[data-session-tactical-tool]");
     await expect(tools).toHaveCount(23);
     const toolbox = modal.locator(".session-tacticalboard-toolbox");
-    const erase = toolbox.getByRole("button", { name: "Erase", exact: true });
+    for (const [group, count] of [["Players", 5], ["Equipment", 6], ["Draw", 8], ["Shapes", 4]]) {
+      await expect(toolbox.getByRole("group", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
+    }
+    const lastTool = toolbox.getByRole("button", { name: "Circle", exact: true });
     const toolboxBounds = await toolbox.boundingBox();
-    const eraseBounds = await erase.boundingBox();
-    expect(eraseBounds.x + eraseBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
+    const lastToolBounds = await lastTool.boundingBox();
+    expect(lastToolBounds.x + lastToolBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
     const inspector = modal.locator(".session-tacticalboard-inspector");
     expect(await inspector.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
     const palette = inspector.getByRole("group", { name: "Quick colours", exact: true });
@@ -212,7 +215,7 @@ for (const width of [1418, 1170, 390]) {
     await expect(uploadControl).toHaveText("");
     await expect(upload).toHaveAttribute("accept", "image/*");
     if (width === 1418) {
-      expect(eraseBounds.y + eraseBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
+      expect(lastToolBounds.y + lastToolBounds.height).toBeLessThanOrEqual(toolboxBounds.y + toolboxBounds.height);
       const inspectorBounds = await inspector.boundingBox();
       const editorBounds = await modal.locator(".session-visual-board-editor").boundingBox();
       expect(inspectorBounds.width).toBeLessThanOrEqual(248.5);
@@ -236,7 +239,7 @@ for (const width of [1418, 1170, 390]) {
         return { fits: text.left >= box.left && text.right <= box.right + 1 && text.bottom <= box.bottom + 1,
           ellipsis: getComputedStyle(label).textOverflow };
       });
-      expect(layout.fits).toBe(true);
+      expect(layout.fits, await button.getAttribute("aria-label")).toBe(true);
       expect(layout.ellipsis).toBe("clip");
     }
     const ball = modal.locator('.session-tactical-marker[data-session-tactical-element-id="ball"]');

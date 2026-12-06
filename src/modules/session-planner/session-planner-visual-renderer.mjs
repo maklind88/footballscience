@@ -798,6 +798,7 @@ return "";
 }
 const toolGroups = [
 {
+id: "players",
 label: "Players",
 tools: [
 ["blue-player", "Blue"],
@@ -808,6 +809,7 @@ tools: [
 ],
 },
 {
+id: "equipment",
 label: "Equipment",
 tools: [
 ["cone", "Cone"],
@@ -816,13 +818,10 @@ tools: [
 ["mannequin", "Dummy"],
 ["pole", "Pole"],
 ["gate", "Gate"],
-["dashed-line", "Dashed Line"],
-["zone", "Zone"],
-["dashed-zone", "Dashed Box"],
-["ellipse", "Circle"],
 ],
 },
 {
+id: "draw",
 label: "Draw",
 tools: [
 ["arrow", "Arrow"],
@@ -833,6 +832,16 @@ tools: [
 ["freehand", "Free"],
 ["text", "Text"],
 ["remove", "Erase"],
+],
+},
+{
+id: "shapes",
+label: "Shapes",
+tools: [
+["dashed-line", "Dashed Line"],
+["zone", "Zone"],
+["dashed-zone", "Dashed Box"],
+["ellipse", "Circle"],
 ],
 },
 ];
@@ -902,12 +911,12 @@ return `
         </header>
         ${renderTacticalPlaybackControls(tacticalFrames, activeFrameId, escapeHtml)}
         <div class="session-tacticalboard-layout">
-          <aside class="session-tacticalboard-side session-tacticalboard-toolbox">
-            <div class="session-tacticalboard-tools" aria-label="Tacticalboard tools">
+          <aside class="session-tacticalboard-side session-tacticalboard-toolbox" aria-label="Tacticalboard tools">
+            <div class="session-tacticalboard-tools">
               ${toolGroups
                 .map((group) => `
-<div class="session-tacticalboard-tool-group">
-<span>${escapeHtml(group.label)}</span>
+<div class="session-tacticalboard-tool-group" data-tool-group="${group.id}" role="group" aria-label="${escapeHtml(group.label)}">
+<span aria-hidden="true">${escapeHtml(group.label)}</span>
 <div class="session-tacticalboard-tool-row">
 ${group.tools
 .map(([tool, label]) => `

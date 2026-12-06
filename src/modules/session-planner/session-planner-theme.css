@@ -2,6 +2,7 @@
 @import url("./session-planner-add-menu.css");
 @import url("./session-goalkeeper-plan.css");
 @import url("./session-goalkeeper-print.css");
+@import url("./session-planner-player-focus.css");
 
 .platform-session-view #sessionPlannerWorkspace {
   --module-shadow: none;
@@ -351,7 +352,7 @@
   outline-offset: -2px;
 }
 
-#sessionPlannerWorkspace .session-blocks-card > :is(.session-medical-availability, .session-exercise-list) {
+#sessionPlannerWorkspace .session-blocks-card > :is(.session-medical-availability, .session-exercise-list, [data-session-player-app-focus]) {
   min-width: 0;
   margin: 0;
   padding: .65rem 0;
@@ -501,7 +502,7 @@
   text-overflow: clip;
 }
 
-#sessionPlannerWorkspace .session-blocks-card :is(.session-medical-availability header span, .session-exercise-list h3) {
+#sessionPlannerWorkspace .session-blocks-card :is(.session-medical-availability header span, .session-exercise-list h3, .gm-position-focus h3) {
   margin: 0;
   color: var(--fs-text-strong) !important;
   font-size: .875rem;

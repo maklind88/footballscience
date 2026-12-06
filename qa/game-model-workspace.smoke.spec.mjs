@@ -246,6 +246,15 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await expect(position).toHaveValue("");
   await expect(position.locator("option:checked")).toHaveText(/Choose position/);
   await expect(sidebar.locator("[data-session-review-local]")).toHaveCount(0);
+  await expect(slot).toHaveCSS("border-top-width", "1px");
+  await expect(panel).toHaveCSS("border-top-width", "0px");
+  const exercisesHeading = sidebar.getByRole("heading", { name: "Exercises", exact: true });
+  await expect(panel.getByRole("heading", { name: "Player app focus", exact: true }))
+    .toHaveCSS("font-size", await exercisesHeading.evaluate((heading) => getComputedStyle(heading).fontSize));
+  await expect(panel.locator(".gm-position-filter")).toHaveCSS("display", "grid");
+  expect(await position.evaluate((select) => select.offsetLeft)).toBeGreaterThan(
+    await panel.locator(".gm-position-filter").evaluate((label) => label.offsetLeft),
+  );
   await position.selectOption("CMF-6");
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
@@ -254,6 +263,7 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await primary.selectOption(second.id);
   await expect(secondary.locator(`option[value="${second.id}"]`)).toHaveJSProperty("disabled", true);
   await secondary.selectOption(first.id);
+  expect(await panel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
 
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   await expect(position).toHaveValue("CMF-6");

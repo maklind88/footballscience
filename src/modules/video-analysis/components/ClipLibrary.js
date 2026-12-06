@@ -12,6 +12,7 @@ import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
 import { renderClipLibrarySavedFilters } from "./ClipLibrarySavedFilters.js";
+import { renderAdvancedAnalysisToggle, renderClipIntelligenceAdvanced } from "./ClipIntelligenceAdvanced.js";
 import { renderClipLibraryFacets } from "./ClipLibraryFacets.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { playerClipRecipients, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
@@ -300,8 +301,12 @@ export function renderClipLibrary(state = {}) {
           <span class="video-analysis-clip-library-controls__label" aria-hidden="true">Group by</span>
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
-        ${analysisResults ? "" : renderClipLibrarySavedFilters(state)}
+        <div class="video-analysis-clip-library-controls__tools">
+          ${analysisResults ? "" : renderClipLibrarySavedFilters(state)}
+          ${renderAdvancedAnalysisToggle(state.intelligence?.advancedOpen === true)}
+        </div>
       </section>
+      ${state.intelligence?.advancedOpen === true ? renderClipIntelligenceAdvanced(state) : ""}
       ${renderOrganizer(visibleSelected, clips.length, browse)}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">

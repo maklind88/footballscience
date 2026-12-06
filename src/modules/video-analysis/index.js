@@ -1666,6 +1666,7 @@ function paint(root, state) {
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
   const restoreClipLibraryFacet = preserveClipLibraryFacet(root);
   const focusedSavedFilter = root.querySelector("[data-clip-library-saved-filter]:focus");
+  const focusedAdvancedAnalysis = root.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]:focus');
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
@@ -1799,6 +1800,7 @@ function paint(root, state) {
   restoreClipLibrarySearch();
   restoreClipLibraryFacet();
   if (focusedSavedFilter) root.querySelector("[data-clip-library-saved-filter]")?.focus({ preventScroll: true });
+  if (focusedAdvancedAnalysis) root.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]')?.focus({ preventScroll: true });
   bindVideoLibraryDatePicker(root, date => {
     runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
   });
@@ -5735,7 +5737,8 @@ export function handleClick(event, context = {}) {
   }
   if (target.closest("[data-video-analysis-save-search]")) {
     const state = run.store.getState();
-    const queryText = state.activeAnalysisRoomTab === "clip-intelligence" ? String(state.intelligence?.queryText || "").trim() : "";
+    const queryText = target.closest("#clip-intelligence-advanced") || state.activeAnalysisRoomTab === "clip-intelligence"
+      ? String(state.intelligence?.queryText || "").trim() : "";
     const filters = state.filters;
     const search = {
       title: (queryText || filters?.search?.trim() || savedSearchTitle(filters)).slice(0, 180),

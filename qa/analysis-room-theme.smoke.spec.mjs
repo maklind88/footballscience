@@ -134,11 +134,12 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         if (name === "Clip Library") {
           await expectContrast(room.getByRole("searchbox", { name: "Search clips", exact: false }), "::placeholder");
           await expectContrast(room.getByRole("button", { name: "Clear filters", exact: true }));
+          await expectContrast(room.getByRole("button", { name: "Advanced analysis", exact: true }));
         }
         if (name === "Clip Intelligence") {
           const search = room.getByRole("searchbox", { name: "Search clips", exact: true });
           await expectContrast(search, "::placeholder");
-          await expectContrast(room.getByRole("button", { name: "Advanced analysis", exact: true }));
+          await expect(room.getByRole("button", { name: "Advanced analysis", exact: true })).toHaveCount(0);
           await search.fill("High Press");
           await expectContrast(room.getByRole("button", { name: "Search", exact: true }));
           await search.clear();

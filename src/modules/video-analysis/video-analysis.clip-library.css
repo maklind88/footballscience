@@ -123,6 +123,15 @@
   min-width: 0;
 }
 
+.video-analysis-clip-library-controls__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 6px;
+}
+
 .video-analysis-clip-library-controls__label {
   margin-inline-end: 6px;
   color: var(--clip-library-muted);

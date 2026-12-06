@@ -204,6 +204,7 @@ export function createClipIntelligenceController(options = {}) {
       const next = {
         ...state,
         activeAnalysisRoomTab: "match-report",
+        ...(useMatrix ? { intelligence: { ...state.intelligence, advancedOpen: false } } : {}),
         clipLibrary: {
           ...state.clipLibrary,
           analysisResults: results,
@@ -320,10 +321,14 @@ export function createClipIntelligenceController(options = {}) {
     const action = actionButton.dataset.videoAnalysisIntelligenceAction;
     if (action === "clear") clearQuery();
     else if (action === "toggle-advanced") {
-      getRuntime()?.store.update((state) => ({
+      const run = getRuntime();
+      const intelligence = run?.store.getState().intelligence;
+      const open = !intelligence?.advancedOpen;
+      run?.store.update((state) => ({
         ...state,
-        intelligence: { ...state.intelligence, advancedOpen: !state.intelligence?.advancedOpen },
+        intelligence: { ...state.intelligence, advancedOpen: open },
       }));
+      if (open && intelligence?.status !== "loading" && intelligence?.sourceScope !== "team-corpus") void loadCorpus();
       actionButton.ownerDocument.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]')?.focus({ preventScroll: true });
     } else if (action === "load") {
       const text = getRuntime()?.store.getState().intelligence?.interpretation?.text;
@@ -332,7 +337,10 @@ export function createClipIntelligenceController(options = {}) {
     } else if (action === "set-a") setCohort("cohortA");
     else if (action === "set-b") setCohort("cohortB");
     else if (action === "open-results") selectResults();
-    else if (action === "select-results") selectResults({ useMatrix: true });
+    else if (action === "select-results") {
+      selectResults({ useMatrix: true });
+      actionButton.ownerDocument.querySelector("[data-video-analysis-clip-library-clear-analysis]")?.focus();
+    }
     else if (action === "report") buildReport();
     return true;
   }

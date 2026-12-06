@@ -4,10 +4,13 @@ import {
   buildMatrixDrilldown,
   clipAnalysisAxes,
   clipAnalysisMetrics,
+  clipIntelligenceResultsInBrowseOrder,
 } from "../services/clipAnalyticsService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 import { renderClipSavedSearches } from "./ClipSavedSearches.js";
+import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
 const matrixModes = Object.freeze([
   { id: "phase-outcome", label: "Phase x Outcome" },
@@ -134,8 +137,15 @@ function renderComparison(comparison = null) {
   `;
 }
 
-export function renderClipIntelligenceAdvanced(state, results, loading) {
+export function renderAdvancedAnalysisToggle(open) {
+  return `<button type="button" class="video-analysis-intelligence-advanced-toggle" data-video-analysis-intelligence-action="toggle-advanced"
+    aria-expanded="${open}"${open ? ' aria-controls="clip-intelligence-advanced"' : ""}>${playerHeaderIcon("settings")}Advanced analysis</button>`;
+}
+
+export function renderClipIntelligenceAdvanced(state) {
   const intelligence = state.intelligence || {};
+  const loading = intelligence.status === "loading";
+  const results = clipIntelligenceResultsInBrowseOrder(state);
   const matrix = state.matrix || {};
   const corpus = intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
     ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []);
@@ -143,7 +153,12 @@ export function renderClipIntelligenceAdvanced(state, results, loading) {
   const drilldown = buildMatrixDrilldown(results, matrix);
   const comparison = buildCohortComparison(corpus, intelligence.cohortA, intelligence.cohortB);
   return `
-    <section id="clip-intelligence-advanced" class="video-analysis-intelligence-advanced" aria-label="Advanced analysis">
+    <section id="clip-intelligence-advanced" class="video-analysis-intelligence" aria-label="Advanced analysis" aria-busy="${loading}">
+      ${renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
+      ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
+      ${loading ? `<p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>` : ""}
+      ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
+      <div class="video-analysis-intelligence-advanced">
       <div class="video-analysis-intelligence-advanced__tools">
         ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave: Boolean(intelligence.queryText?.trim()) && !loading })}
         <div class="video-analysis-intelligence-advanced__commands">
@@ -164,9 +179,10 @@ export function renderClipIntelligenceAdvanced(state, results, loading) {
         ${renderComparison(comparison)}
       </div>
       <footer class="video-analysis-intelligence-actions">
-        <button type="button" data-video-analysis-intelligence-action="select-results" ${drilldown.clipCount && !loading ? "" : "disabled"}>Open matrix clips in Clip Library</button>
+        <button type="button" data-video-analysis-intelligence-action="select-results" ${drilldown.clipCount && !loading ? "" : "disabled"}>Show matrix clips</button>
         <button type="button" class="is-primary" data-video-analysis-intelligence-action="report" ${!loading && (results.length || comparison) ? "" : "disabled"}>Build analysis report</button>
       </footer>
+      </div>
     </section>
   `;
 }

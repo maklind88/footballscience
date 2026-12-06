@@ -1,47 +1,14 @@
 import { clipIntelligenceResultsInBrowseOrder, maxClipIntelligenceHandoff } from "../services/clipAnalyticsService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { renderClipIntelligenceAdvanced } from "./ClipIntelligenceAdvanced.js";
+import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml } from "./renderHelpers.js";
 
-const quickSearches = ["High Press", "Build Up", "Positive"];
 const previewLimit = 8;
 
 function clipCountLabel(count) {
   return `${count} ${count === 1 ? "clip" : "clips"}`;
-}
-
-function renderSearch(intelligence, loading) {
-  const hasText = Boolean(intelligence.queryText?.trim());
-  return `
-    <form class="video-analysis-intelligence-query" role="search" aria-label="Clip Intelligence search" data-video-analysis-intelligence-search>
-      <label class="video-analysis-intelligence-query__field">
-        ${playerHeaderIcon("search")}
-        <input type="search" aria-label="Search clips" placeholder="Player, match or action" data-video-analysis-intelligence-query value="${escapeHtml(intelligence.queryText || "")}">
-      </label>
-      <button type="submit" class="is-primary" ${hasText && !loading ? "" : "disabled"}>Search</button>
-      <button type="button" class="video-analysis-intelligence-query__clear" data-video-analysis-intelligence-action="clear"
-        aria-label="Clear search" title="Clear search" ${hasText || intelligence.active ? "" : "disabled"}>${playerHeaderIcon("x")}</button>
-    </form>
-  `;
-}
-
-function renderSearchContext(intelligence, loading) {
-  if (!intelligence.active && !intelligence.queryText?.trim() && !loading) {
-    return `<div class="video-analysis-intelligence-quick" role="group" aria-label="Quick searches">
-      <span aria-hidden="true">Quick searches</span>
-      ${quickSearches.map((label) => `<button type="button" data-video-analysis-intelligence-quick-search="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join("")}
-    </div>`;
-  }
-  const request = intelligence.interpretation || {};
-  const chips = request.mode === "comparison"
-    ? [...(request.cohortA?.chips || []), ...(request.cohortB?.chips || [])]
-    : request.chips || [];
-  if (!chips.length || loading) return "";
-  return `<div class="video-analysis-intelligence-chips" aria-label="Applied search">
-    ${[...new Set(chips.map(({ label }) => label))].slice(0, 12).map((label) => `<span>${escapeHtml(label)}</span>`).join("")}
-  </div>`;
 }
 
 function renderResult(clip) {
@@ -89,18 +56,14 @@ export function renderClipIntelligence(state = {}) {
   const intelligence = state.intelligence || {};
   const loading = intelligence.status === "loading";
   const results = clipIntelligenceResultsInBrowseOrder(state);
-  const advanced = intelligence.advancedOpen === true;
   return `
     <section class="video-analysis-intelligence" data-video-analysis-intelligence aria-labelledby="clip-intelligence-heading">
       <header class="video-analysis-intelligence-header">
         <h2 id="clip-intelligence-heading">Clip Intelligence</h2>
-        <button type="button" class="video-analysis-intelligence-advanced-toggle" data-video-analysis-intelligence-action="toggle-advanced"
-          aria-expanded="${advanced}" ${advanced ? 'aria-controls="clip-intelligence-advanced"' : ""}>${playerHeaderIcon("settings")}Advanced analysis</button>
       </header>
-      ${renderSearch(intelligence, loading)}
-      ${renderSearchContext(intelligence, loading)}
+      ${renderClipIntelligenceSearch(intelligence, loading)}
+      ${renderClipIntelligenceSearchContext(intelligence, loading)}
       ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
-      ${advanced ? renderClipIntelligenceAdvanced(state, results, loading) : ""}
       ${renderResults(intelligence, results, loading)}
     </section>
   `;

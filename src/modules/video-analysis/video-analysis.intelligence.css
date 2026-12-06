@@ -85,13 +85,30 @@
   background-color: var(--intelligence-surface);
 }
 
-#analysisRoomWorkspace .video-analysis-intelligence :is(.video-analysis-intelligence-query button, .video-analysis-intelligence-advanced-toggle, .video-analysis-intelligence-results button) {
+#analysisRoomWorkspace .video-analysis-intelligence-advanced-toggle,
+#analysisRoomWorkspace .video-analysis-intelligence :is(.video-analysis-intelligence-query button, .video-analysis-intelligence-results button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   font-size: 12px;
   font-weight: 650;
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-advanced-toggle {
+  border-color: var(--clip-library-line, #dbe0e5);
+  color: var(--clip-library-ink, #17202a);
+  background: var(--clip-library-surface, #fff);
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-advanced-toggle[aria-expanded="true"] {
+  border-color: var(--fs-control-action, #175bcc);
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-advanced-toggle svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence :is(.video-analysis-intelligence-query, .video-analysis-intelligence-header, .video-analysis-intelligence-results) svg {

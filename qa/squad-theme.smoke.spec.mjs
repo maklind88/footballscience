@@ -751,11 +751,19 @@ for (const width of [1440, 1024, 390, 320]) {
       const roleMenu = dialog.locator("[data-squad-secondary-role-menu]");
       await expect(roleTrigger).toContainText(/LB.*6/);
       await expect(roleMenu).toBeHidden();
+      const primaryBounds = await primaryRole.boundingBox();
+      const secondaryBounds = await roleTrigger.boundingBox();
+      expect(secondaryBounds.x).toBeGreaterThan(primaryBounds.x + primaryBounds.width);
+      expect(Math.abs(secondaryBounds.y - primaryBounds.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(secondaryBounds.width - primaryBounds.width)).toBeLessThanOrEqual(1);
       const collapsedHeight = (await roleField.boundingBox()).height;
       expect(collapsedHeight).toBeLessThanOrEqual(72);
 
+      await primaryRole.press("Tab");
+      await expect(roleTrigger).toBeFocused();
       await roleTrigger.press("Enter");
       await expect(roleMenu).toBeVisible();
+      expect((await roleMenu.boundingBox()).width).toBeGreaterThan(secondaryBounds.width);
       expect((await roleField.boundingBox()).height).toBeCloseTo(collapsedHeight, 0);
       const selectedRole = roleMenu.locator(".squad-secondary-role-option > input:checked + .squad-secondary-role-chip").first();
       await expect(selectedRole).toHaveText("LB");

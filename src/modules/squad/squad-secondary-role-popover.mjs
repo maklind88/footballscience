@@ -15,7 +15,8 @@ export function prepareSecondaryRolePopover(event) {
   const menu = trigger.closest(fieldSelector)?.querySelector(menuSelector);
   if (!menu || menu.matches(":popover-open")) return true;
 
-  const { left, top, bottom, width } = trigger.getBoundingClientRect();
+  const { top, bottom } = trigger.getBoundingClientRect();
+  const { left, width } = trigger.closest(".squad-overview-fields").getBoundingClientRect();
   const { clientWidth, clientHeight } = trigger.ownerDocument.documentElement;
   const margin = 8;
   const menuWidth = Math.min(width, clientWidth - margin * 2);

@@ -102,12 +102,27 @@ export function createSquadProfileSelectedRenderer({
               <span>Position</span>
               <input name="position" value="${escapeHtml(player.position)}" ${disabled} />
             </label>
-            <label class="squad-tab-field-overview">
-              <span>Primary role</span>
-              <select class="squad-role-select" name="primaryRole" ${disabled}>
-                ${renderPlayerProfileRoleOptions(player.primaryRole)}
-              </select>
-            </label>
+            <div class="squad-overview-role-pair">
+              <label class="squad-tab-field-overview">
+                <span>Primary role</span>
+                <select class="squad-role-select" name="primaryRole" ${disabled}>
+                  ${renderPlayerProfileRoleOptions(player.primaryRole)}
+                </select>
+              </label>
+              <fieldset class="squad-tab-field-overview squad-secondary-role-field">
+                <legend>Secondary roles</legend>
+                <button type="button" class="squad-secondary-role-trigger" data-squad-secondary-role-trigger
+                  aria-label="Secondary roles" aria-describedby="squadSecondaryRoleCaption" aria-expanded="false" title="${secondaryCaption}"
+                  popovertarget="${squadSecondaryRolePopoverId}" ${disabled}>
+                  <span id="squadSecondaryRoleCaption" data-squad-secondary-role-caption>${secondaryCaption}</span>
+                </button>
+                <div id="${squadSecondaryRolePopoverId}" class="squad-secondary-role-menu" data-squad-secondary-role-menu popover="auto">
+                  <div class="squad-secondary-role-picker">
+                    ${renderPlayerProfileSecondaryRoleChoices(secondaryRoles, { disabled: !canEdit, primaryRole: player.primaryRole })}
+                  </div>
+                </div>
+              </fieldset>
+            </div>
             <label class="squad-tab-field-overview">
               <span>Role group</span>
               <select name="roleGroup" ${disabled}>
@@ -121,19 +136,6 @@ export function createSquadProfileSelectedRenderer({
               </select>
             </label>
           </div>
-          <fieldset class="squad-tab-field-overview squad-secondary-role-field">
-            <legend>Secondary roles</legend>
-            <button type="button" class="squad-secondary-role-trigger" data-squad-secondary-role-trigger
-              aria-label="Secondary roles" aria-describedby="squadSecondaryRoleCaption" aria-expanded="false" title="${secondaryCaption}"
-              popovertarget="${squadSecondaryRolePopoverId}" ${disabled}>
-              <span id="squadSecondaryRoleCaption" data-squad-secondary-role-caption>${secondaryCaption}</span>
-            </button>
-            <div id="${squadSecondaryRolePopoverId}" class="squad-secondary-role-menu" data-squad-secondary-role-menu popover="auto">
-              <div class="squad-secondary-role-picker">
-                ${renderPlayerProfileSecondaryRoleChoices(secondaryRoles, { disabled: !canEdit, primaryRole: player.primaryRole })}
-              </div>
-            </div>
-          </fieldset>
         </section>
         <section class="squad-overview-group squad-overview-roster">
           ${overviewHeading("roster", "Roster &amp; availability")}

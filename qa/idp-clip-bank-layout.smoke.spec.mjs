@@ -114,7 +114,7 @@ for (const width of [1450, 768, 390]) {
       {
         id: "clip-2", playerId: "p1", clipInstanceId: defendingId, match_title: "NCC - Denver",
         event_type: "match", created_at: "2026-11-01T17:00:00Z", phase: "In Possession", sub_phase: "Player",
-        startMs: 9000, endMs: 15000,
+        startMs: 9000, endMs: 15000, outcome: "Development",
       },
     ];
     await openBank();
@@ -134,6 +134,9 @@ for (const width of [1450, 768, 390]) {
     await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
     const receiptBox = await viewed.boundingBox();
     expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);
+    const development = defending.getByText("Development", { exact: true });
+    await expect(development).toBeVisible();
+    expect(await development.evaluate((label) => label.scrollWidth - label.clientWidth)).toBe(0);
     await defending.getByRole("button", { name: "View delivery status" }).click();
     const receiptDialog = page.getByRole("dialog", { name: "Share clip", exact: true });
     await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
@@ -364,14 +367,17 @@ for (const width of [1450, 768, 390]) {
       expect(principleSaves).toBe(3);
     }
 
+    const outcomes = ["Development", "Positive", "Neutral"];
     clipBank = Array.from({ length: 28 }, (_, index) => ({
       id: `clip-${index + 1}`,
       playerId: "p1",
       videoTitle: `Training session ${index + 1} — first-team progression against high pressure`,
       subPhase: "Receive beyond the first line while keeping the next passing lane open",
       matchDate: `2026-11-${String(index + 1).padStart(2, "0")}`,
-      outcome: "Positive",
-      miniGamePrinciples: ["Create a free player behind the first line", "Find the third player", "Keep the far side available"].map((label) => ({ label })),
+      outcome: outcomes[index] || "Positive",
+      miniGamePrinciples: index < outcomes.length ? [] : [
+        "Create a free player behind the first line", "Find the third player", "Keep the far side available",
+      ].map((label) => ({ label })),
       startMs: 2_624_000,
       endMs: 2_639_000,
     }));
@@ -390,6 +396,22 @@ for (const width of [1450, 768, 390]) {
     await bank.getByRole("button", { name: "Show 4 more" }).click();
     await expect(rows).toHaveCount(28);
     await expect(bank.getByRole("button", { name: "Show 4 more" })).toHaveCount(0);
+    const outcomeWidths = await Promise.all(outcomes.map(async (outcome, index) => {
+      const button = bank.locator(`[data-idp-clip-play="clip-${index + 1}"]`);
+      const label = button.locator(".idp-clip-bank-row__meta > .is-outcome");
+      await expect(label).toHaveText(outcome);
+      return label.evaluate((element) => ({
+        width: element.getBoundingClientRect().width,
+        wrapperWidth: element.parentElement.getBoundingClientRect().width,
+        overflow: element.scrollWidth - element.clientWidth,
+      }));
+    }));
+    for (const { width: labelWidth, wrapperWidth, overflow } of outcomeWidths) {
+      expect(wrapperWidth).toBeCloseTo(labelWidth);
+      expect(overflow).toBe(0);
+    }
+    const [developmentWidth, positiveWidth, neutralWidth] = outcomeWidths.map(({ width }) => width);
+    expect(developmentWidth).toBeGreaterThan(Math.max(positiveWidth, neutralWidth));
     await bank.getByRole("searchbox").fill("Training session 1 —");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("2026-11-01");

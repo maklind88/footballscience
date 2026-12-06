@@ -172,7 +172,7 @@
 .idp-clip-bank-row__details {
   align-items: center;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 28%);
+  grid-template-columns: minmax(0, 1fr) max-content fit-content(28%);
   gap: 12px;
   min-width: 0;
 }
@@ -214,6 +214,8 @@
 .idp-clip-bank-row__meta {
   display: flex;
   gap: 4px;
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
 }
@@ -630,7 +632,7 @@
 
 @container idp-clip-list (max-width: 760px) {
   .idp-clip-bank-row__details {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 12.5rem);
+    grid-template-columns: minmax(0, 1fr) fit-content(12.5rem);
     gap: 3px 10px;
   }
 

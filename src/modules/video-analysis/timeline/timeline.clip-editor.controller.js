@@ -1,5 +1,5 @@
 import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
-import { clipTimingInMs, clipTimingIssue, formatClipSeconds } from "./timeline.clip-timing.js";
+import { clipTimingInMs, clipTimingIssue, formatClipSeconds, formatClipTiming } from "./timeline.clip-timing.js";
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
 import { createClipReview, formatClipSourceRange, readClipEditorDraft, renderClipReview } from "./timeline.clip-review.js";
@@ -65,11 +65,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
   const field = name => dialog?.querySelector(`[data-video-analysis-timeline-edit-field="${name}"]`);
   const disablePairOverlay = () => dialog?.querySelector(':is([data-player-pair-toggle], [data-body-motion-toggle])[aria-pressed="true"]')?.click();
-  const readTiming = () => clipTimingInMs({
+  const readTiming = (originalClip = activeClip) => clipTimingInMs({
     startMs: field("startMs").value,
     endMs: field("endMs").value,
     duration: field("duration").value,
-  });
+  }, originalClip);
   const previewTiming = () => {
     const timing = readTiming();
     return clipTimingIssue(timing) ? { startMs: NaN, endMs: NaN } : timing;
@@ -327,7 +327,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const name = event.target.dataset.videoAnalysisTimelineEditField;
     if (!name && !event.target.hasAttribute("data-video-analysis-timeline-edit-principle")) return;
     if (["startMs", "endMs", "duration"].includes(name)) {
-      const { startMs, endMs, durationMs } = readTiming();
+      const { startMs, endMs, durationMs } = readTiming(null);
       if (name === "duration") {
         if (durationMs > 0 && Number.isSafeInteger(startMs + durationMs)) field("endMs").value = formatClipSeconds(startMs + durationMs);
       } else {
@@ -362,9 +362,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       field("subPhase").focus();
       throw new Error("Choose a sub-phase.");
     }
-    field("startMs").value = formatClipSeconds(timing.startMs);
-    field("endMs").value = formatClipSeconds(timing.endMs);
-    field("duration").value = formatClipSeconds(timing.durationMs);
+    for (const [name, value] of Object.entries(formatClipTiming(timing))) field(name).value = value;
   }
 
   function applyReviewDrafts() {
@@ -372,7 +370,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     // Validate every draft before replacing any local clip version.
     const versions = review.entries.filter(entry => entry.draft).map(entry => {
       const fields = entry.draft.fields;
-      const timing = clipTimingInMs(fields);
+      const timing = clipTimingInMs(fields, entry.clip);
       const { startMs, endMs } = timing;
       const total = clipSourceDuration(getState(), entry.clip);
       if (clipTimingIssue(timing, total)) {

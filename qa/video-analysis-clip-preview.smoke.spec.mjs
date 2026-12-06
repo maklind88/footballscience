@@ -268,7 +268,7 @@ test("shuttle restores playback after idle and Pause interrupts an active gestur
   await open(page);
   const video = page.locator(preview), surface = page.locator(".video-analysis-clip-editor__media");
   await edit(page);
-  await fieldLocator(page, "duration").fill("3.8");
+  await fieldLocator(page, "duration").fill("4");
   await back(page);
   await page.locator("[data-clip-preview-seek]").fill("50");
   await video.evaluate(el => { el.playbackRate = 1.25; el.muted = true; });

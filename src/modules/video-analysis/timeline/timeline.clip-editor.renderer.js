@@ -10,7 +10,7 @@ import { renderClipPrinciples, renderClipPrincipleTool } from "./timeline.clip-p
 import { renderReviewPlaylist, renderReviewPlaylistIdentity, renderReviewPlaylistTools } from "./timeline.playlist.controller.js";
 import { renderPlayerPairTool, renderPlayerPairOverlay } from "./timeline.player-pair.view.js";
 import { renderClipDrawToggle, renderClipDrawingOverlay } from "./timeline.clip-drawing.view.js";
-import { formatClipSeconds } from "./timeline.clip-timing.js";
+import { formatClipTiming } from "./timeline.clip-timing.js";
 
 export function formatClipEditorTime(ms = 0) {
   const value = Math.max(0, Math.round(ms));
@@ -22,7 +22,7 @@ export function formatClipEditorTime(ms = 0) {
 function timeField(label, name, value) {
   return `<label><span>${label}</span>
     <span class="video-analysis-clip-editor__seconds">
-      <input type="text" inputmode="decimal" required autocomplete="off" aria-label="${label} (s)" data-video-analysis-timeline-edit-field="${name}" value="${formatClipSeconds(value)}">
+      <input type="text" inputmode="numeric" pattern="[0-9]+" required autocomplete="off" aria-label="${label} (s)" data-video-analysis-timeline-edit-field="${name}" value="${value}">
       <span aria-hidden="true">s</span>
     </span>
   </label>`;
@@ -37,6 +37,7 @@ export function clipEditorSubPhaseOptions(phase, current = "") {
 export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, title = "", review = null, playlist = null, returnToLibrary = false, presenting = false } = {}) {
   const start = getClipStartMs(clip);
   const end = getClipEndMs(clip);
+  const timing = formatClipTiming(clip);
   const subPhase = clip.subPhase || clip.sub_phase || "";
   const phase = phaseForSubPhase(subPhase, clip.phase);
   const phases = [...new Set([phase, ...videoAnalysisPhases])].filter(Boolean);
@@ -99,9 +100,9 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
       <fieldset class="video-analysis-clip-editor__timing-panel" aria-label="Clip timing" ${canEdit ? "" : "disabled"}>
         <legend>Timing</legend>
         <div class="video-analysis-clip-editor__timing">
-          ${timeField("Start", "startMs", start)}
-          ${timeField("End", "endMs", end)}
-          ${timeField("Duration", "duration", end - start)}
+          ${timeField("Start", "startMs", timing.startMs)}
+          ${timeField("End", "endMs", timing.endMs)}
+          ${timeField("Duration", "duration", timing.duration)}
         </div>
       </fieldset>
       <fieldset class="video-analysis-clip-editor__metadata" ${canEdit ? "" : "disabled"}>

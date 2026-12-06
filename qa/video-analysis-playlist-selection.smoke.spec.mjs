@@ -95,8 +95,8 @@ test("saved playlist preserves ordering and local edits after reopening without 
   await page.getByRole("button", { name: "Edit clip", exact: true }).click();
   await field(page, "note").fill("Only in this playlist");
   await field(page, "tags").fill("presentation, coaching");
-  await field(page, "startMs").fill("0,501");
-  await field(page, "duration").fill("0.999");
+  await field(page, "startMs").fill("0");
+  await field(page, "duration").fill("1");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");
   expect(await writes(page)).toEqual([]);
@@ -107,7 +107,7 @@ test("saved playlist preserves ordering and local edits after reopening without 
   const saved = (await writes(page)).at(-1).body.timeline;
   expect(saved.rows.at(-1).clipIds).toEqual([id(1), id(4), id(2), id(3)]);
   expect(saved.rows.at(-1).query.clipEdits[id(1)]).toMatchObject({
-    note: "Only in this playlist", startMs: 501, endMs: 1500,
+    note: "Only in this playlist", startMs: 0, endMs: 1000,
   });
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator("[data-video-analysis-playlist-row]")).toHaveCount(0);
@@ -118,8 +118,8 @@ test("saved playlist preserves ordering and local edits after reopening without 
   await expect(popup(page)).toBeVisible();
   expect(await queueIds(page)).toEqual([id(1), id(4), id(2), id(3)]);
   await expect(field(page, "note")).toHaveValue("Only in this playlist");
-  await expect(field(page, "startMs")).toHaveValue("0.501");
-  await expect(field(page, "endMs")).toHaveValue("1.5");
+  await expect(field(page, "startMs")).toHaveValue("0");
+  await expect(field(page, "endMs")).toHaveValue("1");
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await savedRow.focus();
   await page.keyboard.press("Delete");
@@ -391,7 +391,7 @@ test("a later invalid draft cannot partially apply earlier edits", async ({ page
   await row(page, "High Press").dblclick();
   await page.getByRole("button", { name: "Edit clip", exact: true }).click();
   await field(page, "note").fill("First draft");
-  await field(page, "startMs").fill("0.5");
+  await field(page, "startMs").fill("0");
   await page.getByRole("button", { name: "Back to video", exact: true }).click();
   await queue(page).nth(1).click();
   await page.getByRole("button", { name: "Edit clip", exact: true }).click();
@@ -403,10 +403,10 @@ test("a later invalid draft cannot partially apply earlier edits", async ({ page
   await expect(queue(page).first().locator("[data-clip-review-dirty]")).toBeVisible();
   await queue(page).first().click();
   await expect(field(page, "note")).toHaveValue("First draft");
-  await expect(field(page, "startMs")).toHaveValue("0.5");
+  await expect(field(page, "startMs")).toHaveValue("0");
   await queue(page).nth(1).click();
   await page.getByRole("button", { name: "Edit clip", exact: true }).click();
-  await field(page, "endMs").fill("2.6");
+  await field(page, "endMs").fill("4");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");

@@ -306,12 +306,12 @@ test('drag swaps occupied positions with picker open, moves to empty positions, 
   expect((await assignments(page))[0]).toEqual({gk:'p2',st:'p1'});
 });
 
-test('drag cancellation, other boards, concurrent changes and failed saves never silently replace positions', async ({page}) => {
+test('drag cancellation, outside drops, concurrent changes and failed saves never silently replace positions', async ({page}) => {
   await open(page); await insert(page);
   const slot = id => board(page).first().locator(`[data-lineup-slot="${id}"]`);
   await slot('gk').click(); await choose(page,'p1'); await page.keyboard.press('Escape');
   const before = await assignments(page);
-  await dragSlot(page,slot('gk'),board(page).nth(1).locator('[data-lineup-slot="gk"]'));
+  await dragSlot(page,slot('gk'),page.locator('.presentation-control-bar'));
   expect(await assignments(page)).toEqual(before);
   const a=await slot('gk').boundingBox(), b=await slot('st').boundingBox();
   async function start() {
@@ -349,4 +349,64 @@ test('touch drag moves one player without moving the lineup board', async ({page
   expect((await assignments(page))[0]).toEqual({st:'p1'});
   expect(await board(page).boundingBox()).toEqual(before);
   await session.detach();
+});
+
+test('drag between lineups moves to empty positions and swaps occupied positions atomically', async ({page}) => {
+  await open(page); await insert(page);
+  const slot = (n,id) => board(page).nth(n).locator(`[data-lineup-slot="${id}"]`);
+  await slot(0,'gk').click(); await choose(page,'p1'); await choose(page,'p2'); await page.keyboard.press('Escape');
+  await slot(1,'gk').click(); await choose(page,'p3'); await page.keyboard.press('Escape');
+  await board(page).nth(1).getByLabel('Red formation',{exact:true}).selectOption('3-5-2');
+  const before = await assignments(page);
+  await dragSlot(page,slot(0,'gk'),slot(1,'gk'));
+  expect(await assignments(page)).toEqual([{gk:'p3',lb:'p2'},{gk:'p1'}]);
+  await page.keyboard.press('ControlOrMeta+z'); expect(await assignments(page)).toEqual(before);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await assignments(page)).toEqual([{gk:'p3',lb:'p2'},{gk:'p1'}]);
+  await dragSlot(page,slot(0,'lb'),slot(1,'lwb'));
+  expect(await assignments(page)).toEqual([{gk:'p3'},{gk:'p1',lwb:'p2'}]);
+  await open(page);
+  expect(await assignments(page)).toEqual([{gk:'p3'},{gk:'p1',lwb:'p2'}]);
+  await page.evaluate(()=>window.failWrite=true);
+  await dragSlot(page,slot(0,'gk'),slot(1,'lwb'));
+  expect(await assignments(page)).toEqual([{gk:'p3'},{gk:'p1',lwb:'p2'}]);
+  await expect(board(page).first().locator('[data-lineup-color-status]')).toContainText('could not be saved');
+});
+
+test('cross-lineup drops retain both teams when duplicates or a concurrent destination edit prevent a swap', async ({page}) => {
+  await open(page); await insert(page);
+  const slot = (n,id) => board(page).nth(n).locator(`[data-lineup-slot="${id}"]`);
+  await slot(0,'gk').click(); await choose(page,'p1'); await page.keyboard.press('Escape');
+  await slot(1,'gk').click(); await choose(page,'p1'); await choose(page,'p2'); await page.keyboard.press('Escape');
+  const before=await assignments(page);
+  await dragSlot(page,slot(0,'gk'),slot(1,'lb'));
+  expect(await assignments(page)).toEqual(before);
+  await expect(board(page).first().locator('[data-lineup-color-status]')).toContainText('already has a position');
+  const a=await slot(0,'gk').boundingBox(), b=await slot(1,'st').boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2); await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:6});
+  await page.evaluate(() => { window.controller.writeDeckForDate('2026-11-06', d => ({...d, textBoxes:{...d.textBoxes,'teams-test':d.textBoxes['teams-test'].map((box,i)=> i !== 1 ? box : {...box,lineup:{gk:'p3',lb:'p2'}})}})); });
+  await page.mouse.up();
+  expect(await assignments(page)).toEqual([{gk:'p1'},{gk:'p3',lb:'p2'}]);
+});
+
+test('visible players swap and move with three overlapping boards and repeated bib colors', async ({page}) => {
+  await open(page); await insert(page);
+  await page.evaluate(() => {
+    window.controller.writeDeckForDate('2026-11-06', d => {
+      const boards=d.textBoxes['teams-test'];
+      return {...d,textBoxes:{...d.textBoxes,'teams-test':[
+        {...boards[0],id:'background-lineup',text:'Red',x:22,y:4,width:60,height:84,lineup:{gk:'p4'}},
+        {...boards[0],text:'Red',lineup:{gk:'p1',rcb:'p2'}},
+        {...boards[1],text:'Blue',lineup:{gk:'p3'}},
+      ]}};
+    }); window.controller.render();
+  });
+  const slot=(n,id)=>board(page).nth(n).locator(`[data-lineup-slot="${id}"]`);
+  await dragSlot(page,slot(1,'gk'),slot(1,'rcb'));
+  expect(await assignments(page)).toEqual([{gk:'p4'},{gk:'p2',rcb:'p1'},{gk:'p3'}]);
+  await dragSlot(page,slot(1,'gk'),slot(2,'gk'));
+  expect(await assignments(page)).toEqual([{gk:'p4'},{gk:'p3',rcb:'p1'},{gk:'p2'}]);
+  await dragSlot(page,slot(1,'rcb'),slot(2,'st'));
+  expect(await assignments(page)).toEqual([{gk:'p4'},{gk:'p3'},{gk:'p2',st:'p1'}]);
 });

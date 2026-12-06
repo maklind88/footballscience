@@ -84,18 +84,34 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     if (!context().slide.textBoxes?.some(b => b.id === additions[0].id)) { report('Could not save the lineup. Please try again.'); return; }
     select(slide.id, additions[0].id); render();
   }
-  function movePlayer(slide, box, slot, playerId) {
-    const next = assignLineupBoardPlayer(box.lineup, slot, playerId, box.formation);
-    const failure = () => {
+  function movePlayer(slide, box, slot, playerId, targetBox = box, sourceSlot) {
+    const sameBoard = targetBox.id === box.id;
+    const source = normalizeLineupBoard(box.lineup, box.formation);
+    const destination = normalizeLineupBoard(targetBox.lineup, targetBox.formation);
+    const replacedPlayer = destination[slot];
+    const next = sameBoard ? assignLineupBoardPlayer(source, slot, playerId, box.formation) : { ...source };
+    const targetNext = sameBoard ? next : { ...destination, [slot]: playerId };
+    const failure = (message = 'Position change could not be saved. Try again.') => {
       const board = [...getRoot().querySelectorAll('[data-lineup-board]')].find(el => el.dataset.lineupBoard === box.id)?.closest('.presentation-lineup-board');
       const status = board?.querySelector('[data-lineup-color-status]');
-      if (status) status.textContent = 'Position change could not be saved. Try again.';
+      if (status) status.textContent = message;
     };
-    try { updateBoxes(slide.id, boxes => boxes.map(b => b.id === box.id ? { ...b, lineup: next } : b)); }
+    if (!sameBoard) {
+      if (replacedPlayer === playerId) return;
+      if (Object.entries(destination).some(([id, value]) => id !== slot && value === playerId)
+          || (replacedPlayer && Object.entries(source).some(([id, value]) => id !== sourceSlot && value === replacedPlayer))) {
+        failure('This player already has a position in that lineup. Move them there first.'); return;
+      }
+      if (replacedPlayer) next[sourceSlot] = replacedPlayer;
+      else delete next[sourceSlot];
+    }
+    const changes = new Map([[box.id, normalizeLineupBoard(next, box.formation)],
+      [targetBox.id, normalizeLineupBoard(targetNext, targetBox.formation)]]);
+    try { updateBoxes(slide.id, boxes => boxes.map(b => changes.has(b.id) ? { ...b, lineup: changes.get(b.id) } : b)); }
     catch { failure(); return; }
-    const saved = context().slide?.textBoxes?.find(b => b.id === box.id);
-    if (JSON.stringify(normalizeLineupBoard(saved?.lineup, box.formation)) !== JSON.stringify(next)) { failure(); return; }
-    close(); select(slide.id, box.id); render();
+    const saved = context().slide?.textBoxes || [];
+    if ([...changes].some(([id, lineup]) => JSON.stringify(saved.find(b => b.id === id)?.lineup) !== JSON.stringify(lineup))) { failure(); return; }
+    close(); select(slide.id, targetBox.id); render();
   }
   function click(event) {
     if (drag.consumeClick()) { event.preventDefault(); return true; }

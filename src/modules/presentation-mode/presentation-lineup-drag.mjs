@@ -1,6 +1,7 @@
 // Pointer gestures only. The editor owns assignments, undo and persistence.
 export function createLineupDrag({ getRoot, getModel, commit }) {
   let drag = null, blockedClickUntil = 0;
+  const snapshot = box => JSON.stringify([box?.formation, box?.lineup]);
   const scope = model => `${model.meetingType}:${model.dateValue}:${model.slides[model.slideIndex]?.id}`;
   function cancel() {
     if (!drag) return false;
@@ -25,7 +26,7 @@ export function createLineupDrag({ getRoot, getModel, commit }) {
     drag = { source, pointer: event.pointerId, x: event.clientX, y: event.clientY,
       scope: scope(model), boxId: box.id, slot: source.dataset.lineupSlot,
       playerId: box.lineup[source.dataset.lineupSlot], formation: box.formation,
-      assignments: JSON.stringify(box.lineup), moved: false };
+      assignments: JSON.stringify(box.lineup), targets: new Map(slide.textBoxes.filter(b => b.kind === 'lineup').map(b => [b.id, snapshot(b)])), moved: false };
     return true;
   }
   function move(event) {
@@ -49,20 +50,23 @@ export function createLineupDrag({ getRoot, getModel, commit }) {
     drag.ghost.style.left = `${event.clientX}px`; drag.ghost.style.top = `${event.clientY}px`;
     const hit = getRoot().ownerDocument.elementFromPoint(event.clientX,event.clientY)?.closest('[data-lineup-slot]');
     drag.drop?.classList.remove('is-lineup-drop-target');
-    drag.drop = hit?.dataset.lineupBoard === drag.boxId && hit.dataset.lineupSlot !== drag.slot ? hit : null;
+    drag.drop = hit && getRoot().contains(hit) && (hit.dataset.lineupBoard !== drag.boxId || hit.dataset.lineupSlot !== drag.slot) ? hit : null;
     drag.drop?.classList.add('is-lineup-drop-target');
   }
   function up(event) {
     if (!drag || event.pointerId !== drag.pointer) return;
     const pending = drag;
     const destination = pending.drop?.dataset.lineupSlot;
+    const destinationBoard = pending.drop?.dataset.lineupBoard;
     cancel();
     if (!pending.moved || !destination) return;
     const model = getModel(), slide = model.slides[model.slideIndex];
     const box = slide?.textBoxes?.find(b => b.id === pending.boxId);
     if (model.presenting || slide?.readOnly || scope(model) !== pending.scope || !box ||
         box.formation !== pending.formation || JSON.stringify(box.lineup) !== pending.assignments) return;
-    commit(slide, box, destination, pending.playerId);
+    const targetBox = slide.textBoxes?.find(b => b.id === destinationBoard && b.kind === 'lineup');
+    if (!targetBox || pending.targets.get(targetBox.id) !== snapshot(targetBox)) return;
+    commit(slide, box, destination, pending.playerId, targetBox, pending.slot);
   }
   function consumeClick() {
     if (Date.now() > blockedClickUntil) return false;

@@ -87,6 +87,9 @@ async function attachLoadPlanRoutes(page, entries, backend) {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer qa-load-plan-token");
     const params = new URL(request.url()).searchParams;
+    if (params.get("view") === "gps-test-report") {
+      return route.fulfill({ json: { ok: true, ...(backend.gpsTestReport?.(request) ?? { eligible: false, report: null }) } });
+    }
     if (params.get("view") === "checkins" && backend.checkins) {
       return route.fulfill({ json: { ok: true, week: params.get("week"), ...backend.checkins(request, params, entries) } });
     }
@@ -624,6 +627,50 @@ test("GPS History loads one selected week on demand and filters source players w
   await room.getByRole("button", { name: "Previous week" }).click();
   await expect(room.getByRole("status")).toContainText("No workbook GPS entries for this week");
   expect(historyReads).toEqual(["2026-11-23", "2026-11-16"]);
+});
+
+test("GPS History publishes an isolated test report only after Staff eligibility is confirmed", async ({ page }) => {
+  const requests = [];
+  let eligible = false;
+  let report = null;
+  const room = await boot(page, { backend: {
+    records: [], writes: [], canEdit: true,
+    gpsTestReport(request) {
+      requests.push(request.method());
+      if (request.method() === "POST") report = request.postDataJSON();
+      return { eligible, report };
+    },
+  } });
+  const history = room.getByRole("button", { name: "GPS History", exact: true });
+  const card = room.getByRole("region", { name: "GPS test report", exact: true });
+  expect(requests).toEqual([]);
+  await history.click();
+  await expect.poll(() => requests).toEqual(["GET"]);
+  await expect(card).toHaveCount(0);
+  await room.getByRole("button", { name: "Overview", exact: true }).click();
+  eligible = true;
+  await history.click();
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/Test Spelare’s FS Player app only/)).toBeVisible();
+  await expect(card.getByLabel("Report date")).toHaveValue("2026-11-24");
+  await expect(card.getByLabel("Distance (m)")).toHaveValue("");
+  await card.getByLabel("Distance (m)").fill("5000");
+  await card.getByLabel("High-speed running (m)").fill("5100");
+  await card.getByLabel("Top speed (km/h)").fill("29.5");
+  const publish = card.getByRole("button", { name: "Publish test report" });
+  await publish.click();
+  expect(requests).toEqual(["GET", "GET"]);
+  await card.getByLabel("High-speed running (m)").fill("600");
+  await room.getByRole("button", { name: "Previous week" }).click();
+  await expect(card.getByLabel("Distance (m)")).toHaveValue("5000");
+  await publish.click();
+  await expect(card.getByRole("status")).toHaveText("Test report published to FS Player.");
+  expect(requests).toEqual(["GET", "GET", "POST"]);
+  expect(report).toEqual({ date: "2026-11-24", distance: 5000, hsr: 600, maxSpeed: 29.5 });
+  await card.getByLabel("Distance (m)").fill("5300.5");
+  await publish.click();
+  await expect(card.getByRole("status")).toHaveText("Test report published to FS Player.");
+  expect(report).toEqual({ date: "2026-11-24", distance: 5300.5, hsr: 600, maxSpeed: 29.5 });
 });
 
 test("Team week compares measured players and Squad units on the same activity", async ({ page }, testInfo) => {

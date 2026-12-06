@@ -263,7 +263,7 @@ export function renderPerformanceRoom(ctx) {
     drills: () => drillLibrary(ctx),
     data: () => dataReview(ctx),
     checkins: () => renderPerformanceCheckins(ctx.checkinView, escape),
-    "gps-history": () => renderGpsHistory(ctx.history, escape),
+    "gps-history": () => `<div data-pr-gps-test-report hidden></div>${renderGpsHistory(ctx.history, escape)}`,
   };
   const navigation = Object.entries(performanceViews).filter(([key]) =>
     (key !== "gps-history" || ctx.gpsHistoryEnabled) &&

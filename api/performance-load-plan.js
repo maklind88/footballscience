@@ -1,6 +1,7 @@
 const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
+const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange } = require("./_lib/performance-gps-range.js");
 const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources } = require("./_lib/performance-load-sources.js");
@@ -121,6 +122,7 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
+  gpsTestRpc = callCheckinRpc,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
@@ -139,6 +141,9 @@ function createPerformanceLoadPlanHandler({
       if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
       const params = new URL(req.url, "http://localhost").searchParams;
       const view = params.get("view");
+      if (view === "gps-test-report") {
+        return handleGpsTestReport(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc });
+      }
       if (view === "wellness-body-reports" || view === "wellness-body-heatmap") {
         return readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy,
           readActivities: readMedicalActivities,

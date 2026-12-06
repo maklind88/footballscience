@@ -30,7 +30,7 @@ const reports = {
 
 test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
 
-async function request({ bind = { actor, playerId }, weekResult, linkedPlayer = scope, rpc } = {}) {
+async function request({ bind = { actor, playerId }, weekResult, linkedPlayer = scope, rpc, sample = null } = {}) {
   const calls = [];
   const headers = {};
   const response = {
@@ -53,6 +53,11 @@ async function request({ bind = { actor, playerId }, weekResult, linkedPlayer = 
       calls.push({ table, params });
       return table === "performance_player_accounts" ? { ok: true, rows: [linkedPlayer] }
         : weekResult ?? { ok: true, rows: Object.keys(reports).map((week_start) => ({ week_start })) };
+    },
+    readTestReport: async (name, fields) => {
+      expect(name).toBe("read_player_gps_test_report");
+      expect(fields).toEqual({ p_user_id: actor.id, p_player_id: playerId });
+      return sample;
     },
     rpc: async (name, fields) => {
       calls.push({ name, fields });
@@ -95,4 +100,19 @@ test("checks identity again and preserves a distinct empty and unavailable respo
   expect((await request({ rpc: () => null })).status).toBe(403);
   expect((await request({ weekResult: { ok: true, rows: [] } })).body).toEqual(empty);
   expect((await request({ weekResult: { ok: false, status: 500 } })).status).toBe(503);
+});
+
+test("keeps the designated player's test report separate from the measured GPS response", async () => {
+  const sample = { date: "2026-12-05", distance: 5000, hsr: 420, maxSpeed: 28.1, auditActor: "private" };
+  const { status, body } = await request({ sample });
+  expect(status).toBe(200);
+  expect(body.date).toBe("2026-11-28");
+  expect(body.gps.map(({ activityId }) => activityId)).toEqual(["late", "same-day"]);
+  expect(body.testReport).toEqual({
+    date: sample.date,
+    gps: [{
+      date: sample.date, activityId: "gps-test-report", title: "Test session",
+      distance: 5000, hsr: 420, maxSpeed: 28.1,
+    }],
+  });
 });

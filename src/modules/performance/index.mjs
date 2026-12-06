@@ -7,6 +7,7 @@ import { updateTeamWeekTotals } from "./performance-team-week-matrix.mjs";
 import { createPerformanceCheckins } from "./performance-checkins.mjs";
 import { createGpsHistory } from "./performance-gps-history.mjs";
 import { createGpsRange } from "./performance-gps-range.mjs";
+import { createGpsTestReport } from "./performance-gps-test-report.mjs";
 import { updateGpsDelta } from "./performance-week-gps.mjs";
 
 export function createPerformanceSurface(context) {
@@ -18,6 +19,7 @@ export function createPerformanceSurface(context) {
     : null;
   const gpsHistory = persistence ? createGpsHistory(persistence.readGpsHistory, render) : null;
   const gpsRange = persistence ? createGpsRange(persistence.readGpsRange, render) : null;
+  const gpsTestReport = persistence ? createGpsTestReport(persistence) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
   let checkinPlayer = "";
@@ -34,6 +36,7 @@ export function createPerformanceSurface(context) {
     if (!isActive()) {
       gpsHistory?.reset();
       gpsRange?.reset();
+      gpsTestReport?.reset();
       checkins?.reset();
       return;
     }
@@ -55,6 +58,7 @@ export function createPerformanceSurface(context) {
       loadPlan?.reset();
       gpsHistory?.reset();
       gpsRange?.reset();
+      gpsTestReport?.reset();
       checkins?.reset();
       if (view === "load-plan" && profileId) loadPlan.openPlayer(profileId);
     }
@@ -91,6 +95,7 @@ export function createPerformanceSurface(context) {
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
+    gpsTestReport?.mount(root.querySelector("[data-pr-gps-test-report]"));
     if (matrixScroll) root.querySelector(".pr-week-grid-wrap")?.scrollTo(matrixScroll);
     if (focus) {
       const match = Array.from(root.querySelectorAll("[data-pr-focus]")).find((element) => element.dataset.prFocus === focus);

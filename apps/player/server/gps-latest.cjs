@@ -3,6 +3,7 @@ const { fetchRows } = require("../../../api/_lib/leaderboard-database.js");
 const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceActivities, readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
+const { projectGpsTestReport } = require("../../../api/_lib/performance-gps-test-report.js");
 const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
 const { sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { authorizationHeader, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
@@ -74,7 +75,7 @@ async function findLatestGps({ readRows, rpc, scope, actor, playerId, latestWeek
 }
 
 function createLatestGpsHandler({
-  config, bind = readBoundPlayer, readRows = fetchRows, rpc = callCheckinRpc,
+  config, bind = readBoundPlayer, readRows = fetchRows, rpc = callCheckinRpc, readTestReport = callCheckinRpc,
   readRoster = readPerformanceRoster, readActivities = readPerformanceActivities, now = () => new Date(),
 } = {}) {
   return playerRoute(["GET"], async (req, res, target) => {
@@ -99,9 +100,20 @@ function createLatestGpsHandler({
     ]);
     if (!scope || !players.some(({ id }) => id === playerId)) return rejectPlayer(res);
     const schedule = indexActivities(activities);
-    if (!schedule.size) return sendJson(res, 200, noReport);
-    const report = await findLatestGps({ readRows: query, rpc, scope, actor, playerId, latestWeek: playerWeek(instant), schedule });
-    return report ? sendJson(res, 200, report) : rejectPlayer(res);
+    const [report, sample] = await Promise.all([
+      schedule.size ? findLatestGps({ readRows: query, rpc, scope, actor, playerId, latestWeek: playerWeek(instant), schedule })
+        : noReport,
+      readTestReport("read_player_gps_test_report", { p_user_id: actor.id, p_player_id: playerId }),
+    ]);
+    if (!report) return rejectPlayer(res);
+    const metrics = projectGpsTestReport(sample, instant);
+    return sendJson(res, 200, metrics ? {
+      ...report,
+      testReport: {
+        date: metrics.date,
+        gps: [{ activityId: "gps-test-report", title: "Test session", ...metrics }],
+      },
+    } : report);
   }, { config });
 }
 

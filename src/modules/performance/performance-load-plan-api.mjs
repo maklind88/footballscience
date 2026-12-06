@@ -52,6 +52,29 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     return data.gpsRange;
   }
 
+  async function requestGpsTestReport(body, signal) {
+    const token = await getAuthToken();
+    if (!token) throw new Error("Sign in to open the GPS test report.");
+    const response = await fetchImpl("/api/performance-load-plan?view=gps-test-report", {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+    const data = await response.json().catch(() => null);
+    const report = data?.report;
+    const validReport = report === null || (typeof report?.date === "string" &&
+      ["distance", "hsr", "maxSpeed"].every((key) => Number.isFinite(report[key])));
+    if (!response.ok || !data?.ok || typeof data.eligible !== "boolean" || !validReport ||
+        (!data.eligible && report !== null) || (body && data.eligible && !report)) {
+      const error = new Error("The GPS test report is temporarily unavailable.");
+      error.status = response.status;
+      throw error;
+    }
+    return { eligible: data.eligible, report };
+  }
+
   async function requestCheckins(week, playerId, body, signal) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open player check-ins.");
@@ -74,6 +97,8 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
 
   return {
     read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsRange,
+    readGpsTestReport: (signal) => requestGpsTestReport(null, signal),
+    publishGpsTestReport: requestGpsTestReport,
     readCheckins: (week, playerId, signal) => requestCheckins(week, playerId, null, signal),
     openRpe: (week, activityId, playerIds) => requestCheckins(week, "", { action: "open-rpe", activityId, playerIds }),
     manageAccount: (week, playerId, email) => requestCheckins(week, "", {

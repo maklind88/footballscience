@@ -69,7 +69,7 @@ function bindSave(dialog, runtime, clip, form, fieldset, stillCurrent, canEdit) 
 
   function updateCount() {
     const selected = options.filter((option) => option.checked).length;
-    count.textContent = canEdit ? `${selected} / ${MAX_IDP_CLIP_PRINCIPLES} selected` : `${selected} selected`;
+    count.textContent = `${selected} selected`;
     for (const option of options) option.disabled = !option.checked && selected >= MAX_IDP_CLIP_PRINCIPLES;
   }
 

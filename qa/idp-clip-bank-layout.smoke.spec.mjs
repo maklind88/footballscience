@@ -198,8 +198,10 @@ for (const width of [1450, 768, 390]) {
     await expect(preview).toBeVisible();
     const picker = page.getByRole("dialog", { name: "Principles", exact: true });
     const principleSearch = picker.getByRole("searchbox", { name: "Search principles" });
+    const selectedCount = picker.locator("[data-idp-clip-principles-count]");
     await principles.click();
     await expect(picker).toBeInViewport({ ratio: 1 });
+    await expect(selectedCount).toHaveText("1 selected");
     await expect(principleSearch).toBeFocused();
     await principleSearch.fill("  box    arrivals  ");
     await expect(picker.getByRole("checkbox")).toHaveCount(1);
@@ -277,6 +279,7 @@ for (const width of [1450, 768, 390]) {
       await principleSearch.fill("box arrivals");
       const boxArrivals = picker.getByRole("checkbox", { name: /Box Arrivals/ });
       await boxArrivals.check();
+      await expect(selectedCount).toHaveText("2 selected");
       const savePrinciples = picker.getByRole("button", { name: "Save principles" });
       await savePrinciples.click();
       await expect(picker.getByRole("alert")).toHaveText("Principles could not be saved. Try again.");
@@ -294,6 +297,7 @@ for (const width of [1450, 768, 390]) {
       await expect(boxArrivals).toBeChecked();
       await boxArrivals.uncheck();
       await picker.getByRole("checkbox", { name: /Third Player/ }).uncheck();
+      await expect(selectedCount).toHaveText("0 selected");
       await savePrinciples.click();
       await expect(picker).toBeHidden();
       await expect(principles).toHaveAccessibleDescription("0 selected");

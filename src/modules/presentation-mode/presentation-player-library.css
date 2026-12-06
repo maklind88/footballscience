@@ -23,7 +23,9 @@
 .presentation-control-bar [data-lineup-insert-status]:empty { display: none; }
 .presentation-control-bar [data-lineup-insert-status] { font-size: 12px; white-space: normal; color: #ffd18c; margin: 10px 0 0; }
 .presentation-control-bar .presentation-portrait-library { border-top: 1px solid #ffffff14; padding-top: 18px; }
-.presentation-control-bar .presentation-player-library .presentation-player-search-field { display: flex; flex-direction: row; gap: 9px; align-items: center; border: 1px solid #3a4b56; background: #101d25; border-radius: 9px; padding: 0 12px; margin-bottom: 14px; }
+.presentation-control-bar .presentation-player-search-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.presentation-control-bar .presentation-player-search-row [data-player-result-count] { flex: 0 0 auto; white-space: nowrap; color: #a7b8c2; font-size: 11px; font-weight: 600; }
+.presentation-control-bar .presentation-player-library .presentation-player-search-field { flex: 1; min-width: 0; display: flex; flex-direction: row; gap: 9px; align-items: center; border: 1px solid #3a4b56; background: #101d25; border-radius: 9px; padding: 0 12px; margin: 0; }
 .presentation-player-search-field > svg { width: 17px; height: 17px; stroke: #9ab0bd; stroke-width: 1.6; fill: none; flex-shrink: 0; }
 .presentation-control-bar .presentation-player-search-field input { width: 100%; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; color: #edf4f7; font-size: 13px; box-shadow: none; }
 .presentation-control-bar .presentation-player-search-field:focus-within { outline: 2px solid #8be6b0; outline-offset: 2px; }

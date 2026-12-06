@@ -21,8 +21,7 @@ export function renderPlayerLibrary(players = []) {
       <p role="status" data-lineup-insert-status></p>
     </section>
     <section class="presentation-portrait-library" aria-label="Individual portraits">
-      <div class="presentation-player-section-heading"><h3>Portraits</h3><span role="status" data-player-result-count>${players.length} players</span></div>
-      <label class="presentation-player-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" data-presentation-player-search placeholder="Search players" aria-label="Search players"></label>
+      <div class="presentation-player-search-row"><label class="presentation-player-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" data-presentation-player-search placeholder="Search players" aria-label="Search players"></label><span role="status" data-player-result-count>${players.length} players</span></div>
       <div class="presentation-portrait-grid">${players.map(p => `<button type="button" data-presentation-insert-player="${esc(p.id)}" data-player-name="${esc(p.name)}" aria-label="Insert portrait: ${esc(p.name)}" ${p.photoUrl ? '' : 'disabled'}>
         <span class="presentation-portrait-avatar">${p.photoUrl ? `<img src="${esc(p.photoUrl)}" alt="" loading="lazy">` : esc(lineupInitials(p.name))}</span><span class="presentation-portrait-name">${esc(p.name)}</span>${p.photoUrl ? '' : '<small>No photo</small>'}</button>`).join('')}</div>
       <p class="presentation-player-empty" data-player-no-results ${players.length ? 'hidden' : ''}>${players.length ? 'No matching players.' : 'No squad players available.'}</p>

@@ -150,7 +150,12 @@ for (const width of [1450, 768, 390]) {
     const principles = preview.getByRole("button", { name: "Principles", exact: true });
     await expect(principles).toHaveAccessibleDescription("1 selected");
     const previewShare = preview.getByRole("button", { name: "View delivery status", exact: true });
+    const previewReceipt = previewShare.locator("[data-idp-share-seen-mark]");
+    const previewTooltip = previewShare.locator(".idp-share-tooltip");
     await expect(previewShare).toHaveAttribute("data-idp-clip-share", crossingLinkId);
+    await expect(previewShare).toHaveAttribute("data-idp-share-status", "visible");
+    await expect(previewReceipt).toBeHidden();
+    await expect(previewTooltip).toHaveText("Shared with player");
     await expect(previewShare.locator("svg")).toBeVisible();
     await expect(previewShare).toBeInViewport({ ratio: 1 });
     const shareBox = await previewShare.boundingBox();
@@ -291,6 +296,11 @@ for (const width of [1450, 768, 390]) {
     await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
     await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
+    await expect(previewReceipt).toBeVisible();
+    await expect(previewShare).toHaveAccessibleDescription("Viewed by this player · 2 Dec 2026, 14:21");
+    await previewShare.hover();
+    await expect(previewTooltip).toHaveText("Viewed by this player · 2 Dec 2026, 14:21");
+    await expect(previewTooltip).toBeInViewport({ ratio: 1 });
     await previewShare.click();
     await expect(receiptDialog.getByText("Defending practice", { exact: true })).toBeVisible();
     await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
@@ -532,7 +542,11 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await first.locator("[data-idp-clip-play]").click();
   const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
-  await preview.getByRole("button", { name: "Share clip with player", exact: true }).click();
+  const previewShare = preview.locator("[data-idp-clip-share]");
+  await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-status", "unsent");
+  await expect(previewShare.locator(".idp-share-slash")).toBeVisible();
+  await expect(previewShare.locator(".idp-share-tooltip")).toHaveText("Not shared");
+  await previewShare.click();
   await expect(message).toHaveValue("");
   await message.fill(`  ${coachMessage}  `);
   await reconnect.click();
@@ -554,6 +568,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   ]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(preview.getByRole("button", { name: "View delivery status", exact: true })).toBeFocused();
+  await expect(previewShare.locator(".idp-share-slash")).toBeHidden();
+  await expect(previewShare.locator("[data-idp-share-seen-mark]")).toBeHidden();
+  await expect(previewShare.locator(".idp-share-tooltip")).toHaveText("Shared with player");
   await preview.getByRole("button", { name: "Close preview", exact: true }).click();
   const staleResponse = page.waitForResponse(isStatusRequest);
   releaseLookup();

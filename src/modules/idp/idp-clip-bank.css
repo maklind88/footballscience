@@ -470,6 +470,10 @@
   color: #99f6e4;
 }
 
+.idp-clip-preview-header .idp-clip-bank-share[data-idp-clip-delivery-status="unsent"] .idp-share-slash {
+  display: inline;
+}
+
 .idp-clip-preview-header .idp-clip-bank-share:is([data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) {
   color: #fcd34d;
 }

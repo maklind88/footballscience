@@ -108,11 +108,12 @@ function clipKey(clip = {}) {
   return normalizeText(clip.id || clip.clipInstanceId);
 }
 
-function renderClipShareButton(clip) {
+function renderClipShareButton(clip, { showReceipt = false } = {}) {
+  const mark = showReceipt ? '<span data-idp-share-seen-mark hidden aria-hidden="true"></span>' : "";
   return `
     <button type="button" class="idp-share-record-button idp-share-icon-button idp-clip-bank-share"
       data-idp-clip-share="${escapeHtml(clipKey(clip))}" data-idp-clip-delivery-id="${escapeHtml(clip.clipInstanceId)}"
-      aria-label="Share clip with player" aria-haspopup="dialog">${renderPlayerShareIcon()}<span data-idp-clip-delivery-label hidden></span></button>`;
+      aria-label="Share clip with player" aria-haspopup="dialog">${renderPlayerShareIcon()}${mark}<span data-idp-clip-delivery-label hidden></span></button>`;
 }
 
 function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
@@ -280,7 +281,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
               ${clipKey(activeClip) ? `<button type="button" data-idp-clip-principles-open aria-haspopup="dialog"
                 aria-description="${principleCount} selected">Principles
                 ${principleCount ? `<span aria-hidden="true">${principleCount}</span>` : ""}</button>` : ""}
-              ${canShare && activeClip.clipInstanceId ? renderClipShareButton(activeClip) : ""}
+              ${canShare && activeClip.clipInstanceId ? renderClipShareButton(activeClip, { showReceipt: true }) : ""}
               <button type="button" data-idp-clip-preview-close aria-label="Close preview" title="Close preview">${playerHeaderIcon("x")}</button>
             </div>
           </header>

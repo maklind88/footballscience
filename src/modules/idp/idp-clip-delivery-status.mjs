@@ -12,6 +12,12 @@ const presentations = {
   unavailable: ["", "Share clip with player", "Delivery status could not be checked."],
   unsent: ["", "Share clip with player", "This clip has not been shared with this player."],
 };
+const previewTooltips = {
+  ready: "Shared with player",
+  pending: "Checking delivery status",
+  unavailable: "Delivery status unavailable",
+  unsent: "Not shared",
+};
 
 function updateReceipt(button, delivery, viewedTime) {
   const receipt = button.closest(".idp-clip-bank-row")?.querySelector("[data-idp-clip-receipt]");
@@ -36,11 +42,17 @@ function updateButtons(root, snapshot) {
     const viewedTime = status === "ready" ? formatPlayerReceiptTime(delivery.viewedAt) : "";
     const badge = button.querySelector("[data-idp-clip-delivery-label]");
     const tooltip = button.querySelector(".idp-share-tooltip");
+    const seenMark = button.querySelector("[data-idp-share-seen-mark]");
     button.dataset.idpClipDeliveryStatus = status;
     button.dataset.idpShareStatus = status === "ready" ? "visible" : status;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-description", viewedTime ? `Viewed by this player · ${viewedTime}` : description);
-    tooltip.textContent = label;
+    if (seenMark) {
+      seenMark.hidden = !viewedTime;
+      tooltip.textContent = viewedTime ? `Viewed by this player · ${viewedTime}` : previewTooltips[status] || label;
+    } else {
+      tooltip.textContent = label;
+    }
     badge.textContent = text;
     badge.hidden = !text;
     updateReceipt(button, delivery, viewedTime);

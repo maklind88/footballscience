@@ -151,7 +151,7 @@ async function expectSquadShare(page, targetCount) {
   await expect(dialog.getByText(`${targetCount} selected`)).toBeVisible();
   await dialog.getByLabel(onePlayer ? "Message to player (optional)" : "Message to players (optional)").fill("  Step together.\nClose the middle.  ");
   expect(writes).toEqual([]);
-  await dialog.getByRole("button", { name: onePlayer ? "Share clip" : "Share unit clip", exact: true }).click();
+  await dialog.getByRole("button", { name: "Share clip", exact: true }).click();
   await expect(dialog.getByRole("status")).toHaveText(`Delivered to ${chosen.map(({ name }) => name).join(", ")}.`);
   expect(statusLookups.at(-1)).toBe(chosen.map(({ id }) => id).join(","));
   expect(rendered).toBe(1);

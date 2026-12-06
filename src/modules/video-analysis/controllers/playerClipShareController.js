@@ -124,7 +124,7 @@ export function openPlayerClipShare({
     if (recipientCount) recipientCount.textContent = `${selection.length} selected`;
     submit.disabled = busy || checking || delivered || unitPending || (!canResume && Boolean(unavailable))
       || !selection.length || selection.length > maximumUnitClipPlayers;
-    submit.textContent = canResume ? "Resume share" : selection.length > 1 ? "Share unit clip" : "Share clip";
+    submit.textContent = canResume ? "Resume share" : "Share clip";
   }
 
   async function refreshDeliveryStatus() {

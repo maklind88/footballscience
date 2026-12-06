@@ -115,7 +115,80 @@
   background: transparent !important;
 }
 
-.squad-profile-modal .squad-wellness-checkin[hidden] { display: none; }
+.squad-profile-modal :is(.squad-wellness-checkin, .squad-performance-data, .squad-performance-data > section)[hidden] {
+  display: none;
+}
+
+.squad-edit-player-modal .squad-performance-data {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.squad-performance-data-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.38rem 1rem;
+}
+
+.squad-performance-data :is(h3, h4, p) {
+  margin: 0;
+}
+
+.squad-performance-data h3 { font-size: 1rem; }
+.squad-performance-data h4 { font-size: 0.86rem; }
+
+.squad-performance-data :is([data-squad-performance-range], .squad-performance-message, label, time) {
+  color: var(--fs-text-muted);
+  font-size: 0.77rem;
+}
+
+.squad-performance-data > section {
+  display: grid;
+  gap: 0.45rem;
+  border-top: 1px solid var(--fs-border);
+  padding-top: 0.72rem;
+}
+
+.squad-performance-data :is(input, button) {
+  max-width: 100%;
+  border: 1px solid var(--fs-border);
+  border-radius: 6px;
+  padding: 0.36rem 0.48rem;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+  font: inherit;
+}
+
+.squad-performance-data :is(a, .squad-performance-retry) { font-size: 0.77rem; }
+.squad-performance-data :is(a, .squad-performance-retry):hover { text-decoration: underline; }
+.squad-performance-data .squad-performance-retry { margin-top: 0.35rem; }
+
+.squad-profile-modal:not(.squad-new-player-modal) .squad-performance-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+  margin-bottom: 0.4rem;
+}
+
+.squad-performance-rpe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.squad-performance-rpe-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.85rem;
+  padding: 0.45rem 0;
+  font-size: 0.82rem;
+}
+
+.squad-performance-rpe-list li + li { border-top: 1px solid var(--fs-border); }
+.squad-performance-rpe-list li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.squad-performance-rpe-list b { flex: none; font-variant-numeric: tabular-nums; }
 
 .squad-wellness-checkin [data-squad-wellness-body],
 .squad-wellness-body {

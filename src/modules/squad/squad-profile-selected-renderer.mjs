@@ -178,6 +178,7 @@ export function createSquadProfileSelectedRenderer({
     const canEdit = canEditPlayerProfiles();
     const activeTab = normalizePlayerProfileTab(getActiveTab());
     const panelTitle = editablePanelTitles[activeTab];
+    const canOpenPlan = activeTab === "performance" && !player.archivedAt && !player.deletedAt && canOpenPerformancePlan();
     const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id, undefined, { includeTrainingAvailability: false });
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
     const removePlayerAction =
@@ -205,11 +206,32 @@ export function createSquadProfileSelectedRenderer({
       ${renderPlayerProfileTabs()}
       <div class="squad-profile-content">
       ${activeTab === "performance" ? `
-        ${canOpenPerformancePlan() && !player.archivedAt && !player.deletedAt ? `
+        ${canOpenPlan ? `
           <section class="squad-profile-section squad-performance-plan-card">
             <h3>Physical load plan</h3>
             <a class="squad-profile-action" href="?workspace=performance-room&amp;performancePlayer=${escapeHtml(encodeURIComponent(player.id))}">Open performance plan</a>
           </section>` : ""}
+          ${!player.archivedAt && !player.deletedAt && playerProfileCountsInSquad(player) ? `
+            <section class="squad-profile-section squad-performance-data" data-squad-performance hidden aria-label="Player performance data">
+              <header class="squad-performance-data-head">
+                <div>
+                  <h3>Weekly load</h3>
+                  <p data-squad-performance-range aria-live="polite"></p>
+                </div>
+                <label>Week of <input type="date" data-squad-performance-date></label>
+              </header>
+              <section aria-label="GPS summary">
+                <h4>GPS</h4>
+                <div data-squad-performance-gps></div>
+              </section>
+              <section aria-label="Session RPE" hidden>
+                <div class="squad-performance-data-head">
+                  <h4>Session RPE</h4>
+                  ${canOpenPlan ? '<a data-squad-performance-checkins>Open player check-ins</a>' : ""}
+                </div>
+                <div data-squad-performance-rpe></div>
+              </section>
+            </section>` : ""}
         ${renderPlayerProfileFuturePanel(player)}` : ""}
       <article class="squad-profile-section squad-editor-section"${panelTitle ? "" : " hidden"}>
         <form id="playerProfileEditForm" class="squad-profile-form">

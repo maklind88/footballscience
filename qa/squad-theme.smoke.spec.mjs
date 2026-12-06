@@ -140,7 +140,7 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
 const wellnessActorId = "3fd78bdf-d76b-420b-ac7a-db043171ce47";
 const wellnessTeamId = "e752e3e1-cc9c-4421-88ff-87ffcefcc43e";
 
-async function openMedicalProfileForWellness(page, role, width) {
+async function openSquadStaffProfile(page, role, width, tab = "Medical") {
   const { view } = await openSquad(page, "light", width);
   await page.evaluate(({ role, id }) => {
     const store = window.platformAuthStore;
@@ -151,7 +151,7 @@ async function openMedicalProfileForWellness(page, role, width) {
   }, { role, id: wellnessActorId });
   await view.locator(`[data-player-profile-select="${injured}"]`).press("Enter");
   const dialog = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
-  await dialog.getByRole("button", { name: "Medical", exact: true }).click();
+  await dialog.getByRole("button", { name: tab, exact: true }).click();
   return dialog;
 }
 
@@ -192,7 +192,7 @@ test("Squad Medical shows the selected player's body report with the existing Me
       ],
     } });
   });
-  const dialog = await openMedicalProfileForWellness(page, "medical", 320);
+  const dialog = await openSquadStaffProfile(page, "medical", 320);
   const card = dialog.getByRole("region", { name: "Player App check-in" });
   await expect(card.getByRole("heading", { name: "Body map" })).toBeVisible();
   await expect(card.getByRole("button", { name: /Left knee, 1 report/i })).toBeVisible();
@@ -242,7 +242,7 @@ test("Squad shows Player App ratings to authorized Performance staff and skips c
       ],
     } });
   });
-  const dialog = await openMedicalProfileForWellness(page, "performance", 1418);
+  const dialog = await openSquadStaffProfile(page, "performance", 1418);
   const card = dialog.getByRole("region", { name: "Player App check-in" });
   await expect(card.getByText("Submitted for 15 Sept 2026")).toBeVisible();
   await expect(card.locator("dd")).toHaveText(Object.values(answers));
@@ -256,6 +256,81 @@ test("Squad shows Player App ratings to authorized Performance staff and skips c
   });
   await expect(card).toBeHidden();
   expect(requests).toEqual([["GET", { view: "checkins", week: "2026-09-14", player: injured }]]);
+});
+
+test("Squad Performance shows the selected player's GPS and answered RPE for the chosen week", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/performance-load-plan?*", (route) => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    requests.push([route.request().method(), query]);
+    const prior = query.week === "2026-09-07";
+    const base = { ok: true, week: query.week };
+    if (query.view === "checkins") {
+      const activities = [
+        { id: "training", date: "2026-09-15", title: "Training session" },
+        { id: "match", date: "2026-09-14", title: "Monday match" },
+        { id: "future", date: "2026-09-16", title: "Future session" },
+      ];
+      return route.fulfill({ json: { ...base, players: [], wellness: [], linkedPlayerIds: [], activities, rpe: prior ? [] : [
+        { playerId: injured, activityId: "training", date: "2026-09-15", rating: 0 },
+        { playerId: available, activityId: "training", date: "2026-09-15", rating: 10 },
+        { playerId: injured, activityId: "match", date: "2026-09-14", rating: null },
+        { playerId: injured, activityId: "future", date: "2026-09-16", rating: 9 },
+        { playerId: injured, activityId: "training", date: "2026-09-14", rating: 8 },
+      ] } });
+    }
+    return route.fulfill({ json: { ...base, records: [], gpsActuals: { status: prior ? "not-connected" : "ready", rows: [
+      { playerId: injured, activityId: "training", metrics: { distance: 5200, hsr: 420, sprint: 35, maxSpeed: 28.4 }, comparable: ["hsr", "sprint"] },
+      { playerId: injured, activityId: "match", metrics: { distance: 3800, hsr: 200, maxSpeed: 31.2 }, comparable: [] },
+      { playerId: available, activityId: "match", metrics: { distance: 27000, hsr: 2100, maxSpeed: 39 }, comparable: ["hsr"] },
+    ] } } });
+  });
+  const dialog = await openSquadStaffProfile(page, "performance", 320, "Overview");
+  expect(requests).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Performance", exact: true }).click();
+  const card = dialog.getByRole("region", { name: "Player performance data" });
+  const gps = card.getByRole("region", { name: "GPS summary" });
+  await expect(gps.locator("dd")).toHaveText(["9 km", "420 m", "35 m", "31.2 km/h"]);
+  await expect(gps.getByText(/2 recorded sessions/)).toBeVisible();
+  const rpe = card.getByRole("region", { name: "Session RPE" });
+  await expect(rpe.getByRole("listitem")).toHaveCount(1);
+  await expect(rpe.getByRole("listitem")).toContainText("Training session");
+  await expect(rpe.getByRole("listitem")).toContainText("0 / 10");
+  await expect(card.getByRole("link", { name: "Open player check-ins" })).toHaveCount(0);
+  await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+
+  const date = card.getByLabel("Week of");
+  await date.fill("2026-09-10");
+  await expect(date).toHaveValue("2026-09-07");
+  await expect(gps.getByText("GPS is not connected for this team.")).toBeVisible();
+  await expect(rpe.getByText("No RPE responses for this week.")).toBeVisible();
+  expect(requests).toHaveLength(4);
+  for (const week of ["2026-09-14", "2026-09-07"]) {
+    expect(requests).toContainEqual(["GET", { week }]);
+    expect(requests).toContainEqual(["GET", { view: "checkins", week, player: injured }]);
+  }
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await expect(card).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(date).toHaveValue("2026-09-07");
+  await expect(rpe.getByText("No RPE responses for this week.")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("Squad Performance allows GPS and skips individual RPE requests for a coach", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/performance-load-plan?*", (route) => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    requests.push(query);
+    return route.fulfill({ json: { ok: true, week: query.week, records: [], gpsActuals: { status: "ready", rows: [] } } });
+  });
+  const dialog = await openSquadStaffProfile(page, "coach", 1418, "Performance");
+  const card = dialog.getByRole("region", { name: "Player performance data" });
+  await expect(card.getByText("No linked GPS data for this week.")).toBeVisible();
+  await expect(card.getByRole("region", { name: "Session RPE" })).toBeHidden();
+  expect(requests).toEqual([{ week: "2026-09-14" }]);
 });
 
 test("Squad shows Player Development status and opens the matching player's Clip Bank", async ({ page }) => {

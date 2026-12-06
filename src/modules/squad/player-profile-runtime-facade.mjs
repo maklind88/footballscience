@@ -10,6 +10,7 @@ import { createSquadPlayerActivityFeed } from "./squad-player-activity-feed.mjs"
 import { replaceSquadHistoryPanel } from "./squad-profile-history-renderer.mjs";
 import { createSquadTrainingAvailabilityCard } from "./squad-profile-training-availability.mjs";
 import { createSquadPlayerWellnessMount } from "./squad-player-wellness.mjs";
+import { createSquadPlayerPerformanceMount } from "./squad-player-performance.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -55,6 +56,15 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     getTeamId: () => deps.getPlatformTeamDisplayTeam?.(
       deps.getCurrentPlatformUser?.(), deps.getPlatformStructureState?.()
     )?.id,
+    getAccessToken: deps.getPlatformApiAccessToken,
+    fetchImpl: deps.fetchRef,
+  });
+
+  const mountPlayerPerformance = createSquadPlayerPerformanceMount({
+    getCurrentUser: deps.getCurrentPlatformUser,
+    getScope: getEditScope,
+    getTeamId: (user) => user.teamId || user.team_id
+      || deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.())?.id,
     getAccessToken: deps.getPlatformApiAccessToken,
     fetchImpl: deps.fetchRef,
   });
@@ -117,6 +127,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   win.addEventListener?.("pageshow", (event) => {
     if (event.persisted && ui.playerProfilesWorkspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) {
       void idpStatusFeed.refresh({ force: true });
+      const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
+      if (performance) mountPlayerPerformance(performance, getSelectedPlayerProfile()?.id);
     }
   });
 
@@ -421,6 +433,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const trainingHistory = ui.playerProfilesWorkspace.querySelector("[data-squad-training-history]");
     const wellness = ui.playerProfilesWorkspace.querySelector("[data-squad-wellness]");
     mountPlayerWellness(wellness, selectedPlayer?.id);
+    const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
+    mountPlayerPerformance(performance, selectedPlayer?.id);
     if (trainingHistory && selectedPlayer) {
       trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id);
     }

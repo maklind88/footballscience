@@ -1,0 +1,187 @@
+import { loadMetrics } from "../performance/performance-load-plan.mjs";
+import { createLoadPlanApi } from "../performance/performance-load-plan-api.mjs";
+import { dateLabel, isValidDate, weekDates } from "../performance/performance-overview.mjs";
+import { formatGpsValue, gpsSummaryMetrics } from "../performance/performance-week-gps.mjs";
+
+const checkinRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
+const readRoles = new Set([...checkinRoles, "coach", "medical"]);
+const performanceTeams = new Set(["team-north-carolina-courage", "team-ncc-first"]);
+const numberLabel = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const clubDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
+
+function element(doc, tag, text, className) {
+  const node = doc.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function showStatus(host, message, retry) {
+  const doc = host.ownerDocument;
+  const status = element(doc, "p", message, "squad-performance-message");
+  status.setAttribute("role", "status");
+  host.replaceChildren(status);
+  if (retry) {
+    const button = element(doc, "button", "Try again", "squad-performance-retry");
+    button.type = "button";
+    button.addEventListener("click", retry);
+    host.append(button);
+  }
+}
+
+function renderGps(host, { gpsActuals }, playerId) {
+  if (gpsActuals?.status === "not-connected") return showStatus(host, "GPS is not connected for this team.");
+  if (gpsActuals?.status !== "ready" || !Array.isArray(gpsActuals.rows)) throw new Error("GPS unavailable");
+  const rows = gpsActuals.rows.filter((row) => row?.playerId === playerId && row.metrics);
+  if (!rows.length) return showStatus(host, "No linked GPS data for this week.");
+
+  const doc = host.ownerDocument;
+  const comparable = rows.map(gpsSummaryMetrics);
+  const data = loadMetrics.map((metric) => {
+    const values = comparable.map((record) => record[metric.key]).filter(Number.isFinite);
+    return [metric.name, formatGpsValue(values.length ? values.reduce((sum, value) => sum + value, 0) : null, metric)];
+  });
+  const speeds = rows.map(({ metrics }) => metrics.maxSpeed).filter(Number.isFinite);
+  data.push(["Max speed", speeds.length ? `${numberLabel.format(Math.max(...speeds))} km/h` : "—"]);
+  const list = element(doc, "dl", "", "squad-profile-facts squad-performance-metrics");
+  for (const [label, value] of data) {
+    const fact = doc.createElement("div");
+    fact.append(element(doc, "dt", label), element(doc, "dd", value));
+    list.append(fact);
+  }
+  const count = `${rows.length} recorded ${rows.length === 1 ? "session" : "sessions"}`;
+  const differentZones = rows.some((row, index) => ["hsr", "sprint"].some((key) =>
+    Number.isFinite(row.metrics[key]) && !Number.isFinite(comparable[index][key])));
+  const scopeNote = differentZones ? " · HSR and sprint totals use matching speed zones." : "";
+  const notes = element(doc, "p", `${gpsActuals.sample === true ? "Example GPS data · " : ""}${count}${scopeNote}`, "squad-performance-message");
+  host.replaceChildren(list, notes);
+}
+
+function renderRpe(host, { activities, rpe }, playerId, days) {
+  const schedule = new Map(activities.filter((activity) => activity?.id && days.has(activity.date))
+    .map((activity) => [activity.id, activity]));
+  const rows = rpe.filter((row) => row?.playerId === playerId && Number.isInteger(row.rating)
+    && row.rating >= 0 && row.rating <= 10 && days.has(row.date) && schedule.get(row.activityId)?.date === row.date)
+    .sort((first, second) => second.date.localeCompare(first.date));
+  if (!rows.length) return showStatus(host, "No RPE responses for this week.");
+
+  const doc = host.ownerDocument;
+  const list = element(doc, "ul", "", "squad-performance-rpe-list");
+  list.setAttribute("role", "list");
+  for (const { date, rating, activityId } of rows) {
+    const row = doc.createElement("li");
+    const event = doc.createElement("div");
+    const time = element(doc, "time", dateLabel(date));
+    time.dateTime = date;
+    event.append(element(doc, "strong", schedule.get(activityId).title || "Activity"), time);
+    row.append(event, element(doc, "b", `${rating} / 10`));
+    list.append(row);
+  }
+  host.replaceChildren(list);
+}
+
+export function createSquadPlayerPerformanceMount({
+  getCurrentUser, getScope, getTeamId, getAccessToken, fetchImpl = globalThis.fetch, now = () => new Date(),
+}) {
+  let mounted;
+
+  return (section, playerId) => {
+    const previous = mounted;
+    previous?.dispose();
+    if (!section || !playerId) return;
+    const user = getCurrentUser?.();
+    if (!user?.id || user.status !== "active" || !readRoles.has(user.role)) return;
+    const teamId = getTeamId(user);
+    if (!performanceTeams.has(teamId)) return;
+
+    const host = section.closest('[data-workspace-view="player-profiles"]');
+    const win = section.ownerDocument.defaultView;
+    if (!host?.classList.contains("is-active") || host.hidden || !win?.MutationObserver) return;
+
+    const scope = getScope();
+    const today = clubDate.format(now());
+    const key = JSON.stringify([scope, user.role, playerId]);
+    const dateInput = section.querySelector("[data-squad-performance-date]");
+    const initialDate = isValidDate(dateInput.value) && dateInput.value <= today ? dateInput.value : today;
+    let week = previous?.key === key ? previous.week : weekDates(initialDate)[0];
+    const range = section.querySelector("[data-squad-performance-range]");
+    const gps = section.querySelector("[data-squad-performance-gps]");
+    const rpe = section.querySelector("[data-squad-performance-rpe]");
+    const rpeLink = section.querySelector("[data-squad-performance-checkins]");
+    const canReadRpe = checkinRoles.has(user.role);
+    let request;
+
+    const isCurrent = () => {
+      const actor = getCurrentUser?.();
+      return mounted === state && section.isConnected && !host.hidden && host.classList.contains("is-active")
+        && actor?.id === user.id && actor.role === user.role && actor.status === "active"
+        && getTeamId(actor) === teamId && getScope() === scope;
+    };
+    function dispose() {
+      if (mounted !== state) return;
+      mounted = undefined;
+      request?.abort();
+      observer.disconnect();
+      dateInput.removeEventListener("change", selectWeek);
+      win.removeEventListener("platform:user-change", dispose);
+      win.removeEventListener("pagehide", dispose);
+      section.hidden = true;
+      gps.replaceChildren();
+      rpe.replaceChildren();
+    }
+    const state = { key, get week() { return week; }, dispose };
+    const observer = new win.MutationObserver(() => { if (!isCurrent()) dispose(); });
+    observer.observe(host, { attributes: true, attributeFilter: ["class", "hidden"], childList: true, subtree: true });
+    win.addEventListener("platform:user-change", dispose);
+    win.addEventListener("pagehide", dispose);
+    mounted = state;
+
+    function load() {
+      if (!isCurrent()) return dispose();
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      const dates = weekDates(week);
+      const days = new Set(dates.filter((date) => date <= today));
+      range.textContent = `${dateLabel(dates[0])} – ${dateLabel(dates.at(-1))}, ${dates.at(-1).slice(0, 4)}`;
+      if (rpeLink) rpeLink.href = `?${new URLSearchParams({
+        workspace: "performance-room", performancePlan: "checkins", performancePlayer: playerId, performanceDate: week,
+      })}`;
+
+      const api = createLoadPlanApi(getAccessToken, (url, init) =>
+        fetchImpl(url, { ...init, signal: AbortSignal.any([init.signal, signal]) }));
+      const show = (body, label, data, paint) => {
+        showStatus(body, `Loading ${label}…`);
+        void data.then((result) => {
+          if (isCurrent() && !signal.aborted) paint(body, result, playerId, days);
+        }).catch(() => {
+          if (isCurrent() && !signal.aborted) showStatus(body, `${label} could not be loaded.`, load);
+        });
+      };
+      show(gps, "GPS", api.read(week), renderGps);
+      if (canReadRpe) show(rpe, "RPE", api.readCheckins(week, playerId, signal), renderRpe);
+    }
+
+    function selectWeek() {
+      const value = dateInput.value;
+      if (!isValidDate(value) || value > today) {
+        dateInput.value = week;
+        return;
+      }
+      week = weekDates(value)[0];
+      dateInput.value = week;
+      load();
+    }
+    dateInput.value = week;
+    dateInput.max = today;
+    dateInput.addEventListener("change", selectWeek);
+    rpe.closest("section").hidden = !canReadRpe;
+
+    void Promise.resolve().then(() => getAccessToken?.()).then((token) => {
+      if (!isCurrent()) return dispose();
+      if (!token) return dispose();
+      section.hidden = false;
+      load();
+    }, dispose);
+  };
+}

@@ -172,7 +172,7 @@ export function createSquadProfileSelectedRenderer({
     const canEdit = canEditPlayerProfiles();
     const activeTab = normalizePlayerProfileTab(getActiveTab());
     const panelTitle = editablePanelTitles[activeTab];
-    const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id);
+    const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id, undefined, { includeTrainingAvailability: false });
     const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
     const removePlayerAction =
       activeTab === "history" && isCurrentPlatformUserAdmin()

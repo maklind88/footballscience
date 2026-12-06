@@ -234,6 +234,7 @@ export function getSquadTrainingAvailabilitySummary({
   referenceDateValue = defaultFormatDateValue(new Date()),
   currentDateValue = defaultFormatDateValue(new Date()),
   availabilityRange = null,
+  includeHistory = false,
   medicalActualParticipationFallback = "not-logged",
   getActivityContext = () => null,
   getActiveMedicalInjuryPlan = () => null,
@@ -375,7 +376,13 @@ export function getSquadTrainingAvailabilitySummary({
     lastTwoWeeks,
     lastFive: lastTwoWeeks,
     ...(range ? { range } : {}),
+    ...(includeHistory ? {
+      history: trainingOpportunities.map(({ date, participation }) => ({ date, participation })),
+    } : {}),
   };
 }
 
-export { isExcusedClubAbsenceStatus as isSquadTrainingAvailabilityExcusedStatus };
+export {
+  buildWindow as summarizeSquadTrainingAvailabilityWindow,
+  isExcusedClubAbsenceStatus as isSquadTrainingAvailabilityExcusedStatus,
+};

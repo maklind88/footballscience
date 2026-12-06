@@ -37,11 +37,11 @@ async function expectContrast(locator, surfaceSelector = null, pseudo = null) {
   }, { message: "Expected 4.5:1 contrast in the rendered Squad view" }).toBeGreaterThanOrEqual(4.5);
 }
 
-async function openSquad(page, mode, width, { denseHistory = false } = {}) {
+async function openSquad(page, mode, width, { denseHistory = false, priorAvailability = false } = {}) {
   await page.setViewportSize({ width, height: 850 });
   await page.emulateMedia({ colorScheme: mode });
   await page.clock.setFixedTime(new Date("2026-09-15T16:00:00Z"));
-  await page.addInitScript(({ injured, available, managedGuest, internationalDuty, denseHistory }) => {
+  await page.addInitScript(({ injured, available, managedGuest, internationalDuty, denseHistory, priorAvailability }) => {
     const players = [
       {
         id: injured,
@@ -65,6 +65,15 @@ async function openSquad(page, mode, width, { denseHistory = false } = {}) {
       rosterOrder: rosterOrder + 1, status: "available", ...entry,
     }));
     localStorage.setItem("football-platform-theme-mode-v1", "auto");
+    if (priorAvailability) {
+      localStorage.setItem("football-schedule-v1", JSON.stringify({
+        selectedDate: "2026-09-15",
+        importVersion: "ncc-2026-numbers-v1",
+        events: ["2025-12-31", "2026-09-10", "2026-09-14"].map((date) => ({
+          id: `qa-training-${date}`, date, type: "training", title: "Training",
+        })),
+      }));
+    }
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
       schemaVersion: 3, rosterVersion: "qa-squad-theme", selectedPlayerId: injured,
       players,
@@ -89,7 +98,10 @@ async function openSquad(page, mode, width, { denseHistory = false } = {}) {
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
       players,
-      records: [...Array.from({ length: denseHistory ? 84 : 0 }, (_, index) => ({
+      records: [...(priorAvailability ? [{
+        id: "qa-squad-availability-prior-season", playerId: injured, date: "2025-12-31",
+        activityType: "training", status: "modified", participation: 75, actualParticipation: 75,
+      }] : []), ...Array.from({ length: denseHistory ? 84 : 0 }, (_, index) => ({
         id: `qa-squad-history-dense-${index}`, playerId: injured, date: "2026-09-15",
         activityId: `qa-dense-activity-${index}`, activityType: "training", status: "available",
         participation: 100, createdAt: "2026-09-15T15:30:00Z",
@@ -116,7 +128,7 @@ async function openSquad(page, mode, width, { denseHistory = false } = {}) {
         rtpPhase: "medical-restriction", injuryType: "Expired QA plan", createdAt: "2026-08-20T08:00:00Z",
       }],
     }));
-  }, { injured, available, managedGuest, internationalDuty, denseHistory });
+  }, { injured, available, managedGuest, internationalDuty, denseHistory, priorAvailability });
   await page.goto("/?workspace=player-profiles", { waitUntil: "domcontentloaded" });
   const view = page.locator(".platform-player-profiles-view.is-active");
   const search = view.getByRole("searchbox", { name: "Search squad" });
@@ -482,6 +494,67 @@ test("Squad History combines saved IDP and Player App events and loads older act
   await expect.poll(() => requested.includes(available)).toBe(true);
   await expect(nextDialog.getByText("Wellness submitted", { exact: true })).toHaveCount(0);
 });
+
+for (const [width, mode] of [[1418, "light"], [320, "dark"]]) {
+  test(`Squad Medical shows player training availability by season and date at ${width}px`, async ({ page }, testInfo) => {
+    const { view } = await openSquad(page, mode, width, { priorAvailability: true });
+    await view.locator(`[data-player-profile-select="${injured}"]`).press("Enter");
+    const dialog = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+    const medicalTab = dialog.getByRole("button", { name: "Medical", exact: true });
+    await medicalTab.click();
+    const card = dialog.locator("[data-squad-training-history]");
+    const period = card.getByRole("combobox", { name: "Training availability period" });
+    const result = card.getByRole("status");
+    const today = dialog.locator(".squad-medical-current strong");
+    const currentStatus = await today.innerText();
+    await expect(period).toHaveValue("2026");
+    await expect(result).toContainText("50%");
+    await expect(result).toContainText("2 training days with data");
+    await expect(card.getByRole("list", { name: "Monthly breakdown" })).toContainText(/Sept? 2026/);
+
+    await expect(period.getByRole("option", { name: "2025 season" })).toHaveCount(1);
+    await period.selectOption("2025");
+    await expect(result).toContainText("75%");
+    await expect(result).toContainText("1 training day with data");
+    await expect(card.getByRole("list", { name: "Monthly breakdown" })).toContainText("Dec 2025");
+
+    await period.selectOption("custom");
+    const start = card.getByLabel("From", { exact: true });
+    const end = card.getByLabel("To", { exact: true });
+    const apply = card.getByRole("button", { name: "Apply dates" });
+    await expect(start).toBeFocused();
+    await start.fill("2026-09-14");
+    await end.fill("2026-09-13");
+    await apply.click();
+    await expect(card.getByRole("alert")).toContainText("on or before");
+    await end.fill("2026-09-14");
+    await apply.press("Enter");
+    await expect(result).toContainText("0%");
+    await expect(result).toContainText("1 training day with data");
+    await expect(card.getByRole("list", { name: "Daily breakdown" })).toContainText(/14 Sept?/);
+    await expect(today).toHaveText(currentStatus);
+    await expect(view.locator("[data-squad-availability-summary]")).toHaveText("Season");
+    await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
+    await dialog.screenshot({ path: testInfo.outputPath("availability-date-range.png"), animations: "disabled" });
+
+    await start.fill("2026-09-11");
+    await end.fill("2026-09-13");
+    await apply.click();
+    await expect(result).toContainText("No training data in this period");
+    await expect(period).toBeVisible();
+    await expect(card.getByRole("list")).toHaveCount(0);
+
+    await start.fill("2025-12-31");
+    await end.fill("2026-09-10");
+    await apply.click();
+    await expect(result).toContainText("88%");
+    await expect(result).toContainText("2 training days with data");
+    await dialog.getByRole("button", { name: "Overview", exact: true }).click();
+    await medicalTab.click();
+    await expect(period).toHaveValue("custom");
+    await expect(result).toContainText("88%");
+  });
+}
 
 for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
   test(`Squad profile presents each tab and keeps keyboard focus at ${width}px in ${mode}`, async ({ page }, testInfo) => {

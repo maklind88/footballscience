@@ -8,6 +8,7 @@ import { createSquadRosterRuntimeController } from "./squad-roster-runtime-contr
 import { createSquadIdpStatusFeed } from "./squad-idp-status-feed.mjs";
 import { createSquadPlayerActivityFeed } from "./squad-player-activity-feed.mjs";
 import { replaceSquadHistoryPanel } from "./squad-profile-history-renderer.mjs";
+import { createSquadTrainingAvailabilityCard } from "./squad-profile-training-availability.mjs";
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -47,6 +48,13 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
   }
+
+  const trainingAvailabilityCard = createSquadTrainingAvailabilityCard({
+    getToday: () => deps.formatDateValue?.(new Date()) || getNow().slice(0, 10),
+    getHistory: (playerId, dateValue) => squadMedicalStatusService.getPlayerTrainingAvailability(playerId, dateValue, {
+      includeTrainingAvailabilityHistory: true,
+    }).history || [],
+  });
 
   const historyFeed = createSquadPlayerActivityFeed({
     getScope: () => {
@@ -400,6 +408,10 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const historyPanel = ui.playerProfilesWorkspace.querySelector(".squad-profile-history");
     wireActivityHistoryControls(historyPanel);
     historyFeed.open(historyPanel ? selectedPlayer?.id : "", !selectedPlayer || deps.playerProfileCountsInSquad?.(selectedPlayer) !== false);
+    const trainingHistory = ui.playerProfilesWorkspace.querySelector("[data-squad-training-history]");
+    if (trainingHistory && selectedPlayer) {
+      trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id);
+    }
     queuePlayerProfileAgeHydration();
     squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
     void idpStatusFeed.refresh();

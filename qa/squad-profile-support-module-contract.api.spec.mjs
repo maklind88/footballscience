@@ -72,15 +72,6 @@ test("Squad profile support renderer owns option lists, support panels, and add-
       coachNote: "Ready",
       latestLogSummary: "No issues",
       returnDateLabel: "",
-      trainingAvailability: {
-        hasData: true,
-        loggedCount: 2,
-        week: { average: null, count: 0 },
-        month: { average: 0, count: 2 },
-        season: { average: 75, count: 2 },
-        lastTwoWeeks: { average: 75, count: 2 },
-        lastFive: { average: 75, count: 2 },
-      },
     }),
     getRecentPlayerProfileChangeLog: () => [],
     isNewPlayerModalOpen: () => true,
@@ -112,10 +103,9 @@ test("Squad profile support renderer owns option lists, support panels, and add-
   const medicalPanel = renderer.renderMedicalPanel(player);
   expect(medicalPanel).toContain("Medical Snapshot");
   expect(medicalPanel).toContain("Training availability");
-  expect(medicalPanel).toContain("squad-training-availability-windows");
-  expect(medicalPanel).toContain('style="--availability:75%"');
-  expect(medicalPanel).toMatch(/<span>7d<\/span>\s*<strong>–<\/strong>/);
-  expect(medicalPanel).toMatch(/<span>30d<\/span>\s*<strong>0%<\/strong>/);
+  expect(medicalPanel).toContain('aria-label="Training availability period"');
+  expect(medicalPanel).toContain("Apply dates");
+  expect(medicalPanel).toContain('data-squad-training-result role="status"');
   expect(renderer.renderFuturePanel(player)).toContain("Match / Load / Analysis");
   const historyPanel = renderer.renderHistoryPanel(player);
   expect(historyPanel).toContain("Player Work History");
@@ -502,6 +492,13 @@ test("Squad training availability uses both date boundaries across years", () =>
 
   const baseline = getSquadTrainingAvailabilitySummary(options);
   expect(baseline).not.toHaveProperty("range");
+  expect(baseline).not.toHaveProperty("history");
+  expect(getSquadTrainingAvailabilitySummary({ ...options, includeHistory: true }).history).toEqual([
+    { date: "2025-12-30", participation: 100 },
+    { date: "2025-12-31", participation: 0 },
+    { date: "2026-01-02", participation: 60 },
+    { date: "2026-01-03", participation: 100 },
+  ]);
   expect(summarize("2025-12-31", "2026-01-02")).toEqual({ ...baseline, range: { average: 30, count: 2 } });
   expect(summarize("2025-12-31", "2025-12-31").range).toEqual({ average: 0, count: 1 });
   expect(summarize("2026-01-01", "2026-01-01").range).toEqual({ average: null, count: 0 });

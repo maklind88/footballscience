@@ -1,6 +1,7 @@
 import { playerProfileRoleFamilies } from "./player-profile-options.mjs";
 import { createSquadPlayerHistoryTimeline } from "./squad-player-history-timeline.mjs";
 import { renderSquadPlayerHistory } from "./squad-profile-history-renderer.mjs";
+import { renderSquadTrainingAvailabilityCard } from "./squad-profile-training-availability.mjs";
 
 const profileTabIcons = {
   overview: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-9 0v10"/>',
@@ -74,38 +75,8 @@ export function createSquadProfileSupportRenderer({
       .map((option) => `<option value="${escapeHtml(option.key)}" ${option.key === selectedKey ? "selected" : ""}>${escapeHtml(option.label)}</option>`)
       .join("");
 
-  const renderAvailabilityWindow = (label, item = {}) => {
-    const value = item?.average;
-    const numericAverage = value == null ? NaN : Number(value);
-    const average = Number.isFinite(numericAverage) ? Math.max(0, Math.min(100, numericAverage)) : null;
-    const tone = average === null ? "empty" : average >= 85 ? "high" : average >= 65 ? "medium" : "low";
-    return `
-    <div class="squad-training-availability-window is-${tone}" style="--availability:${average ?? 0}%">
-      <span>${escapeHtml(label)}</span>
-      <strong>${average === null ? "–" : `${average}%`}</strong>
-      <i aria-hidden="true"></i>
-    </div>`;
-  };
-
-  const renderTrainingAvailability = (availability = {}) => `
-    <section class="squad-training-availability-card squad-medical-support">
-      <header class="squad-training-availability-head">
-        <h3>Training availability</h3>
-        ${availability.hasData
-          ? `<span>${escapeHtml(availability.loggedCount)} logged training decision${availability.loggedCount === 1 ? "" : "s"}</span>`
-          : ""}
-      </header>
-      ${availability.hasData
-        ? `<div class="squad-training-availability-windows">
-          ${renderAvailabilityWindow("7d", availability.week)}
-          ${renderAvailabilityWindow("30d", availability.month)}
-          ${renderAvailabilityWindow("Season", availability.season)}
-        </div>`
-        : '<p class="squad-training-availability-empty">No training data yet</p>'}
-    </section>`;
-
   const renderMedicalPanel = (player) => {
-    const snapshot = getPlayerProfileMedicalSnapshot(player.id);
+    const snapshot = getPlayerProfileMedicalSnapshot(player.id, undefined, { includeTrainingAvailability: false });
     return `
     <article class="squad-profile-section squad-profile-information squad-medical-snapshot">
       <header class="squad-medical-current">
@@ -139,7 +110,7 @@ export function createSquadProfileSupportRenderer({
           </div>
         </dl>
       </section>
-      ${renderTrainingAvailability(snapshot.trainingAvailability || {})}
+      ${renderSquadTrainingAvailabilityCard()}
     </article>`;
   };
 

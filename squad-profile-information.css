@@ -115,47 +115,165 @@
   background: transparent !important;
 }
 
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-head {
+.squad-training-availability-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 0.75rem;
+  gap: 0.55rem 0.75rem;
 }
 
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-head > span {
-  color: var(--fs-text-muted);
-  font-size: 0.73rem;
-}
-
-.squad-profile-modal:not(.squad-new-player-modal) :is(.squad-training-availability-windows, .squad-performance-records .squad-profile-facts) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window {
-  --bar: var(--fs-success);
-  display: grid;
-  gap: 0.38rem;
+.squad-training-availability-head select,
+.squad-training-history-dates input {
   min-width: 0;
-  padding: 0.55rem 0.68rem;
+  min-height: 2.65rem;
+  padding: 0.45rem 0.64rem;
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 7px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text-strong);
+  font-size: 0.81rem;
+}
+
+.squad-training-availability-head select { appearance: auto; }
+
+.squad-training-history-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.46rem 0.65rem;
+  padding: 0.65rem;
   border: 1px solid var(--fs-border);
   border-radius: 8px;
   background: var(--fs-control-muted);
 }
 
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window.is-medium { --bar: var(--fs-warning); }
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window.is-low { --bar: var(--fs-danger); }
+.squad-training-history-dates[hidden] { display: none; }
 
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window > span {
+.squad-training-history-dates label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
   color: var(--fs-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  text-transform: none;
 }
 
-.squad-profile-modal:not(.squad-new-player-modal) :is(.squad-training-availability-window > strong, .squad-performance-records dd) {
+.squad-training-history-dates button {
+  min-height: 2.65rem;
+  border-radius: 7px;
+  font-size: 0.81rem;
+}
+
+.squad-training-history-dates p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--fs-danger);
+  font-size: 0.78rem;
+}
+
+.squad-training-history-dates p:empty,
+.squad-training-history-breakdown:empty { display: none; }
+
+.squad-training-history-total,
+.squad-training-history-empty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.72rem 0.85rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: 0.79rem;
+}
+
+.squad-training-history-total > div {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.squad-training-history-total > div:last-child { text-align: end; }
+
+.squad-training-history-total strong {
+  color: var(--fs-text-strong);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.squad-training-history-total small { font-size: 0.75rem; }
+
+.squad-training-history-empty strong {
+  color: var(--fs-text-strong);
+  font-weight: 650;
+}
+
+.squad-training-history-breakdown h4 {
+  margin: 0.12rem 0 0.28rem;
+  color: var(--fs-text-strong);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.squad-training-history-breakdown ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squad-training-history-row {
+  --bar-color: var(--fs-success);
+  display: grid;
+  grid-template-columns: 5.05rem minmax(0, 1fr) 2.55rem 5.15rem;
+  align-items: center;
+  gap: 0.38rem;
+  min-width: 0;
+  padding: 0.42rem 0;
+  border-bottom: 1px solid var(--fs-border);
+  color: var(--fs-text-strong);
+  font-size: 0.76rem;
+}
+
+.squad-training-history-row.is-medium { --bar-color: var(--fs-warning); }
+.squad-training-history-row.is-low { --bar-color: var(--fs-danger); }
+
+.squad-training-history-track {
+  display: block;
+  overflow: hidden;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: var(--fs-control-muted);
+}
+
+.squad-training-history-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bar-color);
+}
+
+.squad-training-history-row strong,
+.squad-training-history-row small {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.squad-training-history-row small {
+  color: var(--fs-text-muted);
+  font-size: 0.69rem;
+}
+
+.squad-profile-modal:not(.squad-new-player-modal) .squad-performance-records .squad-profile-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.squad-profile-modal:not(.squad-new-player-modal) .squad-performance-records dd {
   color: var(--fs-text-strong);
   font-size: 1.12rem;
   font-weight: 700;
@@ -163,17 +281,7 @@
   line-height: 1.15;
 }
 
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window > i {
-  height: 0.25rem;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--bar) var(--availability), var(--fs-border) var(--availability));
-}
-
-.squad-profile-modal:not(.squad-new-player-modal) .squad-training-availability-window.is-empty > i {
-  visibility: hidden;
-}
-
-.squad-profile-modal:not(.squad-new-player-modal) :is(.squad-training-availability-empty, .squad-change-empty) {
+.squad-profile-modal:not(.squad-new-player-modal) .squad-change-empty {
   margin: 0;
   padding: 0.72rem;
   border: 1px dashed var(--fs-border);
@@ -181,6 +289,17 @@
   background: var(--fs-control-muted);
   color: var(--fs-text-muted);
   font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .squad-training-history-breakdown ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .squad-training-history-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .squad-training-history-dates button { grid-column: 1 / -1; }
+  .squad-training-history-total > div:last-child { text-align: start; }
+  .squad-training-history-row { grid-template-columns: 4.35rem minmax(0, 1fr) 2.25rem 4.8rem; }
 }
 
 .squad-history-head {
@@ -450,7 +569,7 @@ summary.squad-history-event-summary:hover,
 }
 
 @media (max-width: 480px) {
-  .squad-profile-modal:not(.squad-new-player-modal) :is(.squad-profile-facts > div, .squad-training-availability-window) {
+  .squad-profile-modal:not(.squad-new-player-modal) .squad-profile-facts > div {
     padding-inline: 0.48rem;
   }
 

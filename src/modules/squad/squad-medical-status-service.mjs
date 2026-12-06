@@ -94,11 +94,30 @@ export function createSquadMedicalStatusService(deps = {}) {
     return getPlayerProfileEffectiveStatusFromSnapshot(player, getPlayerProfileMedicalSnapshot(player.id, dateValue));
   }
 
+  function getPlayerTrainingAvailability(playerId, dateValue, options = {}) {
+    return getSquadTrainingAvailabilitySummary({
+      playerId,
+      records: getMedicalState().records || [],
+      referenceDateValue: dateValue,
+      currentDateValue: formatDateValue(new Date()),
+      availabilityRange: options.availabilityRange,
+      availabilityStartDateValue: String(
+        options.availabilityStartDateValue || getPlayerProfileById(playerId)?.temporaryFrom || ""
+      ).slice(0, 10),
+      includeHistory: options.includeTrainingAvailabilityHistory === true,
+      medicalActualParticipationFallback,
+      getActivityContext: getMedicalRecommendationActivityContext,
+      getActiveMedicalInjuryPlan,
+      getPlayerAvailabilityStatusForDate,
+      getTeamTrainingDateValues,
+      summaryContext: options.snapshotContext?.trainingAvailability,
+    });
+  }
+
   function getPlayerProfileMedicalSnapshot(playerId, dateValue = formatDateValue(new Date()), options = {}) {
     if (options.medicalStateReady !== true) {
       ensureMedicalState();
     }
-    const playerProfile = getPlayerProfileById(playerId) || {};
     const currentRecord = getLatestMedicalRecord(playerId, dateValue);
     const latestLog = getLatestManualMedicalLog(playerId, {
       medicalStateReady: true,
@@ -141,24 +160,7 @@ export function createSquadMedicalStatusService(deps = {}) {
     const activeInjuryLabel = activePlan ? [activePlan.injuryType, activePlan.bodyArea].filter(Boolean).join(" / ") : "";
     const trainingAvailability = options.includeTrainingAvailability === false
       ? null
-      : getSquadTrainingAvailabilitySummary({
-          playerId,
-          records: getMedicalState().records || [],
-          referenceDateValue: dateValue,
-          currentDateValue: formatDateValue(new Date()),
-          availabilityRange: options.availabilityRange,
-          availabilityStartDateValue: String(
-            options.availabilityStartDateValue ||
-            playerProfile.temporaryFrom ||
-            ""
-          ).slice(0, 10),
-          medicalActualParticipationFallback,
-          getActivityContext: getMedicalRecommendationActivityContext,
-          getActiveMedicalInjuryPlan,
-          getPlayerAvailabilityStatusForDate,
-          getTeamTrainingDateValues,
-          summaryContext: options.snapshotContext?.trainingAvailability,
-        });
+      : getPlayerTrainingAvailability(playerId, dateValue, options);
     return {
       currentAvailability: availabilityLabel,
       rtpStatus,
@@ -182,6 +184,7 @@ export function createSquadMedicalStatusService(deps = {}) {
   return {
     createPlayerProfileMedicalSnapshotContext,
     getLatestManualMedicalLog,
+    getPlayerTrainingAvailability,
     getPlayerProfileEffectiveStatus,
     getPlayerProfileEffectiveStatusFromSnapshot,
     getPlayerProfileMedicalSnapshot,

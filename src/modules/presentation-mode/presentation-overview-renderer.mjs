@@ -187,7 +187,7 @@ export function createPresentationOverviewRenderer({
   function renderMedicalRecommendation(model = {}, slide = {}, item = {}, index = 0) {
     const player = item.player || {};
     const participation = item.participation;
-    const participationLabel = getParticipationLabel(participation);
+    const participationLabel = getParticipationTone(participation) === "unset" ? "Not set" : getParticipationLabel(participation);
     const tone = getParticipationTone(participation);
     const key = getStableTextKey(player.id || player.name, `player-${index + 1}`);
     const participationKey = getStableTextKey(participationLabel, "participation");
@@ -201,9 +201,10 @@ export function createPresentationOverviewRenderer({
   }
 
   function renderMedicalRecommendationsPanel(model = {}, slide = {}, items = []) {
+    const unsetCount = items.filter(item => getParticipationTone(item.participation) === "unset").length;
     return `
       <section class="presentation-medical-overview" aria-label="Medical participation recommendations">
-        <header class="presentation-overview-panel-heading"><h3>Player participation</h3><span>${items.length} players</span></header>
+        <header class="presentation-overview-panel-heading"><h3>Player participation</h3><span>${items.length} players${unsetCount ? ` · ${unsetCount} not set` : ""}</span></header>
         <div class="presentation-medical-list">
           ${
             items.length
@@ -240,23 +241,30 @@ export function createPresentationOverviewRenderer({
     const matchPhases = (Array.isArray(periodization.matchPhases) ? periodization.matchPhases : []).filter(Boolean);
     const phaseValue = matchPhases.length ? matchPhases : periodization.seasonPhase || periodization.sessionType;
     const subPhaseValue = (Array.isArray(periodization.subPhases) ? periodization.subPhases : []).filter(Boolean);
+    const hasBlocks = (model.blocks || []).length > 0;
+    const hasValue = (field, value) => {
+      const text = getSlideText(frameSlide, field, value || "").trim();
+      return text && !/^(not set|none)$/i.test(text);
+    };
+    const pitch = periodization.pitchSize || model.pitchLabel;
+    const hasVideo = hasValue("overview.video.value", periodization.preTrainingVideo) || hasValue("overview.video.notes", periodization.preTrainingNotes);
     return renderSlideFrame(
       model,
       frameSlide,
       `
-        <section class="presentation-overview is-session-brief">
+        <section class="presentation-overview is-session-brief${hasBlocks ? " has-session-plan" : " is-unplanned"}">
           <div class="presentation-section-heading">
             ${renderEditableElement(model, frameSlide, "overview.heading", "Training Overview", "h2", "", { label: "Overview heading" })}
           </div>
           <div class="presentation-overview-facts">
             ${renderOverviewLoadMetric(model, frameSlide, model.loadLabel)}
-            ${renderPitchSizeMetric(model, frameSlide, periodization.pitchSize || model.pitchLabel)}
-            ${renderOverviewMetric(model, frameSlide, "Match Day", periodization.matchDay || "Not set", "is-match-day", "overview.matchDay")}
+            ${hasValue("overview.pitch.value", pitch) ? renderPitchSizeMetric(model, frameSlide, pitch) : ""}
+            ${hasValue("overview.matchDay.value", periodization.matchDay) ? renderOverviewMetric(model, frameSlide, "Match Day", periodization.matchDay, "is-match-day", "overview.matchDay") : ""}
+            ${renderOverviewPhaseSummary(model, frameSlide, phaseValue, subPhaseValue)}
           </div>
           <div class="presentation-overview-grid">
             <section class="presentation-overview-plan" aria-label="Session plan">
-              <header class="presentation-overview-panel-heading"><h3>Session plan</h3><span>${(model.blocks || []).length} blocks</span></header>
-            ${renderOverviewPhaseSummary(model, frameSlide, phaseValue, subPhaseValue)}
+              ${hasBlocks ? `<header class="presentation-overview-panel-heading"><h3>Session plan</h3><span>${model.blocks.length} ${model.blocks.length === 1 ? "block" : "blocks"}</span></header>` : ""}
             <div class="presentation-block-flow">
               ${(model.blocks || [])
                 .map((block, index) => {
@@ -277,7 +285,7 @@ export function createPresentationOverviewRenderer({
                   ${renderEditableElement(model, frameSlide, "overview.empty.meta", "Open Session Planner to build the training.", "small", "", { label: "Empty plan meta" })}
                 </article>`}
             </div>
-            ${renderOverviewVideoMetric(model, frameSlide, periodization.preTrainingVideo || "None", periodization.preTrainingNotes || "")}
+            ${hasVideo ? renderOverviewVideoMetric(model, frameSlide, periodization.preTrainingVideo, periodization.preTrainingNotes) : ""}
             </section>
             ${renderMedicalRecommendationsPanel(model, frameSlide, model.medicalRecommendations || [])}
           </div>

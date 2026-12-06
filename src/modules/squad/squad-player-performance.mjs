@@ -37,12 +37,19 @@ function renderGps(host, { gpsActuals }, playerId) {
 
   const doc = host.ownerDocument;
   const comparable = rows.map(gpsSummaryMetrics);
-  const data = loadMetrics.map((metric) => {
-    const values = comparable.map((record) => record[metric.key]).filter(Number.isFinite);
-    return [metric.name, formatGpsValue(values.length ? values.reduce((sum, value) => sum + value, 0) : null, metric)];
-  });
+  const total = (values) => {
+    const measured = values.filter(Number.isFinite);
+    return measured.length ? measured.reduce((sum, value) => sum + value, 0) : null;
+  };
+  const measure = (value, unit) => Number.isFinite(value) ? `${numberLabel.format(value)} ${unit}` : "—";
+  const data = loadMetrics.map((metric) =>
+    [metric.name, formatGpsValue(total(comparable.map((record) => record[metric.key])), metric)]);
   const speeds = rows.map(({ metrics }) => metrics.maxSpeed).filter(Number.isFinite);
-  data.push(["Max speed", speeds.length ? `${numberLabel.format(Math.max(...speeds))} km/h` : "—"]);
+  data.push(
+    ["Max speed", measure(speeds.length ? Math.max(...speeds) : null, "km/h")],
+    ["HML distance", measure(total(rows.map(({ metrics }) => metrics.hml)), "m")],
+    ["GPS time", measure(total(rows.map(({ sessionDurationMinutes }) => sessionDurationMinutes)), "min")],
+  );
   const list = element(doc, "dl", "", "squad-profile-facts squad-performance-metrics");
   for (const [label, value] of data) {
     const fact = doc.createElement("div");

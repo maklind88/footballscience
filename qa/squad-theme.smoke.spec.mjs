@@ -280,9 +280,12 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
       ] } });
     }
     return route.fulfill({ json: { ...base, records: [], gpsActuals: { status: prior ? "not-connected" : "ready", rows: [
-      { playerId: injured, activityId: "training", metrics: { distance: 5200, hsr: 420, sprint: 35, maxSpeed: 28.4 }, comparable: ["hsr", "sprint"] },
-      { playerId: injured, activityId: "match", metrics: { distance: 3800, hsr: 200, maxSpeed: 31.2 }, comparable: [] },
-      { playerId: available, activityId: "match", metrics: { distance: 27000, hsr: 2100, maxSpeed: 39 }, comparable: ["hsr"] },
+      { playerId: injured, activityId: "training", metrics: { distance: 5200, hsr: 420, sprint: 35, maxSpeed: 28.4, hml: 330 },
+        comparable: ["hsr", "sprint"], sessionDurationMinutes: 50 },
+      { playerId: injured, activityId: "match", metrics: { distance: 3800, hsr: 200, maxSpeed: 31.2, hml: 140 },
+        comparable: [], sessionDurationMinutes: 45 },
+      { playerId: available, activityId: "match", metrics: { distance: 27000, hsr: 2100, maxSpeed: 39, hml: 1600 },
+        comparable: ["hsr"], sessionDurationMinutes: 90 },
     ] } } });
   });
   const dialog = await openSquadStaffProfile(page, "performance", 320, "Overview");
@@ -290,7 +293,7 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   await dialog.getByRole("button", { name: "Performance", exact: true }).click();
   const card = dialog.getByRole("region", { name: "Player performance data" });
   const gps = card.getByRole("region", { name: "GPS summary" });
-  await expect(gps.locator("dd")).toHaveText(["9 km", "420 m", "35 m", "31.2 km/h"]);
+  await expect(gps.locator("dd")).toHaveText(["9 km", "420 m", "35 m", "31.2 km/h", "470 m", "95 min"]);
   await expect(gps.getByText(/2 recorded sessions/)).toBeVisible();
   const rpe = card.getByRole("region", { name: "Session RPE" });
   await expect(rpe.getByRole("listitem")).toHaveCount(1);

@@ -324,12 +324,13 @@ test("focus and observation share icons have a tooltip and open the existing pre
 
 test("sharing icons reflect player visibility after a focus is withdrawn", async ({ page }) => {
   const focus = { ...focuses[0], id: "4765b949-4f59-4303-9d91-1515353b0101" };
-  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", focusId: focus.id, note: "Opened the passing lane", evidenceType: "Coach Note", rowVersion: 1 };
+  const note = { id: "4765b949-4f59-4303-9d91-1515353b0102", focusId: focus.id, note: "Opened the passing lane", evidenceType: "Coach Note", row_version: 1 };
   let shared = { ...focus, kind: "focus", published: true, visible: true, revision: 1, sourceVersion: 4 };
   let available = true;
+  let publishedNoteVersion = 1;
   const noteSharing = () => ({
     ...note, kind: "observation", title: note.evidenceType, published: true, visible: shared.visible,
-    revision: 1, sourceVersion: 1, publishedSourceVersion: 1, playerSeenAt: "2026-12-01T14:30:00Z",
+    revision: 1, sourceVersion: 1, publishedSourceVersion: publishedNoteVersion, playerSeenAt: "2026-12-01T14:30:00Z",
   });
   const readSharing = () => available ? [shared, noteSharing()] : null;
   await page.clock.install();
@@ -350,8 +351,12 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   });
   const focusShare = page.getByRole("button", { name: "Share focus with player", exact: true });
   const noteShare = page.getByRole("button", { name: "Share observation with player", exact: true });
+  const noteMark = noteShare.locator("[data-idp-share-seen-mark]");
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(focusShare.locator("[data-idp-share-seen-mark]")).toBeHidden();
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
+  await expect(noteMark).toBeVisible();
+  await expect(noteShare).toHaveAccessibleDescription("Seen by player · 1 Dec 2026, 09:30. Visible to the player. Open sharing options.");
   await expect(noteShare.locator(".idp-share-slash")).toBeHidden();
   const receipt = page.locator("[data-idp-player-seen]");
   await expect(receipt).toBeVisible();
@@ -370,6 +375,7 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");
   await expect(focusShare).toBeFocused();
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "hidden");
+  await expect(noteMark).toBeHidden();
   await expect(receipt).toBeHidden();
   await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared, hidden from player");
   await expect(noteShare.locator(".idp-share-slash")).toBeVisible();
@@ -378,6 +384,12 @@ test("sharing icons reflect player visibility after a focus is withdrawn", async
   await page.clock.fastForward(30000);
   await expect(noteShare).toHaveAttribute("data-idp-share-status", "visible");
   await expect(receipt).toBeVisible();
+  await expect(noteMark).toBeVisible();
+  await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Seen by player · 1 Dec 2026, 09:30");
+  publishedNoteVersion = 2;
+  await page.clock.fastForward(30000);
+  await expect(noteMark).toBeHidden();
+  await expect(receipt).toBeHidden();
   await expect(noteShare.locator(".idp-share-tooltip")).toHaveText("Shared with player");
   available = false;
   await page.clock.fastForward(30000);
@@ -475,7 +487,7 @@ test("sharing confirms a goal view only for the current published revision", asy
     return route.fulfill({ json: { sharing: { item } } });
   });
   const trigger = page.getByRole("button", { name: "Share goal with player", exact: true });
-  const checkMark = trigger.locator(".idp-goal-share-seen");
+  const checkMark = trigger.locator("[data-idp-share-seen-mark]");
   const tooltip = trigger.locator(".idp-share-tooltip");
   await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
   await expect(checkMark).toBeHidden();

@@ -12,7 +12,7 @@ const presentations = {
   unavailable: ["", "Share clip with player", "Delivery status could not be checked."],
   unsent: ["", "Share clip with player", "This clip has not been shared with this player."],
 };
-const previewTooltips = {
+const deliveryTooltips = {
   ready: "Shared with player",
   pending: "Checking delivery status",
   unavailable: "Delivery status unavailable",
@@ -47,12 +47,8 @@ function updateButtons(root, snapshot) {
     button.dataset.idpShareStatus = status === "ready" ? "visible" : status;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-description", viewedTime ? `Viewed by this player · ${viewedTime}` : description);
-    if (seenMark) {
-      seenMark.hidden = !viewedTime;
-      tooltip.textContent = viewedTime ? `Viewed by this player · ${viewedTime}` : previewTooltips[status] || label;
-    } else {
-      tooltip.textContent = label;
-    }
+    seenMark.hidden = !viewedTime;
+    tooltip.textContent = viewedTime ? `Viewed by this player · ${viewedTime}` : deliveryTooltips[status] || label;
     badge.textContent = text;
     badge.hidden = !text;
     updateReceipt(button, delivery, viewedTime);

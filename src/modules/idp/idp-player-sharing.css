@@ -90,12 +90,12 @@
   transform: translateY(-1px) rotate(-45deg);
 }
 
-.idp-goal-share-seen:not([hidden]) {
+[data-idp-share-kind="goal"] [data-idp-share-seen-mark]:not([hidden]) {
   width: 12px;
   height: 12px;
 }
 
-.idp-goal-share-seen::after {
+[data-idp-share-kind="goal"] [data-idp-share-seen-mark]::after {
   width: 6px;
   height: 3px;
   border-width: 0 0 1.5px 1.5px;

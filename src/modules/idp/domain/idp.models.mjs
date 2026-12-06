@@ -403,6 +403,7 @@ export function idpClipBankPrincipleSelection(clip = {}) {
 export function normalizeIdpEvidence(value = {}) {
   return {
     id: normalizeText(value.id, 120),
+    rowVersion: normalizeNumber(value.rowVersion ?? value.row_version),
     playerId: normalizeText(value.playerId || value.player_id, 160),
     focusId: normalizeText(value.focusId || value.focus_id, 160),
     evidenceType: pickOption(value.evidenceType || value.evidence_type, idpEvidenceTypes, "Coach Note"),

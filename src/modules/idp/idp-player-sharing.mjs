@@ -1,4 +1,4 @@
-import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus, usesShareReceiptMark } from "./idp-player-share-status.mjs";
+import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus } from "./idp-player-share-status.mjs";
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const observationTypes = new Set(["Coach Note", "Training Observation", "Match Observation", "Leadership Note"]);
@@ -25,7 +25,7 @@ export function canSharePlayerDevelopment(options = {}) {
 }
 
 export function renderPlayerShareIcon() {
-  return `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span>`;
+  return `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span><span data-idp-share-seen-mark hidden aria-hidden="true"></span>`;
 }
 
 export function renderIdpPlayerSharingButton(kind, record = {}) {
@@ -34,11 +34,9 @@ export function renderIdpPlayerSharingButton(kind, record = {}) {
   if (kind === "exercise" && record.status !== "active") return "";
   if (kind === "observation" && !observationTypes.has(record.evidenceType)) return "";
   const label = kindLabels.get(kind);
-  const mark = usesShareReceiptMark(kind)
-    ? `<span class="idp-${kind}-share-seen" data-idp-share-seen-mark hidden aria-hidden="true"></span>` : "";
   return `<button type="button" class="idp-share-record-button idp-share-icon-button"
     data-idp-share-kind="${label}" data-idp-share-id="${record.id}" data-idp-share-status="pending"
-    aria-label="Share ${label} with player" aria-description="Checking sharing status.">${renderPlayerShareIcon()}${mark}</button>`;
+    aria-label="Share ${label} with player" aria-description="Checking sharing status.">${renderPlayerShareIcon()}</button>`;
 }
 
 function validItem(item, kind, id) {

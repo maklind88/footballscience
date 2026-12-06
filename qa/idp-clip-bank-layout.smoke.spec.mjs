@@ -137,7 +137,11 @@ for (const width of [1450, 768, 390]) {
     const development = defending.getByText("Development", { exact: true });
     await expect(development).toBeVisible();
     expect(await development.evaluate((label) => label.scrollWidth - label.clientWidth)).toBe(0);
-    await defending.getByRole("button", { name: "View delivery status" }).click();
+    const viewedShare = defending.getByRole("button", { name: "View delivery status" });
+    await expect(viewedShare.locator("[data-idp-share-seen-mark]")).toBeVisible();
+    await expect(viewedShare.locator(".idp-share-tooltip")).toHaveText("Viewed by this player · 2 Dec 2026, 14:21");
+    await expect(crossing.getByRole("button", { name: "View delivery status" }).locator("[data-idp-share-seen-mark]")).toBeHidden();
+    await viewedShare.click();
     const receiptDialog = page.getByRole("dialog", { name: "Share clip", exact: true });
     await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
     await expect(receiptDialog.getByRole("button", { name: "Resume sharing" })).toBeHidden();
@@ -676,4 +680,5 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await expect(second.getByRole("button", { name: "View delivery status" })).toBeVisible();
   await expect(second.locator("[data-idp-clip-receipt-label]")).toHaveText("Shared");
   await expect(second.locator("[data-idp-clip-receipt] time")).toBeHidden();
+  await expect(second.locator("[data-idp-share-seen-mark]")).toBeHidden();
 });

@@ -24,17 +24,13 @@ export function formatPlayerReceiptTime(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value)) ? seenDateTime.format(new Date(value)) : "";
 }
 
-export function usesShareReceiptMark(kind) {
-  return kind === "goal" || kind === "exercise";
-}
-
 function hasVisiblePublication(item) {
-  return usesShareReceiptMark(item?.kind) && item.published === true && item.visible === true
+  return item?.published === true && item.visible === true
     && Number.isInteger(item.revision) && item.revision > 0;
 }
 
 export function playerSeenLabel(item) {
-  if (item?.visible !== true || (item.kind !== "observation" && !hasVisiblePublication(item))) return "";
+  if (!hasVisiblePublication(item)) return "";
   const time = formatPlayerReceiptTime(item.playerSeenAt);
   return time ? `Seen by player · ${time}` : "";
 }
@@ -50,13 +46,14 @@ function shareStatusOf(item) {
 
 function observationReceipt(button, status) {
   const receipt = button.closest(".idp-stream-item")?.querySelector("[data-idp-player-seen]");
-  if (!receipt) return;
+  if (!receipt) return status?.seen || "";
   const version = Number(receipt.dataset.idpSourceVersion);
   const newerDraft = version > 0 && Number.isInteger(status?.publishedSourceVersion)
     && status.publishedSourceVersion !== version;
   const label = newerDraft ? "" : status?.seen || "";
   if (receipt.textContent !== label) receipt.textContent = label;
   receipt.hidden = !label;
+  return label;
 }
 
 export function idpShareStatusScope(runtime) {
@@ -67,20 +64,15 @@ export function idpShareStatusScope(runtime) {
   return JSON.stringify([playerId, currentUser?.id || currentUser?.userId, currentUser?.role, team?.id || teamName]);
 }
 
-function shareReceipt(button, status) {
-  const mark = button.querySelector("[data-idp-share-seen-mark]");
-  if (mark) mark.hidden = !status?.seen;
-  return status?.seen || "";
-}
-
 function updateIcons(root, snapshot) {
   for (const button of root?.querySelectorAll(iconSelector) || []) {
     const { idpShareKind, idpShareId } = button.dataset;
     const fallback = snapshot.failed || snapshot.unavailableKinds.has(idpShareKind)
       ? "unavailable" : snapshot.loaded ? "unshared" : "pending";
     const status = snapshot.statuses.get(itemKey(idpShareKind, idpShareId));
-    if (idpShareKind === "observation") observationReceipt(button, status);
-    const seen = usesShareReceiptMark(idpShareKind) ? shareReceipt(button, status) : "";
+    const seen = idpShareKind === "observation" ? observationReceipt(button, status) : status?.seen || "";
+    const mark = button.querySelector("[data-idp-share-seen-mark]");
+    if (mark) mark.hidden = !seen;
     const state = status?.visibility || fallback;
     const [tooltip, description] = labels[state];
     const receipt = seen || (status?.notSeen ? "Not seen by the player yet" : "");

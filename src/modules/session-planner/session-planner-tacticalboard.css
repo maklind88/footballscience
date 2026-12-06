@@ -123,6 +123,49 @@
   font-weight: 850;
 }
 
+.session-tacticalboard-title-with-pitch-status {
+  /* Keep the original status row's height so the pitch stays in place. */
+  padding-block-end: 2.14rem;
+}
+
+.session-tacticalboard-status-strip:is(.is-beside-goal, .is-pitch-corner) {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+}
+
+.session-tacticalboard-status-strip.is-beside-goal {
+  inset-inline: calc(50% + var(--session-pitch-goal-width) * .7075 + .7rem) .4rem;
+  inset-block-end: calc(100% + var(--session-goal-photo-depth) * .23);
+}
+
+.session-tacticalboard-status-strip.is-pitch-corner {
+  inset-block-start: .45rem;
+  inset-inline-end: .45rem;
+}
+
+.session-tacticalboard-status-strip:is(.is-beside-goal, .is-pitch-corner) span {
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@container (max-width: 25rem) {
+  .session-tacticalboard-status-strip.is-beside-goal {
+    inset-inline-start: calc(50% + var(--session-pitch-goal-width) * .7075 + .25rem);
+    inset-block: calc(var(--session-goal-photo-depth) * -.73) auto;
+    gap: .2rem;
+  }
+
+  .session-tacticalboard-status-strip.is-beside-goal span {
+    min-height: 1.12rem;
+    padding-inline: .3rem;
+    font-size: .6rem;
+    letter-spacing: 0;
+  }
+}
+
 .session-tacticalboard-layout {
   grid-template-columns: minmax(11rem, 17rem) minmax(36rem, 1fr) minmax(13.5rem, 15.5rem);
   grid-template-rows: minmax(0, 1fr);

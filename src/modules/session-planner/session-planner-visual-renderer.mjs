@@ -7,6 +7,57 @@ import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playb
 import { getTacticalPlayerDisplay, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
 
+const tacticalToolGroups = [
+  {
+    id: "players",
+    label: "Players",
+    tools: [
+      ["blue-player", "Blue"],
+      ["red-player", "Red"],
+      ["neutral-player", "Neutral"],
+      ["ball", "Ball"],
+      ["coach", "Coach"],
+    ],
+  },
+  {
+    id: "equipment",
+    label: "Equipment",
+    tools: [
+      ["cone", "Cone"],
+      ["mini-goal", "Goal"],
+      ["big-goal", "11v11 Goal"],
+      ["mannequin", "Dummy"],
+      ["pole", "Pole"],
+      ["gate", "Gate"],
+    ],
+  },
+  {
+    id: "draw",
+    label: "Draw",
+    tools: [
+      ["arrow", "Arrow"],
+      ["pass", "Pass"],
+      ["run", "Run"],
+      ["line", "Line"],
+      ["curve", "Curve"],
+      ["freehand", "Free"],
+      ["text", "Text"],
+      ["remove", "Erase"],
+    ],
+  },
+  {
+    id: "shapes",
+    label: "Shapes",
+    tools: [
+      ["dashed-line", "Dashed Line"],
+      ["zone", "Zone"],
+      ["dashed-zone", "Dashed Box"],
+      ["ellipse", "Circle"],
+    ],
+  },
+];
+const tacticalToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
+
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -112,10 +163,23 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     typeof options.getTacticalActiveFrameId === "function" ? options.getTacticalActiveFrameId : () => "";
   const getSessionPlannerTacticalSelectedElementIds =
     typeof options.getTacticalSelectedElementIds === "function" ? options.getTacticalSelectedElementIds : () => [];
+  const showEditorStatusBesideGoal = options.showEditorStatusBesideGoal === true;
   const getSessionPlannerTacticalNumberPickerElementId =
     typeof options.getTacticalNumberPickerElementId === "function" ? options.getTacticalNumberPickerElementId : () => "";
   const clearSessionPlannerTacticalNumberPickerElementId =
     typeof options.clearTacticalNumberPickerElementId === "function" ? options.clearTacticalNumberPickerElementId : () => {};
+
+function renderTacticalboardStatus({ pitchLabel = "", placement = "" } = {}) {
+  const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
+  const selectedLabel = `${getSessionPlannerTacticalSelectedElementIds().length} selected`;
+  return `
+    <div class="session-tacticalboard-status-strip${placement ? ` ${placement}` : ""}" role="group" aria-label="Board state">
+      <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
+      <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
+      ${pitchLabel ? `<span data-session-tactical-pitch-label>${escapeHtml(pitchLabel)}</span>` : ""}
+    </div>
+  `;
+}
 
 function renderFixedPitchGoal(end) {
   return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" aria-hidden="true">
@@ -151,6 +215,7 @@ const isLandscape = Boolean(options.landscape || pitchModeOption.landscape);
 return `
     <div class="session-pitch-diagram session-pitch-diagram-${escapeHtml(resolvedDiagram)} session-pitch-diagram-mode-${escapeHtml(pitchMode)}${isLandscape ? " session-pitch-diagram-landscape" : ""}" aria-label="Exercise pitch diagram">
       ${renderFixedPitchGoal("top")}
+      ${options.showStatusBesideGoal ? renderTacticalboardStatus({ placement: "is-beside-goal" }) : ""}
       ${renderFixedPitchGoal("bottom")}
       <div class="session-pitch-box session-pitch-box-top"></div>
       <div class="session-pitch-box session-pitch-box-bottom"></div>
@@ -617,6 +682,8 @@ const elementsSource = Array.isArray(block.tacticalElements)
 const elements = elementsSource;
 const pitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
 const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
+const showStatusOnPitch = options.editor && showEditorStatusBesideGoal;
+const showStatusBesideGoal = showStatusOnPitch && !block.visualImage && !pitchModeOption.landscape && pitchMode !== "defending-half";
 const selectedElement =
 options.editor && getState().selectedElementId
 ? elements.find((element) => element.id === getState().selectedElementId)
@@ -657,11 +724,16 @@ return `
       class="${classNames}"
       aria-label="Exercise tactical visual"
     >
+      ${showStatusOnPitch && !showStatusBesideGoal ? renderTacticalboardStatus({ placement: "is-pitch-corner" }) : ""}
       <div class="session-visual-board-surface" ${options.editor ? 'data-session-tactical-canvas tabindex="0" role="group" aria-label="Tactical board canvas"' : ""}>
         ${
           block.visualImage
             ? `<img class="session-visual-image" src="${escapeHtml(block.visualImage)}" alt="Exercise visual" />`
-            : renderSessionPlannerPitchDiagram(block.diagram, { landscape: options.landscape, pitchMode })
+            : renderSessionPlannerPitchDiagram(block.diagram, {
+              landscape: options.landscape,
+              pitchMode,
+              showStatusBesideGoal,
+            })
         }
         <svg class="session-tactical-svg-layer" viewBox="0 0 100 100" preserveAspectRatio="none" role="group" aria-label="Drawn tactical elements">
           <defs>
@@ -796,55 +868,6 @@ function renderSessionPlannerTacticalboardOverlay(block) {
 if (!getState().tacticalboardOpen || !block) {
 return "";
 }
-const toolGroups = [
-{
-id: "players",
-label: "Players",
-tools: [
-["blue-player", "Blue"],
-["red-player", "Red"],
-["neutral-player", "Neutral"],
-["ball", "Ball"],
-["coach", "Coach"],
-],
-},
-{
-id: "equipment",
-label: "Equipment",
-tools: [
-["cone", "Cone"],
-["mini-goal", "Goal"],
-["big-goal", "11v11 Goal"],
-["mannequin", "Dummy"],
-["pole", "Pole"],
-["gate", "Gate"],
-],
-},
-{
-id: "draw",
-label: "Draw",
-tools: [
-["arrow", "Arrow"],
-["pass", "Pass"],
-["run", "Run"],
-["line", "Line"],
-["curve", "Curve"],
-["freehand", "Free"],
-["text", "Text"],
-["remove", "Erase"],
-],
-},
-{
-id: "shapes",
-label: "Shapes",
-tools: [
-["dashed-line", "Dashed Line"],
-["zone", "Zone"],
-["dashed-zone", "Dashed Box"],
-["ellipse", "Circle"],
-],
-},
-];
 const lineStyleOptions = ["solid", "dashed", "dotted"]
 .map((lineStyle) => `
       <option value="${lineStyle}"${getState().lineStyle === lineStyle ? " selected" : ""}>
@@ -868,8 +891,7 @@ const editorBlock = editorFrame ? { ...block, tacticalElements: editorFrame.elem
 const frameStatusLabel = `${Math.max(1, tacticalFrames.findIndex((frame) => frame.id === activeFrameId) + 1)} / ${tacticalFrames.length || 1}`;
 const selectedTacticalCount = getSessionPlannerTacticalSelectedElementIds().length;
 const arrangeDisabled = selectedTacticalCount < 2 ? "disabled" : "";
-const activeToolEntry = toolGroups.flatMap((group) => group.tools).find(([tool]) => tool === getState().tool);
-const activeToolLabel = activeToolEntry?.[1] || "Tool";
+const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
 const selectedLabel = `${selectedTacticalCount} selected`;
 const normalizedCurrentColor = normalizeTacticalColor(getState().color, "#111827").toLowerCase();
 const colorChoices = [
@@ -898,14 +920,12 @@ return `
     <div class="session-library-overlay session-tacticalboard-overlay" data-session-tacticalboard-overlay>
       <section class="session-library-modal session-tacticalboard-modal session-tacticalboard-modal-tool-${escapeHtml(getState().tool)}${selectedTacticalCount ? " has-selection" : " has-no-selection"}" role="dialog" aria-modal="true" aria-label="Tacticalboard">
         <header class="session-library-modal-head">
-          <div>
+          <div${showEditorStatusBesideGoal ? ' class="session-tacticalboard-title-with-pitch-status"' : ""}>
             <span>Tacticalboard</span>
             <h2>${escapeHtml(block.title || "Exercise Board")}</h2>
-            <div class="session-tacticalboard-status-strip" aria-label="Board state">
-              <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
-              <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
-              ${options.showPitchDimensionsInSelect ? "" : `<span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>`}
-            </div>
+            ${showEditorStatusBesideGoal ? "" : renderTacticalboardStatus({
+              pitchLabel: options.showPitchDimensionsInSelect ? "" : pitchMeasurementLabel,
+            })}
           </div>
           <button type="button" class="session-library-close-button" data-session-close-tacticalboard aria-label="Close tacticalboard">Close</button>
         </header>
@@ -913,7 +933,7 @@ return `
         <div class="session-tacticalboard-layout">
           <aside class="session-tacticalboard-side session-tacticalboard-toolbox" aria-label="Tacticalboard tools">
             <div class="session-tacticalboard-tools">
-              ${toolGroups
+              ${tacticalToolGroups
                 .map((group) => `
 <div class="session-tacticalboard-tool-group" data-tool-group="${group.id}" role="group" aria-label="${escapeHtml(group.label)}">
 <span aria-hidden="true">${escapeHtml(group.label)}</span>

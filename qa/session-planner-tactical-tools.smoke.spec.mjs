@@ -11,6 +11,7 @@ test("dark theme retains readable measurements, football panels and colour swatc
   const { modal } = await boot(page);
   await expect(page.locator("body")).toHaveClass(/is-dark-mode/);
   await modal.locator('.session-tactical-shape-hit-target[data-session-tactical-element-id="circle"]').click();
+  await expect(modal.getByRole("group", { name: "Board state", exact: true })).toContainText("1 selected");
   await expect(modal.locator(".session-tactical-measurement")).toHaveCSS("color", "rgb(24, 43, 32)");
   await expect(modal.locator(".session-tactical-measurement")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(modal.locator('[data-session-tactical-color-choice="#1d8bff"]')).toHaveCSS("background-color", "rgb(29, 139, 255)");
@@ -68,7 +69,9 @@ test("Pitch view shows the current plan dimensions and restores them on reload",
   const { modal, errors } = await boot(page);
   const pitchView = modal.getByRole("combobox", { name: "Pitch view", exact: true });
   const selectedOption = pitchView.locator("option:checked");
-  await expect(modal.locator(".session-tacticalboard-status-strip span")).toHaveText(["Blue", "0 selected"]);
+  const boardStatus = modal.getByRole("group", { name: "Board state", exact: true });
+  await expect(boardStatus.locator("span")).toHaveText(["Blue", "0 selected"]);
+  await expect(boardStatus).toHaveClass(/is-beside-goal/);
   await expect(selectedOption).toHaveText("Full pitch · 65 × 105 m");
   for (const [mode, text] of [
     ["full-wide", "Full pitch wide · 105 × 65 m"],
@@ -80,6 +83,12 @@ test("Pitch view shows the current plan dimensions and restores them on reload",
     await pitchView.selectOption(mode);
     await expect(selectedOption).toHaveText(text);
     await expect(modal.locator(`.session-pitch-diagram-mode-${mode}`)).toBeVisible();
+    await expect(boardStatus).toHaveCount(1);
+    if (mode === "full-wide" || mode === "defending-half") {
+      await expect(boardStatus).toHaveClass(/is-pitch-corner/);
+    } else {
+      await expect(boardStatus).toHaveClass(/is-beside-goal/);
+    }
   }
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("[data-session-open-tacticalboard]").click();
@@ -185,6 +194,14 @@ for (const width of [1418, 1170, 390]) {
     const { modal, errors } = await boot(page);
     const tools = modal.locator("[data-session-tactical-tool]");
     await expect(tools).toHaveCount(23);
+    const pitch = modal.locator(".session-visual-board-editor .session-pitch-diagram");
+    const goal = await pitch.locator(".session-pitch-goal-top").boundingBox();
+    const status = modal.getByRole("group", { name: "Board state", exact: true });
+    const statusBounds = await status.boundingBox();
+    const pitchBounds = await pitch.boundingBox();
+    expect(statusBounds.x).toBeGreaterThan(goal.x + goal.width);
+    expect(statusBounds.x + statusBounds.width).toBeLessThanOrEqual(pitchBounds.x + pitchBounds.width);
+    expect(statusBounds.y + statusBounds.height).toBeLessThanOrEqual(pitchBounds.y + 1);
     const toolbox = modal.locator(".session-tacticalboard-toolbox");
     for (const [group, count] of [["Players", 5], ["Equipment", 6], ["Draw", 8], ["Shapes", 4]]) {
       await expect(toolbox.getByRole("group", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
@@ -269,5 +286,6 @@ test("short Tacticalboard windows scroll to the last tool independently of the p
   expect((await canvas.boundingBox()).y).toBeCloseTo(before.y, 0);
   await erase.click();
   await expect(erase).toHaveAttribute("aria-pressed", "true");
+  await expect(modal.getByRole("group", { name: "Board state", exact: true })).toContainText("Erase");
   expect(await readRaw(page)).toBe(saved);
 });

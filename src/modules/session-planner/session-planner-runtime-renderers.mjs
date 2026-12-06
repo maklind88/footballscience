@@ -249,6 +249,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
 
   const sessionPlannerVisualRenderer = createSessionPlannerVisualRenderer({
     showPitchDimensionsInSelect: true,
+    showEditorStatusBesideGoal: true,
     escapeHtml: deps.escapeHtml,
     clamp: deps.clamp,
     getState: deps.getSessionPlannerVisualState,

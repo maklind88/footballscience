@@ -3523,12 +3523,15 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 }
 
 .idp-header.is-player-context {
-  align-items: center;
-  display: grid;
-  gap: 14px 20px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex-wrap: wrap;
+  gap: 12px 20px;
   overflow: visible;
   padding: 14px 16px;
+}
+
+.idp-header.is-player-context .idp-title-lockup {
+  flex: 1 1 auto;
+  max-width: 100%;
 }
 
 .idp-profile-header-name,
@@ -3542,6 +3545,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 .idp-header.is-player-context .idp-title-lockup h1 {
   font-size: clamp(1.45rem, 2.35vw, 2rem);
   line-height: 1.12;
+  max-width: 100%;
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -3550,6 +3554,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 .idp-profile-header-status {
   font-size: .7rem;
   line-height: 1.2;
+  max-width: 100%;
   min-height: 22px;
   padding: 3px 8px;
   white-space: normal;
@@ -3584,6 +3589,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+  margin-inline-start: auto;
   position: relative;
 }
 
@@ -4825,12 +4831,11 @@ body.is-dark-mode .idp-stream-actions button:not(.idp-share-icon-button) {
   }
 
   .idp-header.is-player-context {
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }
 
   .idp-header.is-player-context .idp-title-lockup {
+    flex-basis: 100%;
     gap: 10px;
   }
 

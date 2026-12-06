@@ -486,6 +486,8 @@ test("sharing confirms a goal view only for the current published revision", asy
   await page.clock.fastForward(30000);
   await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
   await expect(checkMark).toBeVisible();
+  await expect(checkMark).toHaveCSS("width", "12px");
+  expect((await trigger.boundingBox()).width).toBeGreaterThanOrEqual(34);
   await expect(trigger).toHaveAccessibleDescription("Seen by player · 1 Dec 2026, 09:30. Visible to the player. Open sharing options.");
   await trigger.hover();
   await expect(tooltip).toHaveText("Seen by player · 1 Dec 2026, 09:30");

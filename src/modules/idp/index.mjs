@@ -435,6 +435,10 @@ export function handleChange(event) {
   if (handleGameModelChange(event, runtime?.context.getGameModelCatalog?.())) return;
   if (handleIdpPlayerBoardChange(event, runtime)) return;
   const target = event?.target;
+  if (target?.matches?.("[data-idp-clip-preview-speed]")) {
+    setClipPreviewSpeed(runtime, target.value);
+    return;
+  }
   const clipSelect = target?.closest?.("[data-idp-clip-select]");
   if (clipSelect) {
     const id = clipSelect.dataset.idpClipSelect || "";
@@ -614,12 +618,6 @@ export function handleClick(event) {
   if (clipPreviewToggle) {
     event?.preventDefault?.();
     toggleClipPreviewPlayback(runtime);
-    return;
-  }
-  const clipPreviewSpeed = event?.target?.closest?.("[data-idp-clip-preview-speed]");
-  if (clipPreviewSpeed) {
-    event?.preventDefault?.();
-    setClipPreviewSpeed(runtime, Number(clipPreviewSpeed.dataset.idpClipPreviewSpeed || 1));
     return;
   }
   const clipPlaySelected = event?.target?.closest?.("[data-idp-clip-play-selected]");

@@ -300,9 +300,6 @@ export function setClipPreviewSpeed(activeRuntime = {}, speed = 1) {
   if (!video) return;
   const playbackRate = Number(speed);
   video.playbackRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
-  root?.querySelectorAll?.("[data-idp-clip-preview-speed]")?.forEach((button) => {
-    button.classList.toggle("is-active", Number(button.dataset.idpClipPreviewSpeed || 1) === video.playbackRate);
-  });
 }
 
 export function toggleClipPreviewPlayback(activeRuntime = {}) {

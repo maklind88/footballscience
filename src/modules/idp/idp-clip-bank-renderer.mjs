@@ -1,4 +1,5 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
+import { clipEditorClassification } from "../video-analysis/timeline/timeline.clip-classification.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
@@ -118,11 +119,12 @@ function renderClipShareButton(clip, { showReceipt = false } = {}) {
 
 function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
-  const title = tacticalTitle(clip);
+  const { subPhase } = clipEditorClassification(clip);
+  const title = subPhase && subPhase.toLowerCase() !== "uncoded" ? subPhase : "No sub-phase";
   const source = sourceTitle(clip);
   const clipLabel = escapeHtml(`${title}, ${source}`);
-  const sourceLine = `${eventTypeLabel(clip)} · ${source}`;
-  const metadata = [dateLabel(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
+  const sourceLine = `${eventTypeLabel(clip) === "Match" ? source : "Training"} · ${dateLabel(clip)}`;
+  const metadata = [formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · ");
   const [principle, ...morePrinciples] = principleLabels(clip);
   const outcome = normalizeText(clip.outcome);
   const showShare = canShare && clip.clipInstanceId;
@@ -134,12 +136,6 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
       </label>
       <button type="button" class="idp-clip-bank-row__body" data-idp-clip-play="${escapeHtml(id)}"
         aria-label="Play clip: ${clipLabel}">
-        <span class="idp-clip-bank-play" aria-hidden="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M8 5v14l11-7L8 5Z"></path>
-          </svg>
-          <span>Play</span>
-        </span>
         <span class="idp-clip-bank-row__details">
           <span class="idp-clip-bank-row__identity">
             <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
@@ -294,21 +290,21 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
                 </div>`}
           </div>
           <footer class="idp-clip-preview-footer">
-            <div class="idp-clip-preview-timeline">
-              <div class="idp-clip-preview-progress"><span data-idp-clip-preview-progress-bar></span></div>
-              <strong data-idp-clip-preview-time>${escapeHtml(`0:00 / ${durationLabel(activeClip) || "0s"}`)}</strong>
-            </div>
             <div class="idp-clip-preview-controls">
               <div class="idp-clip-preview-transport">
-                ${hasQueue ? `<button type="button" data-idp-clip-preview-prev ${activeIndex <= 0 ? "disabled" : ""}>Previous</button>` : ""}
+                ${hasQueue ? `<button type="button" data-idp-clip-preview-prev aria-label="Previous clip" title="Previous clip" ${activeIndex <= 0 ? "disabled" : ""}>${playerHeaderIcon("chevronLeft")}</button>` : ""}
                 <button type="button" class="idp-clip-preview-play" data-idp-clip-preview-toggle data-platform-video-toggle ${ready ? "" : "disabled"}>
                   <span data-idp-clip-preview-toggle-label>Play</span>
                 </button>
-                ${hasQueue ? `<button type="button" data-idp-clip-preview-next ${activeIndex >= queueIds.length - 1 ? "disabled" : ""}>Next</button>` : ""}
+                ${hasQueue ? `<button type="button" data-idp-clip-preview-next aria-label="Next clip" title="Next clip" ${activeIndex >= queueIds.length - 1 ? "disabled" : ""}>${playerHeaderIcon("chevronRight")}</button>` : ""}
               </div>
-              <div class="idp-clip-preview-speeds" aria-label="Playback speed">
-                ${[0.5, 1, 1.5, 2, 3].map((speed) => `<button type="button" class="${speed === 1 ? "is-active" : ""}" data-idp-clip-preview-speed="${escapeHtml(String(speed))}" ${ready ? "" : "disabled"}>${escapeHtml(`${speed}x`)}</button>`).join("")}
+              <div class="idp-clip-preview-timeline">
+                <div class="idp-clip-preview-progress"><span data-idp-clip-preview-progress-bar></span></div>
+                <strong data-idp-clip-preview-time>${escapeHtml(`0:00 / ${durationLabel(activeClip) || "0s"}`)}</strong>
               </div>
+              <select class="idp-clip-preview-speeds" data-idp-clip-preview-speed aria-label="Playback speed" ${ready ? "" : "disabled"}>
+                ${[0.5, 1, 1.5, 2, 3].map((speed) => `<option value="${speed}"${speed === 1 ? " selected" : ""}>${speed}×</option>`).join("")}
+              </select>
             </div>
           </footer>
         </main>

@@ -118,7 +118,7 @@ test("idp clip bank removal is server-owned and soft-deleted", () => {
   expect(databaseSource).not.toContain('deleteRows("idp_clip_bank_items"');
   expect(idpRuntime).toContain("data-idp-clip-remove");
   expect(clipBankRenderer).toContain("idp-clip-bank-row__actions");
-  expect(clipBankRenderer).toContain('d="M8 5v14l11-7L8 5Z"');
+  expect(clipBankRenderer).toContain('data-idp-clip-play=');
   expect(clipBankRenderer).toContain("Remove from Clip Bank");
   expect(clipBankRenderer).toContain('aria-label="Remove clip from Clip Bank"');
   expect(clipBankRenderer).toContain("<svg viewBox=\"0 0 24 24\"");
@@ -2331,8 +2331,9 @@ test("idp clip bank is a date-sorted organizer with play queue metadata", () => 
   expect(html).toContain("Open selected (1)");
   expect(html).toContain("data-idp-clip-play=\"bank-new\"");
   expect(html).toContain("idp-clip-bank-row__actions");
-  expect(html).toContain('aria-label="Play clip: Build Up / In Possession, NCC - Louisville"');
-  expect(html).toContain("M8 5v14l11-7L8 5Z");
+  expect(html).toContain('aria-label="Play clip: Build Up, NCC - Louisville"');
+  expect(html).not.toContain("idp-clip-bank-play");
+  expect(html).toContain("NCC - Louisville · 2026-06-27");
   expect(html).toContain("data-idp-clip-remove=\"bank-new\"");
   expect(html).toContain("Remove from Clip Bank");
   expect(html).toContain("Remove clip from Clip Bank");
@@ -2349,7 +2350,8 @@ test("idp clip bank is a date-sorted organizer with play queue metadata", () => 
   expect(html).toContain("data-idp-clip-preview-jump=\"1\"");
   expect(html).toContain("idp-clip-preview-item is-active");
   expect(html).toContain("data-idp-clip-preview-toggle");
-  expect(html).toContain("data-idp-clip-preview-speed=\"2\"");
+  expect(html).toContain('data-idp-clip-preview-speed aria-label="Playback speed"');
+  expect(html).toContain('<option value="2">2×</option>');
   expect(html).toContain("1 of 2");
   expect(html).not.toContain("b8f41622-57b5-4ed6-908f-b6d6d1e5fe30");
 });

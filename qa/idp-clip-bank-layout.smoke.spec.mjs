@@ -5,7 +5,7 @@ import ffmpegPath from "ffmpeg-static";
 for (const width of [1450, 768, 390]) {
   test(`IDP clip bank empty and filtered layouts at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
-    const profile = { playerId: "p1", playerName: "Ryan Williams" };
+    const profile = { playerId: "p1", playerName: "Carly Wickenheiser" };
     const crossingId = "829a87bc-9a8d-4205-966e-fccaa83b6241";
     const crossingLinkId = "829a87bc-9a8d-4205-966e-fccaa83b6243";
     const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
@@ -18,7 +18,8 @@ for (const width of [1450, 768, 390]) {
     }));
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
-      return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], clipBank } });
+      const players = [{ profile, focus: { title: "Attacking the box" }, overallStatus: "New Clips To Review" }];
+      return route.fulfill({ json: action === "dashboard" ? { players } : { profile, focuses: [], clipBank } });
     });
     await page.route("**/api/idp", (route) => {
       expect(route.request().method()).toBe("POST");
@@ -69,6 +70,18 @@ for (const width of [1450, 768, 390]) {
     }
     await openBank();
     const bank = page.locator(".idp-clip-bank-organizer");
+    const profileName = page.getByRole("heading", { name: profile.playerName, exact: true });
+    const profileStatus = page.getByRole("button", { name: `Clips to Review for ${profile.playerName}. Open Clip Bank.` });
+    await expect(profileName).toBeInViewport({ ratio: 1 });
+    await expect(profileStatus).toBeInViewport({ ratio: 1 });
+    const profileNameBox = await profileName.boundingBox();
+    const profileStatusBox = await profileStatus.boundingBox();
+    const nameLineHeight = await profileName.evaluate((heading) => parseFloat(getComputedStyle(heading).lineHeight));
+    expect(profileNameBox.height).toBeCloseTo(nameLineHeight, 0);
+    if (width >= 768) {
+      expect(profileStatusBox.x).toBeGreaterThanOrEqual(profileNameBox.x + profileNameBox.width);
+      expect(Math.abs(profileStatusBox.y + profileStatusBox.height / 2 - profileNameBox.y - profileNameBox.height / 2)).toBeLessThan(2);
+    }
     await expect(bank.getByRole("status")).toHaveText("No clips yet");
     await expect(bank.getByText("0 clips", { exact: true })).toHaveCount(1);
     await expect(bank.getByRole("searchbox", { name: "Search clips" })).toBeVisible();
@@ -95,14 +108,23 @@ for (const width of [1450, 768, 390]) {
     clipBank = [
       {
         id: crossingLinkId, playerId: "p1", clipInstanceId: crossingId, videoTitle: "Crossing practice", subPhase: "Attacking the box",
-        outcome: "Positive", startMs: 1000, endMs: 4000, row_version: 1, miniGamePrincipleId: "third-player",
+        eventType: "training", matchDate: "2026-11-03", outcome: "Positive", startMs: 1000, endMs: 4000,
+        row_version: 1, miniGamePrincipleId: "third-player",
       },
-      { id: "clip-2", playerId: "p1", clipInstanceId: defendingId, videoTitle: "Defending practice", startMs: 9000, endMs: 15000 },
+      {
+        id: "clip-2", playerId: "p1", clipInstanceId: defendingId, match_title: "NCC - Denver",
+        event_type: "match", created_at: "2026-11-01T17:00:00Z", phase: "In Possession", sub_phase: "Player",
+        startMs: 9000, endMs: 15000,
+      },
     ];
     await openBank();
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);
-    const crossing = bank.locator(".idp-clip-bank-row").filter({ hasText: "Crossing practice" });
-    const defending = bank.locator(".idp-clip-bank-row").filter({ hasText: "Defending practice" });
+    const crossing = bank.locator(".idp-clip-bank-row").filter({ has: page.locator(`[data-idp-clip-play="${crossingLinkId}"]`) });
+    const defending = bank.locator(".idp-clip-bank-row").filter({ hasText: "NCC - Denver" });
+    await expect(crossing.locator(".idp-clip-bank-row__identity strong")).toHaveText("Attacking the box");
+    await expect(crossing.locator(".idp-clip-bank-row__source")).toHaveText("Training · 2026-11-03");
+    await expect(defending.locator(".idp-clip-bank-row__identity strong")).toHaveText("No sub-phase");
+    await expect(defending.locator(".idp-clip-bank-row__source")).toHaveText("NCC - Denver · 2026-11-01");
     const shared = crossing.locator("[data-idp-clip-receipt]");
     const viewed = defending.locator("[data-idp-clip-receipt]");
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
@@ -119,19 +141,20 @@ for (const width of [1450, 768, 390]) {
     await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     const play = crossing.getByRole("button", { name: "Play clip: Attacking the box, Crossing practice" });
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
-    await expect(play.locator(".idp-clip-bank-play svg")).toBeVisible();
-    if (width > 760) await expect(play.getByText("Play", { exact: true })).toBeVisible();
+    await expect(play.getByText("Play", { exact: true })).toHaveCount(0);
+    await expect(play.locator(".idp-clip-bank-play")).toHaveCount(0);
     await expect(play.getByText("Positive", { exact: true })).toBeVisible();
     await expect(play.getByText("Third Player", { exact: true })).toBeVisible();
-    const playBox = await play.locator(".idp-clip-bank-play").boundingBox();
+    const playBox = await play.boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
     const remove = crossing.getByRole("button", { name: "Remove clip from Clip Bank" });
     const removeBox = await remove.boundingBox();
-    expect(detailsBox.x).toBeGreaterThan(playBox.x + playBox.width);
+    expect(detailsBox.x).toBeCloseTo(playBox.x);
+    expect(detailsBox.width).toBeCloseTo(playBox.width);
     expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(width);
     if (width === 390) {
       expect(removeBox.x).toBeGreaterThan(detailsBox.x + detailsBox.width);
-      expect(Math.abs(removeBox.y - playBox.y)).toBeLessThan(2);
+      expect(Math.abs(removeBox.y + removeBox.height / 2 - playBox.y - playBox.height / 2)).toBeLessThan(2);
       expect(removeBox.height).toBeGreaterThanOrEqual(44);
       expect(playBox.height).toBeGreaterThanOrEqual(44);
     } else {
@@ -139,7 +162,8 @@ for (const width of [1450, 768, 390]) {
       const timing = await play.locator(".idp-clip-bank-row__timing").boundingBox();
       expect(timing.x).toBeGreaterThan(identity.x + identity.width);
     }
-    await play.getByText("Attacking the box", { exact: true }).click();
+    if (width === 390) await play.press("Enter");
+    else await play.getByText("Attacking the box", { exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Crossing practice");
     await expect(preview.locator(".idp-clip-preview-queue")).toHaveCount(0);
@@ -190,6 +214,10 @@ for (const width of [1450, 768, 390]) {
     expect(Math.abs(screenBox.width - previewBox.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(screenBox.x + screenBox.width / 2 - width / 2)).toBeLessThan(2);
     expect(screenBox.height / previewBox.height).toBeGreaterThan(.72);
+    const speed = preview.getByRole("combobox", { name: "Playback speed" });
+    await expect(speed).toHaveValue("1");
+    await expect(speed).toBeDisabled();
+    await expect(preview.getByRole("button", { name: "2×" })).toHaveCount(0);
 
     if (width === 1450) {
       const encoded = execFileSync(ffmpegPath, [
@@ -224,7 +252,9 @@ for (const width of [1450, 768, 390]) {
       await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
       await page.keyboard.press("Space");
       await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-      await preview.getByRole("button", { name: "2x", exact: true }).click();
+      await expect(speed).toBeEnabled();
+      await speed.selectOption("2");
+      await expect(speed).toHaveValue("2");
       expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
       await page.setViewportSize({ width: 390, height: 756 });
       await expect(video).toBeInViewport({ ratio: 1 });
@@ -254,6 +284,7 @@ for (const width of [1450, 768, 390]) {
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
       expect(await video.evaluate((element) => element.currentTime)).toBe(2);
       expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
+      await expect(speed).toHaveValue("2");
       await expect(principles).toBeFocused();
 
       await principles.click();
@@ -286,6 +317,16 @@ for (const width of [1450, 768, 390]) {
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').last().check();
     await bank.getByRole("button", { name: "Open selected (2)" }).click();
     await expect(reconnectPreview).toBeVisible();
+    const progress = preview.locator(".idp-clip-preview-progress");
+    const transport = preview.locator(".idp-clip-preview-transport");
+    const [progressBox, transportBox, speedBox] = await Promise.all([
+      progress.boundingBox(), transport.boundingBox(), speed.boundingBox(),
+    ]);
+    expect(progressBox.x).toBeGreaterThan(transportBox.x + transportBox.width);
+    expect(progressBox.x + progressBox.width).toBeLessThan(speedBox.x);
+    expect(progressBox.width).toBeGreaterThan(width * (width >= 768 ? .5 : .15));
+    expect(Math.abs(progressBox.y + progressBox.height / 2 - speedBox.y - speedBox.height / 2)).toBeLessThan(2);
+    expect(speedBox.x + speedBox.width).toBeLessThanOrEqual(width);
     const clipQueue = preview.locator(".idp-clip-preview-queue");
     const screenHeight = () => screen.evaluate((element) => element.getBoundingClientRect().height);
     const beforeQueue = await screenHeight();
@@ -293,8 +334,8 @@ for (const width of [1450, 768, 390]) {
     await clipQueue.locator("summary").click();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeInViewport({ ratio: 1 });
     expect(await screenHeight()).toBeCloseTo(beforeQueue);
-    await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
-    await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
+    await clipQueue.getByRole("button", { name: /NCC - Denver/ }).click();
+    await expect(preview.locator(".idp-clip-preview-header")).toContainText("NCC - Denver");
     await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
     await expect(previewReceipt).toBeVisible();
     await expect(previewShare).toHaveAccessibleDescription("Viewed by this player · 2 Dec 2026, 14:21");
@@ -302,7 +343,7 @@ for (const width of [1450, 768, 390]) {
     await expect(previewTooltip).toHaveText("Viewed by this player · 2 Dec 2026, 14:21");
     await expect(previewTooltip).toBeInViewport({ ratio: 1 });
     await previewShare.click();
-    await expect(receiptDialog.getByText("Defending practice", { exact: true })).toBeVisible();
+    await expect(receiptDialog.getByText("NCC - Denver", { exact: true })).toBeVisible();
     await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
     await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     await principles.click();
@@ -520,9 +561,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await page.getByRole("button", { name: "Clip Bank", exact: true }).click();
   await expect(page.getByText("3 clips", { exact: true })).toBeVisible();
   const rows = page.locator(".idp-clip-bank-row");
-  const first = rows.filter({ hasText: "Test training clip" });
-  const second = rows.filter({ hasText: "Previously uploaded clip" });
-  const third = rows.filter({ hasText: "Defending unit clip" });
+  const first = rows.filter({ has: page.locator('[data-idp-clip-play="bank-row"]') });
+  const second = rows.filter({ has: page.locator('[data-idp-clip-play="pending-row"]') });
+  const third = rows.filter({ has: page.locator('[data-idp-clip-play="unit-row"]') });
   await expect(second.getByRole("button", { name: "Resume clip sharing" })).toBeVisible();
   const trigger = first.getByRole("button", { name: "Share clip with player" });
   await trigger.click();

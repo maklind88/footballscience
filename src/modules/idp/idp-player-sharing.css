@@ -90,6 +90,17 @@
   transform: translateY(-1px) rotate(-45deg);
 }
 
+.idp-goal-share-seen:not([hidden]) {
+  width: 12px;
+  height: 12px;
+}
+
+.idp-goal-share-seen::after {
+  width: 6px;
+  height: 3px;
+  border-width: 0 0 1.5px 1.5px;
+}
+
 .idp-share-icon-button[data-idp-share-status="unshared"] .idp-share-slash,
 .idp-share-icon-button[data-idp-share-status="hidden"] .idp-share-slash {
   display: inline;

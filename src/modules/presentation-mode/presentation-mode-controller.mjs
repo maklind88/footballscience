@@ -1561,14 +1561,7 @@ export function createPresentationModeController(dependencies = {}) {
   function getMedicalRecommendationsForDate(dateValue) {
     const seenPlayerIds = new Set();
     return getAvailabilityItems(dateValue)
-      .map((item) => {
-        const normalized = normalizePlayerItem(item);
-        // Missing medical guidance is not a recommendation of zero participation.
-        if (normalized && (item.participation == null || String(item.participation).trim() === "")) {
-          normalized.participation = null;
-        }
-        return normalized;
-      })
+      .map((item) => normalizePlayerItem(item))
       .filter(Boolean)
       .filter(
         (item) =>

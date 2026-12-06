@@ -19,9 +19,7 @@ async function open(page, {width=1418,height=754,players=28,blocks=4,theme='whit
   await page.getByRole('button',{name:'Go to Overview',exact:true}).click();
   if(theme!=='whiteboard') {
     await page.getByLabel('Open slide theme picker',{exact:true}).click();
-    await page.getByRole('button',{name:'Dark',exact:true}).click();
-    await page.locator(`[data-presentation-theme-preset="${theme}"]`).click();
-    await page.getByLabel('Close Theme menu',{exact:true}).click();
+    await page.locator('[data-presentation-style-field="theme"]').selectOption(theme);
   }
 }
 
@@ -73,19 +71,4 @@ test('empty and unusually large rosters remain explicit and accessible',async({p
   expect(await page.locator('.presentation-medical-list').evaluate(el=>getComputedStyle(el).overflowY)).toBe('auto');
   await page.locator('.presentation-medical-player').last().scrollIntoViewIfNeeded();
   await expect(page.locator('.presentation-medical-player').last()).toBeInViewport();
-});
-
-test('missing participation stays distinct from an explicit zero and empty facts stay quiet',async({page})=>{
-  await open(page,{players:5,blocks:0});
-  await expect(page.locator('[data-presentation-text-field="medical.p0.participation.0"]')).toHaveText('0%');
-  const missing=page.locator('.presentation-medical-player').filter({has:page.locator('[data-presentation-text-field="medical.p4.name"]')});
-  await expect(missing).toHaveClass(/is-unset/);
-  await expect(missing).toContainText('Not set');
-  await expect(page.locator('.presentation-overview-facts .is-pitch-size')).toHaveCount(0);
-  await expect(page.locator('.presentation-overview-facts .is-match-day')).toHaveCount(0);
-  await expect(page.locator('.presentation-overview-plan .is-video')).toHaveCount(0);
-  await expect(page.locator('.presentation-overview')).toHaveClass(/is-unplanned/);
-  await open(page,{players:5,blocks:4});
-  await expect(page.locator('.presentation-overview-facts .is-pitch-size')).toContainText('Full pitch');
-  await expect(page.locator('.presentation-overview-plan .is-video')).toContainText('Pressing cues');
 });

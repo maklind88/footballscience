@@ -1,105 +1,115 @@
-/* The overview is a briefing, with space allocated to the content available. */
-.presentation-mode-shell .presentation-slide-overview .presentation-slide-body { padding: 2.6cqw 3.2cqw 3.6cqw; }
+/* A briefing slide: compact facts, a session plan and a readable player list.
+   Scope intentionally outranks the legacy editor/fullscreen rules. */
+.presentation-mode-shell .presentation-slide-overview .presentation-slide-body {
+  padding: 2.4cqw 3cqw 3.3cqw;
+}
 .presentation-mode-shell .presentation-slide-overview .is-session-brief {
-  display: grid; grid-template-rows: auto auto minmax(0,1fr); height: 100%; padding: 0; gap: 1.7cqw;
+  display: grid; grid-template-rows: auto auto minmax(0,1fr);
+  height: 100%; padding: 0; gap: 1cqw;
 }
 .presentation-slide-overview .is-session-brief .presentation-section-heading { padding-right: 7cqw; }
 .presentation-slide-overview .is-session-brief .presentation-section-heading h2 {
-  margin: 0; font: 750 3.5cqw/1.1 system-ui; letter-spacing: -.13cqw; text-transform: none;
+  max-width: 100%; margin: 0; font-size: 3.2cqw; line-height: 1.1;
+  letter-spacing: -.08cqw; text-transform: none; font-weight: 750;
 }
 .presentation-slide-overview .is-session-brief .presentation-overview-facts {
-  display: flex; align-items: stretch; gap: 2cqw; padding-bottom: 1.5cqw;
-  border-bottom: 1px solid var(--presentation-panel-border);
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0;
+  padding: .9cqw 1.4cqw; border: 1px solid var(--presentation-panel-border);
+  border-radius: 1cqw; background: var(--presentation-panel-bg-soft);
 }
-.presentation-slide-overview .is-session-brief .presentation-overview-metric,
-.presentation-slide-overview .is-session-brief .presentation-day-overview {
-  grid-area: auto; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto;
-  align-content: start; gap: .55cqw; padding: 0; border: 0; border-radius: 0;
-  background: none; box-shadow: none; overflow: visible; min-width: 0;
+.presentation-slide-overview .is-session-brief .presentation-overview-metric {
+  grid-area: auto; grid-template-rows: auto auto; gap: .4cqw;
+  border: 0; border-radius: 0; padding: 0 1.2cqw; background: none;
+  box-shadow: none; overflow: visible; align-content: start;
 }
-.presentation-slide-overview .is-session-brief .presentation-overview-facts > * { flex: 1; }
-.presentation-slide-overview .is-session-brief .presentation-overview-facts > * + * { border-left: 1px solid var(--presentation-panel-border); padding-left: 2cqw; }
+.presentation-slide-overview .is-session-brief .presentation-overview-facts > div + div { border-left: 1px solid var(--presentation-panel-border); }
 .presentation-slide-overview .is-session-brief .presentation-overview-metric > span,
 .presentation-slide-overview .is-session-brief .presentation-day-overview > span {
-  font: 650 .95cqw/1.2 system-ui; letter-spacing: .1cqw; color: var(--presentation-panel-muted-strong); text-transform: uppercase;
+  font: 650 .95cqw/1.2 system-ui; letter-spacing: .08cqw;
+  color: var(--presentation-panel-muted-strong); text-transform: uppercase;
 }
 .presentation-slide-overview .is-session-brief .presentation-overview-metric strong,
-.presentation-slide-overview .is-session-brief .presentation-pitch-text,
-.presentation-slide-overview .is-session-brief .presentation-day-phase-value {
-  font: 650 1.6cqw/1.25 system-ui; color: var(--presentation-panel-text); text-transform: none; white-space: normal;
+.presentation-slide-overview .is-session-brief .presentation-pitch-text {
+  font: 650 1.4cqw/1.2 system-ui; color: var(--presentation-panel-text); text-transform: none;
 }
 .presentation-slide-overview .is-session-brief .presentation-overview-metric.is-pitch-size strong,
 .presentation-slide-overview .is-session-brief .presentation-load-value { display: flex; align-items: center; gap: .7cqw; }
-.presentation-slide-overview .is-session-brief .presentation-load-value i { width: .75cqw; height: .75cqw; border-radius: 50%; flex-shrink: 0; }
-.presentation-slide-overview .is-session-brief .periodization-pitch-icon { width: 3cqw; height: 1.8cqw; flex: 0 0 3cqw; }
-.presentation-slide-overview .is-session-brief .presentation-day-phase-list { gap: .4cqw; }
-.presentation-slide-overview .is-session-brief .presentation-day-phase-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4cqw; }
-.presentation-slide-overview .is-session-brief .presentation-day-subphase,
-.presentation-slide-overview .is-session-brief .presentation-day-subphase span { font: 450 1.1cqw/1.25 system-ui; text-transform: none; }
+.presentation-slide-overview .is-session-brief .presentation-load-value i { width: .8cqw; height: .8cqw; border-radius: 50%; flex-shrink: 0; }
+.presentation-slide-overview .is-session-brief .periodization-pitch-icon { width: 3cqw; height: 1.7cqw; flex: 0 0 3cqw; }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-overview-grid {
-  display: grid; grid-template-columns: minmax(0,.72fr) minmax(0,1.28fr); grid-template-rows: minmax(0,1fr);
-  grid-template-areas: none; gap: 2.5cqw; height: 100%; min-height: 0;
+  display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+  grid-template-rows: minmax(0,1fr); grid-template-areas: none; gap: 2.4cqw; height: 100%;
 }
 .presentation-slide-overview .is-session-brief .presentation-overview-plan {
-  min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1cqw;
+  min-height: 0; min-width: 0; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto;
+  gap: 1cqw;
 }
 .presentation-slide-overview .is-session-brief .presentation-overview-panel-heading {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 1cqw; padding: 0 0 .5cqw; border: 0;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1cqw;
+  padding: 0 0 .7cqw; border-bottom: 1px solid var(--presentation-panel-border);
 }
-.presentation-slide-overview .is-session-brief .presentation-overview-panel-heading h3 { margin: 0; font: 700 1.6cqw/1.2 system-ui; color: var(--presentation-panel-text); }
+.presentation-slide-overview .is-session-brief .presentation-overview-panel-heading h3 { margin: 0; font: 700 1.5cqw/1.2 system-ui; color: var(--presentation-panel-text); }
 .presentation-slide-overview .is-session-brief .presentation-overview-panel-heading > span { font: 500 1cqw/1.2 system-ui; color: var(--presentation-panel-muted-strong); white-space: nowrap; }
+.presentation-slide-overview .is-session-brief .presentation-day-overview {
+  grid-area: auto; display: grid; grid-template-columns: 1fr; gap: .45cqw; padding: .8cqw 1cqw;
+  background: var(--presentation-panel-bg-soft); border: 0; border-left: .25cqw solid var(--presentation-accent); border-radius: 0;
+}
+.presentation-slide-overview .is-session-brief .presentation-day-phase-list { gap: .5cqw; }
+.presentation-slide-overview .is-session-brief .presentation-day-phase-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4cqw; }
+.presentation-slide-overview .is-session-brief .presentation-day-phase-value { font: 650 1.35cqw/1.25 system-ui; white-space: normal; }
+.presentation-slide-overview .is-session-brief .presentation-day-subphase,
+.presentation-slide-overview .is-session-brief .presentation-day-subphase span { font: 450 1.15cqw/1.25 system-ui; text-transform: none; }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-block-flow {
-  grid-area: auto; display: grid; align-content: start; grid-auto-rows: max-content; gap: .9cqw;
+  grid-area: auto; align-content: start; grid-auto-rows: max-content; gap: .65cqw;
   min-height: 0; overflow: auto; scrollbar-width: thin;
 }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-block-flow article {
-  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .4cqw .7cqw;
-  padding: 1.1cqw 1.3cqw; background: var(--presentation-panel-bg-soft); border: 0;
-  border-left: .25cqw solid var(--presentation-accent); border-radius: 0 .7cqw .7cqw 0; align-items: center;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35cqw .6cqw;
+  padding: .6cqw 1cqw; background: var(--presentation-panel-bg-soft); border: 1px solid var(--presentation-panel-border);
+  border-radius: .65cqw; align-items: center;
 }
 .presentation-slide-overview .is-session-brief .presentation-block-flow article > span { grid-column: 1; font: 650 .95cqw/1.2 system-ui; color: var(--presentation-panel-muted-strong); }
-.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-block-flow article > strong { grid-column: 1; font: 650 1.55cqw/1.25 system-ui; text-wrap: initial; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-block-flow article > strong { grid-column: 1; font: 650 1.4cqw/1.25 system-ui; text-wrap: initial; }
 .presentation-slide-overview .is-session-brief .presentation-block-flow button {
   grid-column: 2; grid-row: 1 / 3; width: 2.8cqw; height: 2.8cqw; padding: 0;
   border: 1px solid var(--presentation-panel-border); border-radius: 50%; background: transparent;
   color: var(--presentation-panel-text); font-size: 1.6cqw; cursor: pointer;
 }
 .presentation-slide-overview .is-session-brief .presentation-block-flow button:hover { background: var(--presentation-panel-bg-strong); }
+.presentation-slide-overview .is-session-brief .presentation-block-flow .is-empty { background: none; border: 1px dashed var(--presentation-panel-border); padding: 1.8cqw 1.2cqw; gap: .7cqw; }
 .presentation-slide-overview .is-session-brief .presentation-block-flow small { grid-column: 1 / -1; font: 450 1.1cqw/1.4 system-ui; }
-.presentation-slide-overview .is-session-brief .presentation-overview-metric.is-video { padding-top: 1cqw; border-top: 1px solid var(--presentation-panel-border); }
+.presentation-slide-overview .is-session-brief .presentation-overview-metric.is-video { padding: .9cqw 0 0; border-top: 1px solid var(--presentation-panel-border); }
 .presentation-slide-overview .is-session-brief .presentation-overview-video-notes { font: 450 1.1cqw/1.35 system-ui; max-height: 6cqw; overflow: auto; margin: .3cqw 0 0; }
 .presentation-slide-overview .is-session-brief .presentation-medical-overview {
-  grid-area: auto; min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: .8cqw;
+  grid-area: auto; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: .7cqw;
   padding: 0; border: 0; border-radius: 0; background: none;
 }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-list {
-  grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: max-content;
-  gap: .35cqw 1cqw; height: 100%; align-content: start; overflow: auto; scrollbar-width: thin;
+  grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: max-content;
+  gap: .1cqw 1.4cqw; height: 100%; align-content: start; overflow: auto; scrollbar-width: thin;
 }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player {
-  grid-template-columns: 2.1cqw minmax(0,1fr) auto; gap: .6cqw; align-items: center;
-  padding: .2cqw .4cqw; border: 0; border-radius: .5cqw; background: var(--presentation-panel-bg-soft);
+  grid-template-columns: 1.9cqw minmax(0,1fr) auto; gap: .55cqw;
+  padding: .1cqw 0; border: 0; border-bottom: 1px solid var(--presentation-panel-border);
+  border-radius: 0; background: none;
 }
-.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-avatar { width: 2.1cqw; height: 2.1cqw; font-size: .7cqw; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-avatar { width: 1.9cqw; height: 1.9cqw; font-size: .65cqw; }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player strong {
-  font: 600 1.08cqw/1.2 system-ui; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
+  font: 600 1.08cqw/1.15 system-ui; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
 }
 .presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player > span:last-child {
-  min-width: 2.8cqw; max-width: 4cqw; padding: .25cqw .2cqw; font: 650 .9cqw/1.1 system-ui;
-  white-space: normal; overflow: visible; text-overflow: clip; border-radius: .35cqw;
-  color: var(--presentation-panel-text); background: transparent;
+  min-width: 3.3cqw; max-width: 5.5cqw; padding: .25cqw .3cqw; font: 700 .9cqw/1.1 system-ui;
+  white-space: normal; overflow: visible; text-overflow: clip; border-radius: .4cqw;
 }
-.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player.is-unset > span:last-child { color: var(--presentation-panel-muted-strong); font-weight: 450; }
 .presentation-slide-overview .is-session-brief .presentation-medical-list > p { grid-column: 1 / -1; font: 500 1.3cqw/1.4 system-ui; padding-top: 1cqw; }
-/* An empty session needs a quiet notice, not a half-empty column. */
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-overview-grid { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 1.5cqw; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-overview-plan { flex-direction: row; gap: 2cqw; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-block-flow { flex: 1; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-block-flow article.is-empty { grid-template-columns: auto minmax(0,1fr); padding: .85cqw 1.2cqw; gap: .4cqw 1.5cqw; border-left-color: var(--presentation-panel-border); }
-.presentation-slide-overview .is-unplanned .presentation-block-flow .is-empty > span { grid-row: 1 / 3; align-self: center; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-block-flow .is-empty > strong { grid-column: 2; font-size: 1.35cqw; }
-.presentation-slide-overview .is-unplanned .presentation-block-flow .is-empty > small { grid-column: 2; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-medical-list { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .45cqw 1cqw; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-medical-player { grid-template-columns: 2.6cqw minmax(0,1fr) auto; padding: .35cqw .6cqw; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-medical-avatar { width: 2.6cqw; height: 2.6cqw; }
-.presentation-mode-shell .presentation-slide-overview .is-unplanned .presentation-medical-player strong { font-size: 1.15cqw; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player > span:last-child { color: #133722; background: #b8eed0; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player:is(.is-modified,.is-controlled) > span:last-child { color: #594217; background: #f6e3ac; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player:is(.is-rehab,.is-low) > span:last-child { color: #762e32; background: #f5c9cc; }
+.presentation-mode-shell .presentation-slide-overview .is-session-brief .presentation-medical-player.is-unset > span:last-child { color: var(--presentation-panel-text); background: var(--presentation-panel-bg-strong); }
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-medical-player strong { font-size: max(14px,1.08cqw); }
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-medical-player > span:last-child { font-size: max(12px,.9cqw); }
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-overview-metric > span,
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-day-overview span { font-size: max(12px,.95cqw); }
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-overview-metric strong,
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-day-phase-value,
+.presentation-mode-shell.is-presenting .presentation-slide-overview .is-session-brief .presentation-block-flow article > strong { font-size: max(14px,1.4cqw); }

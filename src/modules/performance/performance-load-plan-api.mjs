@@ -52,6 +52,28 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     return data.gpsRange;
   }
 
+  async function readGpsPlayerBaseline(week, playerId, signal) {
+    const token = await getAuthToken();
+    if (!token) throw new Error("Sign in to open the GPS baseline.");
+    const params = new URLSearchParams({ view: "gps-player-baseline", week, player: playerId });
+    const response = await fetchImpl(`/api/performance-load-plan?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+    const data = await response.json().catch(() => null);
+    const baseline = data?.gpsBaseline;
+    const date = /^\d{4}-\d{2}-\d{2}$/;
+    if (!response.ok || data?.ok !== true || data.week !== week || data.playerId !== playerId ||
+        !["ready", "not-connected"].includes(baseline?.status) ||
+        !date.test(baseline.from) || !date.test(baseline.through) || baseline.from > baseline.through || baseline.through >= week ||
+        !Number.isSafeInteger(baseline.minimumSessions) || baseline.minimumSessions < 1 ||
+        !baseline.metrics || typeof baseline.metrics !== "object" || Array.isArray(baseline.metrics)) {
+      throw new Error("GPS history could not be loaded.");
+    }
+    return baseline;
+  }
+
   async function requestGpsTestReport(body, signal) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open the GPS test report.");
@@ -96,7 +118,7 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
   }
 
   return {
-    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsRange,
+    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsRange, readGpsPlayerBaseline,
     readGpsTestReport: (signal) => requestGpsTestReport(null, signal),
     publishGpsTestReport: requestGpsTestReport,
     readCheckins: (week, playerId, signal) => requestCheckins(week, playerId, null, signal),

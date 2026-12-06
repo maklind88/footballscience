@@ -3,7 +3,9 @@ const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-secur
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
-const { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange } = require("./_lib/performance-gps-range.js");
+const {
+  gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange, parsePlayerGpsBaselineQuery, summarizePlayerGpsBaseline,
+} = require("./_lib/performance-gps-range.js");
 const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources } = require("./_lib/performance-load-sources.js");
 const { matchesPerformancePlayerHistoryTeam, parsePerformancePlayerHistoryQuery, readPerformancePlayerHistory } = require("./_lib/performance-player-history.js");
 
@@ -150,12 +152,15 @@ function createPerformanceLoadPlanHandler({
           heatmap: view === "wellness-body-heatmap" });
       }
       const playerHistory = view === "player-history";
-      if (playerHistory && req.method !== "GET") {
+      const playerGpsBaseline = view === "gps-player-baseline";
+      if ((playerHistory || playerGpsBaseline) && req.method !== "GET") {
         res.setHeader("Allow", "GET");
         return fail(405, "Method not allowed.");
       }
       const historyQuery = playerHistory ? parsePerformancePlayerHistoryQuery(params) : null;
       if (playerHistory && !historyQuery) return fail(400, "Choose one Squad player and a valid history page.");
+      const baselineQuery = playerGpsBaseline ? parsePlayerGpsBaselineQuery(params) : null;
+      if (playerGpsBaseline && !baselineQuery) return fail(400, "Choose one Squad player and the Monday of the plan week.");
       const write = req.method === "POST";
       const body = write ? await parseJsonBody(req, { maxBytes: 384 * 1024 }) : null;
       const week = write ? body?.week : params.get("week");
@@ -182,6 +187,15 @@ function createPerformanceLoadPlanHandler({
         } catch {
           return fail(503, playerHistoryUnavailable);
         }
+      }
+
+      if (baselineQuery) {
+        const { playerId, bounds } = baselineQuery;
+        const sources = await readSources(bounds.from, bounds.end);
+        if (!sources.squadPlayerIds.has(playerId)) return fail(404, "This Squad player is unavailable.");
+        const snapshots = await readGpsSnapshots(scope, bounds);
+        return reply(200, { ok: true, week: baselineQuery.week, playerId,
+          gpsBaseline: summarizePlayerGpsBaseline(snapshots, sources.activities, baselineQuery) });
       }
 
       if (bounds) {

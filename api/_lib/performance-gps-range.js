@@ -4,6 +4,9 @@ const { fetchRows } = require("./leaderboard-database.js");
 const dayMs = 86_400_000;
 const allowedRoles = new Set(["admin", "club-admin", "team-admin", "coach", "performance", "medical"]);
 const metrics = ["distance", "hml", "hsr", "sprint", "gpsMinutes", "accelerations", "decelerations", "maxSpeed"];
+const baselineMetrics = ["distance", "hsr", "sprint"];
+const baselineDays = 28;
+const minimumBaselineSessions = 3;
 
 const isoDay = (timestamp) => new Date(timestamp).toISOString().slice(0, 10);
 const utcDay = (date) => /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? Date.parse(`${date}T00:00:00Z`) : NaN;
@@ -20,6 +23,17 @@ function gpsRangeBounds(from, through) {
   if (!Number.isFinite(start) || !Number.isFinite(finish) || isoDay(start) !== from || isoDay(finish) !== through ||
       start > finish || finish - start >= 366 * dayMs || from < "1900-01-01" || through >= "9999-12-31") return null;
   return { from, through, end: isoDay(finish + dayMs), firstWeek: monday(from), lastWeek: monday(through) };
+}
+
+function parsePlayerGpsBaselineQuery(params) {
+  const playerId = params.get("player");
+  const week = params.get("week");
+  const start = utcDay(week);
+  if (params.size !== 3 || !playerId || playerId.length > 193 || playerId !== playerId.trim() ||
+      /[\u0000-\u001f\u007f]/.test(playerId) || !Number.isFinite(start) ||
+      isoDay(start) !== week || new Date(start).getUTCDay() !== 1) return null;
+  const bounds = gpsRangeBounds(isoDay(start - baselineDays * dayMs), isoDay(start - dayMs));
+  return bounds ? { playerId, week, bounds } : null;
 }
 
 async function readPublishedGpsSnapshots(scope, bounds, readRows = fetchRows) {
@@ -97,4 +111,35 @@ function summarizeGpsRange(snapshots, { players, activities }) {
   };
 }
 
-module.exports = { gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange };
+function summarizePlayerGpsBaseline(snapshots, activities, { playerId, bounds }) {
+  const { from, through } = bounds;
+  const period = { from, through, minimumSessions: minimumBaselineSessions };
+  if (snapshots === null) return { status: "not-connected", ...period, metrics: {} };
+
+  const activityWeeks = new Map();
+  for (const { id, date } of activities) {
+    const time = utcDay(date);
+    if (date >= from && date <= through && Number.isFinite(time) && isoDay(time) === date) {
+      activityWeeks.set(id, monday(date));
+    }
+  }
+  const observations = snapshots.flatMap(({ week_start, observations }) => Array.isArray(observations)
+    ? observations.filter((row) => row?.playerId === playerId && activityWeeks.get(row.activityId) === week_start)
+    : []);
+  const rows = projectActuals(observations, [playerId], activityWeeks.keys());
+  const results = {};
+  for (const metric of baselineMetrics) {
+    const values = rows.filter((row) => metric === "distance" || row.comparable.includes(metric))
+      .map((row) => row.metrics[metric]).filter(Number.isFinite);
+    const count = values.length;
+    if (count) results[metric] = {
+      count,
+      average: count >= minimumBaselineSessions ? values.reduce((sum, value) => sum + value, 0) / count : null,
+    };
+  }
+  return { status: "ready", ...period, metrics: results };
+}
+
+module.exports = {
+  gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange, parsePlayerGpsBaselineQuery, summarizePlayerGpsBaseline,
+};

@@ -333,6 +333,90 @@ test("GPS ranges use published weeks and average each Squad player's subtotal wi
   expect(response.body.gpsRange.all.metrics.sprint).toBeUndefined();
 });
 
+test("a personal GPS baseline averages only the selected player's comparable published sessions before the week", async () => {
+  const playerId = "squad-athlete";
+  const otherPlayer = "second-athlete";
+  const rangeSources = {
+    squadPlayerIds: new Set([playerId, otherPlayer]),
+    activities: [
+      ["old-training", "2026-10-25"], ["first-training", "2026-10-26"], ["second-training", "2026-11-03"],
+      ["duplicate", "2026-11-10"], ["last-match", "2026-11-22"], ["this-week", "2026-11-23"],
+    ].map(([id, date]) => ({ id, date, type: id === "last-match" ? "match" : "training" })),
+  };
+  const row = (activityId, metrics, comparable = ["hsr", "sprint"], exactPlayer = playerId) =>
+    ({ playerId: exactPlayer, activityId, metrics, comparable });
+  const snapshotRows = [
+    { week_start: "2026-10-19", observations: [row("old-training", { distance: 50000, hsr: 1000 })] },
+    { week_start: "2026-10-26", observations: [
+      row("first-training", { distance: 0, hsr: 50, sprint: 0, hml: 100 }),
+      row("first-training", { distance: 100000, hsr: 99000 }, ["hsr"], otherPlayer),
+      row("second-training", { distance: 100000, hsr: 900 }, ["hsr"]),
+    ] },
+    { week_start: "2026-11-02", observations: [
+      row("second-training", { distance: 4500, hsr: 100, sprint: 100 }, ["sprint"]),
+      row("missing-schedule", { distance: 50000, hsr: 99999 }),
+    ] },
+    { week_start: "2026-11-09", observations: [
+      row("duplicate", { distance: 50000, hsr: 2000, sprint: 2000 }),
+      row("duplicate", { distance: 50000, hsr: 2000, sprint: 2000 }),
+    ] },
+    { week_start: "2026-11-16", observations: [
+      row("last-match", { distance: 6000, hsr: 250, sprint: 50 }),
+    ] },
+    { week_start: "2026-11-23", observations: [row("this-week", { distance: 50000, hsr: 99999 })] },
+  ];
+  const tables = [];
+  const readGpsSnapshots = (scope, bounds) => rangeContracts.readPublishedGpsSnapshots(scope, bounds, async (table, query) => {
+    tables.push(table);
+    expect(query).toMatchObject({ organization_id: `eq.${organizationId}`, team_id: `eq.${teamId}` });
+    if (table === "performance_gps_imports") {
+      expect(query.is_current).toBe("eq.true");
+      return { ok: true, rows: [{ dataset_sha256: "a".repeat(64) }] };
+    }
+    expect(query).toMatchObject({ dataset_sha256: `eq.${"a".repeat(64)}`,
+      and: "(week_start.gte.2026-10-26,week_start.lte.2026-11-16)", select: "week_start,observations" });
+    return { ok: true, rows: snapshotRows };
+  });
+  const { handler, calls } = fixture({ roles: ["coach"], rangeSources, readGpsSnapshots });
+  const result = await send(handler, "GET", undefined, true, week, "gps-player-baseline", { player: playerId });
+  expect(result.status).toBe(200);
+  expect(result.headers["cache-control"]).toBe("private, no-store");
+  expect(calls).toEqual([{ sourceWeek: ["2026-10-26", "2026-11-23"] }]);
+  expect(tables).toEqual(["performance_gps_imports", "performance_gps_week_snapshots"]);
+  expect(result.body).toEqual({
+    ok: true, week, playerId, gpsBaseline: {
+      status: "ready", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3,
+      metrics: { distance: { count: 3, average: 3500 }, hsr: { count: 2, average: null }, sprint: { count: 3, average: 50 } },
+    },
+  });
+});
+
+test("a personal GPS baseline requires staff access, an exact active Squad player and a valid read request", async () => {
+  const view = "gps-player-baseline";
+  const player = "squad-athlete";
+  const rangeSources = { squadPlayerIds: new Set([player]), activities: [] };
+  const rejected = fixture({ rangeSources, readGpsSnapshots: async () => { throw new Error("Unexpected GPS access."); } });
+  expect((await send(rejected.handler, "GET", undefined, false, week, view, { player })).status).toBe(401);
+  expect((await send(rejected.handler, "POST", {}, true, week, view, { player })).status).toBe(405);
+  expect((await send(rejected.handler, "GET", undefined, true, "2026-11-22", view, { player })).status).toBe(400);
+  expect((await send(rejected.handler, "GET", undefined, true, week, view, { player: `${player} ` })).status).toBe(400);
+  expect((await send(rejected.handler, "GET", undefined, true, week, view, { player, from: "2020-01-01" })).status).toBe(400);
+  expect(rejected.calls).toEqual([]);
+  expect((await send(rejected.handler, "GET", undefined, true, week, view, { player: player.toUpperCase() })).status).toBe(404);
+
+  for (const options of [{ roles: ["scout"] }, { roles: ["coach"], tenantMatch: false }]) {
+    const blocked = fixture({ ...options, rangeSources, readGpsSnapshots: async () => { throw new Error("Unexpected GPS access."); } });
+    expect((await send(blocked.handler, "GET", undefined, true, week, view, { player })).status).toBe(403);
+    expect(blocked.calls).toEqual([]);
+  }
+  const disconnected = fixture({ rangeSources, readGpsSnapshots: async () => null });
+  expect((await send(disconnected.handler, "GET", undefined, true, week, view, { player })).body).toEqual({
+    ok: true, week, playerId: player, gpsBaseline: {
+      status: "not-connected", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3, metrics: {},
+    },
+  });
+});
+
 test("Team week saves multiple player targets together and restricts team goals to the requested week", async () => {
   const { handler, calls } = fixture();
   const goal = { kind: "week-goal", subjectKey: `week:${week}`, activityId: "", revision: 0, targets: { distance: 1200000, hsr: 0 } };

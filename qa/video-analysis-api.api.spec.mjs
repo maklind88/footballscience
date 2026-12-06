@@ -153,6 +153,21 @@ test("clip library combines terms across clip fields with predictable prefix mat
   expect(api.buildClipSearchParams({ searchMode: "words" }).get("order")).toBe("created_at.desc,id.desc");
 });
 
+test("clip library facets match any selected value in every selected category", () => {
+  const libraryFacets = JSON.stringify({ subPhase: ["High Press", "Build Up"], playerId: ["player-6", "player-8"],
+    miniGamePrincipleId: ["third-player", "counterpress-five-seconds"], outcome: ["Positive", "Development"] });
+  const facets = api.parseClipLibraryFacets({ searchMode: "words", libraryFacets });
+  const clip = { sub_phase: "Build Up", outcome: "Positive", players: [{ player_id: "player-8" }],
+    labels: [{ label_type: "mini_game_principle", label_value: "third-player" }] };
+  expect(api.clipMatchesLibraryFacets(clip, facets)).toBe(true);
+  expect(api.clipMatchesLibraryFacets({ ...clip, sub_phase: "Finishing Phase" }, facets)).toBe(false);
+  expect(api.clipMatchesLibraryFacets({ ...clip, outcome: "Neutral" }, facets)).toBe(false);
+  expect(api.clipMatchesLibraryFacets({ ...clip, players: [{ player_id: "different-player" }] }, facets)).toBe(false);
+  expect(api.clipMatchesLibraryFacets({ ...clip, labels: [] }, facets)).toBe(false);
+  expect(api.parseClipLibraryFacets({ libraryFacets })).toEqual({});
+  expect(api.parseClipLibraryFacets({ searchMode: "words", libraryFacets: "invalid" })).toEqual({});
+});
+
 test("video analysis clip search params support bounded presentation date match sets", () => {
   const params = api.buildClipSearchParams(
     {

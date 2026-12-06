@@ -4,6 +4,7 @@ import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
 import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from "./controllers/clipLibrarySearchOverlay.js";
+import { clipLibraryFacetPatch, closeClipLibraryFacet, preserveClipLibraryFacet } from "./controllers/clipLibraryFacetControls.js";
 import { createClipLibraryBrowseController } from "./controllers/clipLibraryBrowseController.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
@@ -61,7 +62,7 @@ import {
   updateTimelineClipSelection,
   validateTimelineMerge,
 } from "./services/clipEditingService.js";
-import { buildClipLibraryClipOrder, clipEndMs, clipLibraryBrowseFilters, clipLibraryGroupBy, clipMatchesLibraryGroup, clipsForClipLibrary, clipStartMs } from "./services/clipLibraryService.js";
+import { buildClipLibraryClipOrder, clipEndMs, clipLibraryBrowseFilters, clipLibraryGroupBy, clipLibrarySavedSearchTitle, clipMatchesLibraryGroup, clipsForClipLibrary, clipStartMs } from "./services/clipLibraryService.js";
 import { savedSearchTitle } from "./services/clipIntelligenceService.js";
 import { resolveMatrixConfig } from "./services/clipAnalyticsService.js";
 import { clipMatchesActiveVideo } from "./services/clipAnalysisFactService.js";
@@ -1661,6 +1662,7 @@ function paint(root, state) {
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
+  const restoreClipLibraryFacet = preserveClipLibraryFacet(root);
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
@@ -1792,6 +1794,7 @@ function paint(root, state) {
   } else restoreClipBrowserFocus();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
   restoreClipLibrarySearch();
+  restoreClipLibraryFacet();
   bindVideoLibraryDatePicker(root, date => {
     runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
   });
@@ -4468,6 +4471,12 @@ export function handleClick(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  closeClipLibraryFacet(getRoot(context), target);
+  if (target.closest("[data-clip-facet-clear]")) {
+    const patch = clipLibraryFacetPatch(target);
+    if (patch) run.clipBrowser.load(patch);
+    return true;
+  }
   if (handlePlayerHeaderClick(event, getRoot(context))) return true;
   if (run.mediaRuntime.controller.handleClick(event)) return true;
   if (run.spatialRuntime.controller.handleClick(event)) return true;
@@ -5694,9 +5703,10 @@ export function handleClick(event, context = {}) {
   if (target.closest("[data-video-analysis-save-search]")) {
     const state = run.store.getState();
     const queryText = state.activeAnalysisRoomTab === "clip-intelligence" ? String(state.intelligence?.queryText || "").trim() : "";
-    const filters = state.activeAnalysisRoomTab === "match-report" ? clipLibraryBrowseFilters(state) : state.filters;
+    const inClipLibrary = state.activeAnalysisRoomTab === "match-report";
+    const filters = inClipLibrary ? clipLibraryBrowseFilters(state) : state.filters;
     const search = {
-      title: (queryText || filters?.search?.trim() || savedSearchTitle(filters)).slice(0, 180),
+      title: (queryText || (inClipLibrary ? clipLibrarySavedSearchTitle(filters, state) : filters?.search?.trim() || savedSearchTitle(filters))).slice(0, 180),
       search: queryText ? {
         matrix: state.matrix,
         intelligence: {
@@ -6011,7 +6021,10 @@ export function handleInput(event, context = {}) {
     const key = filterField.dataset.videoAnalysisFilter;
     if (filterField.closest("[data-video-analysis-clip-library]")) {
       if (!event.isComposing) {
-        if (key === "search") revealClipLibrarySearchOverlay(filterField);
+        if (key === "search") {
+          closeClipLibraryFacet(getRoot(context), filterField);
+          revealClipLibrarySearchOverlay(filterField);
+        }
         run.clipBrowser.load({ [key]: filterField.value }, { debounce: key === "search" });
       }
       return true;
@@ -6041,6 +6054,11 @@ export function handleChange(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.matches("[data-clip-facet-value]")) {
+    const patch = clipLibraryFacetPatch(target);
+    if (patch) run.clipBrowser.load(patch);
+    return true;
+  }
   // The search field already handled input; replacing it during paint can fire change on blur.
   if (target.matches('[data-clip-library-search] [data-video-analysis-filter="search"]')) return true;
   const panelSelect = target.closest("[data-video-analysis-select-tag-panel]");
@@ -6189,6 +6207,10 @@ export function handleKeydown(event, context = {}) {
   const root = getRoot(context);
   const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
   if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);
+  if (event.key === "Escape" && closeClipLibraryFacet(root, eventElement(event), true)) {
+    event.preventDefault();
+    return true;
+  }
   if (handlePlayerHeaderKeydown(event, root)) return true;
   const state = run.store.getState();
   const fsPlayerShortcutsActive = isFsPlayerInteractionActive(context, state);

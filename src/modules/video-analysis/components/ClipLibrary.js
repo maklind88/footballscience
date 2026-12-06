@@ -1,5 +1,3 @@
-import { miniGamePrinciples } from "../constants/miniGamePrinciples.js";
-import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import {
   buildClipLibraryGroups,
   clipLibraryBrowseFilters,
@@ -9,12 +7,12 @@ import {
   playerEntries,
 } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
-import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleService.js";
 import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
 import { renderClipSavedSearches } from "./ClipSavedSearches.js";
+import { renderClipLibraryFacets } from "./ClipLibraryFacets.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 
@@ -89,18 +87,7 @@ function renderFilters(state, clips) {
           ${state.video?.id ? `<option value="current" ${filters.scope === "current" ? "selected" : ""}>Current video</option>` : ""}
           ${sources.length ? `<optgroup label="Matches and training">${optionList(sources, filters.scope, item => item[0], item => item[1])}</optgroup>` : ""}
         </select>
-        <select aria-label="Filter by sub-phase" data-video-analysis-filter="subPhase">
-          <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
-        </select>
-        <select aria-label="Filter by player" data-video-analysis-filter="playerId">
-          <option value="">All players</option>${optionList(state.players || [], filters.playerId, (player) => player.id, (player) => player.name)}
-        </select>
-        <select aria-label="Filter by MG principle" data-video-analysis-filter="miniGamePrincipleId">
-          <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
-        </select>
-        <select aria-label="Filter by outcome" data-video-analysis-filter="outcome">
-          <option value="">All outcomes</option>${optionList(videoAnalysisOutcomes, filters.outcome)}
-        </select>
+        ${renderClipLibraryFacets(state, filters)}
       </div>
       <button type="button" class="video-analysis-clip-library-toolbar__clear" data-video-analysis-clear-filters aria-label="Clear filters" title="Clear filters">${playerHeaderIcon("undo2")}</button>
     </section>

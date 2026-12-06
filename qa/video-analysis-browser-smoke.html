@@ -197,6 +197,11 @@
         if (outcome && String(clip.outcome || "") !== outcome) return false;
         const player = parsed.searchParams.get("playerId");
         if (player && !(clip.players || []).some(item => (item.player_id || item.playerId) === player)) return false;
+        const facets = JSON.parse(parsed.searchParams.get("libraryFacets") || "{}");
+        if (facets.subPhase?.length && !facets.subPhase.includes(clipField(clip, "subPhase", "sub_phase"))) return false;
+        if (facets.outcome?.length && !facets.outcome.includes(clip.outcome)) return false;
+        if (facets.playerId?.length && !(clip.players || []).some(item => facets.playerId.includes(item.player_id || item.playerId))) return false;
+        if (facets.miniGamePrincipleId?.length && !facets.miniGamePrincipleId.some(id => clipMiniGamePrincipleValues(clip).includes(id.toLowerCase()))) return false;
         const query = String(parsed.searchParams.get("search") || "").trim().toLowerCase();
         if (!query) return true;
         const fields = [
@@ -279,7 +284,7 @@
           });
         }
         if (action === "saved-searches") return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", savedSearches: [] });
-        if (action === "save-search") return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", savedSearch: { id: "search-1", title: "Build Up Development" } });
+        if (action === "save-search") return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", savedSearch: { id: "search-1", title: body.search?.title, search_json: body.search?.search } });
         if (action === "save-review-session") return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", reviewSession: { id: "review-1" } });
         if (action === "coding-templates") {
           return Response.json({

@@ -958,7 +958,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(search).toHaveCSS("padding-inline-start", "34px");
   await expect(clearFilters).toHaveCSS("width", "36px");
   await expect(clearFilters.locator('svg[aria-hidden="true"]')).toBeVisible();
-  await expect(filters.getByRole("combobox")).toHaveCount(5);
+  await expect(filters.locator("[data-clip-facet] summary")).toHaveCount(4);
   await expect(filters.getByRole("combobox", { name: "Search source" })).toHaveValue("all");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);
@@ -996,8 +996,9 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(suggestions).toBeHidden();
   await expect(firstClip).toBeFocused();
 
-  const playerFilter = filters.getByRole("combobox", { name: "Filter by player" });
-  await playerFilter.selectOption("player-8");
+  const playerFilter = filters.getByLabel("Filter by player", { exact: true });
+  await playerFilter.click();
+  await filters.getByRole("checkbox", { name: "Player Eight" }).click();
   await search.fill("No such match");
   await expect(suggestions.getByRole("status")).toHaveText("No matching clips");
   await search.press("Escape");
@@ -1005,7 +1006,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(search).toHaveValue("No such match");
   await filters.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(search).toHaveValue("");
-  await expect(playerFilter).toHaveValue("player-8");
+  await expect(playerFilter).toHaveText("Player Eight");
   await expect(firstClip).toBeVisible();
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await clearFilters.click();
@@ -1015,6 +1016,33 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(library.locator(".video-analysis-clip-library-card")).toContainText("Build Up");
   await clearFilters.click();
   await expect(search).toHaveValue("");
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+
+  const subPhaseFacet = filters.getByLabel("Filter by sub-phase", { exact: true });
+  await subPhaseFacet.click();
+  await filters.getByRole("checkbox", { name: "High Press", exact: true }).click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await filters.getByRole("checkbox", { name: "Build Up", exact: true }).click();
+  await expect(subPhaseFacet).toHaveText("2 sub-phases");
+  await expect(filters.getByRole("checkbox", { name: "Build Up", exact: true })).toBeChecked();
+  await expect(filters.getByRole("checkbox", { name: "High Press", exact: true })).toBeChecked();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(subPhaseFacet).toBeFocused();
+  await playerFilter.click();
+  await filters.getByRole("checkbox", { name: "Player Eight" }).click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await expect(firstClip).toBeVisible();
+  await library.getByRole("button", { name: "Save search", exact: true }).click();
+  const combined = library.getByRole("button", { name: /Build Up, High Press.*Player Eight/ });
+  await expect(combined).toBeVisible();
+  await clearFilters.click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+  await combined.click();
+  await expect(subPhaseFacet).toHaveText("2 sub-phases");
+  await expect(playerFilter).toHaveText("Player Eight");
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await clearFilters.click();
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
 
   await page.locator('[data-video-analysis-clip-library-select="clip-build-third"]').check({ force: true });
@@ -1046,7 +1074,8 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await page.locator("[data-video-analysis-clip-library-preview-close]").click();
   await expect(page.locator("[data-video-analysis-clip-library-preview]")).toHaveCount(0);
 
-  await page.locator('[data-video-analysis-filter="miniGamePrincipleId"]').selectOption("third-player");
+  await filters.getByLabel("Filter by MG principle", { exact: true }).click();
+  await filters.getByRole("checkbox", { name: "Third Player", exact: true }).click();
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await expect(page.locator(".video-analysis-clip-library-card")).toContainText("Third Player");
   await clearFilters.click();
@@ -1094,6 +1123,13 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
     };
   })).toEqual({ rowFits: true, actionsFit: true });
   await library.screenshot({ path: testInfo.outputPath("clip-library-mobile.png") });
+  await playerFilter.click();
+  const playerOptions = filters.getByRole("group", { name: "player options" });
+  const facetPopup = await playerOptions.boundingBox();
+  expect(facetPopup.x).toBeGreaterThanOrEqual(0);
+  expect(facetPopup.x + facetPopup.width).toBeLessThanOrEqual(360);
+  await playerOptions.screenshot({ path: testInfo.outputPath("clip-library-facet-mobile.png") });
+  await page.keyboard.press("Escape");
   await search.fill("Angel City");
   await expect(suggestions.getByRole("status")).toHaveText("1 clip");
   const popup = await suggestions.boundingBox();
@@ -1133,9 +1169,10 @@ test("Clip Library searches across sources without replacing the active FS Playe
   await expect(source).toHaveValue("all");
   await search.fill("Seattle high press");
   await expect(away).toBeVisible();
-  await library.getByRole("combobox", { name: "Filter by outcome" }).selectOption("Development");
+  await library.getByLabel("Filter by outcome", { exact: true }).click();
+  await library.getByRole("checkbox", { name: "Development", exact: true }).click();
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
-  await library.getByRole("combobox", { name: "Filter by outcome" }).selectOption("Positive");
+  await library.getByRole("checkbox", { name: "Positive", exact: true }).click();
   await expect(away).toBeVisible();
   await source.selectOption("current");
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();

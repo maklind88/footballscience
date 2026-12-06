@@ -1,6 +1,6 @@
 import { normalizeClipInstance } from "../domain/clipInstance.model.js";
 import { clipHasTag, clipMatchesOwner } from "../services/tagPanelStateService.js";
-import { clipLibraryBrowseFilters, normalizedClipLibraryFilters, clipLibraryScopeParams } from "../services/clipLibraryService.js";
+import { clipLibraryBrowseFilters, clipLibraryQueryFilters, normalizedClipLibraryFilters, clipLibraryScopeParams } from "../services/clipLibraryService.js";
 
 const pageSize = 200;
 const maxPagesPerLoad = 5;
@@ -34,13 +34,14 @@ export function createClipLibraryBrowseController({ store, listClips, canLoad, g
       return;
     }
     const { scope, tag, ownerId, ...query } = filters;
+    const queryFilters = clipLibraryQueryFilters(query);
     const source = clipLibraryScopeParams(scope, state);
     const byId = new Map((previous?.clips || []).map(clip => [clip.id, clip]));
     let offset = previous?.offset || 0;
     let hasMore = true;
     try {
       for (let page = 0; page < maxPagesPerLoad && offset < scanLimit; page += 1) {
-        const payload = await listClips({ ...query, ...source, searchMode: "words", limit: pageSize, offset }, { signal });
+        const payload = await listClips({ ...queryFilters, ...source, searchMode: "words", limit: pageSize, offset }, { signal });
         if (signal.aborted) return;
         for (const row of payload.clips || []) {
           const clip = normalizeClipInstance(row);

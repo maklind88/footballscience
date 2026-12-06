@@ -504,6 +504,29 @@ function clipMatchesSearch(clip = {}, search = "", words = null) {
   return words.length > 0 && words.every(word => tokens.some(token => token.startsWith(word)));
 }
 
+function clipMatchesPrinciple(clip, principleId) {
+  const matches = (value) => normalizeText(value, 180).toLowerCase() === principleId;
+  return matches(clip.mini_game_principle_id) || (clip.labels || []).some((label) => label.label_type === "mini_game_principle"
+    && (matches(label.label_value) || matches(label.label_text)));
+}
+
+function parseClipLibraryFacets(query = {}) {
+  if (query.searchMode !== "words" || typeof query.libraryFacets !== "string" || query.libraryFacets.length > 20000) return {};
+  let parsed;
+  try { parsed = JSON.parse(query.libraryFacets); } catch { return {}; }
+  const read = (key, length) => Array.isArray(parsed?.[key])
+    ? parsed[key].filter((item) => typeof item === "string").map((item) => normalizeText(item, length)).filter(Boolean) : [];
+  return { subPhase: read("subPhase", 80), outcome: read("outcome", 40), playerId: read("playerId", 160), miniGamePrincipleId: read("miniGamePrincipleId", 120) };
+}
+
+function clipMatchesLibraryFacets(clip, facets) {
+  const matchesAny = (values, test) => !values?.length || values.some(test);
+  return matchesAny(facets.subPhase, value => value === clip.sub_phase)
+    && matchesAny(facets.outcome, value => normalizeOutcome(value) === clip.outcome)
+    && matchesAny(facets.playerId, value => (clip.players || []).some(player => player.player_id === value))
+    && matchesAny(facets.miniGamePrincipleId, value => clipMatchesPrinciple(clip, value.toLowerCase()));
+}
+
 function clipMatchesFilters(clip = {}, query = {}) {
   const playerId = normalizeText(query.playerId || query.player_id, 160);
   const unit = normalizeText(query.unit, 120).toLowerCase();
@@ -512,16 +535,7 @@ function clipMatchesFilters(clip = {}, query = {}) {
   if (playerId && !(clip.players || []).some((player) => player.player_id === playerId)) return false;
   if (unit && !(clip.descriptors || []).some((entry) => entry.descriptor_type === "unit" && normalizeText(entry.descriptor_value, 180).toLowerCase() === unit)) return false;
   if (descriptorValue && !(clip.descriptors || []).some((entry) => normalizeText(entry.descriptor_value, 180).toLowerCase() === descriptorValue)) return false;
-  if (miniGamePrincipleId) {
-    const primary = normalizeText(clip.mini_game_principle_id, 120).toLowerCase();
-    const labels = (clip.labels || []).filter((label) => label.label_type === "mini_game_principle");
-    const matchesLabel = labels.some((label) => (
-      normalizeText(label.label_value, 180).toLowerCase() === miniGamePrincipleId ||
-      normalizeText(label.label_text, 180).toLowerCase() === miniGamePrincipleId
-    ));
-    if (primary !== miniGamePrincipleId && !matchesLabel) return false;
-  }
-  return true;
+  return !miniGamePrincipleId || clipMatchesPrinciple(clip, miniGamePrincipleId);
 }
 
 async function listClips(query, actor) {
@@ -540,7 +554,9 @@ async function listClips(query, actor) {
   let clips = await attachClipRelations(result.payload, scope);
   const search = normalizeText(query.search || query.q, 120).toLowerCase();
   const words = query.searchMode === "words" ? searchWords(search) : null;
-  clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words) && clipMatchesFilters(clip, query));
+  const facets = parseClipLibraryFacets(query);
+  clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words)
+    && clipMatchesFilters(clip, query) && clipMatchesLibraryFacets(clip, facets));
   return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips, pageSize } };
 }
 
@@ -1050,6 +1066,8 @@ module.exports = {
   asLimit,
   buildClipSearchParams,
   clipMatchesSearch,
+  clipMatchesLibraryFacets,
+  parseClipLibraryFacets,
   searchWords,
   containsForbiddenVideoPayload,
   handleVideoAnalysisRequest,

@@ -13,12 +13,45 @@ export const clipLibraryGroupModes = Object.freeze([
 ]);
 
 const browseFields = ["search", "phase", "subPhase", "playerId", "miniGamePrincipleId", "outcome", "unit", "descriptorValue", "tag", "ownerId"];
+const multiFields = new Set(["subPhase", "playerId", "miniGamePrincipleId", "outcome"]);
 const matchScope = /^match:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+
+export function clipLibraryFacetValues(value) {
+  return [...new Set((Array.isArray(value) ? value : [value]).filter(item => typeof item === "string")
+    .map(item => item.trim().slice(0, 180)).filter(Boolean))];
+}
+
+function normalizeBrowseField(key, value) {
+  if (!multiFields.has(key)) return String(value || "").slice(0, key === "search" ? 120 : 180);
+  const values = clipLibraryFacetValues(value);
+  return values.length > 1 ? values : values[0] || "";
+}
+
+export function clipLibraryQueryFilters(filters) {
+  const singles = { ...filters };
+  const multiple = {};
+  for (const key of multiFields) {
+    if (!Array.isArray(singles[key])) continue;
+    multiple[key] = singles[key];
+    delete singles[key];
+  }
+  return Object.keys(multiple).length ? { ...singles, libraryFacets: JSON.stringify(multiple) } : singles;
+}
+
+export function clipLibrarySavedSearchTitle(filters, state) {
+  const names = (key, entries, label) => clipLibraryFacetValues(filters[key])
+    .map(id => entries.find(entry => entry.id === id)?.[label] || id).join(", ");
+  const source = filters.scope === "current" ? "Current video"
+    : state.library?.matches?.find(match => `match:${match.id}` === filters.scope)?.title;
+  return [filters.search.trim(), source, filters.phase, names("subPhase", [], ""),
+    names("playerId", state.players || [], "name"), names("miniGamePrincipleId", miniGamePrinciples, "label"),
+    names("outcome", [], ""), filters.unit, filters.tag].filter(Boolean).join(" / ") || "Video analysis search";
+}
 
 export function normalizedClipLibraryFilters(filters = {}, state = {}) {
   const scope = String(filters.scope || "all");
   return {
-    ...Object.fromEntries(browseFields.map(key => [key, String(filters[key] || "").slice(0, key === "search" ? 120 : 180)])),
+    ...Object.fromEntries(browseFields.map(key => [key, normalizeBrowseField(key, filters[key])])),
     scope: (scope === "current" && state.video?.id) || matchScope.test(scope) ? scope : "all",
   };
 }
@@ -35,7 +68,7 @@ export function clipLibraryBrowseFilters(state = {}) {
 export function clipLibraryGroupBy(state = {}) {
   if (state.clipLibrary?.groupBy) return state.clipLibrary.groupBy;
   const filters = clipLibraryBrowseFilters(state);
-  return !state.clipLibrary?.analysisResults && (filters.scope !== "all" || browseFields.some(key => filters[key].trim()))
+  return !state.clipLibrary?.analysisResults && (filters.scope !== "all" || browseFields.some(key => String(filters[key]).trim()))
     ? "none" : "subPhase";
 }
 

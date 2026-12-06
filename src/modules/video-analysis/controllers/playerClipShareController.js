@@ -26,7 +26,11 @@ function sourceUnavailable(sourceReady, sourceId, range) {
   return "";
 }
 
-function renderShareForm(recipients, unitRecipients, units, title, range, unavailable) {
+function deliveryRangeText(range) {
+  return range ? `${formatVideoTime(range.startMs)} – ${formatVideoTime(range.endMs)} · ${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format((range.endMs - range.startMs) / 1000)} seconds` : "";
+}
+
+function renderShareForm(recipients, unitRecipients, units, title, range, unavailable, canReconnect) {
   const startInUnitMode = !recipients.length;
   const hasUnit = unitRecipients.length > 0;
   const options = recipients.map(({ id, name }) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("");
@@ -56,9 +60,10 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
       <label data-player-clip-message><span>Message to players (optional)</span>
         <textarea name="coachMessage" rows="3" maxlength="${maximumCoachMessageLength}" placeholder="What should they look for?"></textarea>
       </label>
-      ${range ? `<p>${escapeHtml(formatVideoTime(range.startMs))} – ${escapeHtml(formatVideoTime(range.endMs))}
-        · ${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format((range.endMs - range.startMs) / 1000)} seconds</p>` : ""}
-      ${unavailable ? `<p data-player-clip-source-status>${escapeHtml(unavailable)}</p>` : ""}
+      <p data-player-clip-delivery-range ${range ? "" : "hidden"}>${escapeHtml(deliveryRangeText(range))}</p>
+      <p data-player-clip-source-status ${unavailable ? "" : "hidden"}>${escapeHtml(unavailable)}</p>
+      ${canReconnect ? `<button type="button" data-player-clip-source-reconnect>Reconnect original video</button>
+        <input type="file" data-player-clip-source-file accept="video/*,.mkv,.mov,.m4v" hidden>` : ""}
       <p role="status" data-player-clip-share-status hidden></p>
       <footer>
         <button type="button" data-player-clip-share-close>Cancel</button>
@@ -68,24 +73,28 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
 }
 
 export function openPlayerClipShare({
-  clip, recipients, unitRecipients = recipients, videoRef, sourceId, sourceDurationMs, trigger, repository, onShared,
+  clip, recipients, unitRecipients = recipients, videoRef, sourceId, sourceDurationMs, trigger, repository, onShared, sourceSession,
 }) {
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const dialog = doc.createElement("dialog");
-  const range = playerClipDeliveryRange(clip, sourceDurationMs);
-  const unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+  let range = playerClipDeliveryRange(clip, sourceDurationMs);
+  let unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+  const sourceText = message => message && sourceSession && clip.videoTitle ? `${message} (${clip.videoTitle})` : message;
   dialog.className = "video-analysis-clip-editor video-analysis-player-clip-share";
   dialog.setAttribute("aria-labelledby", "video-analysis-player-clip-share-title");
   const units = squadUnits.map(({ label, roles }) => ({ label, players: unitRecipients.filter(({ roleGroup }) => roles.includes(roleGroup)) }))
     .filter(({ players }) => players.length >= 2 && players.length <= maximumUnitClipPlayers);
-  dialog.innerHTML = renderShareForm(recipients, unitRecipients, units, playerClipDeliveryTitle(clip), range, unavailable);
+  dialog.innerHTML = renderShareForm(recipients, unitRecipients, units, playerClipDeliveryTitle(clip), range, sourceText(unavailable), sourceSession?.canReconnect());
 
   const form = dialog.querySelector("form");
   const status = dialog.querySelector("[data-player-clip-share-status]");
   const close = dialog.querySelector("[data-player-clip-share-close]");
   const submit = dialog.querySelector('[type="submit"]');
   const sourceStatus = dialog.querySelector("[data-player-clip-source-status]");
+  const rangeLabel = dialog.querySelector("[data-player-clip-delivery-range]");
+  const reconnect = dialog.querySelector("[data-player-clip-source-reconnect]");
+  const fileInput = dialog.querySelector("[data-player-clip-source-file]");
   const unitToggle = dialog.querySelector("[data-player-clip-unit-toggle]");
   const unit = dialog.querySelector("[data-player-clip-unit]");
   const individual = dialog.querySelector("[data-player-clip-individual]");
@@ -95,6 +104,7 @@ export function openPlayerClipShare({
   const attempt = {};
   let inUnitMode = !recipients.length;
   let busy = false;
+  let updatingSource = false;
   let checking = false;
   let delivered = false;
   let previous = null;
@@ -115,16 +125,45 @@ export function openPlayerClipShare({
   function updateSubmit(selection = selectedRecipients()) {
     const unitPending = !inUnitMode && previous?.status === "uploading" && previous.shareMode === "unit";
     const canResume = previous?.status === "uploading" && !unitPending;
-    if (sourceStatus) sourceStatus.hidden = canResume || delivered;
+    sourceStatus.hidden = canResume || delivered || !sourceStatus.textContent;
+    if (reconnect) {
+      reconnect.hidden = canResume || delivered || canRenderPlayerClip(videoRef);
+      reconnect.disabled = updatingSource || busy;
+    }
     titleField.hidden = canResume || delivered;
     form.elements.title.disabled = canResume || delivered;
     messageField.hidden = (canResume && !reservedHere) || delivered;
     form.elements.coachMessage.readOnly = canResume && reservedHere;
     messageField.querySelector("span").textContent = selection.length > 1 ? "Message to players (optional)" : "Message to player (optional)";
     if (recipientCount) recipientCount.textContent = `${selection.length} selected`;
-    submit.disabled = busy || checking || delivered || unitPending || (!canResume && Boolean(unavailable))
+    submit.disabled = busy || updatingSource || checking || delivered || unitPending || (!canResume && Boolean(unavailable))
       || !selection.length || selection.length > maximumUnitClipPlayers;
     submit.textContent = canResume ? "Resume share" : "Share clip";
+  }
+
+  async function updateSource(action) {
+    if (busy || updatingSource) return;
+    updatingSource = true;
+    const isCurrent = () => dialog.open;
+    updateSubmit();
+    try {
+      await action(isCurrent);
+      if (!isCurrent()) return;
+      const next = sourceSession.read();
+      const newlyConnected = next.videoRef !== videoRef;
+      ({ videoRef, sourceId, sourceDurationMs } = next);
+      range = playerClipDeliveryRange(clip, sourceDurationMs);
+      unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+      sourceStatus.textContent = sourceText(unavailable);
+      rangeLabel.hidden = !range;
+      rangeLabel.textContent = deliveryRangeText(range);
+      if (newlyConnected && !unavailable) void prepareLocalPlayerClipSource({ videoRef, win, background: true }).catch(() => {});
+    } catch (error) {
+      if (isCurrent()) sourceStatus.textContent = sourceText(error?.message || "Could not reconnect the original video.");
+    } finally {
+      updatingSource = false;
+      if (isCurrent()) updateSubmit();
+    }
   }
 
   async function refreshDeliveryStatus() {
@@ -195,10 +234,16 @@ export function openPlayerClipShare({
   });
   dialog.addEventListener("close", () => {
     statusRequest?.abort();
+    sourceSession?.dispose();
     dialog.remove();
     trigger.focus({ preventScroll: true });
   }, { once: true });
   close.addEventListener("click", () => dialog.close());
+  reconnect?.addEventListener("click", () => void updateSource(isCurrent => sourceSession.pick(fileInput, isCurrent)));
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (file) void updateSource(isCurrent => sourceSession.connect(file, isCurrent));
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -257,6 +302,7 @@ export function openPlayerClipShare({
   doc.body.append(dialog);
   dialog.showModal();
   void refreshDeliveryStatus();
+  if (sourceSession) void updateSource(sourceSession.restore);
   if (!unavailable) void prepareLocalPlayerClipSource({ videoRef, win, background: true }).catch(() => {});
   return dialog;
 }

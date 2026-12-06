@@ -206,9 +206,10 @@ test("Clip Intelligence keeps saved searches, matrix selection, comparison and r
   await expect(page.getByRole("region", { name: "Analysis results" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Clip organizer" })).toContainText("1 selected");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(1);
-  await page.locator('[data-video-analysis-clip-library-play="clip-high-positive"]').click();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("0:00:12 - 0:00:27");
-  await page.locator("[data-video-analysis-clip-library-preview-close]").click();
+  await page.locator('[data-clip-library-open-clip="clip-high-positive"]').click();
+  const review = page.locator('dialog[data-video-analysis-clip-editor="clip-high-positive"]');
+  await expect(review.locator("[data-clip-review-range]")).toHaveText("0:00:12 – 0:00:27");
+  await review.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Back to search" }).click();
   await expect(page.getByRole("searchbox", { name: "Search clips", exact: true })).toBeVisible();
   await intelligenceTab.click();
@@ -226,7 +227,7 @@ test("Clip Intelligence keeps saved searches, matrix selection, comparison and r
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCSS("overflow-x", "auto");
   await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await panel.getByRole("button", { name: "Open in Clip Library", exact: true }).click();
-  await expect(page.locator('[data-video-analysis-clip-library-open-source="3a4e615e-f3e7-4fc7-bb70-a02db63c9152"]').first()).toBeVisible();
+  await expect(page.locator('[data-clip-library-open-clip="clip-build-positive"]')).toBeVisible();
   await intelligenceTab.click();
 
   await page.locator('[data-video-analysis-intelligence-action="report"]').click();

@@ -1087,15 +1087,11 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await page.locator("[data-video-analysis-clip-library-preview-close]").click();
   await expect(page.locator("[data-video-analysis-clip-library-preview]")).toHaveCount(0);
 
-  await page.locator('[data-video-analysis-clip-library-play="clip-build-third"]').click();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toBeVisible();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("Build Up / In Possession");
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("Match #11 @ Angel City - May 31st");
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("0:00:12 - 0:00:27");
-  await expect(page.locator("[data-video-analysis-clip-library-video]")).toBeVisible();
-  await expect(page.locator(".video-analysis-clip-library-preview__principles")).toContainText("Third Player");
-  await page.locator("[data-video-analysis-clip-library-preview-close]").click();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toHaveCount(0);
+  await firstClip.getByRole("button", { name: "Open Build Up / In Possession at 0:00:12" }).click();
+  await expect(sharedReview).toBeVisible();
+  await expect(sharedReview.getByRole("button", { name: /MG principles/i })).toBeVisible();
+  await sharedReview.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sharedReview).toHaveCount(0);
 
   await filters.getByLabel("Filter by MG principle", { exact: true }).click();
   await filters.getByRole("checkbox", { name: "Third Player", exact: true }).click();

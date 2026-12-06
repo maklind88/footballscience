@@ -6,6 +6,7 @@ import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controll
 import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from "./controllers/clipLibrarySearchOverlay.js";
 import { clipLibraryFacetPatch, closeClipLibraryFacet, preserveClipLibraryFacet } from "./controllers/clipLibraryFacetControls.js";
 import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFilterDialog.js";
+import { openClipLibraryPlayerShare } from "./controllers/clipLibraryPlayerShare.js";
 import { createClipLibraryBrowseController } from "./controllers/clipLibraryBrowseController.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
@@ -5406,6 +5407,12 @@ export function handleClick(event, context = {}) {
       };
     });
     return true;
+  }
+  const shareLibraryClip = target.closest("[data-clip-library-share]:not(:disabled)");
+  if (shareLibraryClip) {
+    const clip = clipsForClipLibrary(run.store.getState()).find(item => item.id === shareLibraryClip.dataset.clipLibraryShare);
+    return openClipLibraryPlayerShare({ clip, trigger: shareLibraryClip, repository: run.mediaProduction,
+      getState: () => run.store.getState(), getContext: () => run.context || context });
   }
   const clipLibraryPlayButton = target.closest("[data-video-analysis-clip-library-play]");
   const libraryClipOpen = target.closest("[data-clip-library-open-clip]") || (!target.closest("button, input, label, a")

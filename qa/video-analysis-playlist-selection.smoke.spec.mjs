@@ -547,6 +547,55 @@ test("Clip Library opens one row and plays its original video at the clip range"
   expect(await writes(page)).toEqual([]);
 });
 
+test("Clip Library shares from the row with the tagged player and the matching original only", async ({ page }) => {
+  const original = path.join(path.dirname(mediaPath), "away.mp4");
+  execFileSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=blue:size=160x90:rate=8",
+    "-t", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", original]);
+  const awayMatch = "933247d2-1104-47d2-9241-495ac5c872e1";
+  const awayVideo = "933247d2-1104-47d2-9241-495ac5c872e2";
+  const clipId = "933247d2-1104-47d2-9241-495ac5c872e3";
+  await page.addInitScript(({ matchId, videoId, awayMatch, awayVideo, clipId, sourceIdentifier }) => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
+    window.__videoAnalysisInitialState = {
+      status: "ready", view: "workspace", activeAnalysisRoomTab: "match-report", canEdit: true,
+      match: { id: matchId, title: "Home" }, video: { id: videoId, match_id: matchId },
+      players: [{ id: "p1", name: "Alex Morgan" }],
+    };
+    window.__videoAnalysisSmokeClips = [{ id: clipId, match_id: awayMatch, video_id: awayVideo, video_duration_ms: 30_000,
+      video_source_identifier: sourceIdentifier, start_ms: 5000, end_ms: 30000, players: [{ player_id: "p1", player_label: "Alex Morgan" }] }];
+    window.__videoAnalysisSmokeRequest = (url) => {
+      const action = url.searchParams.get("action");
+      if (action === "player-clip-delivery-status") return Response.json({ deliveries: [] });
+      if (action === "media-workspace" && url.searchParams.get("matchId") === awayMatch) return Response.json({ angles: [
+        { matchId: awayMatch, videoId: awayVideo, localVideoIdentifier: sourceIdentifier, sourceId: "933247d2-1104-47d2-9241-495ac5c872e4" },
+      ] });
+    };
+  }, { matchId, videoId, awayMatch, awayVideo, clipId, sourceIdentifier: registeredMp4Source(original) });
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  const entry = page.locator(`[data-video-analysis-clip="${clipId}"]`);
+  const trigger = entry.getByRole("button", { name: "Share with player", exact: true });
+  await expect(entry.getByRole("button", { name: "Open source", exact: true })).toHaveCount(0);
+  await trigger.click();
+  const share = page.getByRole("dialog", { name: "Share with a player" });
+  await expect(share.getByRole("combobox", { name: "Player", exact: true })).toHaveValue("p1");
+  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
+  const choose = async (file) => {
+    const chooser = page.waitForEvent("filechooser");
+    await share.getByRole("button", { name: "Reconnect original video" }).click();
+    await (await chooser).setFiles(file);
+  };
+  await choose(mediaPath);
+  await expect(share.getByText("This file is not the source for this clip.")).toBeVisible();
+  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
+  await choose(original);
+  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeEnabled();
+  await expect(share.getByRole("button", { name: "Reconnect original video" })).toBeHidden();
+  await expect(share.locator("[data-player-clip-delivery-range]")).toHaveText("0:00:05 – 0:00:30 · 25 seconds");
+  await share.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => /^(save-export-manifest|reserve-portable-media|complete-portable-media)$/.test(request.action)))).toEqual([]);
+});
+
 test("reconnecting video in a saved playlist returns to the same list entry", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true }));
   await setup(page);

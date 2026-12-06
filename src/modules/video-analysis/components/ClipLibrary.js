@@ -14,6 +14,7 @@ import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
 import { renderClipLibrarySavedFilters } from "./ClipLibrarySavedFilters.js";
 import { renderClipLibraryFacets } from "./ClipLibraryFacets.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { playerClipRecipients, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 
 function primaryPlayerLabel(clip = {}) {
@@ -166,15 +167,20 @@ function renderPrinciples(clip = {}, showEmpty = true) {
   `;
 }
 
-function renderClipSourceAction(clip = {}, state = {}, compact = false) {
+function renderClipSourceAction(clip = {}, state = {}) {
   const canPlay = clipMatchesActiveVideo(clip, state);
   const matchId = String(clip.matchId || clip.match_id || "").trim();
   const command = canPlay ? `data-video-analysis-clip-library-play="${escapeHtml(clip.id)}"`
     : `data-video-analysis-clip-library-open-source="${escapeHtml(matchId)}" ${matchId ? "" : "disabled"}`;
-  const label = canPlay ? "Play clip" : "Open source";
-  return `<button type="button" ${command} ${compact ? `class="video-analysis-clip-library-icon-button" aria-label="${label}" title="${label}"` : ""}>
-    ${compact ? playerHeaderIcon(canPlay ? "play" : "arrowUpRight") : canPlay ? "Play" : "Source"}
-  </button>`;
+  return `<button type="button" ${command}>${canPlay ? "Play" : "Source"}</button>`;
+}
+
+function renderShareClipAction(clip, state) {
+  if (!state.canEdit) return "";
+  const canShare = playerClipRecipients(clip, state.players).length || playerUnitClipRecipients(clip, state.players).length;
+  return `<button type="button" class="video-analysis-clip-library-icon-button" aria-label="Share with player"
+    title="${canShare ? "Share with player" : "No eligible players for this clip"}" aria-haspopup="dialog"
+    data-clip-library-share="${escapeHtml(clip.id)}" ${canShare ? "" : "disabled"}>${playerHeaderIcon("share2")}</button>`;
 }
 
 function formatSourceDate(value = "") {
@@ -242,7 +248,7 @@ function renderClip(clip, state, selected) {
         ${note ? `<p>${escapeHtml(note)}</p>` : ""}
       </div>
       <div class="video-analysis-clip-library-card__actions">
-        ${renderClipSourceAction(clip, state, true)}
+        ${renderShareClipAction(clip, state)}
         <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Add to playlist" title="Add to playlist" data-video-analysis-review="${escapeHtml(clipId)}">${playerHeaderIcon("plus")}</button>
       </div>
     </article>

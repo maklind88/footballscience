@@ -23,6 +23,7 @@
 @import url("./video-analysis.calendar-date-picker.css");
 @import url("./video-analysis.tag-panel-editor.css");
 @import url("./video-analysis.clip-library.css");
+@import url("./video-analysis.clip-library-search.css");
 
 #analysisRoomWorkspace .analysis-room-shell:has(.video-analysis-calendar-overview) {
   min-block-size: calc(100dvh - 2 * var(--platform-page-pad-y, 0px) - var(--video-calendar-rail-space, 0px));

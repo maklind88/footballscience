@@ -3,6 +3,7 @@ import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
+import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from "./controllers/clipLibrarySearchOverlay.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
@@ -1655,6 +1656,7 @@ function withVideoLibraryDate(state, calendarMonth, date = "") {
 function paint(root, state) {
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
+  const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
@@ -1785,6 +1787,7 @@ function paint(root, state) {
     }
   } else restoreClipBrowserFocus();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
+  restoreClipLibrarySearch();
   bindVideoLibraryDatePicker(root, date => {
     runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
   });
@@ -1808,6 +1811,24 @@ function paint(root, state) {
   if (activeTabId === "presentation") thumbnails(runtime?.context || {}).ensureThumbnails();
 }
 
+function queueClipLibrarySearch(run, field) {
+  revealClipLibrarySearchOverlay(field);
+  const search = field.value;
+  const state = run.store.getState();
+  const win = run.context.win || window;
+  win.clearTimeout(run.clipLibrarySearchTimer);
+  const request = run.clipLoadRequest = Symbol();
+  const canSearch = shouldLoadMetadata(run.context, state);
+  run.store.setState({
+    filters: { ...state.filters, search },
+    clipLibrary: { ...state.clipLibrary, searchPending: canSearch, searchUnavailable: !canSearch },
+  });
+  if (!canSearch) return;
+  run.clipLibrarySearchTimer = win.setTimeout(() => {
+    if (runtime === run && run.clipLoadRequest === request && isSameVideoSession(state, run.store.getState())) void loadClips();
+  }, search.trim() ? 220 : 0);
+}
+
 async function loadClips(nextFilters = null) {
   const run = runtime;
   if (!run) return;
@@ -1828,6 +1849,9 @@ async function loadClips(nextFilters = null) {
   run.store.setState({
     status: "loading-clips",
     clipLoadStatus: "loading",
+    ...(activeAnalysisRoomTab(state) === "match-report" ? { filters } : {}),
+    ...(state.clipLibrary?.searchPending || state.clipLibrary?.searchUnavailable
+      ? { clipLibrary: { ...state.clipLibrary, searchPending: false, searchUnavailable: false } } : {}),
     error: preservePlaybackPreparation ? state.error : "",
   });
   try {
@@ -5986,6 +6010,10 @@ export function handleInput(event, context = {}) {
   const filterField = target.closest("[data-video-analysis-filter]");
   if (filterField) {
     const key = filterField.dataset.videoAnalysisFilter;
+    if (key === "search" && filterField.closest("[data-clip-library-search]")) {
+      if (!event.isComposing) queueClipLibrarySearch(run, filterField);
+      return true;
+    }
     const filters = { ...run.store.getState().filters, [key]: filterField.value };
     loadClips(filters);
     return true;

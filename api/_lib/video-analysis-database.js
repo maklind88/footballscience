@@ -487,7 +487,8 @@ async function attachClipRelations(clips, scope) {
 
 function clipMatchesSearch(clip = {}, search = "") {
   if (!search) return true;
-  return [clip.phase, clip.sub_phase, clip.outcome, clip.team_principle_id, clip.mini_game_principle_id]
+  return [clip.phase, clip.sub_phase, clip.outcome, clip.team_principle_id, clip.mini_game_principle_id,
+    clip.match_title, clip.video_title, clip.opponent]
     .concat(clip.tags || [])
     .concat((clip.players || []).map((player) => player.player_label || player.player_id))
     .concat((clip.notes || []).map((note) => note.note))
@@ -1034,6 +1035,7 @@ module.exports = {
   VIDEO_ANALYSIS_SCHEMA,
   asLimit,
   buildClipSearchParams,
+  clipMatchesSearch,
   containsForbiddenVideoPayload,
   handleVideoAnalysisRequest,
   listCodingTemplates,

@@ -46,15 +46,38 @@ function clipDescriptorSummary(clip = {}) {
     .join(" · ");
 }
 
-function renderFilters(state = {}) {
+function renderClipSearch(state, clips) {
+  const search = state.filters?.search || "";
+  const loading = state.clipLibrary?.searchPending || state.clipLoadStatus === "loading";
+  const unavailable = state.clipLibrary?.searchUnavailable || state.clipLoadStatus === "error";
+  const shown = clips.slice(0, 5);
+  const summary = loading ? "Searching clips..." : unavailable ? "Clip search is unavailable."
+    : clips.length === 0 ? "No matching clips" : clipCountLabel(clips.length);
+  return `
+    <div class="video-analysis-clip-library__search" data-clip-library-search>
+      ${playerHeaderIcon("search")}
+      <input type="search" placeholder="Player, match, phase or note" aria-label="Search clips"
+        ${search.trim() ? 'aria-controls="clip-library-search-results"' : ""} maxlength="120" data-video-analysis-filter="search" value="${escapeHtml(search)}">
+      <button type="button" class="video-analysis-clip-library-search__clear" data-clip-library-search-clear
+        aria-label="Clear search" title="Clear search" ${search ? "" : "hidden"}>${playerHeaderIcon("x")}</button>
+      ${search.trim() ? `<section class="video-analysis-clip-library-search__results" id="clip-library-search-results" aria-label="Clip search results" hidden>
+        <header><span role="status">${summary}</span>${!loading && !unavailable && clips.length > shown.length ? `<span>First ${shown.length}</span>` : ""}</header>
+        ${!loading && !unavailable && shown.length ? `<ul>${shown.map(clip => `
+          <li><button type="button" data-clip-library-search-result="${escapeHtml(clip.id)}" title="Go to clip">
+            <span><strong>${escapeHtml(clipTitle(clip))}</strong><small>${escapeHtml(clipSourceTitle(clip, state))}</small></span>
+            <span class="video-analysis-clip-library-search__time">${formatVideoTime(clipStartMs(clip))}</span>
+            ${playerHeaderIcon("arrowUpRight")}
+          </button></li>`).join("")}</ul>` : ""}
+      </section>` : ""}
+    </div>`;
+}
+
+function renderFilters(state, clips) {
   const filters = state.filters || {};
   return `
     <section class="video-analysis-clip-library-toolbar" aria-label="Clip library filters">
       <div class="video-analysis-clip-library-toolbar__fields">
-        <div class="video-analysis-clip-library__search">
-          ${playerHeaderIcon("search")}
-          <input type="search" placeholder="Search clips" aria-label="Search clips" title="Search clips, players, principles or notes" data-video-analysis-filter="search" value="${escapeHtml(filters.search)}">
-        </div>
+        ${renderClipSearch(state, clips)}
         <select aria-label="Filter by sub-phase" data-video-analysis-filter="subPhase">
           <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
         </select>
@@ -258,7 +281,7 @@ export function renderClipLibrary(state = {}) {
       ${analysisResults ? `<section class="video-analysis-clip-library-controls" aria-label="Analysis results">
         <strong>Clip Intelligence results</strong>
         <div class="video-analysis-clip-library-saved"><button type="button" data-video-analysis-clip-library-clear-analysis>Back to search</button></div>
-      </section>` : renderFilters(state)}
+      </section>` : renderFilters(state, clips)}
       <section class="video-analysis-clip-library-controls">
         <div class="video-analysis-mode-toggle" role="group" aria-label="Group clips by">
           <span class="video-analysis-clip-library-controls__label" aria-hidden="true">Group by</span>

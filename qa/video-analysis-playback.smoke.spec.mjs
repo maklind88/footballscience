@@ -972,6 +972,43 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
 
+  await page.evaluate(() => {
+    const fetchFixture = window.fetch;
+    window.__clipLibraryTestQueries = [];
+    window.fetch = (url, options) => {
+      const { searchParams } = new URL(url, window.location.origin);
+      const query = searchParams.get("search");
+      if (searchParams.get("action") === "clips" && query) window.__clipLibraryTestQueries.push(query);
+      return fetchFixture(url, options);
+    };
+  });
+  const suggestions = library.getByRole("region", { name: "Clip search results" });
+  await search.focus();
+  await page.keyboard.type("Angel City", { delay: 20 });
+  await expect(search).toHaveValue("Angel City");
+  await expect(suggestions.getByRole("status")).toHaveText("1 clip");
+  await expect(suggestions.getByRole("button", { name: /Build Up.*Angel City.*0:00:12/ })).toBeVisible();
+  expect(await page.evaluate(() => window.__clipLibraryTestQueries)).toEqual(["Angel City"]);
+  await search.press("ArrowDown");
+  await expect(suggestions.getByRole("button")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(suggestions).toBeHidden();
+  await expect(firstClip).toBeFocused();
+
+  const playerFilter = filters.getByRole("combobox", { name: "Filter by player" });
+  await playerFilter.selectOption("player-8");
+  await search.fill("No such match");
+  await expect(suggestions.getByRole("status")).toHaveText("No matching clips");
+  await search.press("Escape");
+  await expect(suggestions).toBeHidden();
+  await expect(search).toHaveValue("No such match");
+  await filters.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(playerFilter).toHaveValue("player-8");
+  await expect(firstClip).toBeVisible();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await clearFilters.click();
+
   await search.fill("under pressure");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
   await expect(library.locator(".video-analysis-clip-library-card")).toContainText("Build Up");
@@ -1056,6 +1093,12 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
     };
   })).toEqual({ rowFits: true, actionsFit: true });
   await library.screenshot({ path: testInfo.outputPath("clip-library-mobile.png") });
+  await search.fill("Angel City");
+  await expect(suggestions.getByRole("status")).toHaveText("1 clip");
+  const popup = await suggestions.boundingBox();
+  expect(popup.x).toBeGreaterThanOrEqual(0);
+  expect(popup.x + popup.width).toBeLessThanOrEqual(360);
+  await suggestions.screenshot({ path: testInfo.outputPath("clip-library-search-mobile.png") });
 });
 
 test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, testInfo) => {

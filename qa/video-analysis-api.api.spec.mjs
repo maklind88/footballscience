@@ -132,6 +132,17 @@ test("video analysis clip search params are team-scoped and bounded", () => {
   expect(params.get("limit")).toBe("200");
 });
 
+test("video analysis clip search includes match and video names without using private source identifiers", () => {
+  const clip = {
+    sub_phase: "High Press", match_title: "NCC - Denver", opponent: "Denver Summit", video_title: "November Angle 1",
+    video_source_identifier: "private-source-key", notes: [{ note: "Regained possession" }],
+  };
+  for (const text of ["high press", "ncc - denver", "denver summit", "november angle", "regained possession"]) {
+    expect(api.clipMatchesSearch(clip, text), text).toBe(true);
+  }
+  expect(api.clipMatchesSearch(clip, "private-source-key")).toBe(false);
+});
+
 test("video analysis clip search params support bounded presentation date match sets", () => {
   const params = api.buildClipSearchParams(
     {

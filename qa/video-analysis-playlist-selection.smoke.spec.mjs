@@ -523,6 +523,30 @@ test("saved library playback uses the existing video preview", async ({ page }) 
   await expect(page.getByRole("button", { name: "Pause clip", exact: true })).toBeVisible();
 });
 
+test("Clip Library opens one row and plays its original video at the clip range", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true }));
+  await setup(page);
+  await page.getByRole("button", { name: "Clip Library", exact: true }).click();
+  const entry = page.locator(`[data-video-analysis-clip="${id(1)}"]`);
+  await entry.locator(".video-analysis-clip-library-card__source").click();
+  const review = popup(page);
+  await expect(review).toHaveAttribute("data-video-analysis-clip-editor", id(1));
+  const chooser = page.waitForEvent("filechooser");
+  await review.getByRole("button", { name: "Reconnect local file", exact: true }).click();
+  await (await chooser).setFiles(mediaPath);
+  const video = review.locator("[data-video-analysis-clip-preview]");
+  const pausedAt = () => video.evaluate(element => element.paused && !element.seeking && element.currentTime);
+  await expect.poll(pausedAt).toBeCloseTo(1.6, 2);
+  await review.getByRole("slider", { name: "Clip position" }).press("Home");
+  await expect.poll(pausedAt).toBeCloseTo(1, 2);
+  await review.getByRole("button", { name: "Play clip", exact: true }).click();
+  await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(1.05);
+  await expect.poll(pausedAt).toBeCloseTo(1.6, 2);
+  await review.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(entry.getByRole("button", { name: /Open High Press/ })).toBeFocused();
+  expect(await writes(page)).toEqual([]);
+});
+
 test("reconnecting video in a saved playlist returns to the same list entry", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true }));
   await setup(page);

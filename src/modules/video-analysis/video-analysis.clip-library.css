@@ -351,8 +351,20 @@
   align-items: center;
   min-height: 52px;
   padding: 7px 11px;
+  cursor: pointer;
 }
 
+.video-analysis-clip-library-card__open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .video-analysis-clip-library-card + .video-analysis-clip-library-card {
   border-top: 1px solid var(--clip-library-line);
 }

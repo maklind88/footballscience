@@ -5408,6 +5408,12 @@ export function handleClick(event, context = {}) {
     return true;
   }
   const clipLibraryPlayButton = target.closest("[data-video-analysis-clip-library-play]");
+  const libraryClipOpen = target.closest("[data-clip-library-open-clip]") || (!target.closest("button, input, label, a")
+    ? target.closest(".video-analysis-clip-library-card")?.querySelector("[data-clip-library-open-clip]") : null);
+  if (libraryClipOpen) {
+    const clip = clipsForClipLibrary(run.store.getState()).find(item => item.id === libraryClipOpen.dataset.clipLibraryOpenClip);
+    return timelineClipEditor(context).open(clip, libraryClipOpen);
+  }
   if (clipLibraryPlayButton) {
     const clipId = clipLibraryPlayButton.dataset.videoAnalysisClipLibraryPlay || "";
     run.store.update((state) => {

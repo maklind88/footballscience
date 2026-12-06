@@ -1061,6 +1061,17 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(firstClip).toHaveClass(/is-selected/);
   await page.locator('[data-video-analysis-clip-library-select="clip-press-counter"]').check({ force: true });
   await expect(page.locator(".video-analysis-clip-library-organizer")).toContainText("2 selected");
+  await expect(page.locator("dialog.video-analysis-clip-editor[open]")).toHaveCount(0);
+  await firstClip.locator(".video-analysis-clip-library-card__meta").click();
+  const sharedReview = page.locator('dialog.video-analysis-clip-editor[data-video-analysis-clip-editor="clip-build-third"]');
+  await expect(sharedReview).toBeVisible();
+  await expect(sharedReview.getByRole("heading", { name: "Build Up / In Possession", exact: true })).toBeVisible();
+  await expect(sharedReview.getByRole("button", { name: "Add to playlist" })).toHaveCount(0);
+  await expect(sharedReview.locator("[data-clip-review-range]")).toHaveText("0:00:12 – 0:00:27");
+  await sharedReview.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sharedReview).toHaveCount(0);
+  await expect(firstClip.getByRole("button", { name: "Open Build Up / In Possession at 0:00:12" })).toBeFocused();
+  await expect(page.locator(".video-analysis-clip-library-organizer")).toContainText("2 selected");
   await library.screenshot({ path: testInfo.outputPath("clip-library-desktop.png") });
   await page.locator("[data-video-analysis-clip-library-compare]").click();
   await expect(page.locator(".video-analysis-clip-comparison")).toBeVisible();
@@ -1167,7 +1178,8 @@ test("Clip Library searches across sources without replacing the active FS Playe
     const matches = [match(denver, "NCC - Denver", denverVideo), match(seattle, "NCC - Seattle", seattleVideo)];
     const clips = [
       { id: "home-clip", match_id: denver, video_id: denverVideo, match_title: "NCC - Denver", phase: "In Possession", sub_phase: "Build Up", outcome: "Neutral", start_ms: 12000, end_ms: 27000 },
-      { id: "away-clip", match_id: seattle, video_id: seattleVideo, match_title: "NCC - Seattle", phase: "Out of Possession", sub_phase: "High Press", outcome: "Positive", start_ms: 42000, end_ms: 57000 },
+      { id: "away-clip", match_id: seattle, video_id: seattleVideo, match_title: "NCC - Seattle", video_title: "Seattle original.mp4",
+        video_source_identifier: "local-video-0123456789012345678901234567890123456789", phase: "Out of Possession", sub_phase: "High Press", outcome: "Positive", start_ms: 42000, end_ms: 57000 },
     ];
     window.__videoAnalysisSmokeMatches = matches;
     window.__videoAnalysisSmokeClips = clips;
@@ -1197,6 +1209,20 @@ test("Clip Library searches across sources without replacing the active FS Playe
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
   await source.selectOption({ label: "NCC - Seattle · 04/07/2026" });
   await expect(away).toBeVisible();
+  await away.locator(".video-analysis-clip-library-card__source").click();
+  const review = page.locator('dialog.video-analysis-clip-editor[data-video-analysis-clip-editor="away-clip"]');
+  await expect(review).toBeVisible();
+  await expect(review.getByText("Video not connected", { exact: true })).toBeVisible();
+  await expect(review.getByText("Seattle original.mp4", { exact: true })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Reconnect local file" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+  const openAway = away.getByRole("button", { name: "Open High Press / Out of Possession at 0:00:42" });
+  await expect(openAway).toBeFocused();
+  await openAway.press("Enter");
+  await expect(review).toBeVisible();
+  await review.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(search).toHaveValue("Seattle high press");
   await page.getByRole("button", { name: "FS Player", exact: true }).click();
   await expect(homeTag).toBeVisible();
   await expect(page.locator('[data-video-analysis-seek="away-clip"]')).toHaveCount(0);

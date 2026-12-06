@@ -228,7 +228,8 @@ function renderClip(clip, state, selected) {
         >
       </label>
       <div class="video-analysis-clip-library-card__body">
-        <strong>${escapeHtml(title)}</strong>
+        <button type="button" class="video-analysis-clip-library-card__open" data-clip-library-open-clip="${escapeHtml(clipId)}"
+          aria-label="Open ${escapeHtml(title)} at ${formatVideoTime(start)}" aria-haspopup="dialog"><strong>${escapeHtml(title)}</strong></button>
         <p class="video-analysis-clip-library-card__source">${escapeHtml(clipSourceLine(clip, state))}
           <span class="video-analysis-clip-library-card__start" title="Start time">${formatVideoTime(start)}</span>
         </p>

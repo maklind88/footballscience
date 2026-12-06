@@ -32,12 +32,13 @@ export function clipEditorSubPhaseOptions(phase, current, clip) {
   return `<option value="">${placeholder}</option>${optionList(clipEditorSubPhases(phase, clip), current)}`;
 }
 
-export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, title = "", review = null, playlist = null, returnToLibrary = false, presenting = false } = {}) {
+export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, title = "", review = null, playlist = null, returnToLibrary = false, returnToClipLibrary = false, presenting = false } = {}) {
   const start = getClipStartMs(clip);
   const end = getClipEndMs(clip);
   const timing = formatClipTiming(clip);
   const { phase, subPhase } = clipEditorClassification(clip);
   const phases = [...new Set([phase, ...videoAnalysisPhases])].filter(Boolean);
+  const returnLabel = returnToClipLibrary ? "Clip Library" : returnToLibrary ? "Playlists" : "timeline";
   return `
     <header${playlist ? ' class="video-analysis-clip-editor__playlist-header"' : ""}>
       <div class="video-analysis-clip-editor__heading"${playlist ? " data-playlist-identity" : ""}>${playlist
@@ -53,7 +54,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         <button type="button" ${canEdit ? "data-clip-edit-open" : "data-clip-details-open"} aria-label="${canEdit ? "Edit clip" : "Clip details"}" title="${canEdit ? "Edit clip" : "Clip details"}" aria-haspopup="dialog" aria-expanded="false" aria-controls="video-analysis-clip-edit-dialog">${playerHeaderIcon(canEdit ? "pencil" : "info")}</button>
       </div>
       </div>
-      <button type="button" class="video-analysis-clip-editor__close" data-video-analysis-timeline-edit-cancel aria-label="Close" aria-description="Return to ${returnToLibrary ? "Playlists" : "the timeline"}" title="Close and return to ${returnToLibrary ? "Playlists" : "timeline"}">${playerHeaderIcon("x")}</button>
+      <button type="button" class="video-analysis-clip-editor__close" data-video-analysis-timeline-edit-cancel aria-label="Close" aria-description="Return to ${returnLabel === "timeline" ? "the timeline" : returnLabel}" title="Close and return to ${returnLabel}">${playerHeaderIcon("x")}</button>
       ${canShare ? '<span class="video-analysis-clip-review__notice" data-clip-review-notice role="status"></span>' : ""}
     </header>
     <form data-video-analysis-timeline-editor novalidate>

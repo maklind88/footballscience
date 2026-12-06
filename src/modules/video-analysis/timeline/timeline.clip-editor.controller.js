@@ -44,6 +44,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let returnLane = "";
   let returnToRow = false;
   let returnPlaylistKey = "";
+  let returnLibraryTrigger = null;
   let returnClipId = "";
   let preview = null;
   let reviewSources = null;
@@ -64,6 +65,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let editorTitle = "";
   let restoreViewport = null;
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
+  const canEditClip = () => getState().canEdit && !returnLibraryTrigger;
   const field = name => dialog?.querySelector(`[data-video-analysis-timeline-edit-field="${name}"]`);
   const disablePairOverlay = () => dialog?.querySelector(':is([data-player-pair-toggle], [data-body-motion-toggle])[aria-pressed="true"]')?.click();
   const readTiming = (originalClip = activeClip) => clipTimingInMs({
@@ -111,7 +113,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       preview?.setBusy(false);
     }
     const focusTarget = principles ? panel.querySelector("[data-clip-principles-search]")
-      : getState().canEdit ? field("startMs") : panel.querySelector("[data-clip-edit-back]");
+      : canEditClip() ? field("startMs") : panel.querySelector("[data-clip-edit-back]");
     if (focus) (open ? focusTarget : button).focus({ preventScroll: !open });
   }
 
@@ -142,6 +144,14 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     baseline = null;
     principlesAtOpen = null;
     const root = getRoot();
+    if (returnLibraryTrigger) {
+      const original = returnLibraryTrigger;
+      returnLibraryTrigger = null;
+      const button = original.isConnected ? original : [...(root?.querySelectorAll("[data-clip-library-open-clip]") || [])]
+        .find(item => item.dataset.clipLibraryOpenClip === returnClipId);
+      (button || root?.querySelector("[data-clip-library-search] input"))?.focus({ preventScroll: true });
+      return;
+    }
     if (returnPlaylistKey) {
       const button = [...(root?.querySelectorAll("[data-playlist-library-open]") || [])]
         .find(item => item.dataset.playlistLibraryOpen === returnPlaylistKey);
@@ -219,9 +229,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     activeClip = structuredClone(clip);
     dialog.setAttribute("data-video-analysis-clip-editor", clip.id);
     const state = getState();
+    const canEdit = canEditClip();
     const canShare = state.canEdit && playerClipRepository && (playerClipRecipients(clip, state.players).length > 0
       || playerUnitClipRecipients(clip, state.players).length > 0);
-    stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit: state.canEdit, canShare, title: editorTitle, review, playlist, returnToLibrary: Boolean(returnPlaylistKey), presenting });
+    stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit, canShare, title: editorTitle, review, playlist,
+      returnToLibrary: Boolean(returnPlaylistKey), returnToClipLibrary: Boolean(returnLibraryTrigger), presenting });
     baseline = readClipEditorDraft(dialog);
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
     bindClipPrincipleSearch(dialog);
@@ -245,7 +257,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     }
     rememberDraft();
     const sources = reviewSources ||= createClipReviewSources(dialog.ownerDocument.defaultView, getState, getContext);
-    const getPlaybackState = () => sources.playbackState(getState(), clip, Boolean(playlist?.saved));
+    const getPlaybackState = () => sources.playbackState(getState(), clip, Boolean(playlist?.saved || returnLibraryTrigger));
     const element = dialog.querySelector("[data-video-analysis-clip-preview]");
     const isCurrent = () => Boolean(dialog?.contains(element));
     preview = createClipPreview({
@@ -264,7 +276,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       getRange: previewTiming,
     });
     const currentEntry = () => review.entries.find(entry => entry.clip.id === clip.id);
-    drawing = createClipDrawing({
+    drawing = returnLibraryTrigger ? null : createClipDrawing({
       dialog,
       getSourceId() {
         // A drawing belongs to the registered original, not an alternate angle or a replay/proxy URL.
@@ -404,7 +416,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
 
   function submit(event) {
     event.preventDefault();
-    if (pending || !editorOpen() || !getState().canEdit) return;
+    if (pending || !editorOpen() || !canEditClip()) return;
     const principles = principlesDialog().open;
     if (!principles) {
       try { validateActiveClip(); } catch (error) { showError(error.message); return; }
@@ -442,6 +454,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     returnLane = trigger?.closest(".video-analysis-lane")?.querySelector("[data-video-analysis-timeline-category-label]")?.dataset.videoAnalysisTimelineCategoryLabel || "";
     returnToRow = Boolean(trigger?.matches("[data-video-analysis-timeline-category]"));
     returnPlaylistKey = trigger?.dataset.playlistLibraryOpen || "";
+    returnLibraryTrigger = trigger?.matches("[data-clip-library-open-clip]") ? trigger : null;
     returnClipId = clip.id;
     const doc = getRoot().ownerDocument;
     dialog = doc.createElement("dialog");
@@ -449,18 +462,19 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     stage.className = "video-analysis-clip-editor__stage";
     dialog.appendChild(stage);
     presentationFullscreen = createClipPresentationFullscreen(stage, () => setPresenting(false));
-    const selectedClips = savedPlaylist ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
+    const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);
     const exactPlaylist = row && row.clipIds.length === selectedClips.length && row.clipIds.every(id => selectedClips.some(item => item.id === id));
     review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
     dialog.className = `video-analysis-clip-editor${rowClips || selectedClips.length > 1 ? " is-row-review" : ""}`;
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
-    editorTitle = savedPlaylist?.label || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
+    editorTitle = returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
+      || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
     if (selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
-    playlist = createReviewPlaylist(review, exactPlaylist ? row : null, getState());
-    saveReview = bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,
+    playlist = returnLibraryTrigger ? null : createReviewPlaylist(review, exactPlaylist ? row : null, getState());
+    saveReview = playlist ? bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,
       busy: () => pending || editorOpen(), presenting: () => presenting, refresh: refreshReviewNav,
       setPending(value) {
         pending = value;
@@ -478,7 +492,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
         else drawing?.refresh();
         if (!value && contextKey() !== originalContext) close();
       },
-    });
+    }) : null;
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
       if (event.target !== dialog) return;

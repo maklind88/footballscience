@@ -14,7 +14,7 @@ import {
   renderIdpClipPreviewOverlay,
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
-import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
+import { activeFocusStatuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
@@ -1005,6 +1005,7 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
 
 function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
+  const nextLevel = focusId && activeFocusStatuses.includes(focus.status) ? focusLevel(focus) : "";
   return `
     <section class="idp-action-layer is-focus-editor" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog idp-focus-dialog" data-idp-focus-dialog role="dialog" aria-modal="true" aria-labelledby="idp-focus-dialog-title">
@@ -1043,9 +1044,8 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
             ${renderGameModelField(focus, detail.profile)}
             ${focusId ? `
               <details class="idp-form-wide idp-focus-management">
-                <summary>Manage focus</summary>
+                <summary>More actions</summary>
                 <div class="idp-focus-management-actions">
-                  <button type="button" class="idp-secondary-action" data-idp-archive-focus="${escapeHtml(focusId)}">Archive focus</button>
                   <button type="button" class="idp-danger-action" data-idp-delete-focus="${escapeHtml(focusId)}">Delete focus</button>
                 </div>
               </details>
@@ -1053,9 +1053,13 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
           </div>
           <footer class="idp-focus-form-footer">
             <p role="alert" tabindex="-1" data-idp-focus-save-error hidden></p>
-            <div class="idp-focus-form-actions">
-              <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-              <button type="submit">Save focus</button>
+            <div class="idp-focus-footer-actions">
+              ${focusId && focus.status !== "Archived" ? `<button type="button" class="idp-secondary-action"
+                data-idp-archive-focus="${escapeHtml(focusId)}" data-idp-archive-next-level="${escapeHtml(nextLevel)}">${nextLevel ? "Archive &amp; add new" : "Archive focus"}</button>` : ""}
+              <div class="idp-focus-form-actions">
+                <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
+                <button type="submit">Save focus</button>
+              </div>
             </div>
           </footer>
         </form>
@@ -1282,7 +1286,11 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     review: ["Complete review"],
   };
   const [title, description] = copy[mode] || copy.focus;
-  if (mode === "new-focus") return renderFocusDialog(title, null, state.playerDetail, state.ui?.actionDefault);
+  if (mode === "new-focus") {
+    const level = state.ui?.actionDefault;
+    const levelLabel = Object.hasOwn(focusLevels, level) ? focusLevels[level] : "";
+    return renderFocusDialog(levelLabel ? `Add ${levelLabel.toLowerCase()}` : title, null, state.playerDetail, level);
+  }
   if (mode === "focus" || !copy[mode]) return renderFocusDialog(title, focus, state.playerDetail);
   if (mode === "ownership") {
     return renderFormDialog({

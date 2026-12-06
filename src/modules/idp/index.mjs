@@ -1,6 +1,6 @@
 import { openIdpClipPrinciples } from "./idp-clip-principles-dialog.mjs";
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
-import { mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
+import { archiveIdpFocusFromEditor, mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
@@ -658,15 +658,7 @@ export function handleClick(event) {
   const archiveFocusTrigger = event?.target?.closest?.("[data-idp-archive-focus]");
   if (archiveFocusTrigger) {
     event?.preventDefault?.();
-    runAction(async () => {
-      const confirmed = await confirmIdpAction({
-        title: "Archive focus?",
-        message: "Archive this focus? It will leave the active IDP view and you can create a new current focus afterwards.",
-        confirmLabel: "Archive",
-      });
-      if (!confirmed) return;
-      return runtime?.actions.archiveFocus(archiveFocusTrigger.dataset.idpArchiveFocus || "");
-    });
+    if (canEdit(runtime?.context)) runAction(() => archiveIdpFocusFromEditor(archiveFocusTrigger, runtime, confirmIdpAction));
     return;
   }
   const deleteFocusTrigger = event?.target?.closest?.("[data-idp-delete-focus]");

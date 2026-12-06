@@ -83,6 +83,57 @@ export function restoreIdpActionTrigger(root, trigger) {
   (closedMenu?.querySelector("summary") || next)?.focus({ preventScroll: true });
 }
 
+export async function archiveIdpFocusFromEditor(trigger, runtime, confirm) {
+  const form = trigger.form;
+  if (!form || form.dataset.saving === "true") return;
+  const { idpArchiveFocus: id, idpArchiveNextLevel: level } = trigger.dataset;
+  const { ui: before } = runtime.store.getState();
+  const rowVersion = Number(form.elements.rowVersion.value);
+  const label = focusLevels[level]?.toLowerCase() || "focus";
+  const confirmed = await confirm({
+    tone: "warning",
+    title: `Archive ${label}?`,
+    message: level
+      ? "The current focus leaves the active plan. A blank form opens next. The new focus is created when you save it."
+      : "This focus will leave the active plan.",
+    confirmLabel: level ? "Archive & add new" : "Archive",
+  });
+  if (!confirmed || !form.isConnected || form.dataset.saving === "true"
+    || runtime.store.getState().ui.selectedPlayerId !== before.selectedPlayerId) return;
+
+  const save = form.querySelector('button[type="submit"]');
+  const feedback = form.querySelector("[data-idp-focus-save-error]");
+  const initialLabel = trigger.textContent;
+  feedback.hidden = true;
+  form.dataset.saving = "true";
+  trigger.disabled = true;
+  save.disabled = true;
+  trigger.textContent = "Archiving…";
+  try {
+    const refreshed = await runtime.actions.archiveFocus(id, rowVersion);
+    const { ui, playerDetail } = runtime.store.getState();
+    if (!refreshed || !level || ui.selectedPlayerId !== before.selectedPlayerId || ui.profileView !== before.profileView || ui.actionMode) return;
+    if (!availableFocusLevels(playerDetail).includes(level)) {
+      runtime.store.setState({ ui: { message: `Focus archived. A ${label} is already active.` } });
+      return;
+    }
+    const root = runtime.context.ui.idpWorkspace;
+    runtime.focusDialogTrigger = root?.querySelector(`[data-idp-action="new-focus"][data-idp-action-default="${level}"]`)
+      || root?.querySelector('[data-idp-profile-view="development"]');
+    runtime.store.setState({ ui: { actionMode: "new-focus", actionDefault: level } });
+  } catch (error) {
+    if (!form.isConnected) return;
+    feedback.textContent = error?.message || "Focus could not be archived. Try again.";
+    feedback.hidden = false;
+    feedback.focus();
+  } finally {
+    delete form.dataset.saving;
+    trigger.disabled = false;
+    save.disabled = false;
+    trigger.textContent = initialLabel;
+  }
+}
+
 export function saveIdpFocusForm(form, save) {
   if (form.dataset.saving === "true") return;
   const formData = new FormData(form);

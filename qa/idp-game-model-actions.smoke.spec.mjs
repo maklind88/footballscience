@@ -27,6 +27,12 @@ async function mount(page, { editable = true, occupied = false, failFirst = fals
     const body = request.postDataJSON();
     writes.push(body);
     if (failFirst && writes.length === 1) return route.fulfill({ status: 409, json: { reason: "Focus changed elsewhere. Reload and try again." } });
+    if (body.action === "archive-focus") {
+      const index = focuses.findIndex((item) => item.id === body.focus.id);
+      expect(index).toBeGreaterThanOrEqual(0);
+      const [row] = focuses.splice(index, 1);
+      return route.fulfill({ json: { focus: { ...row, status: "Archived" } } });
+    }
     const { gameModelActionId, gameModelPositionId, rowVersion, ...changes } = body.focus;
     const editing = body.action === "update-focus";
     const row = editing ? focuses.find((item) => item.id === changes.id) : { id: "new-action-focus", metadata: {} };
@@ -93,6 +99,7 @@ test("Edit focus links and reloads on mobile with every priority occupied", asyn
   const position = await dialog.boundingBox();
   expect(Math.abs(position.x + position.width / 2 - 195)).toBeLessThan(2);
   await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(form.getByRole("button", { name: "Archive & add new", exact: true })).toBeInViewport({ ratio: 1 });
   await form.getByText("Link Game Model action", { exact: true }).click();
   await form.getByRole("combobox", { name: "Sub-Phase", exact: true }).selectOption("creating-phase");
   const fields = form.locator(".idp-focus-form-body");
@@ -123,7 +130,7 @@ test("Edit focus links and reloads on mobile with every priority occupied", asyn
   await expect(card.locator(".idp-gm-summary")).toBeVisible();
 });
 
-test("Edit focus keeps its draft after cancelling archive and restores focus on Escape", async ({ page }, testInfo) => {
+test("Edit focus confirms archive before opening a blank replacement at the same priority", async ({ page }, testInfo) => {
   const { writes } = await mount(page);
   const edit = page.getByRole("button", { name: "Edit focus: Receive under pressure" });
   await edit.click();
@@ -131,9 +138,10 @@ test("Edit focus keeps its draft after cancelling archive and restores focus on 
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   const save = dialog.getByRole("button", { name: "Save focus", exact: true });
   const focusInput = dialog.getByRole("textbox", { name: "Focus", exact: true });
-  const archive = dialog.getByRole("button", { name: "Archive focus" });
+  const archive = dialog.getByRole("button", { name: "Archive & add new", exact: true });
   await expect(dialog.getByRole("heading", { name: "Edit focus" })).toBeFocused();
-  await expect(archive).toBeHidden();
+  await expect(archive).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "Delete focus", exact: true })).toBeHidden();
   const box = await dialog.boundingBox();
   const focusBox = await focusInput.boundingBox();
   const notesBox = await dialog.getByLabel("Focus areas").boundingBox();
@@ -149,9 +157,8 @@ test("Edit focus keeps its draft after cancelling archive and restores focus on 
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await focusInput.fill("Unsaved coaching cue");
-  await dialog.getByText("Manage focus", { exact: true }).click();
   await archive.click();
-  const confirmation = page.getByRole("alertdialog", { name: "Archive focus?" });
+  const confirmation = page.getByRole("dialog", { name: "Archive main focus?", exact: true });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirmation).toHaveCount(0);
   await expect(archive).toBeFocused();
@@ -159,7 +166,25 @@ test("Edit focus keeps its draft after cancelling archive and restores focus on 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(edit).toBeFocused();
-  expect(writes).toHaveLength(0);
+  expect(writes).toEqual([]);
+
+  await edit.click();
+  await archive.click();
+  await confirmation.getByRole("button", { name: "Archive & add new", exact: true }).click();
+  const replacement = page.getByRole("dialog", { name: "Add main focus", exact: true });
+  await expect(replacement.getByLabel("Priority")).toHaveValue("main");
+  await expect(replacement.getByLabel("Focus", { exact: true })).toHaveValue("");
+  await expect(replacement.getByLabel("Focus areas")).toHaveValue("");
+  expect(writes).toEqual([{ action: "archive-focus", focus: { id: "existing", playerId: "p1", rowVersion: 5 } }]);
+  await replacement.getByRole("button", { name: "Cancel", exact: true }).click();
+  const addMain = page.getByRole("button", { name: "Add focus (Main focus)", exact: true });
+  await expect(addMain).toBeFocused();
+  await expect(edit).toHaveCount(0);
+  await addMain.click();
+  await replacement.getByLabel("Focus", { exact: true }).fill("Find a forward pass");
+  await replacement.getByRole("button", { name: "Save focus", exact: true }).click();
+  await expect(page.locator('[data-idp-focus-slot="main"]')).toContainText("Find a forward pass");
+  expect(writes[1]).toMatchObject({ action: "create-focus", focus: { title: "Find a forward pass", focusLevel: "main", playerId: "p1" } });
 });
 
 test("a stale edit retains the coach’s draft and selected action", async ({ page }) => {

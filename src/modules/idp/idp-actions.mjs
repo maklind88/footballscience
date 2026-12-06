@@ -391,14 +391,31 @@ export function createIdpActions({ store, api, context = {} }) {
     await refreshSelectedPlayer();
   }
 
-  async function archiveFocus(focusId = "") {
-    const playerId = selectedPlayerIdFromState(store.getState());
+  async function archiveFocus(focusId = "", rowVersion = 0) {
+    const initial = store.getState();
+    const playerId = selectedPlayerIdFromState(initial);
     const safeFocusId = persistedFocusId({ id: focusId });
     if (!playerId || !safeFocusId) throw new Error("Current focus could not be archived.");
-    const focus = store.getState().playerDetail?.focuses?.find((item) => item.id === safeFocusId);
-    await api.archiveFocus({ id: safeFocusId, playerId, rowVersion: focus?.rowVersion || 1 });
-    store.setState({ ui: { actionMode: "", message: "Focus archived. Create a new current focus when you are ready." } });
-    await refreshSelectedPlayer();
+    const focus = initial.playerDetail?.focuses?.find((item) => item.id === safeFocusId);
+    await api.archiveFocus({ id: safeFocusId, playerId, rowVersion: rowVersion || focus?.rowVersion || 1 });
+    const { ui } = store.getState();
+    if (ui.selectedPlayerId !== playerId) return false;
+    const sameEditor = ui.actionMode === initial.ui.actionMode && ui.selectedFocusId === initial.ui.selectedFocusId;
+    store.setState({ ui: {
+      ...(sameEditor ? { actionMode: "", actionDefault: "" } : {}),
+      ...(ui.selectedFocusId === safeFocusId ? { selectedFocusId: "" } : {}),
+      ...(ui.expandedFocusId === safeFocusId ? { expandedFocusId: "" } : {}),
+      message: "Focus archived.",
+      error: "",
+    } });
+    try {
+      return await refreshSelectedPlayer();
+    } catch {
+      if (selectedPlayerIdFromState(store.getState()) === playerId) {
+        store.setState({ ui: { error: "Focus was archived. Reload the player profile to update the focus list." } });
+      }
+      return false;
+    }
   }
 
   async function deleteFocus(focusId = "") {

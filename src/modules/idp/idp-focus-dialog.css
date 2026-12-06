@@ -90,8 +90,11 @@
 .idp-focus-management-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 2px; }
 
 .idp-focus-form-footer { padding: 11px 20px; border-top: 1px solid var(--idp-line); }
-.idp-focus-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.idp-focus-dialog .idp-focus-form-actions button { min-height: 40px; padding: 0 16px; font-size: .875rem; font-weight: 700; }
+.idp-focus-footer-actions,
+.idp-focus-form-actions { display: flex; align-items: center; gap: 8px; }
+.idp-focus-footer-actions { flex-wrap: wrap; }
+.idp-focus-form-actions { margin-inline-start: auto; }
+.idp-focus-dialog .idp-focus-footer-actions button { min-height: 40px; padding: 0 16px; font-size: .875rem; font-weight: 700; }
 .idp-focus-dialog .idp-focus-form .idp-secondary-action {
   border: 1px solid var(--idp-line);
   background: var(--focus-subtle);
@@ -128,7 +131,7 @@ body.is-dark-mode .idp-focus-dialog .idp-focus-form .idp-danger-action { color: 
   .idp-focus-form-body,
   .idp-focus-form-footer { padding-inline: 14px; }
   .idp-focus-dialog .idp-focus-form :is(input, select, textarea) { font-size: 1rem; }
-  .idp-focus-dialog .idp-focus-form-actions button { min-height: 44px; }
+  .idp-focus-dialog .idp-focus-footer-actions button { min-height: 44px; }
 }
 
 @media (max-width: 360px) {

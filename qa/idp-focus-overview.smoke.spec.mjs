@@ -231,7 +231,7 @@ test("each empty slot opens a blank focus form with the right priority", async (
   await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
   for (const [label, level] of [["Personal focus", "personal"], ["Supporting focus", "secondary"], ["Main focus", "main"]]) {
     await page.getByRole("button", { name: `Add focus (${label})`, exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Add development focus" });
+    const dialog = page.getByRole("dialog", { name: `Add ${label.toLowerCase()}`, exact: true });
     await expect(dialog.getByLabel("Priority")).toHaveValue(level);
     await expect(dialog.locator('input[name="title"]')).toHaveValue("");
     await dialog.getByRole("button", { name: "Close", exact: true }).click();

@@ -56,7 +56,7 @@ function observationPlacement(item) {
 }
 
 function renderPreview(item) {
-  const status = item.visible ? "Visible to the player."
+  const status = item.visible ? ""
     : item.published ? "Shared. Hidden while the linked focus is unavailable."
       : "Internal · Only visible to staff";
   const sourceChanged = item.published && item.publishedSourceVersion != null
@@ -66,7 +66,7 @@ function renderPreview(item) {
     : item.observedAt ? `Observed ${item.observedAt.slice(0, 10)}` : "";
   return `
     <div class="idp-share-form-body">
-      <p class="idp-share-status">${status}</p>
+      ${status ? `<p class="idp-share-status">${status}</p>` : ""}
       ${sourceChanged ? '<p class="idp-share-status">The player sees the previously shared version. Review the current content before sharing the update.</p>' : ""}
       ${seen ? `<p class="idp-share-status">${escapeHtml(seen)}</p>` : ""}
       <div class="idp-share-preview">
@@ -104,7 +104,10 @@ export function handleIdpPlayerSharingClick(event, runtime) {
         <h2 id="idp-share-dialog-title">Share ${kindLabels.get(kind)}</h2>
         <span>Preview for ${escapeHtml(profile.playerName || "this player")}</span>
       </div>
-      <button type="button" class="idp-dialog-close" data-idp-share-close aria-label="Close" autofocus>×</button>
+      <div class="idp-share-dialog-header-actions">
+        <span class="idp-share-dialog-badge" hidden>Shared</span>
+        <button type="button" class="idp-dialog-close" data-idp-share-close aria-label="Close" autofocus>×</button>
+      </div>
     </header>
     <form class="idp-action-form"></form>
     <p class="idp-share-feedback" role="status" aria-live="polite" tabindex="-1">Loading player preview…</p>
@@ -112,25 +115,34 @@ export function handleIdpPlayerSharingClick(event, runtime) {
   `;
   const form = dialog.querySelector("form");
   const feedback = dialog.querySelector("[role='status']");
+  const badge = dialog.querySelector(".idp-share-dialog-badge");
+  const close = dialog.querySelector("[data-idp-share-close]");
   const reload = dialog.querySelector("[data-idp-share-reload]");
   const stillCurrent = () => dialog.open && idpShareStatusScope(runtime) === scope;
   let item;
   let saving = false;
   let mustReload = false;
-  dialog.querySelector("[data-idp-share-close]").addEventListener("click", () => dialog.close());
+  close.addEventListener("click", () => dialog.close());
+  function showPreview(preview) {
+    item = preview;
+    badge.hidden = !item.published || !item.visible;
+    form.innerHTML = renderPreview(item);
+  }
+
   async function loadPreview() {
     item = null;
     mustReload = false;
     form.replaceChildren();
+    badge.hidden = true;
     reload.hidden = true;
+    feedback.classList.remove("is-visually-hidden");
     feedback.textContent = "Loading player preview…";
     try {
       const result = await runtime.api.loadPlayerSharingItem(profile.playerId, kind, id);
       if (!stillCurrent()) return;
       const preview = result.sharing?.item;
       if (!validItem(preview, kind, id)) throw new Error("Player preview is unavailable.");
-      item = preview;
-      form.innerHTML = renderPreview(item);
+      showPreview(preview);
       feedback.textContent = "";
     } catch (error) {
       if (stillCurrent()) feedback.textContent = error?.message || "Player preview is unavailable.";
@@ -155,6 +167,7 @@ export function handleIdpPlayerSharingClick(event, runtime) {
     const submitters = [...form.querySelectorAll("button[type='submit']")];
     saving = true;
     submitters.forEach((button) => { button.disabled = true; });
+    feedback.classList.remove("is-visually-hidden");
     feedback.textContent = operation === "publish" ? "Sharing…" : "Removing from player view…";
     try {
       const result = await runtime.api.savePlayerSharingItem(profile.playerId, change);
@@ -164,9 +177,9 @@ export function handleIdpPlayerSharingClick(event, runtime) {
         void syncIdpShareStatus(runtime, { confirmedItem: next });
       }
       if (!stillCurrent()) return;
-      item = next;
-      form.innerHTML = renderPreview(item);
+      showPreview(next);
       reload.hidden = true;
+      feedback.classList.toggle("is-visually-hidden", operation === "publish");
       feedback.textContent = operation === "publish"
         ? `Shared with ${profile.playerName || "the player"}.`
         : "Removed from player view.";
@@ -178,7 +191,10 @@ export function handleIdpPlayerSharingClick(event, runtime) {
     } finally {
       saving = false;
       submitters.forEach((button) => { button.disabled = mustReload; });
-      if (stillCurrent()) feedback.focus({ preventScroll: true });
+      if (stillCurrent()) {
+        const target = feedback.classList.contains("is-visually-hidden") ? close : feedback;
+        target.focus({ preventScroll: true });
+      }
     }
   });
 

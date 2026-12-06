@@ -239,7 +239,9 @@ test("Staff shares each exercise and sees its own publication receipt", async ({
 
   await share.click();
   const dialog = page.getByRole("dialog", { name: "Share exercise", exact: true });
+  const sharedBadge = dialog.locator(".idp-share-dialog-badge");
   await expect(dialog.getByText(`Preview for ${profile.playerName}`, { exact: true })).toBeVisible();
+  await expect(sharedBadge).toBeHidden();
   await expect(dialog.getByText(saved.title, { exact: true })).toBeVisible();
   await expect(dialog.getByText("Internal · Only visible to staff", { exact: true })).toBeVisible();
   expect(previewRequests).toEqual([{
@@ -249,7 +251,8 @@ test("Staff shares each exercise and sees its own publication receipt", async ({
 
   await dialog.getByRole("button", { name: "Share with player", exact: true }).click();
   await expect(dialog.getByRole("status")).toHaveText(`Shared with ${profile.playerName}.`);
-  await expect(dialog.getByText("Visible to the player.", { exact: true })).toBeVisible();
+  await expect(sharedBadge).toHaveText("Shared");
+  await expect(sharedBadge).toBeInViewport({ ratio: 1 });
   expect(writes).toEqual([{
     kind: "exercise", id: saved.id, operation: "publish", revision: 0, sourceVersion: saved.rowVersion,
   }]);
@@ -275,6 +278,7 @@ test("Staff shares each exercise and sees its own publication receipt", async ({
   await expect(tooltip).toHaveText("Seen by player · 1 Dec 2026, 09:30");
   await expect(tooltip).toBeInViewport({ ratio: 1 });
   await share.click();
+  await expect(sharedBadge).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByText("Seen by player · 1 Dec 2026, 09:30", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
@@ -289,6 +293,7 @@ test("Staff shares each exercise and sees its own publication receipt", async ({
   expect(writes[1]).toEqual({ kind: "exercise", id: saved.id, operation: "publish", revision: 1, sourceVersion: 7 });
   await dialog.getByRole("button", { name: "Remove from player view" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Removed from player view.");
+  await expect(sharedBadge).toBeHidden();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(share).toHaveAttribute("data-idp-share-status", "unshared");
   await expect(share.locator(".idp-share-slash")).toBeVisible();

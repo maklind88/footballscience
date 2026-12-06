@@ -432,6 +432,8 @@ for (const kind of ["goal", "focus"]) {
     await expect(trigger.locator(".idp-share-slash")).toBeVisible();
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: `Share ${kind}`, exact: true });
+    const sharedBadge = dialog.locator(".idp-share-dialog-badge");
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
     await expect(dialog.getByText(record.title, { exact: true })).toBeVisible();
     const confirmedShare = dialog.getByRole("button", { name: "Share with player", exact: true });
     await expect(confirmedShare).toBeInViewport({ ratio: 1 });
@@ -445,7 +447,16 @@ for (const kind of ["goal", "focus"]) {
       await expect(confirmedShare).toBeInViewport({ ratio: 1 });
     }
     await confirmedShare.click();
-    await expect(dialog.getByRole("status")).toHaveText("Shared with Player One.");
+    const feedback = dialog.getByRole("status");
+    await expect(feedback).toHaveText("Shared with Player One.");
+    await expect(feedback).toHaveCSS("clip-path", "inset(50%)");
+    await expect(sharedBadge).toHaveText("Shared");
+    await expect(sharedBadge).toBeInViewport({ ratio: 1 });
+    await expect(close).toBeFocused();
+    const badgeBox = await sharedBadge.boundingBox();
+    const closeBox = await close.boundingBox();
+    expect(badgeBox.x + badgeBox.width).toBeLessThan(closeBox.x);
+    expect(badgeBox.y + badgeBox.height / 2).toBeCloseTo(closeBox.y + closeBox.height / 2, 0);
     await expect(trigger).toHaveAttribute("data-idp-share-status", "visible");
     expect(changes).toEqual([{
       id: record.id, kind, operation: "publish", revision: 0, sourceVersion: 4,

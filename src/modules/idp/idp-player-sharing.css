@@ -250,8 +250,56 @@ dialog.idp-record-share-dialog header {
   color: inherit;
 }
 
-dialog.idp-record-share-dialog header span {
+dialog.idp-record-share-dialog header > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+dialog.idp-record-share-dialog header > div:first-child span {
   color: var(--idp-muted);
+}
+
+.idp-share-dialog-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.idp-record-share-dialog header .idp-share-dialog-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, var(--idp-surface));
+  color: #115e59;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.idp-share-dialog-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+body.is-dark-mode .idp-record-share-dialog header .idp-share-dialog-badge {
+  color: #99f6e4;
+}
+
+.idp-record-share-dialog .idp-share-feedback.is-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .idp-record-share-dialog .idp-action-form {

@@ -1,7 +1,12 @@
-#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local] {
+/* Leave room to scroll the recovery action above the floating chat launcher. */
+body.has-dashboard-chat-widget #sessionPlannerWorkspace .session-planner-grid:has(> .session-tools-card > [data-session-review-local]) {
+  padding-block-end: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
+#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local] {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
+  justify-self: end;
   gap: .5rem;
   width: fit-content;
   min-height: 2.75rem;
@@ -18,7 +23,7 @@
   text-align: start;
 }
 
-#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]::after {
+#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]::after {
   content: "";
   flex: none;
   width: .35rem;
@@ -28,13 +33,13 @@
   transform: rotate(45deg);
 }
 
-#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]:is(:hover, :focus-visible) {
+#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]:is(:hover, :focus-visible) {
   background: var(--fs-control-selection) !important;
   color: var(--fs-control-selection-text) !important;
   transform: none;
 }
 
-#sessionPlannerWorkspace .session-blocks-card > button[data-session-review-local]:focus-visible {
+#sessionPlannerWorkspace .session-tools-card > button[data-session-review-local]:focus-visible {
   outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
 }

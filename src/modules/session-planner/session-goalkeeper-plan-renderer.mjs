@@ -220,7 +220,7 @@ function renderTeamTimeline(view) {
   `;
 }
 
-export function renderGoalkeeperTimingPanel(view) {
+export function renderGoalkeeperTimingPanel(view, reviewLocalSaves = "") {
   return `
     <aside class="session-card session-tools-card session-gk-timing-card" aria-labelledby="sessionGoalkeeperTimingTitle">
       <h2 id="sessionGoalkeeperTimingTitle">Join the team</h2>
@@ -228,6 +228,7 @@ export function renderGoalkeeperTimingPanel(view) {
         ${renderTimingSummary(view)}
       </div>
       ${renderTeamTimeline(view)}
+      ${reviewLocalSaves}
     </aside>
   `;
 }

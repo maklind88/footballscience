@@ -209,11 +209,12 @@ export function createSessionPlannerWorkspaceRenderer({
   `;
   };
 
-  const renderToolsPanel = (block, awardAction = "", goalkeeperAction = "") => {
-    if (!block) {
+  const renderToolsPanel = (block, { awardAction = "", goalkeeperAction = "", reviewLocalSaves = "", showExerciseTools = true } = {}) => {
+    if (!block || !showExerciseTools) {
       return `
       <aside class="session-card session-tools-card">
-        <p class="session-empty-state">Add a block to draw this session.</p>
+        ${showExerciseTools ? '<p class="session-empty-state">Add a block to draw this session.</p>' : ""}
+        ${reviewLocalSaves}
       </aside>
     `;
     }
@@ -238,6 +239,7 @@ export function createSessionPlannerWorkspaceRenderer({
         </div>
       </section>
       ${renderSessionPlannerPlayerBoard(block, { awardAction })}
+      ${reviewLocalSaves}
     </aside>
   `;
   };
@@ -376,6 +378,9 @@ export function createSessionPlannerWorkspaceRenderer({
       ...goalkeeperAvailability?.get(block?.id),
       editable: true,
     }) : "";
+    const reviewLocalSaves = historyContext.canEdit || (!goalkeeperView && canManageWarmUp && !isAdmin)
+      ? '<button type="button" data-session-review-local>Review local saves</button>'
+      : "";
     const matchDayChipLabel = formatSessionPlannerMatchDayLabel(sessionMatchDayLabel);
     const sessionTitleLength = String(sessionTitle).trim().length;
     const sessionTitleSizeClass =
@@ -445,16 +450,13 @@ export function createSessionPlannerWorkspaceRenderer({
           </div>
         </section>
         `}
-        ${historyContext.canEdit || (!goalkeeperView && canManageWarmUp && !isAdmin)
-          ? '<button type="button" data-session-review-local>Review local saves</button>'
-          : ""}
         <div data-session-player-app-focus hidden></div>
       </aside>
       ${goalkeeperView ? `
         <main class="session-card session-builder-card session-gk-builder">
           ${renderGoalkeeperExerciseEditor(goalkeeperView)}
         </main>
-        ${renderGoalkeeperTimingPanel(goalkeeperView)}
+        ${renderGoalkeeperTimingPanel(goalkeeperView, reviewLocalSaves)}
       ` : `
       <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${
@@ -471,7 +473,12 @@ export function createSessionPlannerWorkspaceRenderer({
             : `<p class="session-empty-state">Add a block to start building this session.</p>`
         }
       </main>
-      ${isWarmUp && canManageWarmUp && !isAdmin ? "" : renderToolsPanel(block, renderLeaderboardAwardAction(leaderboardAwardAction), goalkeeperAction)}
+      ${renderToolsPanel(block, {
+        awardAction: renderLeaderboardAwardAction(leaderboardAwardAction),
+        goalkeeperAction,
+        reviewLocalSaves,
+        showExerciseTools: !(isWarmUp && canManageWarmUp && !isAdmin),
+      })}
       `}
     </section>
     ${renderSessionPlannerPeriodizationOverlay()}

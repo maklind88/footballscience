@@ -72,8 +72,9 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.canManageSessionWarmUp?.());
   await page.evaluate(() => document.querySelector("#dashboardModalRoot [data-dashboard-modal-close]")?.click());
   const root = page.locator("#sessionPlannerWorkspace");
-  const overview = root.locator(".session-blocks-card");
-  await expect(overview.getByRole("button", { name: "Review local saves" })).toBeVisible();
+  const tools = root.locator(".session-tools-card");
+  const reviewLocal = tools.getByRole("button", { name: "Review local saves", exact: true });
+  await expect(reviewLocal).toBeVisible();
   await expect(root.locator("[data-session-save-exercise]")).toHaveCount(0);
   await root.getByRole("button", { name: "Add exercise" }).click();
   const menu = root.getByRole("menu");
@@ -82,6 +83,8 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await menu.locator("[data-session-add-warm-up]").click();
   await expect.poll(() => server.sessions.sessions[date].blocks.length).toBe(2);
   const form = root.locator(".session-warm-up-builder");
+  await expect(reviewLocal).toBeVisible();
+  await expect(tools.locator(".session-tool-panel")).toHaveCount(0);
   const name = form.locator(".session-builder-identity").getByRole("textbox", { name: "Name", exact: true });
   await expect(name).toHaveValue("New Warm Up");
   const minutes = form.getByRole("spinbutton", { name: "Minutes", exact: true });
@@ -117,6 +120,7 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   expect(server.sessions.sessions[date].goalkeeperPlan).toEqual(goalkeeperPlan);
   const sessionRevision = server.revision[sessionKey];
   await root.locator('[data-session-training-mode="gk"]').click();
+  await expect(root.getByRole("button", { name: "Review local saves", exact: true })).toHaveCount(0);
   await expect(root.locator('[data-session-gk-block="gk-hands"]')).toContainText("Hands and set");
   await expect(root.locator(".session-gk-exercise-details dt")).toHaveText(["Minutes", "Objective", "Set-up", "Equipment"]);
   await expect(root.locator(".session-gk-exercise-details")).toContainText("Set early before the shot");

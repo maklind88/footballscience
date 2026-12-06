@@ -245,9 +245,7 @@ test("staff publish and remove two ordered player app actions from Session Plann
   const position = panel.getByRole("combobox", { name: "Position", exact: true });
   await expect(position).toHaveValue("");
   await expect(position.locator("option:checked")).toHaveText(/Choose position/);
-  if (await sidebar.locator("[data-session-review-local]").count()) {
-    await expect(sidebar.locator("[data-session-review-local] + [data-session-player-app-focus]")).toBeVisible();
-  }
+  await expect(sidebar.locator("[data-session-review-local]")).toHaveCount(0);
   await position.selectOption("CMF-6");
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });

@@ -127,6 +127,7 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   await expect(root.getByLabel("Total training time")).toContainText("45 min");
   await expect(form).toHaveCount(0);
   await goalkeeperMode.click();
+  await expect(root.locator(".session-gk-timing-card > [data-session-review-local]:last-child")).toBeVisible();
   await expect(planningTime).toHaveText("GK —");
   await expect(root.locator(".session-gk-timing-card select")).toHaveCount(0);
   await expect(join).toHaveCount(0);

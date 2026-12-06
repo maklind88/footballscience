@@ -563,12 +563,16 @@ for (const viewport of [
       const playerBoardHeading = root.locator(".session-player-board-panel")
         .getByRole("heading", { name: "Player Board", exact: true, level: 3 });
       await expectReadable(playerBoardHeading);
-      const reviewLocal = overview.getByRole("button", { name: "Review local saves", exact: true });
+      const reviewLocal = root.locator(".session-tools-card > .session-player-board-panel + [data-session-review-local]:last-child");
       await expect(root.getByRole("button", { name: "Review local saves", exact: true })).toHaveCount(1);
-      await expect(overview.locator(".session-exercise-list + [data-session-review-local]")).toBeVisible();
-      expect((await reviewLocal.boundingBox()).y).toBeGreaterThan(
-        await exercises.evaluate((list) => list.getBoundingClientRect().bottom),
-      );
+      await expect(reviewLocal).toBeVisible();
+      const reviewRightGap = await reviewLocal.evaluate((button) => {
+        const card = button.parentElement;
+        const style = getComputedStyle(card);
+        const contentEdge = card.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+        return contentEdge - button.getBoundingClientRect().right;
+      });
+      expect(reviewRightGap).toBeCloseTo(0, 0);
       await expectReadable(reviewLocal);
       await expect(reviewLocal).toHaveCSS("background-color", color(0, 0, 0, 0));
       await expect(reviewLocal).toHaveCSS("border-color", color(0, 0, 0, 0));

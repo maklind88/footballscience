@@ -23,14 +23,14 @@ const panel = page => page.locator('.presentation-style-inspector');
 const menu = page => page.locator('[data-presentation-style-menu]');
 const saved = page => page.evaluate(()=>window.controller.getDeckForDate());
 
-test('text presets, size steps and Auto preserve text, stay open and survive undo and reload',async({page})=>{
+test('text sizes, size steps and Auto preserve text, stay open and survive undo and reload',async({page})=>{
   await open(page);
   const title=page.getByRole('textbox',{name:'Cover title',exact:true});
   await title.fill('Our plan');
   await page.getByLabel('Style',{exact:true}).click();
   await expect(panel(page).locator('[data-style-text]')).toBeVisible();
   await expect(panel(page).locator('[data-style-shape]')).toBeHidden();
-  await panel(page).getByRole('button',{name:'Heading 56 pt',exact:true}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('56');
   await expect(menu(page)).toHaveAttribute('open','');
   expect((await saved(page)).textFieldStyles.cover['cover.title'].fontSize).toBe('56');
   await panel(page).getByRole('button',{name:'Increase text size'}).click();
@@ -69,10 +69,10 @@ test('failed formatting is reported and can be retried without losing text',asyn
   await open(page); await page.getByRole('textbox',{name:'Cover title',exact:true}).click();
   await page.getByLabel('Style',{exact:true}).click();
   await page.evaluate(()=>window.failWrite=true);
-  await panel(page).getByRole('button',{name:'Display 88 pt'}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('88');
   await expect(panel(page).getByRole('status')).toContainText('could not be saved');
   await page.evaluate(()=>window.failWrite=false);
-  await panel(page).getByRole('button',{name:'Display 88 pt'}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('88');
   expect((await saved(page)).textFieldStyles.cover['cover.title'].fontSize).toBe('88');
   await expect(panel(page).locator('[data-style-status]')).toBeEmpty();
 });
@@ -113,9 +113,9 @@ test('object settings take priority while slide appearance stays editable across
   await expect(appearance).toHaveAttribute('aria-expanded','true');
   await panel(page).getByLabel('Slide background color',{exact:true}).fill('#ddeeff');
   await expect(appearance).toHaveAttribute('aria-expanded','true');
-  await panel(page).getByRole('button',{name:'Body 32 pt',exact:true}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('32');
   await expect(appearance).toHaveAttribute('aria-expanded','true');
-  await expect(panel(page).getByRole('button',{name:'Body 32 pt',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(panel(page).getByLabel('Text size',{exact:true})).toHaveValue('32');
   await expect(page.getByRole('textbox',{name:'Cover title',exact:true})).toHaveCSS('font-size','32px');
   await appearance.press('Enter');
   await expect(appearance).toHaveAttribute('aria-expanded','false');
@@ -133,7 +133,7 @@ test('a free text box renders the requested size instead of silently capping it'
   const text=page.getByRole('textbox',{name:'Text box',exact:true});
   await text.fill('Our focus');
   await page.getByLabel('Style',{exact:true}).click();
-  await panel(page).getByRole('button',{name:'Display 88 pt',exact:true}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('88');
   await expect(text).toHaveCSS('font-size','88px');
   await expect(panel(page).locator('[data-style-overflow]')).toBeVisible();
   await page.getByRole('button',{name:'Undo',exact:true}).click();
@@ -147,4 +147,57 @@ test('a free text box renders the requested size instead of silently capping it'
   await panel(page).getByRole('button',{name:'Use automatic text size',exact:true}).click();
   await expect(text).not.toHaveCSS('font-size','88px');
   await expect(panel(page).locator('[data-style-overflow]')).toBeHidden();
+});
+
+
+test('text size, color and fit are one flow and survive undo, slide switching and reload', async ({page}) => {
+  await open(page);
+  await page.getByRole('button',{name:'Add text box',exact:true}).click();
+  const text = page.getByRole('textbox',{name:'Text box',exact:true});
+  await text.fill('Our training focus');
+  await page.getByLabel('Style',{exact:true}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('88');
+  await panel(page).getByRole('button',{name:'Red text',exact:true}).click();
+  await expect(text).toHaveCSS('font-size','88px');
+  await expect(text).toHaveCSS('color','rgb(220, 38, 38)');
+  await expect(text).toHaveText('Our training focus');
+  await panel(page).getByRole('button',{name:'Fit box to text',exact:true}).click();
+  await expect(panel(page).locator('[data-style-overflow]')).toBeHidden();
+  await expect(text).toHaveCSS('font-size','88px');
+  expect(await text.evaluate(el => el.scrollHeight <= el.clientHeight + 2)).toBe(true);
+  await panel(page).getByLabel('Text color',{exact:true}).fill('#8844cc');
+  await expect(text).toHaveCSS('color','rgb(136, 68, 204)');
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(text).toHaveCSS('color','rgb(220, 38, 38)');
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(text).toHaveCSS('color','rgb(136, 68, 204)');
+  await page.getByRole('button',{name:'Go to Team Information',exact:true}).click();
+  await page.getByRole('button',{name:'Go to Cover',exact:true}).click();
+  await expect(text).toHaveCSS('font-size','88px');
+  await open(page);
+  await expect(text).toHaveText('Our training focus');
+  await expect(text).toHaveCSS('color','rgb(136, 68, 204)');
+  await expect(text).toHaveCSS('font-size','88px');
+  expect(await text.evaluate(el => el.scrollHeight <= el.clientHeight + 2)).toBe(true);
+});
+
+test('resizing a formatted text box starts from its selected size', async ({page}) => {
+  await open(page);
+  await page.getByRole('button',{name:'Add text box',exact:true}).click();
+  const text=page.getByRole('textbox',{name:'Text box',exact:true});
+  await text.fill('Focus');
+  await page.getByLabel('Style',{exact:true}).click();
+  await panel(page).getByLabel('Text size',{exact:true}).selectOption('56');
+  await page.getByRole('button',{name:'Close Style menu',exact:true}).click();
+  const handle=page.locator('.presentation-free-text-box-shell.is-text [data-presentation-resize-axis="se"]');
+  const box=await handle.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+30,box.y+box.height/2+20,{steps:5});
+  await page.mouse.up();
+  const size=await text.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+  expect(size).toBeGreaterThan(56);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(text).toHaveCSS('font-size','56px');
+  await expect(text).toHaveText('Focus');
 });

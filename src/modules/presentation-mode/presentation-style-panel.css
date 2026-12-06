@@ -13,10 +13,6 @@
 .presentation-control-bar .presentation-style-size-stepper { display: flex; border: 1px solid #344650; border-radius: 10px; overflow: hidden; background: #0c1922; }
 .presentation-control-bar .presentation-style-size-stepper button { width: 40px; min-width: 40px; height: 42px; padding: 0; border: 0; border-radius: 0; font-size: 20px; background: transparent; }
 .presentation-control-bar .presentation-style-size-stepper select { flex: 1; min-width: 0; width: 100%; border: 0; border-inline: 1px solid #ffffff12; border-radius: 0; background: #0c1922; color: #edf4f6; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
-.presentation-control-bar .presentation-style-type-presets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-.presentation-control-bar .presentation-style-type-presets button { display: grid; justify-items: start; align-content: center; gap: 3px; height: 56px; padding: 8px 10px; }
-.presentation-control-bar .presentation-style-type-presets strong { font-size: 11px; font-weight: 550; }
-.presentation-control-bar .presentation-style-type-presets small { font-size: 10px; font-weight: 400; color: #92a8b6; text-transform: none; letter-spacing: 0; }
 .presentation-control-bar .presentation-style-inspector button[aria-pressed="true"] { background: #9ce9c514; border-color: #9ce9c580; color: #b0f0d1; }
 .presentation-control-bar .presentation-style-inspector button:not(:disabled):hover { background: #ffffff0c; border-color: #9ce9c580; }
 .presentation-control-bar .presentation-style-inspector button:disabled { opacity: .35; }
@@ -57,3 +53,16 @@
 .presentation-control-bar .presentation-style-inspector .presentation-style-slide { gap: 0; }
 
 .presentation-control-bar .presentation-style-overflow { margin: 0; color: #efc68c; font: 400 11px/1.5 system-ui; white-space: normal; }
+
+.presentation-style-text-color { display: grid; gap: 10px; margin-top: 8px; }
+.presentation-control-bar .presentation-style-inspector .presentation-style-custom-color { display: flex; align-items: center; gap: 7px; font: 10px ui-monospace, monospace; color: #acbec8; }
+.presentation-control-bar .presentation-style-custom-color input[type="color"] { width: 25px; height: 25px; padding: 0; border: 1px solid #ffffff40; border-radius: 6px; overflow: hidden; cursor: pointer; }
+.presentation-style-custom-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.presentation-style-custom-color input::-webkit-color-swatch { border: 0; }
+.presentation-style-text-swatches { display: grid; grid-template-columns: repeat(6,1fr); gap: 8px; }
+.presentation-control-bar .presentation-style-text-swatches button { min-height: 32px; height: 32px; padding: 4px; border: 1px solid #ffffff20; background: var(--text-chip); border-radius: 7px; }
+.presentation-control-bar .presentation-style-text-swatches button[aria-pressed="true"], .presentation-control-bar .presentation-style-text-swatches button:not(:disabled):hover { background: var(--text-chip); outline: 2px solid #9ce9c5; outline-offset: 2px; }
+.presentation-control-bar .presentation-style-overflow { display: grid; gap: 8px; }
+.presentation-control-bar .presentation-style-overflow button { min-height: 32px; color: #9ce9c5; }
+
+.presentation-control-bar .presentation-style-overflow > span { color: inherit; font: inherit; text-transform: none; letter-spacing: 0; }

@@ -985,11 +985,12 @@ export function createPresentationModeController(dependencies = {}) {
       const renderedSize = element ? (parseFloat(win.getComputedStyle?.(element).fontSize) || 56) / rootSize * 16 : 56;
       return { key: `${state.meetingType}:${state.dateValue}:${state.slideIndex}:${state.activeShapeTarget?.shapeId || state.activeTextTarget?.field || ''}`,
         text: Boolean(element), shape: Boolean(shape), fontSize: getActiveTextStyle().fontSize,
-        textOverflow: Boolean(element?.matches('.presentation-free-text-box') && (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)),
+        textOverflow: Boolean(element?.closest('.presentation-free-text-box-shell.is-text') && (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)),
         renderedSize, name: shape ? assetByType.get(shape.type)?.label || 'Shape' : element?.getAttribute('aria-label') || 'Text' };
     },
     applyStyle: (kind, value) => {
-      if (kind === 'fontSize') updateActiveTextStyle('fontSize', value);
+      if (kind === 'fontSize' || kind === 'textColor') updateActiveTextStyle(kind, value);
+      else if (kind === 'fitBox') fitActiveTextBox();
       else if (kind === 'opacity') updateActiveShapeStyle('opacity', value);
       else updateCurrentSlideStyle(kind, value);
     },
@@ -3533,6 +3534,35 @@ export function createPresentationModeController(dependencies = {}) {
     focusActiveTextElement();
   }
 
+  function fitActiveTextBox() {
+    const target = state.activeTextTarget;
+    const element = getActiveTextElement();
+    const shell = element?.closest('.presentation-free-text-box-shell.is-text');
+    const slide = shell?.closest('.presentation-slide');
+    if (!target?.textBoxId || !shell || !slide) return;
+    const box = getDeckForDate().textBoxes?.[target.slideId]?.find(item => item.id === target.textBoxId);
+    const bounds = slide.getBoundingClientRect();
+    if (!box || !bounds.width || !bounds.height) return;
+    const rect = shell.getBoundingClientRect();
+    const maxWidth = Math.min(70, 96 - box.x);
+    const maxHeight = Math.min(84, 96 - box.y);
+    let width = Math.min(maxWidth, Math.max(rect.width, element.scrollWidth + 2) / bounds.width * 100);
+    let height = Math.max(rect.height, element.scrollHeight + 2) / bounds.height * 100;
+    // If growing downward is insufficient, use the remaining horizontal space
+    // before measuring wrapped text again. Restore the DOM before saving.
+    if (height > maxHeight && width < maxWidth) {
+      const previousWidth = shell.style.width;
+      try {
+        shell.style.width = `${maxWidth}%`;
+        width = maxWidth;
+        height = Math.max(rect.height, element.scrollHeight + 2) / bounds.height * 100;
+      } finally { shell.style.width = previousWidth; }
+    }
+    updateTextBoxBounds(target.slideId, target.textBoxId, {
+      width, height: Math.min(maxHeight, height),
+    }, getActiveTextStyle().fontSize || box.fontSize || '36');
+  }
+
   function updateTextBoxBounds(slideId = "", boxId = "", bounds = {}, fontSize = "") {
     const safeSlideId = String(slideId || "").trim();
     const safeBoxId = String(boxId || "").trim();
@@ -4618,7 +4648,7 @@ export function createPresentationModeController(dependencies = {}) {
     const startWidth = isImage ? rect.width / slideRect.width * 100 : clampTextBoxWidth(box.width);
     const startHeight = isImage ? rect.height / slideRect.height * 100 : clampTextBoxHeight(box.height);
     const startPosition = isImage ? imageBounds({ ...box, width: startWidth, height: startHeight }) : clampTextBoxPosition(box.x, box.y, startWidth, startHeight);
-    const startFontSize = Number(normalizeFontSize(box.fontSize || "36"));
+    const startFontSize = Number(normalizeFontSize(getDeckForDate().textFieldStyles?.[slideId]?.[getTextBoxField(boxId)]?.fontSize || box.fontSize || "36"));
     state.resizeTextBox = {
       isImage,
       isLineup: box.kind === "lineup",

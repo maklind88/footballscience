@@ -123,16 +123,19 @@ for (const width of [1450, 768, 390]) {
     }
     if (width === 390) expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
     const observation = page.locator(".idp-stream-item");
-    const date = observation.locator("time");
+    const heading = observation.locator(".idp-stream-heading");
+    const date = heading.locator("time");
     await expect(date).toHaveText("8 Sept");
     await expect(date).toHaveAttribute("datetime", "2026-09-08");
     const noteBox = await observation.getByText("Opened the passing lane", { exact: true }).boundingBox();
     const rowBox = await observation.boundingBox();
     const dateBox = await date.boundingBox();
+    const titleBox = await heading.getByText("Coach Note", { exact: true }).boundingBox();
     expect(noteBox.x).toBeCloseTo(rowBox.x);
     expect(noteBox.width).toBeCloseTo(rowBox.width);
-    expect(dateBox.y).toBeGreaterThanOrEqual(noteBox.y + noteBox.height);
-    expect(dateBox.x + dateBox.width).toBeCloseTo(rowBox.x + rowBox.width);
+    expect(dateBox.x - (titleBox.x + titleBox.width)).toBeCloseTo(6);
+    expect(dateBox.y + dateBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+    expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(noteBox.y);
     await testInfo.attach(`focus-cards-light-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-light-${width}.png`) }), contentType: "image/png" });
     await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
     const selected = page.locator('[data-idp-select-focus="support-focus"]');

@@ -1586,14 +1586,12 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
     <div class="idp-stream-item">
       <div class="idp-stream-heading">
         <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
+        ${renderObservationDate(item.createdAt)}
         ${renderObservationButtons(item, canEdit, canShare)}
       </div>
       ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
       <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
-      <div class="idp-stream-meta">
-        ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
-        ${renderObservationDate(item.createdAt)}
-      </div>
+      ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
     </div>
   `;
 }

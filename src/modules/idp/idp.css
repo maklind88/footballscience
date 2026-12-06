@@ -2634,22 +2634,16 @@ body.is-dark-mode .idp-team-mark.has-logo {
   padding-bottom: 10px;
 }
 
-.idp-stream-meta {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-}
-
-.idp-stream-item time {
+.idp-stream-heading time {
   align-items: center;
   background: #eef4ff;
   border-radius: 6px;
   color: #2457a6;
   display: inline-flex;
+  flex: none;
   font-size: .74rem;
   font-weight: 900;
   min-height: 24px;
-  margin-inline-start: auto;
   padding: 2px 7px;
   white-space: nowrap;
 }
@@ -2657,7 +2651,6 @@ body.is-dark-mode .idp-team-mark.has-logo {
 .idp-stream-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
 }
 
@@ -2666,6 +2659,7 @@ body.is-dark-mode .idp-team-mark.has-logo {
   display: inline-flex;
   flex: 0 0 auto;
   gap: 3px;
+  margin-inline-start: auto;
 }
 
 .idp-stream-item:hover .idp-stream-actions button:not(.idp-share-icon-button),

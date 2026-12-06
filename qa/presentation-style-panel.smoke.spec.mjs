@@ -100,3 +100,29 @@ for(const width of [1418,390]) {
     expect((await saved(page)).slideStyles.cover).toMatchObject({backgroundColor:'#123456',accentColor:'#ef4444'});
   });
 }
+
+test('object settings take priority while slide appearance stays editable across saves', async ({page}) => {
+  await open(page);
+  await page.getByRole('textbox',{name:'Cover title',exact:true}).click();
+  await page.getByLabel('Style',{exact:true}).click();
+  const appearance=panel(page).getByRole('button',{name:'Slide appearance',exact:true});
+  await expect(appearance).toHaveAttribute('aria-expanded','false');
+  await expect(panel(page).getByLabel('Slide background color',{exact:true})).toBeHidden();
+  await expect(panel(page).getByLabel('Text size',{exact:true}).locator('option[value=""]')).toHaveText(/Auto · \d+ pt/);
+  await appearance.press('Enter');
+  await expect(appearance).toHaveAttribute('aria-expanded','true');
+  await panel(page).getByLabel('Slide background color',{exact:true}).fill('#ddeeff');
+  await expect(appearance).toHaveAttribute('aria-expanded','true');
+  await panel(page).getByRole('button',{name:'Body 32 pt',exact:true}).click();
+  await expect(appearance).toHaveAttribute('aria-expanded','true');
+  await expect(panel(page).getByRole('button',{name:'Body 32 pt',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('textbox',{name:'Cover title',exact:true})).toHaveCSS('font-size','32px');
+  await appearance.press('Enter');
+  await expect(appearance).toHaveAttribute('aria-expanded','false');
+  await panel(page).getByRole('button',{name:'Increase text size',exact:true}).click();
+  await expect(appearance).toHaveAttribute('aria-expanded','false');
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  expect((await saved(page)).textFieldStyles.cover['cover.title'].fontSize).toBe('32');
+  await open(page);
+  expect((await saved(page)).slideStyles.cover.backgroundColor).toBe('#ddeeff');
+});

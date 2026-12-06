@@ -983,7 +983,8 @@ export function createPresentationModeController(dependencies = {}) {
       const element = getActiveTextElement(), shape = getActiveShape();
       const rootSize = parseFloat(win.getComputedStyle?.(documentRef.documentElement).fontSize) || 16;
       const renderedSize = element ? (parseFloat(win.getComputedStyle?.(element).fontSize) || 56) / rootSize * 16 : 56;
-      return { text: Boolean(element), shape: Boolean(shape), fontSize: getActiveTextStyle().fontSize,
+      return { key: `${state.meetingType}:${state.dateValue}:${state.slideIndex}:${state.activeShapeTarget?.shapeId || state.activeTextTarget?.field || ''}`,
+        text: Boolean(element), shape: Boolean(shape), fontSize: getActiveTextStyle().fontSize,
         renderedSize, name: shape ? assetByType.get(shape.type)?.label || 'Shape' : element?.getAttribute('aria-label') || 'Text' };
     },
     applyStyle: (kind, value) => {

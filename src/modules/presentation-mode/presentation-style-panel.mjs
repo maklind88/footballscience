@@ -5,20 +5,30 @@ export function renderStylePanel(style) {
     <div class="presentation-style-selection" data-style-selection hidden><span class="presentation-style-selection-icon" data-style-selection-icon aria-hidden="true">Aa</span><div><small data-style-selection-kind>Text</small><strong data-style-selection-name></strong></div></div>
     <section class="presentation-style-type" data-style-text hidden><header><h3>Text size</h3><button type="button" data-style-size="" aria-label="Use automatic text size">Auto</button></header>
       <div class="presentation-style-size-stepper"><button type="button" data-style-size-step="-1" aria-label="Decrease text size">−</button><select data-presentation-active-font-size aria-label="Text size"><option value="">Auto</option>${presentationTextSizes.map(n=>`<option value="${n}">${n} pt</option>`).join('')}</select><button type="button" data-style-size-step="1" aria-label="Increase text size">+</button></div>
-      <div class="presentation-style-type-presets">${[[32,'Body'],[56,'Heading'],[88,'Display']].map(([size,label])=>`<button type="button" data-style-size="${size}" aria-label="${label} ${size} pt"><span aria-hidden="true" style="--type-sample:${size===32?20:size===56?27:34}px">Aa</span><strong>${label}</strong><small>${size} pt</small></button>`).join('')}</div>
+      <div class="presentation-style-type-presets">${[[32,'Body'],[56,'Heading'],[88,'Display']].map(([size,label])=>`<button type="button" data-style-size="${size}" aria-label="${label} ${size} pt"><strong>${label}</strong><small>${size} pt</small></button>`).join('')}</div>
     </section>
     <section class="presentation-style-opacity" data-style-shape hidden><header><h3>Opacity</h3><output data-presentation-active-shape-opacity-value>--</output></header><input type="range" min="0" max="100" step="5" value="90" data-presentation-active-shape-opacity aria-label="Shape opacity" disabled><div class="presentation-style-opacity-presets">${[25,50,75,100].map(value=>`<button type="button" data-style-opacity="${value}">${value}%</button>`).join('')}</div></section>
-    <section class="presentation-style-slide"><header><h3>Slide appearance</h3></header>
-      <div class="presentation-style-slide-preview" aria-hidden="true" style="--preview-bg:${esc(style.backgroundColor)};--preview-accent:${esc(style.accentColor)};--preview-text:${esc(style.textColor)}"><span>Aa</span><i></i><b></b><b></b></div>
+    <section class="presentation-style-slide" data-style-slide><button type="button" data-style-slide-toggle aria-expanded="false" aria-label="Slide appearance"><span>Slide appearance</span><span class="presentation-style-palette" aria-hidden="true"><i style="background:${esc(style.backgroundColor)}"></i><i style="background:${esc(style.accentColor)}"></i><i style="background:${esc(style.textColor)}"></i></span><span class="presentation-style-chevron" aria-hidden="true">⌄</span></button><div class="presentation-style-slide-content" data-style-slide-content hidden>
+      <div class="presentation-style-slide-preview" aria-hidden="true" style="--preview-bg:${esc(style.backgroundColor)};--preview-accent:${esc(style.accentColor)};--preview-text:${esc(style.textColor)}"><span>Team meeting</span><i></i><b></b><b></b></div>
       <div class="presentation-style-slide-colors">${[['backgroundColor','Background'],['accentColor','Accent']].map(([field,label])=>`<label><input type="color" value="${esc(style[field])}" data-presentation-style-field="${field}" aria-label="Slide ${label.toLowerCase()} color"><span><strong>${label}</strong><small data-style-color-value="${field}">${esc(style[field].toUpperCase())}</small></span></label>`).join('')}</div>
-    </section><p role="status" data-style-status></p>
+    </div></section><p role="status" data-style-status></p>
   </div>`;
 }
 export function createStylePanel({getRoot, getContext, applyStyle}) {
+  let selectionKey;
+  let slideExpanded = true;
   const panel = () => getRoot()?.querySelector('.presentation-style-inspector');
   function sync() {
     const node = panel(); if (!node) return;
     const context = getContext(), size = node.querySelector('[data-presentation-active-font-size]');
+    if (selectionKey !== context.key) {
+      selectionKey = context.key;
+      slideExpanded = !context.text && !context.shape;
+    }
+    node.dataset.styleHasObject = String(Boolean(context.text || context.shape));
+    node.querySelector('[data-style-slide-toggle]').setAttribute('aria-expanded', String(slideExpanded));
+    node.querySelector('[data-style-slide-content]').hidden = !slideExpanded;
+    size.querySelector('option[value=""]').textContent = context.text ? `Auto · ${Math.round(context.renderedSize)} pt` : 'Auto';
     node.querySelector('[data-style-text]').hidden = !context.text;
     node.querySelector('[data-style-shape]').hidden = !context.shape;
     node.querySelector('[data-style-selection]').hidden = !context.text && !context.shape;
@@ -47,6 +57,7 @@ export function createStylePanel({getRoot, getContext, applyStyle}) {
     handle(event) {
       const node = event.target.closest('.presentation-style-inspector'); if (!node) return false;
       if (event.type === 'click') {
+        if (event.target.closest('[data-style-slide-toggle]')) { slideExpanded = !slideExpanded; sync(); return true; }
         const button = event.target.closest('button');
         if (button?.hasAttribute('data-style-size')) apply('fontSize',button.dataset.styleSize,`[data-style-size="${button.dataset.styleSize}"]`);
         if (button?.hasAttribute('data-style-opacity')) apply('opacity',button.dataset.styleOpacity,`[data-style-opacity="${button.dataset.styleOpacity}"]`);

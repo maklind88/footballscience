@@ -5,6 +5,7 @@ import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibr
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
 import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from "./controllers/clipLibrarySearchOverlay.js";
 import { clipLibraryFacetPatch, closeClipLibraryFacet, preserveClipLibraryFacet } from "./controllers/clipLibraryFacetControls.js";
+import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFilterDialog.js";
 import { createClipLibraryBrowseController } from "./controllers/clipLibraryBrowseController.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
@@ -62,7 +63,7 @@ import {
   updateTimelineClipSelection,
   validateTimelineMerge,
 } from "./services/clipEditingService.js";
-import { buildClipLibraryClipOrder, clipEndMs, clipLibraryBrowseFilters, clipLibraryGroupBy, clipLibrarySavedSearchTitle, clipMatchesLibraryGroup, clipsForClipLibrary, clipStartMs } from "./services/clipLibraryService.js";
+import { buildClipLibraryClipOrder, clipEndMs, clipLibraryBrowseFilters, clipLibraryGroupBy, clipLibrarySavedFilterEntries, clipLibrarySavedSearchTitle, clipMatchesLibraryGroup, clipsForClipLibrary, clipStartMs } from "./services/clipLibraryService.js";
 import { savedSearchTitle } from "./services/clipIntelligenceService.js";
 import { resolveMatrixConfig } from "./services/clipAnalyticsService.js";
 import { clipMatchesActiveVideo } from "./services/clipAnalysisFactService.js";
@@ -1663,6 +1664,7 @@ function paint(root, state) {
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
   const restoreClipLibraryFacet = preserveClipLibraryFacet(root);
+  const focusedSavedFilter = root.querySelector("[data-clip-library-saved-filter]:focus");
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
@@ -1795,6 +1797,7 @@ function paint(root, state) {
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
   restoreClipLibrarySearch();
   restoreClipLibraryFacet();
+  if (focusedSavedFilter) root.querySelector("[data-clip-library-saved-filter]")?.focus({ preventScroll: true });
   bindVideoLibraryDatePicker(root, date => {
     runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
   });
@@ -5700,13 +5703,29 @@ export function handleClick(event, context = {}) {
     run.store.update((state) => ({ ...state, matrix: { ...(state.matrix || {}), selectedRow: row, selectedColumn: column } }));
     return true;
   }
+  if (target.closest("[data-clip-library-save-filter]")) {
+    const state = run.store.getState();
+    const filters = clipLibraryBrowseFilters(state);
+    openClipLibrarySaveFilterDialog(target.ownerDocument, {
+      suggestedName: clipLibrarySavedSearchTitle(filters, state).slice(0, 180),
+      restoreFocus: () => getRoot(context)?.querySelector("[data-clip-library-save-filter]")?.focus({ preventScroll: true }),
+      save: async (title) => {
+        const payload = await run.clips.saveSearch({ title, search: filters });
+        const saved = payload.savedSearch || { title, search: filters };
+        run.store.update(current => ({ ...current, message: "Filter saved.",
+          savedSearches: [saved, ...(current.savedSearches || [])],
+          clipLibrary: { ...current.clipLibrary, savedFilterId: saved.id || title },
+        }));
+      },
+    });
+    return true;
+  }
   if (target.closest("[data-video-analysis-save-search]")) {
     const state = run.store.getState();
     const queryText = state.activeAnalysisRoomTab === "clip-intelligence" ? String(state.intelligence?.queryText || "").trim() : "";
-    const inClipLibrary = state.activeAnalysisRoomTab === "match-report";
-    const filters = inClipLibrary ? clipLibraryBrowseFilters(state) : state.filters;
+    const filters = state.filters;
     const search = {
-      title: (queryText || (inClipLibrary ? clipLibrarySavedSearchTitle(filters, state) : filters?.search?.trim() || savedSearchTitle(filters))).slice(0, 180),
+      title: (queryText || filters?.search?.trim() || savedSearchTitle(filters)).slice(0, 180),
       search: queryText ? {
         matrix: state.matrix,
         intelligence: {
@@ -6054,6 +6073,14 @@ export function handleChange(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.matches("[data-clip-library-saved-filter]")) {
+    const saved = clipLibrarySavedFilterEntries(run.store.getState()).find(item => item.id === target.value);
+    if (saved) {
+      run.store.update(state => ({ ...state, clipLibrary: { ...state.clipLibrary, savedFilterId: saved.id } }));
+      run.clipBrowser.load(saved.filters, { replace: true });
+    }
+    return true;
+  }
   if (target.matches("[data-clip-facet-value]")) {
     const patch = clipLibraryFacetPatch(target);
     if (patch) run.clipBrowser.load(patch);

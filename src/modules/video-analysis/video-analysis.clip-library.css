@@ -137,11 +137,46 @@
   gap: 6px;
 }
 
-.video-analysis-clip-library-active-outcome {
-  align-self: center;
-  color: var(--clip-library-muted);
-  font-size: .8125rem;
+.video-analysis-clip-library-presets { min-width: 0; align-items: center; }
+.video-analysis-clip-library-presets select {
+  box-sizing: border-box;
+  width: 174px;
+  max-width: 100%;
+  min-height: 34px;
+  padding-inline: 8px;
+  border: 1px solid var(--clip-library-line);
+  border-radius: 6px;
+  background: var(--clip-library-surface);
+  color: var(--clip-library-ink);
+  font: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
 }
+.video-analysis-clip-library-presets button svg { width: 14px; height: 14px; }
+
+.video-analysis-save-filter-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  border: 1px solid var(--fs-border, #dde2e6);
+  border-radius: 8px;
+  padding: 0;
+  background: var(--fs-panel-bg-strong, #fff);
+  color: var(--fs-text-strong, #17202a);
+}
+.video-analysis-save-filter-dialog::backdrop { background: rgb(13 23 35 / 56%); }
+.video-analysis-save-filter-dialog :is(header, footer, .video-analysis-save-filter-dialog__body) { padding: 14px 16px; }
+.video-analysis-save-filter-dialog h2 { margin: 0; font-size: 17px; }
+.video-analysis-save-filter-dialog__body { border-block: 1px solid var(--fs-border, #dde2e6); }
+.video-analysis-save-filter-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
+.video-analysis-save-filter-dialog input { box-sizing: border-box; min-width: 0; width: 100%; padding: 9px 10px; }
+.video-analysis-save-filter-dialog :is(input, button) { border: 1px solid var(--fs-border, #dde2e6); border-radius: 6px; background: var(--fs-panel-bg-strong, #fff); color: inherit; font: inherit; }
+.video-analysis-save-filter-dialog :is(input, button):focus-visible { outline: 2px solid var(--fs-primary, #175cc7); outline-offset: 2px; }
+.video-analysis-save-filter-dialog [role="alert"] { margin: 8px 0 0; color: var(--fs-danger, #b42318); font-size: 12px; }
+.video-analysis-save-filter-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.video-analysis-save-filter-dialog button { min-height: 34px; padding: 4px 12px; font-size: 13px; font-weight: 650; cursor: pointer; }
+.video-analysis-save-filter-dialog button[type="submit"] { border-color: #184f91; background: #184f91; color: #fff; }
+.video-analysis-save-filter-dialog button:disabled { opacity: .6; cursor: wait; }
 
 .video-analysis-clip-library-organizer {
   display: flex;

@@ -65,6 +65,20 @@ export function clipLibraryBrowseFilters(state = {}) {
   return normalizedClipLibraryFilters(state.clipLibrary?.browse?.filters, state);
 }
 
+export function clipLibrarySavedFilterEntries(state = {}) {
+  return (state.savedSearches || []).flatMap(item => {
+    const filters = item.search_json || item.searchJson || item.search;
+    const id = item.id || item.title;
+    return id && filters && !filters.intelligence?.queryText ? [{ id, title: item.title || "Saved filter", filters }] : [];
+  });
+}
+
+export function clipLibraryFilterSignature(filters, state) {
+  return JSON.stringify(normalizedClipLibraryFilters(filters, state), (_key, value) => (
+    Array.isArray(value) ? [...value].sort() : value
+  ));
+}
+
 export function clipLibraryGroupBy(state = {}) {
   if (state.clipLibrary?.groupBy) return state.clipLibrary.groupBy;
   const filters = clipLibraryBrowseFilters(state);

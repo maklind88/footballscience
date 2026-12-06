@@ -11,7 +11,7 @@ import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleServic
 import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipPreviewOverlay } from "./ClipLibraryPreview.js";
-import { renderClipSavedSearches } from "./ClipSavedSearches.js";
+import { renderClipLibrarySavedFilters } from "./ClipLibrarySavedFilters.js";
 import { renderClipLibraryFacets } from "./ClipLibraryFacets.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
@@ -293,7 +293,7 @@ export function renderClipLibrary(state = {}) {
           <span class="video-analysis-clip-library-controls__label" aria-hidden="true">Group by</span>
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
-        ${analysisResults ? "" : renderClipSavedSearches(state.savedSearches || [], { outcome: clipLibraryBrowseFilters(state).outcome })}
+        ${analysisResults ? "" : renderClipLibrarySavedFilters(state)}
       </section>
       ${renderOrganizer(visibleSelected, clips.length, browse)}
       ${renderComparison(state, previewClips)}

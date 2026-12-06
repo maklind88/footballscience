@@ -69,6 +69,9 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   const win = doc.defaultView;
   const scope = idpShareStatusScope(runtime);
   const dialog = createShareDialog(doc);
+  const preview = trigger.closest(".idp-clip-preview-layer");
+  const previewVideo = preview?.querySelector("[data-idp-clip-preview-video]");
+  const wasPlaying = previewVideo && !previewVideo.paused && !previewVideo.ended;
   const status = dialog.querySelector("[role='status']");
   const rangeText = dialog.querySelector("[data-idp-clip-share-range]");
   const video = dialog.querySelector("video");
@@ -287,8 +290,11 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
     clearVideo();
     dialog.remove();
     if (advanceQueue && idpShareStatusScope(runtime) === scope && openQueuedClip(trigger, runtime, queue, queue.index + 1)) return;
-    const originalTrigger = trigger.isConnected ? trigger : findShareTrigger(runtime, clip.id);
+    const originalTrigger = trigger.isConnected ? trigger : findShareTrigger(runtime, clip.id, Boolean(preview));
     originalTrigger?.focus({ preventScroll: true });
+    if (wasPlaying && previewVideo.isConnected && idpShareStatusScope(runtime) === scope) {
+      previewVideo.play().catch(() => {});
+    }
   }, { once: true });
 
   form.addEventListener("submit", async (event) => {
@@ -378,15 +384,17 @@ function openShareDialog(trigger, runtime, clip, profile, queue = null) {
   }
   doc.body.append(dialog);
   dialog.showModal();
+  if (wasPlaying) previewVideo.pause();
   if (delivery?.status === "ready") showDelivered(true);
   else if (pendingDelivery) showResume();
   else if (delivery?.shareMode === "unit") showUnitRetry();
   else connectOriginal();
 }
 
-function findShareTrigger(runtime, clipId) {
-  return [...(runtime.context.ui.idpWorkspace?.querySelectorAll("[data-idp-clip-share]") || [])]
-    .find((button) => button.dataset.idpClipShare === clipId);
+function findShareTrigger(runtime, clipId, fromPreview) {
+  const buttons = [...(runtime.context.ui.idpWorkspace?.querySelectorAll("[data-idp-clip-share]") || [])]
+    .filter((button) => button.dataset.idpClipShare === clipId);
+  return (fromPreview && buttons.find((button) => button.closest(".idp-clip-preview-header"))) || buttons[0];
 }
 
 function openQueuedClip(trigger, runtime, queue, startIndex) {

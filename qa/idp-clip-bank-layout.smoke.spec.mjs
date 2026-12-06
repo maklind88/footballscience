@@ -149,7 +149,21 @@ for (const width of [1450, 768, 390]) {
     await expect(closePreviewButton).toBeInViewport({ ratio: 1 });
     const principles = preview.getByRole("button", { name: "Principles", exact: true });
     await expect(principles).toHaveAccessibleDescription("1 selected");
-    expect((await principles.boundingBox()).x).toBeLessThan((await closePreviewButton.boundingBox()).x);
+    const previewShare = preview.getByRole("button", { name: "View delivery status", exact: true });
+    await expect(previewShare).toHaveAttribute("data-idp-clip-share", crossingLinkId);
+    await expect(previewShare.locator("svg")).toBeVisible();
+    await expect(previewShare).toBeInViewport({ ratio: 1 });
+    const shareBox = await previewShare.boundingBox();
+    expect((await principles.boundingBox()).x).toBeLessThan(shareBox.x);
+    expect(shareBox.x + shareBox.width).toBeLessThan((await closePreviewButton.boundingBox()).x);
+    await previewShare.click();
+    await expect(receiptDialog.getByText("Crossing practice", { exact: true })).toBeVisible();
+    await expect(receiptDialog.getByRole("status")).toContainText("This clip was already shared");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Escape");
+    await expect(receiptDialog).toBeHidden();
+    await expect(previewShare).toBeFocused();
+    await expect(preview).toBeVisible();
     const picker = page.getByRole("dialog", { name: "Principles", exact: true });
     const principleSearch = picker.getByRole("searchbox", { name: "Search principles" });
     await principles.click();
@@ -193,6 +207,12 @@ for (const width of [1450, 768, 390]) {
       const startPlayback = preview.getByRole("button", { name: "Play", exact: true });
       if (await video.evaluate((element) => element.paused)) await startPlayback.click();
       await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(1.1);
+      await previewShare.click();
+      await expect(receiptDialog).toBeVisible();
+      await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(receiptDialog).toBeHidden();
+      await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
       await preview.focus();
       await page.keyboard.press("Space");
       await expect(startPlayback).toBeVisible();
@@ -270,6 +290,11 @@ for (const width of [1450, 768, 390]) {
     expect(await screenHeight()).toBeCloseTo(beforeQueue);
     await clipQueue.getByRole("button", { name: /Defending practice/ }).click();
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("Defending practice");
+    await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
+    await previewShare.click();
+    await expect(receiptDialog.getByText("Defending practice", { exact: true })).toBeVisible();
+    await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
+    await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     await principles.click();
     await expect(picker.getByText("No principles selected.")).toBeVisible();
     await expect(picker.getByRole("button", { name: "Save principles" })).toHaveCount(0);
@@ -505,7 +530,9 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await expect(dialog.getByRole("button", { name: "Share with player", exact: true })).toBeHidden();
   expect(delivery).toEqual([]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await trigger.click();
+  await first.locator("[data-idp-clip-play]").click();
+  const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
+  await preview.getByRole("button", { name: "Share clip with player", exact: true }).click();
   await expect(message).toHaveValue("");
   await message.fill(`  ${coachMessage}  `);
   await reconnect.click();
@@ -526,6 +553,8 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
     "upload", "complete-portable-media", "complete-portable-media",
   ]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "View delivery status", exact: true })).toBeFocused();
+  await preview.getByRole("button", { name: "Close preview", exact: true }).click();
   const staleResponse = page.waitForResponse(isStatusRequest);
   releaseLookup();
   await (await staleResponse).finished();

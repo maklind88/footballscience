@@ -108,6 +108,13 @@ function clipKey(clip = {}) {
   return normalizeText(clip.id || clip.clipInstanceId);
 }
 
+function renderClipShareButton(clip) {
+  return `
+    <button type="button" class="idp-share-record-button idp-share-icon-button idp-clip-bank-share"
+      data-idp-clip-share="${escapeHtml(clipKey(clip))}" data-idp-clip-delivery-id="${escapeHtml(clip.clipInstanceId)}"
+      aria-label="Share clip with player" aria-haspopup="dialog">${renderPlayerShareIcon()}<span data-idp-clip-delivery-label hidden></span></button>`;
+}
+
 function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
   const title = tacticalTitle(clip);
@@ -150,11 +157,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
         <time hidden></time>
       </div>` : ""}
       ${showShare || canEdit ? `<div class="idp-clip-bank-row__actions">
-        ${showShare ? `
-          <button type="button" class="idp-share-record-button idp-share-icon-button idp-clip-bank-share"
-            data-idp-clip-share="${escapeHtml(id)}" data-idp-clip-delivery-id="${escapeHtml(clip.clipInstanceId)}"
-            aria-label="Share clip with player">${renderPlayerShareIcon()}<span data-idp-clip-delivery-label hidden></span></button>
-        ` : ""}
+        ${showShare ? renderClipShareButton(clip) : ""}
         ${canEdit ? `
           <button
             type="button"
@@ -247,7 +250,7 @@ function renderClipPreviewQueue(clips, activeIndex) {
   `;
 }
 
-export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
+export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = false) {
   if (!ui.clipPreviewOpen) return "";
   const clips = sortClipBankItems(detail.clipBank || []);
   const queueIds = Array.isArray(ui.clipPreviewQueueIds) ? ui.clipPreviewQueueIds : [];
@@ -277,6 +280,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}) {
               ${clipKey(activeClip) ? `<button type="button" data-idp-clip-principles-open aria-haspopup="dialog"
                 aria-description="${principleCount} selected">Principles
                 ${principleCount ? `<span aria-hidden="true">${principleCount}</span>` : ""}</button>` : ""}
+              ${canShare && activeClip.clipInstanceId ? renderClipShareButton(activeClip) : ""}
               <button type="button" data-idp-clip-preview-close aria-label="Close preview" title="Close preview">${playerHeaderIcon("x")}</button>
             </div>
           </header>

@@ -386,7 +386,7 @@ function isTextEntryTarget(target) {
 
 function handleClipPreviewKeyboardDown(event, activeRuntime = runtime) {
   if (!activeRuntime?.store?.getState?.()?.ui?.clipPreviewOpen || isTextEntryTarget(event?.target)
-    || event.target?.closest?.("dialog.idp-clip-principles-dialog")) return;
+    || event.target?.closest?.("dialog:is(.idp-clip-principles-dialog, .idp-clip-share-dialog)")) return;
   const key = String(event?.key || "");
   if (key === "Escape") {
     event.preventDefault?.();

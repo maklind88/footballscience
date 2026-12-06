@@ -336,6 +336,7 @@ export function setupIdpClipPreviewPlayback(activeRuntime = {}) {
   const progressBar = root?.querySelector?.("[data-idp-clip-preview-progress-bar]");
   const timeLabel = root?.querySelector?.("[data-idp-clip-preview-time]");
   const toggleLabel = root?.querySelector?.("[data-idp-clip-preview-toggle-label]");
+  const sharingOpen = () => video.ownerDocument?.querySelector?.(".idp-clip-share-dialog[open]");
   const syncControls = () => {
     if (toggleLabel) toggleLabel.textContent = video.paused ? "Play" : "Pause";
   };
@@ -346,15 +347,17 @@ export function setupIdpClipPreviewPlayback(activeRuntime = {}) {
   };
   const begin = () => {
     if (Number.isFinite(startSeconds)) video.currentTime = startSeconds;
-    video.play?.().catch(() => {
-      activeRuntime?.store?.setState?.({ ui: { clipPreviewMessage: "Press play to start this local clip." } });
-    });
+    if (!sharingOpen()) {
+      video.play?.().catch(() => {
+        activeRuntime?.store?.setState?.({ ui: { clipPreviewMessage: "Press play to start this local clip." } });
+      });
+    }
     updateProgress();
     syncControls();
   };
   const onTimeUpdate = () => {
     updateProgress();
-    if (!endSeconds || video.currentTime < endSeconds || video.dataset.idpPreviewComplete === "true") return;
+    if (!endSeconds || video.currentTime < endSeconds || video.dataset.idpPreviewComplete === "true" || sharingOpen()) return;
     video.dataset.idpPreviewComplete = "true";
     const state = activeRuntime?.store?.getState?.() || {};
     const nextIndex = Number(state.ui?.clipPreviewActiveIndex || 0) + 1;

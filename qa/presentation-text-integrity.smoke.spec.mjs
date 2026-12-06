@@ -313,3 +313,61 @@ test("intentional slide deletion does not leave an obsolete draft that blocks br
     window.dispatchEvent(event); return event.defaultPrevented;
   })).toBe(false);
 });
+
+for (const type of ['team', 'technical']) {
+  test(`${type}: calendar selection preserves text and opens the selected meeting`, async ({ page }) => {
+    await openHarness(page, type);
+    await page.locator('.presentation-info-body').fill('Saved before calendar navigation');
+    await page.getByRole('button', { name: 'Open calendar', exact: true }).click();
+    const calendar = page.getByRole('dialog', { name: 'Choose presentation date' });
+    await expect(calendar).toBeVisible();
+    await expect(calendar.getByRole('button', { name: 'Wednesday, 21 October 2026', exact: true })).toBeFocused();
+    await calendar.getByRole('button', { name: 'Next month', exact: true }).click();
+    await expect(page.getByLabel('Presentation date', { exact: true })).toHaveValue('2026-10-21');
+    await calendar.getByRole('button', { name: 'Friday, 6 November 2026', exact: true }).click();
+    await expect(calendar).toHaveCount(0);
+    await expect(page.getByLabel('Presentation date', { exact: true })).toHaveValue('2026-11-06');
+    expect(await saved(page)).toBe('Saved before calendar navigation');
+    await page.getByRole('button', { name: 'Open calendar', exact: true }).click();
+    await calendar.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(page.getByLabel('Presentation date', { exact: true })).toHaveValue('2026-10-21');
+    await page.getByRole('button', { name: 'Go to Team Information', exact: true }).click();
+    await expect(page.locator('.presentation-info-body')).toHaveValue('Saved before calendar navigation');
+    await openHarness(page, type);
+    await expect(page.locator('.presentation-info-body')).toHaveValue('Saved before calendar navigation');
+  });
+}
+
+test('calendar keyboard, leap year, cancellation and viewport fit', async ({ page }) => {
+  await openHarness(page);
+  const open = page.getByRole('button', { name: 'Open calendar', exact: true });
+  const calendar = page.getByRole('dialog', { name: 'Choose presentation date' });
+  for (const width of [1418, 390]) {
+    await page.setViewportSize({ width, height: 756 });
+    await open.click();
+    const bounds = await calendar.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(756);
+    await page.screenshot({ path: `/private/tmp/presentation-calendar-${width}.png` });
+    await calendar.getByRole('button', { name: 'Wednesday, 21 October 2026', exact: true }).press('Escape');
+    await expect(calendar).toHaveCount(0);
+    await expect(open).toBeFocused();
+  }
+  await open.click();
+  await calendar.getByLabel('Year', { exact: true }).fill('2028');
+  await calendar.getByLabel('Year', { exact: true }).press('Tab');
+  await calendar.getByLabel('Month', { exact: true }).selectOption('11');
+  await calendar.getByRole('button', { name: 'Next month', exact: true }).click();
+  await expect(calendar.getByLabel('Year', { exact: true })).toHaveValue('2029');
+  await calendar.getByRole('button', { name: 'Previous month', exact: true }).click();
+  await expect(calendar.getByLabel('Year', { exact: true })).toHaveValue('2028');
+  await calendar.getByLabel('Month', { exact: true }).selectOption('1');
+  const first = calendar.getByRole('button', { name: 'Tuesday, 1 February 2028', exact: true });
+  await expect(first).toBeFocused();
+  await first.press('ArrowLeft');
+  await expect(calendar.getByRole('button', { name: 'Monday, 31 January 2028', exact: true })).toBeFocused();
+  await calendar.getByRole('button', { name: 'Monday, 31 January 2028', exact: true }).press('PageDown');
+  await calendar.getByRole('button', { name: 'Tuesday, 29 February 2028', exact: true }).click();
+  await expect(page.getByLabel('Presentation date', { exact: true })).toHaveValue('2028-02-29');
+});

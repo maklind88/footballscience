@@ -1,0 +1,43 @@
+.presentation-calendar {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(336px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #344650;
+  border-radius: 18px;
+  background: #14212a;
+  color: #edf4f6;
+  box-shadow: 0 16px 50px #0006;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  color-scheme: dark;
+}
+.presentation-calendar::backdrop { background: #04101730; }
+.presentation-calendar header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 18px; }
+.presentation-calendar header span { display: block; color: #93aaa9; font-size: 10px; letter-spacing: .12em; margin-bottom: 6px; }
+.presentation-calendar header strong { font-size: 15px; font-weight: 600; }
+.presentation-calendar button { display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 32px; min-height: 32px; padding: 0; box-shadow: none; }
+.presentation-calendar button:hover { background: #263b46; }
+.presentation-calendar button:focus-visible, .presentation-calendar select:focus-visible, .presentation-calendar input:focus-visible { outline: 2px solid #9ce9c5; outline-offset: 2px; }
+.presentation-calendar [data-calendar-close] { font-size: 23px; color: #adbec7; margin-top: -7px; margin-right: -7px; }
+.presentation-calendar-month { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #ffffff12; padding-top: 16px; margin-bottom: 14px; }
+.presentation-calendar-month > div { display: flex; gap: 4px; }
+.presentation-calendar-month > button { font-size: 25px; }
+.presentation-calendar-month select, .presentation-calendar-month input { border: 0; border-radius: 5px; background: transparent; color: #edf4f6; padding: 4px; height: 32px; min-height: 0; font: 600 13px system-ui; box-shadow: none; }
+.presentation-calendar-month select { width: 112px; }
+.presentation-calendar-month input { width: 65px; }
+.presentation-calendar-weekdays, .presentation-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.presentation-calendar-weekdays { margin-bottom: 7px; text-align: center; color: #92a8b6; font-size: 11px; }
+.presentation-calendar-days button { min-width: 0; min-height: 36px; aspect-ratio: 1; font-variant-numeric: tabular-nums; position: relative; }
+.presentation-calendar-days .is-outside { color: #6f8796; }
+.presentation-calendar-days .is-today::after { content: ''; position: absolute; bottom: 4px; width: 3px; height: 3px; border-radius: 50%; background: #9ce9c5; }
+.presentation-calendar-days .is-selected { background: #9ce9c5; color: #10251c; font-weight: 750; }
+.presentation-calendar-days .is-selected:hover { background: #b7f3d7; }
+.presentation-calendar-days .is-selected::after { background: #10251c; }
+.presentation-calendar footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #ffffff12; margin-top: 14px; padding-top: 12px; color: #92a8b6; font-size: 12px; }
+.presentation-calendar footer button { color: #9ce9c5; padding: 0 10px; background: #9ce9c50d; }
+.is-organized .presentation-date-control { border: 1px solid #ffffff18; border-radius: 8px; background: #ffffff04; }
+.is-organized .presentation-date-control:focus-within { border-color: #9ce9c5; }

@@ -1,3 +1,4 @@
+import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
@@ -5141,20 +5142,9 @@ export function createPresentationModeController(dependencies = {}) {
     }
     const datePickerButton = event.target.closest("[data-presentation-date-picker]");
     if (datePickerButton) {
-      const dateControl = datePickerButton.closest(".presentation-date-control");
-      const dateInput = dateControl?.querySelector?.("[data-presentation-date-input]");
-      if (dateInput) {
-        dateInput.focus();
-        try {
-          if (typeof dateInput.showPicker === "function") {
-            dateInput.showPicker();
-          } else {
-            dateInput.click();
-          }
-        } catch {
-          dateInput.click();
-        }
-      }
+      openPresentationDatePicker({ documentRef,
+        input: datePickerButton.closest(".presentation-date-control")?.querySelector("[data-presentation-date-input]"),
+        trigger: datePickerButton, today: getTodayValue() });
       return;
     }
     if (event.target.closest("[data-presentation-exit-fullscreen]")) {

@@ -958,8 +958,8 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(search).toHaveCSS("padding-inline-start", "34px");
   await expect(clearFilters).toHaveCSS("width", "36px");
   await expect(clearFilters.locator('svg[aria-hidden="true"]')).toBeVisible();
-  await expect(filters.getByRole("combobox")).toHaveCount(3);
-  await expect(filters.locator('[data-video-analysis-filter="outcome"]')).toHaveCount(0);
+  await expect(filters.getByRole("combobox")).toHaveCount(5);
+  await expect(filters.getByRole("combobox", { name: "Search source" })).toHaveValue("all");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);
   const firstClip = library.locator('[data-video-analysis-clip="clip-build-third"]');
@@ -984,11 +984,12 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   });
   const suggestions = library.getByRole("region", { name: "Clip search results" });
   await search.focus();
-  await page.keyboard.type("Angel City", { delay: 20 });
-  await expect(search).toHaveValue("Angel City");
+  await page.keyboard.type("angel under build", { delay: 20 });
+  await expect(search).toHaveValue("angel under build");
   await expect(suggestions.getByRole("status")).toHaveText("1 clip");
   await expect(suggestions.getByRole("button", { name: /Build Up.*Angel City.*0:00:12/ })).toBeVisible();
-  expect(await page.evaluate(() => window.__clipLibraryTestQueries)).toEqual(["Angel City"]);
+  expect(await page.evaluate(() => window.__clipLibraryTestQueries)).toEqual(["angel under build"]);
+  await expect(library.getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "true");
   await search.press("ArrowDown");
   await expect(suggestions.getByRole("button")).toBeFocused();
   await page.keyboard.press("Enter");
@@ -1099,6 +1100,50 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   expect(popup.x).toBeGreaterThanOrEqual(0);
   expect(popup.x + popup.width).toBeLessThanOrEqual(360);
   await suggestions.screenshot({ path: testInfo.outputPath("clip-library-search-mobile.png") });
+});
+
+test("Clip Library searches across sources without replacing the active FS Player tags", async ({ page }) => {
+  await installPreloadedVideoFixture(page, () => {
+    const denver = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
+    const seattle = "b34e615e-f3e7-4fc7-bb70-a02db63c9152";
+    const denverVideo = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
+    const seattleVideo = "36c70a43-5ee1-43f7-9e56-8e1c1be3a725";
+    const match = (id, title, video) => ({ id, title, match_date: "2026-07-04", latest_video: { id: video, match_id: id } });
+    const matches = [match(denver, "NCC - Denver", denverVideo), match(seattle, "NCC - Seattle", seattleVideo)];
+    const clips = [
+      { id: "home-clip", match_id: denver, video_id: denverVideo, match_title: "NCC - Denver", phase: "In Possession", sub_phase: "Build Up", outcome: "Neutral", start_ms: 12000, end_ms: 27000 },
+      { id: "away-clip", match_id: seattle, video_id: seattleVideo, match_title: "NCC - Seattle", phase: "Out of Possession", sub_phase: "High Press", outcome: "Positive", start_ms: 42000, end_ms: 57000 },
+    ];
+    window.__videoAnalysisSmokeMatches = matches;
+    window.__videoAnalysisSmokeClips = clips;
+    window.__videoAnalysisInitialState = {
+      status: "ready", view: "workspace", activeAnalysisRoomTab: "fs-player",
+      match: matches[0], video: matches[0].latest_video, clips: [clips[0]],
+      library: { status: "ready", matches },
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html", { waitUntil: "domcontentloaded" });
+  const homeTag = page.locator('[data-video-analysis-seek="home-clip"]').first();
+  await expect(homeTag).toBeVisible();
+  await page.getByRole("button", { name: "Clip Library", exact: true }).click();
+  const library = page.getByRole("region", { name: "Clip library", exact: true });
+  const search = library.getByRole("searchbox", { name: "Search clips" });
+  const source = library.getByRole("combobox", { name: "Search source" });
+  const away = library.locator('[data-video-analysis-clip="away-clip"]');
+  await expect(source).toHaveValue("all");
+  await search.fill("Seattle high press");
+  await expect(away).toBeVisible();
+  await library.getByRole("combobox", { name: "Filter by outcome" }).selectOption("Development");
+  await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
+  await library.getByRole("combobox", { name: "Filter by outcome" }).selectOption("Positive");
+  await expect(away).toBeVisible();
+  await source.selectOption("current");
+  await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
+  await source.selectOption({ label: "NCC - Seattle · 04/07/2026" });
+  await expect(away).toBeVisible();
+  await page.getByRole("button", { name: "FS Player", exact: true }).click();
+  await expect(homeTag).toBeVisible();
+  await expect(page.locator('[data-video-analysis-seek="away-clip"]')).toHaveCount(0);
 });
 
 test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, testInfo) => {

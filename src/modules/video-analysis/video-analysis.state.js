@@ -105,7 +105,7 @@ export function createInitialVideoAnalysisState(context = {}) {
     intelligence: createInitialClipIntelligenceState(),
     selectedClipId: "",
     clipLibrary: {
-      groupBy: "subPhase",
+      groupBy: "",
       selectedClipIds: [],
       previewClipId: "",
       previewQueueIds: [],

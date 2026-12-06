@@ -143,6 +143,16 @@ test("video analysis clip search includes match and video names without using pr
   expect(api.clipMatchesSearch(clip, "private-source-key")).toBe(false);
 });
 
+test("clip library combines terms across clip fields with predictable prefix matches", () => {
+  const clip = { match_title: "NCC - Denver", sub_phase: "High Press", outcome: "Positive", players: [{ player_label: "Zoë Smith" }] };
+  for (const query of ["Denver high press", "press Zoe pos", "SMITH, Denver"]) {
+    expect(api.clipMatchesSearch(clip, query, api.searchWords(query)), query).toBe(true);
+  }
+  expect(api.clipMatchesSearch(clip, "Denver Liverpool", api.searchWords("Denver Liverpool"))).toBe(false);
+  expect(api.clipMatchesSearch(clip, "Denver high press")).toBe(false);
+  expect(api.buildClipSearchParams({ searchMode: "words" }).get("order")).toBe("created_at.desc,id.desc");
+});
+
 test("video analysis clip search params support bounded presentation date match sets", () => {
   const params = api.buildClipSearchParams(
     {

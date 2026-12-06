@@ -106,7 +106,7 @@ function buildClipSearchParams(query = {}, scope = actorScope()) {
   if (normalizeText(query.teamPrincipleId || query.team_principle_id || query.principleId, 120)) {
     params.set("team_principle_id", `eq.${normalizeText(query.teamPrincipleId || query.team_principle_id || query.principleId, 120)}`);
   }
-  params.set("order", "start_ms.asc");
+  params.set("order", query.searchMode === "words" ? "created_at.desc,id.desc" : "start_ms.asc");
   params.set("limit", String(asLimit(query.limit)));
   params.set("offset", String(asOffset(query.offset)));
   return params;
@@ -485,16 +485,22 @@ async function attachClipRelations(clips, scope) {
   }));
 }
 
-function clipMatchesSearch(clip = {}, search = "") {
+function searchWords(value) {
+  return normalizeText(value, 4000).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function clipMatchesSearch(clip = {}, search = "", words = null) {
   if (!search) return true;
-  return [clip.phase, clip.sub_phase, clip.outcome, clip.team_principle_id, clip.mini_game_principle_id,
-    clip.match_title, clip.video_title, clip.opponent]
+  const fields = [clip.phase, clip.sub_phase, clip.outcome, clip.team_principle_id, clip.mini_game_principle_id,
+    clip.match_title, clip.video_title, clip.opponent, clip.match_date, clip.event_type]
     .concat(clip.tags || [])
     .concat((clip.players || []).map((player) => player.player_label || player.player_id))
     .concat((clip.notes || []).map((note) => note.note))
     .concat((clip.labels || []).map((label) => label.label_text || label.label_value))
-    .concat((clip.descriptors || []).map((descriptor) => descriptor.descriptor_label || descriptor.descriptor_value))
-    .some((value) => normalizeText(value, 4000).toLowerCase().includes(search));
+    .concat((clip.descriptors || []).map((descriptor) => descriptor.descriptor_label || descriptor.descriptor_value));
+  if (!words) return fields.some((value) => normalizeText(value, 4000).toLowerCase().includes(search));
+  const tokens = fields.flatMap(searchWords);
+  return words.length > 0 && words.every(word => tokens.some(token => token.startsWith(word)));
 }
 
 function clipMatchesFilters(clip = {}, query = {}) {
@@ -532,7 +538,8 @@ async function listClips(query, actor) {
   const pageSize = rowList(result).length;
   let clips = await attachClipRelations(result.payload, scope);
   const search = normalizeText(query.search || query.q, 120).toLowerCase();
-  clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search) && clipMatchesFilters(clip, query));
+  const words = query.searchMode === "words" ? searchWords(search) : null;
+  clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words) && clipMatchesFilters(clip, query));
   return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips, pageSize } };
 }
 
@@ -1036,6 +1043,7 @@ module.exports = {
   asLimit,
   buildClipSearchParams,
   clipMatchesSearch,
+  searchWords,
   containsForbiddenVideoPayload,
   handleVideoAnalysisRequest,
   listCodingTemplates,

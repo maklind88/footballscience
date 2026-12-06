@@ -5,14 +5,42 @@ import { isPlayerOnlyClip } from "./clipInstanceService.js";
 import { clipMiniGamePrincipleLabels } from "./miniGamePrincipleService.js";
 
 export const clipLibraryGroupModes = Object.freeze([
+  { id: "none", label: "None" },
   { id: "subPhase", label: "Sub-phase" },
   { id: "player", label: "Player" },
   { id: "miniGamePrinciple", label: "MG Principle" },
   { id: "outcome", label: "Outcome" },
 ]);
 
+const browseFields = ["search", "phase", "subPhase", "playerId", "miniGamePrincipleId", "outcome", "unit", "descriptorValue", "tag", "ownerId"];
+const matchScope = /^match:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+
+export function normalizedClipLibraryFilters(filters = {}, state = {}) {
+  const scope = String(filters.scope || "all");
+  return {
+    ...Object.fromEntries(browseFields.map(key => [key, String(filters[key] || "").slice(0, key === "search" ? 120 : 180)])),
+    scope: (scope === "current" && state.video?.id) || matchScope.test(scope) ? scope : "all",
+  };
+}
+
+export function clipLibraryScopeParams(scope, state) {
+  if (scope === "current") return { matchId: state.match?.id || "", videoId: state.video?.id || "" };
+  return { matchId: String(scope || "").match(matchScope)?.[1] || "" };
+}
+
+export function clipLibraryBrowseFilters(state = {}) {
+  return normalizedClipLibraryFilters(state.clipLibrary?.browse?.filters, state);
+}
+
+export function clipLibraryGroupBy(state = {}) {
+  if (state.clipLibrary?.groupBy) return state.clipLibrary.groupBy;
+  const filters = clipLibraryBrowseFilters(state);
+  return !state.clipLibrary?.analysisResults && (filters.scope !== "all" || browseFields.some(key => filters[key].trim()))
+    ? "none" : "subPhase";
+}
+
 export function clipsForClipLibrary(state = {}) {
-  return state.clipLibrary?.analysisResults ?? state.clips ?? [];
+  return state.clipLibrary?.analysisResults ?? state.clipLibrary?.browse?.clips ?? state.clips ?? [];
 }
 
 export function clipStartMs(clip = {}) {
@@ -71,6 +99,7 @@ function modeOrder(mode = "subPhase") {
 }
 
 export function buildClipLibraryGroups(clips = [], groupBy = "subPhase") {
+  if (groupBy === "none") return clips.length ? [{ label: "Clips", clips, durationMs: 0 }] : [];
   const groups = new Map();
   for (const clip of clips) {
     for (const value of clipLibraryGroupValues(clip, groupBy)) {

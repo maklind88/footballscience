@@ -195,9 +195,11 @@
         if (subPhase && String(clipField(clip, "subPhase", "sub_phase")) !== subPhase) return false;
         const outcome = String(parsed.searchParams.get("outcome") || "").trim();
         if (outcome && String(clip.outcome || "") !== outcome) return false;
+        const player = parsed.searchParams.get("playerId");
+        if (player && !(clip.players || []).some(item => (item.player_id || item.playerId) === player)) return false;
         const query = String(parsed.searchParams.get("search") || "").trim().toLowerCase();
         if (!query) return true;
-        return [
+        const fields = [
           clip.phase,
           clipField(clip, "subPhase", "sub_phase"),
           clip.outcome,
@@ -210,7 +212,13 @@
           ...(clip.notes || []).map((note) => note.note),
           ...(clip.labels || []).flatMap((label) => [label.label_text || label.label, label.label_value || label.value]),
           ...(clip.descriptors || []).flatMap((descriptor) => [descriptor.descriptor_label || descriptor.label, descriptor.descriptor_value || descriptor.value]),
-        ].some((value) => String(value || "").toLowerCase().includes(query));
+        ];
+        if (parsed.searchParams.get("searchMode") === "words") {
+          const tokens = value => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+          const words = fields.filter(Boolean).flatMap(tokens);
+          return tokens(query).every(word => words.some(token => token.startsWith(word)));
+        }
+        return fields.some((value) => String(value || "").toLowerCase().includes(query));
       }
 
       function optionalArchiveDelay() {

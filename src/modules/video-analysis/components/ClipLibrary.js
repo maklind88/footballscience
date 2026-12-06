@@ -2,11 +2,14 @@ import { miniGamePrinciples } from "../constants/miniGamePrinciples.js";
 import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import {
   buildClipLibraryGroups,
+  clipLibraryBrowseFilters,
+  clipLibraryGroupBy,
   clipLibraryGroupModes,
   clipStartMs,
   playerEntries,
 } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
+import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleService.js";
 import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -46,13 +49,13 @@ function clipDescriptorSummary(clip = {}) {
     .join(" · ");
 }
 
-function renderClipSearch(state, clips) {
-  const search = state.filters?.search || "";
-  const loading = state.clipLibrary?.searchPending || state.clipLoadStatus === "loading";
-  const unavailable = state.clipLibrary?.searchUnavailable || state.clipLoadStatus === "error";
+function renderClipSearch(state, clips, search) {
+  const browse = state.clipLibrary?.browse || {};
+  const loading = browse.status === "loading";
+  const unavailable = browse.status === "error";
   const shown = clips.slice(0, 5);
   const summary = loading ? "Searching clips..." : unavailable ? "Clip search is unavailable."
-    : clips.length === 0 ? "No matching clips" : clipCountLabel(clips.length);
+    : clips.length === 0 ? (browse.hasMore ? "No matches in checked clips" : "No matching clips") : clipCountLabel(clips.length);
   return `
     <div class="video-analysis-clip-library__search" data-clip-library-search>
       ${playerHeaderIcon("search")}
@@ -73,11 +76,19 @@ function renderClipSearch(state, clips) {
 }
 
 function renderFilters(state, clips) {
-  const filters = state.filters || {};
+  const filters = clipLibraryBrowseFilters(state);
+  const sources = Array.from(new Map((state.library?.matches || []).filter(match => match.id)
+    .map(match => [`match:${match.id}`, `${match.title || "Untitled video"}${match.match_date ? ` · ${formatSourceDate(match.match_date)}` : ""}`])).entries());
+  if (filters.scope.startsWith("match:") && !sources.some(([id]) => id === filters.scope)) sources.unshift([filters.scope, "Saved match"]);
   return `
     <section class="video-analysis-clip-library-toolbar" aria-label="Clip library filters">
       <div class="video-analysis-clip-library-toolbar__fields">
-        ${renderClipSearch(state, clips)}
+        ${renderClipSearch(state, clips, filters.search)}
+        <select class="video-analysis-clip-library-toolbar__scope" aria-label="Search source" data-video-analysis-filter="scope">
+          <option value="all">All videos</option>
+          ${state.video?.id ? `<option value="current" ${filters.scope === "current" ? "selected" : ""}>Current video</option>` : ""}
+          ${sources.length ? `<optgroup label="Matches and training">${optionList(sources, filters.scope, item => item[0], item => item[1])}</optgroup>` : ""}
+        </select>
         <select aria-label="Filter by sub-phase" data-video-analysis-filter="subPhase">
           <option value="">All sub-phases</option>${optionList(videoAnalysisSubPhases, filters.subPhase)}
         </select>
@@ -86,6 +97,9 @@ function renderFilters(state, clips) {
         </select>
         <select aria-label="Filter by MG principle" data-video-analysis-filter="miniGamePrincipleId">
           <option value="">All MG principles</option>${optionList(miniGamePrinciples, filters.miniGamePrincipleId, (item) => item.id, (item) => item.label)}
+        </select>
+        <select aria-label="Filter by outcome" data-video-analysis-filter="outcome">
+          <option value="">All outcomes</option>${optionList(videoAnalysisOutcomes, filters.outcome)}
         </select>
       </div>
       <button type="button" class="video-analysis-clip-library-toolbar__clear" data-video-analysis-clear-filters aria-label="Clear filters" title="Clear filters">${playerHeaderIcon("undo2")}</button>
@@ -107,11 +121,12 @@ function selectedClipIds(state = {}) {
     .filter(Boolean));
 }
 
-function renderOrganizer(count, clipCount) {
+function renderOrganizer(count, clipCount, browse = {}) {
+  const loading = browse.status === "loading";
   return `
     <section class="video-analysis-clip-library-organizer" aria-label="Clip organizer">
       <div class="video-analysis-clip-library-organizer__summary">
-        <strong>${clipCountLabel(clipCount)}</strong>
+        <strong role="status">${loading ? "Searching clips..." : `${clipCountLabel(clipCount)}${browse.hasMore || browse.truncated ? " loaded" : ""}`}</strong>
         <span${count ? ' class="has-selection"' : ""}>${count} selected</span>
       </div>
       <div>
@@ -249,7 +264,7 @@ function renderClip(clip, state, selected) {
 function renderGroup(group, groupBy, state, selected) {
   return `
     <section class="video-analysis-clip-library-group">
-      <header>
+      ${groupBy === "none" ? "" : `<header>
         <div>
           <h3>${escapeHtml(group.label)}</h3>
           <span>${clipCountLabel(group.clips.length)} · ${formatVideoTime(group.durationMs)}</span>
@@ -261,7 +276,7 @@ function renderGroup(group, groupBy, state, selected) {
         >
           ${playerHeaderIcon("plus")}Add group
         </button>
-      </header>
+      </header>`}
       <div class="video-analysis-clip-library-grid">
         ${group.clips.map((clip) => renderClip(clip, state, selected)).join("")}
       </div>
@@ -272,10 +287,14 @@ function renderGroup(group, groupBy, state, selected) {
 export function renderClipLibrary(state = {}) {
   const clips = Array.isArray(state.clips) ? state.clips : [];
   const previewClips = Array.isArray(state.allClips) ? state.allClips : clips;
-  const groupBy = state.clipLibrary?.groupBy || "subPhase";
+  const groupBy = clipLibraryGroupBy(state);
   const groups = buildClipLibraryGroups(clips, groupBy);
   const selected = selectedClipIds(state);
   const analysisResults = Array.isArray(state.clipLibrary?.analysisResults);
+  const browse = analysisResults ? {} : state.clipLibrary?.browse || {};
+  const loading = browse.status === "loading";
+  const failed = browse.status === "error";
+  const visibleSelected = clips.filter(clip => selected.has(clip.id)).length;
   return `
     <section class="video-analysis-clip-library" aria-label="Clip library" data-video-analysis-clip-library>
       ${analysisResults ? `<section class="video-analysis-clip-library-controls" aria-label="Analysis results">
@@ -287,17 +306,22 @@ export function renderClipLibrary(state = {}) {
           <span class="video-analysis-clip-library-controls__label" aria-hidden="true">Group by</span>
           ${clipLibraryGroupModes.map((mode) => renderGroupModeButton(mode, groupBy)).join("")}
         </div>
-        ${analysisResults ? "" : renderClipSavedSearches(state.savedSearches || [], { outcome: state.filters?.outcome })}
+        ${analysisResults ? "" : renderClipSavedSearches(state.savedSearches || [], { outcome: clipLibraryBrowseFilters(state).outcome })}
       </section>
-      ${renderOrganizer(selected.size, clips.length)}
+      ${renderOrganizer(visibleSelected, clips.length, browse)}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">
         ${groups.length ? groups.map((group) => renderGroup(group, groupBy, state, selected)).join("") : `
           <section class="video-analysis-clip-library-empty">
-            <h3>No clips found</h3>
+            <h3>${loading ? "Searching clips..." : failed ? "Could not load clips" : browse.hasMore ? "No matches in checked clips" : "No clips found"}</h3>
+            ${failed ? '<button type="button" data-clip-library-retry>Retry</button>' : ""}
           </section>
         `}
       </section>
+      ${browse.hasMore ? `<div class="video-analysis-clip-library-more">
+        <button type="button" data-clip-library-more ${browse.status === "loading-more" ? "disabled" : ""}>${browse.status === "loading-more" ? "Loading..." : browse.status === "more-error" ? "Retry loading more" : clips.length ? "Load more clips" : "Search more clips"}</button>
+      </div>` : ""}
+      ${browse.truncated ? '<p class="video-analysis-clip-library-limit">Refine your search to see clips beyond the search limit.</p>' : ""}
       ${renderClipPreviewOverlay(state, previewClips)}
     </section>
   `;

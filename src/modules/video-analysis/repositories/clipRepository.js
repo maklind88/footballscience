@@ -19,8 +19,8 @@ export function createClipRepository(context = {}) {
     ...(context.getCollaborationContext?.() || {}),
   });
   return {
-    list(filters = {}) {
-      return requestJson(buildVideoAnalysisApiUrl("clips", filters), { method: "GET" }, getAuthToken);
+    list(filters = {}, { signal } = {}) {
+      return requestJson(buildVideoAnalysisApiUrl("clips", filters), { method: "GET", signal }, getAuthToken);
     },
     listSavedSearches(limit = 40) {
       return requestJson(buildVideoAnalysisApiUrl("saved-searches", { limit }), { method: "GET" }, getAuthToken);

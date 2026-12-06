@@ -126,3 +126,25 @@ test('object settings take priority while slide appearance stays editable across
   await open(page);
   expect((await saved(page)).slideStyles.cover.backgroundColor).toBe('#ddeeff');
 });
+
+test('a free text box renders the requested size instead of silently capping it', async ({page}) => {
+  await open(page);
+  await page.getByRole('button',{name:'Add text box',exact:true}).click();
+  const text=page.getByRole('textbox',{name:'Text box',exact:true});
+  await text.fill('Our focus');
+  await page.getByLabel('Style',{exact:true}).click();
+  await panel(page).getByRole('button',{name:'Display 88 pt',exact:true}).click();
+  await expect(text).toHaveCSS('font-size','88px');
+  await expect(panel(page).locator('[data-style-overflow]')).toBeVisible();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(text).not.toHaveCSS('font-size','88px');
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(text).toHaveCSS('font-size','88px');
+  await open(page);
+  await expect(text).toHaveCSS('font-size','88px');
+  await expect(text).toHaveText('Our focus');
+  await text.click(); await page.getByLabel('Style',{exact:true}).click();
+  await panel(page).getByRole('button',{name:'Use automatic text size',exact:true}).click();
+  await expect(text).not.toHaveCSS('font-size','88px');
+  await expect(panel(page).locator('[data-style-overflow]')).toBeHidden();
+});

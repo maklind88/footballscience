@@ -626,6 +626,10 @@ export function createPresentationModeRenderer(options = {}) {
                       keepEmpty: !model.presenting,
                       objectFrame: false,
                       style: fallbackStyle,
+                      // A deliberate size on a free text box must not be capped by
+                      // its automatic container-fit size. Auto retains that fitting.
+                      extraStyle: kind === "text" && getTextFieldStyle(slide, field).fontSize
+                        ? "--presentation-editable-fit-size: var(--presentation-editable-font-size)" : "",
                     }
                   );
             return `

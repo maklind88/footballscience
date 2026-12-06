@@ -985,6 +985,7 @@ export function createPresentationModeController(dependencies = {}) {
       const renderedSize = element ? (parseFloat(win.getComputedStyle?.(element).fontSize) || 56) / rootSize * 16 : 56;
       return { key: `${state.meetingType}:${state.dateValue}:${state.slideIndex}:${state.activeShapeTarget?.shapeId || state.activeTextTarget?.field || ''}`,
         text: Boolean(element), shape: Boolean(shape), fontSize: getActiveTextStyle().fontSize,
+        textOverflow: Boolean(element?.matches('.presentation-free-text-box') && (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)),
         renderedSize, name: shape ? assetByType.get(shape.type)?.label || 'Shape' : element?.getAttribute('aria-label') || 'Text' };
     },
     applyStyle: (kind, value) => {

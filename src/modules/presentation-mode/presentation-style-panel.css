@@ -55,3 +55,5 @@
 .presentation-control-bar.is-organized [data-presentation-style-menu] .presentation-menu-header { padding-bottom: 12px; margin-bottom: 14px; }
 
 .presentation-control-bar .presentation-style-inspector .presentation-style-slide { gap: 0; }
+
+.presentation-control-bar .presentation-style-overflow { margin: 0; color: #efc68c; font: 400 11px/1.5 system-ui; white-space: normal; }

@@ -6,6 +6,7 @@ export function renderStylePanel(style) {
     <section class="presentation-style-type" data-style-text hidden><header><h3>Text size</h3><button type="button" data-style-size="" aria-label="Use automatic text size">Auto</button></header>
       <div class="presentation-style-size-stepper"><button type="button" data-style-size-step="-1" aria-label="Decrease text size">−</button><select data-presentation-active-font-size aria-label="Text size"><option value="">Auto</option>${presentationTextSizes.map(n=>`<option value="${n}">${n} pt</option>`).join('')}</select><button type="button" data-style-size-step="1" aria-label="Increase text size">+</button></div>
       <div class="presentation-style-type-presets">${[[32,'Body'],[56,'Heading'],[88,'Display']].map(([size,label])=>`<button type="button" data-style-size="${size}" aria-label="${label} ${size} pt"><strong>${label}</strong><small>${size} pt</small></button>`).join('')}</div>
+      <p class="presentation-style-overflow" data-style-overflow hidden>Text exceeds its box. Resize the box to fit.</p>
     </section>
     <section class="presentation-style-opacity" data-style-shape hidden><header><h3>Opacity</h3><output data-presentation-active-shape-opacity-value>--</output></header><input type="range" min="0" max="100" step="5" value="90" data-presentation-active-shape-opacity aria-label="Shape opacity" disabled><div class="presentation-style-opacity-presets">${[25,50,75,100].map(value=>`<button type="button" data-style-opacity="${value}">${value}%</button>`).join('')}</div></section>
     <section class="presentation-style-slide" data-style-slide><button type="button" data-style-slide-toggle aria-expanded="false" aria-label="Slide appearance"><span>Slide appearance</span><span class="presentation-style-palette" aria-hidden="true"><i style="background:${esc(style.backgroundColor)}"></i><i style="background:${esc(style.accentColor)}"></i><i style="background:${esc(style.textColor)}"></i></span><span class="presentation-style-chevron" aria-hidden="true">⌄</span></button><div class="presentation-style-slide-content" data-style-slide-content hidden>
@@ -28,8 +29,9 @@ export function createStylePanel({getRoot, getContext, applyStyle}) {
     node.dataset.styleHasObject = String(Boolean(context.text || context.shape));
     node.querySelector('[data-style-slide-toggle]').setAttribute('aria-expanded', String(slideExpanded));
     node.querySelector('[data-style-slide-content]').hidden = !slideExpanded;
-    size.querySelector('option[value=""]').textContent = context.text ? `Auto · ${Math.round(context.renderedSize)} pt` : 'Auto';
+    size.querySelector('option[value=""]').textContent = context.text && !context.fontSize ? `Auto · ${Math.round(context.renderedSize)} pt` : 'Auto';
     node.querySelector('[data-style-text]').hidden = !context.text;
+    node.querySelector('[data-style-overflow]').hidden = !context.textOverflow;
     node.querySelector('[data-style-shape]').hidden = !context.shape;
     node.querySelector('[data-style-selection]').hidden = !context.text && !context.shape;
     node.querySelector('[data-style-selection-name]').textContent = context.name;

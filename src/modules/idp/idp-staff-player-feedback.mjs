@@ -7,8 +7,7 @@ const triggerSelector = "[data-idp-staff-player-feedback]";
 export function renderStaffPlayerFeedbackButton() {
   return `<button type="button" class="idp-feedback-icon-button" data-idp-staff-player-feedback aria-label="Player feedback">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M20 16a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"></path>
-      <path d="M7 9h9m-9 4h6"></path>
+      <path d="M5.5 17.5c1.5-1.7 2-3.1 2-5.5V9a4.5 4.5 0 0 1 9 0v3c0 2.4.5 3.8 2 5.5ZM10.3 20a2.2 2.2 0 0 0 3.4 0"></path>
     </svg>
     <span class="idp-feedback-tooltip" aria-hidden="true">Player feedback</span>
   </button>`;

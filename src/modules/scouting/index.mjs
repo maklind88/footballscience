@@ -27,6 +27,7 @@ import {
 import {
   handleScoutingReportsChange,
   handleScoutingReportsClick,
+  handleScoutingReportsInput,
   handleScoutingReportsSubmit,
   renderScoutingReportsWorkspace,
 } from "./scouting-reports.mjs";
@@ -86,6 +87,7 @@ export * from "./scouting-profile-modal-controller.mjs";
 export * from "./scouting-profile-tab-view.mjs";
 export * from "./scouting-profile-actions.mjs";
 export * from "./scouting-reports-actions.mjs";
+export * from "./scouting-reports-view.mjs";
 export * from "./scouting-shadow-xi-actions.mjs";
 export * from "./scouting-import-helpers.mjs";
 export * from "./scouting-role-scoring-profiles.mjs";
@@ -136,6 +138,7 @@ export function handleScoutingModuleInput(event, deps = {}) {
     handleScoutingShadowXiInput(event, deps) ||
     handleScoutingComparisonInput(event, deps) ||
     handleScoutingListsInput(event, deps) ||
+    handleScoutingReportsInput(event, deps) ||
     handleScoutingDatabaseInput(event, deps)
   );
 }

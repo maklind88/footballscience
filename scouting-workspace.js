@@ -3954,6 +3954,10 @@ function normalizeScoutingReport(report = {}) {
     type: report.type === "opposition" ? "opposition" : "player",
     targetId: normalizeScoutingText(report.targetId, 120),
     summary: normalizeScoutingText(report.summary, 1200),
+    assessment: normalizeScoutingText(report.assessment, 1200),
+    strengths: normalizeScoutingText(report.strengths, 700),
+    risks: normalizeScoutingText(report.risks, 700),
+    nextStep: normalizeScoutingText(report.nextStep, 500),
     recommendation: normalizeScoutingReportRecommendation(report.recommendation),
     confidence: normalizeScoutingReportScore(report.confidence, 3),
     technical: normalizeScoutingReportScore(report.technical, 3),
@@ -11816,7 +11820,7 @@ function openScoutingReportBuilder() {
 function closeScoutingReportBuilder() {
   return getScoutingReportsActions().closeBuilder();
 }
-function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions) {
+function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions, selectedTargetId = "") {
   if (!scoutingReportBuilderOpen) {
     return "";
   }
@@ -11847,7 +11851,10 @@ function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOp
               Player / target
               <select name="targetId" ${targetOptions ? "" : "disabled"} ${canEdit ? "" : "disabled"}>
                 <option value="">Attach to player target</option>
-                ${targetOptions}
+                ${targetOptions.replace(
+                  `value="${escapeHtml(normalizeScoutingText(selectedTargetId, 120))}"`,
+                  `value="${escapeHtml(normalizeScoutingText(selectedTargetId, 120))}" selected`
+                )}
               </select>
             </label>
             <label>
@@ -11972,6 +11979,18 @@ function renderScoutingReportsPanel() {
       ${renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions)}
     </div>
   `;
+}
+function renderScoutingReportBuilderForWorkspace(selectedTargetId = "") {
+  const reportTypeOptions = [
+    { value: "player", label: "Player report" },
+    { value: "opposition", label: "Opposition report" },
+  ];
+  return renderScoutingReportBuilderOverlay(
+    canEditScoutingWorkspace(),
+    getScoutingReportTargetOptionMarkup(),
+    reportTypeOptions,
+    selectedTargetId
+  );
 }
 function expandScoutingReportsPanel(panelId) {
   return getScoutingReportsActions().expandPanel(panelId);
@@ -12446,6 +12465,7 @@ function renderScoutingActiveContent() {
     getRecordName: getScoutingRecordName,
     getRecordPosition: getScoutingRecordPosition,
     getRecordTeam: getScoutingRecordTeam,
+    getReports: getScoutingReports,
     getRoleModels: getScoutingRoleModels,
     getSelectedShadowSlotId: getSelectedScoutingShadowSlotId,
     getShadowBoardVisibilityLabel: getScoutingShadowBoardVisibilityLabel,
@@ -12455,6 +12475,8 @@ function renderScoutingActiveContent() {
     getShadowSlotRecordIds: getScoutingShadowSlotRecordIds,
     getShadowSlotRecords: getScoutingShadowSlotRecords,
     getStoredPlayerRecord: getScoutingStoredPlayerRecord,
+    getTargets: getScoutingTargets,
+    getMarketInfo: getScoutingMarketInfo,
     getUnifiedPitchHeightRem: getScoutingUnifiedPitchHeightRem,
     ensureState: ensureScoutingState,
     escapeHtml,
@@ -12479,11 +12501,14 @@ function renderScoutingActiveContent() {
     renderPitchFormationToolbar: renderScoutingPitchFormationToolbar,
     renderPitchRecordCard: renderScoutingPitchRecordCard,
     renderRecordAvatar: renderScoutingRecordAvatar,
+    renderReportBuilderOverlay: renderScoutingReportBuilderForWorkspace,
     renderReportsPanel: renderScoutingReportsPanel,
     renderRoleModelsPanel: renderScoutingRoleModelsPanel,
     renderSavedViewsButton: renderScoutingSavedViewsButton,
     renderStoredPlayerButton: renderScoutingStoredPlayerButton,
     renderTargetsPanel: renderScoutingTargetsPanel,
+    rerenderActiveContent: rerenderScoutingActiveContent,
+    setActiveTab: setScoutingActiveTab,
     selectedMyTeamPlayerId: scoutingMyTeamSelectedPlayerId,
     shadowFavoriteSearchQuery: scoutingShadowFavoriteSearchQuery,
     shadowSlots: scoutingShadowSlots,
@@ -13531,6 +13556,7 @@ function getScoutingEventDeps() {
     removeTarget: removeScoutingTarget,
     renderActiveTabSurfaceOrWorkspace: renderScoutingActiveTabSurfaceOrWorkspace,
     renderComparisonWorkspace: renderScoutingComparisonWorkspace,
+    rerenderActiveContent: rerenderScoutingActiveContent,
     renderWorkspace: renderScoutingWorkspace,
     requestSignIn: requestScoutingSignIn,
     resetRangeFilter: resetScoutingRangeFilter,

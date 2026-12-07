@@ -1,0 +1,115 @@
+@media (max-width: 900px) {
+  #scoutingWorkspace .scouting-reports-commandbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  #scoutingWorkspace .scouting-reports-modes {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    order: 3;
+  }
+
+  #scoutingWorkspace .scouting-reports-split {
+    grid-template-columns: minmax(260px, 38%) minmax(0, 1fr);
+  }
+
+  #scoutingWorkspace .scouting-report-grades {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #scoutingWorkspace .scouting-report-grade:nth-child(3) {
+    border-right: 0;
+  }
+
+  #scoutingWorkspace .scouting-report-grade:nth-child(n + 4) {
+    border-top: 1px solid var(--scout-line);
+  }
+}
+
+@media (max-width: 680px) {
+  #scoutingWorkspace .scouting-reports-commandbar,
+  #scoutingWorkspace .scouting-reports-toolbar,
+  #scoutingWorkspace .scouting-report-detail-head,
+  #scoutingWorkspace .scouting-report-titleline,
+  #scoutingWorkspace .scouting-report-detail-footer {
+    align-items: stretch;
+  }
+
+  #scoutingWorkspace .scouting-reports-commandbar {
+    grid-template-columns: 1fr;
+  }
+
+  #scoutingWorkspace .scouting-reports-modes,
+  #scoutingWorkspace .scouting-reports-toolbar {
+    grid-column: 1;
+  }
+
+  #scoutingWorkspace .scouting-reports-toolbar button {
+    flex: 1;
+  }
+
+  #scoutingWorkspace .scouting-reports-pulse {
+    grid-template-columns: 1fr;
+  }
+
+  #scoutingWorkspace .scouting-reports-pulse div {
+    min-height: 42px;
+    border-right: 0;
+    border-bottom: 1px solid var(--scout-line);
+  }
+
+  #scoutingWorkspace .scouting-reports-pulse div:last-child {
+    border-bottom: 0;
+  }
+
+  #scoutingWorkspace .scouting-reports-split {
+    grid-template-columns: 1fr;
+  }
+
+  #scoutingWorkspace .scouting-report-index {
+    border-right: 0;
+    border-bottom: 1px solid var(--scout-line);
+  }
+
+  #scoutingWorkspace .scouting-report-index:has(.scouting-report-index-empty) .scouting-report-index-empty {
+    display: none;
+  }
+
+  #scoutingWorkspace .scouting-report-inspector {
+    padding: 15px;
+  }
+
+  #scoutingWorkspace .scouting-report-detail-head,
+  #scoutingWorkspace .scouting-report-titleline,
+  #scoutingWorkspace .scouting-report-detail-footer {
+    flex-direction: column;
+  }
+
+  #scoutingWorkspace .scouting-report-detail-actions,
+  #scoutingWorkspace .scouting-report-detail-footer > div {
+    justify-content: space-between;
+  }
+
+  #scoutingWorkspace .scouting-report-grades {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #scoutingWorkspace .scouting-report-grade:nth-child(2n) {
+    border-right: 0;
+  }
+
+  #scoutingWorkspace .scouting-report-grade:nth-child(n + 3) {
+    border-top: 1px solid var(--scout-line);
+  }
+
+  #scoutingWorkspace .scouting-report-evidence > div,
+  #scoutingWorkspace .scouting-report-narrative {
+    grid-template-columns: 1fr;
+  }
+
+  #scoutingWorkspace .scouting-report-narrative section,
+  #scoutingWorkspace .scouting-report-narrative section:nth-child(even) {
+    padding: 13px 0;
+    border-left: 0;
+  }
+}

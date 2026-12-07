@@ -73,6 +73,8 @@ test("Scouting product layer keeps premium surfaces restrained and mobile contro
   const comparison = readProjectFile("src/modules/scouting/scouting-comparison.mjs");
   const comparisonCss = readProjectFile("src/modules/scouting/scouting-comparison.css");
   const reports = readProjectFile("src/modules/scouting/scouting-reports.mjs");
+  const reportsView = readProjectFile("src/modules/scouting/scouting-reports-view.mjs");
+  const reportsCss = readProjectFile("src/modules/scouting/scouting-reports.css");
   const theme = readProjectFile("src/modules/scouting/scouting-theme.css");
 
   expect(product).toContain(".scouting-database-toolbar");
@@ -96,7 +98,12 @@ test("Scouting product layer keeps premium surfaces restrained and mobile contro
   expect(comparison).toContain("data-scouting-comparison-metric-preset");
   expect(comparisonCss).toContain(".scouting-comparison-flow");
   expect(`${listsCss}\n${comparisonCss}`).not.toMatch(/linear-gradient|letter-spacing:\s*-/);
-  expect(reports).toContain('class="scouting-reports-tools"');
+  expect(reports).toContain("renderScoutingReportsDecisionWorkspace");
+  expect(reportsView).toContain('class="scouting-reports-split"');
+  expect(reportsView).toContain('renderModeButton("pipeline", "Pipeline"');
+  expect(reportsView).toContain("Evidence coverage");
+  expect(reportsCss).toContain(".scouting-report-inspector");
+  expect(reportsCss).not.toMatch(/linear-gradient\([^)]*(purple|#6|#7)/i);
   expect(theme).toContain(".scouting-radar-head,\n  .scouting-profile-spider-context,\n  .scouting-database-page-jump");
   expect(theme).toContain(".scouting-role-model-toolbar > span");
   expect(theme).toContain(".scouting-record-avatar-fallback");

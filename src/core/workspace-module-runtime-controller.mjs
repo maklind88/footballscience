@@ -372,11 +372,19 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
           id: "scoutingComparisonStylesheet",
           required: true,
         }),
+        platformModuleLoader.loadStylesheet("scouting-reports", "src/modules/scouting/scouting-reports.css", {
+          id: "scoutingReportsStylesheet",
+          required: true,
+        }),
+        platformModuleLoader.loadStylesheet("scouting-reports-responsive", "src/modules/scouting/scouting-reports-responsive.css", {
+          id: "scoutingReportsResponsiveStylesheet",
+          required: true,
+        }),
         platformModuleLoader.loadModule("scouting-workspace", () =>
           import(`../../scouting-workspace.js?v=${encodeURIComponent(getAssetVersion())}`)
         ),
       ])
-        .then(([, , , , , , , , , , , , , module]) => {
+        .then(([, , , , , , , , , , , , , , , module]) => {
           scoutingWorkspaceModule = module;
           return module;
         })

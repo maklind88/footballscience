@@ -212,6 +212,8 @@ test("workspace module runtime owns lazy render handoff for extracted workspaces
   expect(calls.stylesheets).toContain("scouting-lists");
   expect(calls.stylesheets).toContain("scouting-lists-responsive");
   expect(calls.stylesheets).toContain("scouting-comparison");
+  expect(calls.stylesheets).toContain("scouting-reports");
+  expect(calls.stylesheets).toContain("scouting-reports-responsive");
   expect(calls.scoutingRender[0]).toMatchObject({ teamName: "First Team" });
 
   controller.renderAnalysisRoomWorkspace();

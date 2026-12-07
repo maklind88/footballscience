@@ -210,6 +210,12 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
       await expect(page.locator("[data-scouting-profile-modal]").first()).toBeVisible({ timeout: 10_000 });
     }
   );
+  const profileOpenEntry = await page.evaluate(() =>
+    (window.__footballScienceScoutingPerformance?.entries || []).filter((entry) => entry.label === "profile.open").at(-1)
+  );
+  expect(profileOpenEntry, "Scouting profile open should publish an internal performance measurement").toBeTruthy();
+  console.log(`[scouting-interaction-audit] profile.open internal: ${profileOpenEntry.durationMs}ms / ${profileOpenEntry.budgetMs}ms`);
+  expect(profileOpenEntry.durationMs, "Scouting profile rendering exceeded its internal budget").toBeLessThanOrEqual(profileOpenEntry.budgetMs);
   for (const profileTab of ["overview", "performance", "squad", "reports", "contacts", "history", "market"]) {
     const trigger = page.locator(`[data-scouting-profile-tab="${profileTab}"]`).first();
     if ((await trigger.count()) && (await trigger.isVisible().catch(() => false))) {
@@ -308,17 +314,18 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
   await clickScoutingTab(page, results, "lists", 1000, { phase: "warm" });
   const listForm = page.locator("[data-scouting-list-form]").first();
   if ((await listForm.count()) && (await listForm.isVisible().catch(() => false))) {
+    const listName = `Audit ${Date.now()}`;
     await measure(
       page,
       results,
       "lists create",
       900,
       async () => {
-        await listForm.locator('input[name="name"]').fill(`Audit ${Date.now()}`);
+        await listForm.locator('input[name="name"]').fill(listName);
         await listForm.locator('button[type="submit"]').click();
       },
       async () => {
-        await expect(page.locator(".scouting-list-card").first()).toBeVisible({ timeout: 5000 });
+        await expect(page.locator("[data-scouting-select-list]", { hasText: listName }).first()).toBeVisible({ timeout: 5000 });
       }
     );
   }

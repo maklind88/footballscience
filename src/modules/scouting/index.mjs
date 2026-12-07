@@ -11,7 +11,13 @@ import {
   handleScoutingDatabaseSubmit,
   renderScoutingDatabaseWorkspace,
 } from "./scouting-database.mjs";
-import { handleScoutingListsClick, handleScoutingListsSubmit, renderScoutingListsWorkspace } from "./scouting-lists.mjs";
+import {
+  handleScoutingListsChange,
+  handleScoutingListsClick,
+  handleScoutingListsInput,
+  handleScoutingListsSubmit,
+  renderScoutingListsWorkspace,
+} from "./scouting-lists.mjs";
 import {
   handleScoutingMyTeamChange,
   handleScoutingMyTeamClick,
@@ -63,6 +69,7 @@ export * from "./scouting-football-science-db-models.mjs";
 export * from "./scouting-football-science-db-profile-service.mjs";
 export * from "./scouting-football-science-db-quality-service.mjs";
 export * from "./scouting-comparison-actions.mjs";
+export * from "./scouting-comparison-presets.mjs";
 export * from "./scouting-decision-state.mjs";
 export * from "./scouting-decision-actions.mjs";
 export * from "./scouting-click-router.mjs";
@@ -128,6 +135,7 @@ export function handleScoutingModuleInput(event, deps = {}) {
   return (
     handleScoutingShadowXiInput(event, deps) ||
     handleScoutingComparisonInput(event, deps) ||
+    handleScoutingListsInput(event, deps) ||
     handleScoutingDatabaseInput(event, deps)
   );
 }
@@ -138,6 +146,7 @@ export function handleScoutingModuleChange(event, deps = {}) {
     handleScoutingReportsChange(event, deps) ||
     handleScoutingShadowXiChange(event, deps) ||
     handleScoutingComparisonChange(event, deps) ||
+    handleScoutingListsChange(event, deps) ||
     handleScoutingDatabaseChange(event, deps)
   );
 }

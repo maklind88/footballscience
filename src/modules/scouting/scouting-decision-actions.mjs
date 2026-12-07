@@ -58,6 +58,27 @@ export function addScoutingRecordIdToDecisionList(state = {}, options = {}) {
   return { changed, recordId: id, listId: targetListId, reason: changed ? "updated" : "already-present" };
 }
 
+export function removeScoutingRecordIdFromDecisionList(state = {}, options = {}) {
+  const id = normalizeScoutingText(options.recordId, 160);
+  const listId = normalizeScoutingText(options.listId, 120);
+  if (!state || !id || !listId) {
+    return { changed: false, recordId: id, listId, reason: "empty" };
+  }
+  const lists = normalizeScoutingDecisionLists(state);
+  const targetList = lists.find((list) => list.id === listId);
+  if (!targetList) {
+    state.lists = lists;
+    return { changed: false, recordId: id, listId, reason: "missing-list" };
+  }
+  const currentRecordIds = normalizeScoutingRecordIds(targetList.recordIds);
+  const nextRecordIds = currentRecordIds.filter((recordId) => recordId !== id);
+  const changed = nextRecordIds.length !== currentRecordIds.length;
+  state.lists = lists.map((list) => (
+    list.id === listId ? cloneScoutingList({ ...list, recordIds: nextRecordIds }) : list
+  ));
+  return { changed, recordId: id, listId, reason: changed ? "updated" : "missing-record" };
+}
+
 export function createScoutingDecisionList(state = {}, name = "") {
   const listName = normalizeScoutingText(name, 80);
   if (!state || !listName) {

@@ -311,19 +311,22 @@ test("Scouting monitor fails closed when the restored profile cannot close", asy
 test("Scouting lists show the club crest and only delete after confirming", async ({ page }) => {
   await seedScoutingAccess(page, { activeTab: "lists", lists: [{ id: "qa-watch", name: "QA Watch", recordIds: [] }] });
   await page.goto("/?workspace=scouting");
-  const card = page.locator(".scouting-list-card").filter({ hasText: "QA Watch" });
-  await expect(card).toBeVisible();
-  await card.locator("summary").click();
-  const trigger = card.getByRole("button", { name: "Delete list", exact: true });
+  const collection = page.locator('[data-scouting-select-list="qa-watch"]');
+  await expect(collection).toBeVisible();
+  await collection.click();
+  const detail = page.locator(".scouting-list-detail");
+  await expect(detail.getByRole("heading", { name: "QA Watch", exact: true })).toBeVisible();
+  await detail.locator("summary").click();
+  const trigger = detail.getByRole("button", { name: "Delete list", exact: true });
   const dialog = page.getByRole("alertdialog", { name: "Delete scouting list?" });
   await trigger.click();
   await expect(dialog.locator("[data-platform-confirm-logo]")).toHaveAttribute("src", /north-carolina-courage\.svg$/);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(card).toBeVisible();
+  await expect(collection).toBeVisible();
   await trigger.click();
   await dialog.getByRole("button", { name: "Delete list", exact: true }).click();
-  await expect(card).toHaveCount(0);
+  await expect(collection).toHaveCount(0);
 });
 
 test("Scouting primary tabs expose keyboard and screen-reader navigation", async ({ page }) => {

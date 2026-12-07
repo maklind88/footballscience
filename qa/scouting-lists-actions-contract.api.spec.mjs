@@ -82,6 +82,33 @@ test("Scouting Lists actions create new lists with normalized names", () => {
   expect(harness.calls.refreshes).toEqual([{ preserveFocus: true }]);
 });
 
+test("Scouting Lists actions remove only the requested player from the requested list", () => {
+  const harness = createHarness();
+
+  const result = harness.actions.removeRecordFromList("record-2", "watch");
+
+  expect(result).toMatchObject({ changed: true, recordId: "record-2", listId: "watch", status: "updated" });
+  expect(harness.state.lists.find((list) => list.id === "watch")?.recordIds).toEqual([]);
+  expect(harness.state.lists.find((list) => list.id === "priority")?.recordIds).toEqual([]);
+  expect(harness.calls.writes).toBe(1);
+  expect(harness.calls.refreshes).toEqual([{ preserveFocus: true }]);
+  expect(harness.calls.perf[0]).toMatchObject({
+    label: "list.remove",
+    ended: { status: "updated" },
+  });
+});
+
+test("Scouting Lists actions preserve state when the requested player is not in the list", () => {
+  const harness = createHarness();
+
+  const result = harness.actions.removeRecordFromList("record-1", "watch");
+
+  expect(result).toMatchObject({ changed: false, status: "missing-record" });
+  expect(harness.state.lists.find((list) => list.id === "watch")?.recordIds).toEqual(["record-2"]);
+  expect(harness.calls.writes).toBe(0);
+  expect(harness.calls.refreshes).toEqual([]);
+});
+
 test("Scouting Lists actions delete only after user confirmation", async () => {
   const cancelled = createHarness({ confirm: false });
 
@@ -123,5 +150,15 @@ test("Scouting Lists actions fail closed when editing is unavailable", () => {
   expect(result).toEqual({ changed: false, status: "blocked" });
   expect(harness.state.lists.find((list) => list.id === "watch")?.recordIds).toEqual(["record-2"]);
   expect(harness.calls.snapshots).toEqual([]);
+  expect(harness.calls.writes).toBe(0);
+});
+
+test("Scouting Lists removal fails closed when editing is unavailable", () => {
+  const harness = createHarness({ canEdit: false });
+
+  const result = harness.actions.removeRecordFromList("record-2", "watch");
+
+  expect(result).toEqual({ changed: false, status: "blocked" });
+  expect(harness.state.lists.find((list) => list.id === "watch")?.recordIds).toEqual(["record-2"]);
   expect(harness.calls.writes).toBe(0);
 });

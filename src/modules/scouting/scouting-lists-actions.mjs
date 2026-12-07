@@ -2,6 +2,7 @@ import {
   addScoutingRecordIdToDecisionList,
   createScoutingDecisionList,
   deleteScoutingDecisionListById,
+  removeScoutingRecordIdFromDecisionList,
 } from "./scouting-decision-actions.mjs";
 
 function createNoopPerformance() {
@@ -81,6 +82,32 @@ export function createScoutingListsActions(deps = {}) {
     return { ...mutation, status: "updated" };
   }
 
+  function removeRecordFromList(recordId, listId) {
+    const perf = startActionPerformance(deps, "list.remove", { recordId, listId });
+    if (!canMutate(deps)) {
+      perf.end({ status: "blocked" });
+      return { changed: false, status: "blocked" };
+    }
+    const state = getActionState(deps);
+    const id = normalizeText(deps, recordId, 160);
+    const targetListId = normalizeText(deps, listId, 120);
+    if (!state || !id || !targetListId) {
+      perf.end({ status: "empty" });
+      return { changed: false, recordId: id, listId: targetListId, status: "empty" };
+    }
+    const mutation = removeScoutingRecordIdFromDecisionList(state, {
+      recordId: id,
+      listId: targetListId,
+    });
+    if (!mutation.changed) {
+      perf.end({ status: mutation.reason || "unchanged" });
+      return { ...mutation, status: mutation.reason || "unchanged" };
+    }
+    finishWrite(deps);
+    perf.end({ status: "updated" });
+    return { ...mutation, status: "updated" };
+  }
+
   async function deleteList(listId) {
     if (!canMutate(deps)) {
       return { changed: false, status: "blocked" };
@@ -118,5 +145,6 @@ export function createScoutingListsActions(deps = {}) {
     addRecordToList,
     createList,
     deleteList,
+    removeRecordFromList,
   };
 }

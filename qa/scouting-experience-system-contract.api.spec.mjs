@@ -69,7 +69,9 @@ test("Scouting product layer keeps premium surfaces restrained and mobile contro
   const responsive = readProjectFile("src/modules/scouting/scouting-product-responsive.css");
   const database = readProjectFile("src/modules/scouting/scouting-database.mjs");
   const lists = readProjectFile("src/modules/scouting/scouting-lists.mjs");
+  const listsCss = readProjectFile("src/modules/scouting/scouting-lists.css");
   const comparison = readProjectFile("src/modules/scouting/scouting-comparison.mjs");
+  const comparisonCss = readProjectFile("src/modules/scouting/scouting-comparison.css");
   const reports = readProjectFile("src/modules/scouting/scouting-reports.mjs");
   const theme = readProjectFile("src/modules/scouting/scouting-theme.css");
 
@@ -88,7 +90,12 @@ test("Scouting product layer keeps premium surfaces restrained and mobile contro
   expect(responsive).toContain("background: var(--scout-panel) !important;");
   expect(database).toContain('class="scouting-database-toolbar"');
   expect(lists).toContain("data-scouting-open-database");
-  expect(comparison.match(/Add at least two players to begin\./g)).toHaveLength(2);
+  expect(lists).toContain("data-scouting-select-list");
+  expect(listsCss).toContain(".scouting-lists-workspace");
+  expect(comparison).toContain("data-focus-scouting-comparison-search");
+  expect(comparison).toContain("data-scouting-comparison-metric-preset");
+  expect(comparisonCss).toContain(".scouting-comparison-flow");
+  expect(`${listsCss}\n${comparisonCss}`).not.toMatch(/linear-gradient|letter-spacing:\s*-/);
   expect(reports).toContain('class="scouting-reports-tools"');
   expect(theme).toContain(".scouting-radar-head,\n  .scouting-profile-spider-context,\n  .scouting-database-page-jump");
   expect(theme).toContain(".scouting-role-model-toolbar > span");

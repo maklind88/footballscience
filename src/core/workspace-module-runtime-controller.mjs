@@ -360,11 +360,23 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
           id: "scoutingDatabaseWorkflowStylesheet",
           required: true,
         }),
+        platformModuleLoader.loadStylesheet("scouting-lists", "src/modules/scouting/scouting-lists.css", {
+          id: "scoutingListsStylesheet",
+          required: true,
+        }),
+        platformModuleLoader.loadStylesheet("scouting-lists-responsive", "src/modules/scouting/scouting-lists-responsive.css", {
+          id: "scoutingListsResponsiveStylesheet",
+          required: true,
+        }),
+        platformModuleLoader.loadStylesheet("scouting-comparison", "src/modules/scouting/scouting-comparison.css", {
+          id: "scoutingComparisonStylesheet",
+          required: true,
+        }),
         platformModuleLoader.loadModule("scouting-workspace", () =>
           import(`../../scouting-workspace.js?v=${encodeURIComponent(getAssetVersion())}`)
         ),
       ])
-        .then(([, , , , , , , , , , module]) => {
+        .then(([, , , , , , , , , , , , , module]) => {
           scoutingWorkspaceModule = module;
           return module;
         })

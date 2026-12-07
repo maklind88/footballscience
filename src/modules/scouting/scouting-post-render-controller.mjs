@@ -20,9 +20,6 @@ export function createScoutingPostRenderController(deps = {}) {
     if (activeTab === "database") {
       deps.bindRecordMiniRadarShells?.();
       deps.scheduleDatabaseAutoLoad?.();
-      if (deps.isAdvancedDatabaseMode?.()) {
-        deps.loadImportHistory?.();
-      }
     }
     if (deps.shouldFocusProfileModal?.(state.selectedRecordId)) {
       deps.focusProfileModal?.();

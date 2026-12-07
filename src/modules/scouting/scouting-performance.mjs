@@ -5,6 +5,7 @@ export const scoutingPerformanceBudgets = Object.freeze({
   "state.write": 120,
   "database.refresh": 450,
   "database.results-render": 180,
+  "profile.open": 250,
   "favorite.toggle": 180,
   "list.add": 220,
   "shadow.add": 260,

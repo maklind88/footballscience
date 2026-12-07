@@ -826,8 +826,6 @@ const scoutingPostRenderController = createScoutingPostRenderController({
   bindRecordMiniRadarShells: bindScoutingRecordMiniRadarShells,
   ensureState: ensureScoutingState,
   focusProfileModal: focusScoutingProfileModal,
-  isAdvancedDatabaseMode: isScoutingDatabaseAdvancedMode,
-  loadImportHistory: loadScoutingImportHistory,
   normalizeProfileTab: normalizeScoutingProfileTab,
   queueProfileHydration: queueFootballScienceDbProfileHydration,
   queueProfileModalFocus: queueScoutingProfileModalFocus,
@@ -5847,8 +5845,17 @@ function queueScoutingWorkerRecordHydration(recordIds = []) {
   scoutingWorkerRecordHydrationTimer = window.setTimeout(processScoutingWorkerRecordHydrationQueue, 0);
 }
 function getScoutingRecordById(recordId) {
-  ensureScoutingRecordLookupsReady();
   const id = normalizeScoutingText(recordId, 160);
+  if (!id) {
+    return null;
+  }
+  const hotRecord = scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id);
+  if (hotRecord) {
+    return hotRecord;
+  }
+  if (!isScoutingWorkerDatabaseActive()) {
+    ensureScoutingRecordLookupsReady();
+  }
   const record = scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id);
   if (record) {
     return record;
@@ -9200,8 +9207,13 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
   if (!normalizedId) {
     return false;
   }
+  const perf = startScoutingPerformance("profile.open", {
+    lightweight: options.lightweightOverview === true,
+    tab: normalizeScoutingProfileTab(state.profileTab),
+  });
   const workspace = ui.scoutingWorkspace;
   if (!workspace) {
+    perf.end({ status: "missing-workspace" });
     return false;
   }
   const focusSnapshot = getScoutingFocusSnapshot();
@@ -9214,6 +9226,7 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
     if (existingBackdrop) {
       existingBackdrop.remove();
     }
+    perf.end({ status: "missing-record" });
     return false;
   }
   const existingBackdrop = workspace.querySelector(".scouting-profile-backdrop");
@@ -9222,6 +9235,7 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
     parser.innerHTML = modalMarkup;
     const nextBackdrop = parser.content.firstElementChild;
     if (!nextBackdrop) {
+      perf.end({ status: "invalid-markup" });
       return false;
     }
     existingBackdrop.replaceWith(nextBackdrop);
@@ -9236,6 +9250,7 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
   } else {
     restoreScoutingScrollSnapshot(scrollSnapshot);
   }
+  perf.end({ status: existingBackdrop ? "updated" : "opened" });
   return true;
 }
 function resetScoutingProfileModalScroll() {
@@ -13033,7 +13048,6 @@ function renderScoutingDatabaseResults() {
   }
   if (isAdvancedMode) {
     bindScoutingRecordMiniRadarShells();
-    loadScoutingImportHistory();
   }
 }
 function getScoutingDatabaseVisibleRecordsForPanels() {
@@ -13225,7 +13239,6 @@ function syncScoutingAdvancedDatabaseModeDom() {
     )
   );
   bindScoutingRecordMiniRadarShells();
-  loadScoutingImportHistory();
   return true;
 }
 function refreshScoutingDatabaseSurface(options = {}) {
@@ -13507,10 +13520,12 @@ function getScoutingEventDeps() {
     queueDatabaseLoad: queueScoutingDatabaseLoad,
     queueDatabaseLiveSearch: queueScoutingDatabaseLiveSearch,
     queueFootballScienceDbQualityLoad,
+    refreshListsWorkspace: renderScoutingActiveTabSurfaceOrWorkspace,
     refreshDatabaseSurface: refreshScoutingDatabaseSurface,
     refreshDatabaseFilterBar: refreshScoutingDatabaseFilterBar,
     removeComparisonPlayer: removeScoutingComparisonPlayer,
     removeMyTeamPlayerFromSlot: myTeamActions.removePlayerFromSlot,
+    removeRecordFromList: listsActions.removeRecordFromList,
     removeRecordFromShadow: removeScoutingRecordFromShadow,
     removeRoleModel: removeScoutingRoleModel,
     removeTarget: removeScoutingTarget,

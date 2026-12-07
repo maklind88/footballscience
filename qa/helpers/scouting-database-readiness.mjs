@@ -92,5 +92,32 @@ export async function waitForScoutingRows(page, { timeout = 60_000 } = {}) {
     .locator(`${activeScoutingWorkspaceSelector} [data-scouting-record-grid] [data-open-scouting-record]:visible`)
     .first();
   await expect(firstRow).toBeEnabled({ timeout: 15_000 });
+  await page.waitForFunction(
+    (workspaceSelector) => {
+      const workspace = document.querySelector(workspaceSelector);
+      const firstVisibleRow = Array.from(
+        workspace?.querySelectorAll("[data-scouting-record-grid] [data-open-scouting-record]") || []
+      ).find((node) => {
+        const rect = node.getBoundingClientRect();
+        const style = window.getComputedStyle(node);
+        return !node.disabled && rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+      });
+      if (!firstVisibleRow) return false;
+      const rect = firstVisibleRow.getBoundingClientRect();
+      const geometry = [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 10) / 10).join(":");
+      const now = performance.now();
+      const previous = window.__footballScienceScoutingQaLayoutState;
+      if (!previous || previous.node !== firstVisibleRow || previous.geometry !== geometry) {
+        window.__footballScienceScoutingQaLayoutState = { node: firstVisibleRow, geometry, since: now };
+        return false;
+      }
+      return now - previous.since >= 120;
+    },
+    activeScoutingWorkspaceSelector,
+    { timeout }
+  );
+  await page.evaluate(() => {
+    delete window.__footballScienceScoutingQaLayoutState;
+  });
   return firstRow;
 }

@@ -1,6 +1,33 @@
+import { createScoutingComparisonMetricPresets } from "./scouting-comparison-presets.mjs";
+
 export function handleScoutingComparisonClick(event, deps = {}) {
   const target = event.target;
   const root = deps.getWorkspaceRoot?.();
+  const focusSearchTrigger = target.closest("[data-focus-scouting-comparison-search]");
+  if (focusSearchTrigger) {
+    event.preventDefault();
+    root?.querySelector("[data-scouting-comparison-player-search]")?.focus({ preventScroll: true });
+    return true;
+  }
+  const metricPresetTrigger = target.closest("[data-scouting-comparison-metric-preset]");
+  if (metricPresetTrigger) {
+    event.preventDefault();
+    if (!deps.canEdit()) {
+      return true;
+    }
+    const lab = deps.getComparisonLab();
+    const metricIds = String(metricPresetTrigger.dataset.scoutingComparisonMetricPreset || "")
+      .split(",")
+      .map((metricId) => deps.normalizeText(metricId, 120))
+      .filter(Boolean);
+    deps.setComparisonLab({
+      metricId: metricIds[0] || "",
+      metricIds,
+      playerIds: lab.playerIds,
+    });
+    deps.renderComparisonWorkspace({ preserveFocus: true });
+    return true;
+  }
   const metricSummary = target.closest("[data-scouting-comparison-metric-summary]");
   if (metricSummary) {
     event.preventDefault();
@@ -166,6 +193,7 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
   const state = ensureScoutingState();
   const lab = getScoutingComparisonLab(state);
   const metricOptions = getScoutingMetricOptions();
+  const comparisonMetricPresets = createScoutingComparisonMetricPresets(metricOptions);
   const selectedMetricIds = Array.from(
     new Set((Array.isArray(lab.metricIds) ? lab.metricIds : []).map((metricId) => normalizeScoutingText(metricId, 120)).filter(Boolean))
   ).filter((metricId) => metricOptions.some((metricOption) => metricOption.id === metricId));
@@ -331,10 +359,10 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
           </article>
         `
         : `
-          <article class="scouting-comparison-selected-player is-empty">
-            <span>${escapeHtml(`Slot ${slotIndex + 1}`)}</span>
-            <strong>Empty</strong>
-          </article>
+          <button type="button" class="scouting-comparison-selected-player is-empty" data-focus-scouting-comparison-search>
+            <span>${escapeHtml(String(slotIndex + 1).padStart(2, "0"))}</span>
+            <strong>Add player</strong>
+          </button>
         `;
     })
     .join("");
@@ -408,10 +436,18 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
           <p class="placeholder-tag">Player comparison</p>
           <h2>Comparison lab</h2>
         </div>
-        <button type="button" class="scouting-comparison-candidate-toggle${scoutingComparisonCandidatesOpen ? " is-open" : ""}" data-toggle-scouting-comparison-candidates>
-          ${escapeHtml(uniquePlayerIds.length)}/4 compared
-        </button>
+        <div class="scouting-comparison-head-actions">
+          ${uniquePlayerIds.length ? `<button type="button" class="scouting-secondary-button" data-clear-scouting-compare-set>Clear</button>` : ""}
+          <button type="button" class="scouting-comparison-candidate-toggle${scoutingComparisonCandidatesOpen ? " is-open" : ""}" data-toggle-scouting-comparison-candidates>
+            Manage players · ${escapeHtml(uniquePlayerIds.length)}/4
+          </button>
+        </div>
       </div>
+      <ol class="scouting-comparison-flow" aria-label="Comparison progress">
+        <li class="is-active${uniquePlayerIds.length >= 2 ? " is-complete" : ""}"><span>1</span><strong>Select players</strong></li>
+        <li class="${uniquePlayerIds.length >= 2 ? "is-active" : ""}${selectedMetricOptions.length ? " is-complete" : ""}"><span>2</span><strong>Choose metrics</strong></li>
+        <li class="${canScoreCompare ? "is-active is-complete" : ""}"><span>3</span><strong>Review decision</strong></li>
+      </ol>
       <form class="scouting-comparison-form scouting-comparison-search" data-scouting-comparison-form>
         <div class="scouting-comparison-player-search-wrap">
           <label class="scouting-comparison-player-search-field">
@@ -448,6 +484,27 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
           </details>
         </fieldset>
       </form>
+      ${
+        comparisonMetricPresets.length
+          ? `
+            <div class="scouting-comparison-presets" aria-label="Metric presets">
+              <span>Metric presets</span>
+              <div>
+                ${comparisonMetricPresets
+                  .map((preset) => `
+                    <button
+                      type="button"
+                      class="${preset.metricIds.every((metricId) => comparisonMetricIds.includes(metricId)) && preset.metricIds.length === comparisonMetricIds.length ? "is-active" : ""}"
+                      data-scouting-comparison-metric-preset="${escapeHtml(preset.metricIds.join(","))}"
+                      ${canEdit ? "" : "disabled"}
+                    >${escapeHtml(preset.label)}</button>
+                  `)
+                  .join("")}
+              </div>
+            </div>
+          `
+          : ""
+      }
       <div class="scouting-comparison-selected-grid">
         ${selectedSlotMarkup}
       </div>
@@ -502,7 +559,16 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
                   `;
                 })
                 .join("")
-            : `<p class="scouting-muted">Add at least two players to begin.</p>`
+            : `
+              <div class="scouting-comparison-empty">
+                <span aria-hidden="true">${uniquePlayerIds.length ? "2" : "1"}</span>
+                <div>
+                  <strong>${uniquePlayerIds.length ? "Add one more player" : "Select two players to compare"}</strong>
+                  <small>${uniquePlayerIds.length ? "One more selection unlocks the comparison." : "Search by player, club or league."}</small>
+                </div>
+                <button type="button" class="scouting-primary-button" data-focus-scouting-comparison-search>${uniquePlayerIds.length ? "Add player" : "Find players"}</button>
+              </div>
+            `
         }
       </div>
       ${

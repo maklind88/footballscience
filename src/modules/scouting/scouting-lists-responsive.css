@@ -1,0 +1,98 @@
+@media (max-width: 840px) {
+  #scoutingWorkspace .scouting-lists-overview {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  #scoutingWorkspace .scouting-lists-stats {
+    width: 100%;
+  }
+
+  #scoutingWorkspace .scouting-lists-stats > div {
+    min-width: 0;
+    padding: 0 12px;
+  }
+
+  #scoutingWorkspace .scouting-lists-stats > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  #scoutingWorkspace .scouting-lists-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  #scoutingWorkspace .scouting-collections-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--scout-line);
+  }
+
+  #scoutingWorkspace .scouting-collection-nav {
+    display: flex;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+
+  #scoutingWorkspace .scouting-collection-item {
+    min-width: 190px;
+    scroll-snap-align: start;
+  }
+
+  #scoutingWorkspace .scouting-list-form {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-lists-overview h2 {
+    font-size: 25px;
+  }
+
+  #scoutingWorkspace .scouting-lists-stats dd {
+    font-size: 18px;
+  }
+
+  #scoutingWorkspace .scouting-list-detail-head {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 14px;
+  }
+
+  #scoutingWorkspace .scouting-list-detail-actions {
+    width: 100%;
+  }
+
+  #scoutingWorkspace .scouting-list-detail-actions > button {
+    flex: 1;
+  }
+
+  #scoutingWorkspace .scouting-list-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 14px;
+  }
+
+  #scoutingWorkspace .scouting-list-sort {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  #scoutingWorkspace .scouting-list-sort select {
+    width: 100%;
+    max-width: none;
+  }
+
+  #scoutingWorkspace .scouting-list-result-meta,
+  #scoutingWorkspace .scouting-saved-player-list {
+    padding-inline: 14px;
+  }
+
+  #scoutingWorkspace .scouting-saved-player-open {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  #scoutingWorkspace .scouting-saved-player-position {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

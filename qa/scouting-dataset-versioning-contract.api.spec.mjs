@@ -8,6 +8,22 @@ const migration = readFileSync(
   resolve(projectRoot, "supabase/migrations/20260825224516_scouting_dataset_versioning.sql"),
   "utf8"
 );
+const publishTimeoutMigration = readFileSync(
+  resolve(projectRoot, "supabase/migrations/20261207214500_set_scouting_publish_timeout.sql"),
+  "utf8"
+);
+const activeReadsMigration = readFileSync(
+  resolve(projectRoot, "supabase/migrations/20261207223000_activate_versioned_scouting_reads.sql"),
+  "utf8"
+);
+const metricSearchMigration = readFileSync(
+  resolve(projectRoot, "supabase/migrations/20261207224500_add_versioned_scouting_metric_search.sql"),
+  "utf8"
+);
+const metricSearchRowsMigration = readFileSync(
+  resolve(projectRoot, "supabase/migrations/20261207230000_return_versioned_metric_search_rows.sql"),
+  "utf8"
+);
 const databaseApi = readFileSync(resolve(projectRoot, "api/_lib/scouting-database.js"), "utf8");
 
 test("Scouting dataset versions preserve immutable sources and staged records", () => {
@@ -34,6 +50,14 @@ test("Scouting import creation and publication are atomic service-only operation
   expect(migration).toContain("create or replace function public.publish_scouting_dataset_version");
   expect(migration).toContain("grant execute on function public.start_scouting_dataset_import");
   expect(migration).toContain("grant execute on function public.publish_scouting_dataset_version");
+  expect(publishTimeoutMigration).toContain("alter function public.publish_scouting_dataset_version(uuid, uuid, boolean)");
+  expect(publishTimeoutMigration).toContain("set statement_timeout = '30s'");
+  expect(activeReadsMigration).toContain("public.scouting_active_dataset_records");
+  expect(activeReadsMigration).toContain("public.scouting_active_dataset_metrics");
+  expect(activeReadsMigration).toContain("scouting_stage_records_search_trgm_idx");
+  expect(activeReadsMigration).toContain("dimensions changed after validation");
+  expect(activeReadsMigration).not.toContain("insert into public.scouting_player_seasons");
+  expect(activeReadsMigration).not.toContain("insert into public.scouting_players");
   expect(migration).toContain("to service_role");
   expect(migration).toContain("target_version.status <> 'validated'");
   expect(migration).toContain("Scouting dataset version has unresolved validation blockers");
@@ -82,5 +106,11 @@ test("Scouting API defaults to versioned imports and bounded request payloads", 
   expect(databaseApi).toContain("SCOUTING_MAX_JSON_BODY_BYTES");
   expect(databaseApi).toContain("resolveScoutingDatasetRecordIdentities");
   expect(databaseApi).toContain('"/rpc/get_scouting_filter_options"');
+  expect(databaseApi).toContain('"/rpc/search_active_scouting_metric_records"');
+  expect(metricSearchMigration).toContain("cume_dist() over");
+  expect(metricSearchMigration).toContain("limit greatest(1, least(1000");
+  expect(metricSearchMigration).toContain("base.minutes >= 450");
+  expect(metricSearchRowsMigration).toContain("'records', coalesce");
+  expect(metricSearchRowsMigration).toContain("'metadata', record_metadata");
   expect(databaseApi).not.toContain('limit: "10000"');
 });

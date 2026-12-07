@@ -28,6 +28,8 @@
     "session-planner:domain:dry-run": "node scripts/session-planner-domain-dry-run.mjs",
     "qa:supabase:remote": "node scripts/verify-supabase-remote.mjs",
     "fsdb:import:reep": "node scripts/import-football-science-db-reep.mjs",
+    "scouting:dataset:import": "node scripts/import-scouting-dataset.mjs",
+    "scouting:dataset:verify-server": "node scripts/verify-scouting-server-database.mjs",
     "scouting:statsbomb:analyze": "python3 scripts/analyze-statsbomb-api.py",
     "scouting:statsbomb:test": "python3 -m unittest qa/scouting_statsbomb_readonly_analysis_test.py",
     "qa:live": "playwright test --config=qa/live.playwright.config.mjs",

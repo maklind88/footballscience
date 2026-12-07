@@ -228,6 +228,9 @@ test("Scouting dataset staging links identity once, stores bounded rows, and val
   }, actor)).resolves.toMatchObject({ ok: true, recordCount: 1, metricCount: 1 });
 
   const stagedRows = calls.find((call) => call.path.startsWith("/scouting_import_stage_records?"))?.options.body;
+  const stagedMetrics = calls.find((call) => call.path.startsWith("/scouting_import_stage_metrics?"))?.options.body;
+  expect(stagedMetrics).toHaveLength(1);
+  expect(stagedMetrics[0]).not.toHaveProperty("status");
   expect(stagedRows).toHaveLength(1);
   expect(stagedRows[0]).toMatchObject({
     dataset_version_id: versionId,
@@ -243,6 +246,7 @@ test("Scouting dataset staging links identity once, stores bounded rows, and val
     checks: [{ validation_code: "row_count.exact", status: "passed" }],
   });
   await expect(service.publishDatasetImport({ datasetVersionId: versionId }, actor)).resolves.toMatchObject({ ok: true, status: "active" });
+  expect(calls.find((call) => call.path === "/rpc/publish_scouting_dataset_version")?.options.timeoutMs).toBe(30000);
   await expect(service.rollbackDatasetImport({ datasetVersionId: versionId }, actor)).resolves.toMatchObject({ ok: true, status: "active" });
   expect(audits.map((entry) => entry.action)).toEqual([
     "scouting.dataset.staging_started",

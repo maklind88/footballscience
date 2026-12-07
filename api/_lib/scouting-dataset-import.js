@@ -200,10 +200,11 @@ function buildStageRecord(record, importBatchId, deps) {
 
 function buildStageMetric(metric, index, deps) {
   const normalized = deps.normalizeImportMetric(metric, index);
+  const { status: _status, ...stageMetric } = normalized;
   return {
     dataset_version_id: null,
-    ...normalized,
-    payload_hash: hashPayload(normalized),
+    ...stageMetric,
+    payload_hash: hashPayload(stageMetric),
   };
 }
 
@@ -467,6 +468,7 @@ function createScoutingDatasetImportService(deps = {}) {
     if (!versionId) return { ok: false, status: 400, reason: "Missing scouting dataset version id." };
     const result = await deps.dbRequest("/rpc/publish_scouting_dataset_version", {
       method: "POST",
+      timeoutMs: 30000,
       body: {
         p_dataset_version_id: versionId,
         p_actor_id: normalizeUuid(actor.id),

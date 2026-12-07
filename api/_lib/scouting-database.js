@@ -50,9 +50,11 @@ const SCOUTING_RECORD_INDEX = Object.freeze({
 });
 
 const SCOUTING_OPTIONS_CACHE_MS = 5 * 60 * 1000;
+const SCOUTING_ACTIVE_DATASET_CACHE_MS = 60 * 1000;
 const SCOUTING_IMPORT_HISTORY_LIMIT = 20;
-let scoutingMetricsCache = { updatedAt: 0, metrics: null };
-let scoutingFilterOptionsCache = { updatedAt: 0, options: null };
+let scoutingMetricsCache = { updatedAt: 0, versionId: "", metrics: null };
+let scoutingFilterOptionsCache = { updatedAt: 0, versionId: "", options: null };
+let scoutingActiveDatasetCache = { updatedAt: 0, version: undefined };
 let scoutingDatasetImportService = null;
 
 function normalizeString(value, maxLength = MAX_TEXT_LENGTH) {
@@ -430,8 +432,9 @@ function getScoutingDatasetImportService() {
     scoutingDatasetImportService = createScoutingDatasetImportService({
       appendAuditLog,
       clearCaches: () => {
-        scoutingMetricsCache = { updatedAt: 0, metrics: null };
-        scoutingFilterOptionsCache = { updatedAt: 0, options: null };
+        scoutingMetricsCache = { updatedAt: 0, versionId: "", metrics: null };
+        scoutingFilterOptionsCache = { updatedAt: 0, versionId: "", options: null };
+        scoutingActiveDatasetCache = { updatedAt: 0, version: undefined };
       },
       dbRequest,
       isDatabaseEnabled: isScoutingDatabaseEnabled,
@@ -478,6 +481,35 @@ function metricToClient(row = {}) {
     unit: normalizeString(row.unit, 40),
     category: normalizeString(row.category, 80),
   };
+}
+
+function getScoutingReadTables(activeDatasetVersion = null) {
+  return activeDatasetVersion
+    ? {
+        records: "scouting_active_dataset_records",
+        metrics: "scouting_active_dataset_metrics",
+        mode: "versioned",
+        activeDatasetVersion,
+      }
+    : {
+        records: "scouting_player_seasons",
+        metrics: "scouting_metrics",
+        mode: "legacy-server",
+        activeDatasetVersion: null,
+      };
+}
+
+async function resolveScoutingReadTables() {
+  const now = Date.now();
+  if (scoutingActiveDatasetCache.version !== undefined && now - scoutingActiveDatasetCache.updatedAt < SCOUTING_ACTIVE_DATASET_CACHE_MS) {
+    return getScoutingReadTables(scoutingActiveDatasetCache.version);
+  }
+  const result = await dbRequest(
+    "/scouting_dataset_versions?select=id,version_number,version_label,data_hash,staged_row_count,staged_metric_count,activated_at,status&status=eq.active&order=activated_at.desc&limit=1"
+  );
+  const version = result.ok && Array.isArray(result.payload) ? result.payload[0] || null : null;
+  scoutingActiveDatasetCache = { updatedAt: now, version };
+  return getScoutingReadTables(version);
 }
 
 function getQueryMetricIds(query = {}) {
@@ -578,6 +610,30 @@ function seasonRowToClientRecord(row = {}) {
     metadata.metricQuality || metadata.metric_quality || {},
     normalizeDateValue(row.date_of_birth || metadata.dateOfBirth || metadata.date_of_birth),
   ];
+}
+
+function stageSeasonRowToPlayer(row = {}) {
+  const identity = normalizeString(row.player_identity_key || row.source_player_id, 160);
+  const metadata = row.player_metadata && typeof row.player_metadata === "object" && !Array.isArray(row.player_metadata)
+    ? row.player_metadata
+    : {};
+  return {
+    id: identity,
+    player_identity_key: identity,
+    canonical_name: normalizeString(row.canonical_name || row.player_name, 180),
+    sort_name: normalizeString(row.sort_name, 180) || normalizeSortName(row.canonical_name || row.player_name),
+    source_system: normalizeString(row.source_system, 40),
+    source_player_id: normalizeString(row.source_player_id, 160),
+    source_aliases: Array.isArray(row.source_aliases) ? row.source_aliases : [],
+    birth_country: normalizeString(row.birth_country, 120) || null,
+    passport_country: normalizeString(row.passport_country, 120) || null,
+    height_cm: normalizeNumber(row.height_cm, null),
+    weight_kg: normalizeNumber(row.weight_kg, null),
+    date_of_birth: normalizeDateValue(row.date_of_birth) || null,
+    external_refs: row.external_refs && typeof row.external_refs === "object" ? row.external_refs : {},
+    status: "active",
+    metadata,
+  };
 }
 
 function importBatchToClient(row = {}) {
@@ -1005,9 +1061,15 @@ function scoutingDatabaseStatus(actor = {}) {
   };
 }
 
-async function fetchMetrics() {
+async function fetchMetrics(readTables = null) {
   const now = Date.now();
-  if (scoutingMetricsCache.metrics && now - scoutingMetricsCache.updatedAt < SCOUTING_METRICS_CACHE_MS) {
+  const source = readTables || await resolveScoutingReadTables();
+  const versionId = normalizeString(source.activeDatasetVersion?.id, 80) || "legacy-server";
+  if (
+    scoutingMetricsCache.metrics &&
+    scoutingMetricsCache.versionId === versionId &&
+    now - scoutingMetricsCache.updatedAt < SCOUTING_METRICS_CACHE_MS
+  ) {
     return scoutingMetricsCache.metrics;
   }
   const params = new URLSearchParams({
@@ -1016,14 +1078,14 @@ async function fetchMetrics() {
     order: "display_order.asc,label.asc",
     limit: "1000",
   });
-  const result = await dbRequest(`/scouting_metrics?${params.toString()}`);
+  const result = await dbRequest(`/${source.metrics}?${params.toString()}`);
   if (!result.ok) {
     throw Object.assign(new Error(result.reason), { status: result.status, payload: result.payload });
   }
   const metrics = Array.isArray(result.payload)
     ? result.payload.map(metricToClient).filter((metric) => metric.id && metric.label)
     : [];
-  scoutingMetricsCache = { updatedAt: now, metrics };
+  scoutingMetricsCache = { updatedAt: now, versionId, metrics };
   return metrics;
 }
 
@@ -1083,11 +1145,12 @@ function getSeasonOrder(query = {}) {
   return "minutes.desc,player_name.asc";
 }
 
-async function fetchSeasonRows(query = {}) {
+async function fetchSeasonRows(query = {}, readTables = null) {
+  const source = readTables || await resolveScoutingReadTables();
   const metricIds = getQueryMetricIds(query);
   const metricMin = normalizeNumber(query.metricMin, null);
   if (metricIds.length && Number.isFinite(metricMin) && metricMin > 0) {
-    return fetchMetricFilteredSeasonRows(query, metricIds, Math.max(1, Math.min(99, Math.round(metricMin))));
+    return fetchMetricFilteredSeasonRows(query, metricIds, Math.max(1, Math.min(99, Math.round(metricMin))), source);
   }
   const params = new URLSearchParams({
     select:
@@ -1097,7 +1160,7 @@ async function fetchSeasonRows(query = {}) {
     offset: String(asOffset(query.offset)),
   });
   addSeasonFilters(params, query);
-  const result = await dbRequest(`/scouting_player_seasons?${params.toString()}`, {
+  const result = await dbRequest(`/${source.records}?${params.toString()}`, {
     includeCount: normalizeString(query.includeTotal, 80) !== "0",
   });
   if (!result.ok) {
@@ -1109,7 +1172,11 @@ async function fetchSeasonRows(query = {}) {
   };
 }
 
-async function fetchMetricFilteredSeasonRows(query = {}, metricIds = [], metricMin = 75) {
+async function fetchMetricFilteredSeasonRows(query = {}, metricIds = [], metricMin = 75, readTables = null) {
+  const source = readTables || await resolveScoutingReadTables();
+  if (source.mode === "versioned") {
+    return fetchVersionedMetricFilteredSeasonRows(query, metricIds, metricMin, source);
+  }
   const limit = asLimit(query.limit);
   const requestedOffset = asOffset(query.offset);
   const chunkLimit = MAX_LIMIT;
@@ -1123,7 +1190,7 @@ async function fetchMetricFilteredSeasonRows(query = {}, metricIds = [], metricM
       offset: String(offset),
     });
     addSeasonFilters(params, { ...query, offset: 0, limit: chunkLimit });
-    const result = await dbRequest(`/scouting_player_seasons?${params.toString()}`, {
+    const result = await dbRequest(`/${source.records}?${params.toString()}`, {
       includeCount: false,
     });
     if (!result.ok) {
@@ -1135,7 +1202,7 @@ async function fetchMetricFilteredSeasonRows(query = {}, metricIds = [], metricM
       break;
     }
   }
-  const metrics = await fetchMetrics();
+  const metrics = await fetchMetrics(source);
   const directionsByMetric = new Map(metrics.map((metric) => [normalizeMetricKey(metric.id, ""), metric.direction || "higher"]));
   const valuesByGroupMetric = new Map();
   allRows.forEach((row) => {
@@ -1170,6 +1237,64 @@ async function fetchMetricFilteredSeasonRows(query = {}, metricIds = [], metricM
   };
 }
 
+async function fetchVersionedMetricFilteredSeasonRows(query = {}, metricIds = [], metricMin = 75, readTables = null) {
+  const source = readTables || await resolveScoutingReadTables();
+  const limit = asLimit(query.limit);
+  const offset = asOffset(query.offset);
+  const minMinutes = normalizeNumber(query.minMinutes, null);
+  const maxMinutes = normalizeNumber(query.maxMinutes, null);
+  const minAge = normalizeNumber(query.minAge, null);
+  const maxAge = normalizeNumber(query.maxAge, null);
+  const result = await dbRequest("/rpc/search_active_scouting_metric_records", {
+    method: "POST",
+    body: {
+      p_metric_keys: metricIds,
+      p_min_percentile: metricMin,
+      p_league: normalizeString(query.league, 180).toLowerCase() === "all" ? null : normalizeScoutingLeague(query.league) || null,
+      p_team: normalizeString(query.team, 180).toLowerCase() === "all" ? null : normalizeString(query.team, 180) || null,
+      p_season: normalizeString(query.season, 80).toLowerCase() === "all" ? null : normalizeString(query.season, 80) || null,
+      p_position: normalizeString(query.position, 80).toUpperCase() === "ALL" ? null : normalizeString(query.position, 80).toUpperCase() || null,
+      p_min_minutes: Number.isFinite(minMinutes) && minMinutes > 0 ? Math.round(minMinutes) : null,
+      p_max_minutes: Number.isFinite(maxMinutes) && maxMinutes > 0 ? Math.round(maxMinutes) : null,
+      p_min_age: Number.isFinite(minAge) && minAge > 0 ? minAge : null,
+      p_max_age: Number.isFinite(maxAge) && maxAge > 0 ? maxAge : null,
+      p_query: safeIlike(query.query) || null,
+      p_sort: normalizeString(query.sortMetricId || query.sort, 120) || null,
+      p_limit: limit,
+      p_offset: offset,
+    },
+  });
+  if (!result.ok) {
+    throw Object.assign(new Error(result.reason), { status: result.status, payload: result.payload });
+  }
+  const payload = result.payload && typeof result.payload === "object" ? result.payload : {};
+  const recordIds = uniqueNormalized(Array.isArray(payload.recordIds) ? payload.recordIds : [], 160);
+  const returnedRows = Array.isArray(payload.records) ? payload.records : [];
+  if (returnedRows.length || !recordIds.length) {
+    return {
+      rows: returnedRows,
+      total: Math.max(0, normalizeNumber(payload.total, returnedRows.length)),
+    };
+  }
+  const params = new URLSearchParams({
+    select:
+      "id,record_key,import_batch_id,player_id,player_name,team_name,team_within_timeframe,league_name,season_label,position_text,age,matches,minutes,birth_country,passport_country,height_cm,weight_kg,date_of_birth,metrics,source_system,source_player_id,source_record_id,player_identity_key,metadata,updated_at",
+    source_record_id: `in.(${recordIds.map((value) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join(",")})`,
+    limit: String(recordIds.length),
+  });
+  const rowsResult = await dbRequest(`/${source.records}?${params.toString()}`);
+  if (!rowsResult.ok) {
+    throw Object.assign(new Error(rowsResult.reason), { status: rowsResult.status, payload: rowsResult.payload });
+  }
+  const orderById = new Map(recordIds.map((recordId, index) => [recordId, index]));
+  const rows = (Array.isArray(rowsResult.payload) ? rowsResult.payload : [])
+    .sort((left, right) => (orderById.get(left.source_record_id) ?? Number.MAX_SAFE_INTEGER) - (orderById.get(right.source_record_id) ?? Number.MAX_SAFE_INTEGER));
+  return {
+    rows,
+    total: Math.max(0, normalizeNumber(payload.total, rows.length)),
+  };
+}
+
 function buildOptionsFromRows(rows = []) {
   const leagues = new Set();
   const teams = new Set();
@@ -1193,9 +1318,15 @@ function buildOptionsFromRows(rows = []) {
   };
 }
 
-async function fetchDatabaseFilterOptions() {
+async function fetchDatabaseFilterOptions(readTables = null) {
   const now = Date.now();
-  if (scoutingFilterOptionsCache.options && now - scoutingFilterOptionsCache.updatedAt < SCOUTING_OPTIONS_CACHE_MS) {
+  const source = readTables || await resolveScoutingReadTables();
+  const versionId = normalizeString(source.activeDatasetVersion?.id, 80) || "legacy-server";
+  if (
+    scoutingFilterOptionsCache.options &&
+    scoutingFilterOptionsCache.versionId === versionId &&
+    now - scoutingFilterOptionsCache.updatedAt < SCOUTING_OPTIONS_CACHE_MS
+  ) {
     return scoutingFilterOptionsCache.options;
   }
   const result = await dbRequest("/rpc/get_scouting_filter_options", { method: "POST", body: {} });
@@ -1209,7 +1340,7 @@ async function fetchDatabaseFilterOptions() {
     seasons: uniqueNormalized(payload.seasons || [], 80).sort((a, b) => String(b).localeCompare(String(a))),
     positions: uniqueNormalized(payload.positions || [], 80).map((value) => value.toUpperCase()).sort((a, b) => a.localeCompare(b)),
   };
-  scoutingFilterOptionsCache = { updatedAt: now, options };
+  scoutingFilterOptionsCache = { updatedAt: now, versionId, options };
   return options;
 }
 
@@ -1281,10 +1412,11 @@ async function fetchImportChanges(query = {}) {
 async function fetchDatabaseSnapshot(query = {}) {
   const includeMetrics = ["1", "true", "yes"].includes(normalizeString(query.includeMetrics, 20).toLowerCase());
   const includeOptions = ["1", "true", "yes"].includes(normalizeString(query.includeOptions, 20).toLowerCase());
+  const readTables = await resolveScoutingReadTables();
   const [metrics, rowsPayload, options] = await Promise.all([
-    includeMetrics ? fetchMetrics() : Promise.resolve(null),
-    fetchSeasonRows(query),
-    includeOptions ? fetchDatabaseFilterOptions() : Promise.resolve(null),
+    includeMetrics ? fetchMetrics(readTables) : Promise.resolve(null),
+    fetchSeasonRows(query, readTables),
+    includeOptions ? fetchDatabaseFilterOptions(readTables) : Promise.resolve(null),
   ]);
   const limit = asLimit(query.limit);
   const offset = asOffset(query.offset);
@@ -1774,7 +1906,7 @@ async function repairScoutingPlayerDuplicates(body = {}, actor = {}) {
       }
     }
   }
-  scoutingFilterOptionsCache = { updatedAt: 0, options: null };
+  scoutingFilterOptionsCache = { updatedAt: 0, versionId: "", options: null };
   return {
     ok: true,
     schema: SCOUTING_DATABASE_SCHEMA,
@@ -1788,7 +1920,8 @@ async function repairScoutingPlayerDuplicates(body = {}, actor = {}) {
   };
 }
 
-async function fetchPlayerSeasonHistory(row = {}) {
+async function fetchPlayerSeasonHistory(row = {}, readTables = null) {
+  const source = readTables || await resolveScoutingReadTables();
   const playerId = normalizeString(row.player_id, 80);
   const playerIdentityKey = normalizeString(row.player_identity_key, 160);
   const params = new URLSearchParams({
@@ -1806,7 +1939,7 @@ async function fetchPlayerSeasonHistory(row = {}) {
   } else {
     return [];
   }
-  const result = await dbRequest(`/scouting_player_seasons?${params.toString()}`);
+  const result = await dbRequest(`/${source.records}?${params.toString()}`);
   if (!result.ok) {
     throw Object.assign(new Error(result.reason), { status: result.status, payload: result.payload });
   }
@@ -1852,13 +1985,15 @@ async function fetchPlayerProfile(query = {}) {
   if (!recordKey) {
     return { ok: false, status: 400, reason: "Missing scouting record id." };
   }
+  const readTables = await resolveScoutingReadTables();
   const params = new URLSearchParams({
-    select:
-      "id,record_key,import_batch_id,player_id,player_name,team_name,team_within_timeframe,league_name,season_label,position_text,age,matches,minutes,birth_country,passport_country,height_cm,weight_kg,date_of_birth,metrics,source_system,source_player_id,source_record_id,player_identity_key,metadata,updated_at",
-    or: `record_key.eq.${recordKey},source_record_id.eq.${recordKey}`,
+    select: readTables.mode === "versioned"
+      ? "id,record_key,import_batch_id,player_id,player_name,canonical_name,sort_name,source_aliases,external_refs,player_metadata,team_name,team_within_timeframe,league_name,season_label,position_text,age,matches,minutes,birth_country,passport_country,height_cm,weight_kg,date_of_birth,metrics,source_system,source_player_id,source_record_id,player_identity_key,metadata,updated_at"
+      : "id,record_key,import_batch_id,player_id,player_name,team_name,team_within_timeframe,league_name,season_label,position_text,age,matches,minutes,birth_country,passport_country,height_cm,weight_kg,date_of_birth,metrics,source_system,source_player_id,source_record_id,player_identity_key,metadata,updated_at",
+    or: `(record_key.eq.${recordKey},source_record_id.eq.${recordKey})`,
     limit: "1",
   });
-  const result = await dbRequest(`/scouting_player_seasons?${params.toString()}`);
+  const result = await dbRequest(`/${readTables.records}?${params.toString()}`);
   if (!result.ok) {
     throw Object.assign(new Error(result.reason), { status: result.status, payload: result.payload });
   }
@@ -1868,7 +2003,7 @@ async function fetchPlayerProfile(query = {}) {
   }
   const [playerRow, seasonRows, footballScienceDb] = await Promise.all([
     fetchPlayerRowByIdentity(row.player_identity_key || row.source_player_id),
-    fetchPlayerSeasonHistory(row),
+    fetchPlayerSeasonHistory(row, readTables),
     fetchFootballScienceProfileForScoutingRecord(row).catch((error) => ({
       ok: false,
       linkStatus: "unavailable",
@@ -1880,7 +2015,7 @@ async function fetchPlayerProfile(query = {}) {
     schema: SCOUTING_DATABASE_SCHEMA,
     mode: "database",
     record: seasonRowToClientRecord(row),
-    player: playerRow ? playerRowToClient(playerRow) : null,
+    player: playerRowToClient(playerRow || stageSeasonRowToPlayer(row)),
     seasons: seasonRows.map(seasonRowToClientRecord),
     profileSummary: buildPlayerProfileSummary(row, seasonRows),
     footballScienceDb,
@@ -2423,7 +2558,7 @@ async function importExcelChunk(body = {}, actor = {}) {
   const playersBySortName = await upsertScoutingPlayers(resolvedRecords, { resolveIdentities: false });
   const seasonRows = await upsertScoutingSeasonRecords(resolvedRecords, playersBySortName, importBatchId || null);
   const importChanges = await appendImportChanges(importBatchId, preview, seasonRows);
-  scoutingFilterOptionsCache = { updatedAt: 0, options: null };
+  scoutingFilterOptionsCache = { updatedAt: 0, versionId: "", options: null };
   return {
     ok: true,
     schema: SCOUTING_DATABASE_SCHEMA,
@@ -2546,7 +2681,7 @@ async function rollbackScoutingImport(body = {}, actor = {}) {
   if (!batchResult.ok) {
     throw Object.assign(new Error(batchResult.reason), { status: batchResult.status, payload: batchResult.payload });
   }
-  scoutingFilterOptionsCache = { updatedAt: 0, options: null };
+  scoutingFilterOptionsCache = { updatedAt: 0, versionId: "", options: null };
   await appendAuditLog(actor, {
     action: "scouting.database.import_rolled_back",
     summary: "Rolled back scouting player database import",
@@ -2748,6 +2883,8 @@ module.exports = {
     fetchDatabaseFilterOptions,
     fetchImportHistory,
     fetchPlayerProfile,
+    fetchVersionedMetricFilteredSeasonRows,
+    getScoutingReadTables,
     getScoutingDatasetImportService,
     groupExactNameDuplicatePlayers,
     getClientRecordPositionGroup,
@@ -2762,6 +2899,7 @@ module.exports = {
     previewExcelImport,
     rollbackScoutingImport,
     seasonRowToClientRecord,
+    stageSeasonRowToPlayer,
     startExcelImport,
   },
 };

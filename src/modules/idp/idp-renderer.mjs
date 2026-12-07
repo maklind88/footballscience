@@ -1474,11 +1474,6 @@ function renderProfileGoalsPage(detail = {}, canEdit = false, options = {}) {
   const goals = activeGoals(detail);
   return `
     <section class="idp-profile-subpage idp-profile-goals-page">
-      ${canEdit && goals.length ? `
-        <div class="idp-goals-page-actions" aria-label="Goal actions">
-          <button type="button" data-idp-action="goal">New goal</button>
-        </div>
-      ` : ""}
       <div class="idp-goals-board">
         ${renderGoalSlots(goals, detail, canEdit, options)}
       </div>

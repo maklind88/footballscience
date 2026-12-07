@@ -236,8 +236,13 @@ for (const width of [1450, 390]) {
     ];
     await openGoals();
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
+    await expect(page.locator(".idp-profile-goals-page").getByRole("button", { name: /^new goal$/i })).toHaveCount(0);
     await expect(statusBadges).toHaveText(["paused"]);
     await expect(placeholders).toHaveCount(0);
+    await page.getByLabel("Open quick actions").click();
+    await page.getByRole("menuitem", { name: "New Goal", exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
     const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
     await expect(leadership).toContainText("Organise the midfield before restarting");

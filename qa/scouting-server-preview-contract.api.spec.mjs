@@ -25,5 +25,7 @@ test("Scouting preview proof is exact-SHA, staging-only, and legacy-payload-free
   expect(spec).toContain('return route.abort("blockedbyclient")');
   expect(spec).toContain('readMode: "versioned", rowCount: 24_351, metricCount: 100');
   expect(spec).toContain("scouting-import-data\\.js");
-  expect(spec).toContain('expect(initial.source).toBe("api")');
+  expect(spec).toContain('expect(proof.database.payload.source).toBe("api")');
+  expect(spec).toContain("expect(proof.database.payload.records).toHaveLength(50)");
+  expect(spec).toContain("expect(proof.database.bytes).toBeLessThan(2_000_000)");
 });

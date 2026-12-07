@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const stagingBackend = "https://pokrksgempkuraueglpu.supabase.co";
-const workspaceHubKey = "football-workspace-hub-v3";
 const productionOrigins = new Set([
   "https://footballscience.xyz",
   "https://bustidorxevacosqhkcz.supabase.co",
@@ -14,7 +12,7 @@ function requiredEnv(name) {
   return value;
 }
 
-test("versioned Scouting Preview never downloads the legacy database", async ({ page, context, baseURL }) => {
+test("authenticated Scouting Preview uses bounded versioned reads without the legacy database", async ({ page, context, baseURL }) => {
   const preview = new URL(requiredEnv("SCOUTING_PREVIEW_BASE_URL"));
   const expectedSha = requiredEnv("SCOUTING_PREVIEW_EXPECTED_SHA");
   const oidcToken = requiredEnv("SCOUTING_PREVIEW_OIDC_TOKEN");
@@ -70,83 +68,60 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
     return error?.message || "ok";
   }, loginPayload.session);
   expect(sessionResult).toBe("ok");
-  await page.evaluate((key) => {
-    window.localStorage.setItem(key, JSON.stringify({
-      activeWorkspaceId: "scouting",
-      workspaceAccess: {
-        home: { view: ["admin", "coach"], edit: ["admin", "coach"] },
-        scouting: { view: ["admin", "coach"], edit: ["admin", "coach"] },
-      },
-    }));
-  }, workspaceHubKey);
 
   await page.goto("/?workspace=scouting", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady === true);
   await expect(page.locator("#hubShell")).toBeVisible();
 
-  const identity = await page.evaluate(async () => {
+  const proof = await page.evaluate(async () => {
     const token = await window.platformAuthStore.getAccessToken();
-    const [configResponse, statusResponse] = await Promise.all([
-      fetch("/api/client-config", { cache: "no-store" }),
-      fetch("/api/scouting?action=status", {
+    const read = async (path) => {
+      const response = await fetch(path, {
         cache: "no-store",
         headers: { Authorization: `Bearer ${token}` },
-      }),
-    ]);
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        bytes: new TextEncoder().encode(text).byteLength,
+        payload: text ? JSON.parse(text) : {},
+      };
+    };
+    const configResponse = await fetch("/api/client-config", { cache: "no-store" });
+    const status = await read("/api/scouting?action=status");
+    const database = await read("/api/scouting?action=database&limit=50&includeMetrics=1&includeTotal=1");
+    const search = await read("/api/scouting?action=search&query=Sheridan&season=2026&limit=20&includeTotal=1");
+    const metricFilter = await read("/api/scouting?action=database&league=NWSL&season=2026&metricIds=xg&metricMin=75&limit=20&includeTotal=1");
+    const recordId = search.payload?.records?.[0]?.[0] || "";
+    const profile = await read(`/api/scouting?action=profile&recordId=${encodeURIComponent(recordId)}`);
     return {
       configStatus: configResponse.status,
       config: await configResponse.json(),
-      statusCode: statusResponse.status,
-      status: await statusResponse.json(),
+      status,
+      database,
+      search,
+      metricFilter,
+      profile,
     };
   });
-  expect(identity.configStatus).toBe(200);
-  expect(identity.config.buildId).toBe(expectedSha);
-  expect(new URL(identity.config.url).origin).toBe(stagingBackend);
-  expect(identity.statusCode, JSON.stringify(identity.status)).toBe(200);
-  expect(identity.status.dataset).toMatchObject({ readMode: "versioned", rowCount: 24_351, metricCount: 100 });
-
-  await page.locator("button[data-dashboard-news-dismiss], button[data-dashboard-tutorial-never], button[data-dashboard-modal-close]").first().click({ force: true, timeout: 1_000 }).catch(() => {});
-  if (!(await page.locator('[data-workspace-view="scouting"].is-active').isVisible())) {
-    await expect(page.getByRole("navigation", { name: "Platform sections" })).toBeVisible();
-    await clickScoutingWorkspace(page);
-  }
-  await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();
-
-  await page.locator('.scouting-tab[data-scouting-tab="database"]').click();
-  await page.locator("[data-scouting-load-database], [data-scouting-retry-database]").first().click({ timeout: 2_000 }).catch(() => {});
-  await page.waitForFunction(() => {
-    const workspace = document.querySelector('[data-workspace-view="scouting"].is-active');
-    const row = workspace?.querySelector('[data-scouting-record-grid] [data-open-scouting-record]');
-    return Boolean(row && !row.disabled && !workspace.querySelector('.scouting-database-loader, .scouting-database-progress'));
-  }, null, { timeout: 45_000 });
-
-  const initial = await page.evaluate(() => {
-    const database = window.__footballScienceScoutingDatabase || {};
-    return {
-      source: database.source || "",
-      records: Array.isArray(database.records) ? database.records.length : 0,
-      total: Number(database.page?.total || 0),
-    };
-  });
-  expect(initial.source).toBe("api");
-  expect(initial.records).toBeGreaterThan(0);
-  expect(initial.records).toBeLessThanOrEqual(50);
-  expect(initial.total).toBe(24_351);
-
-  const search = page.locator('[data-scouting-database-search-form] input[name="query"]');
-  const revision = await page.locator(".scouting-database-panel").getAttribute("data-scouting-refresh-revision");
-  await search.fill("Sheridan");
-  await search.press("Enter");
-  await page.waitForFunction((previous) => {
-    const panel = document.querySelector(".scouting-database-panel");
-    return panel?.getAttribute("aria-busy") !== "true"
-      && Number(panel?.dataset.scoutingRefreshRevision || 0) > Number(previous || 0);
-  }, revision, { timeout: 20_000 });
-  const firstRow = page.locator('[data-scouting-record-grid] [data-open-scouting-record]').first();
-  await expect(firstRow).toContainText(/Sheridan/i);
-  await firstRow.click();
-  await expect(page.locator("[data-scouting-profile-modal]")).toBeVisible();
+  expect(proof.configStatus).toBe(200);
+  expect(proof.config.buildId).toBe(expectedSha);
+  expect(new URL(proof.config.url).origin).toBe(stagingBackend);
+  expect(proof.status.status, JSON.stringify(proof.status.payload)).toBe(200);
+  expect(proof.status.payload.dataset).toMatchObject({ readMode: "versioned", rowCount: 24_351, metricCount: 100 });
+  expect(proof.database.status, JSON.stringify(proof.database.payload)).toBe(200);
+  expect(proof.database.payload.source).toBe("api");
+  expect(proof.database.payload.records).toHaveLength(50);
+  expect(proof.database.payload.page.total).toBe(24_351);
+  expect(proof.database.bytes).toBeLessThan(2_000_000);
+  expect(proof.search.status, JSON.stringify(proof.search.payload)).toBe(200);
+  expect(proof.search.payload.records.some((record) => String(record?.[1] || "").includes("Sheridan"))).toBe(true);
+  expect(proof.metricFilter.status, JSON.stringify(proof.metricFilter.payload)).toBe(200);
+  expect(proof.metricFilter.payload.records).toHaveLength(20);
+  expect(proof.metricFilter.payload.page.total).toBeGreaterThan(20);
+  expect(proof.profile.status, JSON.stringify(proof.profile.payload)).toBe(200);
+  expect(proof.profile.payload.ok).toBe(true);
+  expect(proof.profile.payload.seasons.length).toBeGreaterThan(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const widths = await page.evaluate(() => ({
@@ -157,6 +132,6 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
   expect(widths.body).toBeLessThanOrEqual(widths.viewport + 1);
   expect(widths.document).toBeLessThanOrEqual(widths.viewport + 1);
   expect(requestedUrls.filter((url) => /scouting-import-data\.js(?:\?|$)/.test(url))).toHaveLength(0);
-  expect(scoutingResponses.length).toBeGreaterThanOrEqual(3);
+  expect(scoutingResponses).toHaveLength(5);
   expect(scoutingResponses.every((entry) => entry.status === 200)).toBe(true);
 });

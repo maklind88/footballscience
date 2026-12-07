@@ -262,7 +262,8 @@ test("Scouting database keeps source enrichment behind one visual player databas
   expect(pagingRenderer).toContain('data-scouting-page-cursor');
   expect(workspace).toContain("scoutingDatabasePagingRenderer.render(paging)");
   expect(workspace).toContain("scoutingDatabaseResultsService.getResultsMarkup()");
-  expect(resultsService).toContain("No players match these filters yet.");
+  expect(resultsService).toContain("No matching players");
+  expect(resultsService).toContain("data-scouting-clear-all-filters");
   expect(workspace).toContain("renderScoutingFootballScienceDbPanel");
   expect(workspace).toContain("renderFootballScienceDbQualityPanel");
   expect(qualityService).toContain('action: "quality"');

@@ -83,12 +83,6 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
   await page.goto("/?workspace=scouting", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady === true);
   await expect(page.locator("#hubShell")).toBeVisible();
-  await page.locator("button[data-dashboard-news-dismiss], button[data-dashboard-tutorial-never], button[data-dashboard-modal-close]").first().click({ force: true, timeout: 1_000 }).catch(() => {});
-  if (!(await page.locator('[data-workspace-view="scouting"].is-active').isVisible())) {
-    await expect(page.getByRole("navigation", { name: "Platform sections" })).toBeVisible();
-    await clickScoutingWorkspace(page);
-  }
-  await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();
 
   const identity = await page.evaluate(async () => {
     const token = await window.platformAuthStore.getAccessToken();
@@ -109,8 +103,15 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
   expect(identity.configStatus).toBe(200);
   expect(identity.config.buildId).toBe(expectedSha);
   expect(new URL(identity.config.url).origin).toBe(stagingBackend);
-  expect(identity.statusCode).toBe(200);
+  expect(identity.statusCode, JSON.stringify(identity.status)).toBe(200);
   expect(identity.status.dataset).toMatchObject({ readMode: "versioned", rowCount: 24_351, metricCount: 100 });
+
+  await page.locator("button[data-dashboard-news-dismiss], button[data-dashboard-tutorial-never], button[data-dashboard-modal-close]").first().click({ force: true, timeout: 1_000 }).catch(() => {});
+  if (!(await page.locator('[data-workspace-view="scouting"].is-active').isVisible())) {
+    await expect(page.getByRole("navigation", { name: "Platform sections" })).toBeVisible();
+    await clickScoutingWorkspace(page);
+  }
+  await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();
 
   await page.locator('.scouting-tab[data-scouting-tab="database"]').click();
   await page.locator("[data-scouting-load-database], [data-scouting-retry-database]").first().click({ timeout: 2_000 }).catch(() => {});

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const stagingBackend = "https://pokrksgempkuraueglpu.supabase.co";
+const workspaceHubKey = "football-workspace-hub-v3";
 const productionOrigins = new Set([
   "https://footballscience.xyz",
   "https://bustidorxevacosqhkcz.supabase.co",
@@ -69,12 +70,22 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
     return error?.message || "ok";
   }, loginPayload.session);
   expect(sessionResult).toBe("ok");
+  await page.evaluate((key) => {
+    window.localStorage.setItem(key, JSON.stringify({
+      activeWorkspaceId: "scouting",
+      workspaceAccess: {
+        home: { view: ["admin", "coach"], edit: ["admin", "coach"] },
+        scouting: { view: ["admin", "coach"], edit: ["admin", "coach"] },
+      },
+    }));
+  }, workspaceHubKey);
 
   await page.goto("/?workspace=scouting", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady === true);
   await expect(page.locator("#hubShell")).toBeVisible();
   await page.locator("button[data-dashboard-news-dismiss], button[data-dashboard-tutorial-never], button[data-dashboard-modal-close]").first().click({ force: true, timeout: 1_000 }).catch(() => {});
   if (!(await page.locator('[data-workspace-view="scouting"].is-active').isVisible())) {
+    await expect(page.getByRole("navigation", { name: "Platform sections" })).toBeVisible();
     await clickScoutingWorkspace(page);
   }
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();

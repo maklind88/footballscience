@@ -71,7 +71,7 @@ export function mountIdpFocusDialog(dialog) {
 
 export function restoreIdpActionTrigger(root, trigger) {
   if (!root || !trigger) return;
-  const attribute = ["data-idp-edit-focus", "data-idp-edit-evidence", "data-idp-goal-checkin", "data-idp-action", "data-idp-clip-play", "data-idp-clip-play-selected", "data-idp-profile-view"]
+  const attribute = ["data-idp-edit-focus", "data-idp-edit-evidence", "data-idp-edit-goal", "data-idp-goal-checkin", "data-idp-action", "data-idp-clip-play", "data-idp-clip-play-selected", "data-idp-profile-view"]
     .find((name) => trigger.hasAttribute(name));
   if (!attribute) return;
   const menu = trigger.closest("details")?.className;
@@ -80,7 +80,10 @@ export function restoreIdpActionTrigger(root, trigger) {
     && element.closest("details")?.className === menu
     && element.dataset.idpActionDefault === trigger.dataset.idpActionDefault);
   const closedMenu = next?.closest("details:not([open])");
-  (closedMenu?.querySelector("summary") || next)?.focus({ preventScroll: true });
+  const activeTab = !next && attribute === "data-idp-edit-goal"
+    ? root.querySelector('.idp-profile-menu [data-idp-profile-view][aria-pressed="true"]')
+    : null;
+  (closedMenu?.querySelector("summary") || next || activeTab)?.focus({ preventScroll: true });
 }
 
 export async function archiveIdpFocusFromEditor(trigger, runtime, confirm) {

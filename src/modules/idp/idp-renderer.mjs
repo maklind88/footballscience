@@ -1148,6 +1148,7 @@ function goalFormValue(value = "") {
 
 function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", initialRole = "") {
   const goalId = goal?.id || "";
+  const isEditing = mode === "edit-goal";
   const preferredRole = mode === "leadership-goal" ? "leadership" : initialRole;
   const selectedRole = goalSlotRole(goal || { goalRole: preferredRole });
   const isLeadership = selectedRole === "leadership";
@@ -1155,6 +1156,26 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
   const selectedCategory = goalCategories.includes(category) ? category : "Tactical";
   const defaultFocusId = !isLeadership && focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const focusId = goal ? goal.focusId || "" : defaultFocusId;
+  const target = isEditing ? goal?.targetValue : isLeadership ? 2 : 3;
+  const description = `
+    <label class="idp-goal-description-field idp-form-wide">
+      <span>Why it matters</span>
+      <textarea name="description" rows="3" placeholder="What should change in the player's game?">${escapeHtml(goal?.description ?? "")}</textarea>
+    </label>
+  `;
+  const goalContext = `
+    <div class="idp-goal-context">
+      <label class="idp-goal-role-field">
+        <span>Goal type</span>
+        <select name="goalRole">${optionList(idpGoalRoles, selectedRole, goalRoleLabel)}</select>
+      </label>
+      <label class="idp-goal-category-field">
+        <span>Category</span>
+        <select name="category">${optionList(goalCategories, selectedCategory)}</select>
+      </label>
+      ${renderFocusSelect(detail, focusId)}
+    </div>
+  `;
   return `
     <form class="idp-action-form idp-goal-form" data-idp-save-goal>
       <input type="hidden" name="goalId" value="${escapeHtml(goalId)}">
@@ -1164,17 +1185,8 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
           <span>Goal</span>
           <input name="title" value="${escapeHtml(goal?.title || (isLeadership ? "Own the next on-pitch action" : ""))}" placeholder="Measurable player goal" required>
         </label>
-        <div class="idp-goal-context">
-          <label class="idp-goal-role-field">
-            <span>Goal type</span>
-            <select name="goalRole">${optionList(idpGoalRoles, selectedRole, goalRoleLabel)}</select>
-          </label>
-          <label class="idp-goal-category-field">
-            <span>Category</span>
-            <select name="category">${optionList(goalCategories, selectedCategory)}</select>
-          </label>
-          ${renderFocusSelect(detail, focusId)}
-        </div>
+        ${isEditing ? description : ""}
+        ${isEditing ? "" : goalContext}
         <section class="idp-goal-tracking" aria-labelledby="idp-goal-tracking-title">
           <h3 id="idp-goal-tracking-title">Tracking</h3>
           <div class="idp-goal-measures">
@@ -1182,17 +1194,15 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
               <span>Metric</span>
               <input name="metricLabel" value="${escapeHtml(goal?.metricLabel || (isLeadership ? "Leadership moments" : "Coach observations"))}" placeholder="Metric label">
             </label>
-            <label><span>Target</span><input name="targetValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.targetValue ?? (isLeadership ? 2 : 3)))}"></label>
+            <label><span>Target</span><input name="targetValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(target))}"></label>
             <label><span>Cadence</span><select name="cadence">${optionList(idpGoalCadences, goal?.cadence || "weekly", goalMetricLabel)}</select></label>
           </div>
         </section>
+        ${isEditing ? goalContext : ""}
         <details class="idp-goal-more">
-          <summary>More options</summary>
+          <summary>${isEditing ? "Advanced settings" : "More options"}</summary>
           <div class="idp-goal-extra-fields">
-            <label class="idp-form-wide">
-              <span>Why it matters</span>
-              <textarea name="description" rows="3" placeholder="What should change in the player's game?">${escapeHtml(goal?.description || "")}</textarea>
-            </label>
+            ${isEditing ? "" : description}
             <label><span>Metric type</span><select name="metricType">${optionList(idpGoalMetricTypes, goal?.metricType || "observation", goalMetricLabel)}</select></label>
             <label><span>Unit</span><input name="unit" value="${escapeHtml(goal?.unit || "")}" placeholder="%, reps, /10"></label>
             <label><span>Baseline</span><input name="baselineValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal?.baselineValue))}"></label>
@@ -1313,9 +1323,12 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     });
   }
   if (["goal", "leadership-goal", "edit-goal"].includes(mode)) {
+    const isEditing = mode === "edit-goal";
     return renderFormDialog({
-      title, playerName: profile.playerName, className: "idp-goal-dialog",
-      form: renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault),
+      title, playerName: profile.playerName, className: `idp-goal-dialog${isEditing ? " idp-goal-edit-dialog" : ""}`,
+      form: isEditing && !editingGoal?.id
+        ? `<div class="idp-form-dialog-body">This goal is no longer available.</div>`
+        : renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault),
     });
   }
   if (mode === "evidence" || mode === "edit-evidence") {

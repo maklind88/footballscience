@@ -1736,6 +1736,12 @@ test("idp renderer separates the overview from the player development profile", 
   );
   expect(goalCheckinHtml).toContain("data-idp-add-goal-checkin");
   expect(goalCheckinHtml).toContain("Current value");
+  const removedGoalHtml = renderIdpWorkspace(
+    { ...checkinState, ui: { ...checkinState.ui, actionMode: "edit-goal", editGoalId: "removed-goal" } },
+    staffOptions
+  );
+  expect(removedGoalHtml).toContain("This goal is no longer available.");
+  expect(removedGoalHtml).not.toContain("data-idp-save-goal");
   const readOnlyHtml = renderIdpWorkspace(profileState, { ...staffOptions, canEdit: false });
   expect(readOnlyHtml).not.toContain("data-idp-edit-evidence");
   expect(readOnlyHtml).not.toContain("data-idp-delete-evidence");

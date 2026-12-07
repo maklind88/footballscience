@@ -706,6 +706,7 @@ export function handleClick(event) {
   const editGoalTrigger = event?.target?.closest?.("[data-idp-edit-goal]");
   if (editGoalTrigger) {
     event?.preventDefault?.();
+    if (runtime) runtime.formDialogTrigger = editGoalTrigger;
     runtime?.store.setState({ ui: { actionMode: "edit-goal", editGoalId: editGoalTrigger.dataset.idpEditGoal || "", error: "", message: "" } });
     return;
   }

@@ -615,6 +615,19 @@ export function createIdpActions({ store, api, context = {} }) {
     await refreshSelectedPlayer();
   }
 
+  async function finishGoalWrite(playerId, message) {
+    if (selectedPlayerIdFromState(store.getState()) !== playerId) return;
+    let error = "";
+    try {
+      await refreshSelectedPlayer();
+    } catch {
+      error = `${message} Reload the player profile to see the update.`;
+    }
+    if (selectedPlayerIdFromState(store.getState()) === playerId) {
+      store.setState({ ui: { actionMode: "", editGoalId: "", message: error ? "" : message, error } });
+    }
+  }
+
   async function saveGoal(formData) {
     const playerId = selectedPlayerIdFromState(store.getState());
     const detail = store.getState().playerDetail;
@@ -648,8 +661,7 @@ export function createIdpActions({ store, api, context = {} }) {
     } else {
       await api.createGoal(payload);
     }
-    store.setState({ ui: { actionMode: "", message: "Development goal saved." } });
-    await refreshSelectedPlayer();
+    await finishGoalWrite(playerId, "Development goal saved.");
   }
 
   async function addGoalCheckin(formData) {
@@ -665,15 +677,7 @@ export function createIdpActions({ store, api, context = {} }) {
       statusSnapshot: formData.get("statusSnapshot") || "",
       checkinOn: formData.get("checkinOn") || "",
     });
-    let error = "";
-    try {
-      await refreshSelectedPlayer();
-    } catch {
-      error = "Check-in saved. Reload the player profile to see it.";
-    }
-    if (selectedPlayerIdFromState(store.getState()) === playerId) {
-      store.setState({ ui: { actionMode: "", editGoalId: "", message: error ? "" : "Goal check-in added.", error } });
-    }
+    await finishGoalWrite(playerId, "Goal check-in added.");
   }
 
   async function archiveGoal(goalId = "") {

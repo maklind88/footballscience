@@ -126,6 +126,37 @@ for (const width of [1450, 390]) {
     await expect(checkin).toHaveCount(0);
     await expect(checkinTrigger).toBeFocused();
     expect(checkinWrites).toEqual([]);
+
+    const editTrigger = actions.getByRole("button", { name: "Edit", exact: true });
+    await editTrigger.press("Enter");
+    const editor = page.getByRole("dialog", { name: "Edit development goal", exact: true });
+    await expect(editor.getByRole("heading", { name: "Edit development goal", exact: true })).toBeFocused();
+    const goalTitle = editor.getByRole("textbox", { name: "Goal", exact: true });
+    await expect(goalTitle).toHaveValue(goal.title);
+    const description = editor.getByRole("textbox", { name: "Why it matters", exact: true });
+    await expect(description).toHaveValue(goal.description);
+    await expect(editor.getByRole("textbox", { name: "Metric", exact: true })).toHaveValue(goal.metricLabel);
+    await expect(editor.getByRole("spinbutton", { name: "Target", exact: true })).toHaveValue("10");
+    const titleBox = await goalTitle.boundingBox();
+    const descriptionBox = await description.boundingBox();
+    const tracking = await editor.getByRole("region", { name: "Tracking", exact: true }).boundingBox();
+    expect(titleBox.width).toBeGreaterThan((await editor.boundingBox()).width * .85);
+    expect(tracking.y).toBeGreaterThan(titleBox.y + titleBox.height);
+    if (width === 1450) {
+      expect(tracking.x).toBeGreaterThan(descriptionBox.x + descriptionBox.width);
+    } else {
+      expect(tracking.x).toBeCloseTo(descriptionBox.x);
+      expect(tracking.y).toBeGreaterThan(descriptionBox.y + descriptionBox.height);
+    }
+    await expect(editor.locator('[name="currentValue"]')).toBeHidden();
+    await expect(editor.getByRole("button", { name: "Save goal", exact: true })).toBeInViewport({ ratio: 1 });
+    const editScreenshot = testInfo.outputPath(`edit-goal-${width}.png`);
+    await editor.screenshot({ path: editScreenshot });
+    await testInfo.attach(`edit-goal-${width}.png`, { path: editScreenshot, contentType: "image/png" });
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect(editTrigger).toBeFocused();
+
     if (width === 390) await page.setViewportSize({ width, height: 850 });
     await actions.getByRole("button", { name: "Archive", exact: true }).locator("svg").click();
     const archive = page.getByRole("alertdialog", { name: "Archive goal?" });
@@ -200,7 +231,7 @@ for (const width of [1450, 390]) {
     goals = [
       goal,
       { ...goal, id: "goal-2", title: "First touch into space", category: "Technical", createdAt: "2026-12-01T18:00:00Z" },
-      { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before the restart" },
+      { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before the restart", targetValue: null },
       { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line" },
     ];
     await openGoals();
@@ -215,6 +246,7 @@ for (const width of [1450, 390]) {
     const editLeadership = page.getByRole("dialog", { name: "Edit development goal" });
     await expect(editLeadership.getByLabel("Goal type")).toHaveValue("leadership");
     await expect(editLeadership.locator('[name="category"]')).toBeHidden();
+    await expect(editLeadership.getByRole("spinbutton", { name: "Target", exact: true })).toHaveValue("");
     await editLeadership.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();

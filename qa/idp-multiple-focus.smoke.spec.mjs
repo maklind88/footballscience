@@ -341,12 +341,15 @@ for (const width of [1450, 390]) {
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("Scan before three receptions");
     expect(goals[1]).toMatchObject({ focusId: "", goalRole: "leadership", category: "Leadership" });
 
-    await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
+    const editGoalTrigger = supportingGoals.getByRole("button", { name: "Edit", exact: true });
+    await editGoalTrigger.click();
     const editGoal = page.getByRole("dialog", { name: "Edit development goal" });
     await expect(editGoal.getByLabel("Focus (optional)")).toHaveValue("secondary-focus");
+    const goalDescription = editGoal.getByRole("textbox", { name: "Why it matters", exact: true });
+    await expect(goalDescription).toBeVisible();
+    await goalDescription.fill("See the forward pass earlier.");
     await moreGoalOptions.click();
     await expect(baseline).toHaveValue("1.25");
-    await editGoal.getByRole("textbox", { name: "Why it matters", exact: true }).fill("See the forward pass earlier.");
     await moreGoalOptions.click();
     await editGoal.getByLabel("Target", { exact: true }).fill("0");
     await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
@@ -355,10 +358,12 @@ for (const width of [1450, 390]) {
     await editGoal.getByRole("button", { name: "Save goal", exact: true }).click();
     await expect(editGoal).toHaveCount(0);
     await expect(supportingGoals.locator(".idp-goal-card")).toContainText("See the forward pass earlier.");
+    await expect(editGoalTrigger).toBeFocused();
     expect(goals[0]).toMatchObject({ focusId: "secondary-focus", rowVersion: 2, targetValue: 0, baselineValue: "1.25", unit: "receptions" });
-    await supportingGoals.getByRole("button", { name: "Edit", exact: true }).click();
+    await editGoalTrigger.click();
     await expect(editGoal.getByLabel("Target", { exact: true })).toHaveValue("0");
     await editGoal.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(editGoalTrigger).toBeFocused();
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
     await page.locator("[data-idp-board-new]").click();

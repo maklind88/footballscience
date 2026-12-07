@@ -98,6 +98,20 @@
 }
 .idp-goal-more[open] summary { border-bottom: 1px solid var(--idp-line); border-radius: 9px 9px 0 0; }
 
+.idp-goal-edit-dialog { --dialog-width: 780px; }
+.idp-goal-edit-dialog .idp-goal-tracking { padding: 14px; }
+.idp-goal-edit-dialog .idp-goal-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.idp-goal-edit-dialog .idp-goal-measures > label:first-child { grid-column: 1 / -1; }
+.idp-goal-edit-dialog .idp-goal-context { padding-top: 12px; border-top: 1px solid var(--idp-line); }
+.idp-goal-edit-dialog .idp-action-form select { appearance: auto; }
+.idp-goal-edit-dialog .idp-action-form .idp-goal-description-field textarea { min-height: 84px; line-height: 1.45; }
+
+@media (min-width: 701px) {
+  .idp-goal-edit-dialog .idp-goal-dialog-body { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .idp-goal-edit-dialog :is(.idp-goal-title-field, .idp-goal-context, .idp-goal-more) { grid-column: 1 / -1; }
+  .idp-goal-edit-dialog .idp-action-form .idp-goal-description-field { align-self: stretch; grid-template-rows: auto 1fr; }
+}
+
 .idp-checkin-dialog { --dialog-width: 560px; }
 .idp-checkin-form .idp-form-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 

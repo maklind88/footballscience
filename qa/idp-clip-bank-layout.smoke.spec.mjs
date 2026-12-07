@@ -16,6 +16,7 @@ for (const width of [1450, 768, 390]) {
     const viewedStatus = new RegExp(`Viewed by the player · ${viewedTime}`);
     let clipBank = [];
     let principleSaves = 0;
+    let tagSaves = 0;
     await page.route("**/__idp-clips-test", (route) => route.fulfill({
       contentType: "text/html",
       body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"><link rel="stylesheet" href="/src/modules/idp/idp-clip-bank.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>',
@@ -28,9 +29,22 @@ for (const width of [1450, 768, 390]) {
     await page.route("**/api/idp", (route) => {
       expect(route.request().method()).toBe("POST");
       const { action, clipBankItem } = route.request().postDataJSON();
-      expect(action).toBe("update-clip-bank-principles");
       expect(clipBankItem.id).toBe(crossingLinkId);
       expect(clipBankItem.playerId).toBe(profile.playerId);
+      if (action === "update-clip-bank-classification") {
+        const current = clipBank[0];
+        expect(clipBankItem.rowVersion).toBe(current.row_version);
+        expect(clipBankItem.classification).toEqual(++tagSaves === 1
+          ? { phase: "In Possession", subPhase: "Build Up", outcome: "Development" }
+          : { subPhase: "" });
+        const metadata = { ...current.metadata, idp_clip_classification: {
+          ...current.metadata.idp_clip_classification, ...clipBankItem.classification,
+        } };
+        const row_version = current.row_version + 1;
+        clipBank[0] = { ...current, metadata, row_version };
+        return route.fulfill({ json: { clipBankItem: { id: crossingLinkId, player_id: profile.playerId, metadata, row_version } } });
+      }
+      expect(action).toBe("update-clip-bank-principles");
       principleSaves++;
       if (principleSaves === 1) return route.fulfill({ status: 503, json: { reason: "Principles could not be saved. Try again." } });
       const expected = principleSaves === 2 ? ["box-arrivals", "third-player"] : [];
@@ -200,6 +214,21 @@ for (const width of [1450, 768, 390]) {
     const closePreviewButton = preview.getByRole("button", { name: "Close preview" });
     await expect(closePreviewButton).toBeInViewport({ ratio: 1 });
     const principles = preview.getByRole("button", { name: "Principles", exact: true });
+    const editClip = preview.getByRole("button", { name: "Edit clip", exact: true });
+    const clipEditor = page.getByRole("dialog", { name: "Edit clip", exact: true });
+    const editPhase = clipEditor.getByRole("combobox", { name: "Phase", exact: true });
+    const editSubPhase = clipEditor.getByRole("combobox", { name: "Sub-Phase", exact: true });
+    const saveTags = clipEditor.getByRole("button", { name: "Save clip tags", exact: true });
+    await expect(editClip).toBeInViewport({ ratio: 1 });
+    await expect(editClip.locator("svg")).toBeVisible();
+    await editClip.click();
+    await expect(clipEditor).toBeInViewport({ ratio: 1 });
+    await expect(editSubPhase).toHaveValue("Attacking the box");
+    await expect(saveTags).toBeDisabled();
+    await clipEditor.getByRole("button", { name: "Cancel", exact: true }).focus();
+    await page.keyboard.press("Escape");
+    await expect(clipEditor).toBeHidden();
+    await expect(editClip).toBeFocused();
     await expect(principles).toHaveAccessibleDescription("1 selected");
     const previewShare = preview.getByRole("button", { name: "View delivery status", exact: true });
     const previewReceipt = previewShare.locator("[data-idp-share-seen-mark]");
@@ -328,6 +357,20 @@ for (const width of [1450, 768, 390]) {
       await expect(principles).toHaveAccessibleDescription("0 selected");
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
       await expect(crossing.getByText("Third Player", { exact: true })).toHaveCount(0);
+
+      await editClip.click();
+      await editPhase.selectOption("In Possession");
+      await editSubPhase.selectOption("Build Up");
+      await clipEditor.getByRole("combobox", { name: "Outcome", exact: true }).selectOption("Development");
+      await saveTags.click();
+      await expect(clipEditor).toBeHidden();
+      await expect(preview.getByText("Build Up / In Possession", { exact: true })).toBeVisible();
+      await expect(subPhaseValue).toHaveText("Build Up");
+      await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
+      await expect(video).toHaveAttribute("data-test-retained-node", "true");
+      expect(await video.evaluate((element) => element.currentTime)).toBe(2);
+      await expect(speed).toHaveValue("2");
+      await expect(editClip).toBeFocused();
     }
     await preview.getByRole("button", { name: "Close preview" }).click();
     await expect(preview).toBeHidden();
@@ -341,7 +384,7 @@ for (const width of [1450, 768, 390]) {
     await bank.getByRole("searchbox").fill("Crossing");
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(1);
     await expect(bank).toContainText("1 of 2 clips");
-    await bank.getByRole("searchbox").fill("Attacking the box");
+    await bank.getByRole("searchbox").fill(exerciseLocalPlayback ? "Build Up" : "Attacking the box");
     await expect(crossing).toBeVisible();
     await expect(defending).toHaveCount(0);
     await bank.getByRole("searchbox").fill("no-match");
@@ -371,6 +414,7 @@ for (const width of [1450, 768, 390]) {
     expect(await screenHeight()).toBeCloseTo(beforeQueue);
     await clipQueue.getByRole("button", { name: /NCC - Denver/ }).click();
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("NCC - Denver");
+    await expect(editClip).toHaveCount(0);
     await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
     await expect(previewReceipt).toBeVisible();
     await expect(previewShare).toHaveAccessibleDescription(viewedTooltip);
@@ -394,6 +438,19 @@ for (const width of [1450, 768, 390]) {
       await openBank();
       await expect(crossing.getByText("Third Player", { exact: true })).toHaveCount(0);
       expect(principleSaves).toBe(3);
+      await expect(subPhaseValue).toHaveText("Build Up");
+      await play.click();
+      await editClip.click();
+      await editSubPhase.selectOption("");
+      await saveTags.click();
+      await expect(clipEditor).toBeHidden();
+      await expect(preview.getByText("In Possession", { exact: true })).toBeVisible();
+      await expect(subPhase).toHaveCount(0);
+      await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
+      await preview.getByRole("button", { name: "Close preview" }).click();
+      await bank.getByRole("searchbox").fill("Build Up");
+      await expect(bank.getByRole("status")).toHaveText("No clips match this search.");
+      expect(tagSaves).toBe(2);
     }
 
     const outcomes = ["Development", "Positive", "Neutral"];

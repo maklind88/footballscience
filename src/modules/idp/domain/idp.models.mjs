@@ -1,5 +1,6 @@
 import { uniqueMiniGamePrincipleIds } from "../../video-analysis/services/miniGamePrincipleService.js";
 import { IDP_CLIP_PRINCIPLE_IDS_KEY, MAX_IDP_CLIP_PRINCIPLES, normalizeIdpClipPrincipleIds } from "../idp-clip-principles.mjs";
+import { IDP_CLIP_CLASSIFICATION_KEY, normalizeIdpClipClassification } from "./idp-clip-classification.mjs";
 import {
   idpClipBankStatuses,
   idpDevelopmentCategories,
@@ -364,6 +365,7 @@ export function normalizeIdpClipBankItem(value = {}) {
     clipInstanceId: normalizeText(value.clipInstanceId || value.clip_instance_id || value.clipId, 160),
     rowVersion: normalizeNumber(value.rowVersion ?? value.row_version),
     idpPrincipleIds: normalizeIdpClipPrincipleIds(value.idpPrincipleIds ?? value.metadata?.[IDP_CLIP_PRINCIPLE_IDS_KEY]),
+    idpClassification: normalizeIdpClipClassification(value.idpClassification ?? value.metadata?.[IDP_CLIP_CLASSIFICATION_KEY]),
     linkedFocusId: normalizeText(value.linkedFocusId || value.linked_focus_id, 160),
     status: pickOption(value.status, idpClipBankStatuses, "New"),
     sourceModule: normalizeText(value.sourceModule || value.source_module || "video-analysis", 80),

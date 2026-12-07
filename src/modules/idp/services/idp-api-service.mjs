@@ -60,6 +60,8 @@ export function createIdpApiService(context = {}) {
     reviewClipBank: (clipBankItem) => request("/api/idp", { method: "POST", body: { action: "review-clip-bank", clipBankItem } }),
     updateClipBankPrinciples: (clipBankItem) =>
       request("/api/idp", { method: "POST", body: { action: "update-clip-bank-principles", clipBankItem } }),
+    updateClipBankClassification: (clipBankItem) =>
+      request("/api/idp", { method: "POST", body: { action: "update-clip-bank-classification", clipBankItem } }),
     removeClipBankItem: (clipBankItem) => request("/api/idp", { method: "POST", body: { action: "remove-clip-bank-item", clipBankItem } }),
     createIntervention: (intervention) => request("/api/idp", { method: "POST", body: { action: "create-intervention", intervention } }),
     updateIntervention: (intervention) => request("/api/idp", { method: "POST", body: { action: "update-intervention", intervention } }),

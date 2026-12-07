@@ -12,20 +12,20 @@
   font-size: .7rem;
 }
 
-.idp-clip-preview-header [data-idp-clip-preview-close] {
+.idp-clip-preview-header :is([data-idp-clip-preview-close], [data-idp-clip-edit-open]) {
   display: grid;
   min-width: 32px;
   place-items: center;
   padding: 5px;
 }
 
-.idp-clip-preview-header [data-idp-clip-preview-close] svg,
-.idp-clip-principles-dialog header button svg {
+.idp-clip-preview-header :is([data-idp-clip-preview-close], [data-idp-clip-edit-open]) svg,
+.idp-clip-tool-dialog header button svg {
   width: 16px;
   height: 16px;
 }
 
-.idp-clip-principles-dialog {
+.idp-clip-tool-dialog {
   --principles-line: #334155;
   --principles-muted: #b7c4d7;
   --principles-control: #1e293b;
@@ -43,26 +43,25 @@
   color-scheme: dark;
 }
 
-.idp-clip-principles-dialog::backdrop { background: rgb(3 7 18 / .26); }
+.idp-clip-tool-dialog::backdrop { background: rgb(3 7 18 / .26); }
 
-.idp-clip-principles-dialog form {
+.idp-clip-tool-dialog form {
   display: grid;
   gap: 10px;
   padding: 14px;
 }
 
-.idp-clip-principles-dialog :is(header, footer) {
+.idp-clip-tool-dialog :is(header, footer) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.idp-clip-principles-dialog header { justify-content: space-between; }
+.idp-clip-tool-dialog header { justify-content: space-between; }
 
-.idp-clip-principles-dialog h2 { margin: 0; font-size: 1rem; }
+.idp-clip-tool-dialog h2 { margin: 0; font-size: 1rem; }
 
-.idp-clip-principles-dialog button,
-.idp-clip-principles-dialog input[type="search"] {
+.idp-clip-tool-dialog :is(button, input[type="search"], select) {
   min-height: 38px;
   padding: 5px 9px;
   border: 1px solid var(--principles-line);
@@ -73,16 +72,17 @@
   font-size: .82rem;
 }
 
-.idp-clip-principles-dialog header button {
+.idp-clip-tool-dialog header button {
   display: grid;
   min-width: 38px;
   place-items: center;
 }
 
-.idp-clip-principles-dialog button { cursor: pointer; }
-.idp-clip-principles-dialog button:disabled { opacity: .6; cursor: wait; }
+.idp-clip-tool-dialog button { cursor: pointer; }
+.idp-clip-tool-dialog button:disabled { opacity: .6; cursor: default; }
+.idp-clip-principles-dialog button:disabled { cursor: wait; }
 
-.idp-clip-principles-dialog :is(button, input):focus-visible {
+.idp-clip-tool-dialog :is(button, input, select):focus-visible {
   outline: 2px solid #7dd3fc;
   outline-offset: 2px;
 }
@@ -128,13 +128,33 @@
 
 .idp-clip-principles-dialog small { display: block; margin-top: 2px; }
 .idp-clip-principles-dialog footer span { margin-inline-end: auto; }
-.idp-clip-principles-dialog button[type="submit"] { background: #0f766e; border-color: #0f766e; font-weight: 700; }
-.idp-clip-principles-dialog p { margin: 0; }
-.idp-clip-principles-dialog [data-idp-clip-principles-error] { color: #fecaca; font-size: .82rem; }
+.idp-clip-tool-dialog button[type="submit"] { background: #0f766e; border-color: #0f766e; font-weight: 700; }
+.idp-clip-tool-dialog p { margin: 0; }
+.idp-clip-tool-dialog [role="alert"] { color: #fecaca; font-size: .82rem; }
+
+.idp-clip-edit-fields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.idp-clip-edit-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.idp-clip-edit-fields select { width: 100%; }
+.idp-clip-edit-dialog footer { justify-content: flex-end; }
 
 @media (max-width: 760px) {
-  .idp-clip-principles-dialog { right: 12px; }
-  .idp-clip-preview-header [data-idp-clip-preview-close] { min-width: 40px; }
-  .idp-clip-principles-dialog button { min-height: 44px; }
-  .idp-clip-principles-dialog header button { min-width: 44px; }
+  .idp-clip-tool-dialog { right: 12px; }
+  .idp-clip-preview-header :is([data-idp-clip-preview-close], [data-idp-clip-edit-open]) { min-width: 40px; }
+  .idp-clip-tool-dialog :is(button, select) { min-height: 44px; }
+  .idp-clip-tool-dialog header button { min-width: 44px; }
 }

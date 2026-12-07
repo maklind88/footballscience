@@ -1,7 +1,7 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
-import { clipEditorClassification } from "../video-analysis/timeline/timeline.clip-classification.js";
+import { idpClipClassification } from "./domain/idp-clip-classification.mjs";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
-import { idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
+import { canEditIdpClipPrinciples, idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
@@ -78,7 +78,8 @@ function eventTypeLabel(clip = {}) {
 }
 
 function tacticalTitle(clip = {}) {
-  return [clip.subPhase, clip.phase].map((item) => normalizeText(item)).filter(Boolean).join(" / ")
+  const tags = Object.hasOwn(clip.idpClassification || {}, "subPhase") ? idpClipClassification(clip) : clip;
+  return [...new Set([tags.subPhase, tags.phase].map((item) => normalizeText(item)).filter(Boolean))].join(" / ")
     || "Tagged clip";
 }
 
@@ -97,7 +98,7 @@ function clipSearchBlob(clip = {}) {
     sourceTitle(clip),
     dateLabel(clip),
     eventTypeLabel(clip),
-    clip.outcome,
+    idpClipClassification(clip).outcome,
     clip.status,
     ...principleLabels(clip),
   ].map((item) => normalizeText(item).toLowerCase()).join(" ");
@@ -119,12 +120,11 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const eventType = eventTypeLabel(clip);
   const title = eventType === "Match" ? sourceTitle(clip) : eventType;
   const date = dateLabel(clip);
-  const { subPhase } = clipEditorClassification(clip);
+  const { subPhase, outcome } = idpClipClassification(clip);
   const startTime = formatClipTime(clip.startMs);
   const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
   const duration = durationLabel(clip);
   const [principle, ...morePrinciples] = principleLabels(clip);
-  const outcome = normalizeText(clip.outcome);
   const showShare = canShare && clip.clipInstanceId;
   return `
     <article class="idp-clip-bank-row${selected ? " is-selected" : ""}">
@@ -229,15 +229,16 @@ function renderClipPreviewQueue(clips, activeIndex) {
           ${clips.map((clip, index) => {
             const active = index === activeIndex;
             const principles = principleLabels(clip).slice(0, 3);
+            const { outcome } = idpClipClassification(clip);
             return `
               <button type="button" class="idp-clip-preview-item${active ? " is-active" : ""}" data-idp-clip-preview-jump="${index}"${active ? ' aria-current="true"' : ""}>
                 <span class="idp-clip-preview-item__order">${index + 1}</span>
                 <span class="idp-clip-preview-item__body">
                   <strong>${escapeHtml(tacticalTitle(clip))}</strong>
                   <small>${escapeHtml([sourceMeta(clip), formatClipTime(clip.startMs), durationLabel(clip)].filter(Boolean).join(" · "))}</small>
-                  ${principles.length || clip.outcome ? `<span class="idp-clip-preview-item__tags">
+                  ${principles.length || outcome ? `<span class="idp-clip-preview-item__tags">
                     ${principles.map((label) => `<i>${escapeHtml(label)}</i>`).join("")}
-                    ${clip.outcome ? `<i>${escapeHtml(clip.outcome)}</i>` : ""}
+                    ${outcome ? `<i>${escapeHtml(outcome)}</i>` : ""}
                   </span>` : ""}
                 </span>
               </button>
@@ -249,7 +250,7 @@ function renderClipPreviewQueue(clips, activeIndex) {
   `;
 }
 
-export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = false) {
+export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = false, canEdit = false) {
   if (!ui.clipPreviewOpen) return "";
   const clips = sortClipBankItems(detail.clipBank || []);
   const queueIds = Array.isArray(ui.clipPreviewQueueIds) ? ui.clipPreviewQueueIds : [];
@@ -262,6 +263,8 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
   const canReconnect = new Set(["browser-unplayable", "error", "missing", "missing-file", "missing-handle", "missing-metadata", "permission-needed"]).has(normalizeText(ui.clipPreviewStatus));
   const hasQueue = queueClips.length > 1;
   const principleCount = idpClipBankPrincipleSelection(activeClip).length;
+  const canEditTags = canEdit && detail.profile?.status?.toLowerCase() !== "none" && activeClip.rowVersion
+    && activeClip.playerId === detail.profile?.playerId && canEditIdpClipPrinciples(activeClip.status);
   return `
     <div class="idp-clip-preview-layer" data-idp-clip-preview-layer>
       <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Player Clip Bank review player" aria-keyshortcuts="Space">
@@ -276,6 +279,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
             </div>
             <div class="idp-clip-preview-header-actions">
               ${renderClipPreviewQueue(queueClips, activeIndex)}
+              ${canEditTags ? `<button type="button" data-idp-clip-edit-open aria-label="Edit clip" title="Edit clip tags" aria-haspopup="dialog">${playerHeaderIcon("pencil")}</button>` : ""}
               ${clipKey(activeClip) ? `<button type="button" data-idp-clip-principles-open aria-haspopup="dialog"
                 aria-description="${principleCount} selected">Principles
                 ${principleCount ? `<span aria-hidden="true">${principleCount}</span>` : ""}</button>` : ""}

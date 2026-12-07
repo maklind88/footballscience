@@ -119,7 +119,7 @@ export function openIdpClipPrinciples(trigger, runtime) {
   const canEdit = runtime.context.canEdit?.() && playerDetail?.profile?.status?.toLowerCase() !== "none"
     && Boolean(clip.rowVersion) && canEditIdpClipPrinciples(clip.status);
   const dialog = doc.createElement("dialog");
-  dialog.className = "idp-clip-principles-dialog";
+  dialog.className = "idp-clip-tool-dialog idp-clip-principles-dialog";
   dialog.setAttribute("aria-labelledby", "idp-clip-principles-title");
   dialog.innerHTML = renderForm(new Set(idpClipBankPrincipleSelection(clip)), canEdit);
   const form = dialog.querySelector("form");

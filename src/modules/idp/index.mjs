@@ -1,4 +1,5 @@
 import { openIdpClipPrinciples } from "./idp-clip-principles-dialog.mjs";
+import { openIdpClipEditor } from "./idp-clip-edit-dialog.mjs";
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
 import { archiveIdpFocusFromEditor, mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
@@ -386,7 +387,7 @@ function isTextEntryTarget(target) {
 
 function handleClipPreviewKeyboardDown(event, activeRuntime = runtime) {
   if (!activeRuntime?.store?.getState?.()?.ui?.clipPreviewOpen || isTextEntryTarget(event?.target)
-    || event.target?.closest?.("dialog:is(.idp-clip-principles-dialog, .idp-clip-share-dialog)")) return;
+    || event.target?.closest?.("dialog:is(.idp-clip-tool-dialog, .idp-clip-share-dialog)")) return;
   const key = String(event?.key || "");
   if (key === "Escape") {
     event.preventDefault?.();
@@ -576,6 +577,12 @@ export function handleClick(event) {
   const openFilterMenu = runtime?.store.getState?.()?.ui?.openFilterMenu || "";
   if (openFilterMenu && !event?.target?.closest?.("[data-idp-filter-shell]")) {
     runtime?.store.setState({ ui: { openFilterMenu: "" } });
+    return;
+  }
+  const clipEdit = event?.target?.closest?.("[data-idp-clip-edit-open]");
+  if (clipEdit) {
+    event.preventDefault();
+    openIdpClipEditor(clipEdit, runtime);
     return;
   }
   const clipPrinciples = event?.target?.closest?.("[data-idp-clip-principles-open]");

@@ -1,4 +1,4 @@
-import { canEditIdpClipPrinciples, normalizeIdpClipPrincipleIds } from "./idp-clip-principles.mjs";
+import { createClipBankEditActions } from "./idp-clip-bank-edit-actions.mjs";
 import {
   buildIdpDashboardFromSquadState,
   buildLegacyPlayerDetail,
@@ -472,41 +472,6 @@ export function createIdpActions({ store, api, context = {} }) {
     await refreshSelectedPlayer();
   }
 
-  function applyClipPrinciplesRow(updated) {
-    const { ui, playerDetail } = store.getState();
-    if (!updated.playerId || ui.selectedPlayerId !== updated.playerId || playerDetail?.profile?.playerId !== updated.playerId) return;
-    const clip = playerDetail.clipBank.find((item) => item.id === updated.id);
-    if (!clip || updated.rowVersion <= clip.rowVersion) return;
-    const { idpPrincipleIds, rowVersion } = updated;
-    store.setState({ playerDetail: { ...playerDetail, clipBank: playerDetail.clipBank.map((item) =>
-      item === clip ? { ...item, idpPrincipleIds, rowVersion } : item) } });
-  }
-
-  async function updateClipBankPrinciples({ id, playerId, rowVersion, principleIds }) {
-    const { ui, playerDetail } = store.getState();
-    const clip = playerDetail?.clipBank.find((item) => item.id === id && item.playerId === playerId);
-    const ids = normalizeIdpClipPrincipleIds(principleIds);
-    if (!context.canEdit?.() || ui.selectedPlayerId !== playerId || playerDetail?.profile?.playerId !== playerId
-      || isInactiveIdpProfile(playerDetail.profile) || !clip?.rowVersion || !canEditIdpClipPrinciples(clip.status) || !ids) {
-      throw new Error("These principles cannot be edited.");
-    }
-    if (clip.rowVersion !== rowVersion) throw new Error("This clip changed. Reopen Principles to review the latest selection.");
-    try {
-      const payload = await api.updateClipBankPrinciples({ id, playerId, rowVersion, principleIds: ids });
-      const updated = normalizeIdpClipBankItem(payload.clipBankItem || {});
-      if (updated.id !== id || updated.playerId !== playerId || updated.rowVersion <= rowVersion || updated.idpPrincipleIds === null) {
-        throw new Error("Could not confirm the saved principles.");
-      }
-      applyClipPrinciplesRow(updated);
-    } catch (error) {
-      if (error?.status !== 409) throw error;
-      const latest = await api.loadPlayer(playerId).catch(() => null);
-      const latestClip = latest?.clipBank?.find((item) => item.id === id);
-      if (latestClip) applyClipPrinciplesRow(normalizeIdpClipBankItem(latestClip));
-      throw new Error("This clip changed. Reopen Principles to review the latest selection.");
-    }
-  }
-
   async function removeClipBankItem(clipBankItemId = "") {
     const playerId = selectedPlayerIdFromState(store.getState());
     const safeClipBankItemId = normalizeText(clipBankItemId, 160);
@@ -709,6 +674,6 @@ export function createIdpActions({ store, api, context = {} }) {
     saveGoal,
     selectPlayer,
     updateEvidence,
-    updateClipBankPrinciples,
+    ...createClipBankEditActions({ store, api, context }),
   };
 }

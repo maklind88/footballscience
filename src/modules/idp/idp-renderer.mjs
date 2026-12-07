@@ -1777,7 +1777,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
       </section>
       `}
       ${renderActionOverlay(state, focus, canEdit && !idpInactive, options)}
-      ${renderIdpClipPreviewOverlay(detail, state.ui || {}, canShare)}
+      ${renderIdpClipPreviewOverlay(detail, state.ui || {}, canShare, canEdit)}
     </section>
   `;
 }

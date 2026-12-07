@@ -126,15 +126,21 @@
   accent-color: #14b8a6;
 }
 
-.idp-clip-principles-dialog small,
 .idp-clip-principles-dialog [data-idp-clip-principles-count],
 .idp-clip-principles-dialog [data-idp-clip-principles-empty] {
   color: var(--principles-muted);
   font-size: .75rem;
 }
 
-.idp-clip-principles-dialog small { display: block; margin-top: 2px; }
-.idp-clip-principles-dialog .is-sub-phase-filtered small { display: none; }
+.idp-clip-principles-dialog [data-idp-principle-group] > h3 {
+  margin: 0;
+  padding: 8px;
+  border-bottom: 1px solid var(--principles-line);
+  color: var(--principles-muted);
+  font-size: .74rem;
+}
+
+.idp-clip-principles-dialog .is-sub-phase-filtered h3 { display: none; }
 .idp-clip-principles-dialog footer span { margin-inline-end: auto; }
 .idp-clip-tool-dialog button[type="submit"] { background: #0f766e; border-color: #0f766e; font-weight: 700; }
 .idp-clip-tool-dialog p { margin: 0; }

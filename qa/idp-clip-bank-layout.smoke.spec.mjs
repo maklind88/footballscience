@@ -47,8 +47,8 @@ for (const width of [1450, 768, 390]) {
       expect(action).toBe("update-clip-bank-principles");
       principleSaves++;
       if (principleSaves === 1) return route.fulfill({ status: 503, json: { reason: "Principles could not be saved. Try again." } });
-      const expected = principleSaves === 2 ? ["box-arrivals", "third-player"] : [];
-      expect(clipBankItem.principleIds.slice().sort()).toEqual(expected);
+      const expected = principleSaves === 2 ? ["third-player", "provoke-press"] : [];
+      expect(clipBankItem.principleIds).toEqual(expected);
       expect(clipBankItem.rowVersion).toBe(principleSaves - 1);
       const metadata = { idp_clip_principle_ids: clipBankItem.principleIds };
       const row_version = clipBankItem.rowVersion + 1;
@@ -279,7 +279,18 @@ for (const width of [1450, 768, 390]) {
     const pickerCloseBox = await picker.getByRole("button", { name: "Close principles" }).boundingBox();
     expect(filterBox.x + filterBox.width).toBeLessThan(pickerCloseBox.x);
     await expect(subPhaseFilter).toHaveValue("");
+    const phaseNames = [
+      "Build with GK", "Build Up", "Creating Phase", "Finishing Phase",
+      "High Press vs GK & High Press", "Block Defending", "Box Defending",
+      "Offensive Transition", "Defensive Transition", "Goalkicks (Off)",
+      "Offensive Set Pieces", "Defensive Set Pieces", "Throw Ins (Off)", "Throw Ins (Def)",
+    ];
+    const phaseHeadings = picker.getByRole("heading", { level: 3 });
+    await expect(phaseHeadings).toHaveText([...phaseNames, "Football Science Core"]);
+    await expect(subPhaseFilter.locator("option")).toHaveText(["All sub-phases", ...phaseNames]);
+    await expect(picker.getByRole("checkbox", { name: "Drive past press", exact: true })).toHaveCount(1);
     await subPhaseFilter.selectOption("build-up");
+    await expect(phaseHeadings).toHaveCount(0);
     await expect(picker.getByRole("checkbox", { name: "Provoke press", exact: true })).toBeVisible();
     await principleSearch.fill("drive past press");
     const drivePastPress = picker.getByRole("checkbox", { name: /Drive past press/ });
@@ -366,21 +377,21 @@ for (const width of [1450, 768, 390]) {
       });
       await principles.click();
       await expect(picker.getByRole("checkbox", { name: /Third Player/ })).toBeChecked();
-      await principleSearch.fill("box arrivals");
-      const boxArrivals = picker.getByRole("checkbox", { name: /Box Arrivals/ });
-      await boxArrivals.check();
+      await principleSearch.fill("provoke press");
+      const provokePress = picker.getByRole("checkbox", { name: "Provoke press", exact: true });
+      await provokePress.check();
       await expect(selectedCount).toHaveText("2 selected");
-      await subPhaseFilter.selectOption("build-up");
+      await subPhaseFilter.selectOption("finishing-phase");
       await expect(picker.getByText("No matching principles.", { exact: true })).toBeVisible();
       const savePrinciples = picker.getByRole("button", { name: "Save principles" });
       await savePrinciples.click();
       await expect(picker.getByRole("alert")).toHaveText("Principles could not be saved. Try again.");
       await subPhaseFilter.selectOption("");
-      await expect(boxArrivals).toBeChecked();
+      await expect(provokePress).toBeChecked();
       await savePrinciples.click();
       await expect(picker).toBeHidden();
       await expect(principles).toHaveAccessibleDescription("2 selected");
-      await expect(taggedPrinciples.getByRole("listitem")).toHaveText(["Third Player", "Box Arrivals"]);
+      await expect(taggedPrinciples.getByRole("listitem")).toHaveText(["Third Player", "Provoke press"]);
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
       expect(await video.evaluate((element) => element.currentTime)).toBe(2);
       expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
@@ -388,8 +399,8 @@ for (const width of [1450, 768, 390]) {
       await expect(principles).toBeFocused();
 
       await principles.click();
-      await expect(boxArrivals).toBeChecked();
-      await boxArrivals.uncheck();
+      await expect(provokePress).toBeChecked();
+      await provokePress.uncheck();
       await picker.getByRole("checkbox", { name: /Third Player/ }).uncheck();
       await expect(selectedCount).toHaveText("0 selected");
       await savePrinciples.click();

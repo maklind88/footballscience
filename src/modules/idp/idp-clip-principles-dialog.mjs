@@ -1,7 +1,8 @@
 import { escapeHtml } from "../video-analysis/components/renderHelpers.js";
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
-import { miniGamePrinciplePickerGroups } from "../video-analysis/constants/miniGamePrinciples.js";
+import { miniGamePrincipleGroups, miniGamePrinciplePickerGroups } from "../video-analysis/constants/miniGamePrinciples.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
+import { actionSubPhases } from "./game-model/action-catalog.mjs";
 import { activePreviewClip } from "./idp-clip-preview-controller.mjs";
 import { canEditIdpClipPrinciples, idpClipPrinciples, MAX_IDP_CLIP_PRINCIPLES } from "./idp-clip-principles.mjs";
 
@@ -9,21 +10,47 @@ function searchKey(value) {
   return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-const subPhases = new Map(miniGamePrinciplePickerGroups.map(({ id, label, principles }) => [
+const subPhaseOrder = new Map(actionSubPhases.map(({ id }, index) => [id, index]));
+// The catalogue has one set of principles for both pressing sub-phases.
+subPhaseOrder.set("high-press-vs-gk-high-press", subPhaseOrder.get("high-press-vs-gk"));
+const groupRank = ({ id }) => subPhaseOrder.get(id) ?? actionSubPhases.length;
+const filterGroups = [...miniGamePrinciplePickerGroups].sort((a, b) => groupRank(a) - groupRank(b));
+const subPhases = new Map(filterGroups.map(({ id, label, principles }) => [
   id, { search: searchKey(label), principleIds: new Set(principles.map((principle) => principle.id)) },
 ]));
+const groups = [...filterGroups, ...miniGamePrincipleGroups.filter(({ id }) => !subPhases.has(id))];
+const principleLabels = new Map(idpClipPrinciples.map(({ id, label }) => [id, label]));
+
+function renderPrincipleGroups(selected, canEdit) {
+  const seen = new Set();
+  return groups.map(({ label, principles }) => {
+    const choices = principles.filter(({ id }) => {
+      if (seen.has(id) || (!canEdit && !selected.has(id))) return false;
+      seen.add(id);
+      return true;
+    });
+    if (!choices.length) return "";
+    return `<div data-idp-principle-group="${escapeHtml(label)}">
+      <h3>${escapeHtml(label)}</h3>
+      ${choices.map(({ id }) => {
+        const title = principleLabels.get(id);
+        return `<label data-idp-principle-option="${escapeHtml(id)}" data-search="${escapeHtml(searchKey(title))}">
+          <input type="checkbox" value="${escapeHtml(id)}" ${selected.has(id) ? "checked" : ""}>
+          <span>${escapeHtml(title)}</span>
+        </label>`;
+      }).join("")}
+    </div>`;
+  }).join("");
+}
 
 function renderForm(selected, canEdit) {
-  const choices = idpClipPrinciples
-    .filter(({ id }) => canEdit || selected.has(id))
-    .sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)) || a.label.localeCompare(b.label));
   return `
     <form>
       <header>
         <h2 id="idp-clip-principles-title">Principles</h2>
         <select data-idp-clip-principles-sub-phase aria-label="Filter by sub-phase" aria-controls="idp-clip-principles-list">
           <option value="">All sub-phases</option>
-          ${miniGamePrinciplePickerGroups.map(({ id, label }) =>
+          ${filterGroups.map(({ id, label }) =>
             `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join("")}
         </select>
         <button type="button" data-idp-clip-principles-close aria-label="Close principles">${playerHeaderIcon("x")}</button>
@@ -31,12 +58,7 @@ function renderForm(selected, canEdit) {
       <input type="search" data-idp-clip-principles-search aria-label="Search principles"
         placeholder="Search principles" aria-controls="idp-clip-principles-list" autocomplete="off" autofocus>
       <fieldset id="idp-clip-principles-list" aria-label="Clip principles" ${canEdit ? "" : "disabled"}>
-        ${choices.map(({ id, label, group }) => `
-          <label data-idp-principle-option="${escapeHtml(id)}" data-search="${escapeHtml(searchKey(label))}">
-            <input type="checkbox" value="${escapeHtml(id)}" ${selected.has(id) ? "checked" : ""}>
-            <span>${escapeHtml(label)}<small>${escapeHtml(group)}</small></span>
-          </label>
-        `).join("")}
+        ${renderPrincipleGroups(selected, canEdit)}
       </fieldset>
       <p data-idp-clip-principles-empty role="status" hidden></p>
       <p data-idp-clip-principles-error role="alert" hidden></p>
@@ -53,19 +75,25 @@ function bindFilters(dialog) {
   const search = dialog.querySelector("[data-idp-clip-principles-search]");
   const filter = dialog.querySelector("[data-idp-clip-principles-sub-phase]");
   const list = dialog.querySelector("fieldset");
-  const options = [...list.querySelectorAll("[data-idp-principle-option]")].map((row) => ({
-    row, id: row.dataset.idpPrincipleOption, label: row.dataset.search, group: searchKey(row.querySelector("small").textContent),
+  const sections = [...list.querySelectorAll("[data-idp-principle-group]")].map((section) => ({
+    section,
+    search: searchKey(section.dataset.idpPrincipleGroup),
+    rows: [...section.querySelectorAll("[data-idp-principle-option]")],
   }));
 
   function filterChoices() {
     const words = searchKey(search.value).trim().split(/\s+/).filter(Boolean);
     const subPhase = subPhases.get(filter.value);
-    for (const { row, id, label, group } of options) {
-      const text = `${label} ${subPhase?.search ?? group}`;
-      row.hidden = (Boolean(subPhase) && !subPhase.principleIds.has(id)) || !words.every((word) => text.includes(word));
+    for (const { section, search: group, rows } of sections) {
+      for (const row of rows) {
+        const text = `${row.dataset.search} ${subPhase?.search ?? group}`;
+        row.hidden = (Boolean(subPhase) && !subPhase.principleIds.has(row.dataset.idpPrincipleOption))
+          || !words.every((word) => text.includes(word));
+      }
+      section.hidden = rows.every((row) => row.hidden);
     }
     empty.textContent = words.length || subPhase ? "No matching principles." : "No principles selected.";
-    const hasResults = options.some(({ row }) => !row.hidden);
+    const hasResults = sections.some(({ section }) => !section.hidden);
     list.hidden = !hasResults;
     list.classList.toggle("is-sub-phase-filtered", Boolean(subPhase));
     list.scrollTop = 0;
@@ -80,7 +108,9 @@ function bindFilters(dialog) {
   filterChoices();
 }
 
-function bindSave(dialog, runtime, clip, form, fieldset, stillCurrent, canEdit) {
+function bindSave(dialog, runtime, clip, selected, stillCurrent, canEdit) {
+  const form = dialog.querySelector("form");
+  const fieldset = dialog.querySelector("fieldset");
   const options = [...fieldset.querySelectorAll("input[type='checkbox']")];
   const count = dialog.querySelector("[data-idp-clip-principles-count]");
   const error = dialog.querySelector("[data-idp-clip-principles-error]");
@@ -111,9 +141,11 @@ function bindSave(dialog, runtime, clip, form, fieldset, stillCurrent, canEdit) 
     save.textContent = "Saving…";
     for (const button of closeButtons) button.disabled = true;
     try {
+      const checked = new Set(options.filter((option) => option.checked).map((option) => option.value));
+      const existing = selected.filter((id) => checked.delete(id));
       await runtime.actions.updateClipBankPrinciples({
         id: clip.id, playerId: clip.playerId, rowVersion: clip.rowVersion,
-        principleIds: options.filter((option) => option.checked).map((option) => option.value),
+        principleIds: [...existing, ...checked],
       });
       if (dialog.open) dialog.close();
     } catch (failure) {
@@ -142,14 +174,13 @@ export function openIdpClipPrinciples(trigger, runtime) {
   const dialog = doc.createElement("dialog");
   dialog.className = "idp-clip-tool-dialog idp-clip-principles-dialog";
   dialog.setAttribute("aria-labelledby", "idp-clip-principles-title");
-  dialog.innerHTML = renderForm(new Set(idpClipBankPrincipleSelection(clip)), canEdit);
-  const form = dialog.querySelector("form");
-  const fieldset = dialog.querySelector("fieldset");
+  const selected = idpClipBankPrincipleSelection(clip);
+  dialog.innerHTML = renderForm(new Set(selected), canEdit);
   const stillCurrent = () => panel.isConnected && activePreviewClip(runtime)?.id === clip.id
     && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
 
   bindFilters(dialog);
-  bindSave(dialog, runtime, clip, form, fieldset, stillCurrent, canEdit);
+  bindSave(dialog, runtime, clip, selected, stillCurrent, canEdit);
   dialog.addEventListener("close", () => {
     dialog.remove();
     if (!stillCurrent()) return;

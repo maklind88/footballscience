@@ -66,7 +66,8 @@ test("Scouting database results service renders empty local states", () => {
 
   expect(results.visibleRecords).toEqual([]);
   expect(results.summary).toBe("0 players match.");
-  expect(results.html).toContain("No players match these filters yet.");
+  expect(results.html).toContain("No matching players");
+  expect(results.html).toContain("data-scouting-clear-all-filters");
   expect(harness.calls.hydratedNavigation).toEqual([{ ids: [], key: "cache-key:visible:0:0" }]);
 });
 

@@ -60,7 +60,7 @@ export function createScoutingDatabaseRefreshController(deps = {}) {
     });
   }
 
-  function scheduleRefresh() {
+  function scheduleRefresh(options = {}) {
     const source = getRefreshSource(deps);
     const revision = (refreshRevision += 1);
     activeRequestController?.abort?.();
@@ -74,7 +74,7 @@ export function createScoutingDatabaseRefreshController(deps = {}) {
       scheduleResultsRender();
       return { mode: "local", status: "scheduled" };
     }
-    const delayMs = source === "api" || source === "fsdb" ? 260 : 80;
+    const delayMs = options.immediate === true ? 0 : source === "api" || source === "fsdb" ? 260 : 80;
     const timer = timers.setTimeout?.(() => {
       deps.setApiRefreshTimer?.(0);
       const perf = deps.startPerformance?.("database.refresh", { source });

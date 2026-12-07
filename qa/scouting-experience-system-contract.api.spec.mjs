@@ -13,6 +13,7 @@ function readProjectFile(pathname) {
 test("Scouting experience system keeps compact responsive navigation and progressive filters", () => {
   const experience = readProjectFile("src/modules/scouting/scouting-experience.css");
   const responsive = readProjectFile("src/modules/scouting/scouting-experience-responsive.css");
+  const workflow = readProjectFile("src/modules/scouting/scouting-database-workflow.css");
   const workspace = readProjectFile("scouting-workspace.js");
 
   expect(experience).toContain("--scout-radius-lg: 8px");
@@ -27,6 +28,10 @@ test("Scouting experience system keeps compact responsive navigation and progres
   expect(workspace).toContain("const SCOUTING_API_DATABASE_PAGE_LIMIT = 20");
   expect(workspace).toContain("const SCOUTING_DATABASE_PAGE_SIZE = 20");
   expect(workspace).toContain("metricFilterOpen\n                ? `");
+  expect(workspace).toContain("renderScoutingUniversalSearch()");
+  expect(workflow).toContain(".scouting-universal-search");
+  expect(workflow).toContain(".scouting-active-filter-bar");
+  expect(workflow).toContain("@media (max-width: 560px)");
 });
 
 test("Scouting database readiness is explicit and uses a restrained progress state", () => {

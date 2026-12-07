@@ -481,6 +481,7 @@ export const moduleStandardContracts = Object.freeze([
       "src/modules/scouting/scouting-product.css",
       "src/modules/scouting/scouting-product-responsive.css",
       "src/modules/scouting/scouting-theme.css",
+      "src/modules/scouting/scouting-database-workflow.css",
     ],
     testFiles: ["qa/scouting-workspace.smoke.spec.mjs", "qa/scouting-click-performance.smoke.spec.mjs"],
     extractionOrder: 17,

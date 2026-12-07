@@ -353,11 +353,15 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
           id: "scoutingShadowXiStylesheet",
           required: true,
         }),
+        platformModuleLoader.loadStylesheet("scouting-database-workflow", "src/modules/scouting/scouting-database-workflow.css", {
+          id: "scoutingDatabaseWorkflowStylesheet",
+          required: true,
+        }),
         platformModuleLoader.loadModule("scouting-workspace", () =>
           import(`../../scouting-workspace.js?v=${encodeURIComponent(getAssetVersion())}`)
         ),
       ])
-        .then(([, , , , , , , , , module]) => {
+        .then(([, , , , , , , , , , module]) => {
           scoutingWorkspaceModule = module;
           return module;
         })

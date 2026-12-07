@@ -55,7 +55,10 @@ import {
   SCOUTING_FSDB_GENDER_SEGMENT_OPTIONS as SCOUTING_FSDB_GENDER_SEGMENT_POLICY_OPTIONS,
   normalizeScoutingComparisonLab,
   buildScoutingPersonClusters,
+  renderScoutingDatabaseFilterBar,
   renderScoutingActiveContentByTab,
+  resetAllScoutingDatabaseFilters,
+  resetScoutingDatabaseFilterFields,
 } from "./src/modules/scouting/index.mjs";
 import {
   getScoutingAdvancedDatabaseFiltersOpen,
@@ -105,6 +108,8 @@ let scoutingDatabaseError = "";
 let scoutingDatabaseOptionCache = null;
 let scoutingDatabaseOptionLoadPromise = null;
 let scoutingDatabaseCapabilitySnapshot = null;
+let scoutingDatabaseLiveSearchTimer = 0;
+const scoutingSearchShortcutBoundRoots = new WeakSet();
 let scoutingPercentileCache = new Map();
 let scoutingMetricAliasCache = new Map();
 let scoutingRoleProfileCache = new Map();
@@ -553,6 +558,8 @@ const scoutingDatabaseBackgroundController = createScoutingDatabaseBackgroundCon
 function syncScoutingDatabaseRefreshStatus({ revision = 0, status = "" } = {}) {
   const panel = ui.scoutingWorkspace?.querySelector(".scouting-database-panel");
   const summary = panel?.querySelector("[data-scouting-result-summary]");
+  const searchForm = ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-form]");
+  const searchStatus = searchForm?.querySelector("[data-scouting-search-status]");
   if (!panel) {
     return;
   }
@@ -563,12 +570,20 @@ function syncScoutingDatabaseRefreshStatus({ revision = 0, status = "" } = {}) {
   panel.dataset.scoutingRefreshRevision = String(revision);
   if (status === "loading") {
     panel.setAttribute("aria-busy", "true");
+    searchForm?.classList.add("is-searching");
     if (summary) {
       summary.textContent = "Updating results...";
+    }
+    if (searchStatus) {
+      searchStatus.textContent = "Searching players";
     }
     return;
   }
   panel.removeAttribute("aria-busy");
+  searchForm?.classList.remove("is-searching");
+  if (searchStatus) {
+    searchStatus.textContent = status === "fallback" ? "Search could not refresh" : "Search results updated";
+  }
   if (status === "fallback" && summary) {
     summary.textContent = "Could not refresh. Showing the previous results.";
   }
@@ -627,6 +642,7 @@ const scoutingTabController = createScoutingTabController({
   resetScrollPosition: resetScoutingTabScrollPosition,
   resetDatabaseTransientUi: () => {
     setScoutingDatabaseSearchDraft(null);
+    syncScoutingUniversalSearchDom(ensureScoutingState().databaseFilters?.query || "");
     setScoutingAdvancedDatabaseFiltersOpenState(false);
     setScoutingDatabaseMetricFilterOpen(false);
     setScoutingDatabaseMetricFilterQuery("");
@@ -3198,6 +3214,7 @@ function queueScoutingDatabaseLoad(onReady = renderScoutingWorkspace) {
   return getScoutingDatabaseLoader().queueLoad(onReady);
 }
 function cancelScoutingDatabaseBackgroundTimers() {
+  cancelScoutingDatabaseLiveSearch();
   scoutingDatabaseBackgroundController.cancel();
   scoutingDatabaseRefreshController.cancel();
 }
@@ -10538,11 +10555,51 @@ function updateScoutingRangeFilterDisplay(rangeInput) {
 function resetScoutingRangeFilter(field) {
   return getScoutingDatabaseActions().resetRangeFilter(field);
 }
+function renderScoutingUniversalSearch() {
+  const filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
+  const searchDraft = getScoutingDatabaseSearchDraft();
+  const searchValue = searchDraft === null ? filters.query : searchDraft;
+  const isLoading = isScoutingDatabaseLoading();
+  return `
+    <form class="scouting-universal-search${isLoading ? " is-searching" : ""}" data-scouting-database-search-form role="search">
+      <div class="scouting-universal-search-field">
+        <label class="scouting-sr-only" for="scouting-player-search">Search players</label>
+        <input
+          id="scouting-player-search"
+          type="search"
+          name="query"
+          value="${escapeHtml(searchValue)}"
+          placeholder="Search players, clubs or leagues"
+          autocomplete="off"
+          spellcheck="false"
+          aria-keyshortcuts="/"
+          data-scouting-database-search-input
+        />
+        <button
+          type="button"
+          class="scouting-universal-search-clear"
+          data-scouting-clear-search
+          aria-label="Clear player search"
+          ${searchValue ? "" : "hidden"}
+        >×</button>
+      </div>
+      <button type="submit" class="scouting-primary-button">Search</button>
+      <span class="scouting-sr-only" role="status" aria-live="polite" data-scouting-search-status>${isLoading ? "Loading players" : ""}</span>
+    </form>
+  `;
+}
+function renderScoutingDatabaseFilterBarMarkup(filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters)) {
+  return renderScoutingDatabaseFilterBar(filters, {
+    escapeHtml,
+    getMarketStatusLabel: (value) => getScoutingMarketStatusFilterOptions().find((option) => option.value === value)?.label || value,
+    getMetricLabel: (metricId) => getScoutingMetric(metricId)?.label || metricId,
+    getRoleProfileLabel: (roleProfileId) => getScoutingRoleProfileById(roleProfileId)?.label || roleProfileId,
+    getSignalModeLabel: (value) => getScoutingDecisionLensOptions().find((option) => option.value === value)?.label || value,
+  });
+}
 function renderScoutingDatabaseControls() {
   const state = ensureScoutingState();
   const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
-  const searchDraft = getScoutingDatabaseSearchDraft();
-  const searchValue = searchDraft === null ? filters.query : searchDraft;
   const options = getScoutingDatabaseOptions();
   const metricOptions = getScoutingMetricOptions();
   const sortOptions = [{ id: "role-fit", label: "Role fit" }, ...metricOptions];
@@ -10575,13 +10632,6 @@ function renderScoutingDatabaseControls() {
   const hasRoleFloor = Number(filters.roleFloorMin) > 0;
   return `
     <div class="scouting-database-controls">
-      <form class="scouting-database-search" data-scouting-database-search-form>
-        <label>
-          <span>Search</span>
-          <input type="search" name="query" value="${escapeHtml(searchValue)}" placeholder="Players, clubs or leagues" data-scouting-database-search-input />
-        </label>
-        <button type="submit" class="scouting-primary-button">Search</button>
-      </form>
       <div class="scouting-database-quick-filters${advancedFiltersOpen ? " is-open" : ""}">
         <label>
           <span>League</span>
@@ -12405,6 +12455,7 @@ function renderScoutingActiveContent() {
     renderBudgetBoard: renderScoutingBudgetBoard,
     renderComparisonRadarOverlay: renderScoutingComparisonRadarOverlay,
     renderDatabaseControls: renderScoutingDatabaseControls,
+    renderDatabaseFilterBar: renderScoutingDatabaseFilterBarMarkup,
     renderDatabasePagingControls: renderScoutingDatabasePagingControls,
     renderFuturePanel: renderScoutingFuturePanel,
     renderFootballScienceDbQualityPanel,
@@ -12451,6 +12502,7 @@ function renderScoutingWorkspace(options = {}) {
           <div class="scouting-tabs" role="tablist" aria-label="Scouting views">
             ${scoutingTabs.map(renderScoutingTabButton).join("")}
           </div>
+          ${renderScoutingUniversalSearch()}
         </div>
           <div
             id="scouting-active-panel"
@@ -12522,6 +12574,36 @@ function handleScoutingTabKeydown(event) {
     setScoutingActiveTab(nextTab.dataset.scoutingTab);
   }
   return true;
+}
+function handleScoutingSearchShortcut(event, root = ui.scoutingWorkspace) {
+  if (event?.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
+    return false;
+  }
+  const target = event.target;
+  if (target?.closest?.("input, textarea, select, [contenteditable='true']")) {
+    return false;
+  }
+  const input = root?.querySelector("[data-scouting-database-search-input]");
+  if (!input) {
+    return false;
+  }
+  event.preventDefault();
+  input.focus({ preventScroll: true });
+  input.select?.();
+  return true;
+}
+function bindScoutingSearchShortcut(root) {
+  if (!root?.ownerDocument || scoutingSearchShortcutBoundRoots.has(root)) {
+    return;
+  }
+  scoutingSearchShortcutBoundRoots.add(root);
+  root.ownerDocument.addEventListener("keydown", (event) => {
+    const workspace = root.closest("[data-workspace-view]");
+    if (!workspace?.classList.contains("is-active") || root.contains(event.target)) {
+      return;
+    }
+    handleScoutingSearchShortcut(event, root);
+  });
 }
 function resetScoutingTabScrollPosition() {
   const scrollHost = ui.scoutingWorkspace?.closest(".platform-content");
@@ -12745,6 +12827,79 @@ function setScoutingActiveTab(tabId) {
 function setScoutingDatabaseFilter(field, value) {
   return getScoutingDatabaseActions().setFilter(field, value);
 }
+function syncScoutingUniversalSearchDom(value = getScoutingDatabaseLiveSearchQuery()) {
+  const input = ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-input]");
+  const clearButton = ui.scoutingWorkspace?.querySelector("[data-scouting-clear-search]");
+  const normalizedValue = normalizeScoutingText(value, 120);
+  if (input && document.activeElement !== input && input.value !== normalizedValue) {
+    input.value = normalizedValue;
+  }
+  if (clearButton) {
+    clearButton.hidden = !normalizedValue;
+  }
+}
+function refreshScoutingDatabaseFilterBar() {
+  const current = ui.scoutingWorkspace?.querySelector("[data-scouting-active-filter-bar]");
+  if (!current) {
+    return false;
+  }
+  current.outerHTML = renderScoutingDatabaseFilterBarMarkup();
+  return true;
+}
+function applyScoutingDatabaseFilterReset(nextFilters = {}) {
+  const state = ensureScoutingState();
+  state.databaseFilters = normalizeScoutingDatabaseFilters(nextFilters);
+  scoutingFilteredDatabaseCache.key = "";
+  deferScoutingStateWrite({ syncCentral: false });
+  syncScoutingUniversalSearchDom(state.databaseFilters.query || "");
+  if (state.activeTab !== "database") {
+    return { changed: true, status: "updated" };
+  }
+  refreshScoutingDatabaseSurface({ controls: true });
+  if (isScoutingDatabaseLoaded()) {
+    scheduleScoutingDatabaseFilterRefresh({ immediate: true });
+  }
+  return { changed: true, status: "updated" };
+}
+function clearScoutingDatabaseFilterFields(fields = []) {
+  cancelScoutingDatabaseLiveSearch();
+  if (fields.includes("query")) {
+    setScoutingDatabaseSearchDraft(null);
+  }
+  const filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
+  return applyScoutingDatabaseFilterReset(resetScoutingDatabaseFilterFields(filters, fields));
+}
+function clearAllScoutingDatabaseFilters() {
+  cancelScoutingDatabaseLiveSearch();
+  setScoutingDatabaseSearchDraft(null);
+  const filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
+  return applyScoutingDatabaseFilterReset(resetAllScoutingDatabaseFilters(filters));
+}
+function cancelScoutingDatabaseLiveSearch() {
+  if (scoutingDatabaseLiveSearchTimer) {
+    window.clearTimeout(scoutingDatabaseLiveSearchTimer);
+    scoutingDatabaseLiveSearchTimer = 0;
+  }
+}
+function queueScoutingDatabaseLiveSearch(value = "") {
+  const query = normalizeScoutingText(value, 120);
+  syncScoutingUniversalSearchDom(query);
+  cancelScoutingDatabaseLiveSearch();
+  const state = ensureScoutingState();
+  if (state.activeTab !== "database" || !isScoutingDatabaseLoaded()) {
+    return false;
+  }
+  scoutingDatabaseLiveSearchTimer = window.setTimeout(() => {
+    scoutingDatabaseLiveSearchTimer = 0;
+    if (ensureScoutingState().activeTab !== "database") {
+      return;
+    }
+    setScoutingDatabaseFilter("query", query);
+    refreshScoutingDatabaseFilterBar();
+    scheduleScoutingDatabaseFilterRefresh({ immediate: true });
+  }, 220);
+  return true;
+}
 function setScoutingDatabasePageOffset(offset) {
   return getScoutingDatabaseActions().setPageOffset(offset);
 }
@@ -12755,8 +12910,8 @@ function setScoutingDatabasePageNumber(pageNumber) {
   return getScoutingDatabaseActions().setPageNumber(pageNumber);
 }
 
-function scheduleScoutingDatabaseFilterRefresh() {
-  return getScoutingDatabaseActions().scheduleFilterRefresh();
+function scheduleScoutingDatabaseFilterRefresh(options = {}) {
+  return getScoutingDatabaseActions().scheduleFilterRefresh(options);
 }
 async function rollbackScoutingImport(importBatchId) {
   if (!canAdministerScoutingData()) {
@@ -12855,6 +13010,13 @@ function renderScoutingDatabaseResults() {
   if (summary) {
     summary.textContent = results.summary;
   }
+  const searchForm = ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-form]");
+  searchForm?.classList.remove("is-searching");
+  const searchStatus = searchForm?.querySelector("[data-scouting-search-status]");
+  if (searchStatus) {
+    searchStatus.textContent = results.summary;
+  }
+  refreshScoutingDatabaseFilterBar();
   if (resultsActions) {
     resultsActions.querySelector("[data-scouting-database-paging]")?.remove();
     resultsActions.insertAdjacentHTML("beforeend", pagingHtml);
@@ -13097,8 +13259,8 @@ function syncScoutingAdvancedDatabaseFiltersDom() {
 function setScoutingAdvancedDatabaseFiltersOpen(open) {
   return getScoutingDatabaseActions().setAdvancedFiltersOpen(open);
 }
-function scheduleScoutingDatabaseRefresh() {
-  scoutingDatabaseRefreshController.scheduleRefresh();
+function scheduleScoutingDatabaseRefresh(options = {}) {
+  return scoutingDatabaseRefreshController.scheduleRefresh(options);
 }
 function scheduleScoutingDatabaseResultsRender() {
   scoutingDatabaseRefreshController.scheduleResultsRender();
@@ -13252,6 +13414,7 @@ function removeScoutingRecordFromShadow(recordId, slotId) {
 }
 export function render(context) {
   setScoutingContext(context);
+  bindScoutingSearchShortcut(ui.scoutingWorkspace);
   renderScoutingWorkspace();
 }
 export function renderAnalysisRoom(context) {
@@ -13284,6 +13447,9 @@ function getScoutingEventDeps() {
     assignMyTeamPlayerToSlot: myTeamActions.assignPlayerToSlot,
     canAdministerData: canAdministerScoutingData,
     canEdit: canEditScoutingWorkspace,
+    cancelDatabaseLiveSearch: cancelScoutingDatabaseLiveSearch,
+    clearAllDatabaseFilters: clearAllScoutingDatabaseFilters,
+    clearDatabaseFilterFields: clearScoutingDatabaseFilterFields,
     clearCompareSet: clearScoutingCompareSet,
     clearImportedDatabase: clearScoutingImportedDatabase,
     clearShadowSlotSelection: clearScoutingShadowSlotSelection,
@@ -13339,8 +13505,10 @@ function getScoutingEventDeps() {
     printProfileReport: printScoutingProfileReport,
     queueComparisonPlayerSearch: queueScoutingComparisonPlayerSearch,
     queueDatabaseLoad: queueScoutingDatabaseLoad,
+    queueDatabaseLiveSearch: queueScoutingDatabaseLiveSearch,
     queueFootballScienceDbQualityLoad,
     refreshDatabaseSurface: refreshScoutingDatabaseSurface,
+    refreshDatabaseFilterBar: refreshScoutingDatabaseFilterBar,
     removeComparisonPlayer: removeScoutingComparisonPlayer,
     removeMyTeamPlayerFromSlot: myTeamActions.removePlayerFromSlot,
     removeRecordFromShadow: removeScoutingRecordFromShadow,
@@ -13450,5 +13618,7 @@ export function handleSubmit(event, context) {
 }
 export function handleKeydown(event, context) {
   setScoutingContext(context);
-  handleScoutingTabKeydown(event);
+  if (!handleScoutingTabKeydown(event)) {
+    handleScoutingSearchShortcut(event);
+  }
 }

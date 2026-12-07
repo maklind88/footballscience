@@ -153,6 +153,18 @@ test("Scouting database refresh controller debounces API and FSDB refreshes", as
   expect(fsdbHarness.calls.renderedResults).toBe(1);
 });
 
+test("Scouting database refresh controller starts an explicit search without debounce delay", async () => {
+  const harness = createHarness({ source: "api" });
+
+  expect(harness.controller.scheduleRefresh({ immediate: true })).toEqual({ delayMs: 0, mode: "api", status: "scheduled" });
+  expect(harness.calls.timers).toEqual([{ delayMs: 0, timerId: 20 }]);
+  harness.runTimer(20);
+  await flushMicrotasks();
+
+  expect(harness.calls.loadedApi).toBe(1);
+  expect(harness.calls.renderedResults).toBe(1);
+});
+
 test("Scouting database refresh controller refreshes worker sources and falls back to local render", async () => {
   const harness = createHarness({ source: "worker", workerApplyResult: null });
 

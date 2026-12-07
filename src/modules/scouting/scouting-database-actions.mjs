@@ -162,9 +162,9 @@ export function createScoutingDatabaseActions(deps = {}) {
     return setPageOffset((safePage - 1) * pageSize);
   }
 
-  function scheduleFilterRefresh() {
+  function scheduleFilterRefresh(options = {}) {
     if (deps.isPagedDatabaseActive?.()) {
-      deps.scheduleDatabaseRefresh?.();
+      deps.scheduleDatabaseRefresh?.(options);
       return { changed: true, mode: "paged", status: "scheduled" };
     }
     deps.clearTimeout?.(deps.getDatabaseFilterDebounceTimer?.());

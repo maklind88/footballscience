@@ -61,6 +61,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
   }
   const results = deps.getDatabaseResultsMarkup();
   const state = deps.ensureState();
+  const filters = deps.normalizeDatabaseFilters(state.databaseFilters);
   const isFootballScienceDb = deps.normalizeText(database.source, 40) === "fsdb";
   const advancedPanelsMarkup = deps.isAdvancedDatabaseMode()
     ? deps.renderAdvancedDatabasePanelsMarkup(results.visibleRecords, state, results.records.length, { lightweight: true })
@@ -81,6 +82,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
               </div>
             </div>
             ${deps.renderDatabaseControls()}
+            ${deps.renderDatabaseFilterBar?.(filters) || ""}
           </section>
           ${advancedPanelsMarkup}
           <div class="scouting-record-table">
@@ -101,6 +103,31 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
 
 export function handleScoutingDatabaseClick(event, deps = {}) {
   const target = event.target;
+  const clearSearchTrigger = target.closest("[data-scouting-clear-search]");
+  if (clearSearchTrigger) {
+    event.preventDefault();
+    event.stopPropagation();
+    deps.clearDatabaseFilterFields?.(["query"]);
+    return true;
+  }
+  const clearFilterTrigger = target.closest("[data-scouting-clear-filter]");
+  if (clearFilterTrigger) {
+    event.preventDefault();
+    event.stopPropagation();
+    const fields = String(clearFilterTrigger.dataset.scoutingClearFilterFields || clearFilterTrigger.dataset.scoutingClearFilter || "")
+      .split(",")
+      .map((field) => field.trim())
+      .filter(Boolean);
+    deps.clearDatabaseFilterFields?.(fields);
+    return true;
+  }
+  const clearAllFiltersTrigger = target.closest("[data-scouting-clear-all-filters]");
+  if (clearAllFiltersTrigger) {
+    event.preventDefault();
+    event.stopPropagation();
+    deps.clearAllDatabaseFilters?.();
+    return true;
+  }
   const retryTrigger = target.closest("[data-scouting-retry-database]");
   if (retryTrigger) {
     deps.setDatabaseError("");
@@ -327,6 +354,7 @@ export function handleScoutingDatabaseInput(event, deps = {}) {
   const databaseSearchInput = target.closest("[data-scouting-database-search-input]");
   if (databaseSearchInput) {
     deps.setDatabaseSearchDraft(databaseSearchInput.value);
+    deps.queueDatabaseLiveSearch?.(databaseSearchInput.value);
     return true;
   }
   const savedViewNameInput = target.closest("[data-scouting-saved-view-name]");
@@ -431,10 +459,16 @@ export function handleScoutingDatabaseSubmit(event, deps = {}) {
   if (databaseSearchForm) {
     event.preventDefault();
     const query = new FormData(databaseSearchForm).get("query");
+    deps.cancelDatabaseLiveSearch?.();
     deps.setDatabaseSearchDraft(null);
     deps.setDatabaseFilter("query", query);
+    deps.setActiveTab?.("database");
     if (deps.isDatabaseLoaded()) {
-      deps.scheduleDatabaseFilterRefresh();
+      deps.refreshDatabaseFilterBar?.();
+      deps.scheduleDatabaseFilterRefresh({ immediate: true });
+    } else {
+      deps.queueDatabaseLoad?.(deps.renderActiveTabSurfaceOrWorkspace);
+      deps.renderActiveTabSurfaceOrWorkspace?.({ preserveFocus: true });
     }
     return true;
   }
@@ -469,6 +503,7 @@ function applyDatabaseFilterInput(filterInput, deps) {
     }
     return;
   }
+  deps.refreshDatabaseFilterBar?.();
   if (deps.isDatabaseLoaded()) {
     deps.scheduleDatabaseFilterRefresh();
   }

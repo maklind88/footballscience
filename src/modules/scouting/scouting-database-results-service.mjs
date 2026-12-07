@@ -90,7 +90,13 @@ export function createScoutingDatabaseResultsService(deps = {}) {
               }) || ""
             )
             .join("")
-        : `<div class="scouting-empty-panel">No players match these filters yet.</div>`,
+        : `
+          <div class="scouting-empty-panel scouting-search-empty">
+            <strong>No matching players</strong>
+            <span>Remove one or more filters to widen the result.</span>
+            <button type="button" class="scouting-secondary-button" data-scouting-clear-all-filters>Clear filters</button>
+          </div>
+        `,
     };
   }
 

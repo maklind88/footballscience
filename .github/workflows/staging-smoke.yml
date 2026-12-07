@@ -43,6 +43,18 @@ on:
         description: Exact reviewed staging buildId from client-config (SHA or Vercel deployment ID).
         type: string
         default: ''
+      verify_scouting_preview:
+        description: Run the read-only versioned Scouting database proof against one immutable preview.
+        type: boolean
+        default: false
+      scouting_preview_url:
+        description: Exact immutable Scouting preview origin.
+        type: string
+        default: ''
+      scouting_preview_source_sha:
+        description: Exact reviewed 40-character Scouting preview source SHA.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -136,6 +148,24 @@ jobs:
         run: |
           npx playwright test --config=qa/playwright.config.mjs --project=api-contracts qa/medical-journey-staging-guard.api.spec.mjs qa/medical-reconnect-guard.api.spec.mjs
           npx playwright test --config=qa/medical-journey.staging.config.mjs
+      - name: Prepare isolated Scouting preview proof
+        if: inputs.verify_scouting_preview
+        env:
+          SCOUTING_PREVIEW_BASE_URL: ${{ inputs.scouting_preview_url }}
+          SCOUTING_PREVIEW_EXPECTED_SHA: ${{ inputs.scouting_preview_source_sha }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: |
+          test "$SCOUTING_PREVIEW_EXPECTED_SHA" = "$GITHUB_SHA"
+          npx --yes vercel@53.2.0 link --yes --project footballscience --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID"
+          npx --yes vercel@53.2.0 env pull .vercel/.env.scouting-preview.local --environment=preview --git-branch="$GITHUB_REF_NAME" --yes --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID"
+          node scripts/export-scouting-preview-qa-env.mjs
+      - name: Verify versioned Scouting preview
+        if: inputs.verify_scouting_preview
+        env:
+          SCOUTING_PREVIEW_BASE_URL: ${{ inputs.scouting_preview_url }}
+          SCOUTING_PREVIEW_EXPECTED_SHA: ${{ inputs.scouting_preview_source_sha }}
+        run: npx playwright test --config=qa/scouting-server-preview.playwright.config.mjs
       - name: Run authenticated staging smoke
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

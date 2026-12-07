@@ -20,8 +20,14 @@ function visibilityOf(item) {
   return item.published === true ? "hidden" : "unshared";
 }
 
-export function formatPlayerReceiptTime(value) {
-  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? seenDateTime.format(new Date(value)) : "";
+export function formatPlayerReceiptTime(value, { compact = false } = {}) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return "";
+  const date = new Date(value);
+  if (!compact) return seenDateTime.format(date);
+  const { day, month, hour, minute } = Object.fromEntries(
+    seenDateTime.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return `${day} ${month} (${hour}:${minute})`;
 }
 
 function hasVisiblePublication(item) {

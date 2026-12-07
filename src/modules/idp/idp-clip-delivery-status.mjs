@@ -27,7 +27,7 @@ function updateReceipt(button, delivery, viewedTime) {
   const time = receipt.querySelector("time");
   receipt.classList.toggle("is-viewed", Boolean(viewedTime));
   receipt.querySelector("[data-idp-clip-receipt-label]").textContent = viewedTime ? "Viewed" : "Shared";
-  time.textContent = viewedTime;
+  time.textContent = viewedTime ? formatPlayerReceiptTime(delivery.viewedAt, { compact: true }) : "";
   time.hidden = !viewedTime;
   if (viewedTime) time.dateTime = delivery.viewedAt;
   else time.removeAttribute("datetime");

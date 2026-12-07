@@ -10,8 +10,8 @@ for (const width of [1450, 768, 390]) {
     const crossingLinkId = "829a87bc-9a8d-4205-966e-fccaa83b6243";
     const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
     const unsharedId = "829a87bc-9a8d-4205-966e-fccaa83b6244";
-    const watchedAt = "2026-12-02T19:21:00.000Z";
-    const viewedTime = "2 Dec 2026(?:,| at) 14:21";
+    const watchedAt = "2026-12-02T12:19:00.000Z";
+    const viewedTime = "2 Dec 2026(?:,| at) 07:19";
     const viewedTooltip = new RegExp(`^Viewed by this player · ${viewedTime}$`);
     const viewedStatus = new RegExp(`Viewed by the player · ${viewedTime}`);
     let clipBank = [];
@@ -144,7 +144,7 @@ for (const width of [1450, 768, 390]) {
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
     await expect(shared.locator("time")).toBeHidden();
     await expect(viewed.getByText("Viewed", { exact: true })).toBeVisible();
-    await expect(viewed.locator("time")).toHaveText(new RegExp(`^${viewedTime}$`));
+    await expect(viewed.locator("time")).toHaveText("2 Dec (07:19)");
     await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
     const receiptBox = await viewed.boundingBox();
     expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);

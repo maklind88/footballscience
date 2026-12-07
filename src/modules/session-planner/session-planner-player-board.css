@@ -419,6 +419,46 @@ body.is-dark-mode .session-player-board-panel .session-player-board-preview-toke
   box-shadow: none;
 }
 
+.session-player-board:is(.is-dense),
+.session-player-board-preview:is(.is-dense, .is-ultra-dense) {
+  container-type: size;
+}
+
+#sessionPlannerWorkspace .session-player-board.is-dense .session-player-board-token {
+  inline-size: min(2.85rem, 8.5cqw);
+  block-size: min(1.72rem, 5.2cqh);
+  min-inline-size: 0;
+  min-block-size: 0;
+  align-content: center;
+  padding: 0;
+}
+
+.session-player-board.is-dense .session-player-board-token strong {
+  max-inline-size: 100%;
+  font-size: min(.76rem, 3.3cqw, 2.85cqh);
+  line-height: 1;
+}
+
+.session-player-board.is-dense .session-player-board-token span {
+  margin-top: 0;
+  font-size: min(.52rem, 2.25cqw, 1.65cqh);
+}
+
+.session-player-board-preview:is(.is-dense, .is-ultra-dense) .session-player-board-preview-token {
+  inline-size: min(1.45rem, 6.8cqw);
+  block-size: min(1.08rem, 5.2cqh);
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  font-size: min(.48rem, 2.9cqw, 4.1cqh);
+}
+
+@media (max-width: 640px) {
+  .session-player-board-modal .session-player-board.is-dense {
+    min-block-size: 20rem;
+  }
+}
+
 .session-player-board-modal .session-player-board::before {
   border-radius: 6px;
   border-color: var(--board-marking);

@@ -34,6 +34,18 @@
   line-height: 0.86;
 }
 
+.session-print-player-board-mini.is-dense {
+  container-type: size;
+}
+
+.session-print-player-board-mini.is-dense .session-print-player-token {
+  inline-size: min(0.29in, 6.2cqw);
+  block-size: min(0.18in, 5.2cqh);
+  min-inline-size: 0;
+  padding: 0;
+  font-size: min(0.086in, 2.7cqw, 4.1cqh);
+}
+
 .session-print-visual .session-tactical-marker:not(.session-tactical-text):not(.session-tactical-mini-goal):not(.session-tactical-big-goal) {
   transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation, 0deg)) scale(0.76);
 }

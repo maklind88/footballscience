@@ -23,10 +23,10 @@ function findOpenTeamPosition(cell, occupied) {
   return null;
 }
 
-function placeReserveStack(starter, reserveCount, cell, occupied) {
+function placeReserveStack(starter, reserveCount, cell, occupied, keepStarterPosition) {
   const { x, y } = starter;
   let top = cell.top + 5;
-  let bottom = cell.top + cell.height - 5;
+  let bottom = cell.top + cell.height - (keepStarterPosition ? 8 : 5);
   for (const gap of [RESERVE_ROW_GAP, MIN_VERTICAL_GAP]) {
     if (y + reserveCount * gap > bottom) continue;
     const stack = Array.from({ length: reserveCount }, (_, index) => ({ x, y: y + (index + 1) * gap }));
@@ -37,11 +37,13 @@ function placeReserveStack(starter, reserveCount, cell, occupied) {
     if (point.y < y) top = Math.max(top, point.y + MIN_VERTICAL_GAP);
     else bottom = Math.min(bottom, point.y - MIN_VERTICAL_GAP);
   }
-  const capacity = Math.floor((bottom - top + 0.01) / MIN_VERTICAL_GAP);
+  const capacity = Math.floor((bottom - (keepStarterPosition ? y : top) + 0.01) / MIN_VERTICAL_GAP);
   const count = Math.min(reserveCount, capacity);
   if (count <= 0) return [];
   // Make room for a compact stack when the next formation line or the pitch edge is close.
-  starter.y = Math.max(top, Math.min(y, bottom - count * MIN_VERTICAL_GAP));
+  if (!keepStarterPosition) {
+    starter.y = Math.max(top, Math.min(y, bottom - count * MIN_VERTICAL_GAP));
+  }
   return Array.from({ length: count }, (_, index) => ({ x, y: starter.y + (index + 1) * MIN_VERTICAL_GAP }));
 }
 
@@ -54,7 +56,7 @@ function findColumnPositionBelow({ x, y }, cell, occupied) {
 }
 
 export function placePlayerBoardPositionReserves(items, starters, {
-  teamCount, bestXi, snapshot, getFit, getPriority, getTeamCell, createExtraSlots,
+  teamCount, bestXi, keepStarterPositions, snapshot, getFit, getPriority, getTeamCell, createExtraSlots,
 }) {
   const teams = Array.from({ length: teamCount }, (_, teamIndex) => ({
     cell: getTeamCell(teamIndex, teamCount), size: 0, unplaced: [],
@@ -100,10 +102,10 @@ export function placePlayerBoardPositionReserves(items, starters, {
     if (!reserves.length) continue;
     const { teamIndex } = slot;
     const team = teams[teamIndex];
-    const stack = placeReserveStack(position, reserves.length, team.cell, occupied);
+    const stack = placeReserveStack(position, reserves.length, team.cell, occupied, keepStarterPositions);
     let previous = position;
     reserves.forEach((item, index) => {
-      const next = stack[index] ?? findColumnPositionBelow(previous, team.cell, occupied);
+      const next = stack[index] ?? (!keepStarterPositions && findColumnPositionBelow(previous, team.cell, occupied));
       if (next) {
         append(item, teamIndex, next);
         previous = next;

@@ -738,7 +738,7 @@ return `
               ${renderSessionPlannerPlayerBoardCopyTools(block)}
             </div>
           </div>
-          <div class="session-player-board" data-session-player-board>
+          <div class="session-player-board${boardPlayers.length > 18 ? " is-dense" : ""}" data-session-player-board>
             ${renderSessionPlannerPlayerBoardLines()}
             ${renderSessionPlannerPlayerBoardPositionLabels()}
             <div class="session-player-board-selection-box" data-session-player-board-selection-box></div>

@@ -93,7 +93,7 @@ test('Best XI places third-choice players below their position on the second tea
   }
 });
 
-test('Best XI keeps goalkeeper reserves in one stack near the bottom of the pitch', () => {
+test('Best XI keeps both 4-3-3 goalkeeper starters level with room for two stacked reserves', () => {
   const snapshot = myTeam();
   snapshot.positions = { '4-3-3': { gk: { x: 50, y: 100 } } };
   snapshot.slots.gk.push('gk3', 'gk4');
@@ -105,11 +105,12 @@ test('Best XI keeps goalkeeper reserves in one stack near the bottom of the pitc
   const starter = byId.get('gk2');
   expect(starter.teamIndex).toBe(1);
   expect(starter.reserve).toBeUndefined();
+  expect(starter.position.y).toBe(byId.get('gk1').position.y);
   for (const [reserveId, previousId] of [['gk3', 'gk2'], ['gk4', 'gk3']]) {
     const reserve = byId.get(reserveId);
     expect(reserve).toMatchObject({ reserve: true, teamIndex: 1, position: { x: starter.position.x } });
-    expect(reserve.position.y).toBeLessThanOrEqual(95);
-    expect(reserve.position.y - byId.get(previousId).position.y).toBeCloseTo(5.5);
+    expect(reserve.position.y).toBeLessThanOrEqual(92);
+    expect(reserve.position.y - byId.get(previousId).position.y).toBeCloseTo(7);
   }
 });
 
@@ -122,7 +123,7 @@ test('Balanced places each spare below a player in the same position', () => {
     expect(reserve.reserve).toBe(true);
     const starter = result.find(assignment => assignment.teamIndex === reserve.teamIndex && starterIds.includes(assignment.playerId));
     expect(reserve.position.x).toBeCloseTo(starter.position.x);
-    expect(reserve.position.y - starter.position.y).toBeCloseTo(reserveId === 'extra-st' ? 5.5 : 7);
+    expect(reserve.position.y - starter.position.y).toBeCloseTo(7);
   }
 });
 
@@ -137,7 +138,33 @@ test('Balanced fits multiple reserves in a crowded striker column in order', () 
     expect(starter.reserve).toBeUndefined();
     for (const [index, reserve] of reserves.entries()) {
       expect(reserve).toMatchObject({ reserve: true, position: { x: starter.position.x } });
-      expect(reserve.position.y - (reserves[index - 1] ?? starter).position.y).toBeCloseTo(5.5);
+      expect(reserve.position.y - (reserves[index - 1] ?? starter).position.y).toBeCloseTo(7);
+    }
+  }
+});
+
+test('Auto Select uses the same 4-3-3 rows and widths for both teams', () => {
+  const snapshot = myTeam();
+  snapshot.positions = { '4-3-3': { rb: { x: 95, y: 90 }, cf: { x: 73, y: 24 } } };
+  for (const mode of ['best-xi', 'balanced', 'relations', 'rotation']) {
+    const assignments = helpers(() => snapshot).assignAutoFormationTeams(squad(), 2, mode, {}, [4,3,3]);
+    const getRows = teamIndex => {
+      const rows = Map.groupBy(assignments.filter(assignment => assignment.teamIndex === teamIndex), assignment => assignment.position.y);
+      return [...rows].sort(([a], [b]) => a - b).map(([y, players]) => ({
+        y, columns: players.map(({ position }) => position.x - teamIndex * 50).sort((a, b) => a - b),
+      }));
+    };
+    const leftRows = getRows(0);
+    expect(leftRows.map(row => row.columns.length)).toEqual([3, 3, 4, 1]);
+    expect(getRows(1)).toEqual(leftRows);
+    for (const { columns } of leftRows) {
+      expect(columns[0] + columns.at(-1)).toBe(50);
+      const gaps = columns.slice(1).map((x, index) => x - columns[index]);
+      expect(new Set(gaps).size).toBeLessThanOrEqual(1);
+      expect(gaps.every(gap => gap >= 10)).toBe(true);
+    }
+    if (mode === 'best-xi') {
+      expect(assignments.find(assignment => assignment.playerId === 'rb1').teamIndex).toBe(0);
     }
   }
 });

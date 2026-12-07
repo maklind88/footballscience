@@ -1,5 +1,5 @@
 import { createPositionSelection, createMyTeamSlots, getMyTeamFormation, refinePositionTeams } from "./session-planner-position-selection.mjs";
-import { createSessionPlannerPlayerBoardFormationLayoutHelpers } from "./session-planner-player-board-formation-layout-helpers.mjs";
+import { createSessionPlannerPlayerBoardFormationLayoutHelpers, getTwoTeam433Position } from "./session-planner-player-board-formation-layout-helpers.mjs";
 import { placePlayerBoardPositionReserves } from "./session-planner-player-board-reserves.mjs";
 
 function defaultClamp(value, min, max) {
@@ -366,7 +366,9 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
     const normalizedMode = normalizeAutoMode(mode);
     const includeGoalkeeperSlot = shouldAutoUseGoalkeeperSlots(items, formation);
     const snapshot = getMyTeam();
-    const myTeamSlots = normalizedMode === "best-xi" && getMyTeamFormation(snapshot) ? createMyTeamSlots(snapshot) : null;
+    const myTeamFormation = normalizedMode === "best-xi" ? getMyTeamFormation(snapshot) : null;
+    const myTeamSlots = myTeamFormation ? createMyTeamSlots(snapshot) : null;
+    const useSymmetricLayout = normalizedTeamCount === 2 && (myTeamFormation ?? formation).join("-") === "4-3-3";
     const allSlots = Array.from({ length: normalizedTeamCount }, (_, teamIndex) => {
       const slots = myTeamSlots
         ? myTeamSlots.map(slot => mapSlotToAutoTeamCell(slot, getAutoTeamCell(teamIndex, normalizedTeamCount)))
@@ -392,18 +394,21 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
       relation: (a, b) => getRelationScore(a, b, block),
     });
     const assignments = matched.map(({ item, slot }) => ({
-      playerId: item.player.id, teamIndex: slot.teamIndex, position: { x: slot.x, y: slot.y },
+      playerId: item.player.id,
+      teamIndex: slot.teamIndex,
+      position: useSymmetricLayout ? getTwoTeam433Position(slot) : { x: slot.x, y: slot.y },
     }));
     const usedSlots = new Set(matched.map(match => match.slot));
     assignments.unfilledSlots = allSlots.flat().filter(slot => !usedSlots.has(slot)).map(slot => ({
       teamIndex: slot.teamIndex, label: slot.myTeamSlotId?.toUpperCase() || slot.positionKeys?.join("/").toUpperCase() || slot.roleKey,
     }));
     assignments.reserveCount = remainingItems.length;
-    if (normalizedMode === "best-xi" || normalizedMode === "balanced") {
+    if (useSymmetricLayout || normalizedMode === "best-xi" || normalizedMode === "balanced") {
       const starters = matched.map(({ slot }, index) => ({ slot, position: assignments[index].position }));
       assignments.push(...placePlayerBoardPositionReserves(remainingItems, starters, {
         teamCount: normalizedTeamCount,
         bestXi: normalizedMode === "best-xi",
+        keepStarterPositions: useSymmetricLayout,
         snapshot,
         getFit: positionSelection.getFit,
         getPriority: getItemPriorityScore,

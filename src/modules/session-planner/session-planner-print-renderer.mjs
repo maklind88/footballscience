@@ -252,7 +252,7 @@ boardPlayers,
 getReadableSpacing(boardPlayers.length, "print")
 );
 return `
-    <div class="session-print-player-board-mini" aria-label="Player board snapshot">
+    <div class="session-print-player-board-mini${boardPlayers.length > 18 ? " is-dense" : ""}" aria-label="Player board snapshot">
       <span class="session-print-board-line session-print-board-line-half"></span>
       <span class="session-print-board-line session-print-board-line-box-left"></span>
       <span class="session-print-board-line session-print-board-line-box-right"></span>

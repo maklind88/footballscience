@@ -1,4 +1,17 @@
 import { formationPositionKeys } from "./session-planner-position-selection.mjs";
+
+const twoTeam433Positions = {
+  lw: [11, 13], st: [25, 13], rw: [39, 13],
+  l8: [11, 41], 6: [25, 41], r8: [39, 41],
+  lb: [7, 62], lcb: [19, 62], rcb: [31, 62], rb: [43, 62],
+  gk: [25, 77.5],
+};
+
+export function getTwoTeam433Position(slot) {
+  const [x, y] = twoTeam433Positions[slot.positionKeys?.[0]] ?? [];
+  return x === undefined ? { x: slot.x, y: slot.y } : { x: x + slot.teamIndex * 50, y };
+}
+
 function defaultClamp(value, min, max) {
   return Math.min(max, Math.max(min, Number(value)));
 }

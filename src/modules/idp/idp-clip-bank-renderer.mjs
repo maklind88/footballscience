@@ -77,6 +77,10 @@ function eventTypeLabel(clip = {}) {
   return normalizeText(clip.eventType).toLowerCase() === "match" ? "Match" : "Training";
 }
 
+function clipTitle(clip) {
+  return eventTypeLabel(clip) === "Match" ? sourceTitle(clip) : "Training";
+}
+
 function tacticalTitle(clip = {}) {
   const tags = Object.hasOwn(clip.idpClassification || {}, "subPhase") ? idpClipClassification(clip) : clip;
   return [...new Set([tags.subPhase, tags.phase].map((item) => normalizeText(item)).filter(Boolean))].join(" / ")
@@ -117,8 +121,7 @@ function renderClipShareButton(clip) {
 
 function renderClipCard(clip = {}, selected = false, canEdit = false, canShare = false) {
   const id = clipKey(clip);
-  const eventType = eventTypeLabel(clip);
-  const title = eventType === "Match" ? sourceTitle(clip) : eventType;
+  const title = clipTitle(clip);
   const date = dateLabel(clip);
   const { subPhase, outcome } = idpClipClassification(clip);
   const startTime = formatClipTime(clip.startMs);
@@ -222,7 +225,7 @@ function renderClipPreviewQueue(clips, activeIndex) {
   const seconds = Math.round(clips.reduce((total, clip) => total + durationMs(clip), 0) / 1000);
   return `
     <details class="idp-clip-preview-queue">
-      <summary>Clips <span>${clips.length}</span></summary>
+      <summary>Clips <span>${activeIndex + 1}/${clips.length}</span></summary>
       <div class="idp-clip-preview-queue-popover">
         <header>${clips.length} clips · ${seconds}s</header>
         <div class="idp-clip-preview-list">
@@ -250,6 +253,25 @@ function renderClipPreviewQueue(clips, activeIndex) {
   `;
 }
 
+function renderClipPreviewIdentity(clip) {
+  const title = clipTitle(clip);
+  const date = dateLabel(clip);
+  const { subPhase } = idpClipClassification(clip);
+  const principles = principleLabels(clip);
+  return `<div class="idp-clip-preview-identity">
+    <div class="idp-clip-preview-title">
+      <strong title="${escapeHtml(sourceTitle(clip))}">${escapeHtml(title)}</strong>
+      ${date !== "No date" ? `<time datetime="${escapeHtml(date)}">(${escapeHtml(date)})</time>` : ""}
+    </div>
+    ${subPhase || principles.length ? `<div class="idp-clip-preview-tags" role="group" aria-label="Clip tags" tabindex="0">
+      ${subPhase ? `<span class="idp-clip-preview-sub-phase">${escapeHtml(subPhase)}</span>` : ""}
+      ${principles.length ? `<ul class="idp-clip-preview-principles" aria-label="Tagged principles">
+        ${principles.map((label) => `<li>${escapeHtml(label)}</li>`).join("")}
+      </ul>` : ""}
+    </div>` : ""}
+  </div>`;
+}
+
 export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = false, canEdit = false) {
   if (!ui.clipPreviewOpen) return "";
   const clips = sortClipBankItems(detail.clipBank || []);
@@ -270,13 +292,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
       <section class="idp-clip-preview-panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Player Clip Bank review player" aria-keyshortcuts="Space">
         <main class="idp-clip-preview-stage">
           <header class="idp-clip-preview-header">
-            <div class="idp-clip-preview-identity">
-              <div class="idp-clip-preview-title">
-                <strong>${escapeHtml(tacticalTitle(activeClip))}</strong>
-                ${hasQueue ? `<span>${activeIndex + 1} of ${queueClips.length} clips</span>` : ""}
-              </div>
-              <small>${escapeHtml([sourceTitle(activeClip), dateLabel(activeClip), formatClipTime(activeClip.startMs), durationLabel(activeClip)].filter(Boolean).join(" · "))}</small>
-            </div>
+            ${renderClipPreviewIdentity(activeClip)}
             <div class="idp-clip-preview-header-actions">
               ${renderClipPreviewQueue(queueClips, activeIndex)}
               ${canEditTags ? `<button type="button" data-idp-clip-edit-open aria-label="Edit clip" title="Edit clip tags" aria-haspopup="dialog">${playerHeaderIcon("pencil")}</button>` : ""}

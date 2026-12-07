@@ -2353,7 +2353,7 @@ test("idp clip bank is a date-sorted organizer with play queue metadata", () => 
   expect(html).toContain("Counterpress 5s");
   expect(html).toContain("data-idp-clip-preview-video");
   expect(html).toContain("idp-clip-preview-queue-popover");
-  expect(html).toContain("<summary>Clips <span>2</span></summary>");
+  expect(html).toContain("<summary>Clips <span>1/2</span></summary>");
   expect(html).toContain("2 clips · 30s");
   expect(html).toContain("data-idp-clip-preview-jump=\"1\"");
   expect(html).toContain("idp-clip-preview-item is-active");
@@ -2422,8 +2422,9 @@ test("idp single clip preview keeps clip context and reconnect when the local fi
   expect(html).toContain("Reconnect local file");
   expect(html).toContain("data-idp-clip-preview-close");
   expect(html).not.toContain("idp-clip-preview-queue-popover");
-  expect(html).toContain("Build Up / In Possession");
-  expect(html).toContain("NCC - Louisville · 2026-06-27");
+  expect(html).toContain('<strong title="NCC - Louisville">NCC - Louisville</strong>');
+  expect(html).toContain('<time datetime="2026-06-27">(2026-06-27)</time>');
+  expect(html).toContain('<span class="idp-clip-preview-sub-phase">Build Up</span>');
 });
 
 test("idp clip bank search preserves typed spaces through workspace rerenders", () => {

@@ -207,7 +207,24 @@ for (const width of [1450, 768, 390]) {
     if (width === 390) await play.press("Enter");
     else await play.getByText("Training", { exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Player Clip Bank review player" });
-    await expect(preview.locator(".idp-clip-preview-header")).toContainText("Crossing practice");
+    const previewTitle = preview.locator(".idp-clip-preview-title");
+    const previewTags = preview.getByRole("group", { name: "Clip tags", exact: true });
+    const previewSubPhase = preview.locator(".idp-clip-preview-sub-phase");
+    const taggedPrinciples = preview.getByRole("list", { name: "Tagged principles", exact: true });
+    await expect(previewTitle.locator("strong")).toHaveText("Training");
+    await expect(previewTitle.locator("time")).toHaveText("(2026-11-03)");
+    await expect(previewTitle.locator("time")).toHaveAttribute("datetime", "2026-11-03");
+    await expect(previewSubPhase).toHaveText("Attacking the box");
+    await expect(taggedPrinciples.getByRole("listitem")).toHaveText(["Third Player"]);
+    const [titleBounds, tagsBounds, subPhaseBounds, principlesBounds] = await Promise.all([
+      previewTitle.boundingBox(), previewTags.boundingBox(), previewSubPhase.boundingBox(), taggedPrinciples.boundingBox(),
+    ]);
+    expect(principlesBounds.x).toBeGreaterThan(subPhaseBounds.x + subPhaseBounds.width);
+    if (width > 760) expect(tagsBounds.x).toBeGreaterThan(titleBounds.x + titleBounds.width);
+    else expect(tagsBounds.y).toBeGreaterThan(titleBounds.y + titleBounds.height);
+    expect(await previewTags.evaluate((tags) =>
+      tags.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })),
+    )).toBe(true);
     await expect(preview.locator(".idp-clip-preview-queue")).toHaveCount(0);
     const reconnectPreview = preview.getByRole("button", { name: "Reconnect local file", exact: true });
     await expect(reconnectPreview).toBeInViewport({ ratio: 1 });
@@ -341,6 +358,7 @@ for (const width of [1450, 768, 390]) {
       await savePrinciples.click();
       await expect(picker).toBeHidden();
       await expect(principles).toHaveAccessibleDescription("2 selected");
+      await expect(taggedPrinciples.getByRole("listitem")).toHaveText(["Third Player", "Box Arrivals"]);
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
       expect(await video.evaluate((element) => element.currentTime)).toBe(2);
       expect(await video.evaluate((element) => element.playbackRate)).toBe(2);
@@ -364,7 +382,8 @@ for (const width of [1450, 768, 390]) {
       await clipEditor.getByRole("combobox", { name: "Outcome", exact: true }).selectOption("Development");
       await saveTags.click();
       await expect(clipEditor).toBeHidden();
-      await expect(preview.getByText("Build Up / In Possession", { exact: true })).toBeVisible();
+      await expect(previewSubPhase).toHaveText("Build Up");
+      await expect(taggedPrinciples).toHaveCount(0);
       await expect(subPhaseValue).toHaveText("Build Up");
       await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
@@ -409,11 +428,20 @@ for (const width of [1450, 768, 390]) {
     const screenHeight = () => screen.evaluate((element) => element.getBoundingClientRect().height);
     const beforeQueue = await screenHeight();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeHidden();
+    expect(await previewTitle.locator("time").evaluate((date) => date.scrollWidth - date.clientWidth)).toBe(0);
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 850 });
+      await expect(previewTitle.locator("time")).toBeInViewport({ ratio: 1 });
+      await expect(closePreviewButton).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize({ width, height: 850 });
+    }
     await clipQueue.locator("summary").click();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeInViewport({ ratio: 1 });
     expect(await screenHeight()).toBeCloseTo(beforeQueue);
     await clipQueue.getByRole("button", { name: /NCC - Denver/ }).click();
-    await expect(preview.locator(".idp-clip-preview-header")).toContainText("NCC - Denver");
+    await expect(previewTitle.locator("strong")).toHaveText("NCC - Denver");
+    await expect(previewTitle.locator("time")).toHaveText("(2026-11-01)");
+    await expect(previewTags).toHaveCount(0);
     await expect(editClip).toHaveCount(0);
     await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
     await expect(previewReceipt).toBeVisible();
@@ -444,7 +472,8 @@ for (const width of [1450, 768, 390]) {
       await editSubPhase.selectOption("");
       await saveTags.click();
       await expect(clipEditor).toBeHidden();
-      await expect(preview.getByText("In Possession", { exact: true })).toBeVisible();
+      await expect(previewTitle.locator("strong")).toHaveText("Training");
+      await expect(previewTags).toHaveCount(0);
       await expect(subPhase).toHaveCount(0);
       await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
       await preview.getByRole("button", { name: "Close preview" }).click();

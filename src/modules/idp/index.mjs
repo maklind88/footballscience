@@ -389,6 +389,7 @@ function handleClipPreviewKeyboardDown(event, activeRuntime = runtime) {
   if (!activeRuntime?.store?.getState?.()?.ui?.clipPreviewOpen || isTextEntryTarget(event?.target)
     || event.target?.closest?.("dialog:is(.idp-clip-tool-dialog, .idp-clip-share-dialog)")) return;
   const key = String(event?.key || "");
+  if ((key === "ArrowLeft" || key === "ArrowRight") && event.target?.closest?.(".idp-clip-preview-tags")) return;
   if (key === "Escape") {
     event.preventDefault?.();
     closeClipPreview(activeRuntime);

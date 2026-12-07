@@ -1,4 +1,5 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
+import { clipEditorClassification } from "../video-analysis/timeline/timeline.clip-classification.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
@@ -118,6 +119,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const eventType = eventTypeLabel(clip);
   const title = eventType === "Match" ? sourceTitle(clip) : eventType;
   const date = dateLabel(clip);
+  const { subPhase } = clipEditorClassification(clip);
   const startTime = formatClipTime(clip.startMs);
   const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
   const metadata = [startTime, durationLabel(clip)].filter(Boolean).join(" · ");
@@ -131,11 +133,15 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
           aria-label="Select clip: ${clipLabel}" ${selected ? "checked" : ""}>
       </label>
       <button type="button" class="idp-clip-bank-row__body" data-idp-clip-play="${escapeHtml(id)}"
-        aria-label="Play clip: ${clipLabel}">
+        aria-label="Play clip: ${clipLabel}"${subPhase ? ` aria-description="Sub-Phase: ${escapeHtml(subPhase)}"` : ""}>
         <span class="idp-clip-bank-row__details">
           <span class="idp-clip-bank-row__identity">
             <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
             <span class="idp-clip-bank-row__source">${escapeHtml(date)}</span>
+          </span>
+          <span class="idp-clip-bank-row__sub-phase${subPhase ? "" : " is-empty"}">
+            <small>Sub-Phase</small>
+            <span${subPhase ? ` title="${escapeHtml(subPhase)}"` : ""}>${escapeHtml(subPhase || "—")}</span>
           </span>
           <small class="idp-clip-bank-row__timing">${escapeHtml(metadata)}</small>
           ${outcome || principle ? `<span class="idp-clip-bank-row__meta">

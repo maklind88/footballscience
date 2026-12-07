@@ -11,6 +11,9 @@ for (const width of [1450, 768, 390]) {
     const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
     const unsharedId = "829a87bc-9a8d-4205-966e-fccaa83b6244";
     const watchedAt = "2026-12-02T19:21:00.000Z";
+    const viewedTime = "2 Dec 2026(?:,| at) 14:21";
+    const viewedTooltip = new RegExp(`^Viewed by this player · ${viewedTime}$`);
+    const viewedStatus = new RegExp(`Viewed by the player · ${viewedTime}`);
     let clipBank = [];
     let principleSaves = 0;
     await page.route("**/__idp-clips-test", (route) => route.fulfill({
@@ -71,6 +74,7 @@ for (const width of [1450, 768, 390]) {
       await page.locator('.idp-profile-menu [data-idp-profile-view="clip-bank"]').click();
     }
     await openBank();
+    const exerciseLocalPlayback = width === 1450 && await page.evaluate(() => typeof window.showOpenFilePicker === "function");
     const bank = page.locator(".idp-clip-bank-organizer");
     const profileName = page.getByRole("heading", { name: profile.playerName, exact: true });
     const profileStatus = page.getByRole("button", { name: `Clips to Review for ${profile.playerName}. Open Clip Bank.` });
@@ -127,12 +131,18 @@ for (const width of [1450, 768, 390]) {
     await expect(crossing.locator(".idp-clip-bank-row__source")).toHaveText("2026-11-03");
     await expect(defending.locator(".idp-clip-bank-row__identity strong")).toHaveText("NCC - Denver");
     await expect(defending.locator(".idp-clip-bank-row__source")).toHaveText("2026-11-01");
+    const subPhase = crossing.locator(".idp-clip-bank-row__sub-phase");
+    const subPhaseValue = subPhase.locator("span");
+    await expect(subPhase.getByText("Sub-Phase", { exact: true })).toBeVisible();
+    await expect(subPhaseValue).toHaveText("Attacking the box");
+    await expect(subPhaseValue).toHaveAttribute("title", "Attacking the box");
+    await expect(defending.locator(".idp-clip-bank-row__sub-phase span")).toHaveText("—");
     const shared = crossing.locator("[data-idp-clip-receipt]");
     const viewed = defending.locator("[data-idp-clip-receipt]");
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
     await expect(shared.locator("time")).toBeHidden();
     await expect(viewed.getByText("Viewed", { exact: true })).toBeVisible();
-    await expect(viewed.locator("time")).toHaveText("2 Dec 2026, 14:21");
+    await expect(viewed.locator("time")).toHaveText(new RegExp(`^${viewedTime}$`));
     await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
     const receiptBox = await viewed.boundingBox();
     expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);
@@ -141,14 +151,15 @@ for (const width of [1450, 768, 390]) {
     expect(await development.evaluate((label) => label.scrollWidth - label.clientWidth)).toBe(0);
     const viewedShare = defending.getByRole("button", { name: "View delivery status" });
     await expect(viewedShare.locator("[data-idp-share-seen-mark]")).toBeVisible();
-    await expect(viewedShare.locator(".idp-share-tooltip")).toHaveText("Viewed by this player · 2 Dec 2026, 14:21");
+    await expect(viewedShare.locator(".idp-share-tooltip")).toHaveText(viewedTooltip);
     await expect(crossing.getByRole("button", { name: "View delivery status" }).locator("[data-idp-share-seen-mark]")).toBeHidden();
     await viewedShare.click();
     const receiptDialog = page.getByRole("dialog", { name: "Share clip", exact: true });
-    await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
+    await expect(receiptDialog.getByRole("status")).toContainText(viewedStatus);
     await expect(receiptDialog.getByRole("button", { name: "Resume sharing" })).toBeHidden();
     await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     const play = crossing.getByRole("button", { name: "Play clip: Training, 2026-11-03, 0:01", exact: true });
+    await expect(play).toHaveAccessibleDescription("Sub-Phase: Attacking the box");
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
     await expect(play.getByText("Play", { exact: true })).toHaveCount(0);
     await expect(play.locator(".idp-clip-bank-play")).toHaveCount(0);
@@ -161,15 +172,19 @@ for (const width of [1450, 768, 390]) {
     expect(detailsBox.x).toBeCloseTo(playBox.x);
     expect(detailsBox.width).toBeCloseTo(playBox.width);
     expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(width);
+    const subPhaseBox = await subPhase.locator("small").boundingBox();
+    const timing = await play.locator(".idp-clip-bank-row__timing").boundingBox();
     if (width === 390) {
+      const date = await play.locator(".idp-clip-bank-row__source").boundingBox();
+      expect(subPhaseBox.y).toBeGreaterThan(date.y + date.height);
       expect(removeBox.x).toBeGreaterThan(detailsBox.x + detailsBox.width);
       expect(Math.abs(removeBox.y + removeBox.height / 2 - playBox.y - playBox.height / 2)).toBeLessThan(2);
       expect(removeBox.height).toBeGreaterThanOrEqual(44);
       expect(playBox.height).toBeGreaterThanOrEqual(44);
     } else {
       const identity = await play.locator(".idp-clip-bank-row__identity").boundingBox();
-      const timing = await play.locator(".idp-clip-bank-row__timing").boundingBox();
-      expect(timing.x).toBeGreaterThan(identity.x + identity.width);
+      expect(subPhaseBox.x - identity.x - identity.width).toBeGreaterThanOrEqual(18);
+      expect(timing.x).toBeGreaterThan(subPhaseBox.x + subPhaseBox.width);
     }
     if (width === 390) await play.press("Enter");
     else await play.getByText("Training", { exact: true }).click();
@@ -230,7 +245,7 @@ for (const width of [1450, 768, 390]) {
     await expect(speed).toBeDisabled();
     await expect(preview.getByRole("button", { name: "2×" })).toHaveCount(0);
 
-    if (width === 1450) {
+    if (exerciseLocalPlayback) {
       const encoded = execFileSync(ffmpegPath, [
         "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15",
         "-t", "5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
@@ -354,13 +369,13 @@ for (const width of [1450, 768, 390]) {
     await expect(preview.locator(".idp-clip-preview-header")).toContainText("NCC - Denver");
     await expect(previewShare).toHaveAttribute("data-idp-clip-delivery-id", defendingId);
     await expect(previewReceipt).toBeVisible();
-    await expect(previewShare).toHaveAccessibleDescription("Viewed by this player · 2 Dec 2026, 14:21");
+    await expect(previewShare).toHaveAccessibleDescription(viewedTooltip);
     await previewShare.hover();
-    await expect(previewTooltip).toHaveText("Viewed by this player · 2 Dec 2026, 14:21");
+    await expect(previewTooltip).toHaveText(viewedTooltip);
     await expect(previewTooltip).toBeInViewport({ ratio: 1 });
     await previewShare.click();
     await expect(receiptDialog.getByText("NCC - Denver", { exact: true })).toBeVisible();
-    await expect(receiptDialog.getByRole("status")).toContainText("Viewed by the player · 2 Dec 2026, 14:21");
+    await expect(receiptDialog.getByRole("status")).toContainText(viewedStatus);
     await receiptDialog.getByRole("button", { name: "Close", exact: true }).click();
     await principles.click();
     await expect(picker.getByText("No principles selected.")).toBeVisible();
@@ -371,7 +386,7 @@ for (const width of [1450, 768, 390]) {
     await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();
-    if (width === 1450) {
+    if (exerciseLocalPlayback) {
       await openBank();
       await expect(crossing.getByText("Third Player", { exact: true })).toHaveCount(0);
       expect(principleSaves).toBe(3);
@@ -383,7 +398,8 @@ for (const width of [1450, 768, 390]) {
       playerId: "p1",
       clipInstanceId: [crossingId, defendingId, unsharedId][index],
       videoTitle: `Training session ${index + 1} — first-team progression against high pressure`,
-      subPhase: "Receive beyond the first line while keeping the next passing lane open",
+      phase: index === 0 ? "Offensive Transition" : "In Possession",
+      sub_phase: ["Offensive Transition", "Unit", ""][index] ?? "Receive beyond the first line while keeping the next passing lane open",
       matchDate: `2026-11-${String(index + 1).padStart(2, "0")}`,
       outcome: outcomes[index] || "Positive",
       miniGamePrinciples: index < outcomes.length ? [] : [
@@ -407,6 +423,9 @@ for (const width of [1450, 768, 390]) {
     await bank.getByRole("button", { name: "Show 4 more" }).click();
     await expect(rows).toHaveCount(28);
     await expect(bank.getByRole("button", { name: "Show 4 more" })).toHaveCount(0);
+    const savedTransition = bank.locator('[data-idp-clip-play="clip-1"]').locator(".idp-clip-bank-row__sub-phase span");
+    await expect(savedTransition).toHaveText("Offensive Transition");
+    await expect(bank.locator('[data-idp-clip-play="clip-2"]').locator(".idp-clip-bank-row__sub-phase span")).toHaveText("—");
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();

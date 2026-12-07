@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
 
 const stagingBackend = "https://pokrksgempkuraueglpu.supabase.co";
 const productionOrigins = new Set([
@@ -71,7 +72,11 @@ test("versioned Scouting Preview never downloads the legacy database", async ({ 
 
   await page.goto("/?workspace=scouting", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady === true);
+  await expect(page.locator("#hubShell")).toBeVisible();
   await page.locator("button[data-dashboard-news-dismiss], button[data-dashboard-tutorial-never], button[data-dashboard-modal-close]").first().click({ force: true, timeout: 1_000 }).catch(() => {});
+  if (!(await page.locator('[data-workspace-view="scouting"].is-active').isVisible())) {
+    await clickScoutingWorkspace(page);
+  }
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible();
 
   const identity = await page.evaluate(async () => {

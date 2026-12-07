@@ -163,6 +163,7 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
     removeSelectedTacticalElement = () => false,
     renderWorkspace = () => {},
     redoBoardHistory = () => false,
+    selectAllPlayerBoardPlayers = () => false,
     setPlayerBoardOpen = () => {},
     setPrintOverlayOpen = () => {},
     undoBoardHistory = () => false,
@@ -186,6 +187,22 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
         return;
       }
       setPlayerBoardOpen(false);
+      return;
+    }
+    if (
+      isPlayerBoardOpen() &&
+      (event.metaKey || event.ctrlKey) &&
+      event.key.toLowerCase() === "a" &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.defaultPrevented &&
+      !isTextEditingTarget &&
+      !isPlayerBoardAssistantOpen() &&
+      !hasPlayerBoardProfile() &&
+      event.target?.closest?.("[data-session-player-board-overlay]") &&
+      selectAllPlayerBoardPlayers()
+    ) {
+      event.preventDefault();
       return;
     }
     if (isPrintOverlayOpen() && event.key === "Escape") {

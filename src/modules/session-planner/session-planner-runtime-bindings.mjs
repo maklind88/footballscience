@@ -280,6 +280,14 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     closePlayerBoardAssistant: () => setLocalStateValue(localUiState, "sessionPlannerPlayerBoardAssistantOpen", false),
     hasPlayerBoardProfile: () => Boolean(state.sessionPlannerPlayerBoardSelectedPlayerId),
     closePlayerBoardProfile: runtimeDelegates.closeSessionPlannerPlayerBoardProfile,
+    selectAllPlayerBoardPlayers: () => {
+      if (!canEditSessionPlanner() || state.sessionPlannerPlayerBoardCustomPersonEditor) return false;
+      const playerIds = runtimeDelegates.getSessionPlannerPlayerBoardPlayers()
+        .filter(({ player }) => player.playerBoardKind !== "staff")
+        .map(({ player }) => player.id);
+      runtimeDelegates.setSessionPlannerPlayerBoardSelectedPlayers(playerIds);
+      return true;
+    },
     setPlayerBoardOpen: runtimeDelegates.setSessionPlannerPlayerBoardOpen,
     isPrintOverlayOpen: () => state.sessionPlannerPrintOverlayOpen,
     setPrintOverlayOpen: runtimeDelegates.setSessionPlannerPrintOverlayOpen,

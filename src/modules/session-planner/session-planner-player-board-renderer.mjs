@@ -695,7 +695,7 @@ const selectedCount = getSelectedColorIds().length;
 const selectedDisabled = selectedCount ? "" : "disabled";
 return `
     <div class="session-library-overlay session-player-board-overlay" data-session-player-board-overlay>
-      <section class="session-library-modal session-player-board-modal" role="dialog" aria-modal="true" aria-label="Player Board">
+      <section class="session-library-modal session-player-board-modal" role="dialog" aria-modal="true" aria-label="Player Board" tabindex="-1">
         <header class="session-library-modal-head">
           <div class="session-player-board-modal-title">
             <span>Player Board</span>
@@ -714,7 +714,7 @@ return `
         <div class="session-player-board-modal-layout">
           <div class="session-player-board-boardbar">
             <div class="session-player-board-boardbar-left">
-              <small data-session-player-board-selected-count>${selectedIds.size} selected</small>
+              <small data-session-player-board-selected-count aria-live="polite">${selectedIds.size} selected</small>
               ${renderSessionPlannerPlayerBoardAlignButton()}
               <div class="session-player-board-history" role="group" aria-label="Board history">
                 <button type="button" class="session-player-board-tool-button" data-session-undo-board="player"

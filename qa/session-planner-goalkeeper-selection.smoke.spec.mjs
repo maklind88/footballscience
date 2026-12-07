@@ -7,10 +7,11 @@ const startingKeeper = "qa-gk-full";
 const limitedKeeper = "qa-gk-limited";
 const outfieldPlayer = "qa-outfield";
 const manualKeeper = "player-board-person-qa-gk";
+const manualCoach = "player-board-person-qa-coach";
 
 async function seedSession(page, { secondKeeperParticipation = 50 } = {}) {
   await page.clock.setFixedTime(new Date("2026-11-28T17:00:00Z"));
-  await page.addInitScript(({ sessionKey, date, nextDate, startingKeeper, limitedKeeper, outfieldPlayer, manualKeeper, secondKeeperParticipation }) => {
+  await page.addInitScript(({ sessionKey, date, nextDate, startingKeeper, limitedKeeper, outfieldPlayer, manualKeeper, manualCoach, secondKeeperParticipation }) => {
     const players = [
       { id: startingKeeper, name: "Full Keeper", position: "GK", participation: 100 },
       { id: limitedKeeper, name: "Limited Keeper", position: "GK", participation: secondKeeperParticipation },
@@ -23,7 +24,12 @@ async function seedSession(page, { secondKeeperParticipation = 50 } = {}) {
       minutes: 15,
       diagram: "empty",
       tacticalElements: [],
-      ...(index === 1 ? { playerBoardCustomPeople: [{ id: manualKeeper, name: "Guest Keeper", kind: "player", role: "GK" }] } : {}),
+      ...(index === 1 ? {
+        playerBoardCustomPeople: [
+          { id: manualKeeper, name: "Guest Keeper", kind: "player", role: "GK" },
+          { id: manualCoach, name: "Guest Coach", kind: "staff", role: "Coach" },
+        ],
+      } : {}),
     }));
     const sessions = Object.fromEntries([date, nextDate].map((sessionDate) => {
       const blocks = makeBlocks(sessionDate, 4);
@@ -45,7 +51,7 @@ async function seedSession(page, { secondKeeperParticipation = 50 } = {}) {
         createdAt: `${sessionDate}T08:00:00Z`,
       }))),
     }));
-  }, { sessionKey, date, nextDate, startingKeeper, limitedKeeper, outfieldPlayer, manualKeeper, secondKeeperParticipation });
+  }, { sessionKey, date, nextDate, startingKeeper, limitedKeeper, outfieldPlayer, manualKeeper, manualCoach, secondKeeperParticipation });
   await page.goto("/?workspace=session-planner");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
 }
@@ -63,6 +69,44 @@ function boardTools(page) {
 }
 
 const readSavedState = (page) => page.evaluate((key) => localStorage.getItem(key), sessionKey);
+
+test("Player Board Cmd+A selects the players on the pitch while preserving text editing", async ({ page }) => {
+  await seedSession(page);
+  const board = boardTools(page);
+  await board.block(2);
+  const before = await readSavedState(page);
+
+  await board.open();
+  await expect(board.dialog).toBeFocused();
+  await page.keyboard.press("Meta+a");
+  for (const id of [startingKeeper, limitedKeeper, outfieldPlayer, manualKeeper]) {
+    await expect(board.token(id)).toHaveClass(/\bis-selected\b/);
+  }
+  await expect(board.token(manualCoach)).toBeVisible();
+  await expect(board.token(manualCoach)).not.toHaveClass(/\bis-selected\b/);
+  await expect(board.dialog.locator("[data-session-player-board-selected-count]")).toHaveText("4 selected");
+  await expect(board.dialog.getByRole("button", { name: "Smart align selected players" })).toBeEnabled();
+
+  const pitch = board.dialog.locator("[data-session-player-board]");
+  await pitch.click({ position: { x: 16, y: 30 } });
+  await expect(board.selected()).toHaveCount(0);
+  const formation = board.dialog.locator("[data-session-player-board-formation-input]");
+  await formation.fill("4-3-3");
+  await formation.press("ControlOrMeta+a");
+  expect(await formation.evaluate((field) => [field.selectionStart, field.selectionEnd])).toEqual([0, 5]);
+  await expect(board.selected()).toHaveCount(0);
+  await pitch.click({ position: { x: 16, y: 30 } });
+  await page.keyboard.press("Control+a");
+  await expect(board.selected()).toHaveCount(4);
+  await board.close();
+  expect(await readSavedState(page)).toBe(before);
+
+  await board.block(3);
+  await board.open();
+  await page.keyboard.press("Meta+a");
+  await expect(board.token(limitedKeeper)).toHaveCount(0);
+  await expect(board.selected()).toHaveCount(2);
+});
 
 test("Player Board carries the complete goalkeeper selection to later eligible blocks without saving", async ({ page }) => {
   await seedSession(page);

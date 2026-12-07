@@ -1599,6 +1599,7 @@ event.target.closest?.("[data-session-player-board-person-editor]")
 return false;
 }
 const startPoint = getSessionPlannerPlayerBoardEventPoint(event, board);
+board.closest(".session-player-board-modal")?.focus({ preventScroll: true });
 local.sessionPlannerPlayerBoardSelectionState = {
 board,
 pointerId: event.pointerId,
@@ -2978,6 +2979,9 @@ loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {}
 }
 const focusSlot = ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]");
 const focusedControl = focusSlot?.contains(document.activeElement) ? document.activeElement : null;
+const previousPlayerBoardDialog = ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal");
+const focusPlayerBoard = local.sessionPlannerPlayerBoardOpen &&
+  (!previousPlayerBoardDialog || previousPlayerBoardDialog.contains(document.activeElement));
 ui.sessionPlannerWorkspace.innerHTML = sessionPlannerWorkspaceRenderer.renderWorkspace({
 addMenuOpen: local.sessionPlannerAddMenuOpen,
 block,
@@ -2997,6 +3001,11 @@ sessionTotalMinutes,
 });
 mountSessionPlayerAppFocus?.(ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"));
 if (focusedControl?.isConnected) focusedControl.focus({ preventScroll: true });
+if (focusPlayerBoard) {
+  ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal")?.focus({ preventScroll: true });
+} else if (!local.sessionPlannerPlayerBoardOpen && previousPlayerBoardDialog) {
+  ui.sessionPlannerWorkspace.querySelector("[data-session-open-player-board]")?.focus({ preventScroll: true });
+}
 if (retainedTacticalOverlay) {
 ui.sessionPlannerWorkspace.querySelector("[data-session-tacticalboard-overlay]")?.replaceWith(retainedTacticalOverlay);
 retainedTacticalFocus?.focus({ preventScroll: true });

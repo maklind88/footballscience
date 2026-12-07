@@ -74,7 +74,7 @@ test("Staff feedback produces a private desktop notification without open window
   ]);
 });
 
-test("Staff worker preserves the existing Chat notification and exact message link", async () => {
+test("Staff worker brands a Chat notification and preserves its exact message link", async () => {
   const worker = createWorkerHarness();
   await worker.dispatch("push", pushPayload({
     schema: "footballscience-chat-push-v1",
@@ -86,11 +86,35 @@ test("Staff worker preserves the existing Chat notification and exact message li
     url: chatPath,
   }));
 
-  expect(worker.calls[0]).toEqual(["show", "New message from Staff A", expect.objectContaining({
-    body: "Staff Chat",
+  expect(worker.calls[0]).toEqual(["show", "Football Science", expect.objectContaining({
+    body: "New message from Staff A · Staff Chat",
     tag: "footballscience-chat-thread-1",
+    icon: "/assets/football-science-mark.png",
+    badge: "/assets/football-science-mark.png",
     data: { url: chatUrl, threadId: "dm:staff-a:staff-b", messageId: "message-1" },
   })]);
+  await worker.dispatch("notificationclick", clickedNotification(worker.calls[0][2].data.url, worker.calls));
+  expect(worker.calls.at(-1)).toEqual(["open", chatUrl]);
+});
+
+test("Staff worker retains the test notification body without repeating the brand", async () => {
+  const worker = createWorkerHarness();
+  await worker.dispatch("push", pushPayload({
+    schema: "footballscience-chat-push-v1",
+    title: "Football Science notifications",
+    body: "This device can receive Staff notifications.",
+    tag: "footballscience-chat-test",
+    test: true,
+    url: "/?workspace=home",
+  }));
+
+  expect(worker.calls).toEqual([["show", "Football Science", expect.objectContaining({
+    body: "This device can receive Staff notifications.",
+    tag: "footballscience-chat-test",
+    icon: "/assets/football-science-mark.png",
+    badge: "/assets/football-science-mark.png",
+    data: { url: homeUrl, threadId: "", messageId: "" },
+  })]]);
 });
 
 test("notification clicks focus the exact destination without navigating any open editor", async () => {

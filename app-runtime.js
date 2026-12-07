@@ -3107,13 +3107,17 @@ try {
 if (!("Notification" in win) || win.Notification.permission !== "granted") {
 return false;
 }
-if (document.visibilityState === "visible" && isDashboardChatThreadActivelyViewed(notification.threadId)) {
+if (document.visibilityState !== "hidden") {
 return false;
 }
-const title = String(notification.title || "Football Science chat").trim();
-const body = String(notification.body || "").trim();
-const browserNotification = new win.Notification(title, {
+const body = [notification.title, notification.body]
+  .map((line) => String(line || "").trim())
+  .filter(Boolean)
+  .join(" · ") || "New chat activity";
+const browserNotification = new win.Notification("Football Science", {
 body,
+icon: "/assets/football-science-mark.png",
+badge: "/assets/football-science-mark.png",
 tag: `footballscience-chat-${notification.threadId || notification.messageId || "message"}`,
 renotify: false,
 });

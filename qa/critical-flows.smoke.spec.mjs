@@ -283,6 +283,18 @@ async function installQaChatApiAuth(page) {
   }, "qa-chat-token");
 }
 
+async function installQaChatNativeNotificationProbe(page) {
+  await page.addInitScript(() => {
+    window.qaChatNativeNotifications = [];
+    window.Notification = class SyntheticNotification {
+      static permission = "granted";
+      constructor(title, options) {
+        window.qaChatNativeNotifications.push({ title, ...options });
+      }
+    };
+  });
+}
+
 async function readQaChatLayoutMetrics(page) {
   return page.evaluate(() => {
     const list = document.querySelector("[data-dashboard-chat-list]");
@@ -853,6 +865,7 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   ];
 
   await installQaChatApiAuth(page);
+  await installQaChatNativeNotificationProbe(page);
   await page.route("**/api/chat**", async (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -873,6 +886,18 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   });
 
   await bootApp(page);
+
+  const toast = page.locator("[data-dashboard-chat-widget-toast]");
+  const toastBrand = toast.locator("[data-dashboard-chat-toast-brand]");
+  const toastOpen = toast.locator("[data-dashboard-chat-toast-open]");
+  await expect(toastOpen).toHaveAccessibleName("New message from QA Colleague in North Carolina Courage Chat");
+  await expect(toastOpen).toHaveAttribute("data-dashboard-chat-toast-message", messageId);
+  await expect(toastBrand).toBeVisible();
+  await expect(toast).toBeInViewport({ ratio: 1 });
+  await expect(toastBrand).toHaveText("Football Science");
+  await expect(toastBrand.locator('img[src="/assets/football-science-mark.png"]')).toBeVisible();
+  await expect(toast.getByRole("button", { name: "Dismiss chat notification", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.qaChatNativeNotifications)).toEqual([]);
 
   await expect(page.locator('#workspaceList > .platform-nav-item[data-open-workspace="set-pieces-room"]')).toBeVisible();
   await expect(page.locator('.platform-nav-more-menu [data-open-workspace="set-pieces-room"]')).toHaveCount(0);
@@ -917,6 +942,39 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(badge).toHaveCount(0);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
+});
+
+test("Chat uses a branded native fallback when the browser tab is hidden", async ({ page }) => {
+  await installQaChatApiAuth(page);
+  await installQaChatNativeNotificationProbe(page);
+  const message = {
+    id: "qa-background-notification",
+    userId: "qa-notification-peer",
+    threadId: "team",
+    text: "Synthetic background chat message",
+    createdAt: new Date().toISOString(),
+    author: { id: "qa-notification-peer", firstName: "QA", lastName: "Colleague" },
+  };
+  let hidTab = false;
+  await page.route("**/api/chat**", async (route) => {
+    const request = route.request();
+    if (!hidTab && request.method() === "GET" && new URL(request.url()).searchParams.get("view") === "threads") {
+      // The tab goes into the background while its existing summary read is in flight.
+      await page.evaluate(() => Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }));
+      hidTab = true;
+    }
+    await fulfillQaChatPayload(route, [message], { threadIds: ["team"] });
+  });
+
+  await bootApp(page);
+  await expect.poll(() => page.evaluate(() => window.qaChatNativeNotifications)).toEqual([{
+    title: "Football Science",
+    body: "New message from QA Colleague · North Carolina Courage Chat",
+    icon: "/assets/football-science-mark.png",
+    badge: "/assets/football-science-mark.png",
+    tag: "footballscience-chat-team",
+    renotify: false,
+  }]);
 });
 
 test("Chat stays closed on ordinary workspace links and unverified notification targets", async ({ page }) => {

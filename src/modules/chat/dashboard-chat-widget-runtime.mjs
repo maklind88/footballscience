@@ -252,9 +252,17 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       return false;
     }
 
-    const toastOpenButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-open]") || toastRoot;
+    const toastOpenButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-open]");
     const toastDismissButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-dismiss]") || null;
-    toastOpenButton.textContent = toastState.text;
+    const toastBrand = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-brand]");
+    const toastText = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-text]");
+    if (!toastText) {
+      return false;
+    }
+    toastText.textContent = toastState.text;
+    if (toastBrand) {
+      toastBrand.hidden = !toastState.messageId;
+    }
     toastOpenButton.hidden = false;
     if (toastDismissButton) {
       toastDismissButton.hidden = false;
@@ -312,10 +320,13 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
 
     const toastRoot = root.querySelector("[data-dashboard-chat-widget-toast]");
     if (toastRoot) {
-      const toastOpenButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-open]") || toastRoot;
+      const toastOpenButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-open]");
       const toastDismissButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-dismiss]") || null;
+      const toastText = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-text]");
+      const toastBrand = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-brand]");
       toastRoot.hidden = true;
-      toastOpenButton.textContent = "";
+      if (toastText) toastText.textContent = "";
+      if (toastBrand) toastBrand.hidden = true;
       clearDashboardChatWidgetToastDataset(toastRoot);
       clearDashboardChatWidgetToastDataset(toastOpenButton);
       clearDashboardChatWidgetToastDataset(toastDismissButton);

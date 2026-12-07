@@ -1139,8 +1139,8 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(databaseSource).toContain("readThread: 120");
   expect(chatApiRuntimeSource).toContain("isDashboardChatHistoryLoading");
   expect(appSource).toContain("mergeDashboardChatApiMessages: (...args) => mergeDashboardChatApiMessages(...args)");
-  expect(appSource).toContain("isDashboardChatThreadActivelyViewed(notification.threadId)");
-  expect(appSource).not.toContain("document.visibilityState === \"visible\" && readDashboardChatWidgetState().isOpen");
+  expect(appSource).toContain('if (document.visibilityState !== "hidden")');
+  expect(chatWidgetRuntimeSource).toContain("isDashboardChatThreadActivelyViewed(latestVisibleMessage.threadId)");
   expect(appSource).toContain("refreshDashboardChatFromApi({ threadId, forceNetwork: true })");
   expect(appSource).toContain("refreshDashboardChatFromApi({");
   expect(appSource).toContain("forceNetwork: true");
@@ -2765,10 +2765,20 @@ test("notification toast writes the exact API message cursor once", () => {
   const createdAt = "2026-05-24T10:10:00.000Z";
   let cursor = { threads: {} };
   const seenCalls = [];
+  const toastText = { textContent: "" };
+  const toastBrand = { hidden: true };
+  const toastOpenButton = {
+    hidden: true,
+    dataset: {},
+    querySelector: (selector) => ({
+      "[data-dashboard-chat-toast-brand]": toastBrand,
+      "[data-dashboard-chat-toast-text]": toastText,
+    })[selector],
+  };
   const toastElement = {
     hidden: true,
-    textContent: "",
     dataset: {},
+    querySelector: (selector) => selector === "[data-dashboard-chat-toast-open]" ? toastOpenButton : null,
   };
   const apiMessage = {
     id: "api-message-only",
@@ -2819,8 +2829,13 @@ test("notification toast writes the exact API message cursor once", () => {
   runtime.syncDashboardChatWidgetNotificationCursor();
 
   expect(toastElement.hidden).toBe(false);
-  expect(toastElement.textContent).toContain("New message from Taylor Teammate");
+  expect(toastBrand.hidden).toBe(false);
+  expect(toastText.textContent).toBe("New message from Taylor Teammate in Taylor Teammate");
   expect(cursor.threads[threadId].lastMessageId).toBe(apiMessage.id);
   expect(cursor.threads[threadId].messageCreatedAtMs).toBe(Date.parse(createdAt));
   expect(seenCalls).toEqual([[threadId, expect.objectContaining({ id: apiMessage.id })]]);
+
+  runtime.showDashboardChatWidgetToast("Conversation cleared.", threadId);
+  expect(toastBrand.hidden).toBe(true);
+  expect(toastText.textContent).toBe("Conversation cleared.");
 });

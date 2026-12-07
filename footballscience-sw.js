@@ -31,9 +31,13 @@ function notificationUrl(rawUrl) {
 
 function describeNotification(payload) {
   if (payload.schema === "footballscience-chat-push-v1") {
+    const body = [payload.test === true ? "" : payload.title, payload.body]
+      .map((line) => String(line || "").trim())
+      .filter(Boolean)
+      .join(" · ");
     return {
-      title: String(payload.title || "Football Science chat").trim(),
-      body: String(payload.body || "New chat activity").trim(),
+      title: "Football Science",
+      body: body || "New chat activity",
       tag: String(payload.tag || payload.threadId || "footballscience-chat"),
       data: {
         url: notificationUrl(payload.url),

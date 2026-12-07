@@ -73,22 +73,44 @@ test('Balanced reduces strength imbalance without changing positions', () => {
 
 test('Best XI places third-choice players below their position on the second team', () => {
   const snapshot = myTeam();
-  snapshot.slots.cf.push('st3', 'st4');
+  snapshot.slots.cf.push('st3', 'st4', 'st5');
   snapshot.slots.gk.push('gk3');
   const h = helpers(() => snapshot);
   const starters = h.assignAutoFormationTeams(squad(), 2, 'best-xi', {}, [4,3,3]);
   const result = h.assignAutoFormationTeams(
-    [...squad(), item('st4', 'ST', 9999), item('gk3', 'GK'), item('st3', 'ST', 10)], 2, 'best-xi', {}, [4,3,3],
+    [...squad(), item('st4', 'ST', 9999), item('gk3', 'GK'), item('st3', 'ST', 10), item('st5', 'ST', 100)], 2, 'best-xi', {}, [4,3,3],
   );
   const byId = new Map(result.map(assignment => [assignment.playerId, assignment]));
   expect(result.filter(assignment => !assignment.reserve)).toEqual([...starters]);
-  expect(result.reserveCount).toBe(3);
+  expect(result.reserveCount).toBe(4);
   for (const [reserveId, starterId] of [['st3', 'st2'], ['gk3', 'gk2']]) {
     expect(byId.get(reserveId)).toMatchObject({ reserve: true, teamIndex: 1, position: { x: byId.get(starterId).position.x } });
     expect(byId.get(reserveId).position.y - byId.get(starterId).position.y).toBeCloseTo(7);
   }
-  expect(byId.get('st4').position).not.toEqual(byId.get('st3').position);
-  expect(byId.get('st4').position.y).toBeGreaterThan(byId.get('st2').position.y);
+  for (const [reserveId, previousId] of [['st4', 'st3'], ['st5', 'st4']]) {
+    expect(byId.get(reserveId)).toMatchObject({ reserve: true, teamIndex: 1, position: { x: byId.get('st2').position.x } });
+    expect(byId.get(reserveId).position.y - byId.get(previousId).position.y).toBeCloseTo(7);
+  }
+});
+
+test('Best XI keeps goalkeeper reserves in one stack near the bottom of the pitch', () => {
+  const snapshot = myTeam();
+  snapshot.positions = { '4-3-3': { gk: { x: 50, y: 100 } } };
+  snapshot.slots.gk.push('gk3', 'gk4');
+  const h = helpers(() => snapshot);
+  const result = h.assignAutoFormationTeams(
+    [...squad(), item('gk3', 'GK', 1), item('gk4', 'GK', 9999)], 2, 'best-xi', {}, [4,3,3],
+  );
+  const byId = new Map(result.map(assignment => [assignment.playerId, assignment]));
+  const starter = byId.get('gk2');
+  expect(starter.teamIndex).toBe(1);
+  expect(starter.reserve).toBeUndefined();
+  for (const [reserveId, previousId] of [['gk3', 'gk2'], ['gk4', 'gk3']]) {
+    const reserve = byId.get(reserveId);
+    expect(reserve).toMatchObject({ reserve: true, teamIndex: 1, position: { x: starter.position.x } });
+    expect(reserve.position.y).toBeLessThanOrEqual(95);
+    expect(reserve.position.y - byId.get(previousId).position.y).toBeCloseTo(5.5);
+  }
 });
 
 test('Balanced places each spare below a player in the same position', () => {
@@ -101,6 +123,22 @@ test('Balanced places each spare below a player in the same position', () => {
     const starter = result.find(assignment => assignment.teamIndex === reserve.teamIndex && starterIds.includes(assignment.playerId));
     expect(reserve.position.x).toBeCloseTo(starter.position.x);
     expect(reserve.position.y - starter.position.y).toBeCloseTo(reserveId === 'extra-st' ? 5.5 : 7);
+  }
+});
+
+test('Balanced fits multiple reserves in a crowded striker column in order', () => {
+  const extras = ['st3', 'st4', 'st5'].map((id, index) => item(id, 'ST', -9999 - index));
+  const result = helpers().assignAutoFormationTeams([...squad(), ...extras], 2, 'balanced', {}, [4,3,3]);
+  const byTeam = [0, 1].map(teamIndex => result.filter(assignment =>
+    assignment.teamIndex === teamIndex && ['st1', 'st2', 'st3', 'st4', 'st5'].includes(assignment.playerId)
+  ));
+  expect(byTeam.map(team => team.length).sort()).toEqual([2, 3]);
+  for (const [starter, ...reserves] of byTeam) {
+    expect(starter.reserve).toBeUndefined();
+    for (const [index, reserve] of reserves.entries()) {
+      expect(reserve).toMatchObject({ reserve: true, position: { x: starter.position.x } });
+      expect(reserve.position.y - (reserves[index - 1] ?? starter).position.y).toBeCloseTo(5.5);
+    }
   }
 });
 

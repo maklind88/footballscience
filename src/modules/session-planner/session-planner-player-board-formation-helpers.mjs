@@ -400,7 +400,8 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
     }));
     assignments.reserveCount = remainingItems.length;
     if (normalizedMode === "best-xi" || normalizedMode === "balanced") {
-      assignments.push(...placePlayerBoardPositionReserves(remainingItems, matched, {
+      const starters = matched.map(({ slot }, index) => ({ slot, position: assignments[index].position }));
+      assignments.push(...placePlayerBoardPositionReserves(remainingItems, starters, {
         teamCount: normalizedTeamCount,
         bestXi: normalizedMode === "best-xi",
         snapshot,

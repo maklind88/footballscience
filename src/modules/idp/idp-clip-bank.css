@@ -172,7 +172,8 @@
 .idp-clip-bank-row__details {
   align-items: center;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content fit-content(28%);
+  /* Anchor metadata to the list so a receipt or wider action can't move it. */
+  grid-template-columns: min(36cqi, 28rem) 6rem minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
 }
@@ -209,6 +210,9 @@
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .idp-clip-bank-row__meta {
@@ -233,6 +237,12 @@
 .idp-clip-bank-row__meta :is(.is-outcome, .is-principle-count) {
   flex-shrink: 0;
   max-width: 100%;
+}
+
+.idp-clip-bank-row__meta .is-outcome {
+  box-sizing: border-box;
+  inline-size: 5.5rem;
+  text-align: center;
 }
 
 .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) {
@@ -630,9 +640,9 @@
   font-style: normal;
 }
 
-@container idp-clip-list (max-width: 760px) {
+@container idp-clip-list (max-width: 880px) {
   .idp-clip-bank-row__details {
-    grid-template-columns: minmax(0, 1fr) fit-content(12.5rem);
+    grid-template-columns: min(25cqi, 13rem) minmax(0, 1fr);
     gap: 3px 10px;
   }
 
@@ -641,7 +651,7 @@
   .idp-clip-bank-row__meta { grid-area: 2 / 2; }
 }
 
-@container idp-clip-list (max-width: 560px) {
+@container idp-clip-list (max-width: 600px) {
   .idp-clip-bank-row {
     gap: 6px;
     padding: 6px 8px;

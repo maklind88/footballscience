@@ -9,6 +9,7 @@ for (const width of [1450, 768, 390]) {
     const crossingId = "829a87bc-9a8d-4205-966e-fccaa83b6241";
     const crossingLinkId = "829a87bc-9a8d-4205-966e-fccaa83b6243";
     const defendingId = "829a87bc-9a8d-4205-966e-fccaa83b6242";
+    const unsharedId = "829a87bc-9a8d-4205-966e-fccaa83b6244";
     const watchedAt = "2026-12-02T19:21:00.000Z";
     let clipBank = [];
     let principleSaves = 0;
@@ -44,7 +45,8 @@ for (const width of [1450, 768, 390]) {
       expect(query.get("action")).toBe("player-clip-delivery-status");
       expect(query.get("includeTeamShared")).toBe("true");
       expect(query.get("recipientId")).toBe(profile.playerId);
-      expect(query.get("clipIds")).toBe(`${crossingId},${defendingId}`);
+      const idsInBank = [crossingId, defendingId, unsharedId].filter((id) => clipBank.some((clip) => clip.clipInstanceId === id));
+      expect(query.get("clipIds")).toBe(idsInBank.join(","));
       return route.fulfill({ json: { deliveries: [
         { clipId: crossingId, recipientId: profile.playerId, status: "ready", canManage: false },
         { clipId: defendingId, recipientId: profile.playerId, status: "ready", canManage: false, viewedAt: watchedAt },
@@ -379,6 +381,7 @@ for (const width of [1450, 768, 390]) {
     clipBank = Array.from({ length: 28 }, (_, index) => ({
       id: `clip-${index + 1}`,
       playerId: "p1",
+      clipInstanceId: [crossingId, defendingId, unsharedId][index],
       videoTitle: `Training session ${index + 1} — first-team progression against high pressure`,
       subPhase: "Receive beyond the first line while keeping the next passing lane open",
       matchDate: `2026-11-${String(index + 1).padStart(2, "0")}`,
@@ -404,22 +407,28 @@ for (const width of [1450, 768, 390]) {
     await bank.getByRole("button", { name: "Show 4 more" }).click();
     await expect(rows).toHaveCount(28);
     await expect(bank.getByRole("button", { name: "Show 4 more" })).toHaveCount(0);
-    const outcomeWidths = await Promise.all(outcomes.map(async (outcome, index) => {
+    await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
+    await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
+    await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();
+    const outcomeBounds = await Promise.all(outcomes.map(async (outcome, index) => {
       const button = bank.locator(`[data-idp-clip-play="clip-${index + 1}"]`);
       const label = button.locator(".idp-clip-bank-row__meta > .is-outcome");
       await expect(label).toHaveText(outcome);
       return label.evaluate((element) => ({
         width: element.getBoundingClientRect().width,
+        left: element.getBoundingClientRect().left,
+        rowLeft: element.closest(".idp-clip-bank-row").getBoundingClientRect().left,
         wrapperWidth: element.parentElement.getBoundingClientRect().width,
         overflow: element.scrollWidth - element.clientWidth,
       }));
     }));
-    for (const { width: labelWidth, wrapperWidth, overflow } of outcomeWidths) {
+    for (const { width: labelWidth, left, rowLeft, wrapperWidth, overflow } of outcomeBounds) {
       expect(wrapperWidth).toBeCloseTo(labelWidth);
+      expect(labelWidth).toBeCloseTo(outcomeBounds[0].width);
+      expect(left).toBeCloseTo(outcomeBounds[0].left);
       expect(overflow).toBe(0);
+      if (width === 1450) expect(left - rowLeft).toBeLessThan(width * .6);
     }
-    const [developmentWidth, positiveWidth, neutralWidth] = outcomeWidths.map(({ width }) => width);
-    expect(developmentWidth).toBeGreaterThan(Math.max(positiveWidth, neutralWidth));
     await bank.getByRole("searchbox").fill("Training session 1 —");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("2026-11-01");

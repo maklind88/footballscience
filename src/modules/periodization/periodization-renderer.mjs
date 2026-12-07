@@ -887,7 +887,7 @@ ${renderActionIcon("pencil")}
           <h2>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</h2>
         </div>
         <div class="periodization-overlay-actions">
-          ${canEdit() ? `<button type="button" class="periodization-overlay-action" data-periodization-edit-selected aria-label="Edit training day">Edit</button>` : ""}
+          ${canEdit() ? `<button type="button" class="periodization-overlay-icon-action" data-periodization-edit-selected aria-label="Edit training day" title="Edit training day">${renderActionIcon("pencil")}</button>` : ""}
           ${isOverlay ? `<button type="button" class="periodization-overlay-close" data-periodization-close aria-label="Close training day">&times;</button>` : ""}
         </div>
       </header>

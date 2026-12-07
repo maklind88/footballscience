@@ -30,7 +30,7 @@ async function expectFlat(control) {
 
 for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
   for (const mode of ["light", "dark"]) {
-    test(`Periodization theme on ${layout} in ${mode} mode preserves calendar and load colors`, async ({ page }) => {
+    test(`Periodization theme on ${layout} in ${mode} mode preserves calendar and load colors`, async ({ page }, testInfo) => {
       const dark = mode === "dark";
       const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
       const focusColor = cssColor(dark ? [120, 181, 255] : [0, 102, 204]);
@@ -115,6 +115,20 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const edit = panel.getByRole("button", { name: "Edit training day" });
       await expect(panel).toHaveCSS("background-color", panelColor);
       await expect(edit).toBeVisible();
+      await expect(edit).toHaveText("");
+      await expect(edit).toHaveAttribute("title", "Edit training day");
+      await expect(edit.locator("svg")).toHaveCount(1);
+      await expect(edit).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const editBounds = await edit.boundingBox();
+      expect(editBounds.width).toBeGreaterThanOrEqual(44);
+      expect(editBounds.height).toBeGreaterThanOrEqual(44);
+      expect(editBounds.x).toBeGreaterThanOrEqual(0);
+      expect(editBounds.x + editBounds.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Tab");
+      await edit.focus();
+      await expect(edit).toBeFocused();
+      await expect(edit).toHaveCSS("outline-style", "solid");
+      await page.screenshot({ path: testInfo.outputPath("periodization-edit-icon.png") });
       if (dark) await expectFlat(edit);
       await edit.click();
       const field = panel.locator('[data-periodization-field="preTrainingNotes"]');

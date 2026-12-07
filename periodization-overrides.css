@@ -102,6 +102,44 @@
   }
 }
 
+.periodization-overlay-icon-action {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fs-text-muted, #6e6e73);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.periodization-overlay-icon-action svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+body .platform-periodization-view .periodization-shell .periodization-overlay-icon-action {
+  background: transparent !important;
+  color: var(--fs-text-muted, #6e6e73) !important;
+}
+
+body .platform-periodization-view .periodization-shell .periodization-overlay-icon-action:hover {
+  background: var(--fs-button-bg-hover) !important;
+  color: var(--fs-text-strong) !important;
+}
+
+.periodization-overlay-icon-action:focus-visible {
+  outline: 2px solid var(--fs-control-action, #0066cc);
+  outline-offset: 2px;
+}
+
 /* Theme neutral surfaces independently of day tones, load markers and pitch graphics. */
 .platform-content:has(> .platform-periodization-view.is-active),
 body .platform-periodization-view.is-active {

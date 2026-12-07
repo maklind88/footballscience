@@ -843,7 +843,6 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         <strong>${escapeHtml(goal.title || "Development goal")}</strong>
         ${canEdit ? renderGoalActions(goal, options) : ""}
       </header>
-      ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ""}
       <small class="idp-goal-focus-label">Focus: ${escapeHtml(linkedFocus?.title || (goal.focusId ? "Archived focus" : "No focus"))}</small>
       <div class="idp-goal-meter" aria-label="Goal progress">
         <span style="width:${progress}%"></span>
@@ -854,7 +853,10 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         <span><small>Target</small><strong>${escapeHtml(formatGoalValue(goal.targetValue, goal.unit))}</strong></span>
         <span><small>Cadence</small><strong>${escapeHtml(goal.cadence || "weekly")}</strong></span>
       </div>
-      ${renderPlayerGoalAttempts(playerAttempts)}
+      ${goal.description || playerAttempts ? `<div class="idp-goal-details">
+        ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ""}
+        ${renderPlayerGoalAttempts(playerAttempts)}
+      </div>` : ""}
       <div class="idp-goal-footer">
         <small>${escapeHtml(latest.note ? `Latest: ${latest.note}` : latest.checkinOn ? `Last check-in ${formatShortDate(latest.checkinOn)}` : goal.dueOn ? `Due ${formatShortDate(goal.dueOn)}` : "No check-in yet")}</small>
       </div>
@@ -1450,11 +1452,13 @@ function renderGoalSlots(goals, detail, canEdit, options, preview = false) {
     const label = `${goalRoleLabel(role)} goal`;
     const slotGoals = goals.filter((goal) => goalSlotRole(goal) === role);
     const ordered = preview ? newestFirst(slotGoals, ["createdAt", "updatedAt"]) : slotGoals;
-    const visible = preview ? ordered.slice(0, 1) : ordered;
-    const more = preview ? renderWorkflowMore(ordered.slice(1), card) : "";
+    const [first, ...remaining] = ordered;
+    const more = preview
+      ? renderWorkflowMore(remaining, card)
+      : remaining.length ? `<div class="idp-goals-grid idp-goals-additional">${remaining.map(card).join("")}</div>` : "";
     const action = role === "leadership" ? "leadership-goal" : "goal";
     return `<section aria-label="${label}" data-idp-goal-slot="${role}">
-      ${visible.length ? `<div class="idp-goals-grid">${visible.map(card).join("")}${more}</div>`
+      ${first ? `<div class="idp-goals-grid">${card(first)}${more}</div>`
         : renderEmptyDevelopmentSlot({ label, buttonLabel: "Add goal", action: canEdit ? action : "", defaultValue: role })}
     </section>`;
   }).join("");

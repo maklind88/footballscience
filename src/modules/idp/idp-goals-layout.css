@@ -1,0 +1,68 @@
+.idp-profile-goals-page {
+  container: idp-goals-page / inline-size;
+}
+
+.idp-profile-goals-page > .idp-goals-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container idp-goals-page (min-width: 58.5rem) {
+  .idp-profile-goals-page > .idp-goals-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .idp-goals-board .idp-goal-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .idp-goals-board .idp-goal-metrics > span:first-child { grid-column: 1 / -1; }
+
+  @supports (grid-template-rows: subgrid) {
+    /* Align the first card in each category. Extra goals start below that row. */
+    .idp-profile-goals-page > .idp-goals-board {
+      grid-template-rows:
+        [goal-heading] auto [goal-title] auto [goal-focus] auto [goal-progress] auto
+        [goal-metric] auto [goal-values] auto [goal-details] auto [goal-checkin] auto
+        [goal-more] auto;
+      row-gap: 0;
+    }
+
+    /* The board supplies the measurements here so each category can use its row tracks. */
+    .idp-profile-goals-page > .idp-goals-board > section { container: none; }
+
+    .idp-goals-board > section,
+    .idp-goals-board > section > .idp-goals-grid {
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+      align-self: stretch;
+      row-gap: 0;
+    }
+
+    .idp-goals-board > section > .idp-development-slot-empty {
+      grid-row: goal-heading / goal-metric;
+      align-self: start;
+    }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card {
+      grid-row: goal-heading / goal-more;
+      grid-template-rows: subgrid;
+      row-gap: 12px;
+    }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > header {
+      grid-row: goal-heading / goal-focus;
+      grid-template-rows: subgrid;
+    }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > header > strong { align-self: start; }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-focus-label { grid-row: goal-focus; }
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-meter { grid-row: goal-progress; }
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-details { grid-row: goal-details; }
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-footer { grid-row: goal-checkin; }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-metrics {
+      grid-row: goal-metric / goal-details;
+      grid-template-rows: subgrid;
+    }
+
+    .idp-goals-board > section > .idp-goals-grid > .idp-goals-additional { grid-row: goal-more; margin-top: 12px; }
+  }
+}

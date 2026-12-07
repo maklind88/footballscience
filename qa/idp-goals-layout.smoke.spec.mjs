@@ -229,10 +229,10 @@ for (const width of [1450, 390]) {
     await assertReadable();
     await testInfo.attach(`goal-single-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
     goals = [
-      goal,
+      { ...goal, description: "" },
       { ...goal, id: "goal-2", title: "First touch into space", category: "Technical", createdAt: "2026-12-01T18:00:00Z" },
-      { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before the restart", targetValue: null },
-      { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line" },
+      { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before restarting and call the next action when the first option is blocked", metricLabel: "Leadership moments", targetValue: null },
+      { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line", description: "" },
     ];
     await openGoals();
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
@@ -240,7 +240,7 @@ for (const width of [1450, 390]) {
     await expect(placeholders).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
     const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
-    await expect(leadership).toContainText("Organise the midfield before the restart");
+    await expect(leadership).toContainText("Organise the midfield before restarting");
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     await leadership.getByRole("button", { name: "Edit", exact: true }).click();
     const editLeadership = page.getByRole("dialog", { name: "Edit development goal" });
@@ -250,7 +250,41 @@ for (const width of [1450, 390]) {
     await editLeadership.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("region", { name: "Player-reported attempts" })).toHaveCount(1);
     await assertReadable();
-    await testInfo.attach(`goals-multiple-${width}.png`, { body: await page.locator(".idp-goals-board").screenshot(), contentType: "image/png" });
+    const board = page.locator(".idp-profile-goals-page > .idp-goals-board");
+    const firstCards = board.locator("[data-idp-goal-slot] > .idp-goals-grid > .idp-goal-card");
+    const supporting = board.getByRole("region", { name: "Supporting goal", exact: true });
+    const secondGoal = supporting.locator(".idp-goals-additional > .idp-goal-card");
+    await expect(firstCards).toHaveCount(3);
+    await expect(secondGoal).toHaveCount(1);
+    if (width === 1450) {
+      async function assertSameRows() {
+        const rows = await firstCards.evaluateAll((cards) => cards.map((card) => {
+          const anchors = ["header", "header > strong", ".idp-goal-focus-label", ".idp-goal-meter", ".idp-goal-metrics > span:first-child", ".idp-goal-metrics > span:nth-child(2)", ".idp-goal-footer"];
+          return [...anchors.map((anchor) => card.querySelector(anchor).getBoundingClientRect().top), card.getBoundingClientRect().bottom];
+        }));
+        for (const [index, top] of rows[0].entries()) {
+          for (const positions of rows.slice(1)) expect(positions[index]).toBeCloseTo(top);
+        }
+        expect((await secondGoal.boundingBox()).y).toBeGreaterThan(rows[0].at(-1));
+      }
+      await assertSameRows();
+      const sessions = supporting.getByText("Session history", { exact: true });
+      await sessions.click();
+      await expect(supporting.getByRole("listitem")).toHaveCount(2);
+      await assertSameRows();
+      await sessions.click();
+      await page.setViewportSize({ width: 850, height: 850 });
+      const firstBoxes = await firstCards.evaluateAll((cards) => cards.map((item) => item.getBoundingClientRect().x));
+      expect(new Set(firstBoxes).size).toBe(1);
+      await page.setViewportSize({ width, height: 850 });
+    } else {
+      const firstGoal = supporting.locator(":scope > .idp-goals-grid > .idp-goal-card");
+      const firstBox = await firstGoal.boundingBox();
+      expect((await secondGoal.boundingBox()).y).toBeCloseTo(firstBox.y + firstBox.height + 12);
+    }
+    const goalsScreenshot = testInfo.outputPath(`goals-multiple-${width}.png`);
+    await board.screenshot({ path: goalsScreenshot });
+    await testInfo.attach(`goals-multiple-${width}.png`, { path: goalsScreenshot, contentType: "image/png" });
     await page.getByRole("button", { name: "Player Profile", exact: true }).click();
     await expect(statusBadges).toHaveText(["paused"]);
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");

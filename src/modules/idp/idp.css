@@ -1,5 +1,6 @@
 @import url("./game-model/action-flow.css");
 @import url("./idp-goal-attempts.css");
+@import url("./idp-goals-layout.css");
 @import url("./idp-form-dialog.css");
 @import url("./idp-focus-dialog.css");
 @import url("./idp-development-slot.css");
@@ -4022,6 +4023,8 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
   line-height: 1.5;
   margin: 0;
 }
+
+.idp-goal-details { display: grid; gap: 12px; }
 
 .idp-goal-status {
   background: #eef2f6;

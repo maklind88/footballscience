@@ -122,7 +122,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const { subPhase } = clipEditorClassification(clip);
   const startTime = formatClipTime(clip.startMs);
   const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
-  const metadata = [startTime, durationLabel(clip)].filter(Boolean).join(" · ");
+  const duration = durationLabel(clip);
   const [principle, ...morePrinciples] = principleLabels(clip);
   const outcome = normalizeText(clip.outcome);
   const showShare = canShare && clip.clipInstanceId;
@@ -139,11 +139,11 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
             <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
             <span class="idp-clip-bank-row__source">${escapeHtml(date)}</span>
           </span>
-          <span class="idp-clip-bank-row__sub-phase${subPhase ? "" : " is-empty"}">
+          <small class="idp-clip-bank-row__timing">${escapeHtml(duration ? `${startTime} (${duration})` : startTime)}</small>
+          ${subPhase ? `<span class="idp-clip-bank-row__sub-phase">
             <small>Sub-Phase</small>
-            <span${subPhase ? ` title="${escapeHtml(subPhase)}"` : ""}>${escapeHtml(subPhase || "—")}</span>
-          </span>
-          <small class="idp-clip-bank-row__timing">${escapeHtml(metadata)}</small>
+            <span title="${escapeHtml(subPhase)}">${escapeHtml(subPhase)}</span>
+          </span>` : ""}
           ${outcome || principle ? `<span class="idp-clip-bank-row__meta">
             ${outcome ? `<span class="is-outcome" title="${escapeHtml(outcome)}">${escapeHtml(outcome)}</span>` : ""}
             ${principle ? `<span title="${escapeHtml(principle)}">${escapeHtml(principle)}</span>` : ""}

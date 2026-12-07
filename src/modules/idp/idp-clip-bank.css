@@ -175,8 +175,8 @@
   align-items: center;
   display: grid;
   /* Anchor metadata to the list so a receipt or wider action can't move it. */
-  grid-template-areas: "identity subphase timing meta";
-  grid-template-columns: var(--clip-identity-width) calc(var(--clip-identity-width) - var(--clip-column-gap)) 6rem minmax(0, 1fr);
+  grid-template-areas: "identity timing subphase meta";
+  grid-template-columns: var(--clip-identity-width) 6rem calc(var(--clip-identity-width) - var(--clip-column-gap)) minmax(0, 1fr);
   gap: var(--clip-column-gap);
   min-width: 0;
 }
@@ -670,8 +670,8 @@
 
 @container idp-clip-list (max-width: 880px) {
   .idp-clip-bank-row__details {
-    grid-template-areas: "identity subphase timing" "identity subphase meta";
-    grid-template-columns: min(17cqi, 12rem) min(15cqi, 10rem) minmax(0, 1fr);
+    grid-template-areas: "identity timing subphase" "identity meta subphase";
+    grid-template-columns: min(17cqi, 12rem) min(22cqi, 10rem) minmax(0, 1fr);
     gap: 3px 10px;
   }
 }
@@ -700,9 +700,13 @@
   }
 
   .idp-clip-bank-row__details {
-    grid-template-areas: "title title" "date timing" "subphase subphase" "meta meta";
+    grid-template-areas: "title title" "date timing" "meta meta";
     grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
     gap: 2px 8px;
+  }
+
+  .idp-clip-bank-row__details:has(.idp-clip-bank-row__sub-phase) {
+    grid-template-areas: "title title" "date timing" "subphase subphase" "meta meta";
   }
 
   .idp-clip-bank-row__identity { display: contents; }
@@ -716,7 +720,6 @@
     margin-block: 4px 2px;
     padding-inline-start: 0;
   }
-  .idp-clip-bank-row__sub-phase.is-empty { display: none; }
   .idp-clip-bank-row__actions { gap: 0; }
   .idp-clip-bank-row__select { min-height: 44px; }
 

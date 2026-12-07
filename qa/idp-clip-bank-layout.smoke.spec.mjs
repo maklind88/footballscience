@@ -120,7 +120,7 @@ for (const width of [1450, 768, 390]) {
       {
         id: "clip-2", playerId: "p1", clipInstanceId: defendingId, match_title: "NCC - Denver",
         event_type: "match", created_at: "2026-11-01T17:00:00Z", phase: "In Possession", sub_phase: "Player",
-        startMs: 9000, endMs: 15000, outcome: "Development",
+        startMs: 0, endMs: 15000, outcome: "Development",
       },
     ];
     await openBank();
@@ -136,7 +136,9 @@ for (const width of [1450, 768, 390]) {
     await expect(subPhase.getByText("Sub-Phase", { exact: true })).toBeVisible();
     await expect(subPhaseValue).toHaveText("Attacking the box");
     await expect(subPhaseValue).toHaveAttribute("title", "Attacking the box");
-    await expect(defending.locator(".idp-clip-bank-row__sub-phase span")).toHaveText("—");
+    await expect(defending.locator(".idp-clip-bank-row__sub-phase")).toHaveCount(0);
+    await expect(crossing.locator(".idp-clip-bank-row__timing")).toHaveText("0:01 (3s)");
+    await expect(defending.locator(".idp-clip-bank-row__timing")).toHaveText("0:00 (15s)");
     const shared = crossing.locator("[data-idp-clip-receipt]");
     const viewed = defending.locator("[data-idp-clip-receipt]");
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
@@ -183,8 +185,10 @@ for (const width of [1450, 768, 390]) {
       expect(playBox.height).toBeGreaterThanOrEqual(44);
     } else {
       const identity = await play.locator(".idp-clip-bank-row__identity").boundingBox();
-      expect(subPhaseBox.x - identity.x - identity.width).toBeGreaterThanOrEqual(18);
-      expect(timing.x).toBeGreaterThan(subPhaseBox.x + subPhaseBox.width);
+      expect(timing.x).toBeGreaterThan(identity.x + identity.width);
+      expect(subPhaseBox.x).toBeGreaterThan(timing.x + timing.width);
+      expect((await defending.locator(".idp-clip-bank-row__timing").boundingBox()).x).toBeCloseTo(timing.x);
+      expect((await development.boundingBox()).x).toBeCloseTo((await crossing.getByText("Positive", { exact: true }).boundingBox()).x);
     }
     if (width === 390) await play.press("Enter");
     else await play.getByText("Training", { exact: true }).click();
@@ -425,7 +429,7 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.getByRole("button", { name: "Show 4 more" })).toHaveCount(0);
     const savedTransition = bank.locator('[data-idp-clip-play="clip-1"]').locator(".idp-clip-bank-row__sub-phase span");
     await expect(savedTransition).toHaveText("Offensive Transition");
-    await expect(bank.locator('[data-idp-clip-play="clip-2"]').locator(".idp-clip-bank-row__sub-phase span")).toHaveText("—");
+    await expect(bank.locator('[data-idp-clip-play="clip-2"]').locator(".idp-clip-bank-row__sub-phase")).toHaveCount(0);
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();

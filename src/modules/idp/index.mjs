@@ -712,6 +712,7 @@ export function handleClick(event) {
   const goalCheckinTrigger = event?.target?.closest?.("[data-idp-goal-checkin]");
   if (goalCheckinTrigger) {
     event?.preventDefault?.();
+    if (runtime) runtime.formDialogTrigger = goalCheckinTrigger;
     runtime?.store.setState({ ui: { actionMode: "goal-checkin", editGoalId: goalCheckinTrigger.dataset.idpGoalCheckin || "", error: "", message: "" } });
     return;
   }
@@ -810,8 +811,9 @@ export function handleSubmit(event) {
     return;
   }
   if (form.matches("[data-idp-add-goal-checkin]")) {
-    const formData = new FormData(form);
-    runAction(() => runtime?.actions.addGoalCheckin(formData));
+    if (canEdit(runtime?.context)) {
+      void saveIdpDialogForm(form, runtime.actions.addGoalCheckin, "Could not save the check-in. Please try again.").catch(setError);
+    }
   }
 }
 

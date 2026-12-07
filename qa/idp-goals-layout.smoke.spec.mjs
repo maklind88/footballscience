@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ timezoneId: "America/New_York" });
+
 for (const width of [1450, 390]) {
   test(`IDP goals remain readable with one or multiple goals at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
+    await page.clock.setFixedTime(new Date("2026-12-07T01:00:00Z"));
     const profile = { playerId: "p1", playerName: "Carly Wickenheiser" };
     const focus = { id: "main-focus", focusLevel: "main", status: "Active", title: "Drive ball in Zone 2, change corridor and time blindside runs into the box while keeping the far-side passing lane available" };
     const goal = {
@@ -15,6 +18,11 @@ for (const width of [1450, 390]) {
     let goals = [goal, { ...goal, id: "archived-goal", goalRole: "primary", status: "archived", title: "Archived goal" }];
     const note = "Looked up before receiving and found the forward pass. Repeat this in the next training session, including when the first option is blocked.";
     const playerCheckinNote = "A player log has its own session history";
+    const goalCheckins = [
+      { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", note },
+      { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", note: playerCheckinNote },
+    ];
+    const checkinWrites = [];
     const playerGoalAttempts = [{
       goalId: goal.id, target: 10, total: 5, weekStart: "2026-11-30", weekEnd: "2026-12-06",
       entries: [{ id: "session-2", sessionDate: "2026-12-02", attempts: 2, revision: 1 },
@@ -26,6 +34,16 @@ for (const width of [1450, 390]) {
     }));
     await page.route("**/api/idp**", (route) => {
       const request = route.request();
+      if (request.method() === "POST") {
+        const { action, checkin } = request.postDataJSON();
+        expect(action).toBe("add-goal-checkin");
+        checkinWrites.push(checkin);
+        if (checkinWrites.length === 1) return route.fulfill({ status: 503, json: { reason: "Could not save right now." } });
+        const saved = { id: "saved-checkin", ...checkin };
+        goals = goals.map((item) => item.id === checkin.goalId ? { ...item, currentValue: Number(checkin.value) } : item);
+        goalCheckins.unshift(saved);
+        return route.fulfill({ json: { checkin: saved } });
+      }
       expect(request.method()).toBe("GET");
       const params = new URL(request.url()).searchParams;
       const action = params.get("action");
@@ -38,11 +56,7 @@ for (const width of [1450, 390]) {
         } } } });
       }
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : {
-        profile, focuses: [focus], goals, playerGoalAttempts,
-        goalCheckins: [
-          { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", note },
-          { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", note: playerCheckinNote },
-        ],
+        profile, focuses: [focus], goals, playerGoalAttempts, goalCheckins,
       } });
     });
     async function openGoals() {
@@ -52,6 +66,7 @@ for (const width of [1450, 390]) {
         const root = document.getElementById("idpWorkspace");
         root.addEventListener("click", module.handleClick);
         root.addEventListener("input", module.handleInput);
+        root.addEventListener("submit", module.handleSubmit);
         module.render({
           ui: { idpWorkspace: root }, win: window, canEdit: () => true,
           teamName: "North Carolina Courage", currentUser: { role: "coach" },
@@ -90,10 +105,28 @@ for (const width of [1450, 390]) {
     const sharing = page.getByRole("dialog", { name: "Share goal" });
     await expect(sharing.getByText(goal.title, { exact: true })).toBeVisible();
     await sharing.getByRole("button", { name: "Close", exact: true }).click();
-    await actions.getByRole("button", { name: "Check-in", exact: true }).locator("svg").click();
+    if (width === 390) await page.setViewportSize({ width, height: 640 });
+    const checkinTrigger = actions.getByRole("button", { name: "Check-in", exact: true });
+    await checkinTrigger.locator("svg").click();
     const checkin = page.getByRole("dialog", { name: "Goal check-in" });
+    await expect(checkin.getByRole("heading", { name: "Goal check-in", exact: true })).toBeFocused();
+    await expect(checkin.getByRole("heading", { name: goal.title, exact: true })).toBeVisible();
+    await expect(checkin.getByText(goal.metricLabel, { exact: true })).toBeVisible();
     await expect(checkin.locator('[name="goalId"]')).toHaveValue(goal.id);
-    await checkin.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(checkin.getByRole("spinbutton", { name: "Current value", exact: true })).toHaveValue("3");
+    await expect(checkin.locator(".idp-checkin-target")).toHaveText("Target 10");
+    await expect(checkin.getByLabel("Date", { exact: true })).toHaveValue("2026-12-06");
+    const checkinBox = await checkin.boundingBox();
+    expect(Math.abs(checkinBox.x + checkinBox.width / 2 - width / 2)).toBeLessThan(2);
+    await expect(checkin.getByRole("button", { name: "Save check-in", exact: true })).toBeInViewport({ ratio: 1 });
+    const checkinScreenshot = testInfo.outputPath(`goal-checkin-${width}.png`);
+    await checkin.screenshot({ path: checkinScreenshot });
+    await testInfo.attach(`goal-checkin-${width}.png`, { path: checkinScreenshot, contentType: "image/png" });
+    await page.keyboard.press("Escape");
+    await expect(checkin).toHaveCount(0);
+    await expect(checkinTrigger).toBeFocused();
+    expect(checkinWrites).toEqual([]);
+    if (width === 390) await page.setViewportSize({ width, height: 850 });
     await actions.getByRole("button", { name: "Archive", exact: true }).locator("svg").click();
     const archive = page.getByRole("alertdialog", { name: "Archive goal?" });
     await expect(archive.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
@@ -194,5 +227,33 @@ for (const width of [1450, 390]) {
     await expect(preview.getByText(goal.title, { exact: true })).toBeHidden();
     await preview.getByText("Show more", { exact: true }).click();
     await expect(preview.getByText(goal.title, { exact: true })).toBeVisible();
+
+    if (width === 1450) {
+      await page.getByRole("button", { name: "Goals", exact: true }).click();
+      const editedCard = page.locator(".idp-goal-card").filter({ hasText: goal.title });
+      const editedTrigger = editedCard.getByRole("button", { name: "Check-in", exact: true });
+      await editedTrigger.press("Enter");
+      const value = checkin.getByRole("spinbutton", { name: "Current value", exact: true });
+      const newNote = "Repeated the target action in the final training game.";
+      await value.fill("7");
+      await checkin.getByLabel("Note", { exact: true }).fill(newNote);
+      await checkin.getByLabel("Date", { exact: true }).fill("2026-12-05");
+      await checkin.getByRole("combobox", { name: "Status", exact: true }).selectOption("paused");
+      await checkin.getByLabel("Confidence (1–5)").fill("4");
+      const saveCheckin = checkin.getByRole("button", { name: "Save check-in", exact: true });
+      await saveCheckin.click();
+      const error = checkin.getByRole("alert");
+      await expect(error).toHaveText("Could not save right now.");
+      await expect(error).toBeFocused();
+      await expect(value).toHaveValue("7");
+      await expect(checkin.getByLabel("Note", { exact: true })).toHaveValue(newNote);
+      await saveCheckin.click();
+      await expect(checkin).toHaveCount(0);
+      await expect(editedCard.locator(".idp-goal-footer")).toContainText(newNote);
+      await expect(editedCard.locator(".idp-goal-metrics > span").nth(1).locator("strong")).toHaveText("7");
+      await expect(editedTrigger).toBeFocused();
+      const expected = { playerId: "p1", goalId: goal.id, value: "7", confidence: "4", note: newNote, statusSnapshot: "paused", checkinOn: "2026-12-05" };
+      expect(checkinWrites).toEqual([expected, expected]);
+    }
   });
 }

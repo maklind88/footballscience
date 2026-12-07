@@ -665,8 +665,15 @@ export function createIdpActions({ store, api, context = {} }) {
       statusSnapshot: formData.get("statusSnapshot") || "",
       checkinOn: formData.get("checkinOn") || "",
     });
-    store.setState({ ui: { actionMode: "", message: "Goal check-in added." } });
-    await refreshSelectedPlayer();
+    let error = "";
+    try {
+      await refreshSelectedPlayer();
+    } catch {
+      error = "Check-in saved. Reload the player profile to see it.";
+    }
+    if (selectedPlayerIdFromState(store.getState()) === playerId) {
+      store.setState({ ui: { actionMode: "", editGoalId: "", message: error ? "" : "Goal check-in added.", error } });
+    }
   }
 
   async function archiveGoal(goalId = "") {

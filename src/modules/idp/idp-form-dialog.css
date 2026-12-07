@@ -98,6 +98,36 @@
 }
 .idp-goal-more[open] summary { border-bottom: 1px solid var(--idp-line); border-radius: 9px 9px 0 0; }
 
+.idp-checkin-dialog { --dialog-width: 560px; }
+.idp-checkin-form .idp-form-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+.idp-checkin-goal {
+  padding: 14px;
+  border: 1px solid var(--idp-line);
+  border-radius: 10px;
+  background: var(--dialog-section);
+  overflow-wrap: anywhere;
+}
+
+.idp-checkin-goal h3 { margin: 0; font-size: 1rem; line-height: 1.4; }
+.idp-checkin-goal p { margin: 3px 0 12px; color: var(--idp-muted); font-size: .82rem; }
+
+.idp-checkin-values,
+.idp-checkin-details { display: grid; gap: 12px; }
+
+.idp-checkin-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: 12px;
+  border-top: 1px solid var(--idp-line);
+}
+
+.idp-checkin-details { grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
+.idp-checkin-details select { appearance: auto; }
+.idp-checkin-target { display: grid; align-content: start; gap: 4px; }
+.idp-checkin-target span { font-size: .8rem; font-weight: 650; }
+.idp-checkin-target strong { margin: auto 0; padding-block: 7px; font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+.idp-checkin-dialog .idp-checkin-values input { font-size: 1rem; font-variant-numeric: tabular-nums; }
+
 .idp-form-dialog .idp-action-form label { min-width: 0; gap: 4px; }
 .idp-form-dialog .idp-action-form label span { font-size: .8rem; font-weight: 650; text-transform: none; }
 
@@ -218,6 +248,9 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary)
 .idp-assignment-note { margin: 0; color: var(--idp-muted); font-size: .82rem; line-height: 1.4; }
 
 @media (max-width: 520px) {
+  .idp-checkin-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .idp-checkin-details > :first-child { grid-column: 1 / -1; }
+  .idp-checkin-dialog .idp-action-form :is(input, select, textarea) { font-size: 1rem; }
   .idp-review-notes { grid-template-columns: minmax(0, 1fr); }
   .idp-review-dialog .idp-action-form :is(input, select, textarea) { font-size: 1rem; }
   .idp-goal-context,

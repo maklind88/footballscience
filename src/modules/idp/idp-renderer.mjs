@@ -1209,35 +1209,50 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
 
 function renderGoalCheckinForm(goal = null) {
   if (!goal?.id) {
-    return `<div class="idp-empty-signal">Choose a development goal first.</div>`;
+    return `<div class="idp-form-dialog-body">This goal is no longer available.</div>`;
   }
+  const target = goalFormValue(goal.targetValue);
+  const today = new Date();
+  const checkinDate = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    .map((part) => String(part).padStart(2, "0")).join("-");
   return `
-    <form class="idp-action-form" data-idp-add-goal-checkin>
+    <form class="idp-action-form idp-checkin-form" data-idp-add-goal-checkin>
       <input type="hidden" name="goalId" value="${escapeHtml(goal.id)}">
-      <label>
-        <span>Current value</span>
-        <input name="value" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal.currentValue))}">
-      </label>
-      <label>
-        <span>Confidence</span>
-        <input name="confidence" type="number" min="1" max="5" step="1" placeholder="1-5">
-      </label>
-      <label>
-        <span>Status</span>
-        <select name="statusSnapshot">${optionList(idpGoalStatuses, goal.status || "active")}</select>
-      </label>
-      <label>
-        <span>Date</span>
-        <input name="checkinOn" type="date" value="${escapeHtml(new Date().toISOString().slice(0, 10))}">
-      </label>
-      <label class="idp-form-wide">
-        <span>Check-in note</span>
-        <textarea name="note" rows="3" placeholder="What did the player show?"></textarea>
-      </label>
-      <div class="idp-action-form-actions">
-        <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
-        <button type="submit">Add check-in</button>
+      <div class="idp-form-dialog-body">
+        <section class="idp-checkin-goal" aria-labelledby="idp-checkin-goal-title">
+          <h3 id="idp-checkin-goal-title">${escapeHtml(goal.title || "Development goal")}</h3>
+          <p id="idp-checkin-metric">${escapeHtml(goal.metricLabel || goalMetricLabel(goal.metricType))}</p>
+          <div class="idp-checkin-values">
+            <label>
+              <span>Current value${goal.unit ? ` (${escapeHtml(goal.unit)})` : ""}</span>
+              <input name="value" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal.currentValue))}" aria-describedby="idp-checkin-metric">
+            </label>
+            <div class="idp-checkin-target">
+              <span>Target</span>
+              <strong>${target ? escapeHtml([target, goal.unit].filter(Boolean).join(" ")) : "—"}</strong>
+            </div>
+          </div>
+        </section>
+        <label>
+          <span>Note</span>
+          <textarea name="note" rows="3" placeholder="What changed since the last check-in?"></textarea>
+        </label>
+        <div class="idp-checkin-details">
+          <label>
+            <span>Date</span>
+            <input name="checkinOn" type="date" value="${checkinDate}">
+          </label>
+          <label>
+            <span>Status</span>
+            <select name="statusSnapshot">${optionList(idpGoalStatuses, goal.status || "active", goalMetricLabel)}</select>
+          </label>
+          <label>
+            <span>Confidence (1–5)</span>
+            <input name="confidence" type="number" min="1" max="5" step="1">
+          </label>
+        </div>
       </div>
+      ${renderFormDialogFooter("Save check-in")}
     </form>
   `;
 }
@@ -1265,7 +1280,6 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const mode = state.ui?.actionMode || "";
   if (!canEdit || !mode) return "";
   const profile = state.playerDetail?.profile || {};
-  const ownerId = primaryOwnerId(profile, focus || {});
   const editingEvidence = mode === "edit-evidence"
     ? (state.playerDetail?.evidence || []).find((item) => item.id === state.ui?.editEvidenceId) || null
     : null;
@@ -1279,13 +1293,13 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     focus: [hasSavedFocus ? "Edit focus" : "Create focus"],
     goal: ["Create development goal"],
     "edit-goal": ["Edit development goal"],
-    "goal-checkin": ["Goal check-in", "Log the latest progress signal for this goal."],
+    "goal-checkin": ["Goal check-in"],
     "leadership-goal": ["Create leadership goal"],
     evidence: ["Add observation"],
     "edit-evidence": ["Edit observation"],
     review: ["Complete review"],
   };
-  const [title, description] = copy[mode] || copy.focus;
+  const [title] = copy[mode] || copy.focus;
   if (mode === "new-focus") {
     const level = state.ui?.actionDefault;
     const levelLabel = Object.hasOwn(focusLevels, level) ? focusLevels[level] : "";
@@ -1318,26 +1332,10 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       form: renderReviewForm(focus, state.playerDetail),
     });
   }
-  return `
-    <section class="idp-action-layer" data-idp-action-layer role="presentation">
-      <article class="idp-action-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-        <header>
-          <div>
-            <p>Player Development</p>
-            <h2>${escapeHtml(title)}</h2>
-            <span>${escapeHtml(description)}</span>
-          </div>
-          <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">x</button>
-        </header>
-        <div class="idp-action-context" aria-label="Action context">
-          <span><small>Player</small><strong>${escapeHtml(profile.playerName || "Player")}</strong></span>
-          <span><small>Current Focus</small><strong>${escapeHtml(focus?.title || "No active focus")}</strong></span>
-          <span><small>IDP Coach</small><strong>${escapeHtml(formatStaffName(ownerId, options))}</strong></span>
-        </div>
-        ${renderGoalCheckinForm(editingGoal)}
-      </article>
-    </section>
-  `;
+  return renderFormDialog({
+    title, playerName: profile.playerName, className: "idp-checkin-dialog",
+    form: renderGoalCheckinForm(editingGoal),
+  });
 }
 
 function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {

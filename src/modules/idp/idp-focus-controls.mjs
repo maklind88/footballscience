@@ -71,7 +71,7 @@ export function mountIdpFocusDialog(dialog) {
 
 export function restoreIdpActionTrigger(root, trigger) {
   if (!root || !trigger) return;
-  const attribute = ["data-idp-edit-focus", "data-idp-edit-evidence", "data-idp-action", "data-idp-clip-play", "data-idp-clip-play-selected", "data-idp-profile-view"]
+  const attribute = ["data-idp-edit-focus", "data-idp-edit-evidence", "data-idp-goal-checkin", "data-idp-action", "data-idp-clip-play", "data-idp-clip-play-selected", "data-idp-profile-view"]
     .find((name) => trigger.hasAttribute(name));
   if (!attribute) return;
   const menu = trigger.closest("details")?.className;

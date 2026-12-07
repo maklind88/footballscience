@@ -1,5 +1,6 @@
 import { escapeHtml } from "../video-analysis/components/renderHelpers.js";
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
+import { miniGamePrinciplePickerGroups } from "../video-analysis/constants/miniGamePrinciples.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { activePreviewClip } from "./idp-clip-preview-controller.mjs";
 import { canEditIdpClipPrinciples, idpClipPrinciples, MAX_IDP_CLIP_PRINCIPLES } from "./idp-clip-principles.mjs";
@@ -7,6 +8,10 @@ import { canEditIdpClipPrinciples, idpClipPrinciples, MAX_IDP_CLIP_PRINCIPLES } 
 function searchKey(value) {
   return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
+
+const subPhases = new Map(miniGamePrinciplePickerGroups.map(({ id, label, principles }) => [
+  id, { search: searchKey(label), principleIds: new Set(principles.map((principle) => principle.id)) },
+]));
 
 function renderForm(selected, canEdit) {
   const choices = idpClipPrinciples
@@ -16,13 +21,18 @@ function renderForm(selected, canEdit) {
     <form>
       <header>
         <h2 id="idp-clip-principles-title">Principles</h2>
+        <select data-idp-clip-principles-sub-phase aria-label="Filter by sub-phase" aria-controls="idp-clip-principles-list">
+          <option value="">All sub-phases</option>
+          ${miniGamePrinciplePickerGroups.map(({ id, label }) =>
+            `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join("")}
+        </select>
         <button type="button" data-idp-clip-principles-close aria-label="Close principles">${playerHeaderIcon("x")}</button>
       </header>
       <input type="search" data-idp-clip-principles-search aria-label="Search principles"
         placeholder="Search principles" aria-controls="idp-clip-principles-list" autocomplete="off" autofocus>
       <fieldset id="idp-clip-principles-list" aria-label="Clip principles" ${canEdit ? "" : "disabled"}>
         ${choices.map(({ id, label, group }) => `
-          <label data-idp-principle-option data-search="${escapeHtml(searchKey(`${label} ${group}`))}">
+          <label data-idp-principle-option="${escapeHtml(id)}" data-search="${escapeHtml(searchKey(label))}">
             <input type="checkbox" value="${escapeHtml(id)}" ${selected.has(id) ? "checked" : ""}>
             <span>${escapeHtml(label)}<small>${escapeHtml(group)}</small></span>
           </label>
@@ -38,21 +48,32 @@ function renderForm(selected, canEdit) {
     </form>`;
 }
 
-function bindSearch(dialog, search) {
+function bindFilters(dialog) {
   const empty = dialog.querySelector("[data-idp-clip-principles-empty]");
+  const search = dialog.querySelector("[data-idp-clip-principles-search]");
+  const filter = dialog.querySelector("[data-idp-clip-principles-sub-phase]");
   const list = dialog.querySelector("fieldset");
-  const options = [...list.querySelectorAll("[data-idp-principle-option]")];
+  const options = [...list.querySelectorAll("[data-idp-principle-option]")].map((row) => ({
+    row, id: row.dataset.idpPrincipleOption, label: row.dataset.search, group: searchKey(row.querySelector("small").textContent),
+  }));
 
   function filterChoices() {
     const words = searchKey(search.value).trim().split(/\s+/).filter(Boolean);
-    for (const option of options) option.hidden = !words.every((word) => option.dataset.search.includes(word));
-    empty.textContent = words.length ? "No matching principles." : "No principles selected.";
-    const hasResults = options.some((option) => !option.hidden);
+    const subPhase = subPhases.get(filter.value);
+    for (const { row, id, label, group } of options) {
+      const text = `${label} ${subPhase?.search ?? group}`;
+      row.hidden = (Boolean(subPhase) && !subPhase.principleIds.has(id)) || !words.every((word) => text.includes(word));
+    }
+    empty.textContent = words.length || subPhase ? "No matching principles." : "No principles selected.";
+    const hasResults = options.some(({ row }) => !row.hidden);
     list.hidden = !hasResults;
+    list.classList.toggle("is-sub-phase-filtered", Boolean(subPhase));
+    list.scrollTop = 0;
     empty.hidden = hasResults;
   }
 
   search.addEventListener("input", filterChoices);
+  filter.addEventListener("change", filterChoices);
   search.addEventListener("keydown", (event) => {
     if (event.key === "Enter") event.preventDefault();
   });
@@ -123,12 +144,11 @@ export function openIdpClipPrinciples(trigger, runtime) {
   dialog.setAttribute("aria-labelledby", "idp-clip-principles-title");
   dialog.innerHTML = renderForm(new Set(idpClipBankPrincipleSelection(clip)), canEdit);
   const form = dialog.querySelector("form");
-  const search = dialog.querySelector("[data-idp-clip-principles-search]");
   const fieldset = dialog.querySelector("fieldset");
   const stillCurrent = () => panel.isConnected && activePreviewClip(runtime)?.id === clip.id
     && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
 
-  bindSearch(dialog, search);
+  bindFilters(dialog);
   bindSave(dialog, runtime, clip, form, fieldset, stillCurrent, canEdit);
   dialog.addEventListener("close", () => {
     dialog.remove();

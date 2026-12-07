@@ -71,6 +71,48 @@ test('Balanced reduces strength imbalance without changing positions', () => {
   expect(result.unfilledSlots).toEqual([]);
 });
 
+test('Best XI places third-choice players below their position on the second team', () => {
+  const snapshot = myTeam();
+  snapshot.slots.cf.push('st3', 'st4');
+  snapshot.slots.gk.push('gk3');
+  const h = helpers(() => snapshot);
+  const starters = h.assignAutoFormationTeams(squad(), 2, 'best-xi', {}, [4,3,3]);
+  const result = h.assignAutoFormationTeams(
+    [...squad(), item('st4', 'ST', 9999), item('gk3', 'GK'), item('st3', 'ST', 10)], 2, 'best-xi', {}, [4,3,3],
+  );
+  const byId = new Map(result.map(assignment => [assignment.playerId, assignment]));
+  expect(result.filter(assignment => !assignment.reserve)).toEqual([...starters]);
+  expect(result.reserveCount).toBe(3);
+  for (const [reserveId, starterId] of [['st3', 'st2'], ['gk3', 'gk2']]) {
+    expect(byId.get(reserveId)).toMatchObject({ reserve: true, teamIndex: 1, position: { x: byId.get(starterId).position.x } });
+    expect(byId.get(reserveId).position.y - byId.get(starterId).position.y).toBeCloseTo(7);
+  }
+  expect(byId.get('st4').position).not.toEqual(byId.get('st3').position);
+  expect(byId.get('st4').position.y).toBeGreaterThan(byId.get('st2').position.y);
+});
+
+test('Balanced places each spare below a player in the same position', () => {
+  const players = [...squad(), item('extra-st', 'ST', -9999), item('extra-lb', 'LB', -9999)];
+  const result = helpers().assignAutoFormationTeams(players, 2, 'balanced', {}, [4,3,3]);
+  expect(result.reserveCount).toBe(2);
+  for (const [reserveId, starterIds] of [['extra-st', ['st1', 'st2']], ['extra-lb', ['lb1', 'lb2']]]) {
+    const reserve = result.find(assignment => assignment.playerId === reserveId);
+    expect(reserve.reserve).toBe(true);
+    const starter = result.find(assignment => assignment.teamIndex === reserve.teamIndex && starterIds.includes(assignment.playerId));
+    expect(reserve.position.x).toBeCloseTo(starter.position.x);
+    expect(reserve.position.y - starter.position.y).toBeCloseTo(reserveId === 'extra-st' ? 5.5 : 7);
+  }
+});
+
+test('Best XI with one team keeps extra players below the matching starter', () => {
+  const result = helpers(myTeam).assignAutoFormationTeams(squad(), 1, 'best-xi', {}, [4,3,3]);
+  const starter = result.find(assignment => assignment.playerId === 'st1');
+  const reserve = result.find(assignment => assignment.playerId === 'st2');
+  expect(starter.reserve).toBeUndefined();
+  expect(reserve).toMatchObject({ teamIndex: 0, reserve: true, position: { x: starter.position.x } });
+  expect(reserve.position.y - starter.position.y).toBeCloseTo(7);
+});
+
 test('My Team snapshot reader fails closed on missing or malformed cache and never writes', () => {
   let writes = 0;
   const storage = { getItem: () => '{bad', setItem: () => writes++ };
@@ -106,7 +148,7 @@ test('Best XI resolves a Medical board token to its squad ID before ranking cand
     player: { ...player, id: `medical-${player.id}`, profileId: player.id },
   }));
   const firstTeam = helpers(() => snapshot).assignAutoFormationTeams(players, 1, 'best-xi', {}, [4,3,3]);
-  expect(firstTeam.map(player => player.playerId).sort()).toEqual(Object.values(depth).map(([id]) => `medical-${id}`).sort());
+  expect(firstTeam.filter(player => !player.reserve).map(player => player.playerId).sort()).toEqual(Object.values(depth).map(([id]) => `medical-${id}`).sort());
 });
 
 test('Balanced spreads a short squad across teams without moving anyone out of position', () => {

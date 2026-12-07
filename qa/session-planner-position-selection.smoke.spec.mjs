@@ -10,11 +10,12 @@ test('Best XI reads My Team without visiting Scouting, skips out players, saves 
   await page.addInitScript(({key,date}) => {
     if (localStorage.getItem(key)) return;
     const positions = {gk:'GK',lb:'LB',lcb:'CB',rcb:'CB',rb:'RB',dmf:'6',lcmf:'8',rcmf:'8',lw:'LW',cf:'ST',rw:'RW'};
-    const players = Object.entries(positions).flatMap(([slot,role],i) => [0,1].map(rank => ({
+    const players = Object.entries(positions).flatMap(([slot,role],i) => (slot === 'cf' ? [0,1,2] : [0,1]).map(rank => ({
       id:`${slot}-${rank}`, name:`${slot.toUpperCase()} Player ${rank}`, primaryRole:role, position:role,
       rosterType:'squad', countsInSquad:true, status:'available', rosterOrder:i*2+rank+1,
     })));
     const slots = Object.fromEntries(Object.keys(positions).map(slot => [slot,[`${slot}-0`,`${slot}-1`]]));
+    slots.cf.push('cf-2');
     const coachId = 'player-board-person-qa-coach';
     const block = {id:'positions',label:'Block 1',title:'Position selection',minutes:15,diagram:'empty',tacticalElements:[],
       playerBoardPositions:{[coachId]:{x:12,y:32}},playerBoardColors:{[coachId]:'#22c55e'},
@@ -43,6 +44,13 @@ test('Best XI reads My Team without visiting Scouting, skips out players, saves 
   const starters = Object.entries(after.playerBoardColors).filter(([,color]) => color===firstColor).map(([id])=>id);
   expect(starters).toHaveLength(11);
   expect(starters.filter(id=>id.endsWith('-1'))).toEqual(['rb-1']);
+  expect(after.playerBoardColors['cf-2']).toBe(after.playerBoardColors['cf-1']);
+  expect(after.playerBoardPositions['cf-2'].x).toBe(after.playerBoardPositions['cf-1'].x);
+  expect(after.playerBoardPositions['cf-2'].y - after.playerBoardPositions['cf-1'].y).toBeCloseTo(7);
+  const striker = await page.locator('[data-session-player-board-token="cf-1"]').boundingBox();
+  const reserve = await page.locator('[data-session-player-board-token="cf-2"]').boundingBox();
+  expect(reserve.x).toBeCloseTo(striker.x, 0);
+  expect(reserve.y).toBeGreaterThan(striker.y + striker.height);
   expect(await page.evaluate(() => localStorage.getItem('football-scouting-v1'))).toBe(sourceBefore);
   await page.locator('[data-session-undo-board="player"]').click();
   await expect.poll(async () => (await readBlock(page)).playerBoardColors).toEqual(before.playerBoardColors);
@@ -52,5 +60,20 @@ test('Best XI reads My Team without visiting Scouting, skips out players, saves 
   await page.getByRole('button',{name:'Auto Select',exact:true}).click();
   await expect(page.getByText('Set your position order in Scouting → My Team before using Best XI.', {exact:true})).toBeVisible();
   expect((await readBlock(page)).playerBoardColors).toEqual(before.playerBoardColors);
+
+  await page.getByRole('combobox',{name:'Auto select mode'}).selectOption('balanced');
+  await page.getByRole('textbox', {name:'Set formation, for example 3-3-1'}).fill('4-3-3');
+  await page.getByRole('button',{name:'Auto Select',exact:true}).click();
+  await expect.poll(async () => {
+    const block = await readBlock(page);
+    const strikers = ['cf-0', 'cf-1', 'cf-2'];
+    return strikers.some(starterId => strikers.some(reserveId => {
+      const starter = block.playerBoardPositions[starterId];
+      const reserve = block.playerBoardPositions[reserveId];
+      if (!starter || !reserve || block.playerBoardColors[starterId] !== block.playerBoardColors[reserveId]) return false;
+      const gap = reserve.y - starter.y;
+      return starter.x === reserve.x && gap >= 5.49 && gap <= 7.01;
+    }));
+  }).toBe(true);
   expect(errors).toEqual([]);
 });

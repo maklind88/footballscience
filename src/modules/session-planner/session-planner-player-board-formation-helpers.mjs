@@ -1,5 +1,6 @@
 import { createPositionSelection, createMyTeamSlots, getMyTeamFormation, refinePositionTeams } from "./session-planner-position-selection.mjs";
 import { createSessionPlannerPlayerBoardFormationLayoutHelpers } from "./session-planner-player-board-formation-layout-helpers.mjs";
+import { placePlayerBoardPositionReserves } from "./session-planner-player-board-reserves.mjs";
 
 function defaultClamp(value, min, max) {
   return Math.min(max, Math.max(min, Number(value)));
@@ -398,11 +399,21 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
       teamIndex: slot.teamIndex, label: slot.myTeamSlotId?.toUpperCase() || slot.positionKeys?.join("/").toUpperCase() || slot.roleKey,
     }));
     assignments.reserveCount = remainingItems.length;
+    if (normalizedMode === "best-xi" || normalizedMode === "balanced") {
+      assignments.push(...placePlayerBoardPositionReserves(remainingItems, matched, {
+        teamCount: normalizedTeamCount,
+        bestXi: normalizedMode === "best-xi",
+        snapshot,
+        getFit: positionSelection.getFit,
+        getPriority: getItemPriorityScore,
+        getTeamCell: getAutoTeamCell,
+        createExtraSlots: createExtraTeamSlots,
+      }));
+      return assignments;
+    }
     const reserveTeams = Array.from({ length: normalizedTeamCount }, () => []);
     remainingItems.sort((a, b) => getItemPriorityScore(b) - getItemPriorityScore(a)).forEach((item, index) => {
-      if (normalizedMode === "best-xi" && normalizedTeamCount === 1) return;
-      const teamIndex = normalizedMode === "best-xi" ? 1 + index % (normalizedTeamCount - 1) : index % normalizedTeamCount;
-      reserveTeams[teamIndex].push(item);
+      reserveTeams[index % normalizedTeamCount].push(item);
     });
     reserveTeams.forEach((team, teamIndex) => {
       const slots = createExtraTeamSlots(team.length, getAutoTeamCell(teamIndex, normalizedTeamCount));

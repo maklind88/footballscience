@@ -143,23 +143,26 @@ export function getInstallAppCapability(options = {}) {
       action: "guide",
       actionLabel: installActionLabels.guide,
       body: environment.isSafari
-        ? "Install from Safari using Share and Add to Home Screen."
-        : "Open this page in Safari on iPad, then add it to the Home Screen.",
+        ? "Use Safari to put Football Science on your Home Screen."
+        : "Open footballscience.xyz in Safari first.",
       canPrompt: false,
-      guideSteps: environment.isSafari
-        ? ["Open footballscience.xyz in Safari.", "Tap Share.", "Choose Add to Home Screen.", "Confirm Football Science."]
-        : ["Open Safari.", "Go to footballscience.xyz.", "Tap Share.", "Choose Add to Home Screen."],
+      guideSteps: [
+        "Open Share in Safari.",
+        "Select Add to Home Screen.",
+        "If Open as Web App is available, turn it on.",
+        "Tap Add.",
+      ],
       status: environment.isSafari ? "guide-ios" : "open-safari",
-      title: environment.isSafari ? "Install on iPad" : "Use Safari to install",
+      title: "Add to Home Screen",
     };
   }
   if (environment.isMac && environment.isSafari) {
     return {
       action: "guide",
       actionLabel: installActionLabels.guide,
-      body: "In Safari on Mac, add Football Science to the Dock from the Share menu.",
+      body: "Open Football Science from the Dock on your Mac.",
       canPrompt: false,
-      guideSteps: ["Open footballscience.xyz in Safari.", "Use File or Share.", "Choose Add to Dock.", "Confirm Football Science."],
+      guideSteps: ["In Safari, open File or Share.", "Select Add to Dock.", "Click Add."],
       status: "guide-mac-safari",
       title: "Add to Dock",
     };
@@ -186,7 +189,25 @@ export function getInstallAppCapability(options = {}) {
   };
 }
 
+function renderInstallAppLoginEntry(capability) {
+  const nativeInstall = capability.action === "prompt";
+  if (!nativeInstall && capability.action !== "guide") return "";
+  const instruction = nativeInstall ? "Install app" : capability.title || "How to install";
+  return `
+    <button type="button" class="platform-install-login-action"
+      data-install-app-action="${nativeInstall ? "install" : "guide"}"${nativeInstall ? "" : ' aria-haspopup="dialog"'}>
+      <img src="/assets/pwa/icon-192.png" alt="" width="32" height="32">
+      <span class="platform-install-login-copy">
+        <strong>Football Science app</strong>
+        <span>${escapeHtml(instruction)}</span>
+      </span>
+      <span class="platform-install-login-arrow" aria-hidden="true"></span>
+    </button>
+  `;
+}
+
 export function renderInstallAppSurfaceContent(surface = "profile", capability = {}) {
+  if (surface === "login") return renderInstallAppLoginEntry(capability);
   const status = capability.status || "waiting";
   const isAdmin = surface === "admin";
   const isPrompt = surface === "prompt";
@@ -242,13 +263,10 @@ export function renderInstallAppGuideModal(capability = {}) {
     <div class="platform-install-modal-backdrop" data-install-app-action="close-guide" role="presentation">
       <article class="platform-install-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(capability.title || "Install Football Science")}">
         <header>
-          <div>
-            <p>Football Science App</p>
-            <h2>${escapeHtml(capability.title || "Install Football Science")}</h2>
-          </div>
+          <h2>${escapeHtml(capability.title || "Install Football Science")}</h2>
           <button type="button" data-install-app-action="close-guide" aria-label="Close install guide">Close</button>
         </header>
-        <p>${escapeHtml(capability.body || "Install Football Science from this browser.")}</p>
+        ${capability.body ? `<p>${escapeHtml(capability.body)}</p>` : ""}
         <ol class="platform-install-modal-steps">${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
       </article>
     </div>
@@ -264,6 +282,8 @@ export function createInstallAppController(options = {}) {
   } = options;
   let deferredPrompt = null;
   let guideOpen = false;
+  let guideReturnFocus = null;
+  let renderedGuideHtml = "";
   let renderQueued = false;
   let mutationObserver = null;
   const renderedSurfaceHtml = new WeakMap();
@@ -288,6 +308,7 @@ export function createInstallAppController(options = {}) {
 
   function shouldShowSurface(surface, capability) {
     if (surface === "admin") return true;
+    if (surface === "login") return ["prompt", "guide"].includes(capability.action);
     if (surface === "prompt") return !guideOpen && !capability.isInstalled && !capability.isDismissed && !capability.isSnoozed && !ui.hubShell?.hidden && ["prompt", "guide"].includes(capability.action);
     return !capability.isDismissed && !capability.isSnoozed && (capability.isInstalled || ["prompt", "guide", "waiting"].includes(capability.action));
   }
@@ -317,8 +338,16 @@ export function createInstallAppController(options = {}) {
     const capability = getCapability();
     documentRef.querySelectorAll("[data-install-app-surface]").forEach((surfaceElement) => renderSurface(surfaceElement, capability));
     const guideHost = ui.platformInstallGuideHost || documentRef.getElementById?.("platformInstallGuideHost");
-    if (guideHost) {
-      guideHost.innerHTML = guideOpen ? renderInstallAppGuideModal(capability) : "";
+    const guideHtml = guideOpen ? renderInstallAppGuideModal(capability) : "";
+    if (!guideHost || renderedGuideHtml === guideHtml) return;
+    guideHost.innerHTML = guideHtml;
+    renderedGuideHtml = guideHtml;
+    if (guideOpen) {
+      guideHost.querySelector("button")?.focus();
+    } else {
+      if (guideReturnFocus?.isConnected) guideReturnFocus.focus();
+      else if (guideReturnFocus) documentRef.querySelector("#loginScreen:not([hidden]) #loginUsername")?.focus();
+      guideReturnFocus = null;
     }
   }
 
@@ -341,11 +370,16 @@ export function createInstallAppController(options = {}) {
     queueRender();
   }
 
-  async function requestInstall() {
+  function showGuide(trigger = documentRef.activeElement) {
+    guideReturnFocus = trigger;
+    guideOpen = true;
+    queueRender();
+  }
+
+  async function requestInstall(trigger) {
     const promptEvent = deferredPrompt;
     if (!promptEvent?.prompt) {
-      guideOpen = true;
-      queueRender();
+      showGuide(trigger);
       return;
     }
     try {
@@ -355,7 +389,7 @@ export function createInstallAppController(options = {}) {
         setPreferences({ installedAt: new Date().toISOString(), dismissedAt: "", remindAfter: 0 });
       }
     } catch {
-      guideOpen = true;
+      showGuide(trigger);
     } finally {
       deferredPrompt = null;
       queueRender();
@@ -371,11 +405,10 @@ export function createInstallAppController(options = {}) {
     }
     if (action === "install") {
       event.preventDefault?.();
-      requestInstall();
+      requestInstall(trigger);
     } else if (action === "guide") {
       event.preventDefault?.();
-      guideOpen = true;
-      queueRender();
+      showGuide(trigger);
     } else if (action === "later") {
       event.preventDefault?.();
       rememberLater();
@@ -389,6 +422,21 @@ export function createInstallAppController(options = {}) {
     }
   }
 
+  function handleGuideKeyDown(event) {
+    if (!guideOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      guideOpen = false;
+      queueRender();
+    } else if (event.key === "Tab") {
+      // The close button is the guide's only interactive element.
+      event.preventDefault();
+      event.stopPropagation();
+      documentRef.querySelector(".platform-install-modal button")?.focus();
+    }
+  }
+
   function initialize() {
     if (!documentRef?.addEventListener || !win?.addEventListener) return { refresh: render };
     win.addEventListener("beforeinstallprompt", (event) => {
@@ -398,11 +446,13 @@ export function createInstallAppController(options = {}) {
     });
     win.addEventListener("appinstalled", () => {
       deferredPrompt = null;
+      guideOpen = false;
       setPreferences({ installedAt: new Date().toISOString(), dismissedAt: "", remindAfter: 0 });
       queueRender();
     });
     win.addEventListener("platform:user-change", queueRender);
     documentRef.addEventListener("click", handleClick);
+    documentRef.addEventListener("keydown", handleGuideKeyDown, true);
     const MutationObserverConstructor = win.MutationObserver || globalThis.MutationObserver;
     if (typeof MutationObserverConstructor === "function" && documentRef.body) {
       mutationObserver = new MutationObserverConstructor(queueRender);

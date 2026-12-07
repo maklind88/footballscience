@@ -63,7 +63,7 @@ test("install app controller detects desktop, installed, and iPad install paths"
   expect(getInstallAppCapability({ win: safariIpadWin })).toMatchObject({
     action: "guide",
     status: "guide-ios",
-    title: "Install on iPad",
+    title: "Add to Home Screen",
   });
   expect(getInstallAppCapability({ win: standaloneWin })).toMatchObject({
     action: "installed",
@@ -143,13 +143,18 @@ test("install app surfaces are centralized and never point to local or preview h
     body: "Use Safari.",
     guideSteps: ["Open Safari.", "Add to Home Screen."],
     status: "guide-ios",
-    title: "Install on iPad",
+    title: "Add to Home Screen",
   });
+  expect(guideHtml).toContain('class="platform-install-login-action"');
   expect(guideHtml).toContain('data-install-app-action="guide"');
+  expect(guideHtml).toContain("Football Science app");
+  expect(guideHtml).toContain("Add to Home Screen");
+  expect(guideHtml).not.toContain('data-install-app-action="later"');
+  expect(guideHtml).not.toContain('data-install-app-action="dismiss"');
   const guideModalHtml = renderInstallAppGuideModal({
     body: "Use Safari.",
     guideSteps: ["Open Safari.", "Add to Home Screen."],
-    title: "Install on iPad",
+    title: "Add to Home Screen",
   });
   expect(guideModalHtml).toContain("Add to Home Screen");
   expect(renderPlatformInstallAppAdminPanel()).toContain('data-install-app-surface="admin"');

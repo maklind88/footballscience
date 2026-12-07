@@ -104,6 +104,7 @@ export function createPeriodizationRuntimeBindings(options = {}) {
     refreshDependentFields: refreshPeriodizationBoardDependentFields,
     textDraftStore,
     win: options.win,
+    getDraftScope: options.getDraftScope,
   });
 
   return Object.freeze({

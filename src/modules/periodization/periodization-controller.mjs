@@ -1,4 +1,5 @@
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
+import { createPeriodizationDayClearAction } from "./periodization-clear-day.mjs";
 
 function getClosest(target, selector) {
   return target?.closest?.(selector) || null;
@@ -25,6 +26,12 @@ export function createPeriodizationWorkspaceController(options = {}) {
     clearTimeout: options.win?.clearTimeout?.bind(options.win),
   });
   let isBound = false;
+  const clearDay = createPeriodizationDayClearAction({
+    ...options,
+    board: ui.periodizationBoard,
+    getScope: options.getDraftScope,
+    textDraftStore,
+  });
 
   function canEdit() {
     return Boolean(options.canEdit?.());
@@ -133,6 +140,10 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    const clearTrigger = getClosest(event.target, "[data-periodization-clear-date]");
+    if (clearTrigger) {
+      return clearDay(clearTrigger.dataset.periodizationClearDate);
+    }
     if (getClosest(event.target, "[data-periodization-close]") || event.target?.matches?.("[data-periodization-overlay]")) {
       closeOverlay();
       return;

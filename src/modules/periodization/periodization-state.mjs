@@ -525,6 +525,11 @@ export function createPeriodizationStateAdapter(options = {}) {
       const savedDay = normalizePeriodizationDay(days?.[dateValue] || {});
       const mergedDay = { ...importedDay };
       Object.entries(savedDay).forEach(([key, value]) => {
+        // Timestamped empty fields are intentional clears, not missing imported values.
+        if (getPeriodizationFieldUpdatedAtMs(savedDay, key)) {
+          mergedDay[key] = value;
+          return;
+        }
         if (Array.isArray(value)) {
           if (value.length) {
             mergedDay[key] = value;

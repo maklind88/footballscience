@@ -942,7 +942,7 @@ ${renderActionIcon("pencil")}
   `;
   }
 
-  function renderDayPanel(dateValue, { isOverlay = false, mode = "edit" } = {}) {
+  function renderDayPanel(dateValue, { isOverlay = false, mode = "edit", allowClear = false } = {}) {
     if (mode === "view" || !canEdit()) {
       return renderDayViewPanel(dateValue, { isOverlay });
     }
@@ -961,6 +961,7 @@ ${renderActionIcon("pencil")}
           <h2>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</h2>
         </div>
         <div class="periodization-overlay-actions">
+          ${allowClear ? `<button type="button" class="periodization-day-clear" data-periodization-clear-date="${escapeHtml(dateValue)}" aria-label="Clear training day" title="Clear training day">${renderActionIcon("clearBoard")}</button>` : ""}
           <button type="button" class="periodization-overlay-action" data-periodization-view-selected aria-label="View training day">View</button>
           ${isOverlay ? `<button type="button" class="periodization-overlay-close" data-periodization-close aria-label="Close training day">&times;</button>` : ""}
         </div>
@@ -1031,7 +1032,7 @@ ${renderActionIcon("pencil")}
   function renderDayOverlay(dateValue, mode) {
     return `
     <div class="periodization-day-overlay" data-periodization-overlay>
-      ${renderDayPanel(dateValue, { isOverlay: true, mode })}
+      ${renderDayPanel(dateValue, { isOverlay: true, mode, allowClear: true })}
     </div>
   `;
   }

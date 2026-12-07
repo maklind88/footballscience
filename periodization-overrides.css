@@ -103,6 +103,37 @@
 }
 
 /* Theme neutral surfaces independently of day tones, load markers and pitch graphics. */
+.periodization-day-clear {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-danger, #b42318);
+  cursor: pointer;
+}
+
+.periodization-day-clear svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.periodization-day-clear:hover { background: var(--fs-button-bg-hover); }
+.periodization-day-clear:focus-visible { outline: 2px solid var(--fs-focus, #0066cc); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .periodization-day-panel-head:has(.periodization-day-clear) { flex-wrap: wrap; }
+  .periodization-day-panel-head:has(.periodization-day-clear) > div:first-child { flex: 1 0 100%; }
+  .periodization-day-panel-head:has(.periodization-day-clear) .periodization-overlay-actions { margin-left: auto; }
+}
+
 .platform-content:has(> .platform-periodization-view.is-active),
 body .platform-periodization-view.is-active {
   background: var(--fs-page-bg) !important;

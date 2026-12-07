@@ -2,6 +2,7 @@ const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require(".
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { readGameModelCatalog, saveGameModelItem } = require("./_lib/game-model-catalog.js");
 const { readGameModelPositionFocuses, saveGameModelPositionFocus } = require("./_lib/game-model-position-focus.js");
+const { readGameModelFocusSchedule } = require("./_lib/game-model-focus-schedule.js");
 const { resolveGameModelScope } = require("./_lib/game-model-scope.js");
 
 const route = "/api/game-model";
@@ -19,6 +20,7 @@ function createGameModelHandler(dependencies = {}) {
   const saveItem = dependencies.saveGameModelItem || saveGameModelItem;
   const readPositionFocuses = dependencies.readGameModelPositionFocuses || readGameModelPositionFocuses;
   const savePositionFocus = dependencies.saveGameModelPositionFocus || saveGameModelPositionFocus;
+  const readFocusSchedule = dependencies.readGameModelFocusSchedule || readGameModelFocusSchedule;
 
   return async (req, res) => {
     cors(res);
@@ -42,19 +44,45 @@ function createGameModelHandler(dependencies = {}) {
       if (writing && (!validBody || (publishing ? Object.hasOwn(body, "item") : !body.item))) {
         return reply(res, 400, { ok: false, reason: "Choose a Game Model item to save." });
       }
-      const requestedTeamId = writing ? body.teamId : new URL(req.url || route, "https://footballscience.local").searchParams.get("teamId");
+      const params = new URL(req.url || route, "https://footballscience.local").searchParams;
+      const requestedTeamId = writing ? body.teamId : params.get("teamId");
       const scope = await resolveScope(actor, requestedTeamId);
       if (!scope.ok) return reply(res, scope.status, { ok: false, reason: scope.reason });
       if (!enforce(req, res, { route, moduleId, actor: scope.actor, enforcePermission: true }).ok) return;
-      if (writing) {
-        const result = publishing ? await savePositionFocus(scope, body.positionFocus) : await saveItem(scope, body.item);
-        return reply(res, result.ok ? 200 : result.status, result.ok ? result : { ok: false, reason: result.reason });
+      let focusSchedule;
+      if (publishing || (!writing && (params.has("focusDate") || params.has("activityId")))) {
+        const focusDate = publishing ? body.focusDate : params.get("focusDate");
+        const requestedActivity = publishing ? body.activityId : params.get("activityId") ?? undefined;
+        if ((publishing && typeof requestedActivity !== "string") ||
+            (!writing && ["focusDate", "activityId"].some((key) => params.getAll(key).length > 1))) {
+          return reply(res, 400, { ok: false, reason: "Choose a training session in Schedule before publishing." });
+        }
+        const schedule = await readFocusSchedule(scope, focusDate, requestedActivity);
+        if (!schedule.ok) return reply(res, schedule.status, { ok: false, reason: schedule.reason });
+        focusSchedule = schedule.focusSchedule;
       }
-      const [catalog, positions] = await Promise.all([readCatalog(scope), readPositionFocuses(scope)]);
+      if (writing) {
+        if (publishing && !focusSchedule.activityId) {
+          return reply(res, 409, { ok: false, reason: "This training session is no longer available on the selected date." });
+        }
+        const result = publishing
+          ? await savePositionFocus(scope, body.positionFocus, { activityId: focusSchedule.activityId })
+          : await saveItem(scope, body.item);
+        return reply(res, result.ok ? 200 : result.status, result.ok
+          ? { ...result, ...(publishing ? { activityId: focusSchedule.activityId } : {}) }
+          : { ok: false, reason: result.reason });
+      }
+      const positionsRequest = focusSchedule
+        ? (focusSchedule.activityId
+          ? readPositionFocuses(scope, { activityId: focusSchedule.activityId })
+          : { ok: true, positionFocuses: [] })
+        : readPositionFocuses(scope);
+      const [catalog, positions] = await Promise.all([readCatalog(scope), positionsRequest]);
       const failure = [catalog, positions].find((result) => !result.ok);
       if (failure) return reply(res, failure.status, { ok: false, reason: failure.reason });
       return reply(res, 200, {
         ok: true, teamId: scope.teamId, canEdit: scope.canEdit, items: catalog.items, positionFocuses: positions.positionFocuses,
+        ...(focusSchedule ? { focusSchedule } : {}),
       });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") return reply(res, 413, { ok: false, reason: "Request body is too large." });

@@ -9,6 +9,7 @@ const { readGameModelCatalog, saveGameModelItem } = require("../api/_lib/game-mo
 const { resolveGameModelScope } = require("../api/_lib/game-model-scope.js");
 const { readGameModelPositionFocuses, readPlayerPositionFocus, saveGameModelPositionFocus } =
   require("../api/_lib/game-model-position-focus.js");
+const { readGameModelFocusSchedule, readPlayerTrainingSessions } = require("../api/_lib/game-model-focus-schedule.js");
 const { createPlayerPositionFocusHandler } = require("../apps/player/server/position-focus.cjs");
 
 const actorId = "f428b29e-eae8-4088-81a7-87fc9baf06b0";
@@ -16,6 +17,10 @@ const teamId = "40234f5f-b7d2-4a62-bf1a-a31a57908d04";
 const otherTeamId = "aa369313-1ea4-4b7a-be66-6980c6dcd843";
 const organizationId = "b01c9fac-cf18-4e27-8f38-fbfab89a1b9d";
 const actionId = "build-up-6-find-the-free-third-player";
+const trainingDate = "2026-12-07";
+const training = { id: "session-am", title: "Morning training", time: "09:00" };
+const afternoon = { id: "session-pm", title: "Afternoon training", time: null };
+
 
 async function invoke(handler, { method = "GET", url = "/api/game-model", body, authenticated = true } = {}) {
   const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), {
@@ -79,8 +84,9 @@ test("position focus uses active same-position revisions and serves an ordered p
   const calls = [];
   const rpc = async (name, fields) => {
     calls.push([name, fields]);
-    if (name === "read_staff_game_model_position_focuses") return [positionFocus];
-    if (name === "read_player_game_model_position_focus") return snapshots;
+    if (name === "read_staff_game_model_position_focuses") return [{ ...positionFocus, revision: 7 }];
+    if (name === "read_staff_game_model_session_focuses") return [positionFocus];
+    if (name === "read_player_game_model_session_focuses") return [{ activityId: training.id, items: snapshots }];
     return { state: "saved", positionFocus };
   };
   const service = { rpc, readCatalog: async () => ({ ok: true, items: defaultGameModelItems }) };
@@ -88,15 +94,30 @@ test("position focus uses active same-position revisions and serves an ordered p
     getCurrentActor: async () => scope.actor, resolveGameModelScope: async () => scope,
     guardApiRequest: () => ({ ok: true }), enforceApiPermission: () => ({ ok: true }),
     readGameModelCatalog: service.readCatalog,
-    readGameModelPositionFocuses: (requestScope) => readGameModelPositionFocuses(requestScope, { rpc }),
-    saveGameModelPositionFocus: (requestScope, value) => saveGameModelPositionFocus(requestScope, value, service),
+    readGameModelPositionFocuses: (requestScope, options) => readGameModelPositionFocuses(requestScope, { rpc, ...options }),
+    saveGameModelPositionFocus: (requestScope, value, options) => saveGameModelPositionFocus(requestScope, value, { ...service, ...options }),
+    readGameModelFocusSchedule: (requestScope, date, activityId) => readGameModelFocusSchedule(requestScope, date, activityId, {
+      verifySchedule: async () => true,
+      readTrainingSessions: async () => date === trainingDate ? [training, afternoon] : [],
+    }),
   });
 
-  expect((await invoke(handler)).body.positionFocuses).toEqual([positionFocus]);
-  expect(await invoke(handler, { method: "POST", body: { teamId, positionFocus: selection } }))
-    .toMatchObject({ status: 200, body: { ok: true, positionFocus } });
-  expect(calls.at(-1)).toEqual(["save_game_model_position_focus", {
-    p_actor_id: actorId, p_organization_id: organizationId, p_team_id: teamId,
+  expect((await invoke(handler)).body.positionFocuses).toEqual([{ ...positionFocus, revision: 7 }]);
+  const query = `/api/game-model?teamId=${teamId}&focusDate=${trainingDate}`;
+  expect((await invoke(handler, { url: query })).body).toMatchObject({
+    positionFocuses: [], focusSchedule: { date: trainingDate, activityId: null, activities: [training, afternoon] },
+  });
+  expect((await invoke(handler, { url: `${query}&activityId=${training.id}` })).body).toMatchObject({
+    positionFocuses: [positionFocus], focusSchedule: { activityId: training.id },
+  });
+  const publication = { teamId, focusDate: trainingDate, activityId: training.id, positionFocus: selection };
+  expect(await invoke(handler, { method: "POST", body: { teamId, positionFocus: selection } })).toMatchObject({ status: 400 });
+  expect(await invoke(handler, { method: "POST", body: { ...publication, focusDate: "2026-12-06" } }))
+    .toMatchObject({ status: 409 });
+  expect(await invoke(handler, { method: "POST", body: publication }))
+    .toMatchObject({ status: 200, body: { ok: true, activityId: training.id, positionFocus } });
+  expect(calls.at(-1)).toEqual(["save_game_model_session_focus", {
+    p_actor_id: actorId, p_organization_id: organizationId, p_team_id: teamId, p_activity_id: training.id,
     p_position_id: "CMF-6", p_expected_revision: 0, p_items: snapshots,
   }]);
   const writes = calls.length;
@@ -110,13 +131,18 @@ test("position focus uses active same-position revisions and serves an ordered p
   expect(calls).toHaveLength(writes);
 
   const player = { id: "bound-player", primaryRole: "6", position: "CB" };
-  expect(await readPlayerPositionFocus({ actor: scope.actor, player }, { rpc }))
-    .toEqual({ positionLabel: "CMF – 6", items: snapshots.map(({ title, when }) => ({ title, when })) });
-  expect(calls.at(-1)).toEqual(["read_player_game_model_position_focus", {
-    p_user_id: actorId, p_player_id: player.id, p_position_id: "CMF-6",
+  const input = { actor: scope.actor, player, date: trainingDate, activities: [training, afternoon] };
+  expect(await readPlayerPositionFocus(input, { rpc })).toEqual({
+    date: trainingDate, positionLabel: "CMF – 6", sessions: [{
+      activityId: training.id, title: training.title, time: training.time,
+      items: snapshots.map(({ title, when }) => ({ title, when })),
+    }],
+  });
+  expect(calls.at(-1)).toEqual(["read_player_game_model_session_focuses", {
+    p_user_id: actorId, p_player_id: player.id, p_position_id: "CMF-6", p_activity_ids: [training.id, afternoon.id],
   }]);
   for (const primaryRole of ["GK", "LWB", "RWB", ""]) {
-    expect(await readPlayerPositionFocus({ actor: scope.actor, player: { ...player, primaryRole } }, { rpc })).toBeNull();
+    expect(await readPlayerPositionFocus({ ...input, player: { ...player, primaryRole } }, { rpc })).toBeNull();
   }
   expect(calls).toHaveLength(writes + 1);
 });
@@ -124,22 +150,52 @@ test("position focus uses active same-position revisions and serves an ordered p
 test("position focus reads the bound official squad player without a client selector", async () => {
   const actor = { id: actorId, role: "guest", status: "active", playerOnly: true };
   const player = { id: "own-player", primaryRole: "ST" };
-  const ownFocus = { positionLabel: "9", items: [{ title: "Own action", when: "During attacks" }] };
+  const ownFocus = { date: trainingDate, positionLabel: "9", sessions: [{
+    activityId: training.id, title: training.title, time: training.time, items: [{ title: "Own action", when: "During attacks" }],
+  }] };
   const calls = [];
   const makeHandler = (overrides) => createPlayerPositionFocusHandler({
     config: () => ({}), bind: async () => ({ actor, playerId: player.id }),
     readRoster: async () => [player, { id: "other-player", primaryRole: "CMF-6" }],
+    now: () => new Date("2026-12-08T04:59:00Z"),
+    readTrainingSessions: async () => [training],
     readFocus: async (parameters) => { calls.push(parameters); return ownFocus; },
     ...overrides,
   });
   const query = "/api/player-app?operation=position-focus&positionId=CB&playerId=other-player";
   expect(await invoke(makeHandler(), { url: query })).toMatchObject({ status: 200, body: { ok: true, positionFocus: ownFocus } });
-  expect(calls).toEqual([{ actor, player }]);
+  expect(calls).toEqual([{ actor, player, date: trainingDate, activities: [training] }]);
+  expect((await invoke(makeHandler({ readTrainingSessions: async () => [] }))).body)
+    .toEqual({ ok: true, positionFocus: null });
   expect((await invoke(makeHandler(), { method: "POST", body: { positionId: "CB" } })).status).toBe(405);
   expect((await invoke(makeHandler({ bind: async () => ({ actor, demo: true }) }), { url: query })).body)
     .toEqual({ ok: true, positionFocus: null });
   expect((await invoke(makeHandler({ readRoster: async () => [] }), { url: query })).status).toBe(403);
   expect(calls).toHaveLength(1);
+});
+
+test("session focus only accepts eligible visible training on the requested day", async () => {
+  const current = { ...training, date: trainingDate, type: "training" };
+  const timed = { ...afternoon, date: trainingDate, type: "training" };
+  const activities = [timed, current,
+    { ...current, id: "cancelled", status: "Canceled" },
+    { ...current, id: "private", visibility: "staff" },
+    { ...current, id: "match", type: "match" },
+    { ...current, id: "earlier", date: "2026-12-06" }];
+  expect(await readPlayerTrainingSessions(trainingDate, async (from, end) => {
+    expect([from, end]).toEqual([trainingDate, "2026-12-08"]);
+    return activities;
+  })).toEqual([training, afternoon]);
+  const verifySchedule = async () => true;
+  const readTrainingSessions = async () => [training];
+  const options = { verifySchedule, readTrainingSessions };
+  expect(await readGameModelFocusSchedule({}, trainingDate, undefined, options))
+    .toMatchObject({ ok: true, focusSchedule: { activityId: training.id } });
+  expect(await readGameModelFocusSchedule({}, trainingDate, "private", options))
+    .toMatchObject({ ok: true, focusSchedule: { activityId: null } });
+  expect(await readGameModelFocusSchedule({}, "2026-02-29", undefined, options)).toMatchObject({ status: 400 });
+  expect(await readGameModelFocusSchedule({}, trainingDate, undefined, { ...options, verifySchedule: async () => false }))
+    .toMatchObject({ status: 403 });
 });
 
 test("team overrides retain stable IDs and scoped revisions across save, archive and read", async () => {

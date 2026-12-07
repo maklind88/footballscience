@@ -23,14 +23,35 @@ const starterItems = [
   },
 ];
 
-async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses } = {}) {
+const singleTrainingId = "qa-training";
+
+async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings } = {}) {
   const rows = structuredClone([...items, ...extraItems]);
   const positionFocuses = focuses && structuredClone(focuses);
+  const reportsByActivity = new Map();
+  const reads = [];
   const writes = [];
+  const scheduled = (date) => trainings ? (trainings[date] ?? []) : [{ id: singleTrainingId, title: "Team training", time: "10:00" }];
+  function scopedFocuses(date, activityId) {
+    const key = `${date}:${activityId}`;
+    if (!reportsByActivity.has(key)) reportsByActivity.set(key, structuredClone(sessionFocuses ?? []));
+    return reportsByActivity.get(key);
+  }
   await page.route("**/api/game-model**", async (route) => {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer qa-game-model-token");
     if (request.method() === "GET") {
+      const params = new URL(request.url()).searchParams;
+      const date = params.get("focusDate");
+      if (date) {
+        const activities = scheduled(date);
+        const activityId = params.get("activityId") ?? (activities.length === 1 ? activities[0].id : null);
+        reads.push([date, activityId]);
+        return route.fulfill({ json: {
+          ok: true, teamId, canEdit, items: rows, focusSchedule: { date, activityId, activities },
+          positionFocuses: activityId ? scopedFocuses(date, activityId) : [],
+        } });
+      }
       return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows, positionFocuses } });
     }
     expect(request.method()).toBe("POST");
@@ -39,8 +60,11 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
     expect(payload.teamId).toBe(teamId);
     if (payload.positionFocus) {
       const { positionId, revision, items } = payload.positionFocus;
-      const priorIndex = positionFocuses.findIndex((record) => record.positionId === positionId);
-      expect(revision).toBe(positionFocuses[priorIndex]?.revision ?? 0);
+      const { focusDate, activityId } = payload;
+      if (focusDate) expect(scheduled(focusDate).some(({ id }) => id === activityId)).toBeTruthy();
+      const publications = focusDate ? scopedFocuses(focusDate, activityId) : positionFocuses;
+      const priorIndex = publications.findIndex((record) => record.positionId === positionId);
+      expect(revision).toBe(publications[priorIndex]?.revision ?? 0);
       const focus = {
         positionId, revision: revision + 1,
         items: items.map(({ id, revision: itemRevision }) => {
@@ -50,9 +74,9 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
           return { id, revision: itemRevision, title: item.title, when: item.when };
         }),
       };
-      if (priorIndex === -1) positionFocuses.push(focus);
-      else positionFocuses[priorIndex] = focus;
-      return route.fulfill({ json: { ok: true, positionFocus: focus } });
+      if (priorIndex === -1) publications.push(focus);
+      else publications[priorIndex] = focus;
+      return route.fulfill({ json: { ok: true, positionFocus: focus, ...(focusDate ? { activityId } : {}) } });
     }
     const existing = rows.find((row) => row.id === payload.item.id);
     expect(payload.item.revision ?? 0).toBe(existing?.revision ?? 0);
@@ -66,7 +90,7 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
     else rows.push(item);
     return route.fulfill({ json: { ok: true, item } });
   });
-  return { writes };
+  return { writes, reads };
 }
 
 async function mockIdpPlayer(page) {
@@ -202,7 +226,7 @@ test("main navigation opens Game Model and staff can create, edit and archive an
 test("read-only staff see Game Model actions and published focus in Session Planner", async ({ page }) => {
   const { id, revision, title, when } = starterItems[2];
   const { writes } = await mockCatalog(page, {
-    canEdit: false, focuses: [{ positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] }],
+    canEdit: false, sessionFocuses: [{ positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] }],
   });
   const workspace = await openGameModel(page);
   await chooseBuildUp(workspace);
@@ -239,6 +263,7 @@ test("staff publish and remove two ordered player app actions from Session Plann
   const { writes } = await mockCatalog(page, { extraItems: [second, archived], focuses: [] });
   await openStaffHome(page);
   const sessions = await selectSessionPlanner(page);
+  const focusDate = await sessions.locator(".session-date-pill.is-active").getAttribute("data-session-date");
   const sidebar = sessions.locator(".session-blocks-card");
   const slot = sidebar.locator(":scope > [data-session-player-app-focus]:last-child");
   const panel = slot.getByRole("region", { name: "Player app focus", exact: true });
@@ -280,7 +305,7 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await panel.getByRole("button", { name: "Publish to player app" }).click();
   await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
   expect(writes[0]).toEqual({
-    teamId, positionFocus: { positionId: "CMF-6", revision: 0, items: [
+    teamId, focusDate, activityId: singleTrainingId, positionFocus: { positionId: "CMF-6", revision: 0, items: [
       { id: second.id, revision: second.revision }, { id: first.id, revision: first.revision },
     ] },
   });
@@ -294,7 +319,56 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await secondary.selectOption("");
   await panel.getByRole("button", { name: "Remove player app focus" }).click();
   await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
-  expect(writes[1]).toEqual({ teamId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
+  expect(writes[1]).toEqual({ teamId, focusDate, activityId: singleTrainingId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
+});
+
+test("Session Planner scopes position focus to the selected date and training", async ({ page }) => {
+  const date = "2026-12-07";
+  const offDay = "2026-12-08";
+  const action = starterItems[2];
+  await page.clock.setFixedTime(new Date(`${date}T17:00:00Z`));
+  const { reads, writes } = await mockCatalog(page, {
+    focuses: [{ positionId: "CMF-6", revision: 4, items: [action] }],
+    trainings: { [date]: [
+      { id: "qa-am", title: "Morning training", time: "09:00" },
+      { id: "qa-pm", title: "Afternoon training", time: "15:00" },
+    ] },
+  });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  await sessions.locator(`[data-session-date="${date}"]`).click();
+  const panel = sessions.getByRole("region", { name: "Player app focus", exact: true });
+  const training = panel.getByRole("combobox", { name: "Training session", exact: true });
+  const position = panel.getByRole("combobox", { name: "Position", exact: true });
+  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
+  await expect(training).toHaveValue("");
+  await expect(position).toHaveCount(0);
+  await training.selectOption("qa-am");
+  await position.selectOption("CMF-6");
+  await expect(primary).toHaveValue("");
+  await primary.selectOption(action.id);
+  await training.selectOption("qa-pm");
+  await expect(training).toBeFocused();
+  await expect(primary).toHaveValue("");
+  await primary.selectOption(action.id);
+  await panel.getByRole("button", { name: "Publish to player app" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  expect(writes).toEqual([{
+    teamId, focusDate: date, activityId: "qa-pm",
+    positionFocus: { positionId: "CMF-6", revision: 0, items: [{ id: action.id, revision: action.revision }] },
+  }]);
+  await sessions.locator(`[data-session-date="${offDay}"]`).click();
+  await expect(panel).toContainText("No scheduled training");
+  await expect(position).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Publish to player app" })).toHaveCount(0);
+  await sessions.locator(`[data-session-date="${date}"]`).click();
+  await expect(training).toHaveValue("");
+  await training.selectOption("qa-am");
+  await position.selectOption("CMF-6");
+  await expect(primary).toHaveValue("");
+  await training.selectOption("qa-pm");
+  await expect(primary).toHaveValue(action.id);
+  expect(reads).toEqual(expect.arrayContaining([[date, null], [date, "qa-am"], [date, "qa-pm"], [offDay, null]]));
 });
 
 test("Technical Skills filters position priorities and preserves the previous Game Model view", async ({ page }) => {

@@ -15,9 +15,25 @@ function sessionForDay(activity, date) {
   return name ? [{ time: typeof time === "string" && clockTime.test(time) ? time : null, type, title: name }] : [];
 }
 
-function projectTodaySchedule(activities, date) {
-  return { date, activities: [...activities].flatMap((activity) => sessionForDay(activity, date))
-    .sort((a, b) => (a.time ?? "24:00").localeCompare(b.time ?? "24:00")) };
+function compareTime(a, b) {
+  return (a.time ?? "24:00").localeCompare(b.time ?? "24:00");
 }
 
-module.exports = { projectTodaySchedule };
+function projectTodaySchedule(activities, date) {
+  return { date, activities: [...activities].flatMap((activity) => sessionForDay(activity, date))
+    .sort(compareTime) };
+}
+
+function projectTrainingSessions(activities, date) {
+  return [...activities].flatMap((activity) => {
+    if (activity.type !== "training" || !validActivityId(activity.id)) return [];
+    return sessionForDay(activity, date).map(({ title, time }) => ({ id: activity.id, title, time }));
+  }).sort(compareTime);
+}
+
+function validActivityId(id) {
+  return typeof id === "string" && id.length > 0 && id.length <= 180 && id === id.trim() &&
+    !/[\u0000-\u001f\u007f]/.test(id);
+}
+
+module.exports = { projectTodaySchedule, projectTrainingSessions, validActivityId };

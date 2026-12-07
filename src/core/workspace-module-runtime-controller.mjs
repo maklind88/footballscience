@@ -79,9 +79,12 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
   let positionFocusRoot = null;
   let positionFocusRuntime = null;
 
-  function mountSessionPlayerAppFocus(slot) {
-    if (!slot) return;
-    const visible = canViewGameModel() && Boolean(gameModelCatalog.getScopeKey());
+  function mountSessionPlayerAppFocus(slot, selectedDate) {
+    if (!slot) {
+      positionFocusRuntime?.reset();
+      return;
+    }
+    const visible = Boolean(selectedDate && canViewGameModel() && gameModelCatalog.getScopeKey());
     slot.hidden = !visible;
     if (!visible) {
       slot.replaceChildren();
@@ -99,7 +102,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
         positionFocusOnly: true,
       });
     }
-    positionFocusRuntime.render();
+    positionFocusRuntime.render(selectedDate);
     if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
   }
 

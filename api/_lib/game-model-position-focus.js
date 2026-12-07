@@ -1,5 +1,6 @@
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { readGameModelCatalog } = require("./game-model-catalog.js");
+const { validActivityId } = require("./player-home-schedule.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 
 const itemIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -38,17 +39,19 @@ async function projectPositionFocus(value) {
   return { positionId: value.positionId, revision: value.revision, items: projectPublishedItems(value.items) };
 }
 
-async function readGameModelPositionFocuses(scope, { rpc = callCheckinRpc } = {}) {
+async function readGameModelPositionFocuses(scope, { activityId, rpc = callCheckinRpc } = {}) {
   if (!scope?.ok || !hasModulePermission(scope.actor, "game-model", "read")) {
     return fail(403, "Active staff membership for this team is required.");
   }
-  const rows = await rpc("read_staff_game_model_position_focuses", scopeFields(scope));
+  const rows = activityId
+    ? await rpc("read_staff_game_model_session_focuses", { ...scopeFields(scope), p_activity_id: activityId })
+    : await rpc("read_staff_game_model_position_focuses", scopeFields(scope));
   if (!Array.isArray(rows)) return fail(503, unavailable);
   return { ok: true, positionFocuses: await Promise.all(rows.map(projectPositionFocus)) };
 }
 
 async function saveGameModelPositionFocus(scope, value, {
-  rpc = callCheckinRpc, readCatalog = readGameModelCatalog,
+  activityId, rpc = callCheckinRpc, readCatalog = readGameModelCatalog,
 } = {}) {
   if (!scope?.ok || !hasModulePermission(scope.actor, "game-model", "write")) {
     return fail(403, "You do not have permission to publish position focus.");
@@ -77,8 +80,9 @@ async function saveGameModelPositionFocus(scope, value, {
     }
   }
 
-  const result = await rpc("save_game_model_position_focus", {
-    ...scopeFields(scope), p_position_id: value.positionId, p_expected_revision: value.revision, p_items: snapshots,
+  const result = await rpc(activityId ? "save_game_model_session_focus" : "save_game_model_position_focus", {
+    ...scopeFields(scope), ...(activityId ? { p_activity_id: activityId } : {}),
+    p_position_id: value.positionId, p_expected_revision: value.revision, p_items: snapshots,
   });
   if (result?.state === "conflict") return fail(409, "Position focus changed. Reload Game Model before publishing.");
   if (result?.state === "source-conflict") {
@@ -95,19 +99,27 @@ function positionForSquadPlayer(player = {}) {
   return role === "ST" ? "9" : role;
 }
 
-async function readPlayerPositionFocus({ actor, player }, { rpc = callCheckinRpc } = {}) {
+async function readPlayerPositionFocus({ actor, player, date, activities }, { rpc = callCheckinRpc } = {}) {
   const { defaultGameModelItems, gameModelActionForFocus, gameModelPositions } = await import("../../src/modules/game-model/catalog.mjs");
   const positionId = positionForSquadPlayer(player);
   const position = gameModelPositions.find(({ id }) => id === positionId);
-  if (!position) return null;
-  const result = await rpc("read_player_game_model_position_focus", {
-    p_user_id: actor.id, p_player_id: player.id, p_position_id: position.id,
+  if (!position || !activities.length) return null;
+  const byActivity = new Map(activities.map((activity) => [activity.id, activity]));
+  const result = await rpc("read_player_game_model_session_focuses", {
+    p_user_id: actor.id, p_player_id: player.id, p_position_id: position.id, p_activity_ids: [...byActivity.keys()],
   });
   if (result === null) return null;
-  const items = projectPublishedItems(result)
-    .filter((item) => item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
-    .map(({ title, when }) => ({ title, when }));
-  return items.length ? { positionLabel: position.label, items } : null;
+  if (!Array.isArray(result)) throw new Error(unavailable);
+  const sessions = result.flatMap(({ activityId, items: raw }) => {
+    if (!validActivityId(activityId) || !byActivity.has(activityId)) throw new Error(unavailable);
+    const { title, time } = byActivity.get(activityId);
+    byActivity.delete(activityId);
+    const items = projectPublishedItems(raw)
+      .filter((item) => item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
+      .map(({ title, when }) => ({ title, when }));
+    return items.length ? [{ activityId, title, time, items }] : [];
+  });
+  return sessions.length ? { date, positionLabel: position.label, sessions } : null;
 }
 
 module.exports = { readGameModelPositionFocuses, saveGameModelPositionFocus, readPlayerPositionFocus };

@@ -2999,7 +2999,10 @@ sessionMatchDayLabel,
 sessionTitle,
 sessionTotalMinutes,
 });
-mountSessionPlayerAppFocus?.(ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"));
+mountSessionPlayerAppFocus?.(
+  ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"),
+  local.sessionPlannerState.selectedDate,
+);
 if (focusedControl?.isConnected) focusedControl.focus({ preventScroll: true });
 if (focusPlayerBoard) {
   ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal")?.focus({ preventScroll: true });

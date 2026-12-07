@@ -2,10 +2,14 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
   let workspace = null;
   let loading = null;
   let activeScope = null;
+  let focusDate = "";
 
-  function render() {
+  function render(date = focusDate) {
     if (!root) return;
-    const scope = catalog.getScopeKey();
+    if (positionFocusOnly && !date) return;
+    focusDate = date;
+    const catalogScope = catalog.getScopeKey();
+    const scope = positionFocusOnly ? JSON.stringify([catalogScope, focusDate]) : catalogScope;
     if (scope !== activeScope) {
       workspace?.reset();
       activeScope = scope;
@@ -25,9 +29,11 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
     ]).then(([, module]) => {
       workspace = module.createGameModelWorkspace({
         root,
-        getCatalog: catalog.getCatalog,
+        getCatalog: positionFocusOnly ? (activityId) => catalog.getSessionCatalog(focusDate, activityId) : catalog.getCatalog,
         saveItem: catalog.saveItem,
-        savePositionFocus: catalog.savePositionFocus,
+        savePositionFocus: positionFocusOnly
+          ? (positionFocus, teamId, activityId) => catalog.saveSessionPositionFocus(positionFocus, teamId, focusDate, activityId)
+          : catalog.savePositionFocus,
         canEdit,
         positionFocusOnly,
       });
@@ -39,5 +45,12 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
     });
   }
 
-  return { render, reset: () => workspace?.reset() };
+  function reset() {
+    activeScope = null;
+    focusDate = "";
+    workspace?.reset();
+    if (positionFocusOnly) root?.replaceChildren();
+  }
+
+  return { render, reset };
 }

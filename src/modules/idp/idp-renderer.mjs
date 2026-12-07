@@ -982,14 +982,15 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
   if (!canManage && !share) return "";
   const id = escapeHtml(item.id);
   return `
-    <div class="idp-stream-actions" aria-label="Observation actions">
-      ${canManage ? `<button type="button" data-idp-edit-evidence="${id}" aria-label="Edit observation" title="Edit observation">
+    <div class="idp-stream-actions" role="group" aria-label="Observation actions">
+      ${share}
+      ${canManage ? `<button type="button" class="idp-card-action-button" data-idp-edit-evidence="${id}" aria-label="Edit observation" title="Edit observation">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path>
           <path d="M13.5 6 18 10.5"></path>
         </svg>
       </button>
-      <button type="button" data-idp-delete-evidence="${id}" aria-label="Delete observation" title="Delete observation">
+      <button type="button" class="idp-card-action-button" data-idp-delete-evidence="${id}" aria-label="Delete observation" title="Delete observation">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M5 7h14"></path>
           <path d="M10 11v6"></path>
@@ -998,7 +999,6 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
           <path d="M7 7l1 13h8l1-13"></path>
         </svg>
       </button>` : ""}
-      ${share}
     </div>
   `;
 }

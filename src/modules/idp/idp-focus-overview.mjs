@@ -31,7 +31,7 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
       <span class="idp-focus-priority">${escape(focusLevels[level] || "Focus")}</span>
       <div class="idp-focus-card-actions">
         ${canShare && !historical ? renderIdpPlayerSharingButton("focus", focus) : ""}
-        ${canEdit ? `<button type="button" class="idp-focus-edit" data-idp-edit-focus="${id}" aria-label="Edit focus: ${escape(focus.title)}" title="Edit focus">
+        ${canEdit ? `<button type="button" class="idp-card-action-button" data-idp-edit-focus="${id}" aria-label="Edit focus: ${escape(focus.title)}" title="Edit focus">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path><path d="M13.5 6 18 10.5"></path></svg>
         </button>` : ""}
       </div>

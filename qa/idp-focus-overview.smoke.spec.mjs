@@ -136,6 +136,12 @@ for (const width of [1450, 768, 390]) {
     expect(dateBox.x - (titleBox.x + titleBox.width)).toBeCloseTo(6);
     expect(dateBox.y + dateBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
     expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(noteBox.y);
+    const observationEdit = heading.getByRole("button", { name: "Edit observation", exact: true });
+    const focusEdit = overview.locator("[data-idp-edit-focus]").first();
+    const editBox = await observationEdit.boundingBox();
+    expect(editBox.width).toBeCloseTo((await focusEdit.boundingBox()).width);
+    expect(editBox.height).toBeCloseTo((await focusEdit.boundingBox()).height);
+    await expect(observationEdit).toHaveCSS("opacity", "1");
     await testInfo.attach(`focus-cards-light-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-light-${width}.png`) }), contentType: "image/png" });
     await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
     const selected = page.locator('[data-idp-select-focus="support-focus"]');
@@ -295,7 +301,10 @@ test("focus and observation share icons have a tooltip and open the existing pre
   });
 
   const focusShare = page.getByRole("button", { name: "Share focus with player", exact: true });
-  const observationShare = page.getByRole("button", { name: "Share observation with player", exact: true });
+  const actions = page.getByRole("group", { name: "Observation actions", exact: true });
+  const observationShare = actions.getByRole("button", { name: "Share observation with player", exact: true });
+  const observationEdit = actions.getByRole("button", { name: "Edit observation", exact: true });
+  const observationDelete = actions.getByRole("button", { name: "Delete observation", exact: true });
   await expect(focusShare.locator("svg")).toBeVisible();
   await expect(observationShare.locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Share goal with player", exact: true }).locator("svg")).toBeVisible();
@@ -309,13 +318,22 @@ test("focus and observation share icons have a tooltip and open the existing pre
   await page.mouse.move(0, 0);
   await expect(focusTip).toBeHidden();
 
-  expect(await observationShare.evaluate((button) => {
-    const header = button.closest(".idp-stream-heading");
-    const rightEdge = Math.abs(header.getBoundingClientRect().right - button.getBoundingClientRect().right) < 1;
+  expect(await actions.evaluate((group) => {
+    const header = group.closest(".idp-stream-heading");
+    const rightEdge = Math.abs(header.getBoundingClientRect().right - group.getBoundingClientRect().right) < 1;
     const message = header.parentElement.querySelector(":scope > span");
-    return rightEdge && button.getBoundingClientRect().bottom <= message.getBoundingClientRect().top;
+    return rightEdge && group.getBoundingClientRect().bottom <= message.getBoundingClientRect().top;
   })).toBe(true);
-  await page.getByRole("button", { name: "Delete observation", exact: true }).press("Tab");
+  await observationShare.press("Tab");
+  await expect(observationEdit).toBeFocused();
+  await observationEdit.press("Tab");
+  await expect(observationDelete).toBeFocused();
+  await observationDelete.press("Enter");
+  const confirmDelete = page.getByRole("alertdialog", { name: "Delete observation?", exact: true });
+  await expect(confirmDelete).toBeVisible();
+  await confirmDelete.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirmDelete).toHaveCount(0);
+  await observationEdit.press("Shift+Tab");
   await expect(observationShare).toBeFocused();
   await expect(observationShare.locator(".idp-share-tooltip")).toBeVisible();
   await observationShare.press("Enter");

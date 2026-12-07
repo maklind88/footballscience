@@ -67,19 +67,6 @@
   font-weight: 650;
 }
 .idp-focus-card.is-main .idp-focus-priority { color: var(--focus-accent); }
-.idp-focus-edit {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 7px;
-  border: 0;
-  border-radius: 5px;
-  color: var(--focus-muted);
-  background: transparent;
-  cursor: pointer;
-}
-.idp-focus-edit svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; fill: none; }
 .idp-focus-card-select {
   display: flex;
   flex-direction: column;
@@ -154,5 +141,4 @@ body.is-dark-mode .idp-focus-overview {
 }
 @media (max-width: 600px) {
   .idp-focus-card-grid { grid-template-columns: minmax(0, 1fr); }
-  .idp-focus-edit { width: 40px; height: 40px; }
 }

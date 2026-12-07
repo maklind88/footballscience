@@ -1,7 +1,42 @@
-.idp-focus-card-actions {
+:is(.idp-focus-card-actions, .idp-stream-actions) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.idp-card-action-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--focus-muted, var(--idp-muted, #626d78));
+  background: transparent;
+  cursor: pointer;
+}
+
+.idp-card-action-button:is(:hover, :focus-visible) {
+  background: rgb(15 118 110 / 10%);
+}
+
+.idp-card-action-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.idp-card-action-button[data-idp-delete-evidence]:is(:hover, :focus-visible) {
+  background: rgb(180 35 24 / 10%);
+  color: #b42318;
+}
+
+body.is-dark-mode .idp-card-action-button[data-idp-delete-evidence]:is(:hover, :focus-visible) { color: #fda7a0; }
+.idp-card-action-button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; fill: none; }
+
+@media (max-width: 600px) {
+  .idp-card-action-button { width: 40px; height: 40px; }
 }
 
 .idp-share-dialog .idp-share-record-button {
@@ -122,7 +157,7 @@
   pointer-events: none;
 }
 
-:is(.idp-goal-actions, .idp-exercise-entry-actions) .idp-share-tooltip {
+:is(.idp-goal-actions, .idp-exercise-entry-actions, .idp-stream-actions) .idp-share-tooltip {
   max-inline-size: min(11rem, 50vw);
   white-space: normal;
 }
@@ -138,7 +173,7 @@
 }
 
 @media (pointer: coarse) {
-  :is(.idp-share-icon-button, .idp-feedback-icon-button) {
+  :is(.idp-share-icon-button, .idp-feedback-icon-button, .idp-card-action-button) {
     width: 44px;
     height: 44px;
   }

@@ -1,7 +1,11 @@
 .transfer-room-workspace {
   min-height: 100%;
-  background: #f6f7f4;
-  color: #172019;
+  --transfer-ink: #172a2c;
+  --transfer-muted: #526665;
+  --transfer-line: #d8e2e0;
+  --transfer-accent: #14685f;
+  background: #f4f7f6;
+  color: var(--transfer-ink);
 }
 
 .transfer-room-shell {
@@ -9,7 +13,19 @@
   margin: 0 auto;
   padding: clamp(18px, 3vw, 34px);
   display: grid;
-  gap: 18px;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.transfer-room-shell [hidden] {
+  display: none !important;
+}
+
+.transfer-room-shell :focus-visible {
+  outline: 2px solid #168078;
+  outline-offset: 2px;
 }
 
 .transfer-room-cap-board,
@@ -23,9 +39,9 @@
 .transfer-room-settings,
 .transfer-room-access,
 .transfer-room-empty {
-  border: 1px solid rgba(23, 32, 25, 0.12);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 18px 44px rgba(27, 38, 32, 0.08);
+  border: 1px solid var(--transfer-line);
+  border-radius: 8px;
+  background: #fff;
 }
 
 .transfer-room-hero-label,
@@ -63,51 +79,76 @@
 
 .transfer-room-cap-board {
   min-width: 0;
-  padding: 1rem;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: .45rem;
-  background: #172019;
-  color: #f9fbf6;
+  padding: 14px 18px;
+  border-left: 4px solid var(--transfer-accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  background: #eaf4f1;
+}
+
+.transfer-room-cap-board > div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.transfer-room-cap-context {
+  justify-items: end;
+  text-align: right;
 }
 
 .transfer-room-cap-board span,
 .transfer-room-cap-board small {
-  color: rgba(249, 251, 246, 0.72);
-  font-weight: 800;
+  color: var(--transfer-muted);
+  font-size: .82rem;
+  font-weight: 700;
 }
 
 .transfer-room-cap-board strong {
-  font-size: clamp(2rem, 3.2vw, 3.45rem);
-  line-height: 1;
+  font-size: 1.65rem;
+  line-height: 1.1;
 }
 
 .transfer-room-cap-board.is-warn {
-  background: #6b4f16;
+  border-left-color: #a46b12;
+  background: #fff6df;
 }
 
 .transfer-room-cap-board.is-danger {
-  background: #6f1d22;
+  border-left-color: #9a1f28;
+  background: #fff1f2;
 }
 
 .transfer-room-cap-track {
-  height: 8px;
+  height: 6px;
+  border-radius: 4px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.18);
+  background: #cbdad6;
 }
 
 .transfer-room-cap-track i {
   display: block;
   height: 100%;
-  background: #d6f27a;
+  background: var(--transfer-accent);
+}
+
+.transfer-room-cap-board.is-danger .transfer-room-cap-track i {
+  background: #9a1f28;
+}
+
+.transfer-room-confidential {
+  color: var(--transfer-muted);
+  font-size: .75rem;
+  font-weight: 750;
 }
 
 .transfer-room-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 3px 8px;
+  border-bottom: 1px solid var(--transfer-line);
 }
 
 .transfer-room-tabs button,
@@ -124,45 +165,35 @@
 }
 
 .transfer-room-tabs button {
-  padding: 0 14px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--transfer-muted);
 }
 
 .transfer-room-tabs button.is-active {
-  background: #172019;
-  color: #ffffff;
+  border-bottom-color: var(--transfer-accent);
+  color: var(--transfer-ink);
 }
 
-.transfer-room-kpis {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.transfer-room-kpis article {
-  min-height: 112px;
-  padding: 18px;
-  border: 1px solid rgba(23, 32, 25, 0.12);
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.transfer-room-kpis span,
-.transfer-room-kpis small,
 .transfer-room-panel-head span,
 .transfer-room-target-card span,
 .transfer-room-access-user small {
-  color: #657065;
+  color: var(--transfer-muted);
+  font-weight: 700;
+}
+
+.transfer-room-cap-logic > summary {
+  width: fit-content;
+  cursor: pointer;
   font-weight: 750;
 }
 
-.transfer-room-kpis strong {
-  font-size: 1.5rem;
-}
-
-.transfer-room-cap-logic {
-  background: #f9fbf6;
+.transfer-room-cap-logic[open] > summary,
+.transfer-room-cap-logic[open] > .transfer-room-cap-logic-grid {
+  margin-bottom: 12px;
 }
 
 .transfer-room-cap-logic-grid {
@@ -172,8 +203,8 @@
 }
 
 .transfer-room-cap-logic-grid article {
-  min-height: 116px;
-  padding: 16px;
+  min-height: 86px;
+  padding: 12px;
   border: 1px solid rgba(23, 32, 25, 0.12);
   background: #ffffff;
   display: grid;
@@ -182,8 +213,8 @@
 }
 
 .transfer-room-cap-logic-grid article.is-good {
-  border-color: rgba(54, 114, 79, 0.26);
-  background: #f5fbef;
+  border-color: var(--transfer-line);
+  background: #f7faf9;
 }
 
 .transfer-room-cap-logic-grid article.is-warn,
@@ -367,59 +398,11 @@
   margin-bottom: 0;
 }
 
-.transfer-room-scenario-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.transfer-room-scenario-grid article {
-  min-height: 110px;
-  padding: 16px;
-  border: 1px solid rgba(23, 32, 25, 0.12);
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.transfer-room-scenario-grid article.is-good {
-  background: #172019;
-  color: #ffffff;
-}
-
-.transfer-room-scenario-grid article.is-warn {
-  background: #6b4f16;
-  color: #ffffff;
-}
-
-.transfer-room-scenario-grid article.is-danger {
-  background: #6f1d22;
-  color: #ffffff;
-}
-
-.transfer-room-scenario-grid span,
-.transfer-room-scenario-grid small,
-.transfer-room-scenario-lanes > article > span,
-.transfer-room-pipeline-grid span {
-  color: #657065;
-  font-size: 0.74rem;
-  font-weight: 900;
+.transfer-room-scenario-lanes > article > span {
+  color: var(--transfer-muted);
+  font-size: .75rem;
+  font-weight: 800;
   text-transform: uppercase;
-}
-
-.transfer-room-scenario-grid article.is-good span,
-.transfer-room-scenario-grid article.is-good small,
-.transfer-room-scenario-grid article.is-warn span,
-.transfer-room-scenario-grid article.is-warn small,
-.transfer-room-scenario-grid article.is-danger span,
-.transfer-room-scenario-grid article.is-danger small {
-  color: rgba(255, 255, 255, 0.74);
-}
-
-.transfer-room-scenario-grid strong {
-  font-size: 1.45rem;
-  overflow-wrap: anywhere;
 }
 
 .transfer-room-scenario-lanes {
@@ -520,34 +503,38 @@
 
 .transfer-room-pipeline-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
   gap: 8px;
 }
 
-.transfer-room-pipeline-grid article {
-  min-height: 86px;
-  padding: 12px;
-  border: 1px solid rgba(23, 32, 25, 0.1);
-  background: #ffffff;
+.transfer-room-pipeline-grid button {
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid var(--transfer-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--transfer-ink);
   display: grid;
-  align-content: space-between;
-  gap: 8px;
+  align-content: start;
+  gap: 4px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
-.transfer-room-pipeline-grid article.has-count {
-  border-color: rgba(23, 32, 25, 0.24);
-  background: #eef7dc;
+.transfer-room-pipeline-grid button[aria-pressed="true"] {
+  border-color: var(--transfer-accent);
+  background: #eaf4f1;
 }
 
 .transfer-room-pipeline-grid strong {
-  font-size: 1.65rem;
+  font-size: 1.2rem;
 }
 
-.transfer-room-pipeline-grid small {
-  color: #657065;
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.2;
+.transfer-room-pipeline-grid span {
+  color: var(--transfer-muted);
+  font-size: .76rem;
+  font-weight: 700;
 }
 
 .transfer-room-rule-check-grid {
@@ -807,7 +794,7 @@
 .transfer-room-scenario-compare-grid .is-head,
 .transfer-room-scenario-compare-grid article {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) repeat(5, minmax(86px, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr));
   gap: 10px;
   align-items: center;
 }
@@ -847,13 +834,11 @@
 }
 
 .transfer-room-scenario-compare-grid .is-head {
-  min-width: 840px;
   padding: 0 10px;
   color: #657065;
 }
 
 .transfer-room-scenario-compare-grid article {
-  min-width: 840px;
   min-height: 68px;
   padding: 10px;
   border: 1px solid rgba(23, 32, 25, 0.08);
@@ -980,14 +965,12 @@
 }
 
 .transfer-room-squad-table {
-  min-width: 1020px;
   display: grid;
-  gap: 8px;
 }
 
 .transfer-room-squad-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1.45fr) 140px 130px 130px 150px minmax(180px, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, .85fr)) minmax(135px, 1fr) minmax(0, 1.2fr);
   gap: 8px;
   align-items: center;
   padding: 10px;
@@ -1052,85 +1035,81 @@
   gap: 14px;
 }
 
-.transfer-room-target-board-status {
+.transfer-room-filter-bar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.transfer-room-filter-bar label {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 232px;
+  min-width: 0;
+}
+
+.transfer-room-filter-bar span {
+  color: var(--transfer-muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.transfer-room-filter-bar > span {
+  padding-bottom: 8px;
+}
+
+.transfer-room-filter-bar input,
+.transfer-room-filter-bar select {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #adbdba;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--transfer-ink);
+  font: inherit;
+}
+
+.transfer-room-filter-empty {
+  color: var(--transfer-muted);
+  padding: 12px 0;
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid rgba(23, 32, 25, 0.1);
-  background: #fbfcf8;
-  color: #657065;
-  font-size: 0.84rem;
-  font-weight: 850;
+  border-top: 1px solid var(--transfer-line);
 }
 
 .transfer-room-target-grid.transfer-room-target-board {
-  grid-template-columns: repeat(8, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
   align-items: start;
-  overflow-x: auto;
-  padding: 2px 2px 8px;
-  scrollbar-color: rgba(23, 32, 25, 0.26) transparent;
 }
 
-.transfer-room-target-lane {
-  min-height: 420px;
-  padding: 12px;
-  border: 1px solid rgba(23, 32, 25, 0.12);
-  background: #eef1ea;
+.transfer-room-target-lane,
+.transfer-room-target-lane-list {
+  min-width: 0;
   display: grid;
   align-content: start;
-  gap: 12px;
-}
-
-.transfer-room-target-lane.has-targets {
-  background: #f4f6f0;
+  gap: 10px;
 }
 
 .transfer-room-target-lane header {
-  min-height: 86px;
-  padding: 12px;
-  border: 1px solid rgba(23, 32, 25, 0.12);
-  background: #ffffff;
+  padding: 5px 2px 10px;
+  border-bottom: 2px solid var(--transfer-line);
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .transfer-room-target-lane header div {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
 }
 
-.transfer-room-target-lane header span,
 .transfer-room-target-lane header em,
-.transfer-room-target-lane-empty {
-  color: #657065;
-  font-size: 0.76rem;
-  font-weight: 850;
-  line-height: 1.25;
-}
-
 .transfer-room-target-lane header strong {
-  color: #172019;
-  font-size: 0.95rem;
-}
-
-.transfer-room-target-lane header em {
+  color: var(--transfer-muted);
+  font-size: .8rem;
   font-style: normal;
-}
-
-.transfer-room-target-lane-list {
-  display: grid;
-  gap: 10px;
-}
-
-.transfer-room-target-lane-empty {
-  min-height: 96px;
-  padding: 14px;
-  border: 1px dashed rgba(23, 32, 25, 0.2);
-  background: rgba(255, 255, 255, 0.55);
-  display: grid;
-  place-items: center;
-  text-align: center;
 }
 
 .transfer-room-target-card {
@@ -1217,8 +1196,30 @@
 }
 
 .transfer-room-target-lane .transfer-room-target-card-head {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.transfer-room-target-card-head:hover strong {
+  text-decoration: underline;
+}
+
+.transfer-room-target-card-head .transfer-room-open-icon {
+  color: var(--transfer-accent);
+  font-size: 1.05rem;
+}
+
+.transfer-room-target-next {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-size: .84rem;
 }
 
 .transfer-room-target-lane .transfer-room-target-avatar {
@@ -1254,7 +1255,7 @@
 
 .transfer-room-target-deal-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -1286,11 +1287,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-
-.transfer-room-target-lane .transfer-room-target-fields,
-.transfer-room-target-lane .transfer-room-target-deal-strip {
-  grid-template-columns: 1fr;
 }
 
 .transfer-room-target-fields label,
@@ -1403,27 +1399,45 @@
   text-align: center;
 }
 
-.transfer-room-target-profile-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  padding: clamp(14px, 3vw, 32px);
-  display: grid;
-  place-items: center;
-  overflow-y: auto;
-  background: rgba(10, 14, 12, 0.62);
+.transfer-room-target-profile-dialog::backdrop {
+  background: rgba(10, 18, 18, .62);
 }
 
 .transfer-room-target-profile-dialog {
-  width: min(1040px, 100%);
-  max-height: calc(100vh - 36px);
+  width: min(1100px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 18px;
+  margin: auto;
   overflow: auto;
-  padding: clamp(18px, 3vw, 28px);
-  border: 1px solid rgba(23, 32, 25, 0.16);
-  background: #fbfcf8;
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.26);
+  border: 1px solid var(--transfer-line);
+  border-radius: 8px;
+  background: #f7faf9;
+  color: var(--transfer-ink);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .22);
+}
+
+.transfer-room-target-profile-dialog[open] {
   display: grid;
-  gap: 18px;
+  gap: 16px;
+}
+
+.transfer-room-profile-footer {
+  border-top: 1px solid var(--transfer-line);
+  padding-top: 12px;
+}
+
+.transfer-room-profile-footer button {
+  padding: 8px 12px;
+  border: 1px solid var(--transfer-line);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.transfer-room-rule-reference h2 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
 }
 
 .transfer-room-target-profile-head {
@@ -1463,7 +1477,7 @@
 
 .transfer-room-target-profile-head h2 {
   margin: 2px 0 6px;
-  font-size: clamp(1.8rem, 4vw, 3.5rem);
+  font-size: 1.7rem;
   line-height: 0.98;
   letter-spacing: 0;
   overflow-wrap: anywhere;
@@ -1580,7 +1594,7 @@
 
 .transfer-room-target-profile-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
   gap: 14px;
 }
 
@@ -1695,11 +1709,8 @@
     grid-template-columns: 1fr;
   }
 
-  .transfer-room-kpis,
   .transfer-room-cap-logic-grid,
-  .transfer-room-scenario-grid,
   .transfer-room-rule-check-grid,
-  .transfer-room-pipeline-grid,
   .transfer-room-deal-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1716,11 +1727,8 @@
     padding: 14px;
   }
 
-  .transfer-room-kpis,
   .transfer-room-cap-logic-grid,
-  .transfer-room-scenario-grid,
   .transfer-room-rule-check-grid,
-  .transfer-room-pipeline-grid,
   .transfer-room-target-fields,
   .transfer-room-scenario-form,
   .transfer-room-decision-grid,
@@ -1782,5 +1790,69 @@
 
   .transfer-room-audit-list article {
     grid-template-columns: 1fr;
+  }
+}
+
+.transfer-room-squad-row label {
+  min-width: 0;
+}
+
+@media (max-width: 1020px) {
+  .transfer-room-squad-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .transfer-room-squad-row.is-head {
+    display: none;
+  }
+
+  .transfer-room-player-cell {
+    grid-column: 1 / -1;
+  }
+
+  .transfer-room-squad-row label {
+    display: grid;
+    gap: 3px;
+  }
+
+  .transfer-room-squad-row label::before {
+    content: attr(data-column);
+    color: var(--transfer-muted);
+    font-size: .75rem;
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 720px) {
+  .transfer-room-cap-board,
+  .transfer-room-squad-row,
+  .transfer-room-scenario-compare-grid article {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .transfer-room-cap-board > div:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .transfer-room-pipeline-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .transfer-room-scenario-compare-grid .is-head {
+    display: none;
+  }
+
+  .transfer-room-scenario-compare-grid article > div {
+    grid-column: 1 / -1;
+  }
+
+  .transfer-room-scenario-compare-grid article em::before {
+    content: attr(data-column);
+    display: block;
+    color: var(--transfer-muted);
+    font-size: .75rem;
   }
 }

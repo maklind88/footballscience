@@ -31,9 +31,6 @@ async function bootApp(page) {
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);
   });
-  page.on("dialog", async (dialog) => {
-    await dialog.dismiss().catch(() => {});
-  });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#hubShell")).toBeVisible();
   await expect(page.locator("#loginScreen")).toBeHidden();
@@ -388,6 +385,13 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await expect(page.locator('[data-transfer-pipeline-stage="approved-signed"]')).toContainText("Approved / Signed");
   await expect(page.locator('[data-transfer-target-lane="shortlist"]')).toContainText("Incomplete Target");
   await expect(page.locator('[data-transfer-target-lane="negotiation"]')).toContainText("Maya Snapshot");
+  await page.getByRole("searchbox", { name: "Search targets" }).fill("snapshot united");
+  await expect(page.locator('[data-transfer-target-card="qa-target-snapshot-1"]')).toBeVisible();
+  await expect(page.locator('[data-transfer-target-card="qa-target-incomplete"]')).toBeHidden();
+  await page.getByRole("searchbox", { name: "Search targets" }).clear();
+  await page.locator('[data-transfer-pipeline-stage="negotiation"]').click();
+  await expect(page.locator('[data-transfer-target-lane="shortlist"]')).toBeHidden();
+  await page.locator('[data-transfer-pipeline-stage=""]').click();
   const mayaTargetCard = page.locator('[data-transfer-target-card="qa-target-snapshot-1"]');
   await expect(mayaTargetCard).toContainText("Maya Snapshot");
   await expect(mayaTargetCard).toContainText("Confirm agent availability");
@@ -405,9 +409,12 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await page.locator('[data-transfer-room-tab="squad"]').click();
   const playerId = "ncc-2026-kailen-sheridan";
   const firstSalary = page.locator(`[data-transfer-player-id="${playerId}"][data-transfer-squad-field="salary"]`);
+  await page.getByRole("searchbox", { name: "Search squad" }).fill("sheridan");
+  await expect(firstSalary).toBeVisible();
   await page.locator(`[data-transfer-player-id="${playerId}"][data-transfer-squad-field="status"]`).selectOption("keep");
   await firstSalary.fill("120000");
   await expect(capSpace).toHaveText("$3,485,000");
+  await expect(page.locator("[data-transfer-wage-coverage]")).not.toHaveText(/^0\//);
   await firstSalary.evaluate((node) => node.dispatchEvent(new Event("change", { bubbles: true })));
   await expect
     .poll(() =>
@@ -423,12 +430,16 @@ test("Transfer Room opens a saved target profile without loading scouting databa
 
   await page.locator('[data-transfer-room-tab="targets"]').click();
   const incompleteWage = page.locator('[data-transfer-record-id="qa-target-incomplete"][data-transfer-target-field="wage"]').first();
+  const incompleteProfile = page.locator('[data-transfer-open-target-profile="qa-target-incomplete"]');
+  await incompleteProfile.click();
   await incompleteWage.fill("60000");
   await expect(capSpace).toHaveText("$3,425,000");
   await expect(capLogic.locator('[data-transfer-cap-card="projectedCap"]')).toContainText("$3,425,000");
   await expect(capLogic.locator('[data-transfer-cap-ledger="deals"]')).toContainText("Incomplete Target");
   await expect(capLogic.locator('[data-transfer-cap-ledger="deals"]')).toContainText("+$60,000");
   await incompleteWage.evaluate((node) => node.dispatchEvent(new Event("change", { bubbles: true })));
+  await page.keyboard.press("Escape");
+  await expect(incompleteProfile).toBeFocused();
   await expect(page.locator(".transfer-room-target-card").filter({ hasText: "Incomplete Target" })).toContainText("$60,000 cap impact");
 
   await page.evaluate(
@@ -517,6 +528,7 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await page.locator('[data-transfer-room-tab="targets"]').click();
 
   const incompleteStage = page.locator('select[data-transfer-record-id="qa-target-incomplete"][data-transfer-target-field="stage"]');
+  await incompleteProfile.click();
   await incompleteStage.selectOption("approved");
   await expect(page.locator(".transfer-room-notice")).toContainText("Stage gate blocked");
   await expect(incompleteStage).toHaveValue("shortlist");
@@ -532,8 +544,9 @@ test("Transfer Room opens a saved target profile without loading scouting databa
     )
     .toEqual({ stage: "shortlist", hasBlockedAudit: true });
 
+  await page.keyboard.press("Escape");
   await page.locator('[data-transfer-room-tab="overview"]').click();
-  await expect(page.locator(".transfer-room-scenario")).toContainText("Scenario planner");
+  await expect(page.locator(".transfer-room-scenario")).toContainText("Window priorities");
   await expect(page.locator(".transfer-room-scenario")).toContainText("Maya Snapshot");
   await expect(page.locator(".transfer-room-scenario")).toContainText("Confirm agent availability");
   await expect(page.locator(".transfer-room-rule-check")).toContainText("Rule check");
@@ -632,6 +645,24 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toHaveCount(0);
   await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), scoutingDatabaseKey)).toBeNull();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [tab, heading] of [
+    ["overview", "Window priorities"], ["squad", "Squad plan"], ["targets", "Target board"],
+    ["scenarios", "Scenario versions"], ["rules", "Rule check"],
+  ]) {
+    await page.locator(`[data-transfer-room-tab="${tab}"]`).click();
+    const room = page.locator(".transfer-room-shell");
+    await expect(room.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    expect(await room.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  await expect(page.locator(".transfer-room-rule-check")).toContainText("Incomplete wage data");
+  await page.locator('[data-transfer-room-tab="targets"]').click();
+  await page.locator('[data-transfer-open-target-profile="qa-target-snapshot-1"]').click();
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await openWorkspace(page, "admin");
   await page.getByRole("button", { name: "Permissions", exact: true }).click();
   await page.locator('[data-admin-permission-panel="transfer-room"] > summary').click();
@@ -664,6 +695,8 @@ test("Transfer Room reads Shadow XI boards and keeps dismissed targets removed",
   await expect(page.locator(".transfer-room-target-card")).toContainText("Snapshot partial");
   await expect(page.locator(".transfer-room-target-card")).toContainText("Not in cap plan");
 
+  await page.locator('[data-transfer-open-target-profile="qa-shadow-board-target"]').click();
+  page.once("dialog", (dialog) => dialog.accept());
   await page.locator('[data-transfer-remove-target="qa-shadow-board-target"]').click();
   await expect(page.locator(".transfer-room-target-card")).toHaveCount(0);
   await expect

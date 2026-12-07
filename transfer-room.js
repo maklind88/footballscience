@@ -48,12 +48,41 @@ const transferRoomTargetPipelineStages = Object.freeze([
 const transferRoomTabs = new Set(["overview", "squad", "targets", "scenarios", "rules"]);
 const transferRoomBudgetActiveStages = new Set(["shortlist", "internal-approved", "contact", "negotiation", "medical-admin", "approved", "signed"]);
 const transferRoomOutgoingStatuses = new Set(["sell", "loan", "release"]);
+const squadDecisions = [
+  ["keep", "Keep"], ["review", "Review"], ["renew", "Renew"],
+  ["sell", "Sell"], ["loan", "Loan"], ["release", "Release"],
+];
 const transferRoomBudgetPreviewSettings = new Set(["salaryCap", "capBuffer"]);
-const transferRoomBudgetPreviewSquadFields = new Set(["salary", "estimatedValue", "status"]);
+const transferRoomBudgetPreviewSquadFields = new Set(["salary", "wagePeriod", "estimatedValue", "status"]);
 const transferRoomBudgetPreviewTargetFields = new Set(["fee", "wage", "wagePeriod"]);
 const auditTimelinePageSize = 10;
 const auditTimelineUiState = new Map();
 let squadPlanFocus = null;
+let profileOpener = "";
+let filterScope = "";
+const viewFilters = { squad: { query: "", choice: "" }, targets: { query: "", choice: "" } };
+
+function renderSearch(view, label) {
+  return `<label><span>${label}</span><input type="search" data-transfer-search="${view}" value="${escapeHtml(viewFilters[view].query)}"></label>`;
+}
+
+function updateVisibleRows(view) {
+  const root = activeContext.ui.transferRoomWorkspace;
+  const { query, choice } = viewFilters[view];
+  const needle = query.trim().toLocaleLowerCase();
+  const rows = [...root.querySelectorAll("[data-transfer-search-text]")];
+  let count = 0;
+  for (const row of rows) {
+    row.hidden = Boolean(choice && choice !== row.dataset.transferSearchChoice)
+      || !row.dataset.transferSearchText.toLocaleLowerCase().includes(needle);
+    if (!row.hidden) count += 1;
+  }
+  for (const lane of root.querySelectorAll("[data-transfer-target-lane]")) {
+    lane.hidden = !lane.querySelector("[data-transfer-target-card]:not([hidden])");
+  }
+  root.querySelector("[data-transfer-filter-count]").textContent = `${count} of ${rows.length} ${view === "squad" ? "players" : "targets"}`;
+  root.querySelector("[data-transfer-filter-empty]").hidden = count > 0;
+}
 
 function setContext(context = {}) {
   activeContext = context;
@@ -424,17 +453,17 @@ function getSelectedScenario(sourceState = getState()) {
 
 function getCapDealImpactItems(sourceState = getState()) {
   const state = sourceState || getState();
-  const targetItems = getTargetPlansFromState(state).map((plan) => {
-    const isActive = isTargetBudgetActive(plan);
-    const capImpact = isActive ? toAnnual(plan.wage, plan.wagePeriod || state.settings?.wagePeriod) : 0;
-    const cashImpact = isActive ? toNumber(plan.fee) : 0;
+  const currency = state.settings?.currency || getCurrency();
+  const targetItems = getTargetPlansFromState(state).filter(isTargetBudgetActive).map((plan) => {
+    const capImpact = toAnnual(plan.wage, plan.wagePeriod || state.settings?.wagePeriod);
+    const cashImpact = toNumber(plan.fee);
     return {
       id: `target-${plan.recordId}`,
       label: plan.name || "Transfer target",
       context: `${getTargetStageLabel(plan.stage)} / ${getDealTypeLabel(plan.dealType)}`,
-      capLabel: isActive ? (capImpact ? formatSignedMoney(capImpact, state.settings?.currency || getCurrency()) : "Wage missing") : "Not in cap plan",
-      cashLabel: isActive && cashImpact ? `${formatSignedMoney(cashImpact, state.settings?.currency || getCurrency())} cash` : "No cash impact",
-      tone: isActive && capImpact ? "cost" : isActive ? "watch" : "neutral",
+      capLabel: capImpact ? formatSignedMoney(capImpact, currency) : "Wage missing",
+      cashLabel: cashImpact ? `${formatSignedMoney(cashImpact, currency)} cash` : "No cash impact",
+      tone: capImpact ? "cost" : "watch",
     };
   });
   const outgoingItems = getSquadPlansFromState(state)
@@ -451,7 +480,7 @@ function getCapDealImpactItems(sourceState = getState()) {
         tone: capRelief ? "relief" : "watch",
       };
     });
-  return [...targetItems, ...outgoingItems].slice(0, 8);
+  return [...targetItems, ...outgoingItems];
 }
 
 function calculateCapLogic(sourceState = getState()) {
@@ -585,14 +614,21 @@ function calculateRuleCheck() {
   const approvalMissingCount = activeTargets.filter((plan) => getTargetApprovalSummary(plan).approvedCount < transferRoomApprovalRoles.length).length;
   const tradeCount = activeTargets.filter((plan) => plan.dealType === "trade").length;
   const releaseCount = getSquadPlans().filter((plan) => plan.status === "release").length;
-  const capStatus = scenario.capSpace < 0 ? "blocker" : scenario.cap > 0 && scenario.capSpace < scenario.cap * 0.08 ? "warning" : "clear";
+  const squad = activeContext?.squadPlayers || [];
+  const incompleteWages = !squad.length || squad.some(({ id }) => !toNumber(getState().squadPlans?.[id]?.salary))
+    || activeTargets.some((plan) => !toNumber(plan.wage));
+  const capStatus = scenario.capSpace < 0 ? "blocker"
+    : incompleteWages || (scenario.cap > 0 && scenario.capSpace < scenario.cap * 0.08) ? "warning" : "clear";
   const checks = [
     {
       id: "salary-cap",
       status: capStatus,
       title: "Salary cap",
       value: formatMoney(scenario.capSpace),
-      detail: capStatus === "blocker" ? "Projected cap space is negative." : capStatus === "warning" ? "Cap buffer is thin for the planned window." : "Projected commitment is inside the league profile.",
+      detail: capStatus === "blocker" ? "Projected cap space is negative."
+        : incompleteWages ? "Incomplete wage data. Verify the full payroll before using this projection."
+        : capStatus === "warning" ? "Cap buffer is thin for the planned window."
+        : "Projected commitment is inside the league profile.",
     },
     {
       id: "stage-gates",
@@ -645,53 +681,41 @@ function renderOptionList(options = [], selectedValue = "") {
 
 function renderTabButton(tabId, label) {
   const activeTab = getActiveTransferRoomTab();
-  return `<button type="button" class="${activeTab === tabId ? "is-active" : ""}" data-transfer-room-tab="${escapeHtml(tabId)}">${escapeHtml(label)}</button>`;
+  return `<button type="button" ${activeTab === tabId ? 'class="is-active" aria-current="page"' : ""} data-transfer-room-tab="${escapeHtml(tabId)}">${escapeHtml(label)}</button>`;
 }
 
 function renderStatusOption(value, label, selectedValue) {
   return `<option value="${escapeHtml(value)}" ${value === selectedValue ? "selected" : ""}>${escapeHtml(label)}</option>`;
 }
 
+function getWageCoverageLabel(state = getState()) {
+  const players = activeContext?.squadPlayers || [];
+  const missing = players.filter(({ id }) => !toNumber(state.squadPlans?.[id]?.salary)).length;
+  const targetsMissing = getTargetPlansFromState(state).filter((plan) => isTargetBudgetActive(plan) && !toNumber(plan.wage)).length;
+  const squad = players.length ? `${players.length - missing}/${players.length} squad wages entered` : "No squad loaded";
+  return targetsMissing ? `${squad} · ${targetsMissing} missing target wages` : squad;
+}
+
 function renderBudgetBoard() {
-  const team = activeContext?.team || {};
   const budget = calculateBudget();
   const capTone = budget.capSpace < 0 ? "is-danger" : budget.capSpace < budget.cap * 0.08 ? "is-warn" : "is-good";
   return `
     <div class="transfer-room-cap-board ${capTone}">
-      <span class="transfer-room-hero-label">Confidential</span>
-      <span>Projected cap space${team.name ? ` · ${escapeHtml(team.name)}` : ""}</span>
-      <strong data-transfer-budget-value="capSpace">${formatMoney(budget.capSpace)}</strong>
-      <div class="transfer-room-cap-track" aria-label="Salary cap usage">
-        <i data-transfer-budget-bar style="width:${Math.min(100, budget.utilization).toFixed(1)}%"></i>
+      <div>
+        <span>Projected cap space</span>
+        <strong data-transfer-budget-value="capSpace">${formatMoney(budget.capSpace)}</strong>
       </div>
-      <small data-transfer-budget-value="capUsage">${formatPercent(budget.utilization)} of ${formatMoney(budget.cap)} cap</small>
+      <div>
+        <small data-transfer-budget-value="capUsage">${formatPercent(budget.utilization)} of ${formatMoney(budget.cap)} cap</small>
+        <div class="transfer-room-cap-track" aria-hidden="true">
+          <i data-transfer-budget-bar style="width:${Math.min(100, budget.utilization).toFixed(1)}%"></i>
+        </div>
+      </div>
+      <div class="transfer-room-cap-context">
+        <span>${escapeHtml(getLeagueProfile().label || "League profile")} · ${escapeHtml(getCurrency())}</span>
+        <small data-transfer-wage-coverage>${escapeHtml(getWageCoverageLabel())}</small>
+      </div>
     </div>
-  `;
-}
-
-function renderKpiGrid() {
-  const budget = calculateBudget();
-  const items = [
-    { key: "cap", label: "Salary cap", value: formatMoney(budget.cap), meta: "NWSL active cap" },
-    { key: "currentCommitment", label: "Current wages", value: formatMoney(budget.currentCommitment), meta: "Squad annualized" },
-    { key: "outgoingRelief", label: "Outgoing relief", value: formatMoney(budget.outgoingRelief), meta: "Sell, loan, release" },
-    { key: "incomingWages", label: "Incoming wages", value: formatMoney(budget.incomingWages), meta: `${budget.activeTargetCount} active targets` },
-    { key: "incomingFees", label: "Transfer fees", value: formatMoney(budget.incomingFees), meta: "Cash exposure, not salary cap" },
-  ];
-  return `
-    <section class="transfer-room-kpis">
-      ${items
-        .map(
-          (item) => `
-            <article data-transfer-kpi="${escapeHtml(item.key)}">
-              <span>${escapeHtml(item.label)}</span>
-              <strong data-transfer-kpi-value>${escapeHtml(item.value)}</strong>
-              <small data-transfer-kpi-meta>${escapeHtml(item.meta)}</small>
-            </article>
-          `
-        )
-        .join("")}
-    </section>
   `;
 }
 
@@ -728,17 +752,11 @@ function renderCapDealImpactLine(item = {}) {
   `;
 }
 
-function renderCapLogicPanel() {
+function renderCapLogicPanel(open = false) {
   const capLogic = calculateCapLogic();
   return `
-    <section class="transfer-room-cap-logic" data-transfer-cap-logic>
-      <div class="transfer-room-section-head">
-        <div>
-          <p>Cap logic</p>
-          <h2>Current, projected and scenario cap</h2>
-        </div>
-        <span>${escapeHtml(capLogic.selectedScenario ? "Scenario selected" : "Live plan")}</span>
-      </div>
+    <details class="transfer-room-cap-logic" data-transfer-cap-logic ${open ? "open" : ""}>
+      <summary>Salary cap and cash breakdown</summary>
       <div class="transfer-room-cap-logic-grid">
         ${capLogic.cards.map(renderCapLogicCard).join("")}
       </div>
@@ -766,7 +784,7 @@ function renderCapLogicPanel() {
           </ul>
         </article>
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -829,40 +847,6 @@ function setPreviewTone(element, tone) {
   }
 }
 
-function updatePreviewKpi(root, key, value, meta) {
-  const card = root?.querySelector(`[data-transfer-kpi="${key}"]`);
-  if (!card) {
-    return;
-  }
-  const valueNode = card.querySelector("[data-transfer-kpi-value]");
-  const metaNode = card.querySelector("[data-transfer-kpi-meta]");
-  if (valueNode) {
-    valueNode.textContent = value;
-  }
-  if (metaNode) {
-    metaNode.textContent = meta;
-  }
-}
-
-function updatePreviewScenarioCard(root, key, value, meta, tone = "") {
-  const card = root?.querySelector(`[data-transfer-scenario-card="${key}"]`);
-  if (!card) {
-    return;
-  }
-  card.classList.remove("is-danger", "is-warn", "is-good");
-  if (tone) {
-    card.classList.add(`is-${tone}`);
-  }
-  const valueNode = card.querySelector("[data-transfer-scenario-value]");
-  const metaNode = card.querySelector("[data-transfer-scenario-meta]");
-  if (valueNode) {
-    valueNode.textContent = value;
-  }
-  if (metaNode) {
-    metaNode.textContent = meta;
-  }
-}
-
 function updatePreviewCapLogic(root, capLogic) {
   if (!root || !capLogic) {
     return;
@@ -906,10 +890,8 @@ function applyBudgetPreview(previewState) {
     return;
   }
   const budget = calculateBudget(previewState);
-  const scenario = calculateScenarioPlanner(previewState);
   const capLogic = calculateCapLogic(previewState);
   const capTone = budget.capSpace < 0 ? "is-danger" : budget.capSpace < budget.cap * 0.08 ? "is-warn" : "is-good";
-  const scenarioTone = scenario.capSpace < 0 ? "danger" : scenario.warnings.length ? "warn" : "good";
   root.querySelectorAll(".transfer-room-cap-board").forEach((board) => {
     setPreviewTone(board, capTone);
     const capSpaceNode = board.querySelector('[data-transfer-budget-value="capSpace"]');
@@ -925,26 +907,9 @@ function applyBudgetPreview(previewState) {
       bar.style.width = `${Math.min(100, budget.utilization).toFixed(1)}%`;
     }
   });
-  updatePreviewKpi(root, "cap", formatMoney(budget.cap), "NWSL active cap");
-  updatePreviewKpi(root, "currentCommitment", formatMoney(budget.currentCommitment), "Squad annualized");
-  updatePreviewKpi(root, "outgoingRelief", formatMoney(budget.outgoingRelief), "Sell, loan, release");
-  updatePreviewKpi(root, "incomingWages", formatMoney(budget.incomingWages), `${budget.activeTargetCount} active targets`);
-  updatePreviewKpi(root, "incomingFees", formatMoney(budget.incomingFees), "Cash exposure, not salary cap");
-  updatePreviewScenarioCard(root, "capSpace", formatMoney(scenario.capSpace), `${formatPercent(scenario.utilization)} cap usage`, scenarioTone);
-  updatePreviewScenarioCard(root, "netWageChange", formatMoney(scenario.netWageChange), "Incoming minus outgoing relief");
-  updatePreviewScenarioCard(root, "netFeeExposure", formatMoney(scenario.netFeeExposure), "Cash budget, not salary cap");
-  updatePreviewScenarioCard(root, "activeDeals", `${scenario.activeTargets.length}/${scenario.targetCount}`, "Budget-active pipeline");
   updatePreviewCapLogic(root, capLogic);
-}
-
-function renderScenarioCard(label, value, meta, tone = "", key = "") {
-  return `
-    <article class="${tone ? `is-${escapeHtml(tone)}` : ""}" ${key ? `data-transfer-scenario-card="${escapeHtml(key)}"` : ""}>
-      <span>${escapeHtml(label)}</span>
-      <strong data-transfer-scenario-value>${escapeHtml(value)}</strong>
-      <small data-transfer-scenario-meta>${escapeHtml(meta)}</small>
-    </article>
-  `;
+  const coverage = root.querySelector("[data-transfer-wage-coverage]");
+  if (coverage) coverage.textContent = getWageCoverageLabel(previewState);
 }
 
 function renderScenarioLine(plan = {}, type = "target") {
@@ -1021,23 +986,15 @@ function focusSquadPlanField() {
 
 function renderScenarioPlanner() {
   const scenario = calculateScenarioPlanner();
-  const capTone = scenario.capSpace < 0 ? "danger" : scenario.warnings.length ? "warn" : "good";
   const targetPreview = scenario.activeTargets.slice(0, 5);
   const outgoingPreview = scenario.outgoingPlans.slice(0, 5);
   return `
     <section class="transfer-room-scenario">
       <div class="transfer-room-section-head">
         <div>
-          <p>Window impact</p>
-          <h2>Scenario planner</h2>
+          <h2>Window priorities</h2>
         </div>
         <span>${escapeHtml(scenario.warnings.length ? `${scenario.warnings.length} checks` : "Aligned")}</span>
-      </div>
-      <div class="transfer-room-scenario-grid">
-        ${renderScenarioCard("Projected cap space", formatMoney(scenario.capSpace), `${formatPercent(scenario.utilization)} cap usage`, capTone, "capSpace")}
-        ${renderScenarioCard("Net wage change", formatMoney(scenario.netWageChange), "Incoming minus outgoing relief", "", "netWageChange")}
-        ${renderScenarioCard("Net fee exposure", formatMoney(scenario.netFeeExposure), "Cash budget, not salary cap", "", "netFeeExposure")}
-        ${renderScenarioCard("Active deals", `${scenario.activeTargets.length}/${scenario.targetCount}`, "Budget-active pipeline", "", "activeDeals")}
       </div>
       <div class="transfer-room-scenario-lanes">
         <article>
@@ -1057,30 +1014,24 @@ function renderScenarioPlanner() {
   `;
 }
 
-function renderDealPipeline() {
-  const scenario = calculateScenarioPlanner();
-  const lanes = getTargetPipelineLanes();
+function renderDealPipeline(lanes) {
+  const total = lanes.reduce((count, lane) => count + lane.plans.length, 0);
+  const active = lanes.reduce((count, lane) => count + lane.activePlans.length, 0);
+  const stage = viewFilters.targets.choice;
+  const choices = [{ id: "", label: "All stages", count: total }, ...lanes.map((lane) => ({ ...lane, count: lane.plans.length }))];
   return `
     <section class="transfer-room-pipeline">
-      <div class="transfer-room-section-head">
-        <div>
-          <p>Deal desk</p>
-          <h2>Pipeline</h2>
-        </div>
-        <span>${escapeHtml(`${scenario.activeTargetCount}/${scenario.targetCount} budget-active`)}</span>
+      <div class="transfer-room-filter-bar">
+        ${renderSearch("targets", "Search targets")}
+        <span data-transfer-filter-count role="status"></span>
+        <span>${active}/${total} budget-active</span>
       </div>
-      <div class="transfer-room-pipeline-grid">
-        ${lanes
-          .map(
-            (lane) => `
-              <article class="${lane.plans.length ? "has-count" : ""}" data-transfer-pipeline-stage="${escapeHtml(lane.id)}">
-                <strong>${escapeHtml(String(lane.plans.length))}</strong>
-                <span>${escapeHtml(lane.label)}</span>
-                <small>${escapeHtml(lane.gateBlockers ? `${lane.gateBlockers} blockers` : lane.summary)}</small>
-              </article>
-            `
-          )
-          .join("")}
+      <div class="transfer-room-pipeline-grid" role="group" aria-label="Filter by deal stage">
+        ${choices.map((lane) => `
+          <button type="button" data-transfer-pipeline-stage="${escapeHtml(lane.id)}" aria-pressed="${stage === lane.id}">
+            <strong>${lane.count}</strong><span>${escapeHtml(lane.label)}</span>
+          </button>
+        `).join("")}
       </div>
     </section>
   `;
@@ -1092,7 +1043,7 @@ function renderNotice() {
     return "";
   }
   return `
-    <section class="transfer-room-notice is-${escapeHtml(notice.type || "info")}">
+    <section class="transfer-room-notice is-${escapeHtml(notice.type || "info")}" role="status">
       <div>
         <strong>${escapeHtml(notice.message)}</strong>
         ${notice.detail ? `<span>${escapeHtml(notice.detail)}</span>` : ""}
@@ -1258,7 +1209,7 @@ function renderScenarioVersionCard(scenario = {}) {
       </div>
       <small>${escapeHtml(getScenarioSummary(scenario))}</small>
       <div class="transfer-room-scenario-actions">
-        <button type="button" data-transfer-activate-scenario="${escapeHtml(scenario.id)}">Activate</button>
+        <button type="button" data-transfer-activate-scenario="${escapeHtml(scenario.id)}">Apply to current plan</button>
         <button type="button" class="transfer-room-danger" data-transfer-remove-scenario="${escapeHtml(scenario.id)}">Remove</button>
       </div>
     </article>
@@ -1284,11 +1235,11 @@ function renderScenarioComparisonRow(item = {}) {
         <span>${escapeHtml(item.isCurrent ? "Live state" : item.meta)}</span>
         <strong>${escapeHtml(item.name)}</strong>
       </div>
-      <em>${escapeHtml(formatMoney(summary.capSpace, summary.currency))}</em>
-      <em>${escapeHtml(formatMoney(summary.netWageChange, summary.currency))}</em>
-      <em>${escapeHtml(formatMoney(summary.netFeeExposure, summary.currency))}</em>
-      <em>${escapeHtml(`${summary.activeTargetCount || 0}/${summary.targetCount || 0}`)}</em>
-      <em>${escapeHtml(summary.blockerCount ? `${summary.blockerCount} blockers` : "Clear")}</em>
+      <em data-column="Cap space">${escapeHtml(formatMoney(summary.capSpace, summary.currency))}</em>
+      <em data-column="Net wages">${escapeHtml(formatSignedMoney(summary.netWageChange, summary.currency))}</em>
+      <em data-column="Net fees">${escapeHtml(formatSignedMoney(summary.netFeeExposure, summary.currency))}</em>
+      <em data-column="Deals">${escapeHtml(`${summary.activeTargetCount || 0}/${summary.targetCount || 0}`)}</em>
+      <em data-column="Gate">${escapeHtml(summary.blockerCount ? `${summary.blockerCount} blockers` : "Clear")}</em>
     </article>
   `;
 }
@@ -1302,7 +1253,7 @@ function renderScenarioComparison(scenarios = []) {
       isCurrent: true,
       summary: calculateScenarioSnapshot(),
     },
-    ...scenarios.slice(0, 4).map((scenario) => ({
+    ...scenarios.map((scenario) => ({
       id: scenario.id,
       name: scenario.name || "Transfer scenario",
       meta: formatAuditTime(scenario.createdAt),
@@ -1347,6 +1298,7 @@ function renderScenarioVersions() {
         </div>
         <span>${escapeHtml(String(scenarios.length))} saved</span>
       </div>
+      ${renderScenarioComparison(scenarios)}
       <form class="transfer-room-scenario-form" data-transfer-scenario-form>
         <label>
           <span>Name</span>
@@ -1356,9 +1308,8 @@ function renderScenarioVersions() {
           <span>Notes</span>
           <input type="text" value="${escapeHtml(draft.notes || "")}" data-transfer-scenario-field="notes" ${canEdit ? "" : "disabled"} />
         </label>
-        <button type="button" data-transfer-save-scenario ${canEdit ? "" : "disabled"}>Save Current</button>
+        <button type="button" data-transfer-save-scenario ${canEdit ? "" : "disabled"}>Save current plan</button>
       </form>
-      ${renderScenarioComparison(scenarios)}
       <div class="transfer-room-scenario-version-grid">
         ${scenarios.length ? scenarios.map(renderScenarioVersionCard).join("") : `<article class="transfer-room-empty">No saved scenarios yet.</article>`}
       </div>
@@ -1368,9 +1319,8 @@ function renderScenarioVersions() {
 
 function renderOverview() {
   return `
-    ${renderKpiGrid()}
-    ${renderCapLogicPanel()}
     ${renderScenarioPlanner()}
+    ${renderCapLogicPanel(true)}
     ${renderRuleCheckPanel()}
     ${renderAuditTimeline("", "Latest activity")}
   `;
@@ -1389,14 +1339,22 @@ function renderSquadPlan() {
         </div>
         <span>${escapeHtml(String(squadPlayers.length))} players from Squad Room</span>
       </div>
+      <div class="transfer-room-filter-bar">
+        ${renderSearch("squad", "Search squad")}
+        <label><span>Decision</span><select data-transfer-squad-filter>
+          ${[["", "All decisions"], ...squadDecisions].map(([value, label]) => renderStatusOption(value, label, viewFilters.squad.choice)).join("")}
+        </select></label>
+        <span data-transfer-filter-count role="status"></span>
+      </div>
       <div class="transfer-room-squad-table">
         <div class="transfer-room-squad-row is-head">
-          <span>Player</span><span>Decision</span><span>Salary</span><span>Value</span><span>Contract</span><span>Notes</span>
+          <span>Player</span><span>Decision</span><span>Salary · ${escapeHtml(getCurrency())}</span><span>Period</span><span>Value</span><span>Contract ends</span><span>Notes</span>
         </div>
         ${squadPlayers
           .map((player) => renderSquadRow(player, state.squadPlans?.[player.id] || {}, canEdit))
           .join("")}
       </div>
+      <p class="transfer-room-filter-empty" data-transfer-filter-empty hidden>${squadPlayers.length ? "No players match the current filters." : "No squad players are available for this team."}</p>
     </section>
   `;
 }
@@ -1404,32 +1362,32 @@ function renderSquadPlan() {
 function renderSquadRow(player, plan, canEdit) {
   const isFocused = squadPlanFocus?.playerId === player.id;
   return `
-    <article class="transfer-room-squad-row ${isFocused ? "is-focused" : ""}" data-transfer-squad-player-row="${escapeHtml(player.id)}">
+    <article class="transfer-room-squad-row ${isFocused ? "is-focused" : ""}" data-transfer-squad-player-row="${escapeHtml(player.id)}" data-transfer-search-choice="${escapeHtml(plan.status || "keep")}" data-transfer-search-text="${escapeHtml([player.name, player.position, player.number].join(" "))}">
       <div class="transfer-room-player-cell">
         <strong>${escapeHtml(player.name)}</strong>
         <span>${escapeHtml([player.number && `#${player.number}`, player.position].filter(Boolean).join(" / ") || "Squad player")}</span>
       </div>
-      <label>
-        <select data-transfer-squad-field="status" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"}>
-          ${renderStatusOption("keep", "Keep", plan.status)}
-          ${renderStatusOption("review", "Review", plan.status)}
-          ${renderStatusOption("renew", "Renew", plan.status)}
-          ${renderStatusOption("sell", "Sell", plan.status)}
-          ${renderStatusOption("loan", "Loan", plan.status)}
-          ${renderStatusOption("release", "Release", plan.status)}
+      <label data-column="Decision">
+        <select aria-label="${escapeHtml(player.name)} decision" data-transfer-squad-field="status" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"}>
+          ${squadDecisions.map(([value, label]) => renderStatusOption(value, label, plan.status || "keep")).join("")}
         </select>
       </label>
-      <label>
-        <input type="number" min="0" step="1000" value="${escapeHtml(plan.salary || "")}" data-transfer-squad-field="salary" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
+      <label data-column="Salary">
+        <input aria-label="${escapeHtml(player.name)} salary" type="number" min="0" step="1000" value="${escapeHtml(plan.salary || "")}" data-transfer-squad-field="salary" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
       </label>
-      <label>
-        <input type="number" min="0" step="1000" value="${escapeHtml(plan.estimatedValue || "")}" data-transfer-squad-field="estimatedValue" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
+      <label data-column="Period">
+        <select aria-label="${escapeHtml(player.name)} wage period" data-transfer-squad-field="wagePeriod" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"}>
+          ${renderSelectOptions(activeContext?.wagePeriodOptions || [], plan.wagePeriod || "year")}
+        </select>
       </label>
-      <label>
-        <input type="date" value="${escapeHtml(plan.contractEnd || "")}" data-transfer-squad-field="contractEnd" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
+      <label data-column="Value">
+        <input aria-label="${escapeHtml(player.name)} value" type="number" min="0" step="1000" value="${escapeHtml(plan.estimatedValue || "")}" data-transfer-squad-field="estimatedValue" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
       </label>
-      <label>
-        <input type="text" value="${escapeHtml(plan.notes || "")}" data-transfer-squad-field="notes" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
+      <label data-column="Contract ends">
+        <input aria-label="${escapeHtml(player.name)} contract ends" type="date" value="${escapeHtml(plan.contractEnd || "")}" data-transfer-squad-field="contractEnd" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
+      </label>
+      <label data-column="Notes">
+        <input aria-label="${escapeHtml(player.name)} notes" type="text" value="${escapeHtml(plan.notes || "")}" data-transfer-squad-field="notes" data-transfer-player-id="${escapeHtml(player.id)}" ${canEdit ? "" : "disabled"} />
       </label>
     </article>
   `;
@@ -1447,12 +1405,12 @@ function renderTargets() {
         </div>
         <button type="button" data-transfer-open-workspace="scouting">Open Scouting</button>
       </div>
-      ${renderDealPipeline()}
-      ${renderCapLogicPanel()}
-      ${targets.length ? "" : `<p class="transfer-room-target-board-status">No scouting targets have been sent or placed in Shadow XI yet.</p>`}
+      ${renderDealPipeline(lanes)}
       <div class="transfer-room-target-grid transfer-room-target-board" aria-label="Transfer target deal pipeline">
-        ${lanes.map(renderTargetPipelineLane).join("")}
+        ${lanes.filter((lane) => lane.plans.length).map(renderTargetPipelineLane).join("")}
       </div>
+      <p class="transfer-room-filter-empty" data-transfer-filter-empty hidden>${targets.length ? "No targets match the current filters." : "No scouting targets have been sent or placed in Shadow XI yet."}</p>
+      ${renderCapLogicPanel()}
     </section>
   `;
 }
@@ -1484,100 +1442,35 @@ function renderTargetPipelineLane(lane = {}) {
 
 function renderTargetCard(plan) {
   const snapshot = getTargetSnapshot(plan.recordId);
-  const canEdit = getCanEdit();
-  const gateIssues = getTargetGateIssues(plan);
   const readiness = getTargetReadiness(plan);
-  const approvalSummary = getTargetApprovalSummary(plan);
   const annualWage = toAnnual(plan.wage, plan.wagePeriod);
-  const isBudgetActive = isTargetBudgetActive(plan);
-  const capImpactLabel = isBudgetActive
-    ? annualWage > 0
-      ? `${formatMoney(annualWage)} cap impact`
-      : "Wage missing"
+  const capImpact = isTargetBudgetActive(plan)
+    ? (annualWage > 0 ? `${formatMoney(annualWage)} cap impact` : "Wage missing")
     : "Not in cap plan";
-  const capImpactClass = isBudgetActive && annualWage > 0 ? "is-clear" : "is-blocked";
-  const pipelineStage = getPipelineStageForTarget(plan);
-  const squadOptions = (activeContext?.squadPlayers || [])
-    .map((player) => `<option value="${escapeHtml(player.id)}" ${plan.replacementFor === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`)
-    .join("");
+  const stage = getPipelineStageForTarget(plan);
+  const name = getTargetDisplayName(plan, snapshot);
+  const detail = [plan.position || snapshot.position, plan.club || snapshot.club].filter(Boolean).join(" · ");
+  const search = [name, detail, plan.decisionOwner, snapshot.league].join(" ");
   return `
-    <article class="transfer-room-target-card is-${escapeHtml(readiness.tone)}" data-transfer-target-card="${escapeHtml(plan.recordId)}" data-transfer-target-stage="${escapeHtml(pipelineStage.id)}">
-      <div class="transfer-room-target-card-head">
-        <div class="transfer-room-target-avatar">${snapshot.imageUrl ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml((plan.name || snapshot.name || "T").slice(0, 1))}</div>
-        <div>
-          <strong>${escapeHtml(getTargetDisplayName(plan, snapshot))}</strong>
-          <span>${escapeHtml([plan.position || snapshot.position, plan.club || snapshot.club].filter(Boolean).join(" / ") || "Scouted player")}</span>
-        </div>
-        <em class="transfer-room-target-readiness is-${escapeHtml(readiness.tone)}">${escapeHtml(`${readiness.score}% / ${readiness.label}`)}</em>
-        <button type="button" data-transfer-open-target-profile="${escapeHtml(plan.recordId)}" aria-label="Open saved transfer target profile">Open</button>
-      </div>
+    <article class="transfer-room-target-card is-${escapeHtml(readiness.tone)}" data-transfer-target-card="${escapeHtml(plan.recordId)}" data-transfer-target-stage="${escapeHtml(stage.id)}" data-transfer-search-choice="${escapeHtml(stage.id)}" data-transfer-search-text="${escapeHtml(search)}">
+      <button type="button" class="transfer-room-target-card-head" data-transfer-open-target-profile="${escapeHtml(plan.recordId)}">
+        <span class="transfer-room-target-avatar" aria-hidden="true">${snapshot.imageUrl ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" loading="lazy">` : escapeHtml(getTargetProfileInitials(name))}</span>
+        <div><strong>${escapeHtml(name)}</strong><span>${escapeHtml(detail || "Scouted player")}</span></div>
+        <span class="transfer-room-open-icon" aria-hidden="true">&#8599;</span>
+      </button>
       <div class="transfer-room-target-meta">
         <span>${escapeHtml(getTargetStageLabel(plan.stage))}</span>
-        <span>${escapeHtml(getDealTypeLabel(plan.dealType))}</span>
-        <span>${escapeHtml(`${getRiskLabel(plan.riskLevel)} risk`)}</span>
-        <span class="${approvalSummary.rejectedCount ? "is-blocked" : approvalSummary.approvedCount === approvalSummary.total ? "is-clear" : ""}">${escapeHtml(approvalSummary.label)}</span>
-        <span class="${gateIssues.length ? "is-blocked" : "is-clear"}">${escapeHtml(gateIssues.length ? `${gateIssues.length} gate blockers` : "Gate clear")}</span>
-        <span class="${readiness.snapshotHealth.tone === "ready" ? "is-clear" : readiness.snapshotHealth.tone === "blocked" ? "is-blocked" : ""}">${escapeHtml(readiness.snapshotHealth.label)}</span>
-        <span class="${capImpactClass}">${escapeHtml(capImpactLabel)}</span>
-        <span>${escapeHtml(snapshot.league || "League unknown")}</span>
-        <span>${escapeHtml(snapshot.fit || "Fit pending")}</span>
-        <span>${escapeHtml(plan.nextAction || snapshot.signalLabel || "Next action pending")}</span>
+        <span class="is-${escapeHtml(readiness.tone)}">${escapeHtml(readiness.label)}</span>
+        <span>${escapeHtml(readiness.snapshotHealth.label)}</span>
       </div>
       <div class="transfer-room-target-deal-strip">
-        <div>
-          <span>Fee</span>
-          <strong>${escapeHtml(formatOptionalMoney(plan.fee))}</strong>
-        </div>
-        <div>
-          <span>Wage</span>
-          <strong>${escapeHtml(formatOptionalMoney(plan.wage))}</strong>
-        </div>
-        <div>
-          <span>Owner</span>
-          <strong>${escapeHtml(plan.decisionOwner || "Unassigned")}</strong>
-        </div>
+        <div><span>Transfer fee</span><strong>${escapeHtml(formatOptionalMoney(plan.fee))}</strong></div>
+        <div><span>Annual cap</span><strong>${escapeHtml(capImpact)}</strong></div>
       </div>
-      <div class="transfer-room-target-fields">
-        <label>
-          <span>Stage</span>
-          <select data-transfer-target-field="stage" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>
-            ${renderSelectOptions(transferRoomTargetStageOptions, plan.stage || "monitoring")}
-          </select>
-        </label>
-        <label>
-          <span>Deal</span>
-          <select data-transfer-target-field="dealType" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>
-            ${renderSelectOptions(transferRoomTargetDealTypeOptions, plan.dealType || "transfer")}
-          </select>
-        </label>
-        <label>
-          <span>Fee</span>
-          <input type="number" min="0" step="1000" value="${escapeHtml(plan.fee || "")}" data-transfer-target-field="fee" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"} />
-        </label>
-        <label>
-          <span>Wage</span>
-          <input type="number" min="0" step="1000" value="${escapeHtml(plan.wage || "")}" data-transfer-target-field="wage" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"} />
-        </label>
-        <label>
-          <span>Risk</span>
-          <select data-transfer-target-field="riskLevel" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>
-            ${renderSelectOptions(transferRoomTargetRiskOptions, plan.riskLevel || "unknown")}
-          </select>
-        </label>
-        <label>
-          <span>Next action</span>
-          <input type="text" value="${escapeHtml(plan.nextAction || "")}" data-transfer-target-field="nextAction" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"} />
-        </label>
-        <label>
-          <span>Replacement</span>
-          <select data-transfer-target-field="replacementFor" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>
-            <option value="">Unassigned</option>
-            ${squadOptions}
-          </select>
-        </label>
-      </div>
-      <textarea rows="3" placeholder="Decision notes" data-transfer-target-field="notes" data-transfer-record-id="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>${escapeHtml(plan.notes || "")}</textarea>
-      <button type="button" class="transfer-room-danger" data-transfer-remove-target="${escapeHtml(plan.recordId)}" ${canEdit ? "" : "disabled"}>Remove</button>
+      <p class="transfer-room-target-next">
+        <strong>${escapeHtml(plan.nextAction || "Next action pending")}</strong>
+        <span>${escapeHtml([plan.decisionOwner, plan.nextActionDate].filter(Boolean).join(" · ") || "Owner or date pending")}</span>
+      </p>
     </article>
   `;
 }
@@ -1847,8 +1740,7 @@ function renderTargetProfileModal() {
   const facts = getTargetProfileFacts(plan, snapshot);
   const metrics = Array.isArray(snapshot.metrics) ? snapshot.metrics : [];
   return `
-    <div class="transfer-room-target-profile-overlay" data-transfer-target-profile-overlay>
-      <article class="transfer-room-target-profile-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(`${name} transfer target profile`)}">
+    <dialog class="transfer-room-target-profile-dialog" aria-label="${escapeHtml(`${name} transfer target profile`)}">
         <header class="transfer-room-target-profile-head">
           <div class="transfer-room-target-profile-avatar">
             ${snapshot.imageUrl ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml(getTargetProfileInitials(name))}
@@ -1858,8 +1750,9 @@ function renderTargetProfileModal() {
             <h2>${escapeHtml(name)}</h2>
             <span>${escapeHtml(subtitle)}</span>
           </div>
-          <button type="button" data-transfer-close-target-profile aria-label="Close transfer target profile">Close</button>
+          <button type="button" data-transfer-close-target-profile aria-label="Close transfer target profile" autofocus>Close</button>
         </header>
+        ${renderNotice()}
         ${snapshot.summary ? `<p class="transfer-room-target-profile-summary">${escapeHtml(snapshot.summary)}</p>` : ""}
         ${renderDealSummary(plan)}
         <div class="transfer-room-target-profile-layout">
@@ -1892,8 +1785,8 @@ function renderTargetProfileModal() {
           </div>
         </section>
         ${renderAuditTimeline(recordId, "Target activity")}
-      </article>
-    </div>
+        ${getCanEdit() ? `<footer class="transfer-room-profile-footer"><button type="button" class="transfer-room-danger" data-transfer-remove-target="${escapeHtml(recordId)}">Remove target</button></footer>` : ""}
+    </dialog>
   `;
 }
 
@@ -1902,15 +1795,12 @@ function renderRules() {
   const profile = getLeagueProfile();
   const canEdit = getCanEdit();
   return `
-    ${renderKpiGrid()}
-    ${renderCapLogicPanel()}
     ${renderRuleCheckPanel()}
     <section class="transfer-room-rules-layout">
       <form class="transfer-room-settings" data-transfer-settings-form>
         <div class="transfer-room-section-head">
           <div>
-            <p>${escapeHtml(profile.country || "Country")} / ${escapeHtml(profile.league || "League")}</p>
-            <h2>${escapeHtml(profile.label || "Rule profile")}</h2>
+            <h2>Planning settings</h2>
           </div>
         </div>
         <label>
@@ -1934,10 +1824,12 @@ function renderRules() {
           <input type="number" min="0" step="1000" value="${escapeHtml(state.settings?.capBuffer || "")}" data-transfer-setting="capBuffer" ${canEdit ? "" : "disabled"} />
         </label>
       </form>
-      <section class="transfer-room-rule-list is-large">
-        ${(profile.rules || []).map(renderRuleCard).join("")}
+      <section class="transfer-room-rule-reference">
+        <h2>${escapeHtml(profile.label || "League profile")}</h2>
+        <div class="transfer-room-rule-list is-large">${(profile.rules || []).map(renderRuleCard).join("")}</div>
       </section>
     </section>
+    ${renderCapLogicPanel()}
   `;
 }
 
@@ -1956,8 +1848,8 @@ function renderBody() {
   const tab = getActiveTransferRoomTab();
   if (tab === "squad") {
     return `
-      ${renderCapLogicPanel()}
       ${renderSquadPlan()}
+      ${renderCapLogicPanel()}
     `;
   }
   if (tab === "targets") {
@@ -1978,24 +1870,62 @@ export function render(context = {}) {
   if (!root) {
     return;
   }
+  const scope = JSON.stringify([context.currentUser?.id, context.state?.activeTeamId]);
+  if (scope !== filterScope) {
+    filterScope = scope;
+    Object.assign(viewFilters.targets, { query: "", choice: "" });
+    Object.assign(viewFilters.squad, { query: "", choice: "" });
+    profileOpener = "";
+    squadPlanFocus = null;
+  }
+  const view = getActiveTransferRoomTab();
+  const previousDialog = root.querySelector(".transfer-room-target-profile-dialog");
+  const active = root.ownerDocument.activeElement;
+  const focusField = previousDialog?.contains(active) ? active.dataset.transferTargetField : "";
+  const dialogScroll = previousDialog?.scrollTop || 0;
+  const detailsOpen = root.firstElementChild?.dataset.transferView === view
+    ? root.querySelector("[data-transfer-cap-logic]")?.open : undefined;
+  const profile = renderTargetProfileModal();
   root.innerHTML = `
-    <section class="transfer-room-shell">
+    <section class="transfer-room-shell" data-transfer-view="${escapeHtml(view)}">
       <header class="transfer-room-hero workspace-top-card">
         ${renderWorkspaceTopCardIdentity({ title: "Transfer Room" })}
-        <nav class="transfer-room-tabs workspace-top-card__actions" aria-label="Transfer Room sections">
+        <span class="transfer-room-confidential">Confidential</span>
+      </header>
+      <nav class="transfer-room-tabs" aria-label="Transfer Room sections">
           ${renderTabButton("overview", "Overview")}
           ${renderTabButton("squad", "Squad Plan")}
           ${renderTabButton("targets", "Targets")}
           ${renderTabButton("scenarios", "Scenarios")}
           ${renderTabButton("rules", "Rules")}
-        </nav>
-      </header>
+      </nav>
       ${renderBudgetBoard()}
-      ${renderNotice()}
+      ${profile ? "" : renderNotice()}
       ${renderBody()}
-      ${renderTargetProfileModal()}
+      ${profile}
     </section>
   `;
+  if (viewFilters[view]) updateVisibleRows(view);
+  const details = root.querySelector("[data-transfer-cap-logic]");
+  if (details && detailsOpen !== undefined) details.open = detailsOpen;
+  const dialog = root.querySelector(".transfer-room-target-profile-dialog");
+  if (dialog) {
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      activeContext?.closeTargetProfile?.();
+    });
+    dialog.showModal();
+    if (focusField) {
+      [...dialog.querySelectorAll("[data-transfer-target-field]")]
+        .find((field) => field.dataset.transferTargetField === focusField)?.focus({ preventScroll: true });
+    }
+    dialog.scrollTop = dialogScroll;
+  } else if (previousDialog && profileOpener) {
+    const triggers = [...root.querySelectorAll("[data-transfer-open-target-profile]")];
+    const opener = triggers.find((trigger) => trigger.dataset.transferOpenTargetProfile === profileOpener && !trigger.closest("[hidden]"));
+    (opener || root.querySelector('[aria-current="page"]'))?.focus({ preventScroll: true });
+    profileOpener = "";
+  }
 }
 
 export function handleClick(event, context = activeContext) {
@@ -2004,6 +1934,17 @@ export function handleClick(event, context = activeContext) {
   if (tabTrigger) {
     event.preventDefault();
     activeContext?.setActiveTab?.(tabTrigger.dataset.transferRoomTab);
+    activeContext.ui.transferRoomWorkspace.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+    return;
+  }
+
+  const stageTrigger = event.target.closest("[data-transfer-pipeline-stage]");
+  if (stageTrigger) {
+    viewFilters.targets.choice = stageTrigger.dataset.transferPipelineStage;
+    stageTrigger.closest(".transfer-room-pipeline-grid").querySelectorAll("button").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button === stageTrigger));
+    });
+    updateVisibleRows("targets");
     return;
   }
 
@@ -2032,6 +1973,7 @@ export function handleClick(event, context = activeContext) {
   const squadPlanTrigger = event.target.closest("[data-transfer-open-squad-plan-player]");
   if (squadPlanTrigger) {
     event.preventDefault();
+    Object.assign(viewFilters.squad, { query: "", choice: "" });
     squadPlanFocus = {
       playerId: squadPlanTrigger.dataset.transferOpenSquadPlanPlayer || "",
       field: squadPlanTrigger.dataset.transferOpenSquadPlanField || "status",
@@ -2049,7 +1991,7 @@ export function handleClick(event, context = activeContext) {
   }
 
   const closeTargetProfileTrigger = event.target.closest("[data-transfer-close-target-profile]");
-  if (closeTargetProfileTrigger || event.target.matches("[data-transfer-target-profile-overlay]")) {
+  if (closeTargetProfileTrigger) {
     event.preventDefault();
     activeContext?.closeTargetProfile?.();
     return;
@@ -2058,7 +2000,8 @@ export function handleClick(event, context = activeContext) {
   const openTargetProfileTrigger = event.target.closest("[data-transfer-open-target-profile]");
   if (openTargetProfileTrigger) {
     event.preventDefault();
-    activeContext?.openTargetProfile?.(openTargetProfileTrigger.dataset.transferOpenTargetProfile);
+    profileOpener = openTargetProfileTrigger.dataset.transferOpenTargetProfile;
+    activeContext?.openTargetProfile?.(profileOpener);
     return;
   }
 
@@ -2072,7 +2015,9 @@ export function handleClick(event, context = activeContext) {
   const removeTargetTrigger = event.target.closest("[data-transfer-remove-target]");
   if (removeTargetTrigger) {
     event.preventDefault();
-    activeContext?.removeTarget?.(removeTargetTrigger.dataset.transferRemoveTarget);
+    if (window.confirm("Remove this player from the Target board?")) {
+      activeContext?.removeTarget?.(removeTargetTrigger.dataset.transferRemoveTarget);
+    }
     return;
   }
 
@@ -2101,7 +2046,9 @@ export function handleClick(event, context = activeContext) {
   const activateScenarioTrigger = event.target.closest("[data-transfer-activate-scenario]");
   if (activateScenarioTrigger) {
     event.preventDefault();
-    activeContext?.activateScenario?.(activateScenarioTrigger.dataset.transferActivateScenario);
+    if (window.confirm("Apply this saved scenario? It replaces the squad decisions, target plan and cap settings in the current plan.")) {
+      activeContext?.activateScenario?.(activateScenarioTrigger.dataset.transferActivateScenario);
+    }
     return;
   }
 
@@ -2114,11 +2061,22 @@ export function handleClick(event, context = activeContext) {
 
 export function handleInput(event, context = activeContext) {
   setContext(context);
+  const view = event.target.dataset.transferSearch;
+  if (view) {
+    viewFilters[view].query = event.target.value;
+    updateVisibleRows(view);
+    return;
+  }
   applyBudgetPreview(getBudgetPreviewState(event.target));
 }
 
 export function handleChange(event, context = activeContext) {
   setContext(context);
+  if (event.target.matches("[data-transfer-squad-filter]")) {
+    viewFilters.squad.choice = event.target.value;
+    updateVisibleRows("squad");
+    return;
+  }
   const setting = event.target.closest("[data-transfer-setting]");
   if (setting) {
     activeContext?.updateSettings?.({

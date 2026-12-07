@@ -574,6 +574,62 @@ test("Scouting My Team formation and squad placement stay stable", async ({ page
   await expect(page.locator("[data-scouting-my-team-formation]").first()).toHaveValue("3-5-2");
 });
 
+test("Scouting squad boards keep every role inside the desktop pitch", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await seedScoutingAccess(page, { activeTab: "my-team" });
+  const boot = await bootApp(page);
+  expect(boot.pageErrors).toEqual([]);
+  await openWorkspace(page, "scouting");
+
+  const expectDesktopBoardGeometry = async ({ tabId, summarySelector, layoutSelector }) => {
+    const tab = page.locator(`.scouting-tab[data-scouting-tab="${tabId}"]`).first();
+    await tab.click();
+    await expect(tab).toHaveClass(/is-active/);
+    await expect(page.locator(summarySelector).first()).toBeVisible({ timeout: 15_000 });
+
+    const geometry = await page.evaluate(
+      ({ summaryQuery, layoutQuery }) => {
+        const layout = document.querySelector(layoutQuery);
+        const summary = layout?.querySelector(summaryQuery);
+        const pitch = layout?.querySelector(".scouting-shadow-pitch");
+        const side = layout?.querySelector(".scouting-shadow-side");
+        const summaryRect = summary?.getBoundingClientRect();
+        const pitchRect = pitch?.getBoundingClientRect();
+        const sideRect = side?.getBoundingClientRect();
+        const roles = Array.from(pitch?.querySelectorAll(".scouting-shadow-slot") || []).map((slot) => slot.getBoundingClientRect());
+        return {
+          documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          pitchWidth: pitchRect?.width || 0,
+          summaryAbovePitch: Boolean(summaryRect && pitchRect && summaryRect.bottom <= pitchRect.top),
+          pitchBesideSquad: Boolean(pitchRect && sideRect && pitchRect.right <= sideRect.left),
+          clippedRoles: roles.filter((role) => !pitchRect || role.left < pitchRect.left - 1 || role.right > pitchRect.right + 1).length,
+        };
+      },
+      { summaryQuery: summarySelector, layoutQuery: layoutSelector }
+    );
+
+    expect(geometry).toMatchObject({
+      documentOverflow: 0,
+      summaryAbovePitch: true,
+      pitchBesideSquad: true,
+      clippedRoles: 0,
+    });
+    expect(geometry.pitchWidth).toBeGreaterThan(760);
+  };
+
+  await expectDesktopBoardGeometry({
+    tabId: "my-team",
+    summarySelector: ".scouting-my-team-summary",
+    layoutSelector: ".scouting-my-team-layout",
+  });
+  await expectDesktopBoardGeometry({
+    tabId: "shadow-xi",
+    summarySelector: ".scouting-shadow-summary",
+    layoutSelector: ".scouting-shadow-layout:not(.scouting-my-team-layout)",
+  });
+});
+
 test("Scouting mobile squad boards stack without visual overflow", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });

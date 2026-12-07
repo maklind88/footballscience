@@ -12,6 +12,17 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
   );
   return `
     <section class="scouting-shadow-layout scouting-my-team-layout">
+      <header class="scouting-my-team-summary">
+        <div class="scouting-my-team-summary-copy">
+          <p class="placeholder-tag">Squad structure</p>
+          <h2>${deps.escapeHtml(myTeam.formation)} team map</h2>
+        </div>
+        <dl class="scouting-my-team-summary-stats" aria-label="My Team overview">
+          <div><dt>Placed</dt><dd>${assignedIds.size}</dd></div>
+          <div><dt>Available</dt><dd>${benchPlayers.length}</dd></div>
+          <div><dt>Role models</dt><dd>${roleModelCount}</dd></div>
+        </dl>
+      </header>
       <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(myTeam.formation))}" style="--my-team-pitch-height:${pitchHeightRem}rem;" aria-label="My Team ${deps.escapeHtml(myTeam.formation)}">
         ${deps.renderPitchFormationToolbar(myTeam.formation, "data-scouting-my-team-formation", canEdit, { right: true })}
         <span class="scouting-pitch-line is-half"></span>
@@ -70,8 +81,11 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
         </div>
         <div class="scouting-shadow-card">
           <div class="scouting-shadow-card-head">
-            <p class="placeholder-tag">Squad players</p>
-            <span>${players.length}</span>
+            <div>
+              <p class="placeholder-tag">Available players</p>
+              <small>Current squad</small>
+            </div>
+            <span>${benchPlayers.length}</span>
           </div>
           <div class="scouting-my-team-player-list" data-scouting-my-team-bench-drop>
             ${

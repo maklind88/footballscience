@@ -1,0 +1,337 @@
+/* My Team owns its composition here so legacy Scouting panels cannot squeeze the tactical board. */
+#scoutingWorkspace .scouting-my-team-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 228px;
+  grid-template-areas:
+    "summary summary"
+    "pitch side";
+  gap: 12px;
+  align-items: start;
+}
+
+#scoutingWorkspace .scouting-my-team-summary {
+  grid-area: summary;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--scout-line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-copy :where(h2, p) {
+  margin: 0;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-copy h2 {
+  color: var(--scout-ink);
+  font-size: 18px;
+  font-weight: 720;
+  line-height: 1.2;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-stats {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(74px, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--scout-line);
+  border-radius: 8px;
+  background: var(--scout-line);
+}
+
+#scoutingWorkspace .scouting-my-team-summary-stats div {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 12px;
+  background: #f8faf9;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-stats dt {
+  color: var(--scout-muted);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+#scoutingWorkspace .scouting-my-team-summary-stats dd {
+  margin: 0;
+  color: var(--scout-ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+  line-height: 1;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch {
+  grid-area: pitch;
+  width: 100%;
+  height: 820px;
+  min-height: 820px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #24795b;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot {
+  left: clamp(78px, var(--x), calc(100% - 78px));
+  width: clamp(150px, 15vw, 188px);
+  min-width: 150px;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot-card {
+  width: 100%;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid rgba(22, 51, 39, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 12px rgba(7, 38, 26, 0.12);
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot-stack {
+  gap: 4px;
+  max-height: 140px;
+  padding-right: 0;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-player.is-compact {
+  min-height: 34px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-player.is-compact .scouting-my-team-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-player-copy strong {
+  font-size: 11px;
+  font-weight: 680;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-player-copy :where(em, span) {
+  font-size: 9px;
+  font-weight: 600;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot-actions {
+  gap: 2px;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch :where(.scouting-my-team-info-trigger, .scouting-my-team-trash) {
+  width: 22px;
+  height: 22px;
+}
+
+#scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-menu summary {
+  width: 24px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+#scoutingWorkspace .scouting-my-team-side {
+  grid-area: side;
+  position: sticky;
+  top: 8px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+#scoutingWorkspace .scouting-my-team-side .scouting-shadow-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+#scoutingWorkspace .scouting-my-team-side .scouting-shadow-card-head {
+  min-width: 0;
+  align-items: center;
+}
+
+#scoutingWorkspace .scouting-my-team-side .scouting-shadow-card-head > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+#scoutingWorkspace .scouting-my-team-side .scouting-shadow-card-head :where(p, small) {
+  margin: 0;
+}
+
+#scoutingWorkspace .scouting-my-team-side .scouting-shadow-card-head small {
+  color: var(--scout-muted);
+  font-size: 10px;
+  font-weight: 520;
+}
+
+#scoutingWorkspace .scouting-my-team-tools .scouting-primary-button {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 7px;
+}
+
+#scoutingWorkspace .scouting-my-team-player-list {
+  min-width: 0;
+  max-height: 690px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 3px 0 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-block: contain;
+  scrollbar-width: thin;
+}
+
+#scoutingWorkspace .scouting-my-team-player-list > .scouting-my-team-player {
+  min-height: 42px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: #f8faf9;
+}
+
+@media (max-width: 980px) {
+  #scoutingWorkspace .scouting-my-team-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "summary" "pitch" "side";
+  }
+
+  #scoutingWorkspace .scouting-my-team-side {
+    position: static;
+    grid-template-columns: minmax(210px, 240px) minmax(0, 1fr);
+  }
+
+  #scoutingWorkspace .scouting-my-team-player-list {
+    max-height: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(180px, 210px);
+    grid-template-rows: repeat(2, minmax(0, auto));
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  #scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot {
+    left: clamp(72px, var(--x), calc(100% - 72px));
+    width: clamp(142px, 20vw, 176px);
+    min-width: 142px;
+  }
+}
+
+@media (max-width: 720px) {
+  #scoutingWorkspace .scouting-my-team-summary {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #scoutingWorkspace .scouting-my-team-summary-stats {
+    width: 100%;
+  }
+
+  #scoutingWorkspace .scouting-my-team-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-my-team-summary {
+    padding: 12px;
+  }
+
+  #scoutingWorkspace .scouting-my-team-summary-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #scoutingWorkspace .scouting-my-team-summary-stats div {
+    padding: 7px 4px;
+  }
+
+  #scoutingWorkspace .scouting-my-team-player-list {
+    max-height: 280px;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  #scoutingWorkspace .scouting-my-team-pitch {
+    height: auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px;
+    padding: 64px 8px 8px;
+    overflow: visible;
+    background: #ffffff;
+  }
+
+  #scoutingWorkspace .scouting-my-team-pitch .scouting-pitch-toolbar {
+    grid-column: 1 / -1;
+  }
+
+  #scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-width: 0;
+    transform: none;
+  }
+
+  #scoutingWorkspace .scouting-my-team-pitch .scouting-my-team-slot-card {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  #scoutingWorkspace .scouting-my-team-player-list,
+  #scoutingWorkspace .scouting-my-team-pitch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary,
+body.is-dark-mode #scoutingWorkspace .scouting-my-team-side .scouting-shadow-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #17201c;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary-stats {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary-stats div,
+body.is-dark-mode #scoutingWorkspace .scouting-my-team-player-list > .scouting-my-team-player {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+body.is-dark-mode #scoutingWorkspace :where(.scouting-my-team-summary-copy h2, .scouting-my-team-summary-stats dd) {
+  color: #f3f7f5;
+}

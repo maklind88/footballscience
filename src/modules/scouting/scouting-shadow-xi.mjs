@@ -20,13 +20,25 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
   const selectedSlotId = deps.getSelectedShadowSlotId(state);
   const shadowBoards = deps.getShadowBoards(state);
   const activeShadowBoardId = deps.normalizeText(state.shadowXi?.activeBoardId, 100) || shadowBoards[0]?.id || "default-shadow-xi";
+  const activeShadowBoard = shadowBoards.find((board) => board.id === activeShadowBoardId) || shadowBoards[0];
   const shadowSlotDepths = deps.shadowSlots.map((slot) => deps.getShadowSlotRecordIds(slot.id, state).length);
   const totalShadowTargets = shadowSlotDepths.reduce((sum, count) => sum + count, 0);
   const shadowPitchHeightRem = deps.getUnifiedPitchHeightRem(shadowSlotDepths, totalShadowTargets);
   return `
     <section class="scouting-shadow-layout">
+      <header class="scouting-shadow-summary">
+        <div class="scouting-shadow-summary-copy">
+          <p class="placeholder-tag">Recruitment board</p>
+          <h2>${deps.escapeHtml(activeShadowBoard?.name || "Shadow XI")}</h2>
+        </div>
+        <dl class="scouting-shadow-summary-stats" aria-label="Shadow XI overview">
+          <div><dt>Targets</dt><dd>${totalShadowTargets}</dd></div>
+          <div><dt>Favorites</dt><dd>${favoriteRecordIds.length}</dd></div>
+          <div><dt>Boards</dt><dd>${shadowBoards.length}</dd></div>
+        </dl>
+      </header>
       <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(state.shadowXi.formation))}" style="--scouting-shadow-pitch-height:${shadowPitchHeightRem}rem;--my-team-pitch-height:${shadowPitchHeightRem}rem;" aria-label="Shadow eleven ${deps.escapeHtml(state.shadowXi.formation)}">
-        ${deps.renderPitchFormationToolbar(state.shadowXi.formation, "data-scouting-formation", canEdit)}
+        ${deps.renderPitchFormationToolbar(state.shadowXi.formation, "data-scouting-formation", canEdit, { right: true })}
         <span class="scouting-pitch-line is-half"></span>
         <span class="scouting-pitch-line is-box-top"></span>
         <span class="scouting-pitch-line is-box-bottom"></span>
@@ -55,7 +67,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                               `;
                             })
                             .join("")
-                        : `<p class="scouting-shadow-empty"><strong>Empty slot</strong><span>Drag a favorite or add from player profile.</span></p>`
+                        : `<p class="scouting-shadow-empty"><strong>Open role</strong><span>No target selected</span></p>`
                     }
                   </div>
                   <button type="button" class="scouting-my-team-add-to-slot scouting-shadow-add" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}" ${canEdit ? "" : "disabled"}>Add player</button>
@@ -72,7 +84,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
             <span>${shadowBoards.length}</span>
           </div>
           <form class="scouting-shadow-board-form" data-create-scouting-shadow-board-form>
-            <input name="name" placeholder="Name new Shadow XI..." ${canEdit ? "" : "disabled"} />
+            <input name="name" placeholder="Board name" ${canEdit ? "" : "disabled"} />
             <button type="submit" ${canEdit ? "" : "disabled"}>Create</button>
           </form>
           <div class="scouting-shadow-board-list">
@@ -126,7 +138,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                       }
                     )
                     .join("")
-                : `<p class="scouting-muted">${favoriteRecordIds.length ? "No favorites match this search." : "Favorite players from the database, then drag them into Shadow XI."}</p>`
+                : `<p class="scouting-muted">${favoriteRecordIds.length ? "No favorites match this search." : "No favorites available."}</p>`
             }
           </div>
         </div>

@@ -345,11 +345,19 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
           id: "scoutingThemeStylesheet",
           required: true,
         }),
+        platformModuleLoader.loadStylesheet("scouting-my-team", "src/modules/scouting/scouting-my-team.css", {
+          id: "scoutingMyTeamStylesheet",
+          required: true,
+        }),
+        platformModuleLoader.loadStylesheet("scouting-shadow-xi", "src/modules/scouting/scouting-shadow-xi.css", {
+          id: "scoutingShadowXiStylesheet",
+          required: true,
+        }),
         platformModuleLoader.loadModule("scouting-workspace", () =>
           import(`../../scouting-workspace.js?v=${encodeURIComponent(getAssetVersion())}`)
         ),
       ])
-        .then(([, , , , , , , module]) => {
+        .then(([, , , , , , , , , module]) => {
           scoutingWorkspaceModule = module;
           return module;
         })

@@ -14,6 +14,8 @@ test("Scouting preview proof is exact-SHA, staging-only, and legacy-payload-free
   expect(workflow).toContain("--git-branch=\"$GITHUB_REF_NAME\"");
   expect(workflow).toContain("node scripts/export-scouting-preview-qa-env.mjs");
   expect(workflow).toContain("qa/scouting-server-preview.playwright.config.mjs");
+  expect(workflow).toContain("VERCEL_OIDC_TOKEN: ${{ inputs.verify_scouting_preview && env.SCOUTING_PREVIEW_OIDC_TOKEN || '' }}");
+  expect(workflow).toContain("npm run qa:staging:required");
 
   expect(exporter).toContain('env.SUPABASE_PROJECT_REF !== "pokrksgempkuraueglpu"');
   expect(exporter).toContain('env.SCOUTING_STORAGE_MODE !== "database"');

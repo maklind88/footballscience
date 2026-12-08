@@ -169,10 +169,13 @@ jobs:
         run: npx playwright test --config=qa/scouting-server-preview.playwright.config.mjs
       - name: Run authenticated staging smoke
         env:
+          VERCEL_OIDC_TOKEN: ${{ inputs.verify_scouting_preview && env.SCOUTING_PREVIEW_OIDC_TOKEN || '' }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID"
-          npx --yes vercel@53.2.0 link --yes --project footballscience --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID"
+          if [ -z "$VERCEL_OIDC_TOKEN" ]; then
+            npx --yes vercel@53.2.0 link --yes --project footballscience --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID"
+          fi
           npm run qa:staging:required

@@ -43,15 +43,16 @@
 }
 
 #scoutingWorkspace .scouting-shadow-layout .scouting-shadow-summary-stats {
+  display: flex;
+  gap: 0;
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   margin: 0;
   overflow: hidden;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: var(--scout-line);
+  border: 0;
+  background: transparent;
 }
 
 #scoutingWorkspace .scouting-shadow-summary-stats div {
@@ -551,6 +552,12 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   text-align: left;
   box-shadow: var(--scout-shadow);
   backdrop-filter: none;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled > .scouting-shadow-pitch-tile.is-compact {
+  padding: 4px 8px;
+  border-color: var(--scout-line-strong);
+  background: var(--scout-panel-strong);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target {

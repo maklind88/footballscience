@@ -1,11 +1,11 @@
 /* My Team owns its composition here so legacy Scouting panels cannot squeeze the tactical board. */
 #scoutingWorkspace .scouting-my-team-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 228px;
+  grid-template-columns: minmax(0, 1fr) minmax(236px, 25%);
   grid-template-areas:
     "summary summary"
     "pitch side";
-  gap: 12px;
+  gap: 12px 16px;
   align-items: start;
 }
 
@@ -167,6 +167,27 @@
   background: #ffffff;
 }
 
+#scoutingWorkspace .scouting-my-team-side .scouting-unassigned-squad {
+  gap: 6px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--scout-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-unassigned-squad .scouting-shadow-card-head {
+  padding-inline: 4px;
+}
+
+#scoutingWorkspace .scouting-unassigned-squad [data-scouting-my-team-bench-drop]:not(.is-drag-over) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 #scoutingWorkspace .scouting-my-team-side .scouting-shadow-card-head {
   min-width: 0;
   align-items: center;
@@ -208,10 +229,18 @@
 }
 
 #scoutingWorkspace .scouting-my-team-player-list > .scouting-my-team-player {
-  min-height: 42px;
-  padding: 5px 6px;
-  border-radius: 7px;
-  background: #f8faf9;
+  min-height: 46px;
+  padding: 7px 5px;
+  border: 0;
+  border-bottom: 1px solid var(--scout-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-my-team-player-list > .scouting-my-team-player.is-selected {
+  border-radius: 6px;
+  background: var(--fs-control-selection);
 }
 
 @media (max-width: 980px) {
@@ -337,8 +366,8 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-my-team-summary-copy h2, .
 }
 
 #scoutingWorkspace .scouting-squad-board {
-  --scout-pitch-bg: #e4ece8;
-  --scout-pitch-lines: #7c9588;
+  --scout-pitch-bg: #dbe8e1;
+  --scout-pitch-lines: #8aa69a;
   --scout-pitch-height: clamp(460px, calc(100dvh - 288px), 520px);
   container: squad-board / inline-size;
   height: auto;
@@ -548,11 +577,31 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   display: contents;
 }
 
-#scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-my-team-player-copy > strong {
+#scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-position-player {
   grid-row: 1;
   grid-column: 1 / -1;
-  font-size: 13px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--scout-strong);
   line-height: 16px;
+  text-align: left;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-squad-board .scouting-position-player:is(:hover, [aria-expanded="true"]) strong {
+  color: var(--fs-control-action);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#scoutingWorkspace .scouting-my-team-slot .scouting-my-team-slot-card.is-inspected {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 1px;
 }
 
 #scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-my-team-player-copy > em {
@@ -700,6 +749,100 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   text-align: left;
 }
 
+#scoutingWorkspace .scouting-position-inspector {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--fs-button-selected-border);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+}
+
+#scoutingWorkspace .scouting-position-inspector > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#scoutingWorkspace .scouting-position-inspector header span,
+#scoutingWorkspace .scouting-position-inspector h3 small {
+  color: var(--scout-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#scoutingWorkspace .scouting-position-inspector h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 20px;
+  scroll-margin-block-start: 48px;
+}
+
+#scoutingWorkspace [data-scouting-close-position] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--scout-line);
+  border-radius: 7px;
+  background: var(--fs-control-muted);
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace [data-scouting-close-position] svg {
+  width: 16px;
+  height: 16px;
+}
+
+#scoutingWorkspace .scouting-position-inspector ol {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  list-style: decimal inside;
+  padding: 0;
+}
+
+body.is-dark-mode #scoutingWorkspace :is(.scouting-position-player, .scouting-my-team-player-list > .scouting-my-team-player:not(.is-selected), .scouting-position-inspector .scouting-my-team-player) {
+  background: transparent !important;
+}
+
+#scoutingWorkspace .scouting-position-inspector li {
+  min-width: 0;
+  padding-block: 3px;
+  border-top: 1px solid var(--scout-line);
+  font-variant-numeric: tabular-nums;
+}
+
+#scoutingWorkspace .scouting-position-inspector li::marker {
+  color: var(--scout-muted);
+  font-size: 11px;
+}
+
+#scoutingWorkspace .scouting-position-inspector .scouting-my-team-player {
+  width: calc(100% - 20px);
+  display: inline-grid;
+  grid-template-columns: 26px minmax(0, 1fr) 26px 26px;
+  min-height: 46px;
+  vertical-align: middle;
+  gap: 4px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-position-inspector .scouting-my-team-player-copy strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
 #scoutingWorkspace .scouting-squad-board.is-depth > .scouting-shadow-pitch.scouting-my-team-pitch {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -769,6 +912,10 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
 
   #scoutingWorkspace .scouting-squad-board > .scouting-shadow-pitch::before {
     content: none;
+  }
+
+  #scoutingWorkspace .scouting-my-team-side .scouting-position-inspector {
+    grid-column: 1 / -1;
   }
 }
 

@@ -995,6 +995,27 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(33);
     await layout.getByRole("button", { name: "Pitch", exact: true }).click();
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(11);
+    if (tabId === "my-team") {
+      const roleTrigger = layout.locator('[data-scouting-inspect-position="cf"]');
+      const depth = layout.getByRole("region", { name: "CF 3 players" });
+      for (const width of [1418, 390]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 756 });
+        await roleTrigger.press("Enter");
+        await expect(roleTrigger).toHaveAttribute("aria-expanded", "true");
+        await expect(depth.getByRole("heading")).toBeFocused();
+        await expect(depth.getByRole("listitem")).toHaveCount(3);
+        await expect(depth.getByRole("listitem").first()).toContainText("Alexandria CF 1");
+        await expect(depth.getByRole("listitem").last()).toContainText("Alexandria CF 3");
+        await expect(depth.getByRole("listitem").last()).toBeInViewport({ ratio: 1 });
+        await expect(layout.getByRole("button", { name: "Pitch", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await page.screenshot({ path: testInfo.outputPath(`position-inspector-${width}.png`) });
+        await depth.getByRole("button", { name: "Back to squad" }).click();
+        await expect(depth).toBeHidden();
+        await expect(roleTrigger).toBeFocused();
+        await expect(roleTrigger).toHaveAttribute("aria-expanded", "false");
+      }
+      await page.setViewportSize({ width: 1418, height: 756 });
+    }
   };
 
   await expectDesktopBoardGeometry({
@@ -1009,6 +1030,7 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     layoutSelector: ".scouting-shadow-layout:not(.scouting-my-team-layout)",
     formationSelector: "[data-scouting-formation]",
   });
+  expect(boot.pageErrors).toEqual([]);
 });
 
 test("Scouting Shadow XI opens a position search from the entire vacant role", async ({ page }, testInfo) => {

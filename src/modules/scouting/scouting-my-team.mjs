@@ -1,5 +1,23 @@
 import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
 
+function renderPositionDepth(slot, players, deps) {
+  return `
+    <section class="scouting-position-inspector" id="scouting-position-inspector" data-my-team-slot-role="${deps.escapeHtml(slot.id)}" aria-labelledby="scouting-position-heading">
+      <header>
+        <div>
+          <span>Position depth</span>
+          <h3 id="scouting-position-heading" tabindex="-1">${deps.escapeHtml(slot.label)} <small>${players.length} ${players.length === 1 ? "player" : "players"}</small></h3>
+        </div>
+        <button type="button" data-scouting-close-position aria-label="Back to squad" title="Back to squad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <ol>
+        ${players.map((player) => `<li>${deps.renderMyTeamPlayerCard(player, { compact: true, slot })}</li>`).join("")}
+      </ol>
+    </section>`;
+}
+
 export function renderScoutingMyTeamWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
@@ -9,6 +27,12 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
   const roleModelCount = deps.getRoleModels(state).length;
   const benchPlayers = players.filter((player) => !assignedIds.has(deps.getMyTeamPlayerId(player)));
   const depth = deps.squadBoardView === "depth";
+  const slots = deps.shadowSlots.map((slot) => ({
+    slot,
+    players: deps.normalizeMyTeamSlotPlayerIds(myTeam.slots[slot.id])
+      .map((id) => deps.getMyTeamPlayerById(id, players)).filter(Boolean),
+  }));
+  const inspected = depth ? null : slots.find((item) => item.slot.id === deps.myTeamInspectedRole && item.players.length);
   return `
     <section class="scouting-shadow-layout scouting-my-team-layout scouting-squad-board${depth ? " is-depth" : ""}">
       <header class="scouting-my-team-summary">
@@ -25,17 +49,16 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
         <span class="scouting-pitch-line is-half"></span>
         <span class="scouting-pitch-line is-box-top"></span>
         <span class="scouting-pitch-line is-box-bottom"></span>
-        ${deps.shadowSlots
-          .map((slot) => {
+        ${slots
+          .map(({ slot, players: slotPlayers }) => {
             const pitchPosition = deps.getMyTeamSlotPitchPosition(slot, myTeam.formation);
-            const slotPlayerIds = deps.normalizeMyTeamSlotPlayerIds(myTeam.slots[slot.id]);
-            const slotPlayers = slotPlayerIds.map((playerId) => deps.getMyTeamPlayerById(playerId, players)).filter(Boolean);
+            const isInspected = inspected?.slot.id === slot.id;
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${slotPlayers.length ? " is-filled" : ""}${deps.selectedMyTeamPlayerId ? " is-ready-to-drop" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-my-team-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-my-team-drop-slot="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}">
                 ${
                   slotPlayers.length
                     ? `
-                      <div class="scouting-my-team-slot-card">
+                      <div class="scouting-my-team-slot-card${isInspected ? " is-inspected" : ""}">
                         <div class="scouting-my-team-slot-head">
                           <button type="button" class="scouting-my-team-slot-role" data-scouting-board-focus="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${canEdit ? "" : "disabled"}>${deps.escapeHtml(slot.label)}</button>
                           ${renderScoutingSquadDepthCount(slot, slotPlayers.length, "player", depth, deps.escapeHtml)}
@@ -46,7 +69,7 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                               const playerId = deps.getMyTeamPlayerId(player);
                               return `
                                 <div class="scouting-my-team-slot-entry" data-scouting-my-team-drop-slot="${deps.escapeHtml(slot.id)}" data-scouting-my-team-drop-before="${deps.escapeHtml(playerId)}">
-                                  ${deps.renderMyTeamPlayerCard(player, { compact: true, slot })}
+                                  ${deps.renderMyTeamPlayerCard(player, { compact: true, slot, inspectPosition: !depth, isInspected })}
                                 </div>
                               `;
                             })
@@ -67,7 +90,8 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
           .join("")}
       </div>
       <aside class="scouting-shadow-side scouting-my-team-side">
-        <div class="scouting-shadow-card">
+        ${inspected ? renderPositionDepth(inspected.slot, inspected.players, deps) : ""}
+        <div class="scouting-shadow-card scouting-unassigned-squad">
           <div class="scouting-shadow-card-head">
             <div>
               <h3>Unassigned players</h3>
@@ -94,6 +118,12 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
 
 export function handleScoutingMyTeamClick(event, deps = {}) {
   const target = event.target;
+  const inspectTrigger = target.closest("[data-scouting-inspect-position]");
+  if (inspectTrigger || target.closest("[data-scouting-close-position]")) {
+    event.stopPropagation();
+    deps.setMyTeamInspectedRole?.(inspectTrigger?.dataset.scoutingInspectPosition || "");
+    return true;
+  }
   const openRoleModelsTrigger = target.closest("[data-open-scouting-role-models]");
   if (openRoleModelsTrigger) {
     event.preventDefault();

@@ -3417,6 +3417,18 @@ function getScoutingShadowSlotPitchPosition(slot = {}, formation = "4-3-3") {
   return { x: coordinates[0], y: coordinates[1] };
 }
 const scoutingSquadBoardViews = new Map();
+let scoutingMyTeamInspectedRole = "";
+function setScoutingMyTeamInspectedRole(roleId) {
+  if (ensureScoutingState().activeTab !== "my-team") return;
+  const previousRole = scoutingMyTeamInspectedRole;
+  scoutingMyTeamInspectedRole = roleId !== previousRole ? scoutingShadowSlots.find((slot) => slot.id === roleId)?.id || "" : "";
+  renderScoutingActiveTabSurfaceOrWorkspace({ preserveFocus: false });
+  const target = scoutingMyTeamInspectedRole
+    ? ui.scoutingWorkspace?.querySelector("#scouting-position-heading")
+    : ui.scoutingWorkspace?.querySelector(`[data-scouting-inspect-position="${escapeScoutingCssAttribute(previousRole)}"]`);
+  target?.scrollIntoView({ block: scoutingMyTeamInspectedRole && window.matchMedia("(max-width: 980px)").matches ? "start" : "nearest", behavior: "instant" });
+  target?.focus({ preventScroll: true });
+}
 function setScoutingSquadBoardView(view, roleId) {
   const { activeTab } = ensureScoutingState();
   if (!["my-team", "shadow-xi"].includes(activeTab) || !["pitch", "depth"].includes(view)) return;
@@ -3763,7 +3775,9 @@ function renderScoutingMyTeamPlayerCard(player, options = {}) {
     <article class="scouting-my-team-player${compact ? " is-compact" : ""}${selected ? " is-selected" : ""}" draggable="${canEditScoutingWorkspace() ? "true" : "false"}" data-scouting-drag-my-team-player="${escapeHtml(id)}" data-select-scouting-my-team-player="${escapeHtml(id)}">
       <span class="scouting-my-team-avatar">${escapeHtml(getScoutingMyTeamInitials(player.name))}</span>
       <div class="scouting-my-team-player-copy">
-        ${compact || !canEditScoutingWorkspace()
+        ${options.inspectPosition
+          ? `<button type="button" class="scouting-position-player" data-scouting-inspect-position="${escapeHtml(slot.id)}" aria-expanded="${options.isInspected ? "true" : "false"}" ${options.isInspected ? 'aria-controls="scouting-position-inspector"' : ""} title="${escapeHtml(player.name || "Unnamed player")}"><strong>${escapeHtml(player.name || "Unnamed player")}</strong></button>`
+          : compact || !canEditScoutingWorkspace()
           ? `<strong title="${escapeHtml(player.name || "Unnamed player")}">${escapeHtml(player.name || "Unnamed player")}</strong>`
           : `<button type="button" class="scouting-unassigned-player-select" data-scouting-select-unassigned aria-pressed="${selected}"><strong>${escapeHtml(player.name || "Unnamed player")}</strong></button>`}
         <em>${escapeHtml(metaLine)}</em>
@@ -12572,6 +12586,7 @@ function renderScoutingActiveContent() {
     getShadowSlotRecordIds: getScoutingShadowSlotRecordIds,
     getShadowSlotRecords: getScoutingShadowSlotRecords,
     getStoredPlayerRecord: getScoutingStoredPlayerRecord,
+    myTeamInspectedRole: scoutingMyTeamInspectedRole,
     squadBoardView: scoutingSquadBoardViews.get(state.activeTab) || "pitch",
     ensureState: ensureScoutingState,
     escapeHtml,
@@ -13761,6 +13776,7 @@ function getScoutingEventDeps() {
     },
     setShadowFormation: setScoutingShadowFormation,
     setSquadBoardView: setScoutingSquadBoardView,
+    setMyTeamInspectedRole: setScoutingMyTeamInspectedRole,
     setShadowRecordMeta: setScoutingShadowRecordMeta,
     toggleCompareRecord: toggleScoutingCompareRecord,
     toggleComparisonPlayer: toggleScoutingComparisonPlayer,

@@ -656,6 +656,91 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   expect(boot.pageErrors).toEqual([]);
 });
 
+for (const mode of ["desktop", "mobile"]) {
+  test.describe(`Scouting Database return on ${mode}`, () => {
+    test.use(mode === "mobile" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : { viewport: { width: 1418, height: 756 } });
+
+    test("restores the same search, filter, page, row and focus", async ({ page }) => {
+      const snapshotRequests = [];
+      const options = { leagues: ["NWSL"], seasons: ["2025", "2026"], teams: ["Test FC"], positions: ["CF"] };
+      const player = (i, season) => [`return-${i}`, `Maya Player ${i}`, "Test FC", "Test FC", "NWSL", season, "CF", 24, 20, 1600, "", "", "", "", {}];
+      await page.route("**/api/scouting**", (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const action = params.get("action");
+        const data = { ok: true, enabled: true, source: "api" };
+        if (action === "status") return route.fulfill({ json: { ...data, dataset: { available: true, ready: true, readMode: "versioned" } } });
+        if (action === "options") return route.fulfill({ json: { ...data, options } });
+        if (action === "profile") {
+          const index = Number(params.get("recordId")?.split("-").at(-1)) || 33;
+          return route.fulfill({ json: { ...data, record: player(index, "2025"), seasons: [player(index, "2025")] } });
+        }
+        if (action !== "snapshot") return route.fulfill({ json: { ...data, records: [] } });
+        const offset = Number(params.get("offset"));
+        const season = params.get("season") || "2026";
+        snapshotRequests.push({ offset, season, query: params.get("query") });
+        const records = Array.from({ length: 20 }, (_, i) => player(offset + i, season));
+        return route.fulfill({ json: { ...data, options, records, metrics: [], page: {
+          offset, limit: 20, returned: 20, total: 40, hasMore: offset === 0, nextOffset: offset === 0 ? 20 : null,
+        } } });
+      });
+      await seedScoutingAccess(page, { activeTab: "database" });
+      const boot = await bootApp(page);
+      await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+      await openWorkspace(page, "scouting");
+      const search = page.getByRole("searchbox", { name: "Search players", exact: true });
+      await search.fill("Maya");
+      await search.press("Enter");
+      await expect.poll(() => snapshotRequests.at(-1)?.query).toBe("Maya");
+      const season = page.locator('[data-scouting-filter="season"]');
+      await season.selectOption("2025");
+      await expect(page.locator(".scouting-record-season").first()).toHaveText("2025");
+      await page.getByRole("region", { name: "Player database controls" }).getByRole("button", { name: "Next", exact: true }).click();
+      const row = page.locator('[data-scouting-record-row="return-33"]');
+      const trigger = row.getByRole("button", { name: "Maya Player 33", exact: true });
+      await trigger.scrollIntoViewIfNeeded();
+      const before = await row.evaluate((element) => ({
+        top: element.getBoundingClientRect().top,
+        scroll: window.footballScienceOverlayStability.getBackgroundScroller().scrollTop,
+      }));
+      const searchCount = snapshotRequests.length;
+      expect(before.scroll).toBeGreaterThan(300);
+      expect(snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 20 });
+
+      if (mode === "mobile") await trigger.tap();
+      else await trigger.press("Enter");
+      const profile = page.getByRole("dialog", { name: "Maya Player 33" });
+      await expect(profile).toBeVisible();
+      await expect(profile).not.toHaveAttribute("aria-busy", "true");
+      if (mode === "mobile") await profile.getByRole("button", { name: "Close scouting profile" }).tap();
+      else {
+        await profile.getByRole("button", { name: "Next", exact: true }).click();
+        const nextProfile = page.getByRole("dialog", { name: "Maya Player 34" });
+        await expect(nextProfile).toBeVisible();
+        await expect(nextProfile).not.toHaveAttribute("aria-busy", "true");
+        await nextProfile.getByRole("button", { name: "Back to database" }).click();
+      }
+      await expect(page.locator("[data-scouting-profile-modal]")).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(search).toHaveValue("Maya");
+      await expect(season).toHaveValue("2025");
+      await expect.poll(() => row.evaluate((element) => ({
+        top: element.getBoundingClientRect().top,
+        scroll: window.footballScienceOverlayStability.getBackgroundScroller().scrollTop,
+      }))).toEqual(before);
+      expect(snapshotRequests).toHaveLength(searchCount);
+      if (mode === "desktop") {
+        await trigger.press("Enter");
+        await expect(profile).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(profile).toBeHidden();
+        await expect(trigger).toBeFocused();
+      }
+      expect(boot.pageErrors).toEqual([]);
+    });
+  });
+}
+
 test("Scouting server browsing reaches page three and Compare searches without a legacy download", async ({ page }) => {
   const requestedOffsets = [];
   const legacyRequests = [];

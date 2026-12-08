@@ -614,6 +614,7 @@ const scoutingDatabaseRefreshController = createScoutingDatabaseRefreshControlle
   startPerformance: startScoutingPerformance,
 });
 const scoutingProfileModalController = createScoutingProfileModalController({
+  captureReturnPosition: captureScoutingDatabaseProfileReturn,
   clearTimeout: (timer) => window.clearTimeout(timer),
   documentRef: typeof globalThis !== "undefined" ? globalThis.document : null,
   ensureFocusObserver: ensureScoutingProfileFocusObserver,
@@ -630,6 +631,7 @@ const scoutingProfileModalController = createScoutingProfileModalController({
   refreshSummaryMetrics: refreshScoutingWorkspaceSummaryMetrics,
   renderProfileModal: renderScoutingProfileModalIntoDom,
   renderWorkspace: renderScoutingWorkspace,
+  restoreReturnPosition: restoreScoutingDatabaseProfileReturn,
   setTimeout: (callback, delayMs) => window.setTimeout(callback, delayMs),
   writeState: writeScoutingState,
 });
@@ -13437,6 +13439,32 @@ function queueScoutingProfileModalFocus(recordId) {
 function openScoutingRecordProfile(recordId) {
   scoutingProfileModalController.openRecord(recordId);
 }
+function getScoutingDatabaseReturnRow(recordId) {
+  const selector = `[data-scouting-record-grid] [data-scouting-record-row="${escapeScoutingCssAttribute(recordId)}"]`;
+  return ui.scoutingWorkspace?.querySelector(selector);
+}
+function captureScoutingDatabaseProfileReturn(recordId) {
+  if (ensureScoutingState().activeTab !== "database") return null;
+  const row = getScoutingDatabaseReturnRow(recordId);
+  if (!row) return null;
+  const scroller = window.footballScienceOverlayStability?.getBackgroundScroller() || document.scrollingElement;
+  if (!scroller) return null;
+  return { recordId, scroller, top: scroller.scrollTop, left: scroller.scrollLeft, rowTop: row.getBoundingClientRect().top };
+}
+function restoreScoutingDatabaseProfileReturn(position) {
+  if (ensureScoutingState().activeTab !== "database" || hasOpenScoutingOverlay()) return;
+  // Release the shared overlay scroll lock before anchoring the results row.
+  window.footballScienceOverlayStability?.sync();
+  const row = getScoutingDatabaseReturnRow(position.recordId);
+  const { scroller } = position;
+  if (scroller.isConnected) {
+    const top = row ? scroller.scrollTop + row.getBoundingClientRect().top - position.rowTop : position.top;
+    if (Math.abs(scroller.scrollTop - top) > 0.5 || scroller.scrollLeft !== position.left) {
+      scroller.scrollTo({ top, left: position.left, behavior: "instant" });
+    }
+  }
+  focusScoutingElementWithoutScroll(row?.querySelector(".scouting-record-name-button"));
+}
 function closeScoutingRecordProfile() {
   scoutingProfileModalController.closeRecord();
 }
@@ -13786,6 +13814,12 @@ export function handleSubmit(event, context) {
 }
 export function handleKeydown(event, context) {
   setScoutingContext(context);
+  if (event.key === "Escape" && event.target?.closest?.("[data-scouting-profile-modal]")) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeScoutingRecordProfile();
+    return;
+  }
   if (!handleScoutingTabKeydown(event)) {
     handleScoutingSearchShortcut(event);
   }

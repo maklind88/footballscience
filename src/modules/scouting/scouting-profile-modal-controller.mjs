@@ -21,6 +21,7 @@ export function createScoutingProfileModalController(deps = {}) {
   let postOpenTimer = 0;
   let postOpenGuardModal = null;
   let postOpenGuardListener = null;
+  let returnPosition = null;
 
   function normalizeText(value = "", limit = 160) {
     return normalizeControllerText(value, limit, deps.normalizeText);
@@ -139,9 +140,13 @@ export function createScoutingProfileModalController(deps = {}) {
     if (!normalizedRecordId) {
       return { changed: false, recordId: normalizedRecordId, status: "empty" };
     }
-    if (deps.hasProfileModal?.() && normalizeText(state.selectedRecordId, 160) === normalizedRecordId) {
+    const hasModal = deps.hasProfileModal?.();
+    if (hasModal && normalizeText(state.selectedRecordId, 160) === normalizedRecordId) {
       queueFocus(normalizedRecordId);
       return { changed: false, recordId: normalizedRecordId, status: "already-open" };
+    }
+    if (!hasModal) {
+      returnPosition = deps.captureReturnPosition?.(normalizedRecordId) || null;
     }
     state.selectedRecordId = normalizedRecordId;
     state.profileTab = "overview";
@@ -163,15 +168,19 @@ export function createScoutingProfileModalController(deps = {}) {
     const state = getState();
     clearPostOpenQueue();
     clearPostOpenGuard();
+    const position = returnPosition;
+    returnPosition = null;
     state.selectedRecordId = "";
     deps.writeState?.({ syncCentral: false });
     const backdrop = deps.getProfileBackdrop?.();
     if (backdrop) {
       backdrop.remove?.();
       deps.refreshSummaryMetrics?.();
+      if (position) deps.restoreReturnPosition?.(position);
       return { changed: true, surface: "profile-modal", status: "closed" };
     }
     deps.renderWorkspace?.();
+    if (position) deps.restoreReturnPosition?.(position);
     return { changed: true, surface: "workspace", status: "closed" };
   }
 

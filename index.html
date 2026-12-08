@@ -19,30 +19,134 @@
     <link rel=apple-touch-icon sizes=180x180 href=assets/pwa/apple-touch-icon-180.png>
     <link rel=manifest href=manifest.webmanifest>
     <style>
-      body.is-booting{overflow:hidden}
-      body.is-booting:before{
-        content:"Loading";
-        position:fixed;
-        inset:0;
-        z-index:9999;
-        display:grid;
-        place-items:center;
-        color:var(--ink);
-        background:rgba(245,245,247,.36);
-        backdrop-filter:blur(18px);
-        font-weight:800;
-        letter-spacing:0.01em;
-        animation: platform-loading-dots 1.2s infinite;
+      body.is-booting { overflow: hidden; }
+      .platform-boot-screen {
+        --boot-surface: #f0f5f2;
+        --boot-glow: #d8ebe1;
+        --boot-ink: #18372c;
+        --boot-shadow: rgba(21, 60, 42, .24);
+        --boot-marking: rgba(201, 245, 224, .48);
+        --boot-accent: #d9ff8c;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        place-items: center;
+        padding: 1rem;
+        color: var(--boot-ink);
+        background: radial-gradient(ellipse at center, var(--boot-glow), transparent 68%) var(--boot-surface);
+        font: 650 clamp(.875rem, 2.7vmin, 1rem)/1.35 system-ui, sans-serif;
       }
-      @keyframes platform-loading-dots {
-        0%, 20% { content: "Loading"; }
-        40% { content: "Loading."; }
-        60% { content: "Loading.."; }
-        80%, 100% { content: "Loading..."; }
+      body.is-booting > .platform-boot-screen { display: grid; }
+      body.is-dark-mode > .platform-boot-screen {
+        --boot-surface: #0d1519;
+        --boot-glow: #152e28;
+        --boot-ink: #e3f3eb;
+        --boot-shadow: rgba(0, 0, 0, .5);
       }
-      body.is-dark-mode.is-booting:before{
-        background: rgba(11,16,32,.55);
-        color: #e5e7eb;
+      .platform-boot-content {
+        display: grid;
+        gap: 1.2rem;
+        justify-items: center;
+        inline-size: min(100%, 22rem, 76svh);
+      }
+      .platform-boot-pitch {
+        position: relative;
+        overflow: hidden;
+        inline-size: 100%;
+        aspect-ratio: 1.65;
+        border-radius: .9rem;
+        background:
+          repeating-linear-gradient(90deg, transparent 0 10%, rgba(161, 243, 191, .045) 10% 20%),
+          radial-gradient(ellipse at 65% 24%, #237657, #104634 76%);
+        box-shadow: inset 0 0 0 1px rgba(186, 240, 213, .28), 0 16px 36px -12px var(--boot-shadow);
+      }
+      .platform-boot-field {
+        position: absolute;
+        inset: 8% 7%;
+        border: 1px solid var(--boot-marking);
+      }
+      .platform-boot-field::before,
+      .platform-boot-field::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+      }
+      .platform-boot-field::before { inset-block: 0; border-left: 1px solid var(--boot-marking); }
+      .platform-boot-field::after {
+        top: 50%;
+        height: 29%;
+        aspect-ratio: 1;
+        border: 1px solid var(--boot-marking);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .platform-boot-box, .platform-boot-goal {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 1px solid var(--boot-marking);
+      }
+      .platform-boot-box { width: 12%; height: 42%; }
+      .platform-boot-box.is-left { left: 7%; }
+      .platform-boot-box.is-right { right: 7%; }
+      .platform-boot-goal { width: 3%; height: 19%; }
+      .platform-boot-goal.is-left { right: 93%; }
+      .platform-boot-goal.is-right { left: 93%; animation: platform-boot-goal 1.8s 2 both; }
+      .platform-boot-trail, .platform-boot-player { position: absolute; left: var(--x); top: var(--y); }
+      .platform-boot-trail {
+        width: var(--length);
+        border-top: 1px dashed rgba(217, 255, 140, .72);
+        transform-origin: left center;
+        transform: rotate(var(--angle));
+      }
+      .platform-boot-player {
+        width: 3.2%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: var(--boot-accent);
+        box-shadow: 0 0 0 2px #1a583e, 0 0 0 3px rgba(217, 255, 140, .38);
+        transform: translate(-50%, -50%);
+      }
+      .platform-boot-player.is-opponent {
+        width: 2.5%;
+        background: #78bfdc;
+        box-shadow: 0 0 0 2px rgba(12, 50, 50, .55);
+      }
+      .platform-boot-ball-motion {
+        position: absolute;
+        inset: 0;
+        transform: translate(18%, 70%);
+        animation: platform-boot-pass 1.8s linear 2 both;
+      }
+      .platform-boot-ball-motion::before {
+        content: "";
+        position: absolute;
+        width: clamp(.65rem, 3vw, .9rem);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background:
+          radial-gradient(circle at 52% 48%, #23382e 0 19%, transparent 22%),
+          radial-gradient(circle at 12% 24%, #23382e 0 15%, transparent 18%),
+          radial-gradient(circle at 85% 82%, #23382e 0 14%, transparent 17%),
+          #fcfff3;
+        box-shadow: 0 0 7px 2px rgba(231, 255, 192, .6);
+        transform: translate(-50%, -50%);
+      }
+      @keyframes platform-boot-pass {
+        0%, 9% { transform: translate(18%, 70%); }
+        28%, 33% { transform: translate(39%, 31%); }
+        51%, 56% { transform: translate(66%, 57%); }
+        73%, 77% { transform: translate(82%, 29%); }
+        89%, 100% { transform: translate(96%, 50%); }
+      }
+      @keyframes platform-boot-goal {
+        0%, 84% { box-shadow: none; }
+        89% { border-color: var(--boot-accent); box-shadow: 0 0 15px 3px rgba(217, 255, 140, .6); }
+        100% { box-shadow: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .platform-boot-ball-motion, .platform-boot-goal.is-right { animation: none; }
       }
     </style>
     <link id=s rel=stylesheet>
@@ -149,6 +253,30 @@
         }
       })();
     </script>
+    <div class="platform-boot-screen" role="status">
+      <div class="platform-boot-content">
+        <div class="platform-boot-pitch" aria-hidden="true">
+          <div class="platform-boot-field"></div>
+          <i class="platform-boot-box is-left"></i>
+          <i class="platform-boot-box is-right"></i>
+          <i class="platform-boot-goal is-left"></i>
+          <i class="platform-boot-goal is-right"></i>
+          <i class="platform-boot-trail" style="--x:18%;--y:70%;--length:31.6%;--angle:-48.4deg"></i>
+          <i class="platform-boot-trail" style="--x:39%;--y:31%;--length:31.3%;--angle:30.3deg"></i>
+          <i class="platform-boot-trail" style="--x:66%;--y:57%;--length:23.3%;--angle:-46.7deg"></i>
+          <i class="platform-boot-trail" style="--x:82%;--y:29%;--length:18.9%;--angle:42.3deg"></i>
+          <i class="platform-boot-player is-opponent" style="--x:54%;--y:70%"></i>
+          <i class="platform-boot-player is-opponent" style="--x:68%;--y:22%"></i>
+          <i class="platform-boot-player is-opponent" style="--x:80%;--y:75%"></i>
+          <i class="platform-boot-player" style="--x:18%;--y:70%"></i>
+          <i class="platform-boot-player" style="--x:39%;--y:31%"></i>
+          <i class="platform-boot-player" style="--x:66%;--y:57%"></i>
+          <i class="platform-boot-player" style="--x:82%;--y:29%"></i>
+          <div class="platform-boot-ball-motion"></div>
+        </div>
+        <span>Loading Football Science</span>
+      </div>
+    </div>
     <section id="loginScreen" class="login-screen" aria-label="Coaching platform login" hidden>
       <div class="login-card">
         <div class="platform-auth-brand">

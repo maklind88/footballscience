@@ -51,6 +51,7 @@ function createHarness(options = {}) {
     getProfileModal: () => modal,
     hasProfileModal: () => options.hasProfileModal === true,
     isProfileInteractionActive: () => profileInteractionActive,
+    needsPostOpenOverview: () => options.needsPostOpenOverview ?? true,
     normalizeText: (value = "", limit = 160) => String(value || "").trim().slice(0, limit),
     now: () => now,
     queueProfileHydration: (recordId) => calls.push(["hydrate-profile", recordId]),
@@ -153,6 +154,16 @@ test("Scouting profile modal controller keeps lightweight actions stable during 
     ["write", { syncCentral: false }],
     ["hydrate-profile", "record-1"],
   ]);
+});
+
+test("Scouting post-open hydration does not replace an already rendered profile", () => {
+  const harness = createHarness({ needsPostOpenOverview: false });
+  harness.controller.openRecord("record-1");
+  harness.runTimer(21);
+  expect(harness.calls.filter(([action]) => action === "render-profile")).toEqual([
+    ["render-profile", "record-1", { lightweightOverview: true }],
+  ]);
+  expect(harness.calls).toContainEqual(["hydrate-profile", "record-1"]);
 });
 
 test("Scouting profile modal controller only refocuses an already open profile", () => {

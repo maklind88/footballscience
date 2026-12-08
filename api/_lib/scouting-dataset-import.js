@@ -234,7 +234,7 @@ function createScoutingDatasetImportService(deps = {}) {
     };
     if (!base.available) return base;
     const versionResult = await deps.dbRequest(
-      "/scouting_dataset_versions?select=id,version_number,version_label,data_hash,staged_row_count,staged_metric_count,activated_at,status&status=eq.active&order=activated_at.desc&limit=1"
+      "/scouting_dataset_versions?select=id,version_number,version_label,data_hash,staged_row_count,staged_metric_count,activated_at,status&status=eq.active&organization_id=is.null&team_id=is.null&order=activated_at.desc&limit=1"
     );
     if (versionResult.ok) {
       base.versioningAvailable = true;
@@ -244,8 +244,14 @@ function createScoutingDatasetImportService(deps = {}) {
       includeCount: true,
     });
     const legacyRows = Number.isFinite(Number(legacyResult.count)) ? Number(legacyResult.count) : Array.isArray(legacyResult.payload) ? legacyResult.payload.length : 0;
-    base.ready = Boolean(base.activeDatasetVersion) || legacyRows > 0;
-    base.readMode = base.activeDatasetVersion ? "versioned" : base.ready ? "legacy-server" : "legacy-file";
+    if (base.activeDatasetVersion) {
+      const ready = await deps.dbRequest(`/scouting_benchmark_distributions?select=metric_key&dataset_version_id=eq.${base.activeDatasetVersion.id}&cohort=eq.%5B%22all%22%5D&limit=1000`);
+      base.benchmarksReady = ready.ok && Array.isArray(ready.payload) &&
+        ["minutes", "matches", "age"].every((id) => ready.payload.some((row) => row.metric_key === id)) &&
+        new Set(ready.payload.map((row) => row.metric_key)).size >= Number(base.activeDatasetVersion.staged_metric_count);
+    }
+    base.ready = Boolean(base.activeDatasetVersion && base.benchmarksReady) || (!base.activeDatasetVersion && legacyRows > 0);
+    base.readMode = base.ready ? base.activeDatasetVersion ? "versioned" : "legacy-server" : "legacy-file";
     base.rowCount = base.activeDatasetVersion?.staged_row_count || legacyRows;
     base.metricCount = base.activeDatasetVersion?.staged_metric_count || 0;
     return base;
@@ -454,7 +460,26 @@ function createScoutingDatasetImportService(deps = {}) {
     const validations = await deps.dbRequest(
       `/scouting_import_validations?select=validation_code,severity,status,message,expected_value,actual_value,details,checked_at&dataset_version_id=eq.${versionId}&order=severity.desc,validation_code.asc`
     );
-    return { ok: true, datasetVersionId: versionId, validation: result.payload || {}, checks: validations.ok ? validations.payload || [] : [] };
+    return { ok: true, datasetVersionId: versionId, validation: result.payload || {}, checks: validations.ok ? validations.payload || [] : [], prepareBenchmarks: true };
+  }
+
+  async function prepareDatasetBenchmark(body = {}, actor = {}) {
+    const denied = requireAdmin(actor);
+    if (denied) return denied;
+    const versionId = normalizeUuid(body.datasetVersionId);
+    const metricIds = Array.isArray(body.metricIds) ? [...new Set(body.metricIds)] : [];
+    if (!versionId || !metricIds.length || metricIds.length > 8 ||
+      metricIds.some((id) => typeof id !== "string" || !/^[a-z0-9][a-z0-9_:-]{1,119}$/.test(id))) {
+      return { ok: false, status: 400, reason: "A dataset version and up to eight metrics are required." };
+    }
+    for (const metricId of metricIds) {
+      const result = await deps.dbRequest("/rpc/build_scouting_benchmark_distributions", {
+        method: "POST",
+        body: { p_version: versionId, p_metric: metricId },
+      });
+      if (!result.ok) return { ok: false, status: result.status || 500, reason: result.reason };
+    }
+    return { ok: true };
   }
 
   async function publishDatasetImport(body = {}, actor = {}, options = {}) {
@@ -488,6 +513,7 @@ function createScoutingDatasetImportService(deps = {}) {
   return {
     createSourceArtifact,
     getCapability,
+    prepareDatasetBenchmark,
     publishDatasetImport,
     rollbackDatasetImport: (body, actor) => publishDatasetImport(body, actor, { rollback: true }),
     stageDatasetChunk,

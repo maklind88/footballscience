@@ -21,9 +21,10 @@ This contract separates player data updates from application code releases. The 
 4. The API creates or reuses a private immutable source artifact and verifies its server-side checksum.
 5. Normalized rows and metrics are staged in bounded, idempotent chunks.
 6. Server validation compares exact row and metric counts, structural blockers, total retention, and league-season retention.
-7. A validated version requires a second explicit Publish action.
-8. Publication switches the complete player dataset in one database transaction.
-9. Version history can restore a previous validated dataset after confirmation.
+7. Prepare the version's benchmark distributions in bounded metric batches. Publication refuses incomplete benchmark coverage.
+8. A validated version requires a second explicit Publish action.
+9. Publication switches the complete player dataset in one database transaction.
+10. Version history can restore a previous validated dataset after confirmation.
 
 ## Safety Rules
 
@@ -43,6 +44,8 @@ The browser asks `/api/scouting?action=status` for capability before choosing a 
 1. Active versioned server data is preferred.
 2. Existing server rows are accepted during the transition.
 3. The generated bundled dataset is used only when the server is unavailable or has no published rows.
+
+Server percentiles are based on the full immutable dataset, never on the active result page. The browser receives ranks and sample sizes, not the cohort's players. Compact browsing can omit benchmark data; profiles, comparisons, and advanced views request it where needed. A synthetic all-seasons average must not inherit the percentile of a single season.
 
 The generated fallback is removed only after row counts, sample players, filters, profiles, Squad/IDP spiders, rollback, and authenticated browser flows match the active server version.
 

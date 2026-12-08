@@ -1,4 +1,5 @@
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
+import { readScoutingVersionedBenchmark } from "./src/modules/scouting/scouting-versioned-benchmarks.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
   handleScoutingModuleChange,
@@ -619,6 +620,7 @@ const scoutingProfileModalController = createScoutingProfileModalController({
   getProfileBackdrop: () => ui.scoutingWorkspace?.querySelector(".scouting-profile-backdrop") || null,
   getProfileModal: () => ui.scoutingWorkspace?.querySelector("[data-scouting-profile-modal]") || null,
   hasProfileModal: () => Boolean(ui.scoutingWorkspace?.querySelector("[data-scouting-profile-modal]")),
+  needsPostOpenOverview: () => Boolean(ui.scoutingWorkspace?.querySelector('[data-scouting-profile-modal][aria-busy="true"]')),
   isProfileInteractionActive: () => Boolean(ui.scoutingWorkspace?.querySelector(".scouting-profile-action-menu[open]")),
   normalizeText: normalizeScoutingText,
   now: () => Date.now(),
@@ -817,7 +819,7 @@ const scoutingMyTeamSpiderController = createScoutingMyTeamSpiderController({
     }
   },
   renderSpiderButton: renderScoutingMyTeamSpiderButton,
-  requestWorkerQuery: requestScoutingDatabaseWorkerQuery,
+  requestWorkerQuery: searchScoutingComparisonDatabase,
   writeState: writeScoutingState,
 });
 const scoutingPostRenderController = createScoutingPostRenderController({
@@ -861,6 +863,16 @@ const footballScienceDbProfileService = createFootballScienceDbProfileService({
 });
 const scoutingApiProfileService = createScoutingApiProfileService({
   fetchApi: fetchScoutingApi,
+  registerProfile: (recordId, profile) => {
+    if (!getScoutingRecordSourceTrace(profile?.record).versionedBenchmarks) return;
+    scoutingKnownRecordLookupCache.set(recordId, profile.record);
+    scoutingMiniRadarService.resetCache();
+    scoutingRecordIntelligenceCache.clear();
+    const state = ensureScoutingState();
+    if (state.selectedRecordId === recordId && ui.scoutingWorkspace?.querySelector("[data-scouting-profile-modal]")) {
+      renderScoutingProfileModalIntoDom(recordId);
+    }
+  },
   isActive: isScoutingApiDatabaseActive,
   normalizeText: normalizeScoutingText,
   renderPanel: renderScoutingProfileApiPanelIntoDom,
@@ -2216,6 +2228,8 @@ function getScoutingApiQueryFromState() {
     offset,
     includeTotal: includeTotal ? "1" : "0",
     includeMetrics: hasPagedMetrics ? "0" : "1",
+    includeBenchmarks: isScoutingDatabaseAdvancedMode() || filters.roleProfileId !== "all" || filters.signalMode !== "all" ||
+      filters.roleFitMin || filters.roleFloorMin || !["minutes", "matches", "age"].includes(filters.sortMetricId) ? "1" : "0",
     limit: SCOUTING_API_DATABASE_PAGE_LIMIT,
   };
 }
@@ -2916,6 +2930,7 @@ function hydrateScoutingProfileApiDetails(recordId) {
 async function loadScoutingDatabaseWithApi(options = {}) {
   const query = getScoutingApiQueryFromState();
   const response = await fetchScoutingApi(query, { signal: options.signal });
+  if (options.signal?.aborted) throw new DOMException("Scouting database load was cancelled.", "AbortError");
   if (!response.ok) {
     throw new Error(response.reason || "Scouting API is not available.");
   }
@@ -3089,7 +3104,7 @@ function requestScoutingDatabaseWorkerRecords(recordIds = [], options = {}) {
     timeoutMs: options.timeoutMs || 8000,
   });
 }
-function prewarmScoutingDatabaseWorker() {
+async function prewarmScoutingDatabaseWorker() {
   const filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
   if (
     ensureScoutingState().activeTab !== "database" ||
@@ -3103,6 +3118,9 @@ function prewarmScoutingDatabaseWorker() {
   if (scoutingDatabaseWorkerPreloadPromise) {
     return scoutingDatabaseWorkerPreloadPromise;
   }
+  const useServer = await scoutingDatabaseCapabilityService.shouldUseServer().catch(() => null);
+  if (useServer !== false) return false;
+  if (ensureScoutingState().activeTab !== "database" || isScoutingDatabaseLoaded() || isScoutingDatabaseLoading()) return false;
   scoutingDatabaseWorkerPreloadPromise = requestScoutingDatabaseWorkerQuery({
     type: "preview",
     timeoutMs: 8000,
@@ -3122,6 +3140,7 @@ function prewarmFullScoutingDatabaseWorker() {
   if (ensureScoutingState().activeTab !== "database" || filters.source === "fsdb" || typeof Worker !== "function") {
     return Promise.resolve(false);
   }
+  if (isScoutingApiDatabaseActive()) return Promise.resolve(false);
   if (scoutingDatabaseWorkerFullReady) {
     return Promise.resolve(true);
   }
@@ -3221,9 +3240,11 @@ function cancelScoutingDatabaseBackgroundTimers() {
 function scheduleScoutingDatabaseAutoLoad(delayMs = 320) {
   scoutingDatabaseBackgroundController.scheduleAutoLoad(delayMs);
 }
+let scoutingServerSearchMetrics = [];
 function getScoutingMetricOptions() {
   const database = getScoutingDatabase();
-  return [...scoutingCoreMetricOptions, ...(database?.metrics || [])];
+  const metrics = database?.metrics?.length ? database.metrics : scoutingServerSearchMetrics;
+  return [...scoutingCoreMetricOptions, ...metrics];
 }
 function getScoutingStatusOptions() {
   const incoming = Array.isArray(scoutingStatusOptions) && scoutingStatusOptions.length ? scoutingStatusOptions : scoutingStatusFallbackOptions;
@@ -3823,10 +3844,17 @@ async function searchScoutingComparisonDatabase(options) {
   if (!(await scoutingDatabaseCapabilityService.shouldUseServer())) {
     return requestScoutingDatabaseWorkerQuery(options);
   }
-  const response = await fetchScoutingApi({ ...options.query, action: "search" });
+  const response = await fetchScoutingApi({
+    action: "search",
+    query: options.query.query,
+    limit: options.query.limit,
+    includeTotal: "0",
+    includeMetrics: getScoutingDatabase()?.metrics?.length || scoutingServerSearchMetrics.length ? "0" : "1",
+  });
   if (!response.ok || response.result?.enabled !== true || !Array.isArray(response.result.records)) {
     throw new Error(response.reason || "Could not search the scouting database.");
   }
+  if (Array.isArray(response.result.metrics)) scoutingServerSearchMetrics = response.result.metrics;
   return response.result;
 }
 function getScoutingComparisonActions() {
@@ -5859,7 +5887,9 @@ function queueScoutingWorkerRecordHydration(recordIds = []) {
 function getScoutingRecordById(recordId) {
   ensureScoutingRecordLookupsReady();
   const id = normalizeScoutingText(recordId, 160);
-  const record = scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id);
+  const record = scoutingApiProfileService.getCacheEntry(id)?.profile?.record
+    || scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id)
+    || scoutingComparisonActions?.getCachedRecordById(id);
   if (record) {
     return record;
   }
@@ -5892,6 +5922,10 @@ function rememberScoutingDatabaseRecords(database = {}) {
   scoutingKnownRecordLookupFingerprint = fingerprint;
 }
 function getScoutingRecordsForPlayer(record) {
+  const profile = scoutingApiProfileService.getCacheEntry(getScoutingRecordId(record))?.profile;
+  if (Array.isArray(profile?.seasons) && profile.seasons.length && getScoutingRecordSourceTrace(profile.record).versionedBenchmarks) {
+    return profile.seasons;
+  }
   ensureScoutingRecordLookupsReady();
   const mergedSeasonRecords = getScoutingRecordMergedSeasonRecords(record);
   if (mergedSeasonRecords.length) {
@@ -6485,6 +6519,10 @@ function getScoutingRawPercentile(record, metricId, benchmarkMode = getScoutingA
   if (!Number.isFinite(value) || !metric) {
     return null;
   }
+  const server = readScoutingVersionedBenchmark(getScoutingRecordSourceTrace(record), metricId, benchmarkMode);
+  if (server || isScoutingApiDatabaseActive()) {
+    return Number.isFinite(server?.rank) ? Math.max(1, Math.min(99, server.rank)) : null;
+  }
   const values = getScoutingBenchmarkValues(metricId, record, benchmarkMode);
   if (values.length < 2) {
     return 50;
@@ -6513,6 +6551,8 @@ function getScoutingBenchmarkPercentile(record, metricId, benchmarkMode = getSco
   return direction === "lower" ? Math.max(1, Math.min(99, 101 - rawPercentile)) : rawPercentile;
 }
 function getScoutingBenchmarkSampleSize(record, metricId, benchmarkMode = getScoutingActiveBenchmarkMode()) {
+  const server = readScoutingVersionedBenchmark(getScoutingRecordSourceTrace(record), metricId, benchmarkMode);
+  if (server || isScoutingApiDatabaseActive()) return server?.sample || 0;
   return getScoutingBenchmarkValues(metricId, record, benchmarkMode).length;
 }
 function getScoutingCalibratedPercentile(record, metricId, desiredDirection = "metric", benchmarkMode = getScoutingActiveBenchmarkMode()) {
@@ -6553,6 +6593,12 @@ function getScoutingPercentile(record, metricId) {
   const metric = getScoutingMetric(metricId);
   if (!Number.isFinite(value) || !metric) {
     return null;
+  }
+  const server = readScoutingVersionedBenchmark(getScoutingRecordSourceTrace(record), metricId, "position");
+  if (server || isScoutingApiDatabaseActive()) {
+    if (!Number.isFinite(server?.rank)) return null;
+    if (server.sample === 1) return 50;
+    return Math.max(1, Math.min(99, metric.direction === "lower" ? 101 - server.rank : server.rank));
   }
   const values = getScoutingMetricValuesForGroup(metricId, getScoutingPositionGroup(record));
   if (values.length < 2) {
@@ -6900,6 +6946,9 @@ function renderScoutingRadar(record, roleProfileId = "", precomputedTemplate = n
     `;
   }
   const metricRows = Array.isArray(precomputedMetricRows) ? precomputedMetricRows : getScoutingRoleMetricRows(record, template);
+  if (getScoutingRecordSourceTrace(record).versionedBenchmarks && !metricRows.some((row) => Number.isFinite(row.percentile))) {
+    return '<div class="scouting-radar-empty"><strong>No benchmark data</strong></div>';
+  }
   const percentileByMetricId = new Map(metricRows.map((row) => [row.metricId, row.percentile]));
   const center = 110;
   const radius = 74;
@@ -9246,7 +9295,13 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
   } else {
     restoreScoutingScrollSnapshot(scrollSnapshot);
   }
+  queueScoutingVersionedProfile(normalizedId);
   return true;
+}
+function queueScoutingVersionedProfile(recordId) {
+  if (isScoutingApiDatabaseActive() && !scoutingApiProfileService.getCacheEntry(recordId)) {
+    void scoutingApiProfileService.hydrateDetails(recordId);
+  }
 }
 function resetScoutingProfileModalScroll() {
   const applyReset = () => {
@@ -9766,8 +9821,12 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
     };
   });
   const shapes = records.map((record, recordIndex) => {
+    const percentiles = template.map((item) => getScoutingPercentile(record, item.metricId));
+    if (getScoutingRecordSourceTrace(record).versionedBenchmarks && percentiles.some((value) => !Number.isFinite(value))) {
+      return null;
+    }
     const points = template.map((item, index) => {
-      const percentile = getScoutingPercentile(record, item.metricId) || 1;
+      const percentile = percentiles[index] || 1;
       const angle = angleOffset + (index / template.length) * Math.PI * 2;
       const valueRadius = radius * (percentile / 100);
       return `${(center + Math.cos(angle) * valueRadius).toFixed(1)},${(center + Math.sin(angle) * valueRadius).toFixed(1)}`;
@@ -9777,7 +9836,8 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
       color: colors[recordIndex % colors.length],
       points: points.join(" "),
     };
-  });
+  }).filter(Boolean);
+  if (shapes.length < 2) return "";
   return `
     <section class="scouting-comparison-radar">
       <div>
@@ -10365,7 +10425,9 @@ function isScoutingDatabaseLoading() {
   return getScoutingDatabaseLoader().isLoading();
 }
 function setScoutingDatabaseAdvancedMode(enabled) {
-  return getScoutingDatabaseActions().setAdvancedMode(enabled);
+  const result = getScoutingDatabaseActions().setAdvancedMode(enabled);
+  if (result.changed && enabled && isScoutingApiDatabaseActive()) scheduleScoutingDatabaseRefresh({ immediate: true });
+  return result;
 }
 function renderScoutingRecordCard(record, options = {}) {
   const lightweight = Boolean(options.lightweight);
@@ -12538,6 +12600,7 @@ function renderScoutingWorkspace(options = {}) {
 }
 function runScoutingPostRenderHooks(state = ensureScoutingState()) {
   scoutingPostRenderController.run(state);
+  if (state.selectedRecordId) queueScoutingVersionedProfile(state.selectedRecordId);
 }
 function syncScoutingTabButtonsDom(state = ensureScoutingState()) {
   ui.scoutingWorkspace?.querySelectorAll("[data-scouting-tab]").forEach((button) => {

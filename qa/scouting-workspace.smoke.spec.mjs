@@ -487,7 +487,11 @@ test("Scouting server browsing reaches page three and Compare searches without a
     legacyRequests.push(route.request().url());
     return route.abort();
   });
-  const createRecord = (id, name) => [id, name, "Test FC", "Test FC", "NWSL", "2026", "CF", 25, 20, 1600, "", "", "", "", {}];
+  const createRecord = (id, name, rank) => [
+    id, name, "Test FC", "Test FC", "NWSL", "2026", "CF", 25, 20, 1600, "", "", "", "",
+    { xg: { value: 0.42, quality: "trusted" } }, null, null, id, null, id,
+    { versionedBenchmarks: { xg: { p: [3515, rank], ls: [40, rank] } } },
+  ];
   await page.route("**/api/scouting**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     const action = params.get("action");
@@ -499,16 +503,24 @@ test("Scouting server browsing reaches page three and Compare searches without a
       return route.fulfill({ json: { ...response, options: { leagues: ["NWSL"], seasons: ["2026"], teams: ["Test FC"], positions: ["CF"] } } });
     }
     if (action === "search") {
-      expect(params.get("query")).toBe("Sheridan");
-      return route.fulfill({ json: { ...response, records: [createRecord("sheridan", "K. Sheridan")] } });
+      const isSheridan = params.get("query") === "Sheridan";
+      const record = isSheridan ? createRecord("sheridan", "K. Sheridan", 97) : createRecord("candidate", "A. Candidate", 84);
+      return route.fulfill({ json: { ...response, records: [record], metrics: [{ id: "xg", label: "xG", direction: "higher" }] } });
+    }
+    if (action === "profile") {
+      const record = createRecord("record-40", "Player page 3", 96);
+      const season = createRecord("record-2025", "Player page 3", 77);
+      season[5] = "2025";
+      record[20].versionedAverageBenchmarks = { xg: { p: [3515, 90] } };
+      return route.fulfill({ json: { ...response, record, seasons: [record, season] } });
     }
     expect(action).toBe("snapshot");
     const offset = Number(params.get("offset"));
     requestedOffsets.push(offset);
     return route.fulfill({ json: {
       ...response,
-      records: [createRecord(`record-${offset}`, `Player page ${offset / 20 + 1}`)],
-      metrics: [],
+      records: [createRecord(`record-${offset}`, `Player page ${offset / 20 + 1}`, 23)],
+      metrics: [{ id: "xg", label: "xG", direction: "higher" }],
       page: { offset, limit: 20, returned: 1, total: offset === 0 ? 60 : null, hasMore: offset < 40, nextOffset: offset < 40 ? offset + 20 : null },
     } });
   });
@@ -529,9 +541,27 @@ test("Scouting server browsing reaches page three and Compare searches without a
   await expect(grid).toContainText("Player page 3");
   expect(requestedOffsets).toEqual([0, 20, 40]);
 
+  const profileRequest = page.waitForResponse((response) => new URL(response.url()).searchParams.get("action") === "profile");
+  await grid.locator('[data-open-scouting-record="record-40"]').first().click();
+  await profileRequest;
+  const modal = page.getByRole("dialog", { name: "Player page 3" });
+  const seasonControl = modal.locator("[data-scouting-profile-spider-season]");
+  await expect(seasonControl).toContainText("2025");
+  await seasonControl.selectOption("average");
+  await expect(seasonControl).toHaveValue("average");
+  await modal.getByRole("button", { name: "Close scouting profile" }).click();
+
   await page.locator('.scouting-tab[data-scouting-tab="comparison"]').click();
-  await page.locator("[data-scouting-comparison-player-search]").fill("Sheridan");
-  await expect(page.getByText("K. Sheridan", { exact: true })).toBeVisible();
+  const playerSearch = page.locator("[data-scouting-comparison-player-search]");
+  await playerSearch.fill("Sheridan");
+  await page.getByText("K. Sheridan", { exact: true }).click();
+  await playerSearch.fill("Candidate");
+  await page.getByText("A. Candidate", { exact: true }).click();
+  await page.getByText("Choose metrics", { exact: true }).click();
+  await page.locator('[data-scouting-comparison-metric-checkbox][value="xg"]').check();
+  const row = page.locator(".scouting-comparison-table-row").filter({ has: page.getByText("xG", { exact: true }) });
+  await expect(row).toContainText("P97");
+  await expect(row).toContainText("P84");
   expect(legacyRequests).toEqual([]);
 });
 

@@ -172,6 +172,16 @@ export function createScoutingDatasetImportClient(deps = {}) {
     const validation = validated.result?.validation || {};
     const checks = Array.isArray(validated.result?.checks) ? validated.result.checks : [];
     const status = String(validation.status || "blocked").toLowerCase();
+    if (status === "validated" && validated.result?.prepareBenchmarks === true) {
+      const metricIds = [...new Set(["minutes", "matches", "age", ...(database.metrics || []).map((metric) => metric.id)])];
+      for (let offset = 0; offset < metricIds.length; offset += 8) {
+        deps.onProgress?.({ phase: "validating", label: "Preparing benchmark data" });
+        const result = await deps.sendAction?.({
+          action: "prepareDatasetBenchmark", datasetVersionId: version.id, metricIds: metricIds.slice(offset, offset + 8),
+        }, { signal });
+        if (!result?.ok) return { ok: false, reason: result?.reason || "Scouting benchmarks could not be prepared." };
+      }
+    }
     return {
       ok: status === "validated",
       status,

@@ -505,7 +505,7 @@ async function resolveScoutingReadTables() {
     return getScoutingReadTables(scoutingActiveDatasetCache.version);
   }
   const result = await dbRequest(
-    "/scouting_dataset_versions?select=id,version_number,version_label,data_hash,staged_row_count,staged_metric_count,activated_at,status&status=eq.active&order=activated_at.desc&limit=1"
+    "/scouting_dataset_versions?select=id,version_number,version_label,data_hash,staged_row_count,staged_metric_count,activated_at,status&status=eq.active&organization_id=is.null&team_id=is.null&order=activated_at.desc&limit=1"
   );
   const version = result.ok && Array.isArray(result.payload) ? result.payload[0] || null : null;
   scoutingActiveDatasetCache = { updatedAt: now, version };
@@ -583,7 +583,7 @@ function getSeasonRowMetricPercentile(row = {}, metricId = "", values = [], dire
   return Math.max(1, Math.min(99, percentile));
 }
 
-function seasonRowToClientRecord(row = {}) {
+function seasonRowToClientRecord(row = {}, benchmarks = null, averageBenchmarks = null) {
   const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? row.metadata : {};
   return [
     normalizeString(row.record_key || row.id, MAX_ID_LENGTH),
@@ -606,10 +606,35 @@ function seasonRowToClientRecord(row = {}) {
     normalizeString(row.source_record_id, 160) || null,
     normalizeString(metadata.imageUrl || metadata.image_url, 220) || null,
     normalizeString(row.player_identity_key || metadata.playerIdentityId || metadata.player_identity_key || row.source_player_id, 160) || null,
-    metadata.sourceTrace || metadata.source_trace || {},
+    benchmarks === null
+      ? metadata.sourceTrace || metadata.source_trace || {}
+      : { ...(metadata.sourceTrace || metadata.source_trace || {}), versionedBenchmarks: benchmarks,
+        ...(averageBenchmarks ? { versionedAverageBenchmarks: averageBenchmarks } : {}) },
     metadata.metricQuality || metadata.metric_quality || {},
     normalizeDateValue(row.date_of_birth || metadata.dateOfBirth || metadata.date_of_birth),
   ];
+}
+
+async function versionedRowsToClientRecords(rows, readTables, includeBenchmarks = true, includeAverage = false) {
+  if (readTables.mode !== "versioned") {
+    return rows.map((row) => seasonRowToClientRecord(row));
+  }
+  if (!includeBenchmarks || !rows.length) return rows.map((row) => seasonRowToClientRecord(row, {}));
+  const result = await dbRequest("/rpc/get_scouting_record_benchmarks", {
+    method: "POST",
+    body: {
+      p_version: readTables.activeDatasetVersion.id,
+      p_record_ids: [...new Set((includeAverage ? rows.slice(1) : rows).map((row) => row.source_record_id))],
+      p_include_average: includeAverage,
+    },
+  });
+  if (!result.ok) throw Object.assign(new Error(result.reason), { status: result.status });
+  const ranks = includeAverage ? result.payload?.records : result.payload;
+  if (!rows.every((row) => Object.hasOwn(ranks || {}, row.source_record_id)) || (includeAverage && !result.payload?.average)) {
+    throw Object.assign(new Error("Scouting benchmarks are not available for the selected dataset."), { status: 503 });
+  }
+  return rows.map((row, index) => seasonRowToClientRecord(row, ranks[row.source_record_id],
+    includeAverage && index === 0 ? result.payload.average : null));
 }
 
 function stageSeasonRowToPlayer(row = {}) {
@@ -1017,7 +1042,7 @@ function normalizeMetricPayload(metrics = {}, qualityMap = {}) {
       const quality = entry && typeof entry === "object" && !Array.isArray(entry)
         ? normalizeMetricQuality(entry.quality)
         : normalizeMetricQuality(qualityMap[metricKey]);
-      if (!Number.isFinite(Number(value))) {
+      if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) {
         return [metricKey, { value: null, quality: "missing" }];
       }
       return [metricKey, { value: Number(value), quality }];
@@ -1136,13 +1161,14 @@ function addSeasonFilters(params, query = {}) {
 
 function getSeasonOrder(query = {}) {
   const sortMetricId = normalizeString(query.sortMetricId || query.sort, 120);
+  const tieBreak = "player_name.asc,source_record_id.asc";
   if (sortMetricId === "age") {
-    return "age.asc.nullslast,minutes.desc";
+    return `age.asc.nullslast,minutes.desc,${tieBreak}`;
   }
   if (sortMetricId === "matches") {
-    return "matches.desc.nullslast,minutes.desc";
+    return `matches.desc.nullslast,minutes.desc,${tieBreak}`;
   }
-  return "minutes.desc,player_name.asc";
+  return `minutes.desc,${tieBreak}`;
 }
 
 async function fetchSeasonRows(query = {}, readTables = null) {
@@ -1413,6 +1439,7 @@ async function fetchDatabaseSnapshot(query = {}) {
   const includeMetrics = ["1", "true", "yes"].includes(normalizeString(query.includeMetrics, 20).toLowerCase());
   const includeOptions = ["1", "true", "yes"].includes(normalizeString(query.includeOptions, 20).toLowerCase());
   const readTables = await resolveScoutingReadTables();
+  if (readTables.mode === "versioned") query = { ...query, limit: Math.min(50, asLimit(query.limit)) };
   const [metrics, rowsPayload, options] = await Promise.all([
     includeMetrics ? fetchMetrics(readTables) : Promise.resolve(null),
     fetchSeasonRows(query, readTables),
@@ -1421,7 +1448,7 @@ async function fetchDatabaseSnapshot(query = {}) {
   const limit = asLimit(query.limit);
   const offset = asOffset(query.offset);
   const rows = rowsPayload.rows || [];
-  const clientRecords = rows.map(seasonRowToClientRecord);
+  const clientRecords = await versionedRowsToClientRecords(rows, readTables, query.includeBenchmarks !== "0");
   const groupedRecords = groupClientRecordsByPerson(clientRecords, query);
   return {
     ok: true,
@@ -1949,7 +1976,7 @@ async function fetchPlayerSeasonHistory(row = {}, readTables = null) {
 }
 
 function buildPlayerProfileSummary(row = {}, seasonRows = []) {
-  const clientRows = seasonRows.map(seasonRowToClientRecord);
+  const clientRows = seasonRows.map((season) => seasonRowToClientRecord(season));
   const clubs = uniqueBy(
     seasonRows
       .map((seasonRow) => ({
@@ -2012,13 +2039,18 @@ async function fetchPlayerProfile(query = {}) {
       reason: error?.message || "Football Science DB link is unavailable.",
     })),
   ]);
+  const versioned = readTables.mode === "versioned";
+  const history = versioned && !seasonRows.some((season) => season.source_record_id === row.source_record_id)
+    ? [...seasonRows, row]
+    : seasonRows;
+  const [record, ...seasons] = await versionedRowsToClientRecords([row, ...history], readTables, true, versioned);
   return {
     ok: true,
     schema: SCOUTING_DATABASE_SCHEMA,
     mode: "database",
-    record: seasonRowToClientRecord(row),
+    record,
     player: playerRowToClient(playerRow || stageSeasonRowToPlayer(row)),
-    seasons: seasonRows.map(seasonRowToClientRecord),
+    seasons,
     profileSummary: buildPlayerProfileSummary(row, seasonRows),
     footballScienceDb,
     row,
@@ -2815,6 +2847,10 @@ async function handleScoutingPost(req, res, actor) {
   }
   if (action === "validateDatasetImport") {
     const result = await datasetImports.validateDatasetImport(body, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 400, result);
+  }
+  if (action === "prepareDatasetBenchmark") {
+    const result = await datasetImports.prepareDatasetBenchmark(body, actor);
     return sendJson(res, result.ok ? 200 : result.status || 400, result);
   }
   if (action === "publishDatasetImport") {

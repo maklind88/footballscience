@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { readScoutingVersionedBenchmark } from "../src/modules/scouting/scouting-versioned-benchmarks.mjs";
 
 const require = createRequire(import.meta.url);
 const { _private } = require("../api/_lib/scouting-database.js");
@@ -60,4 +61,16 @@ test("an uncounted full second page keeps Next enabled using the raw row offset"
   expect(_private.buildScoutingDatabasePage({ limit: 20, offset: 40, rowCount: 8, returned: 8, total: null })).toMatchObject({
     total: null, nextOffset: null, hasMore: false,
   });
+});
+
+test("versioned ranks use each cohort's own sample and never reuse ranks for a synthetic average", () => {
+  const trace = { versionedBenchmarks: { xg: { p: [3515, 97], ls: [40, 84], l: [480, 92] } } };
+  expect(readScoutingVersionedBenchmark(trace, "xg", "position")).toEqual({ sample: 3515, rank: 97 });
+  expect(readScoutingVersionedBenchmark(trace, "xg", "league-season-position")).toEqual({ sample: 40, rank: 84 });
+  expect(readScoutingVersionedBenchmark(trace, "xa", "position")).toEqual({ sample: 0, rank: null });
+  expect(readScoutingVersionedBenchmark({ ...trace, spiderSeasonMode: "all-seasons-average" }, "xg", "position")).toEqual({ sample: 0, rank: null });
+  const average = { ...trace, spiderSeasonMode: "all-seasons-average", versionedAverageBenchmarks: { xg: { p: [3515, 90] } } };
+  expect(readScoutingVersionedBenchmark(average, "xg", "position")).toEqual({ sample: 3515, rank: 90 });
+  expect(readScoutingVersionedBenchmark(average, "xg", "league-season-position")).toEqual({ sample: 0, rank: null });
+  expect(readScoutingVersionedBenchmark({}, "xg", "position")).toBeNull();
 });

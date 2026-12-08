@@ -119,7 +119,7 @@ export function createScoutingProfileModalController(deps = {}) {
       return;
     }
     clearPostOpenGuard();
-    if (normalizeText(state.profileTab, 40) === "overview") {
+    if (normalizeText(state.profileTab, 40) === "overview" && deps.needsPostOpenOverview?.() !== false) {
       deps.renderProfileModal?.(targetId);
     }
     deps.writeState?.({ syncCentral: false });

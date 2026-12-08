@@ -71,6 +71,7 @@ function focusComparisonSearch(deps = {}) {
 export function createScoutingComparisonActions(deps = {}) {
   let searchTimer = 0;
   let searchCache = { key: "", status: "idle", records: [], error: "", promise: null };
+  const selectedRecords = new Map();
 
   function getSearchCache() {
     return searchCache;
@@ -92,7 +93,7 @@ export function createScoutingComparisonActions(deps = {}) {
     if (!id) {
       return null;
     }
-    return (Array.isArray(searchCache.records) ? searchCache.records : []).find((record) => getComparisonRecordId(deps, record) === id) || null;
+    return searchCache.records.find((record) => getComparisonRecordId(deps, record) === id) || selectedRecords.get(id) || null;
   }
 
   function addPlayer(recordId) {
@@ -100,7 +101,7 @@ export function createScoutingComparisonActions(deps = {}) {
     if (!id || !canMutate(deps)) {
       return { changed: false, recordId: id, status: id ? "blocked" : "empty" };
     }
-    const record = deps.getRecordById?.(id) || getCachedRecordById(id);
+    const record = getCachedRecordById(id) || deps.getRecordById?.(id);
     if (record) {
       deps.rememberRecordSnapshot?.(record);
     }
@@ -118,6 +119,10 @@ export function createScoutingComparisonActions(deps = {}) {
       return { changed: false, recordId: id, status: "full" };
     }
     nextPlayerIds[targetIndex] = id;
+    if (record) selectedRecords.set(id, record);
+    for (const key of selectedRecords.keys()) {
+      if (!nextPlayerIds.includes(key)) selectedRecords.delete(key);
+    }
     deps.setComparisonLab?.({ ...lab, playerIds: nextPlayerIds });
     deps.setPlayerSearchQuery?.("");
     deps.setCandidatesOpen?.(false);
@@ -133,6 +138,7 @@ export function createScoutingComparisonActions(deps = {}) {
     }
     const lab = normalizeScoutingComparisonLab(deps.getComparisonLab?.());
     const nextPlayerIds = lab.playerIds.map((playerId) => (playerId === id ? "" : playerId));
+    selectedRecords.delete(id);
     deps.setComparisonLab?.({ ...lab, playerIds: nextPlayerIds });
     deps.setCandidatesOpen?.(true);
     deps.renderWorkspace?.({ preserveFocus: true });
@@ -183,7 +189,8 @@ export function createScoutingComparisonActions(deps = {}) {
           }
           const remoteRecords = Array.isArray(database?.records) ? database.records : [];
           const recordMap = new Map();
-          [...localRecords, ...remoteRecords].forEach((record) => {
+          const mergedRecords = database?.source === "api" ? [...remoteRecords, ...localRecords] : [...localRecords, ...remoteRecords];
+          mergedRecords.forEach((record) => {
             const recordId = getComparisonRecordId(deps, record);
             if (recordId && !recordMap.has(recordId)) {
               recordMap.set(recordId, record);

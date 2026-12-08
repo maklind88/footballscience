@@ -408,6 +408,10 @@
   background: #f5f5f7;
 }
 
+#scoutingWorkspace .scouting-database-advanced-filters {
+  contain: layout;
+}
+
 #scoutingWorkspace .scouting-record-grid {
   gap: 0;
 }
@@ -426,6 +430,10 @@
 #scoutingWorkspace .scouting-record-card:hover {
   border-color: var(--scout-line);
   background: #f8faf9;
+}
+
+#scoutingWorkspace .scouting-record-card:nth-child(-n+4) {
+  content-visibility: visible;
 }
 
 #scoutingWorkspace :where(.scouting-database-paging button, .scouting-record-more-menu summary) {

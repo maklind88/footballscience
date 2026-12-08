@@ -70,14 +70,17 @@ export function createScoutingApiProfileService(deps = {}) {
     renderPanel(id, null, "loading", "");
     const loadPromise = Promise.resolve(deps.fetchApi?.({ action: "profile", recordId: id }))
       .then((response) => {
+        if (getCacheEntry(id)?.promise !== loadPromise) return null;
         if (!response?.ok) {
           throw new Error(response?.reason || "Could not load master player record.");
         }
         const entry = setCacheEntry(id, createInitialEntry("ready", response.result || null, "", null));
+        deps.registerProfile?.(id, entry?.profile);
         renderPanel(id, entry?.profile || null, "ready", "");
         return entry?.profile || null;
       })
       .catch((error) => {
+        if (getCacheEntry(id)?.promise !== loadPromise) return null;
         const message = error?.message || "Could not load master player record.";
         setCacheEntry(id, createInitialEntry("error", null, message, null));
         renderPanel(id, null, "error", message);

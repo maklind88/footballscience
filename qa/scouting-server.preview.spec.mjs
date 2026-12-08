@@ -59,6 +59,7 @@ test("authenticated Scouting Preview uses bounded versioned reads without the le
   const login = await page.request.post(new URL("/api/client-config", preview).href, {
     headers: { "x-vercel-trusted-oidc-idp-token": oidcToken },
     data: { email: username, password },
+    maxRedirects: 0,
   });
   const loginPayload = await login.json().catch(() => ({}));
   expect(login.ok(), loginPayload?.reason || "Preview login failed.").toBe(true);
@@ -122,6 +123,13 @@ test("authenticated Scouting Preview uses bounded versioned reads without the le
   expect(proof.profile.status, JSON.stringify(proof.profile.payload)).toBe(200);
   expect(proof.profile.payload.ok).toBe(true);
   expect(proof.profile.payload.seasons.length).toBeGreaterThan(0);
+  const profileBenchmarks = proof.profile.payload.record?.[20]?.versionedBenchmarks;
+  const resultBenchmarks = proof.search.payload.records[0]?.[20]?.versionedBenchmarks;
+  expect(Object.keys(profileBenchmarks || {}).length).toBeGreaterThan(0);
+  expect(profileBenchmarks).toEqual(resultBenchmarks);
+  const averageMinutes = proof.profile.payload.record?.[20]?.versionedAverageBenchmarks?.minutes;
+  expect(averageMinutes?.p?.[0]).toBeGreaterThan(0);
+  expect(averageMinutes.ls).toBeUndefined();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const widths = await page.evaluate(() => ({

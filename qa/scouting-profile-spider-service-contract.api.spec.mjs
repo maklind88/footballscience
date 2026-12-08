@@ -160,6 +160,12 @@ test("Scouting profile spider service builds minutes-weighted average records", 
   });
 });
 
+test("Scouting averages omit missing metric values but retain real zeros", () => {
+  const { service } = createHarness();
+  const samples = [{ value: null, minutes: 3000 }, { value: 0, minutes: 1000 }, { value: 6, minutes: 2000 }];
+  expect(service.getWeightedAverageValue(samples, (row) => row.value, (row) => row.minutes)).toBe(4);
+});
+
 test("Scouting profile spider service creates latest, season, fallback, and average contexts", () => {
   const latestHarness = createHarness();
   expect(latestHarness.service.getContext(latestHarness.rows[0], latestHarness.rows, "role-cf")).toMatchObject({

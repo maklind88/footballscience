@@ -208,7 +208,7 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
   const playerRecords = uniquePlayerIds
     .map((recordId) => ({
       recordId,
-      record: getScoutingRecordById(recordId) || getScoutingComparisonCachedRecordById(recordId),
+      record: getScoutingComparisonCachedRecordById(recordId) || getScoutingRecordById(recordId),
     }))
     .filter(({ record }) => Boolean(record));
   const canCompare = playerRecords.length >= 2;
@@ -260,7 +260,7 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
         })
         .sort((a, b) => (b.metricScore || 0) - (a.metricScore || 0) || (b.selectedPercentile || 0) - (a.selectedPercentile || 0))
     : [];
-  const comparisonRecommendation = comparisonDecisionRows[0];
+  const comparisonRecommendation = comparisonDecisionRows.find((entry) => Number.isFinite(entry.metricScore));
   const comparisonMetricRows = canScoreCompare
     ? selectedMetricOptions
         .map((selectedMetric) => {

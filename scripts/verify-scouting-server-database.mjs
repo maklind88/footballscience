@@ -57,8 +57,9 @@ const status = await get("/api/scouting?action=status");
 assert.equal(status.payload?.dataset?.readMode, "versioned");
 assert.equal(status.payload?.dataset?.rowCount, 24_351);
 assert.equal(status.payload?.dataset?.metricCount, 100);
+assert.equal(status.payload?.dataset?.benchmarksReady, true);
 
-const page = await get("/api/scouting?action=database&league=NWSL&season=2026&limit=20&includeMetrics=1&includeTotal=1");
+const page = await get("/api/scouting?action=database&league=NWSL&season=2026&limit=20&includeMetrics=1&includeTotal=1&includeBenchmarks=0");
 assert.equal(page.payload?.source, "api");
 assert.equal(page.payload?.records?.length, 20);
 assert.equal(page.payload?.page?.total, 356);
@@ -67,7 +68,7 @@ assert.equal(page.payload?.metrics?.length, 100);
 const search = await get("/api/scouting?action=search&query=Sheridan&season=2026&limit=20&includeTotal=1");
 assert.ok(search.payload?.records?.some((record) => String(record?.[1] || "").includes("Sheridan")));
 
-const metricFilter = await get("/api/scouting?action=database&league=NWSL&season=2026&metricIds=xg&metricMin=75&limit=20&includeTotal=1");
+const metricFilter = await get("/api/scouting?action=database&league=NWSL&season=2026&metricIds=xg&metricMin=75&limit=20&includeTotal=1&includeBenchmarks=0");
 assert.equal(metricFilter.payload?.records?.length, 20);
 assert.ok(metricFilter.payload?.page?.total > 20);
 
@@ -75,6 +76,16 @@ const recordId = search.payload.records[0][0];
 const profile = await get(`/api/scouting?action=profile&recordId=${encodeURIComponent(recordId)}`);
 assert.equal(profile.payload?.ok, true);
 assert.ok(profile.payload?.seasons?.length >= 1);
+const benchmarks = profile.payload.record?.[20]?.versionedBenchmarks;
+assert.ok(Object.keys(benchmarks || {}).length > 0);
+assert.deepEqual(benchmarks, search.payload.records[0]?.[20]?.versionedBenchmarks);
+const averageMinutes = profile.payload.record?.[20]?.versionedAverageBenchmarks?.minutes;
+assert.ok(averageMinutes?.p?.[0] > 0);
+assert.equal(averageMinutes.ls, undefined);
+
+const secondPage = await get("/api/scouting?action=database&league=NWSL&season=2026&limit=20&offset=20&includeTotal=0&includeBenchmarks=0");
+assert.equal(secondPage.payload.page.nextOffset, 40);
+assert.equal(secondPage.payload.page.hasMore, true);
 
 console.log(JSON.stringify({
   ok: true,

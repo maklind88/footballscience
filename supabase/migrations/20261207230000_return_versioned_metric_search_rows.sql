@@ -34,8 +34,9 @@ as $$
       on version.id = staged.dataset_version_id
      and version.status = 'active'
     where staged.validation_status <> 'blocked'
-      and (nullif(btrim(p_league), '') is null or lower(staged.league_name) = lower(btrim(p_league)))
-      and (nullif(btrim(p_team), '') is null or lower(staged.team_name) = lower(btrim(p_team)))
+      and version.organization_id is null and version.team_id is null
+      and (nullif(btrim(p_league), '') is null or staged.league_name = btrim(p_league))
+      and (nullif(btrim(p_team), '') is null or staged.team_name = btrim(p_team))
       and (nullif(btrim(p_season), '') is null or staged.season_label = btrim(p_season))
       and (nullif(btrim(p_position), '') is null or staged.position_text ilike '%' || btrim(p_position) || '%')
       and (p_min_minutes is null or staged.minutes >= p_min_minutes)
@@ -55,7 +56,7 @@ as $$
           then nullif(base.metrics -> metric.metric_key ->> 'value', '')::numeric
         when jsonb_typeof(base.metrics -> metric.metric_key) = 'number'
           then (base.metrics ->> metric.metric_key)::numeric
-        else null
+      else null
       end as metric_value
     from base
     cross join metric_keys requested
@@ -70,12 +71,11 @@ as $$
         99,
         greatest(
           1,
-          round(
-            cume_dist() over (
-              partition by position_group, metric_key
-              order by case when direction = 'lower' then -metric_value else metric_value end
-            ) * 100
-          )::integer
+          case when count(*) over (partition by position_group, metric_key) = 1 then 50
+          when direction = 'lower' then 101 - least(99, greatest(1, round(
+            cume_dist() over (partition by position_group, metric_key order by metric_value) * 100
+          )::integer))
+          else round(cume_dist() over (partition by position_group, metric_key order by metric_value) * 100)::integer end
         )
       ) as percentile
     from values_by_metric
@@ -94,7 +94,8 @@ as $$
           case when lower(coalesce(p_sort, '')) = 'age' then base.age end asc nulls last,
           case when lower(coalesce(p_sort, '')) = 'matches' then base.matches end desc nulls last,
           base.minutes desc,
-          base.player_name asc
+          base.player_name asc,
+          base.source_record_id asc
       ) as page_order
     from base
     join qualified using (source_record_id)

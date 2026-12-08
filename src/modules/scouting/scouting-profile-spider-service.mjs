@@ -87,7 +87,8 @@ export function createScoutingProfileSpiderService(deps = {}) {
   function getWeightedAverageValue(rows = [], getter, weightGetter = deps.getRecordMinutes) {
     const samples = rows
       .map((row) => {
-        const value = Number(getter(row));
+        const raw = getter(row);
+        const value = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
         const weight = Math.max(1, Number(weightGetter?.(row)) || 0);
         return Number.isFinite(value) ? { value, weight } : null;
       })
@@ -101,7 +102,7 @@ export function createScoutingProfileSpiderService(deps = {}) {
 
   function getAverageMetricQuality(rows = [], metricId) {
     const qualities = rows
-      .filter((row) => Number.isFinite(Number(deps.getMetricValue?.(row, metricId))))
+      .filter((row) => Number.isFinite(deps.getMetricValue?.(row, metricId)))
       .map((row) => deps.getMetricQuality?.(row, metricId))
       .filter((quality) => quality !== "missing");
     if (!qualities.length) {
@@ -159,7 +160,7 @@ export function createScoutingProfileSpiderService(deps = {}) {
       }
     });
     const averageMinutes = getWeightedAverageValue(sourceRows, deps.getRecordMinutes);
-    const averageMatches = getWeightedAverageValue(sourceRows, (row) => Number(row?.[recordIndex.matches]));
+    const averageMatches = getWeightedAverageValue(sourceRows, (row) => row?.[recordIndex.matches]);
     averageRecord[recordIndex.season] = "All seasons average";
     averageRecord[recordIndex.metrics] = averagedMetrics;
     averageRecord[recordIndex.metricQuality] = {
@@ -174,6 +175,9 @@ export function createScoutingProfileSpiderService(deps = {}) {
     }
     averageRecord[recordIndex.sourceTrace] = {
       ...(latest?.[recordIndex.sourceTrace] || {}),
+      ...(fallbackRecord?.[recordIndex.sourceTrace]?.versionedAverageBenchmarks
+        ? { versionedAverageBenchmarks: fallbackRecord[recordIndex.sourceTrace].versionedAverageBenchmarks }
+        : {}),
       spiderSeasonMode: "all-seasons-average",
       seasonCount: sourceRows.length,
       weightedBy: "minutes",
@@ -224,7 +228,7 @@ export function createScoutingProfileSpiderService(deps = {}) {
     const mode = storedMode === "season" && !selectedSeasonRow ? "latest" : storedMode;
     const sourceRecord =
       mode === "average"
-        ? buildMinutesWeightedAverageRecord(rows, latest)
+        ? buildMinutesWeightedAverageRecord(rows, record || latest)
         : mode === "season"
           ? selectedSeasonRow
           : latest;

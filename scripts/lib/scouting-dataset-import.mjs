@@ -262,6 +262,13 @@ export async function importScoutingDataset(options = {}) {
     const blockers = (validated?.checks || []).filter((check) => check.severity === "blocker" && check.status === "failed");
     throw new Error(blockers.map((check) => check.message).filter(Boolean).join(" ") || validated?.reason || "Scouting dataset validation failed.");
   }
+  if (typeof service.prepareDatasetBenchmark === "function") {
+    const metricIds = [...new Set(["minutes", "matches", "age", ...database.metrics.map((metric) => metric.id)])];
+    for (let offset = 0; offset < metricIds.length; offset += 8) {
+      const prepared = await service.prepareDatasetBenchmark({ datasetVersionId: version.id, metricIds: metricIds.slice(offset, offset + 8) }, actor);
+      if (!prepared?.ok) throw new Error(prepared?.reason || "Scouting benchmark preparation failed.");
+    }
+  }
   if (!publish) {
     return { ok: true, published: false, status: "validated", datasetVersionId: version.id, validation: validated.validation };
   }

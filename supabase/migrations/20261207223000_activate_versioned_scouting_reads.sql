@@ -68,7 +68,8 @@ from public.scouting_import_stage_records staged
 join public.scouting_dataset_versions version
   on version.id = staged.dataset_version_id
  and version.status = 'active'
-where staged.validation_status <> 'blocked';
+where staged.validation_status <> 'blocked'
+  and version.organization_id is null and version.team_id is null;
 
 create or replace view public.scouting_active_dataset_metrics
 with (security_invoker = true)
@@ -87,7 +88,8 @@ select
 from public.scouting_import_stage_metrics staged
 join public.scouting_dataset_versions version
   on version.id = staged.dataset_version_id
- and version.status = 'active';
+ and version.status = 'active'
+where version.organization_id is null and version.team_id is null;
 
 create or replace function public.get_scouting_filter_options()
 returns jsonb

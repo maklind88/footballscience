@@ -67,9 +67,6 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
           .join("")}
       </div>
       <aside class="scouting-shadow-side scouting-my-team-side">
-        <div class="scouting-shadow-card scouting-my-team-tools">
-          <button type="button" class="scouting-primary-button" data-open-scouting-role-models>${roleModelCount ? "Manage role models" : "Create role model"}</button>
-        </div>
         <div class="scouting-shadow-card">
           <div class="scouting-shadow-card-head">
             <div>
@@ -86,6 +83,9 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                   : `<p class="scouting-muted">No current squad players found in Player Profiles yet.</p>`
             }
           </div>
+        </div>
+        <div class="scouting-shadow-card scouting-my-team-tools">
+          <button type="button" class="scouting-secondary-button" data-open-scouting-role-models>${roleModelCount ? "Manage role models" : "Create role model"}</button>
         </div>
       </aside>
     </section>

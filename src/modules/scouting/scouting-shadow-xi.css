@@ -488,8 +488,8 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   --shadow-marking: var(--scout-pitch-lines);
   --shadow-tile-height: 54px;
   --shadow-tile-width: min(15.2%, 152px);
-  height: 452px;
-  min-height: 452px;
+  height: var(--scout-pitch-height);
+  min-height: var(--scout-pitch-height);
   border: 1px solid var(--scout-line);
   background: var(--scout-pitch-bg);
 }

@@ -968,6 +968,7 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
             documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             summaryAbovePitch: Boolean(summary && summary.bottom <= pitchRect.top),
             pitchBesideSquad: pitchRect.right <= side.left,
+            wholePitchVisible: pitchRect.bottom <= window.innerHeight,
             clippedRoles: roles.filter(({ rect }) => rect.left < pitchRect.left - 1 || rect.right > pitchRect.right + 1 ||
               rect.top < pitchRect.top - 1 || rect.bottom > pitchRect.bottom + 1).map(({ id }) => id),
             collisions,
@@ -978,6 +979,7 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
           documentOverflow: 0,
           summaryAbovePitch: true,
           pitchBesideSquad: true,
+          wholePitchVisible: true,
           clippedRoles: [],
           collisions: [],
         });
@@ -1055,7 +1057,7 @@ test("Scouting mobile squad boards stack without visual overflow", async ({ page
       overlapsContent: Boolean(tablistRect && contentRect && tablistRect.bottom > contentRect.top + 1),
     };
   });
-  expect(navigationGeometry).toEqual({ count: 6, rows: 2, clipped: 0, hidden: 0, overlapsContent: false });
+  expect(navigationGeometry).toEqual({ count: 6, rows: 1, clipped: 0, hidden: 0, overlapsContent: false });
 
   const expectMobileBoardGeometry = async ({ tabId, pitchSelector, sideSelector }) => {
     const tab = page.locator(`.scouting-tab[data-scouting-tab="${tabId}"]`).first();

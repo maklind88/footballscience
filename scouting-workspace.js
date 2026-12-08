@@ -1,6 +1,13 @@
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { renderScoutingComparisonSelection, syncScoutingComparisonSelection } from "./src/modules/scouting/scouting-comparison-selection.mjs";
-import { getScoutingDatabaseCountries, renderScoutingDatabaseCountries } from "./src/modules/scouting/scouting-player-country.mjs";
+import {
+  getScoutingCountryFilterOptions,
+  getScoutingDatabaseCountries,
+  getScoutingRecordCountryTokens,
+  matchesScoutingCountryToken,
+  normalizeScoutingCountryFilter,
+  renderScoutingDatabaseCountries,
+} from "./src/modules/scouting/scouting-player-country.mjs";
 import { readScoutingVersionedBenchmark } from "./src/modules/scouting/scouting-versioned-benchmarks.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
@@ -152,6 +159,9 @@ let scoutingFilteredDatabaseNavigationCache = {
   indexById: new Map(),
 };
 const scoutingDatabaseFilterService = createScoutingDatabaseFilterService({
+  matchesRecordCountry: (record, country) => getScoutingRecordCountryTokens(
+    getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record)
+  ).some((token) => matchesScoutingCountryToken(token, country)),
   getScoutingDatabase,
   ensureScoutingState,
   normalizeScoutingDatabaseFilters,
@@ -2050,6 +2060,7 @@ function normalizeScoutingDatabaseFilters(filters = {}) {
     query: normalizeScoutingText(filters.query, 120),
     league: normalizeScoutingLeague(filters.league) || "all",
     team: normalizeScoutingText(filters.team, 160) || "all",
+    country: normalizeScoutingCountryFilter(filters.country),
     season: normalizeScoutingText(filters.season, 80) || "all",
     position: normalizeScoutingText(filters.position, 40) || "all",
     minMinutes: Number.isFinite(minMinutes) && minMinutes >= 0 ? Math.round(minMinutes) : 0,
@@ -2220,6 +2231,7 @@ function getScoutingApiQueryFromState() {
     query: filters.query || "",
     league: filters.league === "all" ? "" : filters.league,
     team: filters.team === "all" ? "" : filters.team,
+    country: filters.country === "all" ? "" : filters.country,
     season: filters.season === "all" ? "" : filters.season,
     position: filters.position === "all" ? "" : filters.position,
     minMinutes: filters.minMinutes || 0,
@@ -2243,6 +2255,7 @@ function getScoutingWorkerQueryFromState() {
   const hasWorkerOptions =
     Array.isArray(options?.leagues) &&
     Array.isArray(options?.teams) &&
+    Array.isArray(options?.countryTokens) && !getScoutingDatabase()?.page?.preview &&
     Array.isArray(options?.seasons) &&
     Array.isArray(options?.positions);
   return {
@@ -2257,6 +2270,7 @@ function shouldUseScoutingWorkerPreviewFirst(filters = normalizeScoutingDatabase
     !filters.query &&
     filters.league === "all" &&
     filters.team === "all" &&
+    filters.country === "all" &&
     filters.season === "all" &&
     filters.position === "all" &&
     !filters.minMinutes &&
@@ -2943,7 +2957,7 @@ async function loadScoutingDatabaseWithApi(options = {}) {
   if (!database) {
     throw new Error(response.result?.reason || "Scouting database API is not enabled.");
   }
-  if (!scoutingDatabaseOptionCache && !response.result?.options) {
+  if (!database.options) {
     void loadScoutingDatabaseFilterOptions().then(() => {
       if (ui.scoutingWorkspace) {
         renderScoutingWorkspace({ preserveFocus: true });
@@ -2991,6 +3005,8 @@ function loadScoutingDatabaseFilterOptions() {
       const seasons = Array.isArray(rawOptions.seasons) ? rawOptions.seasons.filter(Boolean) : [];
       const positions = Array.isArray(rawOptions.positions) ? rawOptions.positions.filter(Boolean) : [];
       const normalized = {
+        countryTokens: Array.isArray(rawOptions.countryTokens) ? rawOptions.countryTokens : [],
+        countries: getScoutingCountryFilterOptions(rawOptions.countryTokens),
         leagues: [...new Set(leagues.map((item) => normalizeScoutingLeague(item)).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b))),
         teams: [...new Set(teams.map((item) => String(item).trim()).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b))),
         seasons: [...new Set(seasons.map((item) => String(item).trim()).filter(Boolean))].sort((a, b) => String(b).localeCompare(String(a))),
@@ -3941,7 +3957,7 @@ function getScoutingComparisonActions() {
     getRecordNationality: getScoutingRecordNationality,
     getRecordPosition: getScoutingRecordPosition,
     getRecordTeam: getScoutingRecordTeam,
-    getWorkerQueryFromState: getScoutingWorkerQueryFromState,
+    getWorkerQueryFromState: () => ({ ...getScoutingWorkerQueryFromState(), country: "all" }),
     normalizeText: normalizeScoutingText,
     rememberRecordSnapshot: rememberScoutingRecordSnapshot,
     renderComparisonWorkspace: renderScoutingComparisonWorkspace,
@@ -4985,6 +5001,7 @@ function getScoutingDatabaseOptions() {
     Array.isArray(database.options.positions)
   ) {
     scoutingDatabaseOptionCache = {
+      countries: getScoutingCountryFilterOptions(database.options.countryTokens),
       leagues: database.options.leagues,
       teams: database.options.teams,
       seasons: database.options.seasons,
@@ -4996,6 +5013,7 @@ function getScoutingDatabaseOptions() {
   const teams = new Set();
   const seasons = new Set();
   const positions = new Set();
+  const countryTokens = new Set();
   for (const record of database?.records || []) {
     const league = getScoutingRecordLeague(record);
     const team = getScoutingRecordTeam(record);
@@ -5010,8 +5028,11 @@ function getScoutingDatabaseOptions() {
       seasons.add(season);
     }
     getScoutingPositionTokens(record).forEach((token) => positions.add(token));
+    getScoutingRecordCountryTokens(getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record))
+      .forEach((token) => countryTokens.add(token));
   }
   scoutingDatabaseOptionCache = {
+    countries: getScoutingCountryFilterOptions([...countryTokens]),
     leagues: [...leagues].sort((a, b) => a.localeCompare(b)),
     teams: [...teams].sort((a, b) => a.localeCompare(b)),
     seasons: [...seasons].sort((a, b) => String(b).localeCompare(String(a))),
@@ -10734,6 +10755,7 @@ function renderScoutingUniversalSearch() {
 function renderScoutingDatabaseFilterBarMarkup(filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters)) {
   return renderScoutingDatabaseFilterBar(filters, {
     escapeHtml,
+    getCountryLabel: (id) => (getScoutingDatabaseOptions().countries || []).find((option) => option.id === id)?.label || id,
     getMarketStatusLabel: (value) => getScoutingMarketStatusFilterOptions().find((option) => option.value === value)?.label || value,
     getMetricLabel: (metricId) => getScoutingMetric(metricId)?.label || metricId,
     getRoleProfileLabel: (roleProfileId) => getScoutingRoleProfileById(roleProfileId)?.label || roleProfileId,
@@ -10753,6 +10775,7 @@ function renderScoutingDatabaseControls() {
   const state = ensureScoutingState();
   const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
   const options = getScoutingDatabaseOptions();
+  const countries = options.countries || [];
   const metricOptions = getScoutingMetricOptions();
   const selectedMetricIds = Array.isArray(filters.metricIds) && filters.metricIds.length
     ? filters.metricIds
@@ -10816,6 +10839,15 @@ function renderScoutingDatabaseControls() {
           <select data-scouting-filter="season">
             <option value="all">All seasons</option>
             ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
+          </select>
+        </label>
+        <label>
+          <span>Country</span>
+          <select data-scouting-filter="country">
+            <option value="all">All countries</option>
+            ${filters.country !== "all" && !countries.some(({ id }) => id === filters.country)
+              ? `<option value="${escapeHtml(filters.country)}" selected>${escapeHtml(filters.country)}</option>` : ""}
+            ${countries.map(({ id, label }) => `<option value="${escapeHtml(id)}"${filters.country === id ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
           </select>
         </label>
       </div>

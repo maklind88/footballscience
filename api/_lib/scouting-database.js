@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const countryHelpers = import("../../src/modules/scouting/scouting-player-country.mjs");
 const { parseJsonBody, readConfig, sendJson, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 const { appendAuditLog } = require("./audit-log.js");
 const { fetchFootballScienceProfileForScoutingRecord } = require("./football-science-db.js");
@@ -1126,6 +1127,9 @@ function addSeasonFilters(params, query = {}) {
   const minAge = normalizeNumber(query.minAge, null);
   const maxAge = normalizeNumber(query.maxAge, null);
   const textQuery = safeIlike(query.query);
+  if (query.countryTokens?.length) {
+    params.set("country_tokens", `ov.{${query.countryTokens.map((token) => JSON.stringify(token)).join(",")}}`);
+  }
   if (league && league !== "all") {
     if (/^Scotland SWPL$/i.test(league)) {
       params.set("league_name", "ilike.*Scotland SWPL*");
@@ -1274,6 +1278,7 @@ async function fetchVersionedMetricFilteredSeasonRows(query = {}, metricIds = []
   const result = await dbRequest("/rpc/search_active_scouting_metric_records", {
     method: "POST",
     body: {
+      ...(query.countryTokens?.length ? { p_country_tokens: query.countryTokens } : {}),
       p_metric_keys: metricIds,
       p_min_percentile: metricMin,
       p_league: normalizeString(query.league, 180).toLowerCase() === "all" ? null : normalizeScoutingLeague(query.league) || null,
@@ -1361,6 +1366,7 @@ async function fetchDatabaseFilterOptions(readTables = null) {
   }
   const payload = result.payload && typeof result.payload === "object" ? result.payload : {};
   const options = {
+    countryTokens: uniqueNormalized(payload.countryTokens || [], 120),
     leagues: uniqueNormalized(payload.leagues || []).map(normalizeScoutingLeague).filter(Boolean).sort((a, b) => a.localeCompare(b)),
     teams: uniqueNormalized(payload.teams || []).sort((a, b) => a.localeCompare(b)),
     seasons: uniqueNormalized(payload.seasons || [], 80).sort((a, b) => String(b).localeCompare(String(a))),
@@ -1439,6 +1445,18 @@ async function fetchDatabaseSnapshot(query = {}) {
   const includeMetrics = ["1", "true", "yes"].includes(normalizeString(query.includeMetrics, 20).toLowerCase());
   const includeOptions = ["1", "true", "yes"].includes(normalizeString(query.includeOptions, 20).toLowerCase());
   const readTables = await resolveScoutingReadTables();
+  if (query.country && query.country !== "all") {
+    const { getScoutingCountryMatchingTokens, normalizeScoutingCountryFilter } = await countryHelpers;
+    const country = normalizeScoutingCountryFilter(query.country);
+    const countryOptions = await fetchDatabaseFilterOptions(readTables);
+    query = { ...query, countryTokens: getScoutingCountryMatchingTokens(countryOptions.countryTokens, country) };
+    if (!query.countryTokens.length) {
+      // A saved filter may refer to a country absent from the new active version.
+      query.countryTokens = ["__no_matching_country__"];
+    }
+  } else {
+    query = { ...query, countryTokens: [] };
+  }
   if (readTables.mode === "versioned") query = { ...query, limit: Math.min(50, asLimit(query.limit)) };
   const [metrics, rowsPayload, options] = await Promise.all([
     includeMetrics ? fetchMetrics(readTables) : Promise.resolve(null),

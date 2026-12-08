@@ -46,6 +46,7 @@ export function getScoutingDatabaseActiveFilters(filters = {}, options = {}) {
   add("query", "Search", query ? `“${query}”` : "");
   if (filters.league && filters.league !== "all") add("league", "League", filters.league);
   if (filters.team && filters.team !== "all") add("team", "Team", filters.team);
+  if (filters.country && filters.country !== "all") add("country", "Country", options.getCountryLabel?.(filters.country) || filters.country);
   if (filters.season && filters.season !== "all") add("season", "Season", filters.season);
   if (filters.position && filters.position !== "all") add("position", "Position", filters.position);
   if (marketStatus && marketStatus !== "all") {

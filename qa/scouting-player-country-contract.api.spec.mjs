@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { getScoutingDatabaseCountries, renderScoutingDatabaseCountries } from "../src/modules/scouting/scouting-player-country.mjs";
+import {
+  getScoutingCountryFilterOptions,
+  getScoutingCountryMatchingTokens,
+  getScoutingDatabaseCountries,
+  getScoutingRecordCountryTokens,
+  matchesScoutingCountryToken,
+  renderScoutingDatabaseCountries,
+} from "../src/modules/scouting/scouting-player-country.mjs";
 
 test("Scouting player countries resolve source aliases, preserve both passports and never use the club", () => {
   const value = getScoutingDatabaseCountries("United States, Mexico; MX", "Canada");
@@ -11,6 +18,16 @@ test("Scouting player countries resolve source aliases, preserve both passports 
   expect(getScoutingDatabaseCountries("England", "").countries[0]).toMatchObject({ code: "ENG" });
   expect(getScoutingDatabaseCountries("Korea Republic / C\u00f4te d'Ivoire", "").countries.map(({ code }) => code)).toEqual(["KR", "CI"]);
   expect(getScoutingDatabaseCountries("Bosnia and Herzegovina / Trinidad and Tobago", "").countries.map(({ code }) => code)).toEqual(["BA", "TT"]);
+});
+
+test("Scouting country options group aliases without losing exact membership", () => {
+  const dual = getScoutingRecordCountryTokens("United States; Mexico", "Canada");
+  expect(dual.some((token) => matchesScoutingCountryToken(token, "US"))).toBe(true);
+  expect(dual.some((token) => matchesScoutingCountryToken(token, "MX"))).toBe(true);
+  expect(dual.some((token) => matchesScoutingCountryToken(token, "CA"))).toBe(false);
+  expect(matchesScoutingCountryToken("Guinea-Bissau", "GN")).toBe(false);
+  expect(getScoutingCountryFilterOptions(["usa", "united states", "mexico"]).map(({ id }) => id)).toEqual(["MX", "US"]);
+  expect(getScoutingCountryMatchingTokens(["us", "usa", "united states", "mexico"], "US")).toEqual(["us", "usa", "united states"]);
 });
 
 test("Scouting player countries distinguish birth from citizenship and leave missing data unknown", () => {

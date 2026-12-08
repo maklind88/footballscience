@@ -63,6 +63,18 @@ test("an uncounted full second page keeps Next enabled using the raw row offset"
   });
 });
 
+test("Scout country membership uses array overlap before pagination and combines with other filters", () => {
+  const params = new URLSearchParams({ limit: "20", offset: "20" });
+  _private.addSeasonFilters(params, { countryTokens: ["mexico", "mx"], season: "2026", position: "CF" });
+  expect(Object.fromEntries(params)).toMatchObject({
+    country_tokens: 'ov.{"mexico","mx"}',
+    season_label: "eq.2026",
+    position_text: "ilike.*CF*",
+    limit: "20",
+    offset: "20",
+  });
+});
+
 test("versioned ranks use each cohort's own sample and never reuse ranks for a synthetic average", () => {
   const trace = { versionedBenchmarks: { xg: { p: [3515, 97], ls: [40, 84], l: [480, 92] } } };
   expect(readScoutingVersionedBenchmark(trace, "xg", "position")).toEqual({ sample: 3515, rank: 97 });

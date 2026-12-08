@@ -34,6 +34,7 @@ let filteredRecordCache = new Map();
 let dedupedRecordCache = new Map();
 let recordMetadataCache = new WeakMap();
 let recordByIdCache = { database: null, byId: new Map() };
+let countryHelpers;
 
 function normalizeText(value = "", limit = 120) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
@@ -588,6 +589,8 @@ function buildOptions(records = []) {
   const teams = new Set();
   const seasons = new Set();
   const positions = new Set();
+  const countries = new Set();
+  const countrySources = new Set();
   records.forEach((record) => {
     const metadata = getRecordMetadata(record);
     const { league, team, season } = metadata;
@@ -601,12 +604,20 @@ function buildOptions(records = []) {
       seasons.add(season);
     }
     metadata.positionTokens.forEach((token) => positions.add(token));
+    const passport = record[recordIndex.passportCountry] || "";
+    const birth = record[recordIndex.birthCountry] || "";
+    const key = JSON.stringify([passport, birth]);
+    if (!countrySources.has(key)) {
+      countrySources.add(key);
+      countryHelpers.getScoutingRecordCountryTokens(passport, birth).forEach((token) => countries.add(token));
+    }
   });
   optionCache = {
     leagues: [...leagues].sort((a, b) => a.localeCompare(b)),
     teams: [...teams].sort((a, b) => a.localeCompare(b)),
     seasons: [...seasons].sort((a, b) => String(b).localeCompare(String(a))),
     positions: [...positions].sort((a, b) => a.localeCompare(b)),
+    countryTokens: [...countries],
   };
   return optionCache;
 }
@@ -774,6 +785,7 @@ function normalizeQuery(query = {}) {
     queryNameSignature: searchQuery ? getPersonNameSignature(searchQuery) : null,
     league: normalizeLeague(query.league || "all") || "all",
     team: normalizeText(query.team || "all", 160) || "all",
+    country: countryHelpers.normalizeScoutingCountryFilter(query.country),
     season: normalizeText(query.season || "all", 80) || "all",
     position: normalizeText(query.position || "all", 80).toUpperCase() || "ALL",
     minMinutes: Math.max(0, Math.round(normalizeNumber(query.minMinutes, 0))),
@@ -796,6 +808,13 @@ function recordMatchesQuery(record, query) {
   }
   if (query.team && query.team !== "all" && getRecordTeam(record) !== query.team) {
     return false;
+  }
+  if (query.country !== "all") {
+    const metadata = getRecordMetadata(record);
+    metadata.countryIds ||= new Set(countryHelpers.getScoutingRecordCountryTokens(
+      record[recordIndex.passportCountry] || "", record[recordIndex.birthCountry] || ""
+    ).map(countryHelpers.getScoutingCountryId));
+    if (!metadata.countryIds.has(query.country)) return false;
   }
   if (query.season && query.season !== "all" && getRecordSeason(record) !== query.season) {
     return false;
@@ -883,6 +902,7 @@ function getFilteredRecordCacheKey(query) {
     query.query,
     query.league,
     query.team,
+    query.country,
     query.season,
     query.position,
     query.minMinutes,
@@ -992,6 +1012,7 @@ async function handleWorkerMessage(event) {
   }
   const requestId = Number(event.data.requestId) || 0;
   try {
+    countryHelpers ||= await import(`./src/modules/scouting/scouting-player-country.mjs${self.location.search}`);
     const fullScriptUrl = event.data.scriptUrl || "scouting-import-data.js";
     const previewScriptUrl = event.data.previewScriptUrl || "scouting-import-preview-data.js";
     if (event.data.type === "preview") {

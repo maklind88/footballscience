@@ -695,9 +695,9 @@ for (const mode of ["desktop", "mobile"]) {
 
     test("restores the same search, filter, page, row and focus", async ({ page }) => {
       const snapshotRequests = [];
-      const options = { leagues: ["NWSL"], seasons: ["2025", "2026"], teams: ["Test FC"], positions: ["CF"] };
+      const options = { leagues: ["NWSL"], seasons: ["2025", "2026"], teams: ["Test FC"], positions: ["CF"], countryTokens: ["united states", "mexico", "jamaica"] };
       const player = (i, season) => [`return-${i}`, `Maya Player ${i}`, "Test FC", "Test FC", "NWSL", season, "CF", 24, 20, 1600,
-        i === 1 ? "Jamaica" : "", i === 0 ? "United States, Mexico" : "", "", "", {}];
+        i % 3 === 1 ? "Jamaica" : "", i % 3 === 0 ? "United States, Mexico" : "", "", "", {}];
       await page.route("**/api/scouting**", (route) => {
         const params = new URL(route.request().url()).searchParams;
         const action = params.get("action");
@@ -711,10 +711,14 @@ for (const mode of ["desktop", "mobile"]) {
         if (action !== "snapshot") return route.fulfill({ json: { ...data, records: [] } });
         const offset = Number(params.get("offset"));
         const season = params.get("season") || "2026";
-        snapshotRequests.push({ offset, season, query: params.get("query") });
-        const records = Array.from({ length: 20 }, (_, i) => player(offset + i, season));
+        const country = params.get("country");
+        snapshotRequests.push({ offset, season, query: params.get("query"), country });
+        const pool = Array.from({ length: 120 }, (_, i) => player(i, season))
+          .filter((row) => country === "MX" || country === "US" ? Boolean(row[11]) : country === "JM" ? Boolean(row[10]) : true);
+        const records = pool.slice(offset, offset + 20);
+        const hasMore = offset + records.length < pool.length;
         return route.fulfill({ json: { ...data, options, records, metrics: [], page: {
-          offset, limit: 20, returned: 20, total: 40, hasMore: offset === 0, nextOffset: offset === 0 ? 20 : null,
+          offset, limit: 20, returned: records.length, total: pool.length, hasMore, nextOffset: hasMore ? offset + 20 : null,
         } } });
       });
       await seedScoutingAccess(page, { activeTab: "database" });
@@ -731,17 +735,27 @@ for (const mode of ["desktop", "mobile"]) {
       const flags = page.locator('[data-scouting-record-row="return-0"] .scouting-discovery-flag');
       await expect(flags).toHaveCount(2);
       await expect(flags.first()).toBeVisible();
-      await expect(page.getByTitle("Passport: United States, Mexico")).toBeVisible();
-      await expect(page.getByTitle("Birth country: Jamaica")).toBeVisible();
+      await expect(page.getByTitle("Passport: United States, Mexico").first()).toBeVisible();
+      await expect(page.getByTitle("Birth country: Jamaica").first()).toBeVisible();
       await expect(page.locator('[data-scouting-record-row="return-2"] .scouting-discovery-country')).toHaveAttribute("title", "Country not recorded");
       await expect(page.locator("[data-scouting-paging-slot]")).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       const season = page.locator('[data-scouting-filter="season"]');
       await season.selectOption("2025");
       await expect(page.locator(".scouting-record-season").first()).toHaveText("2025");
-      await page.getByRole("region", { name: "Player database controls" }).getByRole("button", { name: "Next", exact: true }).click();
-      const row = page.locator('[data-scouting-record-row="return-33"]');
-      const trigger = row.getByRole("button", { name: "Maya Player 33", exact: true });
+      const next = toolbar.getByRole("button", { name: "Next", exact: true });
+      await next.click();
+      await expect.poll(() => snapshotRequests.at(-1)?.offset).toBe(20);
+      const country = toolbar.getByRole("combobox", { name: "Country" });
+      for (const code of ["MX", "US"]) {
+        await country.selectOption(code);
+        await expect.poll(() => snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 0, country: code });
+        await expect(page.locator('[data-scouting-record-row="return-0"]')).toBeVisible();
+        await expect(page.locator('[data-scouting-record-row="return-1"]')).toHaveCount(0);
+      }
+      await next.click();
+      const row = page.locator('[data-scouting-record-row="return-96"]');
+      const trigger = row.getByRole("button", { name: "Maya Player 96", exact: true });
       await trigger.scrollIntoViewIfNeeded();
       const before = await row.evaluate((element) => ({
         top: element.getBoundingClientRect().top,
@@ -749,17 +763,17 @@ for (const mode of ["desktop", "mobile"]) {
       }));
       const searchCount = snapshotRequests.length;
       expect(before.scroll).toBeGreaterThan(300);
-      expect(snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 20 });
+      expect(snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 20, country: "US" });
 
       if (mode === "mobile") await trigger.tap();
       else await trigger.press("Enter");
-      const profile = page.getByRole("dialog", { name: "Maya Player 33" });
+      const profile = page.getByRole("dialog", { name: "Maya Player 96" });
       await expect(profile).toBeVisible();
       await expect(profile).not.toHaveAttribute("aria-busy", "true");
       if (mode === "mobile") await profile.getByRole("button", { name: "Close scouting profile" }).tap();
       else {
         await profile.getByRole("button", { name: "Next", exact: true }).click();
-        const nextProfile = page.getByRole("dialog", { name: "Maya Player 34" });
+        const nextProfile = page.getByRole("dialog", { name: "Maya Player 99" });
         await expect(nextProfile).toBeVisible();
         await expect(nextProfile).not.toHaveAttribute("aria-busy", "true");
         await nextProfile.getByRole("button", { name: "Back to database" }).click();
@@ -768,6 +782,7 @@ for (const mode of ["desktop", "mobile"]) {
       await expect(trigger).toBeFocused();
       await expect(search).toHaveValue("Maya");
       await expect(season).toHaveValue("2025");
+      await expect(country).toHaveValue("US");
       await expect.poll(() => row.evaluate((element) => ({
         top: element.getBoundingClientRect().top,
         scroll: window.footballScienceOverlayStability.getBackgroundScroller().scrollTop,
@@ -892,6 +907,41 @@ test("Scouting compare set hydrates saved players outside the current worker pag
   await expect(modeToggle).toBeEnabled({ timeout: 15_000 });
   await modeToggle.click();
   await expect(page.locator(".scouting-compare-set").first()).toContainText(offPageRecord.name, { timeout: 30_000 });
+});
+
+test("Scouting worker returns dual passports on either country without shipping all rows to the page", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const worker = new Worker("/scouting-database-worker.js");
+    let id = 0;
+    const query = (country) => new Promise((resolve, reject) => {
+      const requestId = ++id;
+      const receive = ({ data }) => {
+        if (data.requestId !== requestId) return;
+        worker.removeEventListener("message", receive);
+        if (data.type === "error") reject(new Error(data.message));
+        else resolve(data.database);
+      };
+      worker.addEventListener("message", receive);
+      worker.postMessage({
+        type: "query", requestId, query: { query: "Ordonez", country, limit: 20, includeOptions: "0", includeMetrics: "0" },
+      });
+    });
+    try {
+      const output = {};
+      for (const country of ["US", "MX", "CA"]) {
+        const { records, page } = await query(country);
+        output[country] = { names: records.map((record) => record[1]), limit: page.limit };
+      }
+      return output;
+    } finally {
+      worker.terminate();
+    }
+  });
+  expect(result.US.names).toContain("D. Ordonez");
+  expect(result.MX.names).toContain("D. Ordonez");
+  expect(result.CA.names).not.toContain("D. Ordonez");
+  expect(result.MX.limit).toBe(20);
 });
 
 test("Scouting My Team formation and squad placement stay stable", async ({ page }) => {

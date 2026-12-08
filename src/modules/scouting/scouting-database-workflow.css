@@ -289,7 +289,7 @@
 
 #scoutingWorkspace .scouting-database-quick-filters {
   align-items: end;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
 }
 
 #scoutingWorkspace .scouting-database-quick-filters > label > span {
@@ -458,6 +458,10 @@
 
   #scoutingWorkspace .scouting-database-toolbar .scouting-database-quick-filters > label {
     display: grid;
+  }
+
+  #scoutingWorkspace .scouting-database-quick-filters > label:last-child {
+    grid-column: 1 / -1;
   }
 
   #scoutingWorkspace .is-discovery-table > .scouting-record-table-head {

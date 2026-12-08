@@ -53,6 +53,7 @@ export function createScoutingDatabaseFilterService(deps = {}) {
     const isApi = databaseSource === "api";
     const isWorker = databaseSource === "worker";
     const isPaged = isApi || isWorker;
+    const localCountry = !isPaged && filters.country && filters.country !== "all" ? filters.country : "";
     ensureScoutingRecordLookupsReady();
     const query = filters.query.toLowerCase();
     const hasQuery = Boolean(query);
@@ -105,6 +106,7 @@ export function createScoutingDatabaseFilterService(deps = {}) {
       (!hasMetricMin || hasPagedMetricFilter);
     const isLocalSimplePageView =
       !isApi &&
+      !localCountry &&
       !hasQuery &&
       filters.team === "all" &&
       signalMode === "all" &&
@@ -136,6 +138,7 @@ export function createScoutingDatabaseFilterService(deps = {}) {
       query,
       filters.league,
       filters.team,
+      filters.country,
       filters.season,
       filters.position,
       filters.minMinutes,
@@ -279,6 +282,7 @@ export function createScoutingDatabaseFilterService(deps = {}) {
     const nextRecords = [...records]
       .filter((record) => {
         const recordId = getScoutingRecordId(record);
+        if (localCountry && !deps.matchesRecordCountry?.(record, localCountry)) return false;
         const group = getScoutingPositionGroup(record);
         if (selectedRoleGroups && !selectedRoleGroups.has(group)) {
           return false;

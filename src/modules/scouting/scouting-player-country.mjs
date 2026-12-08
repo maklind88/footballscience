@@ -20,17 +20,29 @@ const sourceAliases = new Map(Object.entries({
   "trinidad and tobago": "TT",
   "turkey": "TR",
   "united states minor outlying islands": "UM",
+  "usa": "US",
+  "u s a": "US",
+  "united states of america": "US",
+  "mex": "MX",
+  "can": "CA",
+  "uk": "GB",
+  "gbr": "GB",
+  "holland": "NL",
 }));
 
 const footballRegions = new Map([
-  ["england", { code: "ENG", subdivision: "gbeng" }],
-  ["scotland", { code: "SCO", subdivision: "gbsct" }],
-  ["wales", { code: "WAL", subdivision: "gbwls" }],
-  ["northern ireland", { code: "NIR" }],
+  ["england", { code: "ENG", label: "England", subdivision: "gbeng" }],
+  ["scotland", { code: "SCO", label: "Scotland", subdivision: "gbsct" }],
+  ["wales", { code: "WAL", label: "Wales", subdivision: "gbwls" }],
+  ["northern ireland", { code: "NIR", label: "Northern Ireland" }],
 ]);
+for (const region of [...footballRegions.values()]) {
+  footballRegions.set(region.code.toLowerCase(), region);
+}
 const nonCountryCodes = new Set(["AC", "CP", "DG", "EA", "EU", "EZ", "IC", "QO", "TA", "UN", "ZZ"]);
 const genericSources = new Set(["c america", "europe", "n", "n a", "unknown", "not available"]);
 const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const englishRegionNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 let englishRegionCodes;
 
 function countryKey(value) {
@@ -39,13 +51,12 @@ function countryKey(value) {
 
 function getEnglishRegionCodes() {
   if (englishRegionCodes) return englishRegionCodes;
-  const names = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
   englishRegionCodes = new Map();
   for (const first of letters) {
     for (const second of letters) {
       const code = first + second;
       if (nonCountryCodes.has(code)) continue;
-      const name = names.of(code);
+      const name = englishRegionNames.of(code);
       if (!name) continue;
       englishRegionCodes.set(code.toLowerCase(), code);
       englishRegionCodes.set(countryKey(name), code);
@@ -63,22 +74,65 @@ function renderFlag(code, subdivision) {
     : "";
 }
 
+export function getScoutingCountryTokens(source = "") {
+  return String(source ?? "").replace(/\bn\s*\/\s*a\b/gi, "").split(/[,;/]/)
+    .map((value) => value.trim()).filter((value) => countryKey(value) && !genericSources.has(countryKey(value)));
+}
+
+function identifyCountry(label, resolveLegacyCode = () => "") {
+  const key = countryKey(label);
+  const region = footballRegions.get(key);
+  const knownCodes = getEnglishRegionCodes();
+  const code = region?.code || sourceAliases.get(key) || knownCodes.get(key) || knownCodes.get(resolveLegacyCode(label).toLowerCase()) || "";
+  return { id: code || key, code, flag: renderFlag(code, region?.subdivision) };
+}
+
 function resolveCountries(source, resolveLegacyCode) {
   const countries = [];
   const seen = new Set();
-  for (const label of source.replace(/\bn\s*\/\s*a\b/gi, "").split(/[,;/]/).map((value) => value.trim()).filter(Boolean)) {
-    const key = countryKey(label);
-    if (!key || genericSources.has(key)) continue;
-    const region = footballRegions.get(key);
-    const knownCodes = getEnglishRegionCodes();
-    const legacyCode = resolveLegacyCode(label);
-    const code = region?.code || sourceAliases.get(key) || knownCodes.get(key) || knownCodes.get(legacyCode.toLowerCase()) || "";
-    const identity = code || key;
-    if (seen.has(identity)) continue;
-    seen.add(identity);
-    countries.push({ label, code, flag: renderFlag(code, region?.subdivision) });
+  for (const label of getScoutingCountryTokens(source)) {
+    const { id, code, flag } = identifyCountry(label, resolveLegacyCode);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    countries.push({ label, code, flag });
   }
   return countries;
+}
+
+export function normalizeScoutingCountryFilter(value = "") {
+  const key = countryKey(String(value ?? ""));
+  return /^[a-z]{2,3}$/.test(key) && key !== "all" ? key.toUpperCase() : key.slice(0, 80) || "all";
+}
+
+export function getScoutingRecordCountryTokens(passport = "", birth = "") {
+  const passports = getScoutingCountryTokens(passport);
+  return passports.length ? passports : getScoutingCountryTokens(birth);
+}
+
+export function getScoutingCountryFilterOptions(tokens = []) {
+  const options = new Map();
+  for (const token of new Set(tokens)) {
+    const id = getScoutingCountryId(token);
+    if (id === "all" || options.has(id)) continue;
+    const label = footballRegions.get(id.toLowerCase())?.label ||
+      (/^[A-Z]{2}$/.test(id) ? englishRegionNames.of(id) : "") ||
+      token.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+    options.set(id, { id, label });
+  }
+  return [...options.values()].sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+
+export function matchesScoutingCountryToken(token, filter) {
+  return getScoutingCountryId(token) === filter;
+}
+
+export function getScoutingCountryId(token) {
+  return normalizeScoutingCountryFilter(identifyCountry(token).id);
+}
+
+export function getScoutingCountryMatchingTokens(tokens, filter) {
+  return [...new Set(tokens.filter((token) => matchesScoutingCountryToken(token, filter))
+    .map((token) => token.trim().toLowerCase().replace(/\s+/g, " ")))];
 }
 
 export function getScoutingDatabaseCountries(passport = "", birth = "", resolveLegacyCode = () => "") {

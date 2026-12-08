@@ -8,6 +8,7 @@ function normalizeText(value = "", limit = 160) {
 function createHarness(overrides = {}) {
   const state = {
     activeTab: "database",
+    databaseFilters: { position: "CF", season: "2026", offset: 48 },
     shadowXi: {
       formation: "4-3-3",
       selectedSlotId: "",
@@ -139,6 +140,7 @@ test("Scouting Shadow XI actions select and clear slot focus", () => {
   expect(selected).toEqual({ changed: true, slotId: "rb", status: "updated" });
   expect(harness.state.activeTab).toBe("database");
   expect(harness.state.shadowXi.selectedSlotId).toBe("rb");
+  expect(harness.state.databaseFilters).toEqual({ position: "RB", season: "2026", offset: 0 });
   expect(harness.preferredSlotId).toBe("rb");
   expect(harness.calls.writes).toEqual([{ syncCentral: false }]);
   expect(harness.calls.activeRefreshes).toEqual([{ preserveFocus: true }]);

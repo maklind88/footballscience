@@ -42,10 +42,10 @@
   white-space: nowrap;
 }
 
-#scoutingWorkspace .scouting-shadow-summary-stats {
+#scoutingWorkspace .scouting-shadow-layout .scouting-shadow-summary-stats {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(74px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   margin: 0;
   overflow: hidden;
@@ -299,4 +299,185 @@ body.is-dark-mode #scoutingWorkspace .scouting-shadow-summary-stats div {
 
 body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .scouting-shadow-summary-stats dd) {
   color: #f3f7f5;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
+  --shadow-field: #173f37;
+  --shadow-marking: #a4c6b445;
+  --shadow-tile-height: 54px;
+  --shadow-tile-width: min(15.2%, 152px);
+  height: 452px;
+  min-height: 452px;
+  border: 1px solid #254b41;
+  background: var(--shadow-field);
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch::before {
+  inset: 4% 5%;
+  border: 1px solid var(--shadow-marking);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line {
+  pointer-events: none;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line.is-half {
+  inset-inline: 5%;
+  background: var(--shadow-marking);
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line.is-half::after {
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--shadow-marking);
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line:is(.is-box-top, .is-box-bottom) {
+  inset-inline: 32%;
+  height: 15%;
+  border-color: var(--shadow-marking);
+  border-radius: 0;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line.is-box-top { top: 4%; }
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-pitch-line.is-box-bottom { bottom: 4%; }
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.scouting-my-team-slot {
+  top: clamp(36px, var(--y), calc(100% - 36px));
+  left: clamp(var(--shadow-tile-width) / 2 + 6px, var(--x), 100% - var(--shadow-tile-width) / 2 - 6px);
+  width: var(--shadow-tile-width);
+  min-width: 0;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-pitch-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 3px;
+  width: 100%;
+  height: var(--shadow-tile-height);
+  min-width: 0;
+  min-height: var(--shadow-tile-height);
+  padding: 4px 8px;
+  border: 1px solid #bad5cb;
+  border-radius: 7px;
+  background: #f4faf7;
+  color: #162c26;
+  text-align: left;
+  box-shadow: 0 2px 6px #071b1645;
+  backdrop-filter: none;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target {
+  border: 1px dashed #93b8a8;
+  background: #214a40;
+  color: #e5f2ea;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target:hover,
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-selected .scouting-shadow-find-target {
+  border: 1px solid #c5e4d6;
+  background: #2d594e;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile :is(.scouting-shadow-tile-role, .scouting-shadow-tile-label) {
+  display: block;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-role {
+  justify-self: start;
+  padding-inline: 3px;
+  background: #dcece5;
+  color: #194638;
+  font-size: 10px;
+  font-weight: 720;
+  line-height: 18px;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target .scouting-shadow-tile-role {
+  background: #b0d1c21c;
+  color: #f2fbf6;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-label {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 670;
+  line-height: 21px;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target .scouting-shadow-tile-label {
+  font-weight: 520;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-tile-add {
+  font-size: 16px;
+  line-height: 1;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-slot-depth-count {
+  min-height: 20px;
+  min-width: 22px;
+  padding-inline: 4px;
+  border-color: #bfdbd0;
+  background: #e6f2ec;
+  color: #194638;
+  line-height: 1;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:hover {
+  text-decoration: underline;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile:focus-visible,
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:focus-visible {
+  outline: 2px solid #3a84c7;
+  outline-offset: 2px;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot-pin {
+  bottom: -6px;
+  width: 16px;
+  height: 8px;
+  border: 1px solid #b6d4c3;
+  border-radius: 3px;
+  background: #688a7d;
+  box-shadow: none;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled .scouting-shadow-pitch-tile {
+  border-color: #829c91;
+  background: #243a32;
+  color: #f1f9f5;
+}
+
+@media (max-width: 760px) {
+  #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch::before {
+    content: none;
+  }
+
+  #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.scouting-my-team-slot {
+    inset: auto;
+    width: 100%;
+  }
 }

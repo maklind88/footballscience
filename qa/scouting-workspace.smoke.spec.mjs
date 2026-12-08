@@ -748,6 +748,29 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
   });
 });
 
+test("Scouting Shadow XI opens a position search from the entire vacant role", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await seedScoutingAccess(page, { activeTab: "shadow-xi", databaseFilters: { position: "CF" } });
+  const boot = await bootApp(page);
+  expect(boot.pageErrors).toEqual([]);
+  await openWorkspace(page, "scouting");
+
+  const pitch = page.locator(".scouting-shadow-tactical-board .scouting-shadow-pitch");
+  await expect(pitch.getByRole("button", { name: /find targets for/i })).toHaveCount(11);
+  await expect(page.locator(".scouting-shadow-summary-stats")).toContainText("0 / 11");
+  await page.screenshot({ path: testInfo.outputPath("shadow-xi-vacant.png") });
+  await expect(pitch).toBeInViewport({ ratio: 0.99 });
+  const findGoalkeeper = pitch.getByRole("button", { name: "Find targets for GK", exact: true });
+  await findGoalkeeper.focus();
+  await findGoalkeeper.press("Enter");
+  await expect(page.locator(".scouting-tab.is-active")).toHaveText("Database");
+  await loadScoutingDatabase(page);
+  await expect(page.getByRole("button", { name: "Remove Position filter: GK" })).toBeVisible();
+  await expect(page.locator('[data-scouting-filter="position"]')).toHaveValue("GK");
+  expect(boot.pageErrors).toEqual([]);
+});
+
 test("Scouting mobile squad boards stack without visual overflow", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });

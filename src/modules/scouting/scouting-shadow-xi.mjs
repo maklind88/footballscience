@@ -1,5 +1,38 @@
 import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
 
+function renderShadowPitchSlot(slot, records, canEdit, deps) {
+  const { escapeHtml } = deps;
+  const id = escapeHtml(slot.id);
+  const label = escapeHtml(slot.label);
+  const findTarget = `data-select-scouting-shadow-slot="${id}" aria-label="Find targets for ${label}"`;
+  const pin = canEdit
+    ? `<span class="scouting-shadow-slot-pin" draggable="true" data-scouting-drag-shadow-slot="${id}" title="Move ${label} position" aria-hidden="true"></span>`
+    : "";
+  const firstChoice = records[0];
+  if (!firstChoice) {
+    return `
+      ${pin}
+      <button type="button" class="scouting-shadow-pitch-tile scouting-shadow-find-target" ${findTarget}>
+        <span class="scouting-shadow-tile-role">${label}</span>
+        <span class="scouting-shadow-tile-add" aria-hidden="true">+</span>
+        <span class="scouting-shadow-tile-label">Find target</span>
+      </button>
+    `;
+  }
+  const recordId = escapeHtml(deps.getRecordId(firstChoice));
+  const recordName = escapeHtml(deps.getRecordName(firstChoice));
+  return `
+    ${pin}
+    <div class="scouting-shadow-pitch-tile scouting-shadow-player scouting-my-team-player is-compact"
+      draggable="${canEdit}" data-scouting-drag-shadow-record="${recordId}"
+      data-scouting-shadow-slot="${id}" data-scouting-shadow-drop-slot="${id}" data-scouting-shadow-drop-before="${recordId}">
+      <button type="button" class="scouting-shadow-tile-role" ${findTarget} title="Find targets for ${label}">${label}</button>
+      <button type="button" class="scouting-slot-depth-count" data-scouting-board-view="depth" data-scouting-board-role="${id}" aria-label="${label}: ${records.length} ${records.length === 1 ? "target" : "targets"}, show depth">${records.length}</button>
+      <button type="button" class="scouting-shadow-tile-label" data-open-scouting-record="${recordId}" title="${recordName}">${recordName}</button>
+    </div>
+  `;
+}
+
 export function renderScoutingShadowXiWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
@@ -23,18 +56,20 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
   const shadowBoards = deps.getShadowBoards(state);
   const activeShadowBoardId = deps.normalizeText(state.shadowXi?.activeBoardId, 100) || shadowBoards[0]?.id || "default-shadow-xi";
   const activeShadowBoard = shadowBoards.find((board) => board.id === activeShadowBoardId) || shadowBoards[0];
-  const shadowSlotDepths = deps.shadowSlots.map((slot) => deps.getShadowSlotRecordIds(slot.id, state).length);
-  const totalShadowTargets = shadowSlotDepths.reduce((sum, count) => sum + count, 0);
+  const slots = deps.shadowSlots.map((slot) => ({ slot, records: deps.getShadowSlotRecords(slot.id, state) }));
+  const coveredRoles = slots.filter(({ records }) => records.length > 0).length;
+  const totalShadowTargets = slots.reduce((sum, { records }) => sum + records.length, 0);
   const depth = deps.squadBoardView === "depth";
   return `
-    <section class="scouting-shadow-layout scouting-squad-board${depth ? " is-depth" : ""}">
+    <section class="scouting-shadow-layout scouting-squad-board${depth ? " is-depth" : " scouting-shadow-tactical-board"}">
       <header class="scouting-shadow-summary">
         <div class="scouting-shadow-summary-copy">
           <h2>${deps.escapeHtml(activeShadowBoard?.name || "Shadow XI")}</h2>
         </div>
         <dl class="scouting-shadow-summary-stats" aria-label="Shadow XI overview">
+          <div><dt>Covered</dt><dd>${coveredRoles} / ${slots.length}</dd></div>
+          <div><dt>Open roles</dt><dd>${slots.length - coveredRoles}</dd></div>
           <div><dt>Targets</dt><dd>${totalShadowTargets}</dd></div>
-          <div><dt>Favorites</dt><dd>${favoriteRecordIds.length}</dd></div>
         </dl>
         ${renderScoutingSquadBoardControls(state.shadowXi.formation, "data-scouting-formation", canEdit, deps.squadBoardView, deps)}
       </header>
@@ -42,24 +77,23 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
         <span class="scouting-pitch-line is-half"></span>
         <span class="scouting-pitch-line is-box-top"></span>
         <span class="scouting-pitch-line is-box-bottom"></span>
-        ${deps.shadowSlots
-          .map((slot) => {
+        ${slots
+          .map(({ slot, records }) => {
             const pitchPosition = deps.getShadowSlotPitchPosition(slot, state.shadowXi.formation);
-            const records = deps.getShadowSlotRecords(slot.id, state);
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${records.length ? " is-filled" : ""}${selectedSlotId === slot.id ? " is-selected" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-shadow-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-shadow-drop-slot="${deps.escapeHtml(slot.id)}">
-                ${depth ? "" : `<span class="scouting-shadow-slot-pin" draggable="${canEdit ? "true" : "false"}" data-scouting-drag-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Move ${deps.escapeHtml(slot.label)} position"></span>`}
+                ${depth ? `
                 <div class="scouting-my-team-slot-card">
                   <div class="scouting-squad-slot-header">
                   <button type="button" class="scouting-my-team-slot-head scouting-shadow-slot-head" data-scouting-board-focus="${deps.escapeHtml(slot.id)}" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Find targets for ${deps.escapeHtml(slot.label)}">
                     <span class="scouting-my-team-slot-role">${deps.escapeHtml(slot.label)}</span>
                   </button>
-                  <span class="scouting-shadow-depth-count">${renderScoutingSquadDepthCount(slot, records.length, "target", depth, deps.escapeHtml)}</span>
+                  <span class="scouting-shadow-depth-count">${renderScoutingSquadDepthCount(slot, records.length, "target", true, deps.escapeHtml)}</span>
                   </div>
                   <div class="scouting-my-team-slot-stack scouting-shadow-stack">
                     ${
                       records.length
-                        ? (depth ? records : records.slice(0, 1))
+                        ? records
                             .map((record) => {
                               const recordId = deps.getRecordId(record);
                               return `
@@ -73,6 +107,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                     }
                   </div>
                 </div>
+                ` : renderShadowPitchSlot(slot, records, canEdit, deps)}
               </article>
             `;
           })

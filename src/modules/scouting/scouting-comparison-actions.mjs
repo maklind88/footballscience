@@ -176,7 +176,7 @@ export function createScoutingComparisonActions(deps = {}) {
         includeOptions: "0",
         includeMetrics: "0",
       };
-      const promise = Promise.resolve(deps.requestDatabaseWorkerQuery?.({ query: workerQuery, timeoutMs: 18000 }))
+      const promise = Promise.resolve(deps.searchDatabase?.({ query: workerQuery, timeoutMs: 18000 }))
         .then((database) => {
           if (searchCache.key !== key) {
             return searchCache;

@@ -20,4 +20,3 @@ alter table public.scouting_import_stage_metrics
     char_length(metric_key) between 2 and 120
     and metric_key ~ '^[a-z0-9][a-z0-9_:-]*[a-z0-9]$'
   );
-

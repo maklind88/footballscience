@@ -52,3 +52,12 @@ test("versioned season rows produce complete player summaries without legacy cop
 test("profile identity lookup uses a valid grouped PostgREST OR filter", () => {
   expect(databaseSource).toContain('or: `(record_key.eq.${recordKey},source_record_id.eq.${recordKey})`');
 });
+
+test("an uncounted full second page keeps Next enabled using the raw row offset", () => {
+  expect(_private.buildScoutingDatabasePage({ limit: 20, offset: 20, rowCount: 20, returned: 18, total: null })).toEqual({
+    limit: 20, offset: 20, returned: 18, total: null, nextOffset: 40, hasMore: true,
+  });
+  expect(_private.buildScoutingDatabasePage({ limit: 20, offset: 40, rowCount: 8, returned: 8, total: null })).toMatchObject({
+    total: null, nextOffset: null, hasMore: false,
+  });
+});

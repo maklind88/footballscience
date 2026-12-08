@@ -109,6 +109,18 @@ test("Scouting database results service uses visible records as total when the l
   expect(results.paging.total).toBe(1);
 });
 
+test("Scouting API results never report the second page size as a known total", () => {
+  const { service } = createHarness({
+    source: "api",
+    records: createRecords(18),
+    page: { offset: 20, returned: 18, total: null, limit: 20, hasMore: true, nextOffset: 40 },
+  });
+
+  const results = service.getResultsMarkup();
+  expect(results.summary).toBe("18 players shown.");
+  expect(results.paging).toMatchObject({ total: null, hasMore: true, nextOffset: 40 });
+});
+
 test("Scouting database results service preserves Football Science DB summaries and cursors", () => {
   const harness = createHarness({
     source: "fsdb",

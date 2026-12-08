@@ -46,8 +46,8 @@ function createHarness(options = {}) {
       calls.push(["raf"]);
       callback();
     },
-    requestDatabaseWorkerQuery: (payload) => {
-      calls.push(["worker-query", payload]);
+    searchDatabase: (payload) => {
+      calls.push(["database-query", payload]);
       return Promise.resolve({ records: remoteRecords });
     },
     setCandidatesOpen: (open) => {
@@ -127,7 +127,7 @@ test("Scouting comparison actions close the drawer without rewriting lab for dup
   ]);
 });
 
-test("Scouting comparison actions search local and worker records behind one cache", async () => {
+test("Scouting comparison actions search local and remote records behind one cache", async () => {
   const harness = createHarness();
 
   const cache = harness.actions.queuePlayerSearch("ali");
@@ -140,7 +140,7 @@ test("Scouting comparison actions search local and worker records behind one cac
   expect(readyCache).toMatchObject({ key: "asset-v1::ali", status: "ready", error: "" });
   expect(readyCache.records.map((record) => record.id)).toEqual(["record-2", "record-3"]);
   expect(harness.calls).toContainEqual([
-    "worker-query",
+    "database-query",
     {
       query: {
         source: "worker",

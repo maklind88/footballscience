@@ -2692,16 +2692,16 @@ function getScoutingDatabasePage() {
         limit: Math.max(1, Math.floor(Number(page.limit) || 750)),
         offset: Math.max(0, Math.floor(Number(page.offset) || 0)),
         returned: Math.max(0, Math.floor(Number(page.returned) || 0)),
-        nextOffset: Number.isFinite(Number(page.nextOffset)) ? Math.max(0, Math.floor(Number(page.nextOffset))) : null,
+        nextOffset: Number.isFinite(page.nextOffset) ? Math.max(0, Math.floor(page.nextOffset)) : null,
         cursor: normalizeScoutingText(page.cursor, 400),
         nextCursor: normalizeScoutingText(page.nextCursor, 400),
-        total: Number.isFinite(Number(page.total)) ? Math.max(0, Math.floor(Number(page.total))) : null,
+        total: Number.isFinite(page.total) ? Math.max(0, Math.floor(page.total)) : null,
         hasMore: Boolean(page.hasMore),
       }
     : null;
 }
 function getScoutingDatabaseTotalCount(database = getScoutingDatabase()) {
-  const total = Number(database?.page?.total);
+  const total = database?.page?.total;
   if (Number.isFinite(total) && total >= 0) {
     return Math.max(0, Math.floor(total));
   }
@@ -3819,6 +3819,16 @@ function renderScoutingComparisonWorkspace(options = { preserveFocus: true }) {
   syncScoutingComparisonLabFromDom();
   renderScoutingWorkspace(options);
 }
+async function searchScoutingComparisonDatabase(options) {
+  if (!(await scoutingDatabaseCapabilityService.shouldUseServer())) {
+    return requestScoutingDatabaseWorkerQuery(options);
+  }
+  const response = await fetchScoutingApi({ ...options.query, action: "search" });
+  if (!response.ok || response.result?.enabled !== true || !Array.isArray(response.result.records)) {
+    throw new Error(response.reason || "Could not search the scouting database.");
+  }
+  return response.result;
+}
 function getScoutingComparisonActions() {
   if (scoutingComparisonActions) {
     return scoutingComparisonActions;
@@ -3844,7 +3854,7 @@ function getScoutingComparisonActions() {
     renderComparisonWorkspace: renderScoutingComparisonWorkspace,
     renderWorkspace: renderScoutingWorkspace,
     requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
-    requestDatabaseWorkerQuery: requestScoutingDatabaseWorkerQuery,
+    searchDatabase: searchScoutingComparisonDatabase,
     setCandidatesOpen: (open) => {
       scoutingComparisonCandidatesOpen = Boolean(open);
     },

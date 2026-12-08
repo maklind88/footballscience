@@ -1168,7 +1168,7 @@ async function fetchSeasonRows(query = {}, readTables = null) {
   }
   return {
     rows: Array.isArray(result.payload) ? result.payload : [],
-    total: Number.isFinite(Number(result.count)) ? Number(result.count) : null,
+    total: result.count,
   };
 }
 
@@ -1423,10 +1423,6 @@ async function fetchDatabaseSnapshot(query = {}) {
   const rows = rowsPayload.rows || [];
   const clientRecords = rows.map(seasonRowToClientRecord);
   const groupedRecords = groupClientRecordsByPerson(clientRecords, query);
-  const rawTotal = Number.isFinite(Number(rowsPayload.total)) ? Math.max(0, Number(rowsPayload.total)) : null;
-  const total = Number.isFinite(rawTotal) && rawTotal === rows.length ? groupedRecords.length : rawTotal;
-  const returned = groupedRecords.length;
-  const hasMore = rows.length === limit && (!Number.isFinite(rawTotal) || offset + rows.length < rawTotal);
   return {
     ok: true,
     schema: SCOUTING_DATABASE_SCHEMA,
@@ -1437,14 +1433,20 @@ async function fetchDatabaseSnapshot(query = {}) {
     metrics: Array.isArray(metrics) ? metrics : null,
     records: groupedRecords,
     options,
-    page: {
-      limit,
-      offset,
-      returned,
-      total,
-      nextOffset: hasMore ? offset + rows.length : null,
-      hasMore,
-    },
+    page: buildScoutingDatabasePage({ limit, offset, rowCount: rows.length, returned: groupedRecords.length, total: rowsPayload.total }),
+  };
+}
+
+function buildScoutingDatabasePage({ limit, offset, rowCount, returned, total }) {
+  const rawTotal = Number.isFinite(total) ? Math.max(0, total) : null;
+  const hasMore = rowCount === limit && (rawTotal === null || offset + rowCount < rawTotal);
+  return {
+    limit,
+    offset,
+    returned,
+    total: offset === 0 && rawTotal === rowCount ? returned : rawTotal,
+    nextOffset: hasMore ? offset + rowCount : null,
+    hasMore,
   };
 }
 
@@ -2879,6 +2881,7 @@ module.exports = {
     addSeasonFilters,
     applyScoutingMasterIdentity,
     buildOptionsFromRows,
+    buildScoutingDatabasePage,
     buildScoutingPlayerMergePlan,
     fetchDatabaseFilterOptions,
     fetchImportHistory,

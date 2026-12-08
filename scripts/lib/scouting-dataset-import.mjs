@@ -271,4 +271,3 @@ export async function importScoutingDataset(options = {}) {
   }
   return { ok: true, published: true, status: "active", datasetVersionId: version.id, validation: validated.validation, result: published };
 }
-

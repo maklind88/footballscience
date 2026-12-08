@@ -41,12 +41,13 @@ export function createScoutingDatabaseResultsService(deps = {}) {
     const shownStart = visibleRecords.length ? pageOffset + 1 : 0;
     const shownEnd = visibleRecords.length ? pageOffset + visibleRecords.length : 0;
     const hasMore = isPaged ? Boolean(apiPage?.hasMore) : false;
+    const isApi = databaseSource === "api";
     const knownTotal =
-      isPaged && Number.isFinite(Number(apiPage?.total)) ? Math.max(0, Math.floor(Number(apiPage.total))) : Number.isFinite(Number(apiPage?.returned))
+      isPaged && Number.isFinite(apiPage?.total) ? Math.max(0, Math.floor(apiPage.total)) : !isApi && Number.isFinite(apiPage?.returned)
         ? Math.max(pageOffset + Math.floor(Number(apiPage.returned)), pageOffset)
         : null;
     const total = isPaged
-      ? !apiPage?.hasMore && Number.isFinite(Number(knownTotal)) && records.length < knownTotal
+      ? !isApi && !hasMore && knownTotal !== null && records.length < knownTotal
         ? records.length
         : knownTotal
       : records.length;
@@ -59,7 +60,9 @@ export function createScoutingDatabaseResultsService(deps = {}) {
       : isPaged
       ? total
         ? `${total.toLocaleString("en-US")} players match.`
-        : "No players found this page."
+        : visibleRecords.length
+          ? `${visibleRecords.length} players shown.`
+          : "No players found this page."
       : `${total.toLocaleString("en-US")} players match.`;
     deps.hydrateNavigationCache?.(
       visibleRecords,

@@ -480,6 +480,61 @@ test("Scouting profile favorite and Shadow XI actions stay stable", async ({ pag
   await expect(page.locator(".scouting-shadow-player").first()).toBeVisible({ timeout: 30_000 });
 });
 
+test("Scouting server browsing reaches page three and Compare searches without a legacy download", async ({ page }) => {
+  const requestedOffsets = [];
+  const legacyRequests = [];
+  await page.context().route(/\/scouting-import-data\.js(?:\?|$)/, (route) => {
+    legacyRequests.push(route.request().url());
+    return route.abort();
+  });
+  const createRecord = (id, name) => [id, name, "Test FC", "Test FC", "NWSL", "2026", "CF", 25, 20, 1600, "", "", "", "", {}];
+  await page.route("**/api/scouting**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const action = params.get("action");
+    const response = { ok: true, enabled: true, source: "api" };
+    if (action === "status") {
+      return route.fulfill({ json: { ...response, dataset: { available: true, ready: true, readMode: "versioned" } } });
+    }
+    if (action === "options") {
+      return route.fulfill({ json: { ...response, options: { leagues: ["NWSL"], seasons: ["2026"], teams: ["Test FC"], positions: ["CF"] } } });
+    }
+    if (action === "search") {
+      expect(params.get("query")).toBe("Sheridan");
+      return route.fulfill({ json: { ...response, records: [createRecord("sheridan", "K. Sheridan")] } });
+    }
+    expect(action).toBe("snapshot");
+    const offset = Number(params.get("offset"));
+    requestedOffsets.push(offset);
+    return route.fulfill({ json: {
+      ...response,
+      records: [createRecord(`record-${offset}`, `Player page ${offset / 20 + 1}`)],
+      metrics: [],
+      page: { offset, limit: 20, returned: 1, total: offset === 0 ? 60 : null, hasMore: offset < 40, nextOffset: offset < 40 ? offset + 20 : null },
+    } });
+  });
+
+  await seedScoutingAccess(page);
+  await bootApp(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+  await openWorkspace(page, "scouting");
+  await openScoutingDatabaseTab(page);
+  await loadScoutingDatabase(page);
+  const grid = page.locator("[data-scouting-record-grid]");
+  const next = page.getByRole("region", { name: "Player database controls" }).getByRole("button", { name: "Next", exact: true });
+  await expect(grid).toContainText("Player page 1");
+  await next.click();
+  await expect(grid).toContainText("Player page 2");
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(grid).toContainText("Player page 3");
+  expect(requestedOffsets).toEqual([0, 20, 40]);
+
+  await page.locator('.scouting-tab[data-scouting-tab="comparison"]').click();
+  await page.locator("[data-scouting-comparison-player-search]").fill("Sheridan");
+  await expect(page.getByText("K. Sheridan", { exact: true })).toBeVisible();
+  expect(legacyRequests).toEqual([]);
+});
+
 test("Scouting compare set hydrates saved players outside the current worker page", async ({ page }) => {
   test.setTimeout(180_000);
   const offPageRecord = getFallbackCompareRecordOutsideFirstPage();

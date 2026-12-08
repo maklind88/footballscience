@@ -3,4 +3,3 @@
 
 alter function public.publish_scouting_dataset_version(uuid, uuid, boolean)
   set statement_timeout = '30s';
-

@@ -460,7 +460,7 @@
     display: grid;
   }
 
-  #scoutingWorkspace .scouting-database-quick-filters > label:last-child {
+  #scoutingWorkspace .scouting-database-quick-filters > .scouting-country-field {
     grid-column: 1 / -1;
   }
 

@@ -2,12 +2,13 @@ import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace
 import { renderScoutingComparisonSelection, syncScoutingComparisonSelection } from "./src/modules/scouting/scouting-comparison-selection.mjs";
 import {
   getScoutingCountryFilterOptions,
+  getScoutingCountryId,
   getScoutingDatabaseCountries,
   getScoutingRecordCountryTokens,
-  matchesScoutingCountryToken,
-  normalizeScoutingCountryFilter,
+  normalizeScoutingCountryFilters,
   renderScoutingDatabaseCountries,
 } from "./src/modules/scouting/scouting-player-country.mjs";
+import { closeScoutingCountryPicker, renderScoutingCountryPicker } from "./src/modules/scouting/scouting-country-picker.mjs";
 import { readScoutingVersionedBenchmark } from "./src/modules/scouting/scouting-versioned-benchmarks.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
@@ -159,9 +160,9 @@ let scoutingFilteredDatabaseNavigationCache = {
   indexById: new Map(),
 };
 const scoutingDatabaseFilterService = createScoutingDatabaseFilterService({
-  matchesRecordCountry: (record, country) => getScoutingRecordCountryTokens(
+  matchesRecordCountry: (record, countries) => getScoutingRecordCountryTokens(
     getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record)
-  ).some((token) => matchesScoutingCountryToken(token, country)),
+  ).some((token) => countries.has(getScoutingCountryId(token))),
   getScoutingDatabase,
   ensureScoutingState,
   normalizeScoutingDatabaseFilters,
@@ -2060,7 +2061,7 @@ function normalizeScoutingDatabaseFilters(filters = {}) {
     query: normalizeScoutingText(filters.query, 120),
     league: normalizeScoutingLeague(filters.league) || "all",
     team: normalizeScoutingText(filters.team, 160) || "all",
-    country: normalizeScoutingCountryFilter(filters.country),
+    countries: normalizeScoutingCountryFilters(filters.countries ?? filters.country),
     season: normalizeScoutingText(filters.season, 80) || "all",
     position: normalizeScoutingText(filters.position, 40) || "all",
     minMinutes: Number.isFinite(minMinutes) && minMinutes >= 0 ? Math.round(minMinutes) : 0,
@@ -2231,7 +2232,7 @@ function getScoutingApiQueryFromState() {
     query: filters.query || "",
     league: filters.league === "all" ? "" : filters.league,
     team: filters.team === "all" ? "" : filters.team,
-    country: filters.country === "all" ? "" : filters.country,
+    countries: filters.countries.join(","),
     season: filters.season === "all" ? "" : filters.season,
     position: filters.position === "all" ? "" : filters.position,
     minMinutes: filters.minMinutes || 0,
@@ -2270,7 +2271,7 @@ function shouldUseScoutingWorkerPreviewFirst(filters = normalizeScoutingDatabase
     !filters.query &&
     filters.league === "all" &&
     filters.team === "all" &&
-    filters.country === "all" &&
+    !filters.countries.length &&
     filters.season === "all" &&
     filters.position === "all" &&
     !filters.minMinutes &&
@@ -3957,7 +3958,7 @@ function getScoutingComparisonActions() {
     getRecordNationality: getScoutingRecordNationality,
     getRecordPosition: getScoutingRecordPosition,
     getRecordTeam: getScoutingRecordTeam,
-    getWorkerQueryFromState: () => ({ ...getScoutingWorkerQueryFromState(), country: "all" }),
+    getWorkerQueryFromState: () => ({ ...getScoutingWorkerQueryFromState(), countries: "" }),
     normalizeText: normalizeScoutingText,
     rememberRecordSnapshot: rememberScoutingRecordSnapshot,
     renderComparisonWorkspace: renderScoutingComparisonWorkspace,
@@ -10841,15 +10842,7 @@ function renderScoutingDatabaseControls() {
             ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
           </select>
         </label>
-        <label>
-          <span>Country</span>
-          <select data-scouting-filter="country">
-            <option value="all">All countries</option>
-            ${filters.country !== "all" && !countries.some(({ id }) => id === filters.country)
-              ? `<option value="${escapeHtml(filters.country)}" selected>${escapeHtml(filters.country)}</option>` : ""}
-            ${countries.map(({ id, label }) => `<option value="${escapeHtml(id)}"${filters.country === id ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
-          </select>
-        </label>
+        ${filters.source !== "fsdb" ? renderScoutingCountryPicker(countries, filters.countries, escapeHtml) : ""}
       </div>
       <div id="scouting-database-advanced-filters" class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
         <div class="scouting-database-mode-inline">
@@ -13715,6 +13708,7 @@ function getScoutingEventDeps() {
     deleteReport: deleteScoutingReport,
     deleteSavedView: deleteScoutingSavedView,
     ensureState: ensureScoutingState,
+    escapeHtml,
     expandReportsPanel: expandScoutingReportsPanel,
     getAdvancedFiltersOpen: getScoutingAdvancedDatabaseFiltersOpen,
     getComparisonCandidatesOpen: () => scoutingComparisonCandidatesOpen,
@@ -13727,6 +13721,7 @@ function getScoutingEventDeps() {
     getOppositionReportText: getScoutingOppositionReportText,
     getOpenRecordActionMenuId: () => scoutingOpenRecordActionMenuId,
     getWorkspaceRoot: () => ui.scoutingWorkspace,
+    getDatabaseCountryOptions: () => getScoutingDatabaseOptions().countries || [],
     handleModuleClick: handleScoutingModuleClick,
     hydrateFootballScienceDbProfileDetails,
     isAdvancedDatabaseMode: isScoutingDatabaseAdvancedMode,
@@ -13875,6 +13870,13 @@ export function handleKeydown(event, context) {
     event.preventDefault();
     event.stopPropagation();
     closeScoutingRecordProfile();
+    return;
+  }
+  const countryPicker = event.key === "Escape" && event.target?.closest?.("[data-scouting-country-picker][open]");
+  if (countryPicker) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeScoutingCountryPicker(countryPicker, { focus: true });
     return;
   }
   const disclosure = event.key === "Escape" && event.target?.closest?.(

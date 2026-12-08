@@ -1,3 +1,9 @@
+import {
+  handleScoutingCountryPickerClick,
+  handleScoutingCountryPickerInput,
+  handleScoutingCountryPickerSubmit,
+} from "./scouting-country-picker.mjs";
+
 export function renderScoutingDatabaseWorkspace(deps = {}) {
   const databaseError = deps.databaseError || "";
   if (databaseError) {
@@ -98,6 +104,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
 }
 
 export function handleScoutingDatabaseClick(event, deps = {}) {
+  if (handleScoutingCountryPickerClick(event, deps)) return true;
   const target = event.target;
   const clearSearchTrigger = target.closest("[data-scouting-clear-search]");
   if (clearSearchTrigger) {
@@ -340,6 +347,7 @@ export function handleScoutingDatabaseClick(event, deps = {}) {
 }
 
 export function handleScoutingDatabaseInput(event, deps = {}) {
+  if (handleScoutingCountryPickerInput(event)) return true;
   const target = event.target;
   const importSeasonInput = target.closest("[data-scouting-import-season]");
   if (importSeasonInput) {
@@ -446,6 +454,7 @@ export function handleScoutingDatabaseChange(event, deps = {}) {
 }
 
 export function handleScoutingDatabaseSubmit(event, deps = {}) {
+  if (handleScoutingCountryPickerSubmit(event, deps)) return true;
   const target = event.target;
   const pageJumpForm = target.closest("[data-scouting-page-jump-form]");
   if (pageJumpForm) {

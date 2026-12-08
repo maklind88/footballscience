@@ -5,6 +5,7 @@ import {
   getScoutingDatabaseCountries,
   getScoutingRecordCountryTokens,
   matchesScoutingCountryToken,
+  normalizeScoutingCountryFilters,
   renderScoutingDatabaseCountries,
 } from "../src/modules/scouting/scouting-player-country.mjs";
 
@@ -28,6 +29,8 @@ test("Scouting country options group aliases without losing exact membership", (
   expect(matchesScoutingCountryToken("Guinea-Bissau", "GN")).toBe(false);
   expect(getScoutingCountryFilterOptions(["usa", "united states", "mexico"]).map(({ id }) => id)).toEqual(["MX", "US"]);
   expect(getScoutingCountryMatchingTokens(["us", "usa", "united states", "mexico"], "US")).toEqual(["us", "usa", "united states"]);
+  expect(getScoutingCountryMatchingTokens(["denmark", "norway", "sweden", "finland"], "SE,NO,DK,SE")).toEqual(["denmark", "norway", "sweden"]);
+  expect(normalizeScoutingCountryFilters(["us", "MX", "US", "all"])).toEqual(["MX", "US"]);
 });
 
 test("Scouting player countries distinguish birth from citizenship and leave missing data unknown", () => {

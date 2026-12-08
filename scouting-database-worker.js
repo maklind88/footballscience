@@ -785,7 +785,7 @@ function normalizeQuery(query = {}) {
     queryNameSignature: searchQuery ? getPersonNameSignature(searchQuery) : null,
     league: normalizeLeague(query.league || "all") || "all",
     team: normalizeText(query.team || "all", 160) || "all",
-    country: countryHelpers.normalizeScoutingCountryFilter(query.country),
+    countries: countryHelpers.normalizeScoutingCountryFilters(query.countries ?? query.country),
     season: normalizeText(query.season || "all", 80) || "all",
     position: normalizeText(query.position || "all", 80).toUpperCase() || "ALL",
     minMinutes: Math.max(0, Math.round(normalizeNumber(query.minMinutes, 0))),
@@ -809,12 +809,12 @@ function recordMatchesQuery(record, query) {
   if (query.team && query.team !== "all" && getRecordTeam(record) !== query.team) {
     return false;
   }
-  if (query.country !== "all") {
+  if (query.countries.length) {
     const metadata = getRecordMetadata(record);
     metadata.countryIds ||= new Set(countryHelpers.getScoutingRecordCountryTokens(
       record[recordIndex.passportCountry] || "", record[recordIndex.birthCountry] || ""
     ).map(countryHelpers.getScoutingCountryId));
-    if (!metadata.countryIds.has(query.country)) return false;
+    if (!query.countries.some((id) => metadata.countryIds.has(id))) return false;
   }
   if (query.season && query.season !== "all" && getRecordSeason(record) !== query.season) {
     return false;
@@ -902,7 +902,7 @@ function getFilteredRecordCacheKey(query) {
     query.query,
     query.league,
     query.team,
-    query.country,
+    query.countries.join(","),
     query.season,
     query.position,
     query.minMinutes,

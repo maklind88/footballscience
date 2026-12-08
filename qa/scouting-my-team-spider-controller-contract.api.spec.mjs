@@ -137,6 +137,7 @@ test("Scouting My Team spider controller hydrates unmatched players through a br
     query: {
       league: "all",
       country: "all",
+      countries: [],
       limit: 25,
       maxAge: "",
       maxMinutes: 0,

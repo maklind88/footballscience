@@ -711,10 +711,12 @@ for (const mode of ["desktop", "mobile"]) {
         if (action !== "snapshot") return route.fulfill({ json: { ...data, records: [] } });
         const offset = Number(params.get("offset"));
         const season = params.get("season") || "2026";
-        const country = params.get("country");
-        snapshotRequests.push({ offset, season, query: params.get("query"), country });
+        const countries = params.get("countries");
+        const selectedCodes = (countries || "").split(",");
+        snapshotRequests.push({ offset, season, query: params.get("query"), countries });
         const pool = Array.from({ length: 120 }, (_, i) => player(i, season))
-          .filter((row) => country === "MX" || country === "US" ? Boolean(row[11]) : country === "JM" ? Boolean(row[10]) : true);
+          .filter((row) => !countries || (selectedCodes.includes("MX") || selectedCodes.includes("US")) && row[11] ||
+            selectedCodes.includes("JM") && row[10]);
         const records = pool.slice(offset, offset + 20);
         const hasMore = offset + records.length < pool.length;
         return route.fulfill({ json: { ...data, options, records, metrics: [], page: {
@@ -746,13 +748,22 @@ for (const mode of ["desktop", "mobile"]) {
       const next = toolbar.getByRole("button", { name: "Next", exact: true });
       await next.click();
       await expect.poll(() => snapshotRequests.at(-1)?.offset).toBe(20);
-      const country = toolbar.getByRole("combobox", { name: "Country" });
-      for (const code of ["MX", "US"]) {
-        await country.selectOption(code);
-        await expect.poll(() => snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 0, country: code });
-        await expect(page.locator('[data-scouting-record-row="return-0"]')).toBeVisible();
-        await expect(page.locator('[data-scouting-record-row="return-1"]')).toHaveCount(0);
+      const countryPicker = toolbar.locator("[data-scouting-country-picker]");
+      const country = countryPicker.locator("summary");
+      await country.click();
+      const requestCountBeforeSelection = snapshotRequests.length;
+      const countrySearch = countryPicker.getByRole("searchbox", { name: "Search countries" });
+      for (const label of ["Mexico", "United States"]) {
+        await countrySearch.fill(label);
+        await countryPicker.getByRole("checkbox", { name: label, exact: true }).check();
       }
+      expect(snapshotRequests).toHaveLength(requestCountBeforeSelection);
+      await countryPicker.getByRole("button", { name: "Apply", exact: true }).click();
+      await expect.poll(() => snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 0, countries: "MX,US" });
+      await expect(page.locator('[data-scouting-record-row="return-0"]')).toHaveCount(1);
+      await expect(page.locator('[data-scouting-record-row="return-1"]')).toHaveCount(0);
+      await expect(country).toHaveText("2 selected");
+      await expect(country).toBeFocused();
       await next.click();
       const row = page.locator('[data-scouting-record-row="return-96"]');
       const trigger = row.getByRole("button", { name: "Maya Player 96", exact: true });
@@ -763,7 +774,7 @@ for (const mode of ["desktop", "mobile"]) {
       }));
       const searchCount = snapshotRequests.length;
       expect(before.scroll).toBeGreaterThan(300);
-      expect(snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 20, country: "US" });
+      expect(snapshotRequests.at(-1)).toEqual({ query: "Maya", season: "2025", offset: 20, countries: "MX,US" });
 
       if (mode === "mobile") await trigger.tap();
       else await trigger.press("Enter");
@@ -782,7 +793,7 @@ for (const mode of ["desktop", "mobile"]) {
       await expect(trigger).toBeFocused();
       await expect(search).toHaveValue("Maya");
       await expect(season).toHaveValue("2025");
-      await expect(country).toHaveValue("US");
+      await expect(country).toHaveText("2 selected");
       await expect.poll(() => row.evaluate((element) => ({
         top: element.getBoundingClientRect().top,
         scroll: window.footballScienceOverlayStability.getBackgroundScroller().scrollTop,
@@ -914,7 +925,7 @@ test("Scouting worker returns dual passports on either country without shipping 
   const result = await page.evaluate(async () => {
     const worker = new Worker("/scouting-database-worker.js");
     let id = 0;
-    const query = (country) => new Promise((resolve, reject) => {
+    const query = (countries) => new Promise((resolve, reject) => {
       const requestId = ++id;
       const receive = ({ data }) => {
         if (data.requestId !== requestId) return;
@@ -924,14 +935,14 @@ test("Scouting worker returns dual passports on either country without shipping 
       };
       worker.addEventListener("message", receive);
       worker.postMessage({
-        type: "query", requestId, query: { query: "Ordonez", country, limit: 20, includeOptions: "0", includeMetrics: "0" },
+        type: "query", requestId, query: { query: "Ordonez", countries, limit: 20, includeOptions: "0", includeMetrics: "0" },
       });
     });
     try {
       const output = {};
-      for (const country of ["US", "MX", "CA"]) {
-        const { records, page } = await query(country);
-        output[country] = { names: records.map((record) => record[1]), limit: page.limit };
+      for (const countries of ["US", "MX", "CA", "MX,US"]) {
+        const { records, page } = await query(countries);
+        output[countries] = { names: records.map((record) => record[1]), limit: page.limit };
       }
       return output;
     } finally {
@@ -941,6 +952,7 @@ test("Scouting worker returns dual passports on either country without shipping 
   expect(result.US.names).toContain("D. Ordonez");
   expect(result.MX.names).toContain("D. Ordonez");
   expect(result.CA.names).not.toContain("D. Ordonez");
+  expect(result["MX,US"].names.filter((name) => name === "D. Ordonez")).toEqual(["D. Ordonez"]);
   expect(result.MX.limit).toBe(20);
 });
 

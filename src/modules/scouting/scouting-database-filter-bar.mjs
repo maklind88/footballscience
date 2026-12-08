@@ -1,4 +1,5 @@
 import { defaultScoutingState } from "./scouting-defaults.mjs";
+import { normalizeScoutingCountryFilters } from "./scouting-player-country.mjs";
 
 function normalizeText(value = "", maxLength = 160) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
@@ -46,7 +47,12 @@ export function getScoutingDatabaseActiveFilters(filters = {}, options = {}) {
   add("query", "Search", query ? `“${query}”` : "");
   if (filters.league && filters.league !== "all") add("league", "League", filters.league);
   if (filters.team && filters.team !== "all") add("team", "Team", filters.team);
-  if (filters.country && filters.country !== "all") add("country", "Country", options.getCountryLabel?.(filters.country) || filters.country);
+  const countryLabels = normalizeScoutingCountryFilters(filters.countries ?? filters.country)
+    .map((id) => options.getCountryLabel?.(id) || id);
+  if (countryLabels.length) {
+    const value = countryLabels.slice(0, 3).join(", ");
+    add("countries", "Countries", countryLabels.length > 3 ? `${value} +${countryLabels.length - 3}` : value);
+  }
   if (filters.season && filters.season !== "all") add("season", "Season", filters.season);
   if (filters.position && filters.position !== "all") add("position", "Position", filters.position);
   if (marketStatus && marketStatus !== "all") {

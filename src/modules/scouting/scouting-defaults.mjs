@@ -48,7 +48,7 @@ export const defaultScoutingState = {
     query: "",
     league: "all",
     team: "all",
-    country: "all",
+    countries: [],
     season: "all",
     position: "all",
     minMinutes: 0,

@@ -1,4 +1,4 @@
-import { normalizeScoutingCountryFilter } from "./scouting-player-country.mjs";
+import { normalizeScoutingCountryFilters } from "./scouting-player-country.mjs";
 import {
   defaultScoutingState,
   scoutingPriorityOptions,
@@ -182,7 +182,7 @@ return {
 query: normalizeScoutingText(filters.query, 120),
 league: normalizeScoutingText(filters.league, 120) || "all",
 team: normalizeScoutingText(filters.team, 160) || "all",
-country: normalizeScoutingCountryFilter(filters.country),
+countries: normalizeScoutingCountryFilters(filters.countries ?? filters.country),
 season: normalizeScoutingText(filters.season, 80) || "all",
 position: normalizeScoutingText(filters.position, 40) || "all",
 minMinutes: Number.isFinite(minMinutes) && minMinutes >= 0 ? Math.round(minMinutes) : 0,

@@ -72,6 +72,7 @@ export function createScoutingMyTeamSpiderController(deps = {}) {
             query: getWorkerSearchQuery(player),
             league: "all",
             country: "all",
+            countries: [],
             team: "all",
             season: "all",
             position: "all",

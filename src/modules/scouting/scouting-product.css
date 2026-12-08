@@ -495,6 +495,118 @@
   pointer-events: none;
 }
 
+#scoutingWorkspace .scouting-country-field {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+#scoutingWorkspace .scouting-country-field > span {
+  color: var(--scout-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-country-picker {
+  position: relative;
+  min-width: 0;
+}
+
+#scoutingWorkspace .scouting-country-picker[open] {
+  z-index: 6;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 2px;
+}
+
+#scoutingWorkspace .scouting-country-menu {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  display: grid;
+  gap: 8px;
+  width: max(100%, 258px);
+  padding: 10px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  box-shadow: var(--scout-shadow);
+}
+
+#scoutingWorkspace .scouting-country-options {
+  max-height: min(244px, 29dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#scoutingWorkspace .scouting-country-options label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding-inline: 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+#scoutingWorkspace .scouting-country-options [hidden] {
+  display: none;
+}
+
+#scoutingWorkspace .scouting-country-options label:hover {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .scouting-country-options input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-country-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-country-menu {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+  }
+}
+
 /* Tactical boards: restrained pitch materials and quieter placement cards. */
 #scoutingWorkspace :where(.scouting-shadow-pitch, .scouting-my-team-pitch) {
   border: 1px solid rgba(18, 74, 52, 0.2);

@@ -104,6 +104,11 @@ export function normalizeScoutingCountryFilter(value = "") {
   return /^[a-z]{2,3}$/.test(key) && key !== "all" ? key.toUpperCase() : key.slice(0, 80) || "all";
 }
 
+export function normalizeScoutingCountryFilters(value) {
+  const selections = Array.isArray(value) ? value : String(value ?? "").split(",");
+  return [...new Set(selections.slice(0, 256).map(normalizeScoutingCountryFilter).filter((id) => id !== "all"))].sort();
+}
+
 export function getScoutingRecordCountryTokens(passport = "", birth = "") {
   const passports = getScoutingCountryTokens(passport);
   return passports.length ? passports : getScoutingCountryTokens(birth);
@@ -131,7 +136,8 @@ export function getScoutingCountryId(token) {
 }
 
 export function getScoutingCountryMatchingTokens(tokens, filter) {
-  return [...new Set(tokens.filter((token) => matchesScoutingCountryToken(token, filter))
+  const ids = new Set(normalizeScoutingCountryFilters(filter));
+  return [...new Set(tokens.filter((token) => ids.has(getScoutingCountryId(token)))
     .map((token) => token.trim().toLowerCase().replace(/\s+/g, " ")))];
 }
 

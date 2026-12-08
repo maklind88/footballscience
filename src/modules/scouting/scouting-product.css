@@ -1,10 +1,8 @@
 /* Product-grade Scouting composition. Keeps data and interaction contracts intact. */
 #scoutingWorkspace {
-  --scout-product-blue: #eef5fc;
-  --scout-product-gold: #fbf6e8;
   --scout-product-row: 58px;
   --scout-product-ease: 140ms ease;
-  --scout-control-hover: #e9e9ec;
+  --scout-control-hover: var(--fs-button-bg-hover);
 }
 
 #scoutingWorkspace .scouting-shell {
@@ -98,7 +96,7 @@
 }
 
 #scoutingWorkspace .scouting-workbench > .scouting-board {
-  gap: 10px;
+  gap: 14px;
 }
 
 #scoutingWorkspace .scouting-workbench > .scouting-board > .scouting-command-bar {
@@ -111,36 +109,62 @@
 }
 
 #scoutingWorkspace .scouting-workbench .scouting-tabs {
+  width: 100%;
   min-height: 0;
-  gap: 4px;
-  padding: 3px 0;
+  gap: 22px;
+  padding: 0 2px;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 
 #scoutingWorkspace .scouting-workbench .scouting-tab {
-  min-height: 36px;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  min-height: 44px;
+  padding-inline: 2px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--scout-muted);
-  font-weight: 620;
+  font-weight: 600;
   box-shadow: none;
+  transform: none;
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tab:hover {
+  background: transparent;
+  color: var(--scout-strong);
 }
 
 #scoutingWorkspace .scouting-workbench .scouting-tab.is-active {
-  border-color: var(--scout-line);
-  background: var(--scout-panel-strong);
-  color: var(--scout-strong);
-  font-weight: 700;
+  border-block-end-color: var(--fs-control-action);
+  background: transparent;
+  color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tab:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -3px;
+}
+
+#scoutingWorkspace .scouting-primary-button {
+  border-color: var(--fs-control-action);
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-primary-button:not(:disabled):hover {
+  border-color: var(--fs-control-action-hover);
+  background: var(--fs-control-action-hover);
 }
 
 #scoutingWorkspace .scouting-compare-count {
   min-width: 16px;
   padding: 2px 3px;
   border-radius: 5px;
-  background: var(--scout-green);
-  color: var(--scout-panel-strong);
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
   font-size: 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -311,12 +335,19 @@
 
 @media (max-width: 560px) {
   #scoutingWorkspace .scouting-workbench .scouting-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0;
+    justify-content: space-between;
+    overflow-x: auto;
     padding-block: 0;
   }
 
   #scoutingWorkspace .scouting-workbench .scouting-tab {
-    min-height: 40px;
-    padding-inline: 4px;
+    min-height: 44px;
+    padding-inline: 2px;
+    flex: 0 0 auto;
+    width: auto !important;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -364,10 +395,11 @@
 /* Database: one toolbar, one table, no stacked-card chrome. */
 #scoutingWorkspace .scouting-database-toolbar {
   overflow: visible;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: var(--scout-panel);
-  box-shadow: var(--scout-shadow);
+  border: 0;
+  border-bottom: 1px solid var(--scout-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header,
@@ -380,12 +412,24 @@
 
 #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
   min-height: 52px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--scout-line);
+  padding: 0 0 6px;
+}
+
+#scoutingWorkspace .scouting-database-results-title {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+#scoutingWorkspace .scouting-database-results-title h2 {
+  margin: 0;
+  color: var(--scout-strong);
+  font-size: 20px;
+  font-weight: 650;
 }
 
 #scoutingWorkspace .scouting-database-toolbar .scouting-database-controls {
-  padding: 10px 12px 12px;
+  padding: 0 0 12px;
 }
 
 #scoutingWorkspace .scouting-database-results-actions,
@@ -407,7 +451,7 @@
 }
 
 #scoutingWorkspace .scouting-record-head-cell {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   text-transform: none;
 }
@@ -544,18 +588,16 @@
 
 /* Lists: compact collection management with useful empty states. */
 #scoutingWorkspace .scouting-lists-panel {
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: var(--scout-panel);
-  box-shadow: var(--scout-shadow);
+  gap: 16px;
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 #scoutingWorkspace .scouting-list-form {
-  padding: 10px;
-  border-radius: 8px;
-  background: var(--scout-soft);
+  padding: 0;
+  background: transparent;
 }
 
 #scoutingWorkspace .scouting-list-grid {
@@ -572,14 +614,11 @@
   box-shadow: none;
 }
 
-#scoutingWorkspace .scouting-list-card.is-featured {
-  border-color: rgba(36, 70, 54, 0.24);
-  background: #f4f8f5;
-}
-
-#scoutingWorkspace .scouting-list-card h2 {
-  margin: 2px 0 0;
-  font-size: 19px;
+#scoutingWorkspace .scouting-list-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 #scoutingWorkspace .scouting-list-empty {
@@ -606,7 +645,10 @@
 /* Comparison: clear setup first, analysis only after selections exist. */
 #scoutingWorkspace .scouting-comparison-studio {
   gap: 14px;
-  padding: 14px;
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 #scoutingWorkspace .scouting-comparison-head {
@@ -620,9 +662,9 @@
 
 #scoutingWorkspace .scouting-comparison-form {
   gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--scout-line);
-  background: var(--scout-soft);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 #scoutingWorkspace .scouting-comparison-selected-grid {
@@ -674,6 +716,42 @@
   gap: 12px;
 }
 
+#scoutingWorkspace .scouting-report-builder-overlay {
+  place-items: start center;
+  padding: 12px;
+  background: var(--fs-overlay);
+  backdrop-filter: none;
+}
+
+#scoutingWorkspace .scouting-report-builder-card.is-overlay {
+  width: min(100%, 72rem);
+  max-height: calc(100dvh - 32px);
+  border-radius: 8px;
+  scrollbar-gutter: stable;
+}
+
+#scoutingWorkspace .scouting-report-builder-card .scouting-report-builder-head {
+  flex-direction: row;
+  align-items: center;
+}
+
+#scoutingWorkspace .scouting-report-builder-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 7px;
+  background: var(--fs-control-muted);
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace .scouting-report-builder-close svg {
+  width: 18px;
+  height: 18px;
+}
+
 #scoutingWorkspace .scouting-reports-tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -685,20 +763,47 @@
 }
 
 #scoutingWorkspace .scouting-next-actions {
-  padding: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: normal;
 }
 
-#scoutingWorkspace .scouting-next-actions > article {
-  min-height: 104px;
-  padding: 12px;
+#scoutingWorkspace .scouting-next-actions > article,
+#scoutingWorkspace .scouting-next-actions > article.is-primary {
+  min-height: 86px;
+  padding: 12px 14px;
+  border: 1px solid var(--scout-line);
+  border-radius: 8px;
+  background: var(--scout-panel);
+  box-shadow: none;
 }
 
-#scoutingWorkspace .scouting-next-actions > article:nth-child(2) {
-  background: var(--scout-product-blue);
+#scoutingWorkspace .scouting-next-actions > article > span {
+  color: var(--scout-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
 }
 
-#scoutingWorkspace .scouting-next-actions > article:nth-child(3) {
-  background: var(--scout-product-gold);
+#scoutingWorkspace .scouting-next-actions > article > h2 {
+  color: var(--scout-strong);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-next-actions > article > button {
+  justify-self: start;
+  margin-top: 4px;
+  min-height: 36px;
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-next-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 #scoutingWorkspace .scouting-reports-list,

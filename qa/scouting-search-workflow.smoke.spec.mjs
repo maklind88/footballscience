@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { waitForScoutingRows } from "./helpers/scouting-database-readiness.mjs";
 import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const workspaceHubKey = "football-workspace-hub-v3";
 
@@ -96,3 +97,49 @@ test("Scouting workbench gives the active view room on desktop and mobile", asyn
     expect(layout.contentTop).toBeLessThan(viewport.width === 1418 ? 175 : 238);
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Scouting views share platform styling in ${theme} on desktop and mobile`, async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    await enableSelectablePlatformTheme(page);
+    await page.addInitScript((mode) => localStorage.setItem("football-platform-theme-mode-v1", mode), theme);
+    await bootScouting(page, { activeTab: "my-team" });
+    if (theme === "dark") await expect(page.locator("body")).toHaveClass(/is-dark-mode/);
+    const views = [
+      ["My Team", ".scouting-my-team-summary"], ["Shadow XI", ".scouting-shadow-summary"],
+      ["Database", "[data-scouting-record-grid]"], ["Lists", ".scouting-lists-panel"],
+      ["Compare", ".scouting-comparison-studio"], ["Reports", ".scouting-reports-list"],
+    ];
+    for (const width of [1418, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 756 });
+      for (const [name, ready] of views) {
+        const tab = page.getByRole("tab", { name, exact: true });
+        await tab.click();
+        const panel = page.getByRole("tabpanel", { name, exact: true });
+        await expect(panel.locator(ready)).toBeVisible({ timeout: 30_000 });
+        await expect(tab).toHaveCSS("border-bottom-width", "2px");
+        await expect(tab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        const geometry = await panel.evaluate((element) => ({
+          document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          panel: element.scrollWidth - element.clientWidth,
+        }));
+        expect(geometry, `${name} horizontally overflows at ${width}px`).toEqual({ document: 0, panel: 0 });
+        if (name === "My Team") {
+          const emptySlot = panel.locator(".scouting-my-team-drop-card").first();
+          const colors = await emptySlot.evaluate((button) => {
+            const [, r, g, b] = getComputedStyle(button).color.match(/rgba?\((\d+), (\d+), (\d+)/) || [];
+            return (Number(r) + Number(g) + Number(b)) / 3;
+          });
+          if (theme === "light") expect(colors).toBeLessThan(70);
+          else expect(colors).toBeGreaterThan(180);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase().replaceAll(" ", "-")}-${width}.png`) });
+      }
+      await expect(page.getByRole("tab", { name: "My Team", exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(page.getByRole("button", { name: "Create report", exact: true })).toHaveCSS("background-color",
+        theme === "dark" ? "rgb(120, 181, 255)" : "rgb(0, 102, 204)");
+    }
+    await page.getByRole("button", { name: "Open Shadow XI", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Shadow XI", exact: true })).toHaveAttribute("aria-selected", "true");
+  });
+}

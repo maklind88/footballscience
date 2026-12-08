@@ -485,14 +485,13 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
-  --shadow-field: #173f37;
-  --shadow-marking: #a4c6b445;
+  --shadow-marking: var(--scout-pitch-lines);
   --shadow-tile-height: 54px;
   --shadow-tile-width: min(15.2%, 152px);
   height: 452px;
   min-height: 452px;
-  border: 1px solid #254b41;
-  background: var(--shadow-field);
+  border: 1px solid var(--scout-line);
+  background: var(--scout-pitch-bg);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch::before {
@@ -545,26 +544,26 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   min-width: 0;
   min-height: var(--shadow-tile-height);
   padding: 4px 8px;
-  border: 1px solid #bad5cb;
+  border: 1px solid var(--scout-line-strong);
   border-radius: 7px;
-  background: #f4faf7;
-  color: #162c26;
+  background: var(--scout-panel);
+  color: var(--scout-strong);
   text-align: left;
-  box-shadow: 0 2px 6px #071b1645;
+  box-shadow: var(--scout-shadow);
   backdrop-filter: none;
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target {
-  border: 1px dashed #93b8a8;
-  background: #214a40;
-  color: #e5f2ea;
+  border: 1px dashed var(--scout-pitch-lines);
+  background: color-mix(in srgb, var(--scout-panel) 72%, var(--scout-pitch-bg));
+  color: var(--scout-strong);
   box-shadow: none;
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target:hover,
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-selected .scouting-shadow-find-target {
-  border: 1px solid #c5e4d6;
-  background: #2d594e;
+  border: 1px solid var(--fs-control-action);
+  background: var(--scout-panel);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile :is(.scouting-shadow-tile-role, .scouting-shadow-tile-label) {
@@ -585,16 +584,16 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-role {
   justify-self: start;
   padding-inline: 3px;
-  background: #dcece5;
-  color: #194638;
+  background: var(--fs-control-muted);
+  color: var(--scout-strong);
   font-size: 10px;
   font-weight: 720;
   line-height: 18px;
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target .scouting-shadow-tile-role {
-  background: #b0d1c21c;
-  color: #f2fbf6;
+  background: transparent;
+  color: var(--scout-strong);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-label {
@@ -617,9 +616,9 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   min-height: 20px;
   min-width: 22px;
   padding-inline: 4px;
-  border-color: #bfdbd0;
-  background: #e6f2ec;
-  color: #194638;
+  border-color: var(--scout-line);
+  background: var(--fs-control-muted);
+  color: var(--scout-strong);
   line-height: 1;
 }
 
@@ -629,7 +628,7 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile:focus-visible,
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:focus-visible {
-  outline: 2px solid #3a84c7;
+  outline: 2px solid var(--fs-control-action);
   outline-offset: 2px;
 }
 
@@ -637,16 +636,10 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   bottom: -6px;
   width: 16px;
   height: 8px;
-  border: 1px solid #b6d4c3;
+  border: 1px solid var(--scout-pitch-bg);
   border-radius: 3px;
-  background: #688a7d;
+  background: var(--scout-pitch-lines);
   box-shadow: none;
-}
-
-body.is-dark-mode #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled .scouting-shadow-pitch-tile {
-  border-color: #829c91;
-  background: #243a32;
-  color: #f1f9f5;
 }
 
 @media (max-width: 760px) {

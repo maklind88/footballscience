@@ -8522,7 +8522,7 @@ function renderScoutingNextActionCenter(state, options = {}) {
   return `
     <section class="scouting-next-actions">
       <article class="is-primary">
-        <span>Scouting control tower</span>
+        <span>Role coverage</span>
         <h2>${openSlots.length ? `${openSlots.length} open roles` : "Role coverage complete"}</h2>
         <p>${escapeHtml(
           openSlots.length
@@ -8536,15 +8536,11 @@ function renderScoutingNextActionCenter(state, options = {}) {
         <p>${escapeHtml(urgentTargets.length ? `${urgentTargets.length} high/urgent target${urgentTargets.length === 1 ? "" : "s"} need follow-up.` : "No urgent targets yet.")}</p>
       </article>
       <article>
-        <span>Best next add</span>
-        <h2>${escapeHtml(queueRows[0] ? getScoutingRecordName(queueRows[0].record) : includeRecommendations ? "None" : "Shadow XI")}</h2>
-        <p>${escapeHtml(
-          queueRows[0]
-            ? `${queueRows[0].slot.label} / P${queueRows[0].fit}`
-            : includeRecommendations
-              ? "Add filters or load database recommendations."
-              : "Open Shadow XI for live recommendations."
-        )}</p>
+        <span>${includeRecommendations ? "Suggested target" : "Recruitment board"}</span>
+        ${includeRecommendations ? `
+          <h2>${escapeHtml(queueRows[0] ? getScoutingRecordName(queueRows[0].record) : "None")}</h2>
+          <p>${escapeHtml(queueRows[0] ? `${queueRows[0].slot.label} / P${queueRows[0].fit}` : "Add filters or load database recommendations.")}</p>
+        ` : '<button type="button" class="scouting-secondary-button" data-scouting-open-shadow-board>Open Shadow XI</button>'}
       </article>
       <div class="scouting-next-action-list">
         ${
@@ -11950,15 +11946,10 @@ function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOp
     <div class="scouting-report-builder-overlay" data-scouting-report-builder-overlay role="dialog" aria-modal="true" aria-label="Create scout report">
       <section class="scouting-reports-form-card scouting-report-builder-card is-overlay">
         <div class="scouting-report-builder-head">
-          <div>
-            <p class="placeholder-tag">Report builder</p>
-            <h2>Scout reports</h2>
-            <p>Build a structured recruitment memo from live, video or data scouting.</p>
-          </div>
-          <div class="scouting-report-builder-head-actions">
-            <span>1-5 grading scale</span>
-            <button type="button" class="scouting-report-builder-close" data-close-scouting-report-builder aria-label="Close report builder">Close</button>
-          </div>
+          <h2>Scout report</h2>
+          <button type="button" class="scouting-report-builder-close" data-close-scouting-report-builder aria-label="Close report builder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
         </div>
         <form class="scouting-target-form scouting-report-form is-open" data-scouting-report-form>
           <div class="scouting-report-section is-wide">
@@ -12056,9 +12047,7 @@ function renderScoutingReportsPanel() {
       <section class="scouting-reports-list">
         <div class="scouting-reports-list-head">
           <div>
-            <p class="placeholder-tag">Reports hub</p>
             <h2>Saved reports</h2>
-            <p>${reports.length ? `${escapeHtml(reports.length)} saved report${reports.length === 1 ? "" : "s"}` : "No saved reports"}</p>
           </div>
           ${canEdit ? `<button type="button" class="scouting-primary-button" data-open-scouting-report-builder>Create report</button>` : ""}
         </div>
@@ -12091,7 +12080,7 @@ function renderScoutingReportsPanel() {
                     `;
                   })
                   .join("")
-              : `<div class="scouting-reports-empty"><strong>No reports yet</strong><span>0 saved</span></div>`
+              : `<div class="scouting-reports-empty"><strong>No reports yet</strong></div>`
           }
         </div>
       </section>

@@ -1,18 +1,18 @@
 /* Experience foundation: quiet materials, compact controls and content-first hierarchy. */
 .platform-scouting-view {
-  background: #f5f5f7 !important;
+  background: var(--fs-page-bg) !important;
 }
 
 #scoutingWorkspace {
-  --scout-ink: #1d1d1f;
-  --scout-strong: #101113;
-  --scout-muted: #6e6e73;
-  --scout-subtle: #8e8e93;
-  --scout-soft: #f5f5f7;
-  --scout-panel: #ffffff;
-  --scout-panel-strong: #ffffff;
-  --scout-line: rgba(60, 60, 67, 0.14);
-  --scout-line-strong: rgba(60, 60, 67, 0.22);
+  --scout-ink: var(--fs-text);
+  --scout-strong: var(--fs-text-strong);
+  --scout-muted: var(--fs-text-muted);
+  --scout-subtle: var(--fs-text-subtle);
+  --scout-soft: var(--fs-control-muted);
+  --scout-panel: var(--fs-panel-bg-strong);
+  --scout-panel-strong: var(--fs-panel-bg-strong);
+  --scout-line: var(--fs-border);
+  --scout-line-strong: var(--fs-border-strong);
   --scout-green: #244636;
   --scout-green-2: #315d49;
   --scout-blue: #e8f1fb;
@@ -24,7 +24,7 @@
   --scout-radius-lg: 8px;
   --scout-gap: 12px;
   --scout-control-height: 44px;
-  --scout-focus: rgba(36, 70, 54, 0.2);
+  --scout-focus: var(--fs-focus-ring);
   --scout-shadow: 0 1px 2px rgba(16, 17, 19, 0.06);
   --scout-shadow-strong: 0 18px 50px rgba(16, 17, 19, 0.18);
   color: var(--scout-ink);

@@ -29,8 +29,6 @@ body.is-dark-mode #scoutingWorkspace {
   --scout-focus: var(--fs-focus-ring);
   --scout-shadow: var(--fs-shadow-soft);
   --scout-shadow-strong: var(--fs-shadow);
-  --scout-product-blue: rgba(70, 137, 194, 0.18);
-  --scout-product-gold: rgba(190, 149, 57, 0.16);
   color: var(--scout-ink);
 }
 
@@ -55,13 +53,7 @@ body.is-dark-mode #scoutingWorkspace .scouting-hero :where(p, span, small, .plac
 }
 
 body.is-dark-mode #scoutingWorkspace :where(
-  .scouting-command-bar,
-  .scouting-database-toolbar,
   .scouting-load-panel,
-  .scouting-database-panel,
-  .scouting-database-results-header,
-  .scouting-database-controls,
-  .scouting-lists-panel,
   .scouting-shadow-card,
   .scouting-list-card,
   .scouting-profile-modal,
@@ -73,8 +65,6 @@ body.is-dark-mode #scoutingWorkspace :where(
   .scouting-target-board,
   .scouting-target-board-column,
   .scouting-comparison-lab,
-  .scouting-comparison-studio,
-  .scouting-comparison-form,
   .scouting-comparison-radar,
   .scouting-comparison-winners,
   .scouting-role-models,
@@ -114,7 +104,6 @@ body.is-dark-mode #scoutingWorkspace :where(
   .scouting-cockpit-hotlist,
   .scouting-cockpit-queue,
   .scouting-cockpit-queue-grid article,
-  .scouting-next-actions,
   .scouting-next-actions > article,
   .scouting-next-action-list button,
   .scouting-alert-center,
@@ -204,7 +193,6 @@ body.is-dark-mode #scoutingWorkspace :where(
 }
 
 body.is-dark-mode #scoutingWorkspace :where(
-  .scouting-tab.is-active,
   .scouting-profile-tabs button.is-active,
   .scouting-filter-toggle.is-open,
   .scouting-comparison-candidate-toggle.is-open
@@ -214,8 +202,33 @@ body.is-dark-mode #scoutingWorkspace :where(
   color: var(--scout-strong) !important;
 }
 
+body.is-dark-mode #scoutingWorkspace .scouting-workbench .scouting-tab,
+body.is-dark-mode #scoutingWorkspace .scouting-workbench .scouting-command-bar {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-workbench .scouting-command-bar {
+  border-block-end-color: var(--scout-line) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-workbench .scouting-tab.is-active {
+  border-block-end-color: var(--fs-control-action) !important;
+  color: var(--fs-control-action) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-primary-button {
+  border-color: var(--fs-control-action) !important;
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-primary-button:not(:disabled):hover {
+  border-color: var(--fs-control-action-hover) !important;
+  background: var(--fs-control-action-hover) !important;
+}
+
 body.is-dark-mode #scoutingWorkspace :where(
-  .scouting-primary-button,
   .scouting-filter-toggle,
   .scouting-target-form button,
   .scouting-target-actions button,

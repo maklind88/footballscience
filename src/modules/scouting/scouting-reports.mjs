@@ -11,8 +11,8 @@ export function renderScoutingReportsWorkspace(deps = {}) {
   };
   return `
     <div class="scouting-reports-shell">
-      ${renderSection("reports.next-action", () => deps.renderNextActionCenter(state, { includeRecommendations: false }))}
       ${renderSection("reports.panel", () => deps.renderReportsPanel())}
+      ${renderSection("reports.next-action", () => deps.renderNextActionCenter(state, { includeRecommendations: false }))}
       <div class="scouting-reports-tools">
         ${renderSection("reports.role-models", () => deps.renderRoleModelsPanel())}
         ${renderSection("reports.targets", () =>
@@ -26,6 +26,10 @@ export function renderScoutingReportsWorkspace(deps = {}) {
 
 export function handleScoutingReportsClick(event, deps = {}) {
   const target = event.target;
+  if (target.closest("[data-scouting-open-shadow-board]")) {
+    deps.setActiveTab?.("shadow-xi");
+    return true;
+  }
   const deleteContactTrigger = target.closest("[data-delete-scouting-contact]");
   if (deleteContactTrigger) {
     event.stopPropagation();

@@ -9,7 +9,6 @@ export function renderScoutingListsWorkspace(deps = {}) {
     <section class="scouting-lists-panel">
       <header class="scouting-section-head">
         <div>
-          <p class="placeholder-tag">Saved scouting</p>
           <h2>Lists</h2>
         </div>
         <span>${lists.length + 1} ${lists.length ? "collections" : "collection"}</span>
@@ -18,7 +17,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
         canEdit
           ? `
             <form class="scouting-list-form" data-scouting-list-form>
-              <input name="name" placeholder="Name a new scouting list" required />
+              <input name="name" aria-label="List name" placeholder="Name a new scouting list" required />
               <button type="submit" class="scouting-primary-button">Create list</button>
             </form>
           `
@@ -26,9 +25,8 @@ export function renderScoutingListsWorkspace(deps = {}) {
       }
       <div class="scouting-list-grid">
         <article class="scouting-list-card is-featured">
-          <div>
-            <p class="placeholder-tag">Favorites</p>
-            <h2>${favoriteRecordIds.length} players</h2>
+          <div class="scouting-list-card-head">
+            <div><h3>Favorites</h3><p class="placeholder-tag">${favoriteRecordIds.length} ${favoriteRecordIds.length === 1 ? "player" : "players"}</p></div>
           </div>
           <div class="scouting-list-players">
             ${
@@ -48,8 +46,8 @@ export function renderScoutingListsWorkspace(deps = {}) {
               <article class="scouting-list-card">
                 <div class="scouting-list-card-head">
                   <div>
-                    <p class="placeholder-tag">${recordIds.length} players</p>
-                    <h2>${escapeHtml(list.name)}</h2>
+                    <h3>${escapeHtml(list.name)}</h3>
+                    <p class="placeholder-tag">${recordIds.length} ${recordIds.length === 1 ? "player" : "players"}</p>
                   </div>
                   ${
                     canEdit

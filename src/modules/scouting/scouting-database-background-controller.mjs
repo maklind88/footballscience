@@ -55,7 +55,7 @@ export function createScoutingDatabaseBackgroundController(deps = {}) {
     clearTimer(workerFullPreloadTimer);
     workerFullPreloadTimer = timers.setTimeout?.(() => {
       workerFullPreloadTimer = 0;
-      if (!isDatabaseTab()) {
+      if (!isDatabaseTab() || deps.getAdvancedFiltersOpen?.() || deps.hasOpenOverlay?.()) {
         return;
       }
       deps.prewarmFullWorker?.();

@@ -100,6 +100,12 @@ test("Scouting API profile service stays quiet when the API database is inactive
   expect(harness.calls.renders).toEqual([]);
 });
 
+test("Scouting API profile service can hydrate an explicit selection after server readiness was verified", async () => {
+  const harness = createHarness({ active: false, responses: [{ ok: true, result: { record: ["record-1"] } }] });
+  await expect(harness.service.hydrateDetails("record-1", { verifiedServer: true })).resolves.toEqual({ record: ["record-1"] });
+  expect(harness.calls.fetches).toEqual([{ action: "profile", recordId: "record-1" }]);
+});
+
 test("Scouting API profile service avoids stale modal renders after a profile switch", async () => {
   const deferred = createDeferred();
   const harness = createHarness({ responses: [deferred.promise] });

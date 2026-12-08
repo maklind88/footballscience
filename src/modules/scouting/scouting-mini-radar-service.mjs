@@ -147,6 +147,8 @@ export function createScoutingMiniRadarService(deps = {}) {
       shell.dataset.scoutingMiniRadarLoaded = "1";
     }
     popover.innerHTML = getMarkup(record);
+    const roleLabel = shell.querySelector?.("[data-scouting-radar-role-label]");
+    if (roleLabel && deps.getRoleLabel) roleLabel.textContent = deps.getRoleLabel(record);
     return { changed: true, recordId, status: "hydrated" };
   }
 

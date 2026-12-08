@@ -126,8 +126,11 @@ test("Scouting database background controller gates worker prewarm and full refr
 
   const guardedHarness = createHarness({ activeTab: "database", advancedFiltersOpen: true });
   guardedHarness.controller.scheduleWorkerFullRefresh(0);
+  guardedHarness.controller.scheduleFullWorkerPreload(0);
   guardedHarness.runTimer(10);
+  guardedHarness.runTimer(11);
   expect(guardedHarness.calls.refreshes).toBe(0);
+  expect(guardedHarness.calls.prewarmFullWorker).toBe(0);
 });
 
 test("Scouting database background controller cancels and replaces queued timers", () => {

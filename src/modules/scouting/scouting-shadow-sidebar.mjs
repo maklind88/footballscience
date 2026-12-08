@@ -67,6 +67,7 @@ function renderFavorite(record, slots, canEdit, deps) {
           ${placements.length ? `<small>On board: ${placements.map(({ slot }) => escapeHtml(slot.label)).join(", ")}</small>` : ""}
         </span>
       </button>
+      ${deps.renderComparePick?.(id, name, true) || ""}
       ${canEdit && placements.length < slots.length ? renderFavoritePlacement(id, name, slots, deps) : ""}
     </article>
   `;

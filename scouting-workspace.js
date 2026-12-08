@@ -1,4 +1,5 @@
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
+import { renderScoutingComparisonSelection, syncScoutingComparisonSelection } from "./src/modules/scouting/scouting-comparison-selection.mjs";
 import { readScoutingVersionedBenchmark } from "./src/modules/scouting/scouting-versioned-benchmarks.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
@@ -125,6 +126,7 @@ let scoutingKnownRecordLookupFingerprint = "";
 let scoutingRecordLookupFingerprint = "";
 let scoutingShadowFavoriteSearchQuery = "";
 let scoutingReportBuilderOpen = false;
+let scoutingComparisonReportTitle = "";
 let scoutingReportsExpandedPanels = new Set();
 let scoutingOpenRecordActionMenuId = "";
 let scoutingRoleModelBuilderOpen = false;
@@ -660,6 +662,7 @@ const scoutingTabController = createScoutingTabController({
   writeState: writeScoutingState,
 });
 const scoutingMiniRadarService = createScoutingMiniRadarService({
+  getRoleLabel: getScoutingRecordBestRoleLabel,
   escapeHtml,
   getBenchmarkMode: getScoutingActiveBenchmarkMode,
   getRadarTemplate: getScoutingRadarTemplate,
@@ -1995,10 +1998,9 @@ function hydrateScoutingDurableState(state) {
       ...(durable.marketIntel || {}),
       ...(state.marketIntel && typeof state.marketIntel === "object" ? cloneScoutingMarketIntelState(state.marketIntel) : {}),
     };
-    state.comparisonLab =
-      state.comparisonLab && Array.isArray(state.comparisonLab.playerIds) && state.comparisonLab.playerIds.some(Boolean)
-        ? normalizeScoutingComparisonLab(state.comparisonLab)
-        : durable.comparisonLab;
+    const currentComparisonLab = normalizeScoutingComparisonLab(state.comparisonLab || {});
+    state.comparisonLab = !currentComparisonLab.playerIds.some(Boolean) && store[scopeKey]?.comparisonLab
+      ? durable.comparisonLab : currentComparisonLab;
     const hasShadowData =
       state.shadowXi &&
       (Object.keys(state.shadowXi.slots || {}).length ||
@@ -3812,6 +3814,26 @@ function findScoutingTargetById(targetId, state = ensureScoutingState()) {
 function getScoutingComparisonLab(state = ensureScoutingState()) {
   return normalizeScoutingComparisonLab(state.comparisonLab);
 }
+function renderScoutingComparePick(recordId, name, compact = false, state = ensureScoutingState()) {
+  return renderScoutingComparisonSelection(recordId, name, {
+    canEdit: canEditScoutingWorkspace(), selectedIds: getScoutingComparisonLab(state).playerIds, compact, escapeHtml,
+  });
+}
+function toggleScoutingComparisonPlayer(recordId, name) {
+  const selected = getScoutingComparisonLab().playerIds.includes(recordId);
+  const actions = getScoutingComparisonActions();
+  const result = selected ? actions.removePlayer(recordId, { quiet: true }) : actions.addPlayer(recordId, { quiet: true });
+  if (result.changed && ensureScoutingState().activeTab === "comparison" && !ensureScoutingState().selectedRecordId) {
+    renderScoutingActiveTabSurfaceOrWorkspace({ preserveFocus: true });
+  }
+  const status = ui.scoutingWorkspace?.querySelector("[data-scouting-compare-status]");
+  if (status && (result.changed || result.status === "full")) {
+    status.textContent = result.status === "full" ? "Compare is full. Remove a player before adding another." :
+      `${name} ${selected ? "removed from" : "added to"} Compare`;
+  }
+  const visibleStatus = ui.scoutingWorkspace?.querySelector("[data-scouting-compare-limit]");
+  if (visibleStatus) visibleStatus.hidden = result.status !== "full";
+}
 function setScoutingComparisonLab(patch = {}) {
   const state = ensureScoutingState();
   const currentLab = normalizeScoutingComparisonLab(state.comparisonLab);
@@ -3826,6 +3848,7 @@ function setScoutingComparisonLab(patch = {}) {
     metricIds: hasMetricIds ? patch.metricIds : hasMetricId ? [patch.metricId] : currentLab.metricIds,
   });
   writeScoutingState();
+  syncScoutingComparisonSelection(ui.scoutingWorkspace, state.comparisonLab.playerIds.filter(Boolean));
 }
 function syncScoutingComparisonLabFromDom() {
   const form = ui.scoutingWorkspace?.querySelector("[data-scouting-comparison-form]");
@@ -3848,8 +3871,21 @@ function syncScoutingComparisonLabFromDom() {
   });
 }
 function renderScoutingComparisonWorkspace(options = { preserveFocus: true }) {
+  if (ensureScoutingState().activeTab !== "comparison") return;
   syncScoutingComparisonLabFromDom();
-  renderScoutingWorkspace(options);
+  renderScoutingActiveTabSurfaceOrWorkspace(options);
+}
+async function hydrateScoutingComparisonPlayers(ids) {
+  if (!ids.length || !(await scoutingDatabaseCapabilityService.shouldUseServer())) return;
+  if (ensureScoutingState().activeTab !== "comparison") return;
+  const selected = getScoutingComparisonLab().playerIds;
+  const requests = ids.filter((id) => selected.includes(id) && !scoutingApiProfileService.getCacheEntry(id) &&
+    !getScoutingRecordSourceTrace(getScoutingRecordById(id)).versionedBenchmarks);
+  if (!requests.length) return;
+  const profiles = await Promise.all(requests.map((id) => scoutingApiProfileService.hydrateDetails(id, { verifiedServer: true })));
+  if (profiles.some((profile) => profile?.record) && !ensureScoutingState().selectedRecordId) {
+    renderScoutingComparisonWorkspace({ preserveFocus: true });
+  }
 }
 async function searchScoutingComparisonDatabase(options) {
   if (!(await scoutingDatabaseCapabilityService.shouldUseServer())) {
@@ -6631,6 +6667,11 @@ function getScoutingPercentile(record, metricId) {
   }
   return Math.max(1, Math.min(99, percentile));
 }
+function getScoutingComparisonPercentile(record, metricId) {
+  const trace = getScoutingRecordSourceTrace(record);
+  if (!trace.versionedBenchmarks && (scoutingDatabaseCapabilityService.getCached()?.ready || !getScoutingDatabase())) return null;
+  return getScoutingPercentile(record, metricId);
+}
 function getScoutingRoleSignalProfile(profile = {}, record = null) {
   const profileGroups = Array.isArray(profile?.groups) ? profile.groups : ["OTHER"];
   const recordGroup = getScoutingPositionGroup(record);
@@ -7030,7 +7071,9 @@ function renderScoutingRoleSpiderSummary(record, template = [], metricRows = [])
   `;
 }
 function renderScoutingTabButton(tab) {
-  const active = ensureScoutingState().activeTab === tab.id;
+  const state = ensureScoutingState();
+  const active = state.activeTab === tab.id;
+  const count = tab.id === "comparison" ? getScoutingComparisonLab(state).playerIds.filter(Boolean).length : 0;
   return `
     <button
       type="button"
@@ -7040,9 +7083,10 @@ function renderScoutingTabButton(tab) {
       data-scouting-tab="${escapeHtml(tab.id)}"
       aria-controls="scouting-active-panel"
       aria-selected="${active ? "true" : "false"}"
+      ${tab.id === "comparison" ? 'aria-label="Compare"' : ""}
       tabindex="${active ? "0" : "-1"}"
     >
-      ${escapeHtml(tab.label)}
+      ${escapeHtml(tab.label)}${tab.id === "comparison" ? `<span class="scouting-compare-count" data-scouting-compare-count aria-hidden="true" ${count ? "" : "hidden"}>${count}</span>` : ""}
     </button>
   `;
 }
@@ -7090,7 +7134,7 @@ function renderScoutingStoredPlayerButton(recordId, state = ensureScoutingState(
       : record
         ? getScoutingRecordPosition(record) || getScoutingRecordTeam(record) || "Team scouting"
         : "Stored in team scouting";
-  return `<button type="button" data-open-scouting-record="${escapeHtml(id)}">${escapeHtml(name)}<span>${escapeHtml(secondaryText)}</span></button>`;
+  return `<div class="scouting-list-player-row"><button type="button" data-open-scouting-record="${escapeHtml(id)}">${escapeHtml(name)}<span>${escapeHtml(secondaryText)}</span></button>${renderScoutingComparePick(id, name, true, state)}</div>`;
 }
 function getScoutingShadowMetaKey(slotId, recordId) {
   return `${normalizeScoutingText(slotId, 40)}:${normalizeScoutingText(recordId, 160)}`;
@@ -9832,12 +9876,12 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
     };
   });
   const shapes = records.map((record, recordIndex) => {
-    const percentiles = template.map((item) => getScoutingPercentile(record, item.metricId));
-    if (getScoutingRecordSourceTrace(record).versionedBenchmarks && percentiles.some((value) => !Number.isFinite(value))) {
+    const percentiles = template.map((item) => getScoutingComparisonPercentile(record, item.metricId));
+    if (percentiles.some((value) => !Number.isFinite(value))) {
       return null;
     }
     const points = template.map((item, index) => {
-      const percentile = percentiles[index] || 1;
+      const percentile = percentiles[index];
       const angle = angleOffset + (index / template.length) * Math.PI * 2;
       const valueRadius = radius * (percentile / 100);
       return `${(center + Math.cos(angle) * valueRadius).toFixed(1)},${(center + Math.sin(angle) * valueRadius).toFixed(1)}`;
@@ -9853,7 +9897,7 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
     <section class="scouting-comparison-radar">
       <div>
         <span>Radar overlay</span>
-        <strong>${records.length} players · ${escapeHtml(template.length)} selected metrics</strong>
+        <strong>${shapes.length} players · ${escapeHtml(template.length)} selected metrics</strong>
       </div>
       <svg viewBox="0 0 236 236" role="img" aria-label="Comparison radar overlay">
         <circle class="scouting-radar-ring" cx="${center}" cy="${center}" r="${radius}" />
@@ -10436,9 +10480,7 @@ function isScoutingDatabaseLoading() {
   return getScoutingDatabaseLoader().isLoading();
 }
 function setScoutingDatabaseAdvancedMode(enabled) {
-  const result = getScoutingDatabaseActions().setAdvancedMode(enabled);
-  if (result.changed && enabled && isScoutingApiDatabaseActive()) scheduleScoutingDatabaseRefresh({ immediate: true });
-  return result;
+  return getScoutingDatabaseActions().setAdvancedMode(enabled);
 }
 function renderScoutingRecordCard(record, options = {}) {
   const lightweight = Boolean(options.lightweight);
@@ -10477,7 +10519,6 @@ function renderScoutingRecordCard(record, options = {}) {
   const isExpanded = normalizeScoutingText(state.databaseExpandedRecordId, 160) === recordId;
   const position = getScoutingRecordOverviewPosition(record);
   const team = getScoutingRecordTeam(record) || "No club";
-  const role = compactRow ? "" : getScoutingRecordBestRoleLabel(record);
   const nationality = compactRow ? null : getScoutingRecordNationalityMeta(record);
   const ageDisplay = Number.isFinite(age) && age > 0 ? `${formatScoutingNumber(age)} yrs` : "-";
   const season = getScoutingRecordSeason(record) || "-";
@@ -10514,7 +10555,7 @@ function renderScoutingRecordCard(record, options = {}) {
       </div>`}
       ${compactRow ? "" : `<div class="scouting-record-card-meta-cell scouting-record-best-role" data-scouting-mini-radar-shell="${escapeHtml(recordId)}" tabindex="0">
         <span><i aria-hidden="true">◌</i> Best role</span>
-        <strong>${escapeHtml(role)}</strong>
+        <strong data-scouting-radar-role-label>Role analysis</strong>
         <div class="scouting-record-mini-radar-popover is-role-popover" role="img" aria-label="Player best-role spider">
           <span class="scouting-mini-radar-placeholder" aria-hidden="true">◌</span>
         </div>
@@ -10528,6 +10569,7 @@ function renderScoutingRecordCard(record, options = {}) {
         </strong>
       </div>`}
       <div class="scouting-record-actions">
+        ${renderScoutingComparePick(recordId, getScoutingRecordName(record), true, state)}
         <button
           type="button"
           class="scouting-star-button${favorite ? " is-active" : ""}"
@@ -10538,11 +10580,7 @@ function renderScoutingRecordCard(record, options = {}) {
         <details class="scouting-record-more-menu" data-scouting-record-more-menu="${escapeHtml(recordId)}" ${scoutingOpenRecordActionMenuId === recordId ? "open" : ""}>
           <summary data-toggle-scouting-record-more-menu="${escapeHtml(recordId)}" aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}">•••</summary>
           <div>
-            <button
-              type="button"
-              class="scouting-secondary-button${inCompareSet ? " is-active" : ""}"
-              data-toggle-scouting-record-compare="${escapeHtml(recordId)}"
-            >${inCompareSet ? "Compare ✓" : "Compare"}</button>
+            ${!compactRow ? `<button type="button" class="scouting-secondary-button${inCompareSet ? " is-active" : ""}" data-toggle-scouting-record-compare="${escapeHtml(recordId)}">${inCompareSet ? "In analysis set" : "Add to analysis set"}</button>` : ""}
             <button
               type="button"
               class="scouting-secondary-button"
@@ -11885,9 +11923,21 @@ function renderScoutingRoleModelsPanel() {
   `;
 }
 function openScoutingReportBuilder() {
+  scoutingComparisonReportTitle = "";
   return getScoutingReportsActions().openBuilder();
 }
+function openScoutingComparisonReportBuilder() {
+  if (!canEditScoutingWorkspace()) return;
+  const names = getScoutingComparisonLab().playerIds.filter(Boolean)
+    .map((id) => getScoutingRecordById(id)).filter(Boolean).map(getScoutingRecordName);
+  if (names.length < 2) return;
+  scoutingComparisonReportTitle = normalizeScoutingText(names.join(" vs "), 160);
+  scoutingReportBuilderOpen = true;
+  setScoutingActiveTab("reports");
+  ui.scoutingWorkspace?.querySelector('[data-scouting-report-form] [name="title"]')?.focus({ preventScroll: true });
+}
 function closeScoutingReportBuilder() {
+  scoutingComparisonReportTitle = "";
   return getScoutingReportsActions().closeBuilder();
 }
 function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions) {
@@ -11936,7 +11986,7 @@ function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOp
             </label>
             <label class="scouting-report-title-field">
               Report title
-              <input type="text" name="title" required placeholder="Example: High-upside winger for right side" ${canEdit ? "" : "disabled"} />
+              <input type="text" name="title" value="${escapeHtml(scoutingComparisonReportTitle)}" required placeholder="Report title" ${canEdit ? "" : "disabled"} />
             </label>
           </div>
           <div class="scouting-report-section">
@@ -12429,6 +12479,7 @@ function renderScoutingProfileModal(options = {}) {
                   <p class="placeholder-tag">Quick actions</p>
                   <div class="scouting-profile-action-row">
                     <button type="button" class="scouting-star-button${favorite ? " is-active" : ""}" data-toggle-scouting-favorite="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>${favorite ? "Favorited" : "Favorite"}</button>
+                    ${renderScoutingComparePick(recordId, getScoutingRecordName(record), false, state)}
                     <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>
                       Add pipeline + report draft
                     </button>
@@ -12497,6 +12548,7 @@ function renderScoutingActiveContent() {
     formatNumber: formatScoutingNumber,
     getComparisonCachedRecordById: getScoutingComparisonCachedRecordById,
     getComparisonLab: getScoutingComparisonLab,
+    getComparisonPercentile: getScoutingComparisonPercentile,
     getDatabase: getScoutingDatabase,
     getDatabaseResultsMarkup: getScoutingDatabaseResultsMarkup,
     getFootballScienceDbGenderSegmentLabel,
@@ -12543,6 +12595,7 @@ function renderScoutingActiveContent() {
     renderAdvancedDatabasePanelsMarkup: renderScoutingAdvancedDatabasePanelsMarkup,
     renderBudgetBoard: renderScoutingBudgetBoard,
     renderComparisonRadarOverlay: renderScoutingComparisonRadarOverlay,
+    renderComparePick: renderScoutingComparePick,
     renderDatabaseControls: renderScoutingDatabaseControls,
     renderDatabaseFilterBar: renderScoutingDatabaseFilterBarMarkup,
     renderDatabasePagingControls: renderScoutingDatabasePagingControls,
@@ -12584,6 +12637,11 @@ function renderScoutingWorkspace(options = {}) {
         ${renderScoutingUniversalSearch()}
         ${renderScoutingSettingsMenu()}
       </header>
+      <span class="scouting-sr-only" role="status" data-scouting-compare-status></span>
+      <div class="scouting-compare-limit" data-scouting-compare-limit hidden>
+        <span>Compare is full. Remove a player to add another.</span>
+        <button type="button" data-open-scouting-comparison>Open Compare</button>
+      </div>
       <section class="scouting-board">
         <div class="scouting-command-bar">
           <div class="scouting-tabs" role="tablist" aria-label="Scouting views">
@@ -12614,9 +12672,12 @@ function renderScoutingWorkspace(options = {}) {
 }
 function runScoutingPostRenderHooks(state = ensureScoutingState()) {
   scoutingPostRenderController.run(state);
+  if (state.activeTab === "comparison") void hydrateScoutingComparisonPlayers(getScoutingComparisonLab(state).playerIds.filter(Boolean));
   if (state.selectedRecordId) queueScoutingVersionedProfile(state.selectedRecordId);
 }
 function syncScoutingTabButtonsDom(state = ensureScoutingState()) {
+  const compareLimit = ui.scoutingWorkspace?.querySelector("[data-scouting-compare-limit]");
+  if (compareLimit) compareLimit.hidden = true;
   ui.scoutingWorkspace?.querySelectorAll("[data-scouting-tab]").forEach((button) => {
     const active = normalizeScoutingText(button.dataset.scoutingTab, 80) === state.activeTab;
     button.classList.toggle("is-active", active);
@@ -13119,7 +13180,7 @@ function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
       grid.insertAdjacentHTML("afterend", pagingHtml);
     }
   }
-  if (isAdvancedMode) {
+  if (isAdvancedMode && !lightweightPanels) {
     bindScoutingRecordMiniRadarShells();
     loadScoutingImportHistory();
   }
@@ -13288,6 +13349,7 @@ function renderScoutingAdvancedDatabasePanelsMarkup(records = [], state = ensure
     renderScoutingMarketRadar(records),
   ].join("");
 }
+let scoutingAdvancedModeRenderRevision = 0;
 function syncScoutingAdvancedDatabaseModeDom() {
   const root = ui.scoutingWorkspace;
   if (!root || ensureScoutingState().activeTab !== "database") {
@@ -13298,23 +13360,25 @@ function syncScoutingAdvancedDatabaseModeDom() {
     return false;
   }
   updateScoutingDatabaseModeButtonsDom();
-  removeScoutingAdvancedDatabasePanels();
-  renderScoutingDatabaseResults({ lightweightPanels: true });
-  if (!isScoutingDatabaseAdvancedMode()) {
-    return true;
+  const revision = ++scoutingAdvancedModeRenderRevision;
+  const renderAdvancedView = () => {
+    if (revision !== scoutingAdvancedModeRenderRevision || ensureScoutingState().activeTab !== "database" || !recordTable.isConnected) return;
+    const advanced = isScoutingDatabaseAdvancedMode();
+    removeScoutingAdvancedDatabasePanels();
+    renderScoutingDatabaseResults({ lightweightPanels: true });
+    if (!advanced) return;
+    const { records, visibleRecords } = getScoutingDatabaseVisibleRecordsForPanels();
+    recordTable.insertAdjacentHTML("beforebegin", renderScoutingAdvancedDatabasePanelsMarkup(
+      visibleRecords, ensureScoutingState(), records.length, { lightweight: true }
+    ));
+    bindScoutingRecordMiniRadarShells();
+    if (isScoutingApiDatabaseActive()) scheduleScoutingDatabaseRefresh({ immediate: true });
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(renderAdvancedView, { timeout: 350 });
+  } else {
+    requestAnimationFrame(() => window.setTimeout(renderAdvancedView, 0));
   }
-  const panelRecords = getScoutingDatabaseVisibleRecordsForPanels();
-  recordTable.insertAdjacentHTML(
-    "beforebegin",
-    renderScoutingAdvancedDatabasePanelsMarkup(
-      panelRecords.visibleRecords,
-      ensureScoutingState(),
-      panelRecords.records.length,
-      { lightweight: true }
-    )
-  );
-  bindScoutingRecordMiniRadarShells();
-  loadScoutingImportHistory();
   return true;
 }
 function refreshScoutingDatabaseSurface(options = {}) {
@@ -13346,7 +13410,11 @@ function syncScoutingAdvancedDatabaseFiltersDom() {
   return true;
 }
 function setScoutingAdvancedDatabaseFiltersOpen(open) {
-  return getScoutingDatabaseActions().setAdvancedFiltersOpen(open);
+  const result = getScoutingDatabaseActions().setAdvancedFiltersOpen(open);
+  if (result.changed && !open && isScoutingWorkerDatabaseActive() && !scoutingDatabaseWorkerFullReady) {
+    scheduleFullScoutingDatabaseWorkerPreload(scoutingDatabaseWorkerFullIdleDelayMs);
+  }
+  return result;
 }
 function scheduleScoutingDatabaseRefresh(options = {}) {
   return scoutingDatabaseRefreshController.scheduleRefresh(options);
@@ -13588,8 +13656,14 @@ function getScoutingEventDeps() {
     normalizeTargetStatus: normalizeScoutingTargetStatus,
     normalizeText: normalizeScoutingText,
     openFootballScienceDbProfileFromQueue,
+    openComparison: () => {
+      if (ensureScoutingState().selectedRecordId) closeScoutingRecordProfile();
+      setScoutingActiveTab("comparison");
+      ui.scoutingWorkspace?.querySelector('[data-scouting-tab="comparison"]')?.focus({ preventScroll: true });
+    },
     openReportBuilder: openScoutingReportBuilder,
     openRecordProfile: openScoutingRecordProfile,
+    openComparisonReportBuilder: openScoutingComparisonReportBuilder,
     openRoleModels: openScoutingRoleModels,
     openSavedViews: openScoutingSavedViews,
     openSettingsPanel: openScoutingSettingsPanel,
@@ -13655,6 +13729,7 @@ function getScoutingEventDeps() {
     setProfileTab: setScoutingProfileTab,
     setReportBuilderOpen: (open) => {
       scoutingReportBuilderOpen = Boolean(open);
+      if (!open) scoutingComparisonReportTitle = "";
     },
     setRoleModelMetricRowSelected: setScoutingRoleModelMetricRowSelected,
     setSavedViewNameDraft: (value) => {
@@ -13671,6 +13746,7 @@ function getScoutingEventDeps() {
     setSquadBoardView: setScoutingSquadBoardView,
     setShadowRecordMeta: setScoutingShadowRecordMeta,
     toggleCompareRecord: toggleScoutingCompareRecord,
+    toggleComparisonPlayer: toggleScoutingComparisonPlayer,
     toggleFavorite: toggleScoutingFavorite,
     toggleRecordQuickView: toggleScoutingRecordQuickView,
     updateImportSeasonDraft: (value) => {

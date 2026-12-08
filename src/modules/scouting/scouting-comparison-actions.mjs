@@ -96,18 +96,15 @@ export function createScoutingComparisonActions(deps = {}) {
     return searchCache.records.find((record) => getComparisonRecordId(deps, record) === id) || selectedRecords.get(id) || null;
   }
 
-  function addPlayer(recordId) {
+  function addPlayer(recordId, { quiet = false } = {}) {
     const id = normalizeText(deps, recordId, 160);
     if (!id || !canMutate(deps)) {
       return { changed: false, recordId: id, status: id ? "blocked" : "empty" };
     }
-    const record = getCachedRecordById(id) || deps.getRecordById?.(id);
-    if (record) {
-      deps.rememberRecordSnapshot?.(record);
-    }
     const lab = normalizeScoutingComparisonLab(deps.getComparisonLab?.());
     const nextPlayerIds = [lab.playerIds[0] || "", lab.playerIds[1] || "", lab.playerIds[2] || "", lab.playerIds[3] || ""];
     if (nextPlayerIds.includes(id)) {
+      if (quiet) return { changed: false, recordId: id, status: "already-selected" };
       deps.setPlayerSearchQuery?.("");
       deps.setCandidatesOpen?.(false);
       renderComparisonWorkspace(deps, { preserveFocus: true });
@@ -118,12 +115,15 @@ export function createScoutingComparisonActions(deps = {}) {
     if (targetIndex < 0) {
       return { changed: false, recordId: id, status: "full" };
     }
+    const record = getCachedRecordById(id) || deps.getRecordById?.(id);
+    if (record) deps.rememberRecordSnapshot?.(record);
     nextPlayerIds[targetIndex] = id;
     if (record) selectedRecords.set(id, record);
     for (const key of selectedRecords.keys()) {
       if (!nextPlayerIds.includes(key)) selectedRecords.delete(key);
     }
     deps.setComparisonLab?.({ ...lab, playerIds: nextPlayerIds });
+    if (quiet) return { changed: true, recordId: id, playerIds: nextPlayerIds, status: "updated" };
     deps.setPlayerSearchQuery?.("");
     deps.setCandidatesOpen?.(false);
     renderComparisonWorkspace(deps, { preserveFocus: true });
@@ -131,7 +131,7 @@ export function createScoutingComparisonActions(deps = {}) {
     return { changed: true, recordId: id, playerIds: nextPlayerIds, status: "updated" };
   }
 
-  function removePlayer(recordId) {
+  function removePlayer(recordId, { quiet = false } = {}) {
     const id = normalizeText(deps, recordId, 160);
     if (!id || !canMutate(deps)) {
       return { changed: false, recordId: id, status: id ? "blocked" : "empty" };
@@ -140,6 +140,7 @@ export function createScoutingComparisonActions(deps = {}) {
     const nextPlayerIds = lab.playerIds.map((playerId) => (playerId === id ? "" : playerId));
     selectedRecords.delete(id);
     deps.setComparisonLab?.({ ...lab, playerIds: nextPlayerIds });
+    if (quiet) return { changed: true, recordId: id, playerIds: nextPlayerIds, status: "updated" };
     deps.setCandidatesOpen?.(true);
     deps.renderWorkspace?.({ preserveFocus: true });
     return { changed: true, recordId: id, playerIds: nextPlayerIds, status: "updated" };

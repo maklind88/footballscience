@@ -588,6 +588,74 @@ test("Scouting Shadow XI sidebar switches boards, scopes sharing, and places fav
   expect(boot.pageErrors).toEqual([]);
 });
 
+test("Scouting carries Database and Lists selections through Compare into a report draft", async ({ page }, testInfo) => {
+  const legacyDownloads = [];
+  await page.route(/\/scouting-import-data\.js(?:\?|$)/, (route) => {
+    legacyDownloads.push(route.request().url());
+    return route.abort();
+  });
+  const makeRecord = (id, name, rank, season = "2026") => [id, name, "Test FC", "Test FC", "NWSL", season, "CF", 25, 20, 1600,
+    "", "", "", "", { xg: { value: .42, quality: "trusted" } }, null, null, id, null, id,
+    rank ? { versionedBenchmarks: { xg: { p: [100, rank] } } } : {}];
+  const records = [makeRecord("qa-athena", "Athena North"), makeRecord("qa-lena", "Lena Vale"), makeRecord("qa-ida", "Ida West"), makeRecord("qa-noor", "Noor East"), makeRecord("qa-evie", "Evie South")];
+  const options = { leagues: ["NWSL"], seasons: ["2026"], teams: ["Test FC"], positions: ["CF"] };
+  await page.route("**/api/scouting**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const common = { ok: true, enabled: true, source: "api" };
+    const action = params.get("action");
+    if (action === "status") return route.fulfill({ json: { ...common, dataset: { available: true, ready: true, readMode: "versioned" } } });
+    if (action === "options") return route.fulfill({ json: { ...common, options } });
+    if (action === "profile") {
+      const index = records.findIndex((record) => record[0] === params.get("recordId"));
+      const source = records[index];
+      const record = makeRecord(source[0], source[1], index === 1 ? 0 : 80 + index);
+      return route.fulfill({ json: { ...common, record, seasons: [record] } });
+    }
+    return route.fulfill({ json: { ...common, records, options, metrics: [{ id: "xg", label: "xG", direction: "higher" }],
+      page: { offset: 0, limit: 20, returned: records.length, total: records.length, hasMore: false } } });
+  });
+  await seedScoutingAccess(page, { activeTab: "database", favoriteRecordIds: ["qa-lena"], comparisonLab: { metricIds: ["xg"] } });
+  const boot = await bootApp(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+  await openWorkspace(page, "scouting");
+  await loadScoutingDatabase(page);
+  const compareTab = page.getByRole("tab", { name: "Compare", exact: true });
+  const a = page.getByRole("button", { name: "Add Athena North to Compare", exact: true });
+  await a.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Athena North from Compare", exact: true })).toBeFocused();
+  await expect(compareTab).toContainText("1");
+  await page.getByRole("tab", { name: "Lists", exact: true }).click();
+  await page.getByRole("button", { name: "Add Lena Vale to Compare", exact: true }).click();
+  await expect(compareTab).toContainText("2");
+  await compareTab.click();
+  await expect(page.getByRole("heading", { name: "Compare players" })).toBeVisible();
+  const comparison = page.locator(".scouting-comparison-table-row").filter({ hasText: "xG" });
+  await expect(comparison).toContainText("P80");
+  await expect(comparison).toContainText("Incomplete");
+  await expect(page.getByText("No clear leader", { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("comparison-workflow-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Athena North", exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: testInfo.outputPath("comparison-workflow-mobile.png") });
+  await page.getByRole("button", { name: "Draft report", exact: true }).click();
+  const draft = page.getByRole("dialog", { name: "Create scout report" });
+  await expect(draft.getByRole("textbox", { name: "Report title" })).toHaveValue("Athena North vs Lena Vale");
+  await draft.getByRole("button", { name: "Close report builder" }).click();
+  await page.getByRole("tab", { name: "Database", exact: true }).click();
+  for (const name of ["Ida West", "Noor East", "Evie South"]) {
+    await page.getByRole("button", { name: `Add ${name} to Compare`, exact: true }).click();
+  }
+  await expect(page.getByText("Compare is full. Remove a player to add another.")).toBeVisible();
+  await page.getByRole("button", { name: "Open Compare", exact: true }).click();
+  const selected = page.locator(".scouting-comparison-selected-player:not(.is-empty)");
+  await expect(selected).toHaveCount(4);
+  await expect(selected.filter({ hasText: "Evie South" })).toHaveCount(0);
+  expect(legacyDownloads).toEqual([]);
+  expect(boot.pageErrors).toEqual([]);
+});
+
 test("Scouting server browsing reaches page three and Compare searches without a legacy download", async ({ page }) => {
   const requestedOffsets = [];
   const legacyRequests = [];
@@ -665,7 +733,7 @@ test("Scouting server browsing reaches page three and Compare searches without a
   await page.getByText("K. Sheridan", { exact: true }).click();
   await playerSearch.fill("Candidate");
   await page.getByText("A. Candidate", { exact: true }).click();
-  await page.getByText("Choose metrics", { exact: true }).click();
+  await page.locator("[data-scouting-comparison-metric-summary]").click();
   await page.locator('[data-scouting-comparison-metric-checkbox][value="xg"]').check();
   const row = page.locator(".scouting-comparison-table-row").filter({ has: page.getByText("xG", { exact: true }) });
   await expect(row).toContainText("P97");

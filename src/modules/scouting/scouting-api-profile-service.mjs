@@ -53,9 +53,9 @@ export function createScoutingApiProfileService(deps = {}) {
     return true;
   }
 
-  function hydrateDetails(recordId = "") {
+  function hydrateDetails(recordId = "", { verifiedServer = false } = {}) {
     const id = normalizeId(recordId);
-    if (!id || deps.isActive?.() !== true) {
+    if (!id || (!verifiedServer && deps.isActive?.() !== true)) {
       return null;
     }
     const existing = getCacheEntry(id);

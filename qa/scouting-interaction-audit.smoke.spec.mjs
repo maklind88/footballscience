@@ -12,6 +12,9 @@ const strictScoutingPerf = process.env.FOOTBALL_SCIENCE_STRICT_SCOUTING_PERF ===
 const releaseQaBudgets =
   !strictScoutingPerf && (Boolean(process.env.CI) || releaseQaLifecycleEvents.has(process.env.npm_lifecycle_event || ""));
 
+// DOM snapshots are expensive for dense database views and distort click-to-paint measurements.
+test.use({ trace: "off" });
+
 function interactionBudget(milliseconds) {
   return releaseQaBudgets ? Math.ceil(milliseconds * 3) : milliseconds;
 }
@@ -193,9 +196,14 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
       await expect(page.locator(".scouting-database-advanced-filters").first()).toHaveClass(/is-open/);
     }
   );
-  await measure(page, results, "database advanced mode", 900, async () => {
-    await page.locator("[data-toggle-scouting-database-mode]:visible").first().click();
-  });
+  await measure(
+    page,
+    results,
+    "database advanced mode",
+    900,
+    () => page.locator("[data-toggle-scouting-database-mode]:visible").first().click(),
+    () => expect(page.locator("[data-scouting-intelligence-brief]")).toBeVisible()
+  );
 
   const firstRecord = page.locator('[data-workspace-view="scouting"].is-active [data-scouting-record-grid] [data-open-scouting-record]:visible').first();
   await measure(

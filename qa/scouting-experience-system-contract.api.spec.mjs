@@ -88,7 +88,8 @@ test("Scouting product layer keeps premium surfaces restrained and mobile contro
   expect(responsive).toContain("background: var(--scout-panel) !important;");
   expect(database).toContain('class="scouting-database-toolbar"');
   expect(lists).toContain("data-scouting-open-database");
-  expect(comparison.match(/Add at least two players to begin\./g)).toHaveLength(2);
+  expect(comparison).toContain("data-focus-scouting-comparison-search");
+  expect(comparison).toContain("data-draft-scouting-comparison-report");
   expect(reports).toContain('class="scouting-reports-tools"');
   expect(theme).toContain(".scouting-radar-head,\n  .scouting-profile-spider-context,\n  .scouting-database-page-jump");
   expect(theme).toContain(".scouting-role-model-toolbar > span");

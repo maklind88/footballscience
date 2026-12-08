@@ -135,6 +135,167 @@
   font-weight: 700;
 }
 
+#scoutingWorkspace .scouting-compare-count {
+  min-width: 16px;
+  padding: 2px 3px;
+  border-radius: 5px;
+  background: var(--scout-green);
+  color: var(--scout-panel-strong);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+#scoutingWorkspace .scouting-compare-pick {
+  display: inline-grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--scout-line);
+  border-radius: 7px;
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-compare-pick.is-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+#scoutingWorkspace .scouting-compare-pick svg { width: 16px; height: 16px; }
+
+#scoutingWorkspace .scouting-compare-pick.is-selected {
+  border-color: var(--scout-green);
+  background: var(--scout-green);
+  color: var(--scout-panel-strong);
+}
+
+#scoutingWorkspace .scouting-compare-limit:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--scout-line);
+  border-radius: 7px;
+  background: var(--scout-panel-strong);
+  color: var(--scout-ink);
+  font-size: 12px;
+}
+
+#scoutingWorkspace .scouting-compare-limit button {
+  min-height: 28px;
+  border: 0;
+  background: none;
+  color: var(--scout-green);
+  font: inherit;
+  text-decoration: underline;
+}
+
+#scoutingWorkspace .scouting-list-player-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+#scoutingWorkspace .scouting-comparison-player-link {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--scout-strong);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-comparison-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  color: var(--scout-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#scoutingWorkspace .scouting-comparison-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 2px;
+  border-top: 1px solid var(--scout-line);
+  color: var(--scout-muted);
+  font-size: 12px;
+}
+
+#scoutingWorkspace .scouting-comparison-evidence > div { display: grid; gap: 2px; }
+#scoutingWorkspace .scouting-comparison-evidence strong { color: var(--scout-strong); }
+
+#scoutingWorkspace .scouting-comparison-selected-player .scouting-record-avatar-fallback { display: grid; }
+
+#scoutingWorkspace .scouting-comparison-selected-player .scouting-comparison-player-link {
+  display: block;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace .scouting-comparison-table {
+  border-radius: 8px;
+  overflow: auto;
+}
+
+#scoutingWorkspace .scouting-comparison-table :is(.scouting-comparison-table-head, .scouting-comparison-table-row) {
+  grid-template-columns: minmax(76px, .75fr) repeat(var(--comparison-player-columns), minmax(76px, 1fr)) minmax(72px, .75fr);
+  min-width: var(--comparison-table-min);
+  padding: 0;
+}
+
+#scoutingWorkspace .scouting-comparison-table :is(.scouting-comparison-table-head, .scouting-comparison-table-row) > * {
+  min-width: 0;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-comparison-studio .scouting-comparison-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #scoutingWorkspace .scouting-comparison-studio .scouting-comparison-selected-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    margin: 0;
+  }
+
+  #scoutingWorkspace .scouting-comparison-studio .scouting-comparison-selected-player {
+    min-height: 50px !important;
+    padding: 6px 8px !important;
+  }
+
+  #scoutingWorkspace .scouting-comparison-studio .scouting-comparison-selected-player.is-empty {
+    min-height: 44px !important;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+  }
+}
+
 @media (max-width: 660px) {
   #scoutingWorkspace > .scouting-workbench > .scouting-hero.workspace-top-card {
     --workspace-top-card-title-size: 21px;

@@ -288,7 +288,7 @@ body.is-dark-mode #scoutingWorkspace :where(
   .scouting-my-team-trash,
   .scouting-role-metric-row button[data-remove-role-model-metric],
   .scouting-role-model-card-actions .scouting-secondary-button:last-child,
-  .scouting-comparison-selected-player button,
+  .scouting-comparison-selected-player [data-remove-scouting-comparison-player],
   .scouting-comparison-drawer-selected-card button,
   .scouting-contact-list article > button
 ) {

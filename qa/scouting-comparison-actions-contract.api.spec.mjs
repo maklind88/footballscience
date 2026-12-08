@@ -92,6 +92,17 @@ test("Scouting comparison actions normalize lab player and metric bounds", () =>
   expect(lab.metricId).toBe("xg");
 });
 
+test("Scouting comparison selection from another tab preserves focus and never evicts a player", () => {
+  const harness = createHarness({ lab: { playerIds: ["one", "two", "three", "four"], metricIds: ["xg"] } });
+  expect(harness.actions.addPlayer("record-2", { quiet: true })).toMatchObject({ changed: false, status: "full" });
+  expect(harness.lab.playerIds).toEqual(["one", "two", "three", "four"]);
+  expect(harness.calls).toEqual([]);
+  harness.actions.removePlayer("two", { quiet: true });
+  harness.actions.addPlayer("record-2", { quiet: true });
+  expect(harness.lab.playerIds).toEqual(["one", "three", "four", "record-2"]);
+  expect(harness.calls.map(([name]) => name)).toEqual(["lab", "snapshot", "lab"]);
+});
+
 test("Scouting comparison actions add players, snapshot them, and restore search focus", () => {
   const harness = createHarness({ lab: { playerIds: ["record-1", "", "", ""], metricIds: ["xg"] } });
 

@@ -3346,14 +3346,14 @@ function getScoutingShadowSlotPitchPosition(slot = {}, formation = "4-3-3") {
     };
   }
   const base = {
-    GK: [50, 86],
+    GK: [50, 90],
     RB: [86, 70],
     RCB: [62, 74],
     LCB: [38, 74],
     LB: [14, 70],
     DMF: [50, 57],
-    RCMF: [64, 45],
-    LCMF: [36, 45],
+    RCMF: [68, 44],
+    LCMF: [32, 44],
     RW: [87, 23],
     CF: [50, 14],
     LW: [13, 23],
@@ -3370,56 +3370,65 @@ function getScoutingShadowSlotPitchPosition(slot = {}, formation = "4-3-3") {
       CF: [50, 14],
     },
     "3-4-3": {
-      GK: [50, 86],
+      GK: [50, 91],
       RB: [88, 51],
       RCB: [68, 74],
       LCB: [32, 74],
       LB: [20, 51],
       DMF: [50, 76],
-      RCMF: [59, 50],
-      LCMF: [41, 50],
+      RCMF: [63, 50],
+      LCMF: [37, 50],
       RW: [86, 23],
       CF: [50, 14],
       LW: [14, 23],
     },
     "3-5-2": {
-      GK: [50, 86],
+      GK: [50, 91],
       RB: [88, 51],
       RCB: [68, 74],
       LCB: [32, 74],
       LB: [12, 51],
       DMF: [50, 76],
-      RCMF: [62, 48],
-      LCMF: [38, 48],
-      RW: [50, 41],
-      CF: [57, 16],
-      LW: [43, 16],
+      RCMF: [68, 51],
+      LCMF: [32, 51],
+      RW: [50, 37],
+      CF: [63, 16],
+      LW: [37, 16],
     },
     "4-4-2": {
-      GK: [50, 86],
+      GK: [50, 90],
       RB: [86, 70],
       RCB: [62, 74],
       LCB: [38, 74],
       LB: [14, 70],
-      DMF: [43, 16],
+      DMF: [37, 16],
       RCMF: [60, 43],
       LCMF: [40, 43],
       RW: [87, 43],
-      CF: [57, 16],
+      CF: [63, 16],
       LW: [13, 43],
     },
   };
   const coordinates = formations[normalizedFormation]?.[role] || base[role] || [Number(slot.x) || 50, Number(slot.y) || 50];
   return { x: coordinates[0], y: coordinates[1] };
 }
-function getScoutingUnifiedPitchHeightRem(slotDepths = [], totalPlayers = 0) {
-  const maxDepth = Math.max(1, ...slotDepths.map((count) => Number(count) || 0));
-  return Math.round(Math.min(82, Math.max(64, 52 + maxDepth * 4.2 + totalPlayers * 0.1)));
+const scoutingSquadBoardViews = new Map();
+function setScoutingSquadBoardView(view, roleId) {
+  const { activeTab } = ensureScoutingState();
+  if (!["my-team", "shadow-xi"].includes(activeTab) || !["pitch", "depth"].includes(view)) return;
+  if (scoutingSquadBoardViews.get(activeTab) !== view) {
+    scoutingSquadBoardViews.set(activeTab, view);
+    renderScoutingActiveTabSurfaceOrWorkspace({ preserveFocus: false });
+  }
+  const role = scoutingShadowSlots.find((slot) => slot.id === roleId);
+  const selector = role ? `[data-scouting-board-focus="${role.id}"]` : `.scouting-squad-board-switch [data-scouting-board-view="${view}"]`;
+  const target = ui.scoutingWorkspace?.querySelector(selector);
+  if (role) target?.scrollIntoView({ block: "nearest" });
+  target?.focus({ preventScroll: true });
 }
-function renderScoutingPitchFormationToolbar(value, dataAttribute, canEdit, options = {}) {
-  const positionClass = options.right ? " is-right" : "";
+function renderScoutingPitchFormationToolbar(value, dataAttribute, canEdit) {
   return `
-    <div class="scouting-pitch-toolbar${positionClass}">
+    <div class="scouting-pitch-toolbar">
       <label>
         <span>Formation</span>
         <select ${dataAttribute} ${canEdit ? "" : "disabled"}>
@@ -3726,7 +3735,7 @@ function renderScoutingPitchRecordCard(record, options = {}) {
     <article class="scouting-my-team-player scouting-shadow-player is-compact" ${dragAttributes}>
       ${renderScoutingRecordAvatar(record)}
       <div class="scouting-my-team-player-copy scouting-shadow-player-copy">
-        <button type="button" class="scouting-shadow-player-name" data-open-scouting-record="${escapeHtml(recordId)}">
+        <button type="button" class="scouting-shadow-player-name" data-open-scouting-record="${escapeHtml(recordId)}" title="${escapeHtml(getScoutingRecordName(record))}">
           ${escapeHtml(getScoutingRecordName(record))}
         </button>
         <em>${escapeHtml(getScoutingRecordBestRoleLabel(record) || getScoutingRecordPosition(record) || "Best role pending")}</em>
@@ -3750,7 +3759,9 @@ function renderScoutingMyTeamPlayerCard(player, options = {}) {
     <article class="scouting-my-team-player${compact ? " is-compact" : ""}${selected ? " is-selected" : ""}" draggable="${canEditScoutingWorkspace() ? "true" : "false"}" data-scouting-drag-my-team-player="${escapeHtml(id)}" data-select-scouting-my-team-player="${escapeHtml(id)}">
       <span class="scouting-my-team-avatar">${escapeHtml(getScoutingMyTeamInitials(player.name))}</span>
       <div class="scouting-my-team-player-copy">
-        <strong>${escapeHtml(player.name || "Unnamed player")}</strong>
+        ${compact || !canEditScoutingWorkspace()
+          ? `<strong title="${escapeHtml(player.name || "Unnamed player")}">${escapeHtml(player.name || "Unnamed player")}</strong>`
+          : `<button type="button" class="scouting-unassigned-player-select" data-scouting-select-unassigned aria-pressed="${selected}"><strong>${escapeHtml(player.name || "Unnamed player")}</strong></button>`}
         <em>${escapeHtml(metaLine)}</em>
         ${compact ? "" : `<span>${escapeHtml([age, status].filter(Boolean).join(" / ") || "Ready for placement")}</span>`}
       </div>
@@ -12512,7 +12523,7 @@ function renderScoutingActiveContent() {
     getShadowSlotRecordIds: getScoutingShadowSlotRecordIds,
     getShadowSlotRecords: getScoutingShadowSlotRecords,
     getStoredPlayerRecord: getScoutingStoredPlayerRecord,
-    getUnifiedPitchHeightRem: getScoutingUnifiedPitchHeightRem,
+    squadBoardView: scoutingSquadBoardViews.get(state.activeTab) || "pitch",
     ensureState: ensureScoutingState,
     escapeHtml,
     isAdvancedDatabaseMode: isScoutingDatabaseAdvancedMode,
@@ -13650,6 +13661,7 @@ function getScoutingEventDeps() {
       scoutingShadowFavoriteSearchQuery = query;
     },
     setShadowFormation: setScoutingShadowFormation,
+    setSquadBoardView: setScoutingSquadBoardView,
     setShadowRecordMeta: setScoutingShadowRecordMeta,
     toggleCompareRecord: toggleScoutingCompareRecord,
     toggleFavorite: toggleScoutingFavorite,

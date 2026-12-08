@@ -1,3 +1,5 @@
+import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
+
 export function renderScoutingShadowXiWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
@@ -23,22 +25,20 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
   const activeShadowBoard = shadowBoards.find((board) => board.id === activeShadowBoardId) || shadowBoards[0];
   const shadowSlotDepths = deps.shadowSlots.map((slot) => deps.getShadowSlotRecordIds(slot.id, state).length);
   const totalShadowTargets = shadowSlotDepths.reduce((sum, count) => sum + count, 0);
-  const shadowPitchHeightRem = deps.getUnifiedPitchHeightRem(shadowSlotDepths, totalShadowTargets);
+  const depth = deps.squadBoardView === "depth";
   return `
-    <section class="scouting-shadow-layout">
+    <section class="scouting-shadow-layout scouting-squad-board${depth ? " is-depth" : ""}">
       <header class="scouting-shadow-summary">
         <div class="scouting-shadow-summary-copy">
-          <p class="placeholder-tag">Recruitment board</p>
           <h2>${deps.escapeHtml(activeShadowBoard?.name || "Shadow XI")}</h2>
         </div>
         <dl class="scouting-shadow-summary-stats" aria-label="Shadow XI overview">
           <div><dt>Targets</dt><dd>${totalShadowTargets}</dd></div>
           <div><dt>Favorites</dt><dd>${favoriteRecordIds.length}</dd></div>
-          <div><dt>Boards</dt><dd>${shadowBoards.length}</dd></div>
         </dl>
+        ${renderScoutingSquadBoardControls(state.shadowXi.formation, "data-scouting-formation", canEdit, deps.squadBoardView, deps)}
       </header>
-      <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(state.shadowXi.formation))}" style="--scouting-shadow-pitch-height:${shadowPitchHeightRem}rem;--my-team-pitch-height:${shadowPitchHeightRem}rem;" aria-label="Shadow eleven ${deps.escapeHtml(state.shadowXi.formation)}">
-        ${deps.renderPitchFormationToolbar(state.shadowXi.formation, "data-scouting-formation", canEdit, { right: true })}
+      <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(state.shadowXi.formation))}" aria-label="Shadow eleven ${deps.escapeHtml(state.shadowXi.formation)}">
         <span class="scouting-pitch-line is-half"></span>
         <span class="scouting-pitch-line is-box-top"></span>
         <span class="scouting-pitch-line is-box-bottom"></span>
@@ -48,16 +48,18 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
             const records = deps.getShadowSlotRecords(slot.id, state);
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${records.length ? " is-filled" : ""}${selectedSlotId === slot.id ? " is-selected" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-shadow-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-shadow-drop-slot="${deps.escapeHtml(slot.id)}">
-                <span class="scouting-shadow-slot-pin" draggable="${canEdit ? "true" : "false"}" data-scouting-drag-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Move ${deps.escapeHtml(slot.label)} position"></span>
+                ${depth ? "" : `<span class="scouting-shadow-slot-pin" draggable="${canEdit ? "true" : "false"}" data-scouting-drag-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Move ${deps.escapeHtml(slot.label)} position"></span>`}
                 <div class="scouting-my-team-slot-card">
-                  <button type="button" class="scouting-my-team-slot-head scouting-shadow-slot-head" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}">
+                  <div class="scouting-squad-slot-header">
+                  <button type="button" class="scouting-my-team-slot-head scouting-shadow-slot-head" data-scouting-board-focus="${deps.escapeHtml(slot.id)}" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Find targets for ${deps.escapeHtml(slot.label)}">
                     <span class="scouting-my-team-slot-role">${deps.escapeHtml(slot.label)}</span>
-                    <small>${records.length ? `${records.length} ${records.length === 1 ? "target" : "targets"}` : "Wishlist"}</small>
                   </button>
+                  <span class="scouting-shadow-depth-count">${renderScoutingSquadDepthCount(slot, records.length, "target", depth, deps.escapeHtml)}</span>
+                  </div>
                   <div class="scouting-my-team-slot-stack scouting-shadow-stack">
                     ${
                       records.length
-                        ? records
+                        ? (depth ? records : records.slice(0, 1))
                             .map((record) => {
                               const recordId = deps.getRecordId(record);
                               return `
@@ -67,10 +69,9 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                               `;
                             })
                             .join("")
-                        : `<p class="scouting-shadow-empty"><strong>Open role</strong><span>No target selected</span></p>`
+                        : `<p class="scouting-shadow-empty"><strong>Open role</strong></p>`
                     }
                   </div>
-                  <button type="button" class="scouting-my-team-add-to-slot scouting-shadow-add" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}" ${canEdit ? "" : "disabled"}>Add player</button>
                 </div>
               </article>
             `;

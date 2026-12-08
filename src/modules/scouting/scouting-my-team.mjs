@@ -1,3 +1,5 @@
+import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
+
 export function renderScoutingMyTeamWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
@@ -6,25 +8,20 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
   const assignedIds = deps.getMyTeamAssignedIds(state);
   const roleModelCount = deps.getRoleModels(state).length;
   const benchPlayers = players.filter((player) => !assignedIds.has(deps.getMyTeamPlayerId(player)));
-  const pitchHeightRem = deps.getUnifiedPitchHeightRem(
-    deps.shadowSlots.map((slot) => deps.normalizeMyTeamSlotPlayerIds(myTeam.slots[slot.id]).length),
-    assignedIds.size
-  );
+  const depth = deps.squadBoardView === "depth";
   return `
-    <section class="scouting-shadow-layout scouting-my-team-layout">
+    <section class="scouting-shadow-layout scouting-my-team-layout scouting-squad-board${depth ? " is-depth" : ""}">
       <header class="scouting-my-team-summary">
         <div class="scouting-my-team-summary-copy">
-          <p class="placeholder-tag">Squad structure</p>
-          <h2>${deps.escapeHtml(myTeam.formation)} team map</h2>
+          <h2>Squad planner</h2>
         </div>
         <dl class="scouting-my-team-summary-stats" aria-label="My Team overview">
-          <div><dt>Placed</dt><dd>${assignedIds.size}</dd></div>
-          <div><dt>Available</dt><dd>${benchPlayers.length}</dd></div>
-          <div><dt>Role models</dt><dd>${roleModelCount}</dd></div>
+          <div><dt>Assigned</dt><dd>${assignedIds.size}</dd></div>
+          <div><dt>Unassigned</dt><dd>${benchPlayers.length}</dd></div>
         </dl>
+        ${renderScoutingSquadBoardControls(myTeam.formation, "data-scouting-my-team-formation", canEdit, deps.squadBoardView, deps)}
       </header>
-      <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(myTeam.formation))}" style="--my-team-pitch-height:${pitchHeightRem}rem;" aria-label="My Team ${deps.escapeHtml(myTeam.formation)}">
-        ${deps.renderPitchFormationToolbar(myTeam.formation, "data-scouting-my-team-formation", canEdit, { right: true })}
+      <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(myTeam.formation))}" aria-label="My Team ${deps.escapeHtml(myTeam.formation)}">
         <span class="scouting-pitch-line is-half"></span>
         <span class="scouting-pitch-line is-box-top"></span>
         <span class="scouting-pitch-line is-box-bottom"></span>
@@ -35,17 +32,16 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
             const slotPlayers = slotPlayerIds.map((playerId) => deps.getMyTeamPlayerById(playerId, players)).filter(Boolean);
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${slotPlayers.length ? " is-filled" : ""}${deps.selectedMyTeamPlayerId ? " is-ready-to-drop" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-my-team-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-my-team-drop-slot="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}">
-                <span class="scouting-my-team-slot-pin" draggable="false" data-scouting-drag-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Move ${deps.escapeHtml(slot.label)} position"></span>
                 ${
                   slotPlayers.length
                     ? `
                       <div class="scouting-my-team-slot-card">
                         <div class="scouting-my-team-slot-head">
-                          <span class="scouting-my-team-slot-role">${deps.escapeHtml(slot.label)}</span>
-                          <small>${slotPlayers.length} ${slotPlayers.length === 1 ? "player" : "players"}</small>
+                          <button type="button" class="scouting-my-team-slot-role" data-scouting-board-focus="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${canEdit ? "" : "disabled"}>${deps.escapeHtml(slot.label)}</button>
+                          ${renderScoutingSquadDepthCount(slot, slotPlayers.length, "player", depth, deps.escapeHtml)}
                         </div>
                         <div class="scouting-my-team-slot-stack">
-                          ${slotPlayers
+                          ${(depth ? slotPlayers : slotPlayers.slice(0, 1))
                             .map((player) => {
                               const playerId = deps.getMyTeamPlayerId(player);
                               return `
@@ -56,11 +52,10 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                             })
                             .join("")}
                         </div>
-                        ${canEdit ? `<button type="button" class="scouting-my-team-add-to-slot" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}">Add player</button>` : ""}
                       </div>
                     `
                     : `
-                      <button type="button" class="scouting-my-team-drop-card" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Drop squad player on ${deps.escapeHtml(slot.label)}">
+                      <button type="button" class="scouting-my-team-drop-card" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${canEdit ? "" : "disabled"}>
                         <span>${deps.escapeHtml(slot.label)}</span>
                         <strong>Add player</strong>
                       </button>
@@ -73,17 +68,12 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
       </div>
       <aside class="scouting-shadow-side scouting-my-team-side">
         <div class="scouting-shadow-card scouting-my-team-tools">
-          <div class="scouting-shadow-card-head">
-            <p class="placeholder-tag">Team baseline</p>
-            <span>${roleModelCount}</span>
-          </div>
           <button type="button" class="scouting-primary-button" data-open-scouting-role-models>${roleModelCount ? "Manage role models" : "Create role model"}</button>
         </div>
         <div class="scouting-shadow-card">
           <div class="scouting-shadow-card-head">
             <div>
-              <p class="placeholder-tag">Available players</p>
-              <small>Current squad</small>
+              <h3>Unassigned players</h3>
             </div>
             <span>${benchPlayers.length}</span>
           </div>
@@ -92,7 +82,7 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
               benchPlayers.length
                 ? benchPlayers.map((player) => deps.renderMyTeamPlayerCard(player)).join("")
                 : players.length
-                  ? `<p class="scouting-muted">All available players are placed on the pitch.</p>`
+                  ? `<p class="scouting-muted">Every player has a role.</p>`
                   : `<p class="scouting-muted">No current squad players found in Player Profiles yet.</p>`
             }
           </div>
@@ -166,7 +156,7 @@ export function handleScoutingMyTeamClick(event, deps = {}) {
     return true;
   }
   const selectPlayerTrigger = target.closest("[data-select-scouting-my-team-player]");
-  if (selectPlayerTrigger && !target.closest("button, details, summary, a, input, select, textarea")) {
+  if (selectPlayerTrigger && (target.closest("[data-scouting-select-unassigned]") || !target.closest("button, details, summary, a, input, select, textarea"))) {
     if (!deps.canEdit()) {
       return true;
     }
@@ -175,8 +165,10 @@ export function handleScoutingMyTeamClick(event, deps = {}) {
     const root = deps.getWorkspaceRoot();
     root?.querySelectorAll("[data-select-scouting-my-team-player].is-selected").forEach((playerNode) => {
       playerNode.classList.remove("is-selected");
+      playerNode.querySelector("[data-scouting-select-unassigned]")?.setAttribute("aria-pressed", "false");
     });
     selectPlayerTrigger.classList.add("is-selected");
+    selectPlayerTrigger.querySelector("[data-scouting-select-unassigned]")?.setAttribute("aria-pressed", "true");
     root?.querySelectorAll(".scouting-my-team-slot").forEach((slotNode) => {
       slotNode.classList.toggle("is-ready-to-drop", Boolean(playerId));
     });

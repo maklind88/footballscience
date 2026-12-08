@@ -41,7 +41,7 @@ test("Scouting My Team pitch service returns formation coordinates and slot fall
   const harness = createHarness();
 
   expect(harness.service.getSlotPitchPosition({ id: "rw", label: "RW" }, "4-2-3-1")).toEqual({ x: 87, y: 29 });
-  expect(harness.service.getSlotPitchPosition({ id: "cf", label: "CF" }, "3-5-2")).toEqual({ x: 57, y: 16 });
+  expect(harness.service.getSlotPitchPosition({ id: "cf", label: "CF" }, "3-5-2")).toEqual({ x: 63, y: 16 });
   expect(harness.service.getSlotPitchPosition({ id: "custom", label: "Custom", x: 18, y: 44 }, "unknown")).toEqual({ x: 18, y: 44 });
   expect(harness.service.getSlotPitchPosition({ id: "custom", label: "Custom", x: 0, y: 0 }, "unknown")).toEqual({ x: 50, y: 50 });
 });

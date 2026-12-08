@@ -640,11 +640,14 @@ test("Scouting My Team formation and squad placement stay stable", async ({ page
   const benchPlayer = page.locator(".scouting-my-team-player:not(.is-compact)").first();
   await expect(benchPlayer).toBeVisible({ timeout: 15_000 });
   const playerName = (await benchPlayer.locator("strong").first().innerText()).trim();
-  await benchPlayer.click();
+  const selectBenchPlayer = benchPlayer.getByRole("button", { name: playerName });
+  await selectBenchPlayer.focus();
+  await selectBenchPlayer.press("Space");
   await expect(benchPlayer).toHaveClass(/is-selected/);
+  await expect(selectBenchPlayer).toHaveAttribute("aria-pressed", "true");
 
   const gkSlot = page.locator('[data-scouting-my-team-drop-slot="gk"]').first();
-  await gkSlot.click();
+  await gkSlot.getByRole("button", { name: "Assign selected player to GK" }).press("Enter");
   await expect(gkSlot.locator(".scouting-my-team-player.is-compact")).toContainText(playerName);
 
   const nextBenchPlayer = page.locator(".scouting-my-team-player:not(.is-compact)").first();
@@ -659,63 +662,93 @@ test("Scouting My Team formation and squad placement stay stable", async ({ page
   await expect(page.locator("[data-scouting-my-team-formation]").first()).toHaveValue("3-5-2");
 });
 
-test("Scouting squad boards keep every role inside the desktop pitch", async ({ page }) => {
+test("Scouting squad boards fit every formation and keep full depth accessible", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1418, height: 756 });
-  await seedScoutingAccess(page, { activeTab: "my-team" });
+  const slots = ["gk", "rb", "rcb", "lcb", "lb", "dmf", "rcmf", "lcmf", "rw", "cf", "lw"];
+  const groups = Object.fromEntries(slots.map((role) => [role, [1, 2, 3].map((rank) => `qa-${role}-${rank}`)]));
+  await seedScoutingAccess(page, { activeTab: "my-team", myTeam: { slots: groups }, shadowXi: { slots: groups } });
+  await page.addInitScript(({ key, groups }) => {
+    const players = Object.values(groups).flat().map((id, rosterOrder) => ({
+      id, name: `Alexandria ${id.split("-")[1].toUpperCase()} ${id.at(-1)}`, position: "Midfielder", rosterType: "squad", status: "Available", rosterOrder,
+    }));
+    localStorage.setItem(key, JSON.stringify({ players, removedPlayerIds: [] }));
+  }, { key: playerProfilesKey, groups });
   const boot = await bootApp(page);
   expect(boot.pageErrors).toEqual([]);
   await openWorkspace(page, "scouting");
 
-  const expectDesktopBoardGeometry = async ({ tabId, summarySelector, layoutSelector }) => {
+  const expectDesktopBoardGeometry = async ({ tabId, summarySelector, layoutSelector, formationSelector }) => {
     const tab = page.locator(`.scouting-tab[data-scouting-tab="${tabId}"]`).first();
     await tab.click();
     await expect(tab).toHaveClass(/is-active/);
     await expect(page.locator(summarySelector).first()).toBeVisible({ timeout: 15_000 });
 
-    const geometry = await page.evaluate(
-      ({ summaryQuery, layoutQuery }) => {
-        const layout = document.querySelector(layoutQuery);
-        const summary = layout?.querySelector(summaryQuery);
-        const pitch = layout?.querySelector(".scouting-shadow-pitch");
-        const side = layout?.querySelector(".scouting-shadow-side");
-        const summaryRect = summary?.getBoundingClientRect();
-        const pitchRect = pitch?.getBoundingClientRect();
-        const sideRect = side?.getBoundingClientRect();
-        const roles = Array.from(pitch?.querySelectorAll(".scouting-shadow-slot") || []).map((slot) => slot.getBoundingClientRect());
-        return {
-          documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          pitchWidth: pitchRect?.width || 0,
-          summaryAbovePitch: Boolean(summaryRect && pitchRect && summaryRect.bottom <= pitchRect.top),
-          pitchBesideSquad: Boolean(pitchRect && sideRect && pitchRect.right <= sideRect.left),
-          clippedRoles: roles.filter((role) => !pitchRect || role.left < pitchRect.left - 1 || role.right > pitchRect.right + 1).length,
-        };
-      },
-      { summaryQuery: summarySelector, layoutQuery: layoutSelector }
-    );
+    const formation = page.locator(formationSelector);
+    const layout = page.locator(layoutSelector);
+    await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(11);
+    for (const size of [{ width: 1418, height: 756 }, { width: 1024, height: 768 }]) {
+      await page.setViewportSize(size);
+      for (const shape of ["4-3-3", "4-2-3-1", "3-4-3", "3-5-2", "4-4-2"]) {
+        await formation.selectOption(shape);
+        const geometry = await layout.evaluate((board, summaryQuery) => {
+          const summary = board.querySelector(summaryQuery)?.getBoundingClientRect();
+          const pitch = board.querySelector(".scouting-shadow-pitch");
+          const pitchRect = pitch.getBoundingClientRect();
+          const side = board.querySelector(".scouting-shadow-side").getBoundingClientRect();
+          const roles = Array.from(pitch.querySelectorAll(".scouting-shadow-slot"), (slot) => ({
+            id: slot.dataset.myTeamSlotRole || slot.dataset.shadowSlotRole,
+            rect: slot.getBoundingClientRect(),
+          }));
+          const collisions = roles.flatMap(({ id, rect: a }, index) => roles.slice(index + 1).filter(({ rect: b }) =>
+            a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1
+          ).map((role) => `${id}:${role.id}`));
+          return {
+            documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            summaryAbovePitch: Boolean(summary && summary.bottom <= pitchRect.top),
+            pitchBesideSquad: pitchRect.right <= side.left,
+            clippedRoles: roles.filter(({ rect }) => rect.left < pitchRect.left - 1 || rect.right > pitchRect.right + 1 ||
+              rect.top < pitchRect.top - 1 || rect.bottom > pitchRect.bottom + 1).map(({ id }) => id),
+            collisions,
+          };
+        }, summarySelector);
 
-    expect(geometry).toMatchObject({
-      documentOverflow: 0,
-      summaryAbovePitch: true,
-      pitchBesideSquad: true,
-      clippedRoles: 0,
-    });
-    expect(geometry.pitchWidth).toBeGreaterThan(760);
+        expect(geometry, `${tabId} ${shape} at ${size.width}px`).toMatchObject({
+          documentOverflow: 0,
+          summaryAbovePitch: true,
+          pitchBesideSquad: true,
+          clippedRoles: [],
+          collisions: [],
+        });
+      }
+    }
+    await page.setViewportSize({ width: 1418, height: 756 });
+    await formation.selectOption("4-3-3");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath(`${tabId}-pitch.png`) });
+    await layout.locator('[data-scouting-board-role="cf"]').click();
+    await expect(layout.getByRole("button", { name: "Depth", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(layout.locator('[data-scouting-board-focus="cf"]')).toBeFocused();
+    await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(33);
+    await layout.getByRole("button", { name: "Pitch", exact: true }).click();
+    await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(11);
   };
 
   await expectDesktopBoardGeometry({
     tabId: "my-team",
     summarySelector: ".scouting-my-team-summary",
     layoutSelector: ".scouting-my-team-layout",
+    formationSelector: "[data-scouting-my-team-formation]",
   });
   await expectDesktopBoardGeometry({
     tabId: "shadow-xi",
     summarySelector: ".scouting-shadow-summary",
     layoutSelector: ".scouting-shadow-layout:not(.scouting-my-team-layout)",
+    formationSelector: "[data-scouting-formation]",
   });
 });
 
-test("Scouting mobile squad boards stack without visual overflow", async ({ page }) => {
+test("Scouting mobile squad boards stack without visual overflow", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await seedScoutingAccess(page, { activeTab: "my-team" });
@@ -746,6 +779,8 @@ test("Scouting mobile squad boards stack without visual overflow", async ({ page
     await tab.click();
     await expect(tab).toHaveClass(/is-active/);
     await expect(page.locator(pitchSelector).first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath(`${tabId}-mobile.png`) });
 
     const geometry = await page.evaluate(
       ({ pitchQuery, sideQuery }) => {

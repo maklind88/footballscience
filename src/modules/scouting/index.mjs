@@ -114,6 +114,12 @@ export function renderScoutingActiveContentByTab(deps = {}) {
 }
 
 export function handleScoutingModuleClick(event, deps = {}) {
+  const boardView = event.target.closest("[data-scouting-board-view]");
+  if (boardView) {
+    event.preventDefault();
+    deps.setSquadBoardView?.(boardView.dataset.scoutingBoardView, boardView.dataset.scoutingBoardRole);
+    return true;
+  }
   return (
     handleScoutingComparisonClick(event, deps) ||
     handleScoutingShadowXiClick(event, deps) ||

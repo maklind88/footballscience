@@ -297,7 +297,9 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
       }
     );
   }
-  const myTeamSpider = page.locator("[data-scouting-my-team-spider-shell] summary").first();
+  const inspectPosition = page.locator("[data-scouting-inspect-position]").first();
+  if (await inspectPosition.isVisible()) await inspectPosition.click();
+  const myTeamSpider = page.locator("#scouting-position-inspector [data-scouting-my-team-spider-shell] summary").first();
   if ((await myTeamSpider.count()) && (await myTeamSpider.isVisible().catch(() => false))) {
     await measure(
       page,
@@ -315,18 +317,21 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
 
   await clickScoutingTab(page, results, "lists", 1000, { phase: "warm" });
   const listForm = page.locator("[data-scouting-list-form]").first();
-  if ((await listForm.count()) && (await listForm.isVisible().catch(() => false))) {
+  const newList = page.getByText("New list", { exact: true });
+  if (await newList.isVisible()) {
+    const listName = `Audit ${Date.now()}`;
     await measure(
       page,
       results,
       "lists create",
       900,
       async () => {
-        await listForm.locator('input[name="name"]').fill(`Audit ${Date.now()}`);
+        await newList.click();
+        await listForm.getByLabel("List name").fill(listName);
         await listForm.locator('button[type="submit"]').click();
       },
       async () => {
-        await expect(page.locator(".scouting-list-card").first()).toBeVisible({ timeout: 5000 });
+        await expect(page.getByRole("heading", { name: listName })).toBeVisible({ timeout: 5000 });
       }
     );
   }

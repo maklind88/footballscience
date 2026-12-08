@@ -38,7 +38,7 @@ function createShell(overrides = {}) {
 function createHarness(overrides = {}) {
   const player = overrides.player || { id: "player-1", name: "Ada Forward" };
   const slot = { id: "cf", label: "CF" };
-  const shell = overrides.shell || createShell();
+  const shell = overrides.shell || createShell({ open: true });
   const root = {
     querySelectorAll(selector) {
       return selector === "[data-scouting-my-team-spider-shell]" ? [shell] : [];
@@ -187,4 +187,16 @@ test("Scouting My Team spider controller binds toggle hydration once per shell",
   harness.shell.listeners.toggle[0]();
   await Promise.resolve();
   expect(harness.calls.renders).toHaveLength(1);
+});
+
+test("Scouting My Team spider controller does not reopen a dismissed radar after a lookup", async () => {
+  let resolveWorker;
+  const workerResult = new Promise((resolve) => { resolveWorker = resolve; });
+  const harness = createHarness({ onWorkerQuery: () => workerResult });
+  const hydration = harness.controller.hydrateShell(harness.shell);
+  harness.shell.open = false;
+  resolveWorker({ records: [] });
+
+  expect(await hydration).toMatchObject({ changed: false, status: "dismissed" });
+  expect(harness.calls.renders).toEqual([]);
 });

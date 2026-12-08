@@ -1,4 +1,4 @@
-import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
+import { renderScoutingSquadBoardControls } from "./scouting-squad-board.mjs";
 
 function renderPositionDepth(slot, players, deps) {
   return `
@@ -60,8 +60,9 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                     ? `
                       <div class="scouting-my-team-slot-card${isInspected ? " is-inspected" : ""}">
                         <div class="scouting-my-team-slot-head">
-                          <button type="button" class="scouting-my-team-slot-role" data-scouting-board-focus="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${canEdit ? "" : "disabled"}>${deps.escapeHtml(slot.label)}</button>
-                          ${renderScoutingSquadDepthCount(slot, slotPlayers.length, "player", depth, deps.escapeHtml)}
+                          <span class="scouting-my-team-slot-role" data-scouting-position-label ${canEdit && deps.selectedMyTeamPlayerId ? "hidden" : ""}>${deps.escapeHtml(slot.label)}</span>
+                          ${canEdit ? `<button type="button" class="scouting-my-team-slot-role" data-scouting-position-assign data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${deps.selectedMyTeamPlayerId ? "" : "hidden"}>${deps.escapeHtml(slot.label)}</button>` : ""}
+                          <small>${slotPlayers.length} ${slotPlayers.length === 1 ? "player" : "players"}</small>
                         </div>
                         <div class="scouting-my-team-slot-stack">
                           ${(depth ? slotPlayers : slotPlayers.slice(0, 1))
@@ -201,6 +202,12 @@ export function handleScoutingMyTeamClick(event, deps = {}) {
     selectPlayerTrigger.querySelector("[data-scouting-select-unassigned]")?.setAttribute("aria-pressed", "true");
     root?.querySelectorAll(".scouting-my-team-slot").forEach((slotNode) => {
       slotNode.classList.toggle("is-ready-to-drop", Boolean(playerId));
+      const label = slotNode.querySelector("[data-scouting-position-label]");
+      const assign = slotNode.querySelector("[data-scouting-position-assign]");
+      if (label && assign) {
+        label.hidden = Boolean(playerId);
+        assign.hidden = !playerId;
+      }
     });
     return true;
   }

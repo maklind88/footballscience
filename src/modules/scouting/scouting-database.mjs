@@ -86,9 +86,6 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
               ${results.html}
             </div>
           </div>
-          <div class="scouting-database-results-footer">
-            ${deps.renderDatabasePagingControls(results.paging)}
-          </div>
         </div>
         ${isFootballScienceDb ? `<aside class="scouting-database-side">${deps.renderFootballScienceDbQualityPanel()}</aside>` : ""}
       </div>

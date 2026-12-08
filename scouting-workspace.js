@@ -3769,8 +3769,9 @@ function renderScoutingMyTeamPlayerCard(player, options = {}) {
   const age = formatScoutingMyTeamAge(player.age);
   const metaLine = compact ? getScoutingMyTeamBestRoleLine(player) : getScoutingMyTeamMetaLine(player);
   const selected = !compact && scoutingMyTeamSelectedPlayerId === id;
-  const menuMarkup = compact ? renderScoutingMyTeamPlayerMenu(player, slot) : "";
-  const spiderMarkup = compact ? renderScoutingMyTeamSpiderButton(player, slot, { renderPanel: false }) : "";
+  const showPlayerTools = compact && !options.inspectPosition;
+  const menuMarkup = showPlayerTools ? renderScoutingMyTeamPlayerMenu(player, slot) : "";
+  const spiderMarkup = showPlayerTools ? renderScoutingMyTeamSpiderButton(player, slot, { renderPanel: false }) : "";
   return `
     <article class="scouting-my-team-player${compact ? " is-compact" : ""}${selected ? " is-selected" : ""}" draggable="${canEditScoutingWorkspace() ? "true" : "false"}" data-scouting-drag-my-team-player="${escapeHtml(id)}" data-select-scouting-my-team-player="${escapeHtml(id)}">
       <span class="scouting-my-team-avatar">${escapeHtml(getScoutingMyTeamInitials(player.name))}</span>
@@ -3780,7 +3781,7 @@ function renderScoutingMyTeamPlayerCard(player, options = {}) {
           : compact || !canEditScoutingWorkspace()
           ? `<strong title="${escapeHtml(player.name || "Unnamed player")}">${escapeHtml(player.name || "Unnamed player")}</strong>`
           : `<button type="button" class="scouting-unassigned-player-select" data-scouting-select-unassigned aria-pressed="${selected}"><strong>${escapeHtml(player.name || "Unnamed player")}</strong></button>`}
-        <em>${escapeHtml(metaLine)}</em>
+        ${options.inspectPosition ? "" : `<em>${escapeHtml(metaLine)}</em>`}
         ${compact ? "" : `<span>${escapeHtml([age, status].filter(Boolean).join(" / ") || "Ready for placement")}</span>`}
       </div>
       ${spiderMarkup}
@@ -3830,9 +3831,9 @@ function findScoutingTargetById(targetId, state = ensureScoutingState()) {
 function getScoutingComparisonLab(state = ensureScoutingState()) {
   return normalizeScoutingComparisonLab(state.comparisonLab);
 }
-function renderScoutingComparePick(recordId, name, compact = false, state = ensureScoutingState()) {
+function renderScoutingComparePick(recordId, name, compact = false, state = ensureScoutingState(), menu = false) {
   return renderScoutingComparisonSelection(recordId, name, {
-    canEdit: canEditScoutingWorkspace(), selectedIds: getScoutingComparisonLab(state).playerIds, compact, escapeHtml,
+    canEdit: canEditScoutingWorkspace(), selectedIds: getScoutingComparisonLab(state).playerIds, compact, menu, escapeHtml,
   });
 }
 function toggleScoutingComparisonPlayer(recordId, name) {
@@ -8549,13 +8550,13 @@ function renderScoutingNextActionCenter(state, options = {}) {
         <h2>${targetCount}</h2>
         <p>${escapeHtml(urgentTargets.length ? `${urgentTargets.length} high/urgent target${urgentTargets.length === 1 ? "" : "s"} need follow-up.` : "No urgent targets yet.")}</p>
       </article>
-      <article>
-        <span>${includeRecommendations ? "Suggested target" : "Recruitment board"}</span>
-        ${includeRecommendations ? `
+      ${includeRecommendations ? `
+        <article>
+          <span>Suggested target</span>
           <h2>${escapeHtml(queueRows[0] ? getScoutingRecordName(queueRows[0].record) : "None")}</h2>
           <p>${escapeHtml(queueRows[0] ? `${queueRows[0].slot.label} / P${queueRows[0].fit}` : "Add filters or load database recommendations.")}</p>
-        ` : '<button type="button" class="scouting-secondary-button" data-scouting-open-shadow-board>Open Shadow XI</button>'}
-      </article>
+        </article>
+      ` : ""}
       <div class="scouting-next-action-list">
         ${
           urgentTargets.length || queueRows.length
@@ -10581,17 +10582,13 @@ function renderScoutingRecordCard(record, options = {}) {
         </strong>
       </div>`}
       <div class="scouting-record-actions">
-        ${renderScoutingComparePick(recordId, getScoutingRecordName(record), true, state)}
-        <button
-          type="button"
-          class="scouting-star-button${favorite ? " is-active" : ""}"
-          data-toggle-scouting-favorite="${escapeHtml(recordId)}"
-          aria-pressed="${favorite ? "true" : "false"}"
-          aria-label="${favorite ? "Remove favorite" : "Favorite player"}"
-        >${favorite ? "★" : "☆"}</button>
         <details class="scouting-record-more-menu" data-scouting-record-more-menu="${escapeHtml(recordId)}" ${scoutingOpenRecordActionMenuId === recordId ? "open" : ""}>
-          <summary data-toggle-scouting-record-more-menu="${escapeHtml(recordId)}" aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}">•••</summary>
+          <summary data-toggle-scouting-record-more-menu="${escapeHtml(recordId)}" aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}" title="Player actions">•••</summary>
           <div>
+            ${renderScoutingComparePick(recordId, getScoutingRecordName(record), false, state, true)}
+            <button type="button" class="scouting-secondary-button${favorite ? " is-active" : ""}"
+              data-toggle-scouting-favorite="${escapeHtml(recordId)}" data-scouting-favorite-menu-action
+              aria-pressed="${favorite}">${favorite ? "Remove favorite" : "Add to favorites"}</button>
             ${!compactRow ? `<button type="button" class="scouting-secondary-button${inCompareSet ? " is-active" : ""}" data-toggle-scouting-record-compare="${escapeHtml(recordId)}">${inCompareSet ? "In analysis set" : "Add to analysis set"}</button>` : ""}
             <button
               type="button"
@@ -11916,19 +11913,15 @@ function renderScoutingRoleModelsOverlay() {
 function renderScoutingRoleModelsPanel() {
   const state = ensureScoutingState();
   const models = getScoutingRoleModels(state);
-  const metricOptions = getScoutingMetricOptions();
   return `
     <section class="scouting-role-models scouting-role-model-launcher">
       <div class="scouting-role-model-head">
         <div>
-          <p class="placeholder-tag">Search blueprint</p>
           <h2>Role models</h2>
           <p>${models.length ? `${escapeHtml(models.length)} active baseline${models.length === 1 ? "" : "s"}` : "No active baselines"}</p>
         </div>
         <div class="scouting-role-model-toolbar">
-          <span>${escapeHtml(models.length)} models</span>
-          <span>${escapeHtml(metricOptions.length)} metrics</span>
-          <button type="button" class="scouting-primary-button" data-open-scouting-role-models>Manage role models</button>
+          <button type="button" class="scouting-secondary-button" data-open-scouting-role-models>Manage role models</button>
         </div>
       </div>
     </section>
@@ -12077,6 +12070,11 @@ function renderScoutingReportsPanel() {
                         <div class="scouting-target-main">
                           <strong>${escapeHtml(report.title || "Scouting report")}</strong>
                           <span>${escapeHtml(report.type === "opposition" ? "Opposition" : "Player")}</span>
+                          ${canEdit ? `
+                            <details class="scouting-list-menu">
+                              <summary aria-label="Report actions for ${escapeHtml(report.title || "Scouting report")}" title="Report actions">...</summary>
+                              <div><button type="button" data-delete-scouting-report="${escapeHtml(report.id)}">Delete report</button></div>
+                            </details>` : ""}
                         </div>
                         <p class="scouting-note-line">${escapeHtml(targetRecord ? getScoutingRecordName(targetRecord) : target?.name || "No attached target")}</p>
                         <div class="scouting-report-scoreline">
@@ -12089,7 +12087,6 @@ function renderScoutingReportsPanel() {
                         </div>
                         <p class="scouting-fit-line">${escapeHtml(report.summary)}</p>
                         <p class="scouting-fit-line">${new Date(report.createdAt).toLocaleString("en-US")}</p>
-                        ${canEdit ? `<button type="button" class="scouting-secondary-button" data-delete-scouting-report="${escapeHtml(report.id)}">Delete report</button>` : ""}
                       </article>
                     `;
                   })
@@ -13146,7 +13143,6 @@ function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
   const compare = isAdvancedMode ? ui.scoutingWorkspace?.querySelector("[data-scouting-compare-set]") : null;
   const summary = ui.scoutingWorkspace?.querySelector("[data-scouting-result-summary]");
   const resultsActions = ui.scoutingWorkspace?.querySelector(".scouting-database-results-actions");
-  const resultsFooter = ui.scoutingWorkspace?.querySelector(".scouting-database-results-footer");
   const grid = ui.scoutingWorkspace?.querySelector("[data-scouting-record-grid]");
   if (grid?.parentElement) grid.parentElement.classList.toggle("is-discovery-table", !isAdvancedMode);
   const pagingHtml = renderScoutingDatabasePagingControls(results.paging);
@@ -13176,12 +13172,9 @@ function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
     resultsActions.querySelector("[data-scouting-database-paging]")?.remove();
     resultsActions.insertAdjacentHTML("beforeend", pagingHtml);
   }
-  if (resultsFooter) {
-    resultsFooter.innerHTML = pagingHtml;
-  }
   if (grid) {
     grid.innerHTML = results.html;
-    if (!resultsActions && !resultsFooter) {
+    if (!resultsActions) {
       ui.scoutingWorkspace?.querySelector("[data-scouting-database-paging]")?.remove();
       grid.insertAdjacentHTML("afterend", pagingHtml);
     }
@@ -13509,6 +13502,8 @@ function updateScoutingFavoriteControls(recordId, state = ensureScoutingState())
       button.setAttribute("aria-pressed", favorite ? "true" : "false");
       if (button.classList.contains("scouting-profile-favorite-star")) {
         button.innerHTML = `<span aria-hidden="true">★</span><span class="scouting-sr-only">${favorite ? "Favorited" : "Favorite"}</span>`;
+      } else if (button.hasAttribute("data-scouting-favorite-menu-action")) {
+        button.textContent = favorite ? "Remove favorite" : "Add to favorites";
       } else {
         const usesLabel = /favorite/i.test(button.textContent || "");
         button.textContent = usesLabel ? (favorite ? "Favorited" : "Favorite") : favorite ? "★" : "☆";
@@ -13823,6 +13818,17 @@ export function handleKeydown(event, context) {
     event.preventDefault();
     event.stopPropagation();
     closeScoutingRecordProfile();
+    return;
+  }
+  const disclosure = event.key === "Escape" && event.target?.closest?.(
+    ".scouting-record-more-menu[open], .scouting-list-menu[open], .scouting-list-create[open]"
+  );
+  if (disclosure) {
+    event.preventDefault();
+    event.stopPropagation();
+    disclosure.open = false;
+    if (disclosure.matches(".scouting-record-more-menu")) scoutingOpenRecordActionMenuId = "";
+    disclosure.querySelector("summary")?.focus({ preventScroll: true });
     return;
   }
   if (!handleScoutingTabKeydown(event)) {

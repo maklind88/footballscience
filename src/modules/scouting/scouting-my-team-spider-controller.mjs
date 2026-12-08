@@ -24,8 +24,15 @@ export function createScoutingMyTeamSpiderController(deps = {}) {
     if (!shell) {
       return false;
     }
+    if (shell.isConnected === false || shell.open === false) return false;
+    const parent = shell.parentNode;
+    const index = parent ? Array.prototype.indexOf.call(parent.children, shell) : -1;
+    const restoreFocus = shell.contains?.(shell.ownerDocument?.activeElement);
     shell.outerHTML = deps.renderSpiderButton?.(player, slot, { renderPanel: true, open: true }) || "";
+    const replacement = parent?.children[index];
+    if (replacement?.dataset) replacement.dataset.scoutingMyTeamSpiderLoaded = "1";
     bindShells();
+    if (restoreFocus) replacement?.querySelector("summary")?.focus({ preventScroll: true });
     return true;
   }
 
@@ -49,8 +56,8 @@ export function createScoutingMyTeamSpiderController(deps = {}) {
     let record = deps.findRecordForPlayer?.(player) || null;
 
     if (!record && !deps.isDatabaseLoaded?.()) {
-      renderShell(shell, player, slot);
-      return { changed: true, playerId, status: "rendered-idle" };
+      const changed = renderShell(shell, player, slot);
+      return { changed, playerId, status: changed ? "rendered-idle" : "dismissed" };
     }
 
     if (!record && deps.canUseWorker?.() === true) {
@@ -91,8 +98,8 @@ export function createScoutingMyTeamSpiderController(deps = {}) {
       }
     }
 
-    renderShell(shell, player, slot);
-    return { changed: true, linked: Boolean(record), playerId, status: record ? "linked" : "unmatched" };
+    const changed = renderShell(shell, player, slot);
+    return { changed, linked: Boolean(record), playerId, status: changed ? (record ? "linked" : "unmatched") : "dismissed" };
   }
 
   function bindShells(root = deps.getRoot?.()) {

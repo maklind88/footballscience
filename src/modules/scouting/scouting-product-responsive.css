@@ -74,10 +74,6 @@
     padding: 10px;
   }
 
-  #scoutingWorkspace .scouting-database-results-footer {
-    display: none;
-  }
-
   #scoutingWorkspace .scouting-database-page-jump {
     width: 100%;
     justify-content: space-between;
@@ -142,15 +138,9 @@
     display: none;
   }
 
-  #scoutingWorkspace .scouting-list-form,
-  #scoutingWorkspace .scouting-section-head,
-  #scoutingWorkspace .scouting-list-empty {
+  #scoutingWorkspace .scouting-section-head {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  #scoutingWorkspace .scouting-list-empty button {
-    width: 100%;
   }
 
   #scoutingWorkspace .scouting-reports-list-head {

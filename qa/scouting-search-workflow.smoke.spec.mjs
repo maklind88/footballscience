@@ -139,7 +139,6 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByRole("button", { name: "Create report", exact: true })).toHaveCSS("background-color",
         theme === "dark" ? "rgb(120, 181, 255)" : "rgb(0, 102, 204)");
     }
-    await page.getByRole("button", { name: "Open Shadow XI", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "Shadow XI", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: "Open Shadow XI", exact: true })).toHaveCount(0);
   });
 }

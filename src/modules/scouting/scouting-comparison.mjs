@@ -18,10 +18,6 @@ export function handleScoutingComparisonClick(event, deps = {}) {
     return true;
   }
   const root = deps.getWorkspaceRoot?.();
-  if (target.closest("[data-focus-scouting-comparison-search]")) {
-    root?.querySelector("[data-scouting-comparison-player-search]")?.focus();
-    return true;
-  }
   const metricSummary = target.closest("[data-scouting-comparison-metric-summary]");
   if (metricSummary) {
     event.preventDefault();
@@ -314,15 +310,13 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
         }`
       : canCompare
         ? (selectedMetricOptions.length ? (hasComparableScores ? "Top scores are tied." : "Not all players have data for the selected metrics.") : "No metrics selected.")
-        : "Add at least two players to begin.";
+        : uniquePlayerIds.length ? "One player selected" : "No players selected";
   const canEdit = canEditScoutingWorkspace();
-  const selectedSlotMarkup = Array.from({ length: Math.min(4, uniquePlayerIds.length + 1) }, (_, index) => index)
-    .map((slotIndex) => {
-      const recordId = uniquePlayerIds[slotIndex] || "";
-      const record = recordId ? getScoutingRecordById(recordId) || getScoutingComparisonCachedRecordById(recordId) : null;
+  const selectedSlotMarkup = uniquePlayerIds
+    .map((recordId) => {
+      const record = getScoutingRecordById(recordId) || getScoutingComparisonCachedRecordById(recordId);
       const playerName = record ? getScoutingRecordName(record) : "Saved player";
-      return recordId
-        ? `
+      return `
           <article class="scouting-comparison-selected-player">
             ${record ? renderScoutingRecordAvatar(record) : '<span class="scouting-comparison-avatar-placeholder" aria-hidden="true"></span>'}
             <div>
@@ -331,38 +325,12 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
             </div>
             <button type="button" aria-label="Remove ${escapeHtml(playerName)}" data-remove-scouting-comparison-player="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>&times;</button>
           </article>
-        `
-        : canEdit ? `<button type="button" class="scouting-comparison-selected-player is-empty" data-focus-scouting-comparison-search><span aria-hidden="true">+</span><strong>Add player</strong></button>` : "";
+        `;
     })
     .join("");
-  const comparisonSelectedDrawerList = uniquePlayerIds.length
-    ? `
-      <div class="scouting-comparison-drawer-section">
-        <p class="placeholder-tag">Selected compare players</p>
-        ${uniquePlayerIds
-          .map((recordId) => {
-            const record = getScoutingRecordById(recordId) || getScoutingComparisonCachedRecordById(recordId);
-            return record
-              ? `
-                <article class="scouting-comparison-drawer-selected-card">
-                  ${renderScoutingRecordAvatar(record)}
-                  <span>
-                    <strong>${escapeHtml(getScoutingRecordName(record))}</strong>
-                    <em>${escapeHtml(getScoutingRecordPosition(record) || "No position")} · ${escapeHtml(getScoutingRecordTeam(record) || getScoutingRecordLeague(record) || "No club")}</em>
-                  </span>
-                  <button type="button" aria-label="Remove ${escapeHtml(getScoutingRecordName(record))}" data-remove-scouting-comparison-player="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>Remove</button>
-                </article>
-              `
-              : "";
-          })
-          .join("")}
-      </div>
-    `
-    : `<p class="scouting-comparison-drawer-empty">No players selected yet. Search below to add two to four players.</p>`;
   const comparisonCandidateList = scoutingComparisonCandidatesOpen || scoutingComparisonPlayerSearchQuery
     ? `
       <div class="scouting-comparison-candidate-drawer" data-scouting-comparison-candidate-area role="listbox" aria-label="Comparison player search results">
-        ${scoutingComparisonCandidatesOpen ? comparisonSelectedDrawerList : ""}
         ${
           candidates.length
             ? candidates
@@ -445,9 +413,10 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
           </details>
         </fieldset>
       </form>
-      <div class="scouting-comparison-selected-grid">
+      ${selectedSlotMarkup ? `<div class="scouting-comparison-selected-grid" aria-label="Selected players">
         ${selectedSlotMarkup}
-      </div>
+      </div>` : ""}
+      ${!canCompare ? `<p class="scouting-comparison-summary">${escapeHtml(comparisonConclusion)}</p>` : ""}
       ${
         canScoreCompare
           ? `

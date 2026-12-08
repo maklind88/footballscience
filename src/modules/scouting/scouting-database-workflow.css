@@ -172,7 +172,7 @@
 
 #scoutingWorkspace .is-discovery-table > .scouting-record-table-head,
 #scoutingWorkspace .is-discovery-table .is-discovery-row {
-  --discovery-columns: 34px minmax(104px, 1.4fr) minmax(54px, .55fr) minmax(44px, .42fr) minmax(102px, 1.5fr) minmax(52px, .56fr) minmax(55px, .58fr) 108px;
+  --discovery-columns: 34px minmax(104px, 1.4fr) minmax(54px, .55fr) minmax(44px, .42fr) minmax(102px, 1.5fr) minmax(52px, .56fr) minmax(55px, .58fr) 58px;
   grid-template-columns: var(--discovery-columns);
   column-gap: 7px;
   padding-inline: 10px;
@@ -190,6 +190,37 @@
 #scoutingWorkspace .is-discovery-table .scouting-record-name-button {
   max-width: 100%;
   text-align: left;
+}
+
+#scoutingWorkspace .scouting-record-more-menu summary:not(:hover, :focus-visible),
+#scoutingWorkspace .scouting-record-more-menu .scouting-secondary-button:not(:hover, :focus-visible) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--scout-ink);
+}
+
+#scoutingWorkspace .scouting-record-more-menu .scouting-secondary-button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+#scoutingWorkspace .scouting-record-more-menu > div {
+  inset: 0 calc(100% + 6px) auto auto;
+}
+
+#scoutingWorkspace .scouting-record-more-menu button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+#scoutingWorkspace .scouting-record-table:has(.scouting-record-more-menu[open]),
+#scoutingWorkspace .scouting-record-card:has(.scouting-record-more-menu[open]) {
+  content-visibility: visible;
+  overflow: visible;
+}
+
+#scoutingWorkspace .scouting-record-card:has(.scouting-record-more-menu[open]) {
+  position: relative;
+  z-index: 2;
 }
 
 @media (max-width: 860px) {
@@ -235,7 +266,7 @@
   }
 
   #scoutingWorkspace .is-discovery-table .is-discovery-row {
-    grid-template-columns: 32px minmax(0, 1fr) 100px;
+    grid-template-columns: 32px minmax(0, 1fr) 62px;
     grid-template-areas: "avatar name actions" "avatar position minutes";
     row-gap: 2px;
     padding-block: 9px;

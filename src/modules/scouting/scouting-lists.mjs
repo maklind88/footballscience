@@ -11,22 +11,21 @@ export function renderScoutingListsWorkspace(deps = {}) {
         <div>
           <h2>Lists</h2>
         </div>
-        <span>${lists.length + 1} ${lists.length ? "collections" : "collection"}</span>
-      </header>
-      ${
-        canEdit
-          ? `
+        ${canEdit ? `
+          <details class="scouting-list-create">
+            <summary class="scouting-secondary-button">New list</summary>
             <form class="scouting-list-form" data-scouting-list-form>
-              <input name="name" aria-label="List name" placeholder="Name a new scouting list" required />
+              <label for="scouting-new-list-name">List name</label>
+              <input id="scouting-new-list-name" name="name" placeholder="e.g. Summer shortlist" required />
               <button type="submit" class="scouting-primary-button">Create list</button>
             </form>
-          `
-          : ""
-      }
+          </details>
+        ` : ""}
+      </header>
       <div class="scouting-list-grid">
         <article class="scouting-list-card is-featured">
           <div class="scouting-list-card-head">
-            <div><h3>Favorites</h3><p class="placeholder-tag">${favoriteRecordIds.length} ${favoriteRecordIds.length === 1 ? "player" : "players"}</p></div>
+            <div><h3>Favorites</h3>${favoriteRecordIds.length ? `<p class="placeholder-tag">${favoriteRecordIds.length} ${favoriteRecordIds.length === 1 ? "player" : "players"}</p>` : ""}</div>
           </div>
           <div class="scouting-list-players">
             ${
@@ -35,7 +34,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
                     .slice(0, 16)
                     .map((recordId) => renderStoredPlayerButton(recordId, state, "position"))
                     .join("")
-                : `<div class="scouting-list-empty"><strong>No favorite players</strong><button type="button" class="scouting-secondary-button" data-scouting-open-database>Open database</button></div>`
+                : `<p class="scouting-list-empty">No favorite players</p>`
             }
           </div>
         </article>
@@ -47,7 +46,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
                 <div class="scouting-list-card-head">
                   <div>
                     <h3>${escapeHtml(list.name)}</h3>
-                    <p class="placeholder-tag">${recordIds.length} ${recordIds.length === 1 ? "player" : "players"}</p>
+                    ${recordIds.length ? `<p class="placeholder-tag">${recordIds.length} ${recordIds.length === 1 ? "player" : "players"}</p>` : ""}
                   </div>
                   ${
                     canEdit
@@ -69,7 +68,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
                           .slice(0, 16)
                           .map((recordId) => renderStoredPlayerButton(recordId, state, "team"))
                           .join("")
-                      : `<div class="scouting-list-empty"><strong>No players saved</strong><button type="button" class="scouting-secondary-button" data-scouting-open-database>Open database</button></div>`
+                      : `<p class="scouting-list-empty">No players saved</p>`
                   }
                 </div>
               </article>
@@ -83,13 +82,6 @@ export function renderScoutingListsWorkspace(deps = {}) {
 
 export function handleScoutingListsClick(event, deps = {}) {
   const target = event.target;
-  const openDatabaseTrigger = target.closest("[data-scouting-open-database]");
-  if (openDatabaseTrigger) {
-    event.preventDefault();
-    event.stopPropagation();
-    deps.setActiveTab?.("database");
-    return true;
-  }
   const deleteListTrigger = target.closest("[data-delete-scouting-list]");
   if (deleteListTrigger) {
     event.preventDefault();

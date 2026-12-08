@@ -16,7 +16,7 @@ export function renderScoutingReportsWorkspace(deps = {}) {
       <div class="scouting-reports-tools">
         ${renderSection("reports.role-models", () => deps.renderRoleModelsPanel())}
         ${renderSection("reports.targets", () =>
-          renderScoutingReportsLazyPanel(deps, "targets", "Funnel", "Pipeline board", "Load funnel", deps.renderTargetsPanel)
+          renderScoutingReportsLazyPanel(deps, "targets", "Funnel", "Load funnel", deps.renderTargetsPanel)
         )}
       </div>
       ${renderSection("reports.budget", () => deps.renderBudgetBoard(state))}
@@ -26,10 +26,6 @@ export function renderScoutingReportsWorkspace(deps = {}) {
 
 export function handleScoutingReportsClick(event, deps = {}) {
   const target = event.target;
-  if (target.closest("[data-scouting-open-shadow-board]")) {
-    deps.setActiveTab?.("shadow-xi");
-    return true;
-  }
   const deleteContactTrigger = target.closest("[data-delete-scouting-contact]");
   if (deleteContactTrigger) {
     event.stopPropagation();
@@ -281,7 +277,7 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
   return false;
 }
 
-function renderScoutingReportsLazyPanel(deps, panelId, title, detail, actionLabel, renderer) {
+function renderScoutingReportsLazyPanel(deps, panelId, title, actionLabel, renderer) {
   const id = deps.normalizeText(panelId, 80);
   if (deps.expandedPanels.has(id)) {
     return renderer();
@@ -290,11 +286,10 @@ function renderScoutingReportsLazyPanel(deps, panelId, title, detail, actionLabe
     <section class="scouting-role-models scouting-role-model-launcher" data-scouting-reports-lazy-panel="${deps.escapeHtml(id)}">
       <div class="scouting-role-model-head">
         <div>
-          <p class="placeholder-tag">${deps.escapeHtml(detail)}</p>
           <h2>${deps.escapeHtml(title)}</h2>
         </div>
         <div class="scouting-role-model-toolbar">
-          <button type="button" class="scouting-primary-button" data-expand-scouting-reports-panel="${deps.escapeHtml(id)}">${deps.escapeHtml(actionLabel)}</button>
+          <button type="button" class="scouting-secondary-button" data-expand-scouting-reports-panel="${deps.escapeHtml(id)}">${deps.escapeHtml(actionLabel)}</button>
         </div>
       </div>
     </section>

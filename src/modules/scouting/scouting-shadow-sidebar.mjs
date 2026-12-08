@@ -67,7 +67,6 @@ function renderFavorite(record, slots, canEdit, deps) {
           ${placements.length ? `<small>On board: ${placements.map(({ slot }) => escapeHtml(slot.label)).join(", ")}</small>` : ""}
         </span>
       </button>
-      ${deps.renderComparePick?.(id, name, true) || ""}
       ${canEdit && placements.length < slots.length ? renderFavoritePlacement(id, name, slots, deps) : ""}
     </article>
   `;
@@ -107,8 +106,7 @@ function renderFavorites(state, slots, canEdit, deps) {
         </div>
         ${!records.length ? `<p class="scouting-shadow-rail-status" role="status">No matching favorites</p>` : ""}
         ${total > records.length ? `<p class="scouting-shadow-rail-status">Showing ${records.length} of ${total}</p>` : ""}` : `
-        <p class="scouting-shadow-rail-status">No favorites yet</p>
-        <button type="button" class="scouting-shadow-browse" data-scouting-shadow-browse>Browse players</button>`}
+        <p class="scouting-shadow-rail-status">No favorites yet</p>`}
     </section>
   `;
 }

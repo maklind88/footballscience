@@ -302,7 +302,7 @@
 
 #scoutingWorkspace .scouting-shadow-favorite {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 6px;
   padding: 6px 2px;
@@ -344,18 +344,6 @@
   margin: 0;
   color: var(--scout-muted);
   font-size: 12px;
-}
-
-#scoutingWorkspace .scouting-shadow-browse {
-  justify-self: start;
-  min-height: 34px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--rail-accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 650;
 }
 
 #scoutingWorkspace .scouting-shadow-rail :is(button, summary, input, select):focus-visible {
@@ -619,14 +607,12 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   line-height: 1;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-slot-depth-count {
-  min-height: 20px;
-  min-width: 22px;
-  padding-inline: 4px;
-  border-color: var(--scout-line);
-  background: var(--fs-control-muted);
-  color: var(--scout-strong);
-  line-height: 1;
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-tile-count {
+  justify-self: end;
+  padding-inline-end: 3px;
+  color: var(--scout-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:hover {

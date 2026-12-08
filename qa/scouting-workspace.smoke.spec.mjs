@@ -326,6 +326,26 @@ test("Scouting lists show the club crest and only delete after confirming", asyn
   await expect(card).toHaveCount(0);
 });
 
+test("Scouting Reports keeps destructive actions behind the report menu on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedScoutingAccess(page, {
+    activeTab: "reports",
+    reports: [{ id: "qa-report", title: "Match notes", summary: "Synthetic notes", createdAt: "2026-01-01T00:00:00Z" }],
+  });
+  await page.goto("/?workspace=scouting");
+  const actions = page.getByLabel("Report actions for Match notes", { exact: true });
+  const remove = page.getByRole("button", { name: "Delete report", exact: true });
+  await expect(remove).toHaveCount(0);
+  await actions.press("Enter");
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.press("Escape");
+  await expect(actions).toBeFocused();
+  await expect(remove).toHaveCount(0);
+  await actions.click();
+  await remove.click();
+  await expect(page.getByText("No reports yet", { exact: true })).toBeVisible();
+});
+
 test("Scouting primary tabs expose keyboard and screen-reader navigation", async ({ page }) => {
   await seedScoutingAccess(page, { activeTab: "shadow-xi" });
   const boot = await bootApp(page);
@@ -621,8 +641,19 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   await loadScoutingDatabase(page);
   const compareTab = page.getByRole("tab", { name: "Compare", exact: true });
   const a = page.getByRole("button", { name: "Add Athena North to Compare", exact: true });
+  await expect(a).toHaveCount(0);
+  const athenaActions = page.getByLabel("More actions for Athena North", { exact: true });
+  await athenaActions.press("Enter");
+  const athenaRow = page.locator('[data-scouting-record-row="qa-athena"]');
+  await athenaRow.getByRole("button", { name: "Add to favorites", exact: true }).click();
+  await expect(athenaRow.getByRole("button", { name: "Remove favorite", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await athenaRow.getByRole("button", { name: "Remove favorite", exact: true }).click();
   await a.press("Enter");
-  await expect(page.getByRole("button", { name: "Remove Athena North from Compare", exact: true })).toBeFocused();
+  const removeAthena = page.getByRole("button", { name: "Remove Athena North from Compare", exact: true });
+  await expect(removeAthena).toBeFocused();
+  await removeAthena.press("Escape");
+  await expect(athenaActions).toBeFocused();
+  await expect(removeAthena).toHaveCount(0);
   await expect(compareTab).toContainText("1");
   await page.getByRole("tab", { name: "Lists", exact: true }).click();
   await page.getByRole("button", { name: "Add Lena Vale to Compare", exact: true }).click();
@@ -645,6 +676,7 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   await draft.getByRole("button", { name: "Close report builder" }).click();
   await page.getByRole("tab", { name: "Database", exact: true }).click();
   for (const name of ["Ida West", "Noor East", "Evie South"]) {
+    await page.getByLabel(`More actions for ${name}`, { exact: true }).click();
     await page.getByRole("button", { name: `Add ${name} to Compare`, exact: true }).click();
   }
   await expect(page.getByText("Compare is full. Remove a player to add another.")).toBeVisible();
@@ -918,6 +950,14 @@ test("Scouting My Team formation and squad placement stay stable", async ({ page
   await nextBenchPlayer.dragTo(rbSlot);
   await expect(rbSlot.locator(".scouting-my-team-player.is-compact")).toContainText(draggedPlayerName);
 
+  const assignToFilled = gkSlot.getByRole("button", { name: "Assign selected player to GK" });
+  await expect(assignToFilled).toBeHidden();
+  const unassigned = page.locator("[data-scouting-select-unassigned]").first();
+  await unassigned.press("Space");
+  await expect(assignToFilled).toBeVisible();
+  await assignToFilled.press("Enter");
+  await expect(assignToFilled).toBeHidden();
+
   await page.locator('.scouting-tab[data-scouting-tab="shadow-xi"]').first().click();
   await myTeamTab.click();
   await expect(page.locator("[data-scouting-my-team-formation]").first()).toHaveValue("3-5-2");
@@ -989,15 +1029,15 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     await formation.selectOption("4-3-3");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath(`${tabId}-pitch.png`) });
-    await layout.locator('[data-scouting-board-role="cf"]').click();
+    await layout.getByRole("button", { name: "Depth", exact: true }).click();
     await expect(layout.getByRole("button", { name: "Depth", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(layout.locator('[data-scouting-board-focus="cf"]')).toBeFocused();
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(33);
     await layout.getByRole("button", { name: "Pitch", exact: true }).click();
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(11);
     if (tabId === "my-team") {
       const roleTrigger = layout.locator('[data-scouting-inspect-position="cf"]');
       const depth = layout.getByRole("region", { name: "CF 3 players" });
+      await expect(layout.locator(".scouting-my-team-pitch [data-scouting-my-team-spider-shell]")).toHaveCount(0);
       for (const width of [1418, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 756 });
         await roleTrigger.press("Enter");
@@ -1009,6 +1049,10 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
         await expect(depth.getByRole("listitem").last()).toBeInViewport({ ratio: 1 });
         await expect(layout.getByRole("button", { name: "Pitch", exact: true })).toHaveAttribute("aria-pressed", "true");
         await page.screenshot({ path: testInfo.outputPath(`position-inspector-${width}.png`) });
+        const spider = depth.getByLabel("Open spider for Alexandria CF 1", { exact: true });
+        await spider.click();
+        await expect(depth.locator(".scouting-my-team-spider-panel")).toBeVisible();
+        await spider.click();
         await depth.getByRole("button", { name: "Back to squad" }).click();
         await expect(depth).toBeHidden();
         await expect(roleTrigger).toBeFocused();
@@ -1147,7 +1191,7 @@ test("Scouting mobile squad boards stack without visual overflow", async ({ page
   });
 });
 
-test("Scouting mobile database, Lists action, and profile remain unobstructed", async ({ page }, testInfo) => {
+test("Scouting mobile database, Lists creation, and profile remain unobstructed", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await seedScoutingAccess(page, { activeTab: "database" });
@@ -1214,10 +1258,12 @@ test("Scouting mobile database, Lists action, and profile remain unobstructed", 
 
   await page.locator(".scouting-profile-close").click();
   await page.locator('.scouting-tab[data-scouting-tab="lists"]').click();
-  const openDatabase = page.locator("[data-scouting-open-database]:visible").first();
-  await expect(openDatabase).toBeVisible();
-  await openDatabase.click();
-  await expect(page.locator('.scouting-tab[data-scouting-tab="database"]')).toHaveClass(/is-active/);
+  const createList = page.getByText("New list", { exact: true });
+  await expect(page.getByLabel("List name", { exact: true })).toBeHidden();
+  await createList.click();
+  await expect(page.getByLabel("List name", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Create list", exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 for (const width of [390, 1440]) {

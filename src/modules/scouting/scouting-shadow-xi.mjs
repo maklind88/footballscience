@@ -28,7 +28,7 @@ function renderShadowPitchSlot(slot, records, canEdit, deps) {
       draggable="${canEdit}" data-scouting-drag-shadow-record="${recordId}"
       data-scouting-shadow-slot="${id}" data-scouting-shadow-drop-slot="${id}" data-scouting-shadow-drop-before="${recordId}">
       <button type="button" class="scouting-shadow-tile-role" ${findTarget} title="Find targets for ${label}">${label}</button>
-      <button type="button" class="scouting-slot-depth-count" data-scouting-board-view="depth" data-scouting-board-role="${id}" aria-label="${label}: ${records.length} ${records.length === 1 ? "target" : "targets"}, show depth">${records.length}</button>
+      <small class="scouting-shadow-tile-count" aria-label="${records.length} ${records.length === 1 ? "target" : "targets"}">${records.length}</small>
       <button type="button" class="scouting-shadow-tile-label" data-open-scouting-record="${recordId}" title="${recordName}">${recordName}</button>
     </div>
   `;
@@ -113,10 +113,6 @@ export function handleScoutingShadowXiClick(event, deps = {}) {
   const clearSlotTrigger = target.closest("[data-clear-scouting-shadow-slot-selection]");
   if (clearSlotTrigger) {
     deps.clearShadowSlotSelection();
-    return true;
-  }
-  if (target.closest("[data-scouting-shadow-browse]")) {
-    deps.setActiveTab("database");
     return true;
   }
   const removeRecordTrigger = target.closest("[data-remove-scouting-shadow-record]");

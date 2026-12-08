@@ -62,7 +62,9 @@ console.log(`Production verification: ${baseUrl.origin}`);
 const home = await readText(urlFor("/"));
 expect(home.response.ok, `Home did not return 2xx: ${home.response.status}`);
 expect(home.text.includes("platformAuthReadyPromise"), "Home HTML is missing auth boot marker.");
-expect(home.text.includes("Loading..."), "Home HTML is missing premium loading marker.");
+const hasBootStatus = home.text.includes('class="platform-boot-screen" role="status"');
+const hasLegacyBootStatus = home.text.includes("@keyframes platform-loading-dots") && home.text.includes("Loading...");
+expect(hasBootStatus || hasLegacyBootStatus, "Home HTML is missing the platform loading screen.");
 
 const expectedAppSource = fs.readFileSync(path.join(rootDir, "app.js"), "utf8");
 const expectedAppHash = sha256(expectedAppSource);

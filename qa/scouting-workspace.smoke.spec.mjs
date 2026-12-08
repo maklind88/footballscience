@@ -480,6 +480,69 @@ test("Scouting profile favorite and Shadow XI actions stay stable", async ({ pag
   await expect(page.locator(".scouting-shadow-player").first()).toBeVisible({ timeout: 30_000 });
 });
 
+test("Scouting Shadow XI sidebar switches boards, scopes sharing, and places favorites on touch and keyboard", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await seedScoutingAccess(page, {
+    activeTab: "shadow-xi",
+    favoriteRecordIds: ["qa-wing", "qa-keeper"],
+    playerSnapshots: {
+      "qa-wing": { recordId: "qa-wing", name: "Al\u00edcia Silva", club: "North Carolina Courage", position: "RW / RWB", season: "2026" },
+      "qa-keeper": { recordId: "qa-keeper", name: "Maya Espinoza", club: "Bay FC", position: "GK", season: "2026" },
+    },
+  });
+  const boot = await bootApp(page);
+  await openWorkspace(page, "scouting");
+
+  const sidebar = page.getByRole("complementary", { name: "Shadow XI boards and favorites" });
+  const picker = sidebar.getByRole("combobox", { name: "Active board" });
+  const sharing = sidebar.getByRole("combobox", { name: "Sharing" });
+  const originalBoardId = await picker.inputValue();
+  await expect(sharing).toHaveValue("private");
+  await sharing.selectOption("team");
+  await expect(sharing).toHaveValue("team");
+  await page.screenshot({ path: testInfo.outputPath("shadow-sidebar-desktop.png") });
+
+  await sidebar.getByLabel("New board", { exact: true }).press("Enter");
+  await sidebar.getByLabel("Board name").fill("Summer shortlist");
+  await sidebar.getByRole("button", { name: "Create board" }).click();
+  await expect(picker).toBeFocused();
+  const newBoardId = await picker.inputValue();
+  expect(newBoardId).not.toBe(originalBoardId);
+  await expect(page.locator(".scouting-shadow-summary h2")).toHaveText("Summer shortlist");
+  await expect(sharing).toHaveValue("private");
+
+  const search = sidebar.getByRole("textbox", { name: "Search favorites" });
+  await search.pressSequentially("courage alicia");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("courage alicia");
+  await expect(sidebar.getByText("Maya Espinoza")).toHaveCount(0);
+  const placement = sidebar.getByLabel("Place Al\u00edcia Silva on board", { exact: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await placement.press("Space");
+  const role = sidebar.getByRole("combobox", { name: "Position for Al\u00edcia Silva" });
+  await expect(role).toBeVisible();
+  await sidebar.screenshot({ path: testInfo.outputPath("shadow-sidebar-mobile.png") });
+  await role.selectOption("rw");
+  await sidebar.getByRole("button", { name: "Add as first choice" }).press("Enter");
+  const pitch = page.locator(".scouting-shadow-pitch");
+  const rightWing = pitch.locator('[data-shadow-slot-role="rw"]');
+  await expect(rightWing.getByRole("button", { name: "Al\u00edcia Silva" })).toBeVisible();
+  await expect(sidebar.getByText("On board: RW")).toBeVisible();
+  await expect(placement).toBeFocused();
+  await placement.press("Enter");
+  await expect(role.locator('option[value="rw"]')).toBeDisabled();
+
+  await picker.selectOption(originalBoardId);
+  await expect(sharing).toHaveValue("team");
+  await expect(rightWing.getByRole("button", { name: "Find targets for RW" })).toBeVisible();
+  await picker.selectOption(newBoardId);
+  await expect(sharing).toHaveValue("private");
+  await expect(rightWing.getByRole("button", { name: "Al\u00edcia Silva" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(boot.pageErrors).toEqual([]);
+});
+
 test("Scouting server browsing reaches page three and Compare searches without a legacy download", async ({ page }) => {
   const requestedOffsets = [];
   const legacyRequests = [];

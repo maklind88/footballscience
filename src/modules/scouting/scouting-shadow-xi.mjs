@@ -1,4 +1,5 @@
 import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
+import { renderScoutingShadowSidebar } from "./scouting-shadow-sidebar.mjs";
 
 function renderShadowPitchSlot(slot, records, canEdit, deps) {
   const { escapeHtml } = deps;
@@ -36,22 +37,6 @@ function renderShadowPitchSlot(slot, records, canEdit, deps) {
 export function renderScoutingShadowXiWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
-  const favoriteSearchQuery = deps.normalizeText(deps.shadowFavoriteSearchQuery, 80).toLowerCase();
-  const favoriteRecordIds = deps.normalizeRecordIds(state.favoriteRecordIds);
-  const allFavoriteRecords = favoriteRecordIds
-    .map((recordId) => deps.getStoredPlayerRecord(recordId, state))
-    .filter(Boolean);
-  const favoriteRecords = allFavoriteRecords
-    .filter((record) => {
-      if (!favoriteSearchQuery) {
-        return true;
-      }
-      return [deps.getRecordName(record), deps.getRecordTeam(record), deps.getRecordPosition(record), deps.getRecordLeague(record)]
-        .join(" ")
-        .toLowerCase()
-        .includes(favoriteSearchQuery);
-    })
-    .slice(0, 30);
   const selectedSlotId = deps.getSelectedShadowSlotId(state);
   const shadowBoards = deps.getShadowBoards(state);
   const activeShadowBoardId = deps.normalizeText(state.shadowXi?.activeBoardId, 100) || shadowBoards[0]?.id || "default-shadow-xi";
@@ -113,72 +98,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
           })
           .join("")}
       </div>
-      <aside class="scouting-shadow-side">
-        <div class="scouting-shadow-card scouting-shadow-board-card">
-          <div class="scouting-shadow-card-head">
-            <p class="placeholder-tag">Shadow XI boards</p>
-            <span>${shadowBoards.length}</span>
-          </div>
-          <form class="scouting-shadow-board-form" data-create-scouting-shadow-board-form>
-            <input name="name" placeholder="Board name" ${canEdit ? "" : "disabled"} />
-            <button type="submit" ${canEdit ? "" : "disabled"}>Create</button>
-          </form>
-          <div class="scouting-shadow-board-list">
-            ${shadowBoards
-              .map(
-                (board) => `
-                  <article class="scouting-shadow-board-item${board.id === activeShadowBoardId ? " is-active" : ""}">
-                    <button type="button" data-select-scouting-shadow-board="${deps.escapeHtml(board.id)}">
-                      <strong>${deps.escapeHtml(board.name)}</strong>
-                      <span>${deps.escapeHtml(board.ownerName)} &middot; ${deps.escapeHtml(deps.getShadowBoardVisibilityLabel(board.visibility))}</span>
-                    </button>
-                    <select data-scouting-shadow-board-visibility="${deps.escapeHtml(board.id)}" ${canEdit ? "" : "disabled"}>
-                      ${deps.getShadowBoardVisibilityOptions()
-                        .map((option) => `<option value="${deps.escapeHtml(option.value)}" ${deps.normalizeShadowBoardVisibility(board.visibility) === option.value ? "selected" : ""}>${deps.escapeHtml(option.label)}</option>`)
-                        .join("")}
-                    </select>
-                  </article>
-                `
-              )
-              .join("")}
-          </div>
-        </div>
-        <div class="scouting-shadow-card">
-          <div class="scouting-shadow-card-head">
-            <p class="placeholder-tag">Favorites ready for XI</p>
-            <span>${favoriteRecordIds.length}</span>
-          </div>
-          <input
-            class="scouting-shadow-favorite-search"
-            type="search"
-            value="${deps.escapeHtml(deps.shadowFavoriteSearchQuery)}"
-            placeholder="Search favorites..."
-            data-scouting-shadow-favorite-search
-          />
-          <div class="scouting-mini-list scouting-shadow-favorites-list">
-            ${
-              favoriteRecords.length
-                ? favoriteRecords
-                    .map(
-                      (record) => {
-                        const recordId = deps.getRecordId(record);
-                        return `
-                        <article class="scouting-favorite-drag-card" draggable="${canEdit ? "true" : "false"}" data-scouting-drag-favorite-record="${deps.escapeHtml(recordId)}">
-                          ${deps.renderRecordAvatar(record)}
-                          <button type="button" data-open-scouting-record="${deps.escapeHtml(recordId)}">
-                            <strong>${deps.escapeHtml(deps.getRecordName(record))}</strong>
-                            <span>${deps.escapeHtml(deps.getRecordPosition(record))} / ${deps.escapeHtml(deps.getRecordTeam(record))}</span>
-                          </button>
-                        </article>
-                      `;
-                      }
-                    )
-                    .join("")
-                : `<p class="scouting-muted">${favoriteRecordIds.length ? "No favorites match this search." : "No favorites available."}</p>`
-            }
-          </div>
-        </div>
-      </aside>
+      ${renderScoutingShadowSidebar({ state, boards: shadowBoards, activeBoard: activeShadowBoard, slots, canEdit }, deps)}
     </section>
   `;
 }
@@ -195,11 +115,8 @@ export function handleScoutingShadowXiClick(event, deps = {}) {
     deps.clearShadowSlotSelection();
     return true;
   }
-  const selectBoardTrigger = target.closest("[data-select-scouting-shadow-board]");
-  if (selectBoardTrigger) {
-    event.preventDefault();
-    event.stopPropagation();
-    deps.setActiveShadowBoard(selectBoardTrigger.dataset.selectScoutingShadowBoard);
+  if (target.closest("[data-scouting-shadow-browse]")) {
+    deps.setActiveTab("database");
     return true;
   }
   const removeRecordTrigger = target.closest("[data-remove-scouting-shadow-record]");
@@ -239,13 +156,18 @@ export function handleScoutingShadowXiInput(event, deps = {}) {
   if (!favoriteSearchInput) {
     return false;
   }
-  deps.setShadowFavoriteSearchQuery(deps.normalizeText(favoriteSearchInput.value, 80));
+  deps.setShadowFavoriteSearchQuery(favoriteSearchInput.value.slice(0, 80));
   deps.renderActiveTabSurfaceOrWorkspace({ preserveFocus: true });
   return true;
 }
 
 export function handleScoutingShadowXiChange(event, deps = {}) {
   const target = event.target;
+  const boardPicker = target.closest("[data-select-scouting-shadow-board]");
+  if (boardPicker) {
+    deps.setActiveShadowBoard(boardPicker.value);
+    return true;
+  }
   const boardVisibilityTrigger = target.closest("[data-scouting-shadow-board-visibility]");
   if (boardVisibilityTrigger) {
     deps.setShadowBoardVisibility(boardVisibilityTrigger.dataset.scoutingShadowBoardVisibility, boardVisibilityTrigger.value);
@@ -267,12 +189,27 @@ export function handleScoutingShadowXiChange(event, deps = {}) {
 }
 
 export function handleScoutingShadowXiSubmit(event, deps = {}) {
+  const placement = event.target.closest("[data-scouting-place-shadow-favorite]");
+  if (placement) {
+    event.preventDefault();
+    const recordId = placement.dataset.scoutingPlaceShadowFavorite;
+    const role = placement.elements.slot;
+    if (!role.value || role.selectedOptions[0]?.disabled) return true;
+    deps.addRecordToShadow(recordId, role.value);
+    const row = Array.from(deps.getWorkspaceRoot()?.querySelectorAll("[data-scouting-drag-favorite-record]") || [])
+      .find((element) => element.dataset.scoutingDragFavoriteRecord === recordId);
+    (row?.querySelector("[data-scouting-shadow-place-for]") || row?.querySelector("[data-open-scouting-record]"))?.focus({ preventScroll: true });
+    return true;
+  }
   const form = event.target.closest("[data-create-scouting-shadow-board-form]");
   if (!form) {
     return false;
   }
   event.preventDefault();
-  deps.createShadowBoard(new FormData(form).get("name"));
-  form.reset();
+  const name = deps.normalizeText(new FormData(form).get("name"), 100);
+  if (name) {
+    deps.createShadowBoard(name);
+    deps.getWorkspaceRoot()?.querySelector("[data-select-scouting-shadow-board]")?.focus({ preventScroll: true });
+  }
   return true;
 }

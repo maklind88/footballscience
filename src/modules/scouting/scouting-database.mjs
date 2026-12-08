@@ -69,15 +69,19 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
             <div class="scouting-database-results-header">
               <div class="scouting-database-results-title">
                 <h2>Player database</h2>
-                <div class="scouting-result-summary" data-scouting-result-summary role="status" aria-live="polite">${deps.escapeHtml(results.summary)}</div>
               </div>
-              <div class="scouting-database-results-actions">
-                ${deps.renderSavedViewsButton()}
-                ${deps.renderDatabasePagingControls(results.paging)}
-              </div>
+              ${deps.renderSavedViewsButton()}
+            </div>
+            <div class="scouting-database-search-row">
+              <div class="scouting-database-search-dock" data-scouting-database-search-dock></div>
+              ${deps.renderAdvancedFiltersButton(filters)}
             </div>
             ${deps.renderDatabaseControls()}
             ${deps.renderDatabaseFilterBar?.(filters) || ""}
+            <div class="scouting-database-result-bar">
+              <div class="scouting-result-summary" data-scouting-result-summary role="status" aria-live="polite">${deps.escapeHtml(results.summary)}</div>
+              <div class="scouting-database-results-actions" data-scouting-paging-slot>${deps.renderDatabasePagingControls(results.paging)}</div>
+            </div>
           </section>
           ${advancedPanelsMarkup}
           <div class="scouting-record-table${advanced ? "" : " is-discovery-table"}">
@@ -513,15 +517,16 @@ function renderScoutingRecordListHeader() {
     <div class="scouting-record-table-head" aria-hidden="true">
       <span class="scouting-record-head-cell scouting-record-head-cell--spacer"></span>
       <span class="scouting-record-head-cell">Player</span>
+      <span class="scouting-record-head-cell scouting-record-discovery-heading">Country</span>
       <span class="scouting-record-head-cell">Position</span>
       <span class="scouting-record-head-cell">Age</span>
       <span class="scouting-record-head-cell">Club</span>
       <span class="scouting-record-head-cell scouting-record-discovery-heading">Season</span>
-      <span class="scouting-record-head-cell scouting-record-discovery-heading">Minutes</span>
+      <span class="scouting-record-head-cell scouting-record-discovery-heading scouting-record-minutes-heading">Minutes</span>
       <span class="scouting-record-head-cell scouting-record-analysis-heading">Nationality</span>
       <span class="scouting-record-head-cell scouting-record-analysis-heading">Best role</span>
       <span class="scouting-record-head-cell scouting-record-analysis-heading">Recommendation</span>
-      <span class="scouting-record-head-cell">Actions</span>
+      <span class="scouting-record-head-cell scouting-record-analysis-heading">Actions</span>
     </div>
   `;
 }

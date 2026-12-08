@@ -696,7 +696,8 @@ for (const mode of ["desktop", "mobile"]) {
     test("restores the same search, filter, page, row and focus", async ({ page }) => {
       const snapshotRequests = [];
       const options = { leagues: ["NWSL"], seasons: ["2025", "2026"], teams: ["Test FC"], positions: ["CF"] };
-      const player = (i, season) => [`return-${i}`, `Maya Player ${i}`, "Test FC", "Test FC", "NWSL", season, "CF", 24, 20, 1600, "", "", "", "", {}];
+      const player = (i, season) => [`return-${i}`, `Maya Player ${i}`, "Test FC", "Test FC", "NWSL", season, "CF", 24, 20, 1600,
+        i === 1 ? "Jamaica" : "", i === 0 ? "United States, Mexico" : "", "", "", {}];
       await page.route("**/api/scouting**", (route) => {
         const params = new URL(route.request().url()).searchParams;
         const action = params.get("action");
@@ -724,6 +725,17 @@ for (const mode of ["desktop", "mobile"]) {
       await search.fill("Maya");
       await search.press("Enter");
       await expect.poll(() => snapshotRequests.at(-1)?.query).toBe("Maya");
+      const toolbar = page.getByRole("region", { name: "Player database controls" });
+      await expect(toolbar.getByRole("searchbox", { name: "Search players", exact: true })).toBeVisible();
+      await expect(page.locator("[data-scouting-database-search-form]")).toHaveCount(1);
+      const flags = page.locator('[data-scouting-record-row="return-0"] .scouting-discovery-flag');
+      await expect(flags).toHaveCount(2);
+      await expect(flags.first()).toBeVisible();
+      await expect(page.getByTitle("Passport: United States, Mexico")).toBeVisible();
+      await expect(page.getByTitle("Birth country: Jamaica")).toBeVisible();
+      await expect(page.locator('[data-scouting-record-row="return-2"] .scouting-discovery-country')).toHaveAttribute("title", "Country not recorded");
+      await expect(page.locator("[data-scouting-paging-slot]")).toHaveCount(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       const season = page.locator('[data-scouting-filter="season"]');
       await season.selectOption("2025");
       await expect(page.locator(".scouting-record-season").first()).toHaveText("2025");

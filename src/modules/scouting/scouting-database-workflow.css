@@ -116,6 +116,146 @@
   background: var(--scout-control-hover);
 }
 
+#scoutingWorkspace > .scouting-workbench.has-database-search > .scouting-hero.workspace-top-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+#scoutingWorkspace .has-database-search .scouting-settings-menu {
+  grid-column: 2;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 0;
+}
+
+#scoutingWorkspace .scouting-database-toolbar {
+  display: grid;
+  gap: 9px;
+  border: 0;
+  margin-bottom: -1px;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-controls {
+  padding: 0;
+}
+
+#scoutingWorkspace .scouting-database-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding-inline: 10px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+  color: var(--scout-ink);
+  font-weight: 600;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-filter-trigger.is-open {
+  border-color: var(--fs-control-action);
+  color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-database-filter-trigger svg {
+  width: 16px;
+  height: 16px;
+}
+
+#scoutingWorkspace .scouting-database-search-dock .scouting-universal-search {
+  grid-template-columns: minmax(0, 1fr) 46px;
+  background: var(--scout-panel-strong);
+  border-color: var(--scout-line-strong);
+}
+
+#scoutingWorkspace .scouting-database-search-dock .scouting-universal-search input[type="search"] {
+  min-height: 46px;
+  padding-left: 14px;
+  font-size: 15px;
+}
+
+#scoutingWorkspace .scouting-database-search-dock .scouting-search-submit {
+  min-height: 46px;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-saved-views-trigger {
+  padding-inline: 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fs-control-action);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-saved-views-trigger:hover {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .scouting-database-result-bar {
+  position: relative;
+  min-height: 44px;
+  display: grid;
+  align-items: center;
+  border-top: 1px solid var(--scout-line);
+}
+
+#scoutingWorkspace .scouting-database-result-bar:has(.scouting-database-paging) .scouting-result-summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-database-result-bar .scouting-database-results-actions {
+  display: block;
+}
+
+#scoutingWorkspace .scouting-database-result-bar .scouting-database-paging {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  justify-content: initial;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+
+#scoutingWorkspace .scouting-database-result-bar .scouting-database-page-jump {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-database-result-bar .scouting-page-arrow {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+}
+
+#scoutingWorkspace .scouting-page-arrow svg {
+  width: 17px;
+  height: 17px;
+}
+
 #scoutingWorkspace .scouting-universal-search.is-searching input[type="search"] {
   padding-right: 42px;
 }
@@ -149,7 +289,7 @@
 
 #scoutingWorkspace .scouting-database-quick-filters {
   align-items: end;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
 }
 
 #scoutingWorkspace .scouting-database-quick-filters > label > span {
@@ -172,15 +312,95 @@
 
 #scoutingWorkspace .is-discovery-table > .scouting-record-table-head,
 #scoutingWorkspace .is-discovery-table .is-discovery-row {
-  --discovery-columns: 34px minmax(104px, 1.4fr) minmax(54px, .55fr) minmax(44px, .42fr) minmax(102px, 1.5fr) minmax(52px, .56fr) minmax(55px, .58fr) 58px;
+  --discovery-columns: 36px minmax(112px, 1.4fr) minmax(86px, .85fr) minmax(54px, .45fr) minmax(47px, .38fr) minmax(94px, 1.25fr) minmax(70px, .6fr) minmax(59px, .48fr) 34px;
   grid-template-columns: var(--discovery-columns);
-  column-gap: 7px;
-  padding-inline: 10px;
+  align-items: center;
+  column-gap: 10px;
+  padding-inline: 12px;
 }
 
 #scoutingWorkspace .is-discovery-table .is-discovery-row {
-  min-height: 53px;
-  contain-intrinsic-size: auto 53px;
+  grid-template-rows: auto;
+  min-height: 56px;
+  contain-intrinsic-size: auto 56px;
+  background: var(--scout-panel-strong);
+}
+
+#scoutingWorkspace .is-discovery-table .is-discovery-row:is(:hover, :focus-within) {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-table-head {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-minutes-heading,
+#scoutingWorkspace .is-discovery-table .scouting-record-minutes {
+  text-align: right;
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--fs-control-muted);
+  color: var(--scout-muted);
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-avatar-fallback {
+  background: var(--fs-control-muted);
+  color: var(--scout-muted);
+  font-weight: 650;
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-position > span {
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--fs-control-muted);
+  color: var(--scout-strong);
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-discovery-country {
+  min-width: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 5px;
+  max-width: 100%;
+  color: var(--scout-muted);
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+#scoutingWorkspace .scouting-record-country-cell {
+  min-width: 0;
+}
+
+#scoutingWorkspace .scouting-discovery-country-values,
+#scoutingWorkspace .scouting-discovery-country-item {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#scoutingWorkspace .scouting-discovery-country-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#scoutingWorkspace .scouting-discovery-flag {
+  flex: none;
+  width: 19px;
+  font: 15px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+#scoutingWorkspace .scouting-discovery-country-source {
+  flex: none;
+  font: inherit;
+  font-size: 10px;
 }
 
 #scoutingWorkspace .is-discovery-table :is(.scouting-record-minutes, .scouting-record-age, .scouting-record-season) {
@@ -223,24 +443,9 @@
   z-index: 2;
 }
 
-@media (max-width: 860px) {
-  #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-actions {
-    display: contents;
-  }
-
+@media (max-width: 980px) {
   #scoutingWorkspace .scouting-database-toolbar .scouting-database-paging {
-    grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  #scoutingWorkspace .scouting-database-toolbar .scouting-database-paging > div {
-    width: auto;
   }
 
   #scoutingWorkspace .scouting-database-toolbar .scouting-database-page-jump {
@@ -255,27 +460,24 @@
     display: grid;
   }
 
-  #scoutingWorkspace .scouting-database-toolbar .scouting-database-quick-filters > button {
-    grid-column: 1 / -1;
-    justify-self: start;
-    width: auto;
-  }
-
   #scoutingWorkspace .is-discovery-table > .scouting-record-table-head {
     display: none;
   }
 
   #scoutingWorkspace .is-discovery-table .is-discovery-row {
-    grid-template-columns: 32px minmax(0, 1fr) 62px;
-    grid-template-areas: "avatar name actions" "avatar position minutes";
-    row-gap: 2px;
-    padding-block: 9px;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(48px, auto) 34px;
+    grid-template-areas: "avatar name position actions" "avatar country minutes minutes";
+    min-height: 65px;
+    contain-intrinsic-size: auto 65px;
+    gap: 4px 8px;
+    padding: 8px 10px;
   }
 
   #scoutingWorkspace .is-discovery-table .scouting-record-avatar-shell { grid-area: avatar; }
   #scoutingWorkspace .is-discovery-table .scouting-record-name-cell { grid-area: name; }
   #scoutingWorkspace .is-discovery-table .scouting-record-actions { grid-area: actions; }
-  #scoutingWorkspace .is-discovery-table .scouting-record-position { grid-area: position; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-position { grid-area: position; padding: 0; justify-self: end; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-country-cell { grid-area: country; }
   #scoutingWorkspace .is-discovery-table .scouting-record-minutes { grid-area: minutes; text-align: right; }
 
   #scoutingWorkspace .is-discovery-table :is(.scouting-record-position, .scouting-record-minutes, .scouting-record-mobile-context, .scouting-record-minutes > span) {

@@ -1,5 +1,6 @@
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { renderScoutingComparisonSelection, syncScoutingComparisonSelection } from "./src/modules/scouting/scouting-comparison-selection.mjs";
+import { getScoutingDatabaseCountries, renderScoutingDatabaseCountries } from "./src/modules/scouting/scouting-player-country.mjs";
 import { readScoutingVersionedBenchmark } from "./src/modules/scouting/scouting-versioned-benchmarks.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import {
@@ -10533,6 +10534,9 @@ function renderScoutingRecordCard(record, options = {}) {
   const position = getScoutingRecordOverviewPosition(record);
   const team = getScoutingRecordTeam(record) || "No club";
   const nationality = compactRow ? null : getScoutingRecordNationalityMeta(record);
+  const countries = compactRow ? getScoutingDatabaseCountries(
+    getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record), getScoutingCountryCode
+  ) : null;
   const ageDisplay = Number.isFinite(age) && age > 0 ? `${formatScoutingNumber(age)} yrs` : "-";
   const season = getScoutingRecordSeason(record) || "-";
   const rawMinutes = record?.[scoutingRecordIndex.minutes];
@@ -10556,7 +10560,8 @@ function renderScoutingRecordCard(record, options = {}) {
         ${compactRow ? `<span class="scouting-record-mobile-context">${escapeHtml([team, season !== "-" ? season : ""].filter(Boolean).join(" / "))}</span>` : ""}
         ${renderFootballScienceDbReadinessLine(record)}
       </div>
-      <div class="scouting-record-table-cell scouting-record-position">${escapeHtml(position)}</div>
+      ${compactRow ? `<div class="scouting-record-country-cell">${renderScoutingDatabaseCountries(countries, escapeHtml)}</div>` : ""}
+      <div class="scouting-record-table-cell scouting-record-position"><span>${escapeHtml(position)}</span></div>
       <div class="scouting-record-table-cell scouting-record-age">${escapeHtml(ageDisplay)}</div>
       <div class="scouting-record-table-cell scouting-record-club">${escapeHtml(team)}</div>
       ${compactRow ? `
@@ -10735,12 +10740,20 @@ function renderScoutingDatabaseFilterBarMarkup(filters = normalizeScoutingDataba
     getSignalModeLabel: (value) => getScoutingDecisionLensOptions().find((option) => option.value === value)?.label || value,
   });
 }
+function renderScoutingAdvancedFiltersButton(filters) {
+  const open = getScoutingAdvancedDatabaseFiltersOpen();
+  const count = getScoutingAdvancedFilterCount(filters);
+  return `<button type="button" class="scouting-filter-toggle scouting-database-filter-trigger${open ? " is-open" : ""}"
+    data-toggle-scouting-advanced-filters aria-label="Advanced filters" aria-controls="scouting-database-advanced-filters" aria-expanded="${open}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>
+    <span>Filters${count ? ` (${count})` : ""}</span>
+  </button>`;
+}
 function renderScoutingDatabaseControls() {
   const state = ensureScoutingState();
   const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
   const options = getScoutingDatabaseOptions();
   const metricOptions = getScoutingMetricOptions();
-  const advancedCount = getScoutingAdvancedFilterCount(filters);
   const selectedMetricIds = Array.isArray(filters.metricIds) && filters.metricIds.length
     ? filters.metricIds
     : filters.metricId !== "all"
@@ -10805,9 +10818,6 @@ function renderScoutingDatabaseControls() {
             ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
           </select>
         </label>
-        <button type="button" class="scouting-filter-toggle${advancedFiltersOpen ? " is-open" : ""}" data-toggle-scouting-advanced-filters aria-label="Advanced filters" aria-controls="scouting-database-advanced-filters" aria-expanded="${advancedFiltersOpen ? "true" : "false"}">
-          ${escapeHtml(`Filters${advancedCount ? ` (${advancedCount})` : ""}`)}
-        </button>
       </div>
       <div id="scouting-database-advanced-filters" class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
         <div class="scouting-database-mode-inline">
@@ -11227,7 +11237,7 @@ function renderScoutingSavedViewsButton() {
   return `
     <button type="button" class="scouting-saved-views-trigger" data-open-scouting-saved-views>
       <span>Saved views</span>
-      <strong>${escapeHtml(savedViews.length)}</strong>
+      ${savedViews.length ? `<strong>${escapeHtml(savedViews.length)}</strong>` : ""}
     </button>
   `;
 }
@@ -12595,6 +12605,7 @@ function renderScoutingActiveContent() {
     normalizeShadowBoardVisibility: normalizeScoutingShadowBoardVisibility,
     normalizeText: normalizeScoutingText,
     queueFootballScienceDbQualityLoad,
+    renderAdvancedFiltersButton: renderScoutingAdvancedFiltersButton,
     renderAdvancedDatabasePanelsMarkup: renderScoutingAdvancedDatabasePanelsMarkup,
     renderBudgetBoard: renderScoutingBudgetBoard,
     renderComparisonRadarOverlay: renderScoutingComparisonRadarOverlay,
@@ -12637,7 +12648,7 @@ function renderScoutingWorkspace(options = {}) {
     <section class="scouting-shell scouting-workbench">
       <header class="scouting-hero workspace-top-card">
         ${renderWorkspaceTopCardIdentity({ title: "Scouting" })}
-        ${renderScoutingUniversalSearch()}
+        <div class="scouting-workbench-search-home">${renderScoutingUniversalSearch()}</div>
         ${renderScoutingSettingsMenu()}
       </header>
       <span class="scouting-sr-only" role="status" data-scouting-compare-status></span>
@@ -12667,6 +12678,7 @@ function renderScoutingWorkspace(options = {}) {
     ${renderScoutingSavedViewsOverlay()}
     ${renderScoutingSettingsOverlay()}
   `;
+  positionScoutingWorkspaceSearch();
   restoreScoutingDisclosureSnapshot(disclosureSnapshot);
   restoreScoutingFocus(focusSnapshot);
   runScoutingPostRenderHooks(state);
@@ -12677,6 +12689,17 @@ function runScoutingPostRenderHooks(state = ensureScoutingState()) {
   scoutingPostRenderController.run(state);
   if (state.activeTab === "comparison") void hydrateScoutingComparisonPlayers(getScoutingComparisonLab(state).playerIds.filter(Boolean));
   if (state.selectedRecordId) queueScoutingVersionedProfile(state.selectedRecordId);
+}
+function positionScoutingWorkspaceSearch() {
+  const root = ui.scoutingWorkspace;
+  const home = root?.querySelector(".scouting-workbench-search-home");
+  const dock = root?.querySelector("[data-scouting-database-search-dock]");
+  const form = root?.querySelector("[data-scouting-database-search-form]");
+  if (!home || !form) return;
+  const target = dock || home;
+  if (form.parentElement !== target) target.append(form);
+  home.hidden = Boolean(dock);
+  home.closest(".scouting-workbench")?.classList.toggle("has-database-search", Boolean(dock));
 }
 function syncScoutingTabButtonsDom(state = ensureScoutingState()) {
   const compareLimit = ui.scoutingWorkspace?.querySelector("[data-scouting-compare-limit]");
@@ -12906,7 +12929,10 @@ function rerenderScoutingActiveContent(options = {}) {
   const preserveOverlayState = options.preserveFocus || hasOpenScoutingOverlay();
   const focusSnapshot = preserveOverlayState ? getScoutingFocusSnapshot() : null;
   const scrollSnapshot = preserveOverlayState ? getScoutingScrollSnapshot() : null;
+  const search = content.querySelector("[data-scouting-database-search-form]");
+  if (search) ui.scoutingWorkspace.querySelector(".scouting-workbench-search-home")?.append(search);
   content.innerHTML = renderScoutingActiveContent();
+  positionScoutingWorkspaceSearch();
   if (preserveOverlayState) {
     restoreScoutingFocus(focusSnapshot);
   }
@@ -13142,7 +13168,7 @@ function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
   const queue = isAdvancedMode ? ui.scoutingWorkspace?.querySelector("[data-scouting-action-queue]") : null;
   const compare = isAdvancedMode ? ui.scoutingWorkspace?.querySelector("[data-scouting-compare-set]") : null;
   const summary = ui.scoutingWorkspace?.querySelector("[data-scouting-result-summary]");
-  const resultsActions = ui.scoutingWorkspace?.querySelector(".scouting-database-results-actions");
+  const resultsActions = ui.scoutingWorkspace?.querySelector("[data-scouting-paging-slot]");
   const grid = ui.scoutingWorkspace?.querySelector("[data-scouting-record-grid]");
   if (grid?.parentElement) grid.parentElement.classList.toggle("is-discovery-table", !isAdvancedMode);
   const pagingHtml = renderScoutingDatabasePagingControls(results.paging);
@@ -13169,8 +13195,7 @@ function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
   }
   refreshScoutingDatabaseFilterBar();
   if (resultsActions) {
-    resultsActions.querySelector("[data-scouting-database-paging]")?.remove();
-    resultsActions.insertAdjacentHTML("beforeend", pagingHtml);
+    resultsActions.innerHTML = pagingHtml;
   }
   if (grid) {
     grid.innerHTML = results.html;

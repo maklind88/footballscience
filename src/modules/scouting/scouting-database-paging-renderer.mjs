@@ -15,6 +15,14 @@ function normalizePageNumber(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function renderPageArrow(direction, attributes, disabled) {
+  const label = direction === "next" ? "Next" : "Previous";
+  const path = direction === "next" ? "m9 5 7 7-7 7" : "m15 5-7 7 7 7";
+  return `<button type="button" class="scouting-secondary-button scouting-page-arrow" aria-label="${label}" title="${label}" ${attributes} ${disabled ? "disabled" : ""}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>
+  </button>`;
+}
+
 export function createScoutingDatabasePagingRenderer(deps = {}) {
   function getPageSize(paging = {}) {
     return Math.max(1, normalizePageNumber(paging.limit, deps.pageSize || 50));
@@ -49,8 +57,8 @@ export function createScoutingDatabasePagingRenderer(deps = {}) {
             <input type="number" min="1" name="page" value="${currentPage}" aria-label="Football Science DB page" title="Cursor pages can move one page at a time" disabled />
           </form>
           <div>
-            <button type="button" class="scouting-secondary-button" data-scouting-page-cursor="previous" ${cursorStack.length ? "" : "disabled"}>Previous</button>
-            <button type="button" class="scouting-primary-button" data-scouting-page-cursor="next" data-scouting-next-cursor="${escapeMarkup(deps, paging.nextCursor || "")}" ${hasMore && paging.nextCursor ? "" : "disabled"}>Next</button>
+            ${renderPageArrow("previous", 'data-scouting-page-cursor="previous"', !cursorStack.length)}
+            ${renderPageArrow("next", `data-scouting-page-cursor="next" data-scouting-next-cursor="${escapeMarkup(deps, paging.nextCursor || "")}"`, !hasMore || !paging.nextCursor)}
           </div>
         </div>
       `;
@@ -77,8 +85,8 @@ export function createScoutingDatabasePagingRenderer(deps = {}) {
             ${totalPages ? `<span>/ ${totalPages}</span>` : ""}
           </form>
           <div>
-            <button type="button" class="scouting-secondary-button" data-scouting-page-offset="${previousOffset}" ${apiOffset <= 0 ? "disabled" : ""}>Previous</button>
-            <button type="button" class="scouting-primary-button" data-scouting-page-offset="${nextOffset}" ${!hasMore ? "disabled" : ""}>Next</button>
+            ${renderPageArrow("previous", `data-scouting-page-offset="${previousOffset}"`, apiOffset <= 0)}
+            ${renderPageArrow("next", `data-scouting-page-offset="${nextOffset}"`, !hasMore)}
           </div>
         </div>
       `;
@@ -102,8 +110,8 @@ export function createScoutingDatabasePagingRenderer(deps = {}) {
           <span>/ ${totalPages}</span>
         </form>
         <div>
-          <button type="button" class="scouting-secondary-button" data-scouting-page-offset="${previousOffset}" ${currentPage <= 1 ? "disabled" : ""}>Previous</button>
-          <button type="button" class="scouting-primary-button" data-scouting-page-offset="${nextOffset}" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+          ${renderPageArrow("previous", `data-scouting-page-offset="${previousOffset}"`, currentPage <= 1)}
+          ${renderPageArrow("next", `data-scouting-page-offset="${nextOffset}"`, currentPage >= totalPages)}
         </div>
       </div>
     `;

@@ -327,7 +327,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  #scoutingWorkspace .scouting-workbench .scouting-hero .scouting-universal-search {
+  #scoutingWorkspace .scouting-workbench .scouting-workbench-search-home {
     grid-column: 1 / -1;
     grid-row: 2;
   }

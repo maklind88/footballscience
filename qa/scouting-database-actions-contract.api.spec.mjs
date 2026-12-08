@@ -155,6 +155,24 @@ test("Scouting Database actions normalize filters, reset paging, and isolate sou
   expect(harness.calls.clearDatabaseLoadState).toBe(1);
 });
 
+test("Scouting Database actions start a fresh player search without changing its data source", () => {
+  const harness = createHarness();
+  Object.assign(harness.state.databaseFilters, { source: "fsdb", fsdbGenderSegment: "women", position: "CF", minMinutes: 900 });
+  harness.actions.setFilter("query", "Sheridan", { freshSearch: true });
+
+  expect(harness.state.databaseFilters).toMatchObject({
+    query: "Sheridan",
+    source: "fsdb",
+    fsdbGenderSegment: "women",
+    position: "all",
+    minMinutes: 0,
+    offset: 0,
+    fsdbCursor: "",
+  });
+  expect(harness.calls.deferWrites).toEqual([{ syncCentral: false }]);
+  expect(harness.calls.clearDatabaseLoadState).toBe(0);
+});
+
 test("Scouting Database actions clamp local paging and schedule result renders", () => {
   const harness = createHarness({ filteredCount: 125 });
 

@@ -4,9 +4,10 @@ import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.
 
 const workspaceHubKey = "football-workspace-hub-v3";
 
-async function bootScouting(page) {
-  await page.addInitScript((key) => {
+async function bootScouting(page, scoutingState = null) {
+  await page.addInitScript(({ key, state }) => {
     window.localStorage.removeItem("football-scouting-v1");
+    if (state) window.localStorage.setItem("football-scouting-v1", JSON.stringify(state));
     window.localStorage.setItem(key, JSON.stringify({
       activeWorkspaceId: "scouting",
       workspaceAccess: {
@@ -14,7 +15,7 @@ async function bootScouting(page) {
         scouting: { view: ["admin", "coach"], edit: ["admin", "coach"] },
       },
     }));
-  }, workspaceHubKey);
+  }, { key: workspaceHubKey, state: scoutingState });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#hubShell")).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(() => Boolean(window.footballScienceDataSafety), null, { timeout: 15_000 });
@@ -28,9 +29,9 @@ async function bootScouting(page) {
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });
 }
 
-test("Scouting global player search moves from any view to filtered Database results", async ({ page }) => {
+test("Scouting global player search starts fresh outside Database and keeps filters inside it", async ({ page }) => {
   test.setTimeout(90_000);
-  await bootScouting(page);
+  await bootScouting(page, { activeTab: "lists", databaseFilters: { position: "CF", query: "previous query", offset: 48 } });
 
   const search = page.locator("[data-scouting-database-search-input]");
   const form = page.locator("[data-scouting-database-search-form]");
@@ -45,6 +46,15 @@ test("Scouting global player search moves from any view to filtered Database res
   const queryChip = page.locator('[data-scouting-clear-filter="query"]');
   await expect(queryChip).toBeVisible();
   await expect(queryChip).toContainText("Sheridan");
+  await expect(page.locator('[data-scouting-clear-filter="position"]')).toHaveCount(0);
+  await expect(page.locator("[data-scouting-record-grid]")).toContainText("Sheridan");
+
+  const position = page.locator('[data-scouting-filter="position"]');
+  await position.selectOption("GK");
+  await search.fill("Kailen Sheridan");
+  await search.press("Enter");
+  await expect(queryChip).toContainText("Kailen Sheridan");
+  await expect(position).toHaveValue("GK");
 
   await queryChip.click();
   await expect(search).toHaveValue("");
@@ -55,20 +65,34 @@ test("Scouting global player search moves from any view to filtered Database res
   await expect(search).toBeFocused();
 });
 
-test("Scouting global search and tabs fit a mobile viewport without document overflow", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await bootScouting(page);
+test("Scouting workbench gives the active view room on desktop and mobile", async ({ page }, testInfo) => {
+  for (const viewport of [{ width: 1418, height: 756 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+    await page.setViewportSize(viewport);
+    if (viewport.width === 1418) await bootScouting(page, { activeTab: "shadow-xi" });
 
-  await expect(page.locator("[data-scouting-database-search-form]")).toBeVisible();
-  const layout = await page.evaluate(() => ({
-    bodyWidth: document.body.scrollWidth,
-    documentWidth: document.documentElement.scrollWidth,
-    viewportWidth: window.innerWidth,
-    searchWidth: document.querySelector("[data-scouting-database-search-form]")?.getBoundingClientRect().width || 0,
-  }));
+    const form = page.locator("[data-scouting-database-search-form]");
+    await expect(form).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Reports", exact: true })).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const head = rect(".scouting-workbench > header");
+      const search = rect("[data-scouting-database-search-form]");
+      const tabs = rect(".scouting-tabs");
+      const content = rect("#scouting-active-panel");
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        searchWidth: search.width,
+        searchInsideHeader: search.left >= head.left && search.right <= head.right && search.bottom <= head.bottom,
+        navigationAboveContent: head.bottom <= tabs.top && tabs.bottom <= content.top,
+        contentTop: content.top,
+      };
+    });
 
-  expect(layout.bodyWidth).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.searchWidth).toBeGreaterThan(240);
-  expect(layout.searchWidth).toBeLessThanOrEqual(layout.viewportWidth);
+    expect(layout.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
+    expect(layout.searchWidth).toBeGreaterThan(240);
+    expect(layout.searchInsideHeader).toBe(true);
+    expect(layout.navigationAboveContent).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`scouting-workbench-${viewport.width}.png`) });
+    expect(layout.contentTop).toBeLessThan(viewport.width === 1418 ? 175 : 238);
+  }
 });

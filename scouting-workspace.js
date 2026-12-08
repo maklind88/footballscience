@@ -10652,7 +10652,7 @@ function renderScoutingUniversalSearch() {
           type="search"
           name="query"
           value="${escapeHtml(searchValue)}"
-          placeholder="Search players, clubs or leagues"
+          placeholder="Players, clubs, leagues"
           autocomplete="off"
           spellcheck="false"
           aria-keyshortcuts="/"
@@ -10666,7 +10666,9 @@ function renderScoutingUniversalSearch() {
           ${searchValue ? "" : "hidden"}
         >×</button>
       </div>
-      <button type="submit" class="scouting-primary-button">Search</button>
+      <button type="submit" class="scouting-primary-button scouting-search-submit" aria-label="Search player database" title="Search player database">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+      </button>
       <span class="scouting-sr-only" role="status" aria-live="polite" data-scouting-search-status>${isLoading ? "Loading players" : ""}</span>
     </form>
   `;
@@ -12570,14 +12572,12 @@ function renderScoutingWorkspace(options = {}) {
     state.activeTab = "shadow-xi";
     writeScoutingState({ syncCentral: false });
   }
-  const database = getScoutingDatabase();
-  const playerCount = getScoutingDatabaseTotalCount(database);
-  const shadowCounts = getScoutingShadowSlotCounts(state);
   const perf = startScoutingPerformance("render.workspace", { tab: state.activeTab });
   ui.scoutingWorkspace.innerHTML = `
-    <section class="scouting-shell">
+    <section class="scouting-shell scouting-workbench">
       <header class="scouting-hero workspace-top-card">
         ${renderWorkspaceTopCardIdentity({ title: "Scouting" })}
+        ${renderScoutingUniversalSearch()}
         ${renderScoutingSettingsMenu()}
       </header>
       <section class="scouting-board">
@@ -12585,7 +12585,6 @@ function renderScoutingWorkspace(options = {}) {
           <div class="scouting-tabs" role="tablist" aria-label="Scouting views">
             ${scoutingTabs.map(renderScoutingTabButton).join("")}
           </div>
-          ${renderScoutingUniversalSearch()}
         </div>
           <div
             id="scouting-active-panel"
@@ -12908,8 +12907,8 @@ function renderScoutingAnalysisRoomWorkspace(options = {}) {
 function setScoutingActiveTab(tabId) {
   scoutingTabController.setActiveTab(tabId);
 }
-function setScoutingDatabaseFilter(field, value) {
-  return getScoutingDatabaseActions().setFilter(field, value);
+function setScoutingDatabaseFilter(field, value, options) {
+  return getScoutingDatabaseActions().setFilter(field, value, options);
 }
 function syncScoutingUniversalSearchDom(value = getScoutingDatabaseLiveSearchQuery()) {
   const input = ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-input]");

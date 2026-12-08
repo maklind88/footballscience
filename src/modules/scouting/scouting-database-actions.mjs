@@ -1,3 +1,5 @@
+import { resetAllScoutingDatabaseFilters } from "./scouting-database-filter-bar.mjs";
+
 function normalizeText(deps = {}, value = "", limit = 160) {
   if (typeof deps.normalizeText === "function") {
     return deps.normalizeText(value, limit);
@@ -27,7 +29,7 @@ function renderWorkspace(deps = {}, options = {}) {
 }
 
 export function createScoutingDatabaseActions(deps = {}) {
-  function setFilter(field, value) {
+  function setFilter(field, value, { freshSearch = false } = {}) {
     const state = getActionState(deps);
     if (!state) {
       return { changed: false, field, status: "empty" };
@@ -35,8 +37,9 @@ export function createScoutingDatabaseActions(deps = {}) {
     if (field === "query") {
       deps.setDatabaseSearchDraft?.(null);
     }
+    const filters = state.databaseFilters || {};
     const nextPatch = {
-      ...(state.databaseFilters || {}),
+      ...(field === "query" && freshSearch ? resetAllScoutingDatabaseFilters(filters) : filters),
       [field]: value,
       offset: field === "offset" ? value : 0,
     };

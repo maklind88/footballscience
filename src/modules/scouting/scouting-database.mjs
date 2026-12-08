@@ -461,7 +461,8 @@ export function handleScoutingDatabaseSubmit(event, deps = {}) {
     const query = new FormData(databaseSearchForm).get("query");
     deps.cancelDatabaseLiveSearch?.();
     deps.setDatabaseSearchDraft(null);
-    deps.setDatabaseFilter("query", query);
+    const activeTab = deps.ensureState?.()?.activeTab;
+    deps.setDatabaseFilter("query", query, { freshSearch: Boolean(activeTab && activeTab !== "database") });
     deps.setActiveTab?.("database");
     if (deps.isDatabaseLoaded()) {
       deps.refreshDatabaseFilterBar?.();

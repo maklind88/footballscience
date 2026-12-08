@@ -73,6 +73,94 @@
   padding-inline: 13px;
 }
 
+#scoutingWorkspace > .scouting-workbench {
+  gap: 4px;
+}
+
+#scoutingWorkspace > .scouting-workbench > .scouting-hero.workspace-top-card {
+  --workspace-top-card-height: 66px;
+  --workspace-top-card-padding: 8px 12px;
+  --workspace-top-card-logo-size: 46px;
+  --workspace-top-card-mark-size: 42px;
+  --workspace-top-card-title-size: 24px;
+  --workspace-top-card-identity-gap: 9px;
+  --workspace-top-card-gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 400px) auto;
+  margin: 0;
+  border-color: var(--scout-line);
+}
+
+#scoutingWorkspace > .scouting-workbench > .scouting-hero .workspace-top-card__club {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+#scoutingWorkspace .scouting-workbench > .scouting-board {
+  gap: 10px;
+}
+
+#scoutingWorkspace .scouting-workbench > .scouting-board > .scouting-command-bar {
+  display: block;
+  min-height: 42px !important;
+  padding: 0;
+  border-bottom: 1px solid var(--scout-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tabs {
+  min-height: 0;
+  gap: 4px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tab {
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--scout-muted);
+  font-weight: 620;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tab.is-active {
+  border-color: var(--scout-line);
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+  font-weight: 700;
+}
+
+@media (max-width: 660px) {
+  #scoutingWorkspace > .scouting-workbench > .scouting-hero.workspace-top-card {
+    --workspace-top-card-title-size: 21px;
+    --workspace-top-card-logo-size: 40px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  #scoutingWorkspace .scouting-workbench .scouting-hero .scouting-universal-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-workbench .scouting-tabs {
+    padding-block: 0;
+  }
+
+  #scoutingWorkspace .scouting-workbench .scouting-tab {
+    min-height: 40px;
+    padding-inline: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
 #scoutingWorkspace :where(button, summary) {
   transition:
     background-color var(--scout-product-ease),

@@ -149,7 +149,122 @@
 
 #scoutingWorkspace .scouting-database-quick-filters {
   align-items: end;
-  grid-template-columns: repeat(4, minmax(132px, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+}
+
+#scoutingWorkspace .scouting-database-quick-filters > label > span {
+  color: var(--scout-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+#scoutingWorkspace .scouting-database-quick-filters select {
+  appearance: auto;
+}
+
+#scoutingWorkspace .scouting-record-table:not(.is-discovery-table) .scouting-record-discovery-heading,
+#scoutingWorkspace .is-discovery-table .scouting-record-analysis-heading,
+#scoutingWorkspace .is-discovery-table .scouting-record-mobile-context,
+#scoutingWorkspace .is-discovery-table .scouting-record-minutes > span {
+  display: none;
+}
+
+#scoutingWorkspace .is-discovery-table > .scouting-record-table-head,
+#scoutingWorkspace .is-discovery-table .is-discovery-row {
+  --discovery-columns: 34px minmax(104px, 1.4fr) minmax(54px, .55fr) minmax(44px, .42fr) minmax(102px, 1.5fr) minmax(52px, .56fr) minmax(55px, .58fr) 76px;
+  grid-template-columns: var(--discovery-columns);
+  column-gap: 7px;
+  padding-inline: 10px;
+}
+
+#scoutingWorkspace .is-discovery-table .is-discovery-row {
+  min-height: 53px;
+  contain-intrinsic-size: auto 53px;
+}
+
+#scoutingWorkspace .is-discovery-table :is(.scouting-record-minutes, .scouting-record-age, .scouting-record-season) {
+  font-variant-numeric: tabular-nums;
+}
+
+#scoutingWorkspace .is-discovery-table .scouting-record-name-button {
+  max-width: 100%;
+  text-align: left;
+}
+
+@media (max-width: 860px) {
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-actions {
+    display: contents;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-paging {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-paging > div {
+    width: auto;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-page-jump {
+    display: none;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-quick-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-quick-filters > label {
+    display: grid;
+  }
+
+  #scoutingWorkspace .scouting-database-toolbar .scouting-database-quick-filters > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: auto;
+  }
+
+  #scoutingWorkspace .is-discovery-table > .scouting-record-table-head {
+    display: none;
+  }
+
+  #scoutingWorkspace .is-discovery-table .is-discovery-row {
+    grid-template-columns: 32px minmax(0, 1fr) 74px;
+    grid-template-areas: "avatar name actions" "avatar position minutes";
+    row-gap: 2px;
+    padding-block: 9px;
+  }
+
+  #scoutingWorkspace .is-discovery-table .scouting-record-avatar-shell { grid-area: avatar; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-name-cell { grid-area: name; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-actions { grid-area: actions; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-position { grid-area: position; }
+  #scoutingWorkspace .is-discovery-table .scouting-record-minutes { grid-area: minutes; text-align: right; }
+
+  #scoutingWorkspace .is-discovery-table :is(.scouting-record-position, .scouting-record-minutes, .scouting-record-mobile-context, .scouting-record-minutes > span) {
+    display: block;
+    font-size: 11px;
+    color: var(--scout-muted);
+  }
+
+  #scoutingWorkspace .is-discovery-table .scouting-record-minutes > span { display: inline; }
+
+  #scoutingWorkspace .is-discovery-table .scouting-record-mobile-context {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #scoutingWorkspace .is-discovery-table :is(.scouting-record-age, .scouting-record-club, .scouting-record-season) {
+    display: none;
+  }
 }
 
 #scoutingWorkspace .scouting-active-filter-bar {

@@ -38,6 +38,7 @@ export function createScoutingDatabasePagingRenderer(deps = {}) {
       }
       const filters = getStateFilters();
       const cursorStack = Array.isArray(filters.fsdbCursorStack) ? filters.fsdbCursorStack : [];
+      if (!hasMore && !cursorStack.length) return "";
       const currentPage = Math.max(1, cursorStack.length + 1);
       const totalLabel = total ? ` of ${total.toLocaleString("en-US")}` : hasMore ? "" : ` of ${returned.toLocaleString("en-US")}`;
       return `
@@ -59,6 +60,7 @@ export function createScoutingDatabasePagingRenderer(deps = {}) {
         return "";
       }
       const apiOffset = Math.max(0, normalizePageNumber(paging.offset, 0));
+      if (!hasMore && !apiOffset) return "";
       const start = apiOffset + 1;
       const end = apiOffset + returned;
       const previousOffset = Math.max(0, apiOffset - pageSize);

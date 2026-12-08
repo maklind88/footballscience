@@ -40,7 +40,7 @@ test("Scouting database readiness is explicit and uses a restrained progress sta
   const workspace = readProjectFile("scouting-workspace.js");
 
   expect(controller).toContain("scheduleAutoLoad(delayMs = 320)");
-  expect(workspace).toContain("scheduleScoutingDatabaseAutoLoad(delayMs = 320)");
+  expect(workspace).toContain("scheduleScoutingDatabaseAutoLoad(delayMs = 0)");
   expect(workspace).toContain("createScoutingDatabaseCapabilityService");
   expect(workspace).toContain("loadScoutingPreferredDatabase");
   expect(workspace).toContain("renderActiveTabSurfaceOrWorkspace: renderScoutingLoadedDatabaseSurface");

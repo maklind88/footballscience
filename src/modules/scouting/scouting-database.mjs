@@ -35,15 +35,6 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
             : ""
         }
         <h2>${isLoading ? (isFootballScienceDb ? `Loading ${fsdbSegmentLabel} source enrichment` : "Preparing player database") : isFootballScienceDb ? "Source enrichment is handled inside Scouting" : "Player database"}</h2>
-        <p>${
-          isLoading
-            ? isFootballScienceDb
-              ? `${fsdbSegmentLabel} are loading through the server so the browser stays light.`
-              : "The scouting player database is being prepared. The rest of Scouting stays responsive while it loads."
-            : isFootballScienceDb
-              ? "Select women's or men's players before the database loads. Football Science DB keeps the segments separate in the server query."
-              : "Load the full scouting player database when you want to search, filter and open player profiles. Source enrichment stays attached inside each player profile."
-        }</p>
         ${
           isLoading
             ? ""
@@ -63,7 +54,8 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
   const state = deps.ensureState();
   const filters = deps.normalizeDatabaseFilters(state.databaseFilters);
   const isFootballScienceDb = deps.normalizeText(database.source, 40) === "fsdb";
-  const advancedPanelsMarkup = deps.isAdvancedDatabaseMode()
+  const advanced = deps.isAdvancedDatabaseMode();
+  const advancedPanelsMarkup = advanced
     ? deps.renderAdvancedDatabasePanelsMarkup(results.visibleRecords, state, results.records.length, { lightweight: true })
     : "";
   if (isFootballScienceDb) {
@@ -72,7 +64,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
   return `
     <section class="scouting-database-panel">
       <div class="scouting-database-workbench">
-        <main class="scouting-database-main">
+        <div class="scouting-database-main">
           <section class="scouting-database-toolbar" aria-label="Player database controls">
             <div class="scouting-database-results-header">
               <div class="scouting-result-summary" data-scouting-result-summary role="status" aria-live="polite">${deps.escapeHtml(results.summary)}</div>
@@ -85,7 +77,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
             ${deps.renderDatabaseFilterBar?.(filters) || ""}
           </section>
           ${advancedPanelsMarkup}
-          <div class="scouting-record-table">
+          <div class="scouting-record-table${advanced ? "" : " is-discovery-table"}">
             ${renderScoutingRecordListHeader()}
             <div class="scouting-record-grid" data-scouting-record-grid>
               ${results.html}
@@ -94,7 +86,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
           <div class="scouting-database-results-footer">
             ${deps.renderDatabasePagingControls(results.paging)}
           </div>
-        </main>
+        </div>
         ${isFootballScienceDb ? `<aside class="scouting-database-side">${deps.renderFootballScienceDbQualityPanel()}</aside>` : ""}
       </div>
     </section>
@@ -375,11 +367,12 @@ export function handleScoutingDatabaseInput(event, deps = {}) {
     return true;
   }
   const filterInput = target.closest("[data-scouting-filter]");
-  if (!filterInput || filterInput.dataset.scoutingFilter === "query") {
+  if (!filterInput || filterInput.dataset.scoutingFilter === "query" || filterInput.tagName === "SELECT") {
     return false;
   }
   if (filterInput.type === "range") {
     deps.updateRangeFilterDisplay(filterInput);
+    return true;
   }
   applyDatabaseFilterInput(filterInput, deps);
   return true;
@@ -437,6 +430,7 @@ export function handleScoutingDatabaseChange(event, deps = {}) {
       deps.setDatabaseFilter("metricMin", 0);
     }
     deps.refreshDatabaseSurface({ controls: true });
+    if (deps.isDatabaseLoaded()) deps.scheduleDatabaseFilterRefresh({ immediate: true });
     return true;
   }
   const filterInput = target.closest("[data-scouting-filter]");
@@ -461,7 +455,11 @@ export function handleScoutingDatabaseSubmit(event, deps = {}) {
     const query = new FormData(databaseSearchForm).get("query");
     deps.cancelDatabaseLiveSearch?.();
     deps.setDatabaseSearchDraft(null);
-    const activeTab = deps.ensureState?.()?.activeTab;
+    const state = deps.ensureState?.();
+    const activeTab = state?.activeTab;
+    if (deps.isDatabaseLoading?.() && (activeTab !== "database" || state?.databaseFilters?.query !== query)) {
+      deps.clearDatabaseLoadState?.();
+    }
     deps.setDatabaseFilter("query", query, { freshSearch: Boolean(activeTab && activeTab !== "database") });
     deps.setActiveTab?.("database");
     if (deps.isDatabaseLoaded()) {
@@ -506,7 +504,7 @@ function applyDatabaseFilterInput(filterInput, deps) {
   }
   deps.refreshDatabaseFilterBar?.();
   if (deps.isDatabaseLoaded()) {
-    deps.scheduleDatabaseFilterRefresh();
+    deps.scheduleDatabaseFilterRefresh({ immediate: filterInput.tagName === "SELECT" || filterInput.type === "range" });
   }
 }
 
@@ -518,9 +516,11 @@ function renderScoutingRecordListHeader() {
       <span class="scouting-record-head-cell">Position</span>
       <span class="scouting-record-head-cell">Age</span>
       <span class="scouting-record-head-cell">Club</span>
-      <span class="scouting-record-head-cell">Nationality</span>
-      <span class="scouting-record-head-cell">Best role</span>
-      <span class="scouting-record-head-cell">Recommendation</span>
+      <span class="scouting-record-head-cell scouting-record-discovery-heading">Season</span>
+      <span class="scouting-record-head-cell scouting-record-discovery-heading">Minutes</span>
+      <span class="scouting-record-head-cell scouting-record-analysis-heading">Nationality</span>
+      <span class="scouting-record-head-cell scouting-record-analysis-heading">Best role</span>
+      <span class="scouting-record-head-cell scouting-record-analysis-heading">Recommendation</span>
       <span class="scouting-record-head-cell">Actions</span>
     </div>
   `;

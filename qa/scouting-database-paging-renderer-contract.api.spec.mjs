@@ -23,10 +23,12 @@ function createHarness(options = {}) {
   return { renderer, state };
 }
 
-test("Scouting database paging renderer stays quiet for short local result sets", () => {
+test("Scouting database paging renderer stays quiet for complete single-page result sets", () => {
   const { renderer } = createHarness();
 
   expect(renderer.render({ mode: "local", total: 50, offset: 0, limit: 50 })).toBe("");
+  expect(renderer.render({ mode: "api", total: 3, offset: 0, returned: 3, limit: 50, hasMore: false })).toBe("");
+  expect(renderer.render({ mode: "fsdb", total: 3, returned: 3, limit: 50, hasMore: false })).toBe("");
 });
 
 test("Scouting database paging renderer renders local page controls", () => {
@@ -73,12 +75,12 @@ test("Scouting database paging renderer renders Football Science DB cursor contr
   expect(html).not.toContain('data-scouting-page-cursor="previous" disabled');
 });
 
-test("Scouting database paging renderer disables unavailable Football Science DB cursor controls", () => {
-  const { renderer } = createHarness();
+test("Scouting database paging renderer preserves Previous on the last Football Science DB page", () => {
+  const { renderer } = createHarness({ fsdbCursorStack: ["__first__"] });
 
   const html = renderer.render({ mode: "fsdb", total: 50, returned: 50, limit: 50, hasMore: false, nextCursor: "" });
 
   expect(html).toContain("Showing 50 FS DB players of 50");
-  expect(html).toContain('data-scouting-page-cursor="previous" disabled');
+  expect(html).not.toContain('data-scouting-page-cursor="previous" disabled');
   expect(html).toContain('data-scouting-page-cursor="next" data-scouting-next-cursor="" disabled');
 });

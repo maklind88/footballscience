@@ -422,6 +422,51 @@ async function expectOwnerCanOpenScoutingDatabase(page) {
   await expect(await reachabilityHandle.jsonValue()).toMatch(/^(load-ready|loading|loaded)$/);
 }
 
+test("Scouting Database replaces a started initial request when a player search is submitted", async ({ page }, testInfo) => {
+  let releaseFirstRequest;
+  const heldRequest = new Promise((resolve) => { releaseFirstRequest = resolve; });
+  const snapshots = [];
+  const options = { leagues: ["NWSL"], positions: ["GK", "CF"], seasons: ["2025", "2026"], teams: ["North Carolina Courage"] };
+  await page.route("**/api/scouting**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const action = params.get("action");
+    const data = { ok: true, enabled: true, source: "api" };
+    if (action === "status") return route.fulfill({ json: { ...data, dataset: { available: true, ready: true, readMode: "versioned" } } });
+    if (action === "options") return route.fulfill({ json: { ...data, options } });
+    const query = params.get("query") || "";
+    if (action !== "snapshot") return route.fulfill({ json: { ...data, records: [] } });
+    const season = params.get("season") || "2026";
+    const position = params.get("position") || "GK";
+    snapshots.push({ query, season, position });
+    if (!query) await heldRequest;
+    const record = [query ? "target" : "old", query ? "K. Sheridan" : "Old result", "North Carolina Courage", "North Carolina Courage", "NWSL", season, position, 31, 20, 1338, "", "", "", "", {}];
+    await route.fulfill({ json: { ...data, records: [record], metrics: [], options, page: { offset: 0, limit: 20, returned: 1, total: 1, hasMore: false } } }).catch((error) => {
+      if (query) throw error;
+    });
+  });
+  await seedScoutingAccess(page, { activeTab: "database" });
+  await bootApp(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+  try {
+    await openWorkspace(page, "scouting");
+    await expect.poll(() => snapshots.map(({ query }) => query)).toEqual([""]);
+    const search = page.getByRole("searchbox", { name: "Search players", exact: true });
+    await search.fill("Sheridan");
+    await search.press("Enter");
+    const grid = page.locator("[data-scouting-record-grid]");
+    await expect(grid).toContainText("K. Sheridan");
+    releaseFirstRequest();
+    await expect(grid).not.toContainText("Old result");
+    const season = page.locator('[data-scouting-filter="season"]');
+    await season.selectOption("2025");
+    await expect(grid.locator(".scouting-record-season")).toHaveText("2025");
+    expect(snapshots.filter((request) => request.season === "2025")).toEqual([{ query: "Sheridan", season: "2025", position: "GK" }]);
+    await page.screenshot({ path: testInfo.outputPath("scouting-database-desktop.png") });
+  } finally {
+    releaseFirstRequest();
+  }
+});
+
 test("Scouting preview owner can reach the unified database", async ({ page }) => {
   await seedScoutingAccessForRoles(page, scoutingAccessRoles, {
     activeTab: "database",
@@ -925,7 +970,7 @@ test("Scouting mobile squad boards stack without visual overflow", async ({ page
   });
 });
 
-test("Scouting mobile database, Lists action, and profile remain unobstructed", async ({ page }) => {
+test("Scouting mobile database, Lists action, and profile remain unobstructed", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await seedScoutingAccess(page, { activeTab: "database" });
@@ -936,6 +981,19 @@ test("Scouting mobile database, Lists action, and profile remain unobstructed", 
   await page.locator('.scouting-tab[data-scouting-tab="database"]').click();
   const firstPlayer = await loadScoutingDatabase(page);
   const playerCard = firstPlayer.locator("xpath=ancestor::article[contains(@class, 'scouting-record-card')]");
+  await expect(playerCard).toHaveClass(/is-discovery-row/);
+  await expect(playerCard.locator(".scouting-record-mobile-context")).toBeVisible();
+  await expect(playerCard.locator(".scouting-record-position")).toBeVisible();
+  await expect(playerCard.locator(".scouting-record-minutes")).toBeVisible();
+  await expect(playerCard.locator(".scouting-record-mini-radar-popover")).toHaveCount(0);
+  for (const filter of ["league", "team", "position", "season"]) {
+    await expect(page.locator(`[data-scouting-filter="${filter}"]`)).toBeVisible();
+  }
+  await page.screenshot({ path: testInfo.outputPath("scouting-database-mobile.png") });
+
+  await page.getByRole("button", { name: "Advanced filters", exact: true }).click();
+  await page.locator("[data-toggle-scouting-database-mode]").click();
+  await expect(playerCard).not.toHaveClass(/is-discovery-row/);
   const rowGeometry = await playerCard.evaluate((card) => {
     const role = card.querySelector(".scouting-record-best-role")?.getBoundingClientRect();
     const recommendation = card.querySelector(".scouting-record-card-recommendation")?.getBoundingClientRect();

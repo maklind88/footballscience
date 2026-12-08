@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 import { createScoutingDatabaseFilterService } from "../src/modules/scouting/scouting-database-filter-service.mjs";
-import { handleScoutingDatabaseInput } from "../src/modules/scouting/scouting-database.mjs";
+import { handleScoutingDatabaseChange, handleScoutingDatabaseInput } from "../src/modules/scouting/scouting-database.mjs";
 
 function createFilterHarness({ records = [], filters = {}, source = "local", cache = { key: "", records: [] } } = {}) {
   let currentCache = cache;
@@ -118,6 +118,32 @@ test("Scouting team search updates bounded suggestions without filtering on ever
   expect(handled).toBe(true);
   expect(suggestionInput).toBe(teamInput);
   expect(filterWrites).toBe(0);
+});
+
+test("Scouting filters commit one immediate refresh, after select change or slider release", () => {
+  const calls = [];
+  const input = {
+    dataset: { scoutingFilter: "position" },
+    value: "GK",
+    tagName: "SELECT",
+    closest(selector) { return selector === "[data-scouting-filter]" ? this : null; },
+  };
+  const deps = {
+    setDatabaseFilter: (...args) => calls.push(args),
+    scheduleDatabaseFilterRefresh: (options) => calls.push(options),
+    isDatabaseLoaded: () => true,
+    updateRangeFilterDisplay: () => calls.push("preview"),
+  };
+  handleScoutingDatabaseInput({ target: input }, deps);
+  handleScoutingDatabaseChange({ target: input }, deps);
+  expect(calls).toEqual([["position", "GK"], { immediate: true }]);
+
+  calls.length = 0;
+  Object.assign(input, { dataset: { scoutingFilter: "minMinutes" }, value: "900", tagName: "INPUT", type: "range" });
+  handleScoutingDatabaseInput({ target: input }, deps);
+  handleScoutingDatabaseInput({ target: input }, deps);
+  handleScoutingDatabaseChange({ target: input }, deps);
+  expect(calls).toEqual(["preview", "preview", ["minMinutes", "900"], { immediate: true }]);
 });
 
 test("Scouting database filter service preserves simple local filtering and cache behavior", () => {

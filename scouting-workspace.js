@@ -3237,7 +3237,7 @@ function cancelScoutingDatabaseBackgroundTimers() {
   scoutingDatabaseBackgroundController.cancel();
   scoutingDatabaseRefreshController.cancel();
 }
-function scheduleScoutingDatabaseAutoLoad(delayMs = 320) {
+function scheduleScoutingDatabaseAutoLoad(delayMs = 0) {
   scoutingDatabaseBackgroundController.scheduleAutoLoad(delayMs);
 }
 let scoutingServerSearchMetrics = [];
@@ -7605,7 +7605,7 @@ function getScoutingMarketStatusFilterOptions() {
 function getScoutingAdvancedFilterCount(filters = {}) {
   const hasMetricSelection = (Array.isArray(filters.metricIds) && filters.metricIds.length) || (filters.metricId && filters.metricId !== "all");
   return [
-    filters.season && filters.season !== "all",
+    filters.marketStatus && filters.marketStatus !== "all",
     Number(filters.minMinutes) > 0,
     Number(filters.maxMinutes) > 0 && Number(filters.maxMinutes) < 5000,
     Number(filters.minAge) > 14,
@@ -10466,7 +10466,6 @@ function renderScoutingRecordCard(record, options = {}) {
     ["priority", "decision-ready", "breakout", "value"].includes(signalMode) ||
     (metricId !== "all" && Number.isFinite(metricMin) && metricMin > 0)
   );
-  const roleFitScore = shouldComputeFullSignal ? getScoutingRoleFitScore(record, roleProfileId || "") : null;
   const recommendation = shouldComputeFullSignal
     ? getScoutingIntelligenceProfile(record, state, roleProfileId || "").recommendation
     : {
@@ -10478,13 +10477,16 @@ function renderScoutingRecordCard(record, options = {}) {
   const isExpanded = normalizeScoutingText(state.databaseExpandedRecordId, 160) === recordId;
   const position = getScoutingRecordOverviewPosition(record);
   const team = getScoutingRecordTeam(record) || "No club";
-  const role = getScoutingRecordBestRoleLabel(record);
-  const nationality = getScoutingRecordNationalityMeta(record);
-  const ageDisplay = Number.isFinite(age) ? `${formatScoutingNumber(age)} yrs` : "N/A";
+  const role = compactRow ? "" : getScoutingRecordBestRoleLabel(record);
+  const nationality = compactRow ? null : getScoutingRecordNationalityMeta(record);
+  const ageDisplay = Number.isFinite(age) && age > 0 ? `${formatScoutingNumber(age)} yrs` : "-";
+  const season = getScoutingRecordSeason(record) || "-";
+  const rawMinutes = record?.[scoutingRecordIndex.minutes];
+  const minutes = rawMinutes == null || rawMinutes === "" ? "-" : formatScoutingNumber(getScoutingRecordMinutes(record), "-");
   const recommendationTone = getScoutingRecommendationTone(recommendation.label);
   const recommendationText = recommendation.label || "No signal";
   return `
-    <article class="scouting-record-card${isExpanded ? " is-expanded" : ""}" data-scouting-record-row="${escapeHtml(recordId)}" tabindex="0" role="button">
+    <article class="scouting-record-card${compactRow ? " is-discovery-row" : ""}${isExpanded ? " is-expanded" : ""}" data-scouting-record-row="${escapeHtml(recordId)}" ${compactRow ? "" : 'tabindex="0" role="button"'}>
       <div class="scouting-record-avatar-shell">
         ${renderScoutingRecordAvatar(record)}
         ${compactRow
@@ -10497,16 +10499,20 @@ function renderScoutingRecordCard(record, options = {}) {
         <button type="button" class="scouting-record-name-button" data-open-scouting-record="${escapeHtml(recordId)}">
           <strong>${escapeHtml(getScoutingRecordName(record))}</strong>
         </button>
+        ${compactRow ? `<span class="scouting-record-mobile-context">${escapeHtml([team, season !== "-" ? season : ""].filter(Boolean).join(" / "))}</span>` : ""}
         ${renderFootballScienceDbReadinessLine(record)}
       </div>
       <div class="scouting-record-table-cell scouting-record-position">${escapeHtml(position)}</div>
       <div class="scouting-record-table-cell scouting-record-age">${escapeHtml(ageDisplay)}</div>
       <div class="scouting-record-table-cell scouting-record-club">${escapeHtml(team)}</div>
-      <div class="scouting-record-table-cell scouting-record-nationality" title="${escapeHtml(nationality.label)}">
+      ${compactRow ? `
+      <div class="scouting-record-table-cell scouting-record-season">${escapeHtml(season)}</div>
+      <div class="scouting-record-table-cell scouting-record-minutes" aria-label="${escapeHtml(`${minutes} minutes`)}">${escapeHtml(minutes)}<span aria-hidden="true"> min</span></div>
+      ` : `<div class="scouting-record-table-cell scouting-record-nationality" title="${escapeHtml(nationality.label)}">
         ${nationality.flag ? `<span class="scouting-record-flag" aria-hidden="true">${escapeHtml(nationality.flag)}</span>` : `<span class="scouting-record-flag is-empty" aria-hidden="true"></span>`}
         <span>${escapeHtml(nationality.code)}</span>
-      </div>
-      <div class="scouting-record-card-meta-cell scouting-record-best-role" data-scouting-mini-radar-shell="${escapeHtml(recordId)}" tabindex="0">
+      </div>`}
+      ${compactRow ? "" : `<div class="scouting-record-card-meta-cell scouting-record-best-role" data-scouting-mini-radar-shell="${escapeHtml(recordId)}" tabindex="0">
         <span><i aria-hidden="true">◌</i> Best role</span>
         <strong>${escapeHtml(role)}</strong>
         <div class="scouting-record-mini-radar-popover is-role-popover" role="img" aria-label="Player best-role spider">
@@ -10520,7 +10526,7 @@ function renderScoutingRecordCard(record, options = {}) {
   )}">
           ${escapeHtml(recommendationText)}
         </strong>
-      </div>
+      </div>`}
       <div class="scouting-record-actions">
         <button
           type="button"
@@ -10687,7 +10693,6 @@ function renderScoutingDatabaseControls() {
   const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
   const options = getScoutingDatabaseOptions();
   const metricOptions = getScoutingMetricOptions();
-  const sortOptions = [{ id: "role-fit", label: "Role fit" }, ...metricOptions];
   const advancedCount = getScoutingAdvancedFilterCount(filters);
   const selectedMetricIds = Array.isArray(filters.metricIds) && filters.metricIds.length
     ? filters.metricIds
@@ -10747,18 +10752,17 @@ function renderScoutingDatabaseControls() {
           </select>
         </label>
         <label>
-          <span>Market status</span>
-          <select data-scouting-filter="marketStatus">
-            ${getScoutingMarketStatusFilterOptions()
-              .map((option) => `<option value="${escapeHtml(option.value)}" ${filters.marketStatus === option.value ? "selected" : ""}>${escapeHtml(option.label)}</option>`)
-              .join("")}
+          <span>Season</span>
+          <select data-scouting-filter="season">
+            <option value="all">All seasons</option>
+            ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
           </select>
         </label>
-        <button type="button" class="scouting-filter-toggle${advancedFiltersOpen ? " is-open" : ""}" data-toggle-scouting-advanced-filters aria-label="Advanced filters" aria-expanded="${advancedFiltersOpen ? "true" : "false"}">
+        <button type="button" class="scouting-filter-toggle${advancedFiltersOpen ? " is-open" : ""}" data-toggle-scouting-advanced-filters aria-label="Advanced filters" aria-controls="scouting-database-advanced-filters" aria-expanded="${advancedFiltersOpen ? "true" : "false"}">
           ${escapeHtml(`Filters${advancedCount ? ` (${advancedCount})` : ""}`)}
         </button>
       </div>
-      <div class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
+      <div id="scouting-database-advanced-filters" class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
         <div class="scouting-database-mode-inline">
           <span>Display mode</span>
           <button type="button" class="scouting-filter-toggle${isScoutingDatabaseAdvancedMode() ? " is-open" : ""}" data-toggle-scouting-database-mode aria-pressed="${isScoutingDatabaseAdvancedMode() ? "true" : "false"}">
@@ -10766,10 +10770,11 @@ function renderScoutingDatabaseControls() {
           </button>
         </div>
         <label>
-          <span>Season</span>
-          <select data-scouting-filter="season">
-            <option value="all">All seasons</option>
-            ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
+          <span>Market status</span>
+          <select data-scouting-filter="marketStatus">
+            ${getScoutingMarketStatusFilterOptions()
+              .map((option) => `<option value="${escapeHtml(option.value)}" ${filters.marketStatus === option.value ? "selected" : ""}>${escapeHtml(option.label)}</option>`)
+              .join("")}
           </select>
         </label>
         <label>
@@ -10805,7 +10810,6 @@ function renderScoutingDatabaseControls() {
                       placeholder="Search among ${escapeHtml(metricOptions.length)} metrics..."
                       data-scouting-metric-filter-search
                     />
-                    <p>Select one or more metrics, then use Metric percentile to set the floor.</p>
                   </div>
                   <div class="scouting-filter-multi-options">
                     ${filteredMetricOptions.length ? filteredMetricOptions
@@ -10864,7 +10868,7 @@ function renderScoutingDatabaseControls() {
         <label>
           <span>Sort by</span>
           <select data-scouting-filter="sortMetricId">
-            ${sortOptions.map((metric) => `<option value="${escapeHtml(metric.id)}" ${filters.sortMetricId === metric.id ? "selected" : ""}>${escapeHtml(metric.label)}</option>`).join("")}
+            ${[{ id: "role-fit", label: "Role fit" }, ...metricOptions].map((metric) => `<option value="${escapeHtml(metric.id)}" ${filters.sortMetricId === metric.id ? "selected" : ""}>${escapeHtml(metric.label)}</option>`).join("")}
           </select>
         </label>
       </div>
@@ -11175,7 +11179,7 @@ function renderScoutingSavedViewsButton() {
   const savedViews = getScoutingSavedViews(ensureScoutingState());
   return `
     <button type="button" class="scouting-saved-views-trigger" data-open-scouting-saved-views>
-      <span>Saved Database Views</span>
+      <span>Saved views</span>
       <strong>${escapeHtml(savedViews.length)}</strong>
     </button>
   `;
@@ -13059,7 +13063,7 @@ function applyScoutingSavedView(viewId) {
 function deleteScoutingSavedView(viewId) {
   return getScoutingDatabaseActions().deleteSavedView(viewId);
 }
-function renderScoutingDatabaseResults() {
+function renderScoutingDatabaseResults({ lightweightPanels = false } = {}) {
   if (ensureScoutingState().activeTab !== "database") {
     recordScoutingPerformance("database.results-render", {
       durationMs: 0,
@@ -13077,17 +13081,18 @@ function renderScoutingDatabaseResults() {
   const resultsActions = ui.scoutingWorkspace?.querySelector(".scouting-database-results-actions");
   const resultsFooter = ui.scoutingWorkspace?.querySelector(".scouting-database-results-footer");
   const grid = ui.scoutingWorkspace?.querySelector("[data-scouting-record-grid]");
+  if (grid?.parentElement) grid.parentElement.classList.toggle("is-discovery-table", !isAdvancedMode);
   const pagingHtml = renderScoutingDatabasePagingControls(results.paging);
-  if (brief) {
+  if (brief && !lightweightPanels) {
     brief.outerHTML = renderScoutingDatabaseIntelligenceBrief(results.visibleRecords, ensureScoutingState(), { totalCount: results.records.length });
   }
-  if (queue) {
+  if (queue && !lightweightPanels) {
     queue.outerHTML = renderScoutingDatabaseActionQueue(results.visibleRecords, ensureScoutingState());
   }
-  if (compare) {
+  if (compare && !lightweightPanels) {
     compare.outerHTML = renderScoutingCompareSetPanel(ensureScoutingState());
   }
-  if (market) {
+  if (market && !lightweightPanels) {
     market.outerHTML = renderScoutingMarketRadar(results.visibleRecords);
   }
   if (summary) {
@@ -13294,6 +13299,7 @@ function syncScoutingAdvancedDatabaseModeDom() {
   }
   updateScoutingDatabaseModeButtonsDom();
   removeScoutingAdvancedDatabasePanels();
+  renderScoutingDatabaseResults({ lightweightPanels: true });
   if (!isScoutingDatabaseAdvancedMode()) {
     return true;
   }
@@ -13533,6 +13539,7 @@ function getScoutingEventDeps() {
     cancelDatabaseLiveSearch: cancelScoutingDatabaseLiveSearch,
     clearAllDatabaseFilters: clearAllScoutingDatabaseFilters,
     clearDatabaseFilterFields: clearScoutingDatabaseFilterFields,
+    clearDatabaseLoadState: clearScoutingDatabaseLoadState,
     clearCompareSet: clearScoutingCompareSet,
     clearImportedDatabase: clearScoutingImportedDatabase,
     clearShadowSlotSelection: clearScoutingShadowSlotSelection,
@@ -13572,6 +13579,7 @@ function getScoutingEventDeps() {
     hydrateFootballScienceDbProfileDetails,
     isAdvancedDatabaseMode: isScoutingDatabaseAdvancedMode,
     isDatabaseLoaded: isScoutingDatabaseLoaded,
+    isDatabaseLoading: isScoutingDatabaseLoading,
     loadImportFile: loadScoutingImportFile,
     loadImportHistory: loadScoutingImportHistory,
     moveShadowRecord: moveScoutingShadowRecord,

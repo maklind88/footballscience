@@ -90,6 +90,7 @@ for (const width of [1450, 768, 390]) {
     await openBank();
     const exerciseLocalPlayback = width === 1450 && await page.evaluate(() => typeof window.showOpenFilePicker === "function");
     const bank = page.locator(".idp-clip-bank-organizer");
+    const columns = bank.locator(".idp-clip-bank-columns");
     const profileName = page.getByRole("heading", { name: profile.playerName, exact: true });
     const profileStatus = page.getByRole("button", { name: `Clips to Review for ${profile.playerName}. Open Clip Bank.` });
     await expect(profileName).toBeInViewport({ ratio: 1 });
@@ -103,6 +104,7 @@ for (const width of [1450, 768, 390]) {
       expect(Math.abs(profileStatusBox.y + profileStatusBox.height / 2 - profileNameBox.y - profileNameBox.height / 2)).toBeLessThan(2);
     }
     await expect(bank.getByRole("status")).toHaveText("No clips yet");
+    await expect(columns).toHaveCount(0);
     await expect(bank.getByText("0 clips", { exact: true })).toHaveCount(1);
     await expect(bank.getByRole("searchbox", { name: "Search clips" })).toBeVisible();
     await expect(bank.getByRole("heading", { name: "Clip Bank" })).toBeVisible();
@@ -147,7 +149,14 @@ for (const width of [1450, 768, 390]) {
     await expect(defending.locator(".idp-clip-bank-row__source")).toHaveText("2026-11-01");
     const subPhase = crossing.locator(".idp-clip-bank-row__sub-phase");
     const subPhaseValue = subPhase.locator("span");
-    await expect(subPhase.getByText("Sub-Phase", { exact: true })).toBeVisible();
+    const subPhaseLabel = subPhase.getByText("Sub-Phase", { exact: true });
+    if (width === 1450) {
+      await expect(columns).toBeVisible();
+      await expect(subPhaseLabel).toBeHidden();
+    } else {
+      await expect(columns).toBeHidden();
+      await expect(subPhaseLabel).toBeVisible();
+    }
     await expect(subPhaseValue).toHaveText("Attacking the box");
     await expect(subPhaseValue).toHaveAttribute("title", "Attacking the box");
     await expect(defending.locator(".idp-clip-bank-row__sub-phase")).toHaveCount(0);
@@ -181,6 +190,24 @@ for (const width of [1450, 768, 390]) {
     await expect(play.locator(".idp-clip-bank-play")).toHaveCount(0);
     await expect(play.getByText("Positive", { exact: true })).toBeVisible();
     await expect(play.getByText("Third Player", { exact: true })).toBeVisible();
+    if (width === 1450) {
+      for (const [label, cell] of [
+        ["Clip / Date", play.getByText("Training", { exact: true })],
+        ["Time / Length", play.locator(".idp-clip-bank-row__timing")],
+        ["Sub-Phase", subPhaseValue],
+        ["Outcome", play.getByText("Positive", { exact: true })],
+        ["Principles", play.getByText("Third Player", { exact: true })],
+        ["Sharing", viewed],
+      ]) {
+        const heading = await columns.getByText(label, { exact: true }).evaluate((element) => {
+          const { left, bottom } = element.getBoundingClientRect();
+          return { textLeft: left + parseFloat(getComputedStyle(element).paddingLeft), bottom };
+        });
+        const cellBox = await cell.boundingBox();
+        expect(heading.textLeft, label).toBeCloseTo(cellBox.x);
+        expect(heading.bottom, label).toBeLessThan(cellBox.y);
+      }
+    }
     const playBox = await play.boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
     const remove = crossing.getByRole("button", { name: "Remove clip from Clip Bank" });
@@ -188,7 +215,7 @@ for (const width of [1450, 768, 390]) {
     expect(detailsBox.x).toBeCloseTo(playBox.x);
     expect(detailsBox.width).toBeCloseTo(playBox.width);
     expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(width);
-    const subPhaseBox = await subPhase.locator("small").boundingBox();
+    const subPhaseBox = await subPhaseValue.boundingBox();
     const timing = await play.locator(".idp-clip-bank-row__timing").boundingBox();
     if (width === 390) {
       const date = await play.locator(".idp-clip-bank-row__source").boundingBox();
@@ -441,6 +468,7 @@ for (const width of [1450, 768, 390]) {
     await expect(defending).toHaveCount(0);
     await bank.getByRole("searchbox").fill("no-match");
     await expect(bank.getByRole("status")).toHaveText("No clips match this search.");
+    await expect(columns).toHaveCount(0);
     await expect(bank).toContainText("0 of 2 clips");
     await bank.getByRole("searchbox").fill("");
     await expect(bank.locator(".idp-clip-bank-row")).toHaveCount(2);

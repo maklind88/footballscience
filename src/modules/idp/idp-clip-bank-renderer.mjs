@@ -211,6 +211,17 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
         </div>
       </header>
       <div class="idp-clip-bank-list">
+        ${visibleClips.length ? `
+          <div class="idp-clip-bank-columns">
+            <div class="idp-clip-bank-row__details">
+              <span class="idp-clip-bank-row__identity">Clip / Date</span>
+              <span class="idp-clip-bank-column-timing">Time / Length</span>
+              <span class="idp-clip-bank-row__sub-phase">Sub-Phase</span>
+              <span class="idp-clip-bank-column-tags"><span>Outcome</span><span>Principles</span></span>
+            </div>
+            ${canShare && visibleClips.some((clip) => clip.clipInstanceId)
+              ? '<span class="idp-clip-bank-column-sharing">Sharing</span>' : ""}
+          </div>` : ""}
         ${visibleClips.length
           ? visibleClips.map((clip) => renderClipCard(clip, selectedIds.has(clipKey(clip)), canEdit, canShare)).join("")
           : `<div class="idp-clip-bank-empty" role="status">${clips.length ? "No clips match this search." : "No clips yet"}</div>`}

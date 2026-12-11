@@ -107,9 +107,20 @@
 }
 
 .idp-clip-bank-list {
+  --clip-outcome-width: 5.5rem;
+  --clip-tag-gap: 4px;
   container: idp-clip-list / inline-size;
   display: grid;
-  gap: 5px;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  gap: 5px 12px;
+}
+
+.idp-clip-bank-list > * {
+  grid-column: 1 / -1;
+}
+
+.idp-clip-bank-columns {
+  display: none;
 }
 
 .idp-clip-bank-row {
@@ -244,7 +255,7 @@
 
 .idp-clip-bank-row__meta {
   display: flex;
-  gap: 4px;
+  gap: var(--clip-tag-gap);
   grid-area: meta;
   justify-self: start;
   max-width: 100%;
@@ -269,7 +280,7 @@
 
 .idp-clip-bank-row__meta .is-outcome {
   box-sizing: border-box;
-  inline-size: 5.5rem;
+  inline-size: var(--clip-outcome-width);
   text-align: center;
 }
 
@@ -698,6 +709,47 @@
   color: var(--preview-muted);
   font-size: .68rem;
   font-style: normal;
+}
+
+@supports (grid-template-columns: subgrid) {
+  @container idp-clip-list (width > 880px) {
+    .idp-clip-bank-columns,
+    .idp-clip-bank-row,
+    .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) {
+      grid-template-columns: subgrid;
+    }
+
+    .idp-clip-bank-columns {
+      align-items: center;
+      border: 1px solid transparent;
+      color: var(--idp-muted, #667085);
+      display: grid;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 3px 10px 1px;
+    }
+
+    .idp-clip-bank-columns > .idp-clip-bank-row__details,
+    .idp-clip-bank-row__body { grid-column: 2; }
+
+    .idp-clip-bank-column-timing { grid-area: timing; }
+    .idp-clip-bank-column-tags {
+      display: grid;
+      grid-area: meta;
+      grid-template-columns: var(--clip-outcome-width) minmax(0, 1fr);
+      gap: var(--clip-tag-gap);
+    }
+
+    .idp-clip-bank-column-sharing,
+    .idp-clip-bank-row__delivery { grid-column: 3; min-width: 132px; }
+    .idp-clip-bank-row__actions { grid-column: 4; }
+    .idp-clip-bank-row__sub-phase > small { display: none; }
+
+    .idp-clip-bank-row__meta:not(:has(.is-outcome)) {
+      margin-inline-start: calc(var(--clip-outcome-width) + var(--clip-tag-gap));
+      max-width: calc(100% - var(--clip-outcome-width) - var(--clip-tag-gap));
+    }
+  }
 }
 
 @container idp-clip-list (max-width: 880px) {

@@ -152,6 +152,7 @@ for (const width of [1450, 768, 390]) {
     const subPhaseLabel = subPhase.getByText("Sub-Phase", { exact: true });
     if (width === 1450) {
       await expect(columns).toBeVisible();
+      await expect(columns.getByText("Outcome", { exact: true })).toHaveCount(0);
       await expect(subPhaseLabel).toBeHidden();
     } else {
       await expect(columns).toBeHidden();
@@ -171,9 +172,6 @@ for (const width of [1450, 768, 390]) {
     await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
     const receiptBox = await viewed.boundingBox();
     expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);
-    const development = defending.getByText("Development", { exact: true });
-    await expect(development).toBeVisible();
-    expect(await development.evaluate((label) => label.scrollWidth - label.clientWidth)).toBe(0);
     const viewedShare = defending.getByRole("button", { name: "View delivery status" });
     await expect(viewedShare.locator("[data-idp-share-seen-mark]")).toBeVisible();
     await expect(viewedShare.locator(".idp-share-tooltip")).toHaveText(viewedTooltip);
@@ -188,14 +186,12 @@ for (const width of [1450, 768, 390]) {
     await expect(crossing.locator("[data-idp-clip-play]")).toHaveCount(1);
     await expect(play.getByText("Play", { exact: true })).toHaveCount(0);
     await expect(play.locator(".idp-clip-bank-play")).toHaveCount(0);
-    await expect(play.getByText("Positive", { exact: true })).toBeVisible();
     await expect(play.getByText("Third Player", { exact: true })).toBeVisible();
     if (width === 1450) {
       for (const [label, cell] of [
         ["Clip / Date", play.getByText("Training", { exact: true })],
         ["Time / Length", play.locator(".idp-clip-bank-row__timing")],
         ["Sub-Phase", subPhaseValue],
-        ["Outcome", play.getByText("Positive", { exact: true })],
         ["Principles", play.getByText("Third Player", { exact: true })],
         ["Sharing", viewed],
       ]) {
@@ -229,7 +225,6 @@ for (const width of [1450, 768, 390]) {
       expect(timing.x).toBeGreaterThan(identity.x + identity.width);
       expect(subPhaseBox.x).toBeGreaterThan(timing.x + timing.width);
       expect((await defending.locator(".idp-clip-bank-row__timing").boundingBox()).x).toBeCloseTo(timing.x);
-      expect((await development.boundingBox()).x).toBeCloseTo((await crossing.getByText("Positive", { exact: true }).boundingBox()).x);
     }
     if (width === 390) await play.press("Enter");
     else await play.getByText("Training", { exact: true }).click();
@@ -445,7 +440,6 @@ for (const width of [1450, 768, 390]) {
       await expect(previewSubPhase).toHaveText("Build Up");
       await expect(taggedPrinciples).toHaveCount(0);
       await expect(subPhaseValue).toHaveText("Build Up");
-      await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
       await expect(video).toHaveAttribute("data-test-retained-node", "true");
       expect(await video.evaluate((element) => element.currentTime)).toBe(2);
       await expect(speed).toHaveValue("2");
@@ -530,13 +524,13 @@ for (const width of [1450, 768, 390]) {
       await expect(subPhaseValue).toHaveText("Build Up");
       await play.click();
       await editClip.click();
+      await expect(clipEditor.getByRole("combobox", { name: "Outcome", exact: true })).toHaveValue("Development");
       await editSubPhase.selectOption("");
       await saveTags.click();
       await expect(clipEditor).toBeHidden();
       await expect(previewTitle.locator("strong")).toHaveText("Training");
       await expect(previewTags).toHaveCount(0);
       await expect(subPhase).toHaveCount(0);
-      await expect(crossing.getByText("Development", { exact: true })).toBeVisible();
       await preview.getByRole("button", { name: "Close preview" }).click();
       await bank.getByRole("searchbox").fill("Build Up");
       await expect(bank.getByRole("status")).toHaveText("No clips match this search.");
@@ -563,6 +557,7 @@ for (const width of [1450, 768, 390]) {
     const rows = bank.locator(".idp-clip-bank-row");
     await expect(bank.getByText("28 clips", { exact: true })).toBeVisible();
     await expect(rows).toHaveCount(24);
+    await expect(rows.getByText(/^(Development|Positive|Neutral)$/)).toHaveCount(0);
     await expect(rows.first().getByText("+2", { exact: true })).toHaveAttribute("title", "Find the third player · Keep the far side available");
     const rowBounds = await rows.evaluateAll((items) => items.map((el) => {
       const { left, right, height } = el.getBoundingClientRect();
@@ -580,25 +575,9 @@ for (const width of [1450, 768, 390]) {
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();
-    const outcomeBounds = await Promise.all(outcomes.map(async (outcome, index) => {
-      const button = bank.locator(`[data-idp-clip-play="clip-${index + 1}"]`);
-      const label = button.locator(".idp-clip-bank-row__meta > .is-outcome");
-      await expect(label).toHaveText(outcome);
-      return label.evaluate((element) => ({
-        width: element.getBoundingClientRect().width,
-        left: element.getBoundingClientRect().left,
-        rowLeft: element.closest(".idp-clip-bank-row").getBoundingClientRect().left,
-        wrapperWidth: element.parentElement.getBoundingClientRect().width,
-        overflow: element.scrollWidth - element.clientWidth,
-      }));
-    }));
-    for (const { width: labelWidth, left, rowLeft, wrapperWidth, overflow } of outcomeBounds) {
-      expect(wrapperWidth).toBeCloseTo(labelWidth);
-      expect(labelWidth).toBeCloseTo(outcomeBounds[0].width);
-      expect(left).toBeCloseTo(outcomeBounds[0].left);
-      expect(overflow).toBe(0);
-      if (width === 1450) expect(left - rowLeft).toBeLessThan(width * .6);
-    }
+    await bank.getByRole("searchbox").fill("Development");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().locator("[data-idp-clip-play]")).toHaveAttribute("data-idp-clip-play", "clip-1");
     await bank.getByRole("searchbox").fill("Training session 1 —");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("2026-11-01");

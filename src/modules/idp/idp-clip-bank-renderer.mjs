@@ -123,7 +123,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const id = clipKey(clip);
   const title = clipTitle(clip);
   const date = dateLabel(clip);
-  const { subPhase, outcome } = idpClipClassification(clip);
+  const { subPhase } = idpClipClassification(clip);
   const startTime = formatClipTime(clip.startMs);
   const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
   const duration = durationLabel(clip);
@@ -147,9 +147,8 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
             <small>Sub-Phase</small>
             <span title="${escapeHtml(subPhase)}">${escapeHtml(subPhase)}</span>
           </span>` : ""}
-          ${outcome || principle ? `<span class="idp-clip-bank-row__meta">
-            ${outcome ? `<span class="is-outcome" title="${escapeHtml(outcome)}">${escapeHtml(outcome)}</span>` : ""}
-            ${principle ? `<span title="${escapeHtml(principle)}">${escapeHtml(principle)}</span>` : ""}
+          ${principle ? `<span class="idp-clip-bank-row__meta">
+            <span title="${escapeHtml(principle)}">${escapeHtml(principle)}</span>
             ${morePrinciples.length ? `<span class="is-principle-count" title="${escapeHtml(morePrinciples.join(" · "))}">+${morePrinciples.length}</span>` : ""}
           </span>` : ""}
         </span>
@@ -217,7 +216,7 @@ export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, c
               <span class="idp-clip-bank-row__identity">Clip / Date</span>
               <span class="idp-clip-bank-column-timing">Time / Length</span>
               <span class="idp-clip-bank-row__sub-phase">Sub-Phase</span>
-              <span class="idp-clip-bank-column-tags"><span>Outcome</span><span>Principles</span></span>
+              <span class="idp-clip-bank-column-principles">Principles</span>
             </div>
             ${canShare && visibleClips.some((clip) => clip.clipInstanceId)
               ? '<span class="idp-clip-bank-column-sharing">Sharing</span>' : ""}

@@ -59,6 +59,22 @@
 .presentation-slide.presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot strong {
   width: auto; max-width: 100%; min-height: 0; padding: .25cqw .6cqw; border-radius: 4px; background: #142d28e0; font-size: .95cqw; line-height: 1.25; overflow: hidden;
 }
+/* Keep assigned names readable on smaller projectors, with room for a second line. */
+.presentation-mode-shell.is-presenting .presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot.has-player {
+  min-width: min(10cqw, var(--presentation-readable-lineup-card-width, 8cqw));
+  min-height: min(9cqw, var(--presentation-readable-lineup-card-height, 0px));
+  align-content: center;
+}
+/* Taller screens already have space for the navigation below the 16:9 slide. */
+@media (min-aspect-ratio: 5/3) {
+  .presentation-mode-shell.is-presenting .presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot.has-player {
+    top: min(var(--slot-y), max(86%, 100% - 4.5rem));
+  }
+}
+.presentation-mode-shell.is-presenting .presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot strong {
+  font-size: max(14px, .95cqw);
+  overflow-wrap: anywhere;
+}
 .presentation-slide.presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-avatar.is-empty + strong { display: none; }
 .presentation-slide.presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot:focus-within .presentation-lineup-avatar { outline: 3px solid #91edb6; outline-offset: 3px; }
 .presentation-slide .presentation-info-media-panel.is-video .presentation-info-media-caption { background: var(--presentation-panel-bg); color: var(--presentation-panel-text); font-weight: 500; }

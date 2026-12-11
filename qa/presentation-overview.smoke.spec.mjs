@@ -19,7 +19,11 @@ async function open(page, {width=1418,height=754,players=28,blocks=4,theme='whit
   await page.getByRole('button',{name:'Go to Overview',exact:true}).click();
   if(theme!=='whiteboard') {
     await page.getByLabel('Open slide theme picker',{exact:true}).click();
-    await page.locator('[data-presentation-style-field="theme"]').selectOption(theme);
+    await page.locator('[data-theme-family="dark"]').click();
+    const preset = page.locator(`[data-presentation-theme-preset="${theme}"]`);
+    await preset.click();
+    await expect(preset).toHaveAttribute('aria-pressed','true');
+    await page.getByLabel('Open slide theme picker',{exact:true}).click();
   }
 }
 

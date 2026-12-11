@@ -28,7 +28,7 @@ function compositeColor(foreground, background) {
   return { red: channel("red"), green: channel("green"), blue: channel("blue"), alpha };
 }
 
-function contrastRatio(first, second) {
+function minimumLabelContrast(text, label, slot) {
   const luminance = (color) => {
     const channel = (value) => {
       const normalized = value / 255;
@@ -36,9 +36,17 @@ function contrastRatio(first, second) {
     };
     return .2126 * channel(color.red) + .7152 * channel(color.green) + .0722 * channel(color.blue);
   };
-  const firstLuminance = luminance(first);
-  const secondLuminance = luminance(second);
-  return (Math.max(firstLuminance, secondLuminance) + .05) / (Math.min(firstLuminance, secondLuminance) + .05);
+  // The pitch has gradients and white markings. Bound the luminance behind each
+  // translucent label across every possible pitch colour, including a white line.
+  const background = (value) => luminance(compositeColor(label, compositeColor(slot, {
+    red: value, green: value, blue: value, alpha: 1,
+  })));
+  const darkest = background(0);
+  const lightest = background(255);
+  const foreground = luminance(text);
+  if (foreground > lightest) return (foreground + .05) / (lightest + .05);
+  if (foreground < darkest) return (darkest + .05) / (foreground + .05);
+  return 1;
 }
 
 function createPlayers(count = 23) {
@@ -343,23 +351,23 @@ test("Starting XI player labels keep readable contrast in every theme", async ({
       slide: { ...scenario.slide, style: { ...scenario.slide.style, theme: theme.value } },
     };
     await page.locator("#matrix-root").evaluate((root, markup) => { root.innerHTML = markup; }, getMarkup(themedScenario, "team", true));
-    const colors = await page.evaluate(() => {
-      const label = document.querySelector(".presentation-lineup-slot strong");
-      const card = document.querySelector(".presentation-lineup-slot");
-      const slide = document.querySelector(".presentation-slide");
-      return {
-        label: getComputedStyle(label).color,
-        card: getComputedStyle(card).backgroundColor,
-        slide: getComputedStyle(slide).backgroundColor,
-      };
-    });
-    const labelColor = parseCssColor(colors.label);
-    const cardColor = parseCssColor(colors.card);
-    const slideColor = parseCssColor(colors.slide);
-    expect(labelColor, `${theme.value}/label-color`).not.toBeNull();
-    expect(cardColor, `${theme.value}/card-color`).not.toBeNull();
-    expect(slideColor, `${theme.value}/slide-color`).not.toBeNull();
-    const effectiveCardColor = compositeColor(cardColor, slideColor);
-    expect.soft(contrastRatio(labelColor, effectiveCardColor), theme.value).toBeGreaterThanOrEqual(4.5);
+    const labels = await page.locator(".presentation-lineup-slot strong:visible").evaluateAll(nodes =>
+      nodes.map(node => ({
+        text: getComputedStyle(node).color,
+        background: getComputedStyle(node).backgroundColor,
+        slot: getComputedStyle(node.closest(".presentation-lineup-slot")).backgroundColor,
+      }))
+    );
+    expect(labels, theme.value).toHaveLength(11);
+    for (const [index, colors] of labels.entries()) {
+      const key = `${theme.value}/player-${index + 1}`;
+      const text = parseCssColor(colors.text);
+      const background = parseCssColor(colors.background);
+      const slot = parseCssColor(colors.slot);
+      expect(text?.alpha, `${key}/opaque-text`).toBe(1);
+      expect(background, `${key}/label-background`).not.toBeNull();
+      expect(slot, `${key}/slot-background`).not.toBeNull();
+      expect.soft(minimumLabelContrast(text, background, slot), key).toBeGreaterThanOrEqual(4.5);
+    }
   }
 });

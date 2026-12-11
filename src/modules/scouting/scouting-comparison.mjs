@@ -288,8 +288,8 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
             .filter((item) => item?.metricId)
             .map((item) => [item.metricId, item])
         ).values()
-      ).slice(0, 12)
-    : [];
+      )
+    : [{ metricId: "age", label: "Age" }, { metricId: "matches", label: "Matches" }, { metricId: "minutes", label: "Minutes" }];
   const comparisonRunnerUp = comparisonDecisionRows[1] || null;
   const comparisonScoreGap =
     comparisonRecommendation && comparisonRunnerUp && Number.isFinite(comparisonRecommendation.metricScore) && Number.isFinite(comparisonRunnerUp.metricScore)
@@ -312,6 +312,9 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
         ? (selectedMetricOptions.length ? (hasComparableScores ? "Top scores are tied." : "Not all players have data for the selected metrics.") : "No metrics selected.")
         : uniquePlayerIds.length ? "One player selected" : "No players selected";
   const canEdit = canEditScoutingWorkspace();
+  const shortcuts = canEdit && !canCompare && !scoutingComparisonPlayerSearchQuery
+    ? (state.favoriteRecordIds || []).filter((id) => !selectedComparisonPlayerSet.has(id)).slice(0, 4)
+        .map((id) => getScoutingRecordById(id)).filter(Boolean) : [];
   const selectedSlotMarkup = uniquePlayerIds
     .map((recordId) => {
       const record = getScoutingRecordById(recordId) || getScoutingComparisonCachedRecordById(recordId);
@@ -416,7 +419,14 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
       ${selectedSlotMarkup ? `<div class="scouting-comparison-selected-grid" aria-label="Selected players">
         ${selectedSlotMarkup}
       </div>` : ""}
-      ${!canCompare ? `<p class="scouting-comparison-summary">${escapeHtml(comparisonConclusion)}</p>` : ""}
+      ${shortcuts.length ? `<section class="scouting-compare-favorites"><h3>Favorites</h3>
+        ${shortcuts.map((record) => `<button type="button" data-add-scouting-comparison-player="${escapeHtml(getScoutingRecordId(record))}">
+          ${renderScoutingRecordAvatar(record)}
+          <span><strong>${escapeHtml(getScoutingRecordName(record))}</strong>
+            <small>${escapeHtml([getScoutingRecordPosition(record), getScoutingRecordTeam(record), deps.getRecordSeason?.(record)].filter(Boolean).join(" / "))}</small>
+          </span>
+        </button>`).join("")}
+      </section>` : !canCompare ? `<p class="scouting-comparison-summary">${escapeHtml(comparisonConclusion)}</p>` : ""}
       ${
         canScoreCompare
           ? `
@@ -431,18 +441,18 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
       ${
         canCompare && comparisonTableMetrics.length
           ? `
-            <div class="scouting-comparison-table" role="region" aria-label="Player metrics" tabindex="0" style="--comparison-player-columns:${escapeHtml(playerRecords.length)};--comparison-table-min:${playerRecords.length * 76 + 164}px;">
+            <div class="scouting-comparison-table${canScoreCompare ? "" : " is-facts"}" role="region" aria-label="Player metrics" tabindex="0" style="--comparison-player-columns:${escapeHtml(playerRecords.length)};--comparison-table-min:${playerRecords.length * 76 + (canScoreCompare ? 164 : 88)}px;">
               <div class="scouting-comparison-table-head">
                 <span>Metric</span>
                 ${playerRecords.map(({ record }) => `<span>${escapeHtml(getScoutingRecordName(record))}</span>`).join("")}
-                <span>Winner</span>
+                ${canScoreCompare ? "<span>Winner</span>" : ""}
               </div>
               ${comparisonTableMetrics
                 .map((tableMetric) => {
                   const values = playerRecords.map(({ record }) => ({
                     record,
-                    value: getScoutingMetricValue(record, tableMetric.metricId),
-                    percentile: getScoutingPercentile(record, tableMetric.metricId),
+                    value: canScoreCompare ? getScoutingMetricValue(record, tableMetric.metricId) : deps.getComparisonFact?.(record, tableMetric.metricId),
+                    percentile: canScoreCompare ? getScoutingPercentile(record, tableMetric.metricId) : null,
                   }));
                   const winner = comparisonMetricRows.find((row) => row.metric.id === tableMetric.metricId)?.winner;
                   return `
@@ -452,13 +462,15 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
                         .map(
                           (entry) => `
                             <span>
-                              ${escapeHtml(formatScoutingNumber(entry.value))}
-                              ${Number.isFinite(entry.percentile) ? `<em>P${escapeHtml(entry.percentile)}</em>` : `<em>No data</em>`}
+                              ${Number.isFinite(entry.value) ? escapeHtml(formatScoutingNumber(entry.value)) : "n/a"}
+                              ${!canScoreCompare ? "" : Number.isFinite(entry.percentile)
+                                ? `<em>P${escapeHtml(entry.percentile)}</em><progress aria-hidden="true" max="100" value="${entry.percentile}"></progress>`
+                                : "<em>No data</em>"}
                             </span>
                           `
                         )
                         .join("")}
-                      <span>${escapeHtml(winner ? getScoutingRecordName(winner.record) : values.length === uniquePlayerIds.length && values.every((entry) => Number.isFinite(entry.percentile)) ? "Tied" : "Incomplete")}</span>
+                      ${canScoreCompare ? `<span>${escapeHtml(winner ? getScoutingRecordName(winner.record) : values.length === uniquePlayerIds.length && values.every((entry) => Number.isFinite(entry.percentile)) ? "Tied" : "Incomplete")}</span>` : ""}
                     </div>
                   `;
                 })

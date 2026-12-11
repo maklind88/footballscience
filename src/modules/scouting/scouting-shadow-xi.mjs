@@ -1,4 +1,4 @@
-import { renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
+import { renderScoutingPitchLines, renderScoutingSquadBoardControls, renderScoutingSquadDepthCount } from "./scouting-squad-board.mjs";
 import { renderScoutingShadowSidebar } from "./scouting-shadow-sidebar.mjs";
 
 function renderShadowPitchSlot(slot, records, canEdit, deps) {
@@ -28,7 +28,7 @@ function renderShadowPitchSlot(slot, records, canEdit, deps) {
       draggable="${canEdit}" data-scouting-drag-shadow-record="${recordId}"
       data-scouting-shadow-slot="${id}" data-scouting-shadow-drop-slot="${id}" data-scouting-shadow-drop-before="${recordId}">
       <button type="button" class="scouting-shadow-tile-role" ${findTarget} title="Find targets for ${label}">${label}</button>
-      <small class="scouting-shadow-tile-count" aria-label="${records.length} ${records.length === 1 ? "target" : "targets"}">${records.length}</small>
+      ${records.length > 1 ? renderScoutingSquadDepthCount(slot, records.length, "target", false, escapeHtml) : ""}
       <button type="button" class="scouting-shadow-tile-label" data-open-scouting-record="${recordId}" title="${recordName}">${recordName}</button>
     </div>
   `;
@@ -59,9 +59,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
         ${renderScoutingSquadBoardControls(state.shadowXi.formation, "data-scouting-formation", canEdit, deps.squadBoardView, deps)}
       </header>
       <div class="scouting-shadow-pitch scouting-my-team-pitch ${deps.escapeHtml(deps.getPitchFormationClass(state.shadowXi.formation))}" aria-label="Shadow eleven ${deps.escapeHtml(state.shadowXi.formation)}">
-        <span class="scouting-pitch-line is-half"></span>
-        <span class="scouting-pitch-line is-box-top"></span>
-        <span class="scouting-pitch-line is-box-bottom"></span>
+        ${depth ? "" : renderScoutingPitchLines()}
         ${slots
           .map(({ slot, records }) => {
             const pitchPosition = deps.getShadowSlotPitchPosition(slot, state.shadowXi.formation);

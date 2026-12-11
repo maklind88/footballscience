@@ -105,7 +105,7 @@ test("Scouting database results service uses visible records as total when the l
 
   const results = harness.service.getResultsMarkup();
 
-  expect(results.summary).toBe("1 players match.");
+  expect(results.summary).toBe("1 player matches.");
   expect(results.paging.total).toBe(1);
 });
 

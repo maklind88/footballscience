@@ -9,6 +9,8 @@ export function readScoutingSquadPlayers(rawValue, options = {}) {
     .map((player) => ({
       id: player.id,
       name: player.name,
+      number: player.number,
+      photoUrl: player.photoUrl,
       position: player.position || player.primaryRole,
       bestRole: player.primaryRole || player.position,
       secondaryRoles: player.secondaryRoles,

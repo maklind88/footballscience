@@ -1,10 +1,17 @@
+function renderListPage(ids, state, deps, offset = 0) {
+  const pageSize = 16;
+  const page = ids.slice(offset, offset + pageSize);
+  const remaining = ids.length - offset - page.length;
+  return page.map((id) => deps.renderStoredPlayerButton(id, state)).join("") +
+    (remaining ? `<button type="button" data-scouting-list-more="${offset + page.length}">Show ${Math.min(pageSize, remaining)} more</button>` : "");
+}
+
 export function renderScoutingListsWorkspace(deps = {}) {
   const state = deps.ensureState();
   const canEdit = deps.canEdit();
   const favoriteRecordIds = deps.normalizeRecordIds(state.favoriteRecordIds);
   const lists = Array.isArray(state.lists) ? state.lists : [];
   const escapeHtml = deps.escapeHtml;
-  const renderStoredPlayerButton = deps.renderStoredPlayerButton;
   return `
     <section class="scouting-lists-panel">
       <header class="scouting-section-head">
@@ -30,10 +37,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
           <div class="scouting-list-players">
             ${
               favoriteRecordIds.length
-                ? favoriteRecordIds
-                    .slice(0, 16)
-                    .map((recordId) => renderStoredPlayerButton(recordId, state, "position"))
-                    .join("")
+                ? renderListPage(favoriteRecordIds, state, deps)
                 : `<p class="scouting-list-empty">No favorite players</p>`
             }
           </div>
@@ -42,7 +46,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
           .map((list) => {
             const recordIds = deps.normalizeRecordIds(list.recordIds);
             return `
-              <article class="scouting-list-card">
+              <article class="scouting-list-card" data-scouting-list-id="${escapeHtml(list.id)}">
                 <div class="scouting-list-card-head">
                   <div>
                     <h3>${escapeHtml(list.name)}</h3>
@@ -64,10 +68,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
                 <div class="scouting-list-players">
                   ${
                     recordIds.length
-                      ? recordIds
-                          .slice(0, 16)
-                          .map((recordId) => renderStoredPlayerButton(recordId, state, "team"))
-                          .join("")
+                      ? renderListPage(recordIds, state, deps)
                       : `<p class="scouting-list-empty">No players saved</p>`
                   }
                 </div>
@@ -82,6 +83,19 @@ export function renderScoutingListsWorkspace(deps = {}) {
 
 export function handleScoutingListsClick(event, deps = {}) {
   const target = event.target;
+  const more = target.closest("[data-scouting-list-more]");
+  if (more) {
+    event.preventDefault();
+    const state = deps.ensureState();
+    const listId = more.closest(".scouting-list-card").dataset.scoutingListId;
+    const ids = listId === undefined ? state.favoriteRecordIds : state.lists.find((list) => list.id === listId)?.recordIds;
+    const offset = Number(more.dataset.scoutingListMore);
+    more.insertAdjacentHTML("afterend", renderListPage(deps.normalizeRecordIds(ids), state, deps, offset));
+    const next = more.nextElementSibling?.querySelector("button");
+    more.remove();
+    next?.focus();
+    return true;
+  }
   const deleteListTrigger = target.closest("[data-delete-scouting-list]");
   if (deleteListTrigger) {
     event.preventDefault();

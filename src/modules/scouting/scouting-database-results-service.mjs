@@ -51,7 +51,7 @@ export function createScoutingDatabaseResultsService(deps = {}) {
         ? records.length
         : knownTotal
       : records.length;
-    const summary = isFootballScienceDb
+    const summary = !isFootballScienceDb && total === 1 ? "1 player matches." : isFootballScienceDb
       ? total
         ? `${total.toLocaleString("en-US")} ${fsdbSegmentLabel} Football Science DB players match.`
         : visibleRecords.length

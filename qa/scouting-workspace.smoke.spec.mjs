@@ -326,6 +326,58 @@ test("Scouting lists show the club crest and only delete after confirming", asyn
   await expect(card).toHaveCount(0);
 });
 
+test("Scouting lists reveal later players and Compare shows facts without ranking them", async ({ page }, testInfo) => {
+  const ids = Array.from({ length: 33 }, (_, index) => `qa-p${index + 1}`);
+  await seedScoutingAccess(page, {
+    activeTab: "lists",
+    favoriteRecordIds: ids.slice(0, 2),
+    lists: [{ id: "qa-watch", name: "QA Watch", recordIds: ids }],
+    playerSnapshots: Object.fromEntries(ids.map((recordId, index) => [recordId, {
+      recordId, name: `Player ${index + 1}`, club: "Bay FC", season: "2026", position: "RW", minutes: String(120 + index),
+    }])),
+  });
+  await page.goto("/?workspace=scouting");
+  const list = page.locator('[data-scouting-list-id="qa-watch"]');
+  const players = list.locator("[data-open-scouting-record]");
+  await expect(players).toHaveCount(16);
+  await list.getByText("Show 16 more").press("Enter");
+  await expect(players.nth(16)).toBeFocused();
+  await list.getByText("Show 1 more").click();
+  await expect(players).toHaveCount(33);
+  await expect(players.last()).toContainText("Player 33");
+  await page.getByRole("tab", { name: "Compare", exact: true }).click();
+  const favorites = page.locator(".scouting-compare-favorites button");
+  await favorites.first().click();
+  await favorites.first().click();
+  const table = page.getByRole("region", { name: "Player metrics" });
+  await expect(table).toContainText("120");
+  await expect(table).toContainText("121");
+  await expect(table).not.toContainText("Winner");
+  await expect(table.locator(".scouting-comparison-table-row").filter({ hasText: "Matches" })).toContainText("n/a");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(table).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("facts-390.png") });
+});
+
+test("Scouting report search filters titles and summaries without changing saved reports", async ({ page }) => {
+  await seedScoutingAccess(page, {
+    activeTab: "reports",
+    reports: Array.from({ length: 4 }, (_, index) => ({
+      id: `report-${index}`, title: `Report ${index}`, summary: index === 2 ? "Malmo\u0308 winger" : "Keeper", createdAt: "2026-01-01T00:00:00Z",
+    })),
+  });
+  await page.goto("/?workspace=scouting");
+  const query = page.getByRole("searchbox", { name: "Search saved reports" });
+  const results = page.locator(".scouting-reports-list .scouting-target-card:visible");
+  await query.fill("report malmo");
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("Report 2");
+  await query.fill("Sundsvall");
+  await expect(page.getByText("No matching reports")).toBeVisible();
+  await query.clear();
+  await expect(results).toHaveCount(4);
+});
+
 test("Scouting Reports keeps destructive actions behind the report menu on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedScoutingAccess(page, {
@@ -955,6 +1007,40 @@ test("Scouting worker returns dual passports on either country without shipping 
   expect(result["MX,US"].names.filter((name) => name === "D. Ordonez")).toEqual(["D. Ordonez"]);
   expect(result.MX.limit).toBe(20);
 });
+
+for (const width of [1470, 390]) {
+  test(`Scouting empty position picker filters, cancels and places a player at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 758 });
+    await seedScoutingAccess(page, { activeTab: "my-team" });
+    await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({
+      players: [{ id: "qa-keeper", name: "Maya Silva", position: "Goalkeeper", rosterType: "squad", status: "Available", number: "12", photoUrl: "https://external.invalid/player.png" }],
+    })), playerProfilesKey);
+    await page.goto("/?workspace=scouting");
+    const role = page.locator(".scouting-my-team-drop-card").first();
+    await expect(role).toBeEnabled();
+    const portrait = page.locator('[data-select-scouting-my-team-player="qa-keeper"] .scouting-my-team-avatar');
+    await expect(portrait).toHaveText("12");
+    await expect(portrait.locator("img")).toHaveCount(0);
+    const slot = await role.getAttribute("data-assign-scouting-my-team-slot");
+    await role.press("Enter");
+    const picker = page.getByRole("dialog", { name: /Add player to/ });
+    const search = picker.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    const player = picker.locator('[data-scouting-place-player="qa-keeper"]');
+    const name = await player.locator("strong").innerText();
+    await search.fill("no__such_player");
+    await expect(picker.getByText("No matching players")).toBeVisible();
+    await picker.getByRole("button", { name: "Cancel placement" }).click();
+    await expect(picker).not.toBeVisible();
+    await role.click();
+    await expect(search).toHaveValue("");
+    await search.fill(name);
+    await page.screenshot({ path: testInfo.outputPath(`position-${width}.png`) });
+    await player.click();
+    await expect(picker).not.toBeVisible();
+    await expect(page.locator(`[data-scouting-inspect-position="${slot}"]`)).toContainText(name);
+  });
+}
 
 test("Scouting My Team formation and squad placement stay stable", async ({ page }) => {
   test.setTimeout(120_000);

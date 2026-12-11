@@ -38,10 +38,10 @@ body.is-dark-mode .platform-scouting-view {
 }
 
 body.is-dark-mode #scoutingWorkspace .scouting-hero {
-  background: var(--fs-panel-bg-strong) !important;
+  background: transparent !important;
   border-color: var(--scout-line) !important;
   color: var(--scout-strong) !important;
-  box-shadow: var(--scout-shadow) !important;
+  box-shadow: none !important;
 }
 
 body.is-dark-mode #scoutingWorkspace .scouting-hero :where(h1, strong) {

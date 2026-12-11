@@ -1381,8 +1381,9 @@ for (const scenario of ["observed successor", "independent stale edit", "conflic
         await b.getByRole("button", { name: "Review local saves", exact: true }).click();
         const reviewDialog = b.getByRole("dialog", { name: "Review local saves" });
         await expect(reviewDialog.getByRole("status")).toHaveText("1 local version to review");
-        b.once("dialog", (prompt) => prompt.accept());
         await reviewDialog.getByRole("button", { name: "Keep central version", exact: true }).click();
+        await b.getByRole("dialog", { name: `Keep central version for ${day}?` })
+          .getByRole("button", { name: "Keep central version", exact: true }).click();
         await expect(reviewDialog.getByRole("status")).toHaveText("No unresolved local versions.");
         await expect.poll(() => readLocal(b)).toMatchObject({ block: { title: "Coach A accepted" }, pending: false });
         expect(requests).toHaveLength(sentBeforeReview);

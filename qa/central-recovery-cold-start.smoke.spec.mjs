@@ -90,8 +90,9 @@ test(`Sessions saves and reviews its verified date despite unrelated recovery fa
   await page.getByRole('button', { name: 'Review local saves', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Review local saves' });
   await expect(dialog.getByRole('status')).toHaveText('1 local version to review');
-  page.once('dialog', prompt => prompt.accept());
   await dialog.getByRole('button', { name: 'Keep central version', exact: true }).click();
+  await page.getByRole('dialog', { name: `Keep central version for ${day}?` })
+    .getByRole('button', { name: 'Keep central version', exact: true }).click();
   await expect(dialog.getByRole('status')).toHaveText('No unresolved local versions.');
   expect(sessions.sessions[day].blocks[0].objective).toBe('Accepted colleague change');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem('football-data-safety-v1')).entries[key].pendingCentralSync, medicalKey)).toBe(true);

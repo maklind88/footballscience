@@ -14,7 +14,7 @@ async function openMatchTimeline(page) {
       timeline: { zoom: 1, viewMode: "overview", laneMode: "all", playheadMs: 12000, selectedClipIds: ["clip-1"], history: [] },
     };
   }, { matchId, videoId });
-  await page.goto("/qa/video-analysis-browser-smoke.html?elite=1", { waitUntil: "domcontentloaded" });
+  await page.goto("/qa/video-analysis-browser-smoke.html?elite=1&workspace=1", { waitUntil: "domcontentloaded" });
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__videoAnalysisRequests || [])
     .some(request => request.action === "timelines"))).toBe(true);

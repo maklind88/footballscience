@@ -14,7 +14,7 @@ async function openTelestration(page) {
       timeline: { zoom: 1, viewMode: "overview", laneMode: "all", playheadMs: 12_000, selectedClipIds: ["clip-1"], history: [] },
     };
   }, { currentMatchId: matchId, currentVideoId: videoId });
-  await page.goto("/qa/video-analysis-browser-smoke.html?elite=1", { waitUntil: "domcontentloaded" });
+  await page.goto("/qa/video-analysis-browser-smoke.html?elite=1&workspace=1", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Playlists", exact: true }).click();
   await page.locator('[data-video-analysis-presentation-open="presentation-1"]').click();
   await page.locator("[data-video-analysis-presentation-add]").first().click();

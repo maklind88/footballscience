@@ -165,9 +165,14 @@ test("a previous session's delayed clips and cameras cannot replace the newly se
   });
   await tagCount(page, 0);
   await expect.poll(() => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "clips").length)).toBeGreaterThanOrEqual(2);
-  // A fresh read after switching views must also retain training's clip scope.
+  // The library starts across all videos. Its current-video filter must still target training.
   await page.getByRole("button", { name: "Clip Library", exact: true }).click();
-  await expect(page.getByText("No clips found", { exact: true })).toBeVisible();
+  const library = page.getByRole("region", { name: "Clip library", exact: true });
+  const source = library.getByRole("combobox", { name: "Search source" });
+  await expect(source).toHaveValue("all");
+  await expect(library.locator("[data-video-analysis-clip]")).toHaveCount(originals.length);
+  await source.selectOption("current");
+  await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "FS Player", exact: true }).click();
   await expect(header(page)).toHaveText(training.latest_video.title);
   await tagCount(page, 0);

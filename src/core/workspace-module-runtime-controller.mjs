@@ -1,5 +1,6 @@
 import { createGameModelCatalogClient } from "../modules/game-model/catalog-client.mjs";
 import { createGameModelWorkspaceRuntime } from "../modules/game-model/workspace-runtime.mjs";
+import { createStaffDevelopmentRuntime } from "../modules/sdp/runtime.mjs";
 import { createLeaderboardSurfaceRuntime } from "./leaderboard-surface-runtime.mjs";
 
 export function createWorkspaceModuleRuntimeController(deps = {}) {
@@ -105,6 +106,12 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     positionFocusRuntime.render(selectedDate);
     if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
   }
+
+  const staffDevelopment = createStaffDevelopmentRuntime({
+    root: ui.sdpWorkspace, win, platformModuleLoader, getAssetVersion,
+    canView: () => getSafeWorkspaceId("sdp") === "sdp",
+    getCurrentUser, getActivePlatformTeam, getAuthToken, getSchedule: getScheduleStateForVideoAnalysis,
+  });
 
   const leaderboardRuntime = createLeaderboardSurfaceRuntime({
     ui,
@@ -485,6 +492,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
 
   function hydrateWorkspaceModuleState(workspaceId = getHubState()?.activeWorkspaceId) {
     const viewId = getWorkspaceViewId(workspaceId || workspaceHubDefaultActiveWorkspaceId);
+    staffDevelopment.sync(viewId);
     if (viewId === "schedule") {
       hydrateState.schedule?.();
       return;

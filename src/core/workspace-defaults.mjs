@@ -139,6 +139,15 @@ export const defaultHubState = {
       icon: "☷",
     },
     {
+      id: "sdp",
+      kind: "sdp",
+      title: "Staff Development",
+      meta: "SDP",
+      description: "Staff development plans, conversations and follow-ups.",
+      status: "Active",
+      icon: "◎",
+    },
+    {
       id: "idp",
       kind: "idp",
       title: "IDP",
@@ -185,6 +194,7 @@ export const topIconMenuOrder = [
   "performance-room",
   "session-planner",
   "idp",
+  "sdp",
   "player-profiles",
   "scouting",
   "transfer-room",
@@ -203,6 +213,7 @@ export const platformSidebarPrimaryOrder = [
   "session-planner",
   "set-pieces-room",
   "idp",
+  "sdp",
   "analysis-room",
 ];
 

@@ -4,6 +4,7 @@ const topIconLabels = Object.freeze({
   periodization: "Period",
   "session-planner": "Sessions",
   idp: "IDP",
+  sdp: "SDP",
   "player-profiles": "Squad Room",
   scouting: "Scouting",
   "transfer-room": "Transfers",

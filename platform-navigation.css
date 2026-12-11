@@ -193,6 +193,17 @@ body[data-active-workspace="my-profile"] .platform-sidebar-profile::before {
   border-radius: 9px;
 }
 
+.platform-sidebar .platform-nav-item[data-open-workspace="sdp"].has-notification::after {
+  content: "";
+  position: absolute;
+  top: .38rem;
+  right: .38rem;
+  width: .48rem;
+  height: .48rem;
+  border-radius: 50%;
+  background: var(--fs-nav-indicator, #78b5ff);
+}
+
 .platform-nav-icon {
   flex: 0 0 1.19rem;
   width: 1.19rem;

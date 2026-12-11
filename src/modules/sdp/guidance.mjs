@@ -1,0 +1,129 @@
+import { templates as defaults } from "./templates.mjs";
+import { nextMeeting, shiftMonths } from "./process.mjs";
+
+export const reflectionQuestions = Object.freeze([
+  "Did I listen more than I spoke?",
+  "Did I help the person discover their own answers?",
+  "Did I challenge them enough?",
+  "Did I understand their perspective?",
+  "Did they leave with greater clarity and ownership?",
+  "What could I do better next time?",
+]);
+
+function excerpt(text, length = 120) {
+  const value = String(text || "").replace(/\s+/g, " ").trim();
+  return value.length > length ? value.slice(0, length - 1).trimEnd() + "…" : value;
+}
+
+const recentFirst = (a, b) => b.date.localeCompare(a.date) || (b.time || "").localeCompare(a.time || "");
+const unique = items => [...new Set(items.filter(Boolean))];
+const quote = value => "“" + excerpt(value, 86) + "”";
+
+function previousConversation(last) {
+  if (!last) return "No previous conversation is documented.";
+  const highlights = unique([last.reflections, last.discovery, last.decisions, last.actions, last.notes])
+    .slice(0, 3).map(text => excerpt(text));
+  return [last.date, ...(highlights.length ? highlights : ["No summary recorded."])].join(" · ");
+}
+
+function followUps(open, areas, observations, today) {
+  const responsibilities = { manager: "Manager", staff: "Staff member", shared: "Shared" };
+  const rows = open.slice(0, 4).map(item =>
+    [responsibilities[item.owner], excerpt(item.action, 84), (item.dueDate < today ? "overdue " : "due ") + item.dueDate].join(" · ")
+  );
+  if (open.length > 4) rows.push("Plus " + (open.length - 4) + " other open commitments.");
+  for (const area of areas) {
+    if (area.reviewDate) rows.push(excerpt(area.name) + " · review " + area.reviewDate);
+  }
+  const question = observations.find(o => o.question);
+  if (question) rows.push("Recorded question · " + excerpt(question.question));
+  return rows.join("\n") || "No open follow-ups recorded. Ask what needs attention now.";
+}
+
+function reviewSummary({ plan, template, completed, observations, date }) {
+  if (!["annual", "quarterly"].includes(template.id)) {
+    const observation = observations[0];
+    return observation ? ["Observed", observation.date, excerpt(observation.observation)].join(" · ") :
+      "No observation recorded yet. Invite a recent example from their work.";
+  }
+  const months = template.interval || (template.id === "annual" ? 12 : 3);
+  const start = shiftMonths(date, -months);
+  const period = value => value && value.slice(0, 10) >= start && value.slice(0, 10) <= date;
+  // Deliberately omit unstructured audit details, private drafts, manager reflections and files.
+  const records = [
+    ...completed.map(m => [m.date, "Meeting", m.decisions || m.reflections || m.actions || m.discovery || m.notes]),
+    ...observations.map(o => [o.date, "Observed", o.observation]),
+    ...(plan.commitments || []).filter(c => c.status === "completed").map(c => [c.completedDate, "Completed", c.action]),
+    ...(plan.history || []).filter(h => ["Milestone", "Evidence"].includes(h.type) && h.areaId && !h.reference)
+      .map(h => [h.date, h.type, h.details || h.title]),
+    ...(plan.areas || []).filter(a => a.archivedAt).map(a => [a.archivedAt.slice(0, 10), "Focus archived", a.name]),
+  ].filter(([day, , text]) => period(day) && text).sort(([a], [b]) => a.localeCompare(b));
+  // Include early and recent evidence even when most entries are clustered near the review.
+  const selected = records.length > 5 ? [...records.slice(0, 2), ...records.slice(-3)] : records;
+  return [start + " – " + date, ...selected.map(([day, label, text]) => [day, label, excerpt(text, 90)].join(" · ")),
+    ...(!selected.length ? ["No dated examples recorded in this period."] : [])].join("\n");
+}
+
+function conversationQuestions({ profile, staff, area, competency, open, observation, template, last }) {
+  const role = profile.role || staff.title || staff.role;
+  const theme = area?.name;
+  const independent = open.find(item => item.owner !== "manager");
+  const strength = profile.strengths && "Where could you put " + quote(profile.strengths) + " to use in a new situation?";
+  const ambition = profile.ambitions && "What would a first step towards " + quote(profile.ambitions) + " look like?";
+  const recent = observation && "Thinking about " + observation.date + ", what stood out to you in " +
+    quote(observation.observation) + "?";
+  const focus = theme && "Which moment this week would you revisit to explore " + quote(theme) + "?";
+  const evidence = area?.evidence && "What does " + quote(area.evidence) + " tell you about what has changed?";
+  const commitment = independent && "Where do things stand with " + quote(independent.action) + "?";
+  const support = (profile.support || area?.support) && "What would useful support from me look like in practice?";
+  const rolePrompt = role && "Which part of your work as " + excerpt(role, 68) + " would you like to explore?";
+  const first = template.id === "initial";
+  const review = ["annual", "quarterly"].includes(template.id);
+  const prompts = !last && template.id === "monthly"
+    ? template.questions.filter(q => q !== defaults.find(t => t.id === "monthly").questions[0])
+    : template.questions;
+  const questions = unique([
+    prompts[0],
+    first ? ambition || rolePrompt : recent || focus || rolePrompt,
+    review ? evidence || strength : first ? strength || focus : commitment || evidence,
+    competency?.questions?.[0],
+    review ? ambition : support,
+    focus, commitment, strength, ambition, ...prompts,
+    "Which example would help us understand that better?",
+    "What would you like to try next?",
+    "How will you know what changed?",
+  ]);
+  return questions.slice(0, 5);
+}
+
+export function prepareConversation({ plan, staff = {}, meeting, templates = defaults, competencies = [], today }) {
+  const target = meeting || nextMeeting(plan, templates, today);
+  const date = meeting?.date && meeting.date < today ? meeting.date : today;
+  const template = templates.find(t => t.id === target.templateId) || templates[0];
+  const completed = (plan.meetings || []).filter(m => m.status === "completed" && m.date <= date &&
+    m.id !== target.id && (m.date !== target.date || !target.time || m.time < target.time)).sort(recentFirst);
+  const observations = (plan.observations || []).filter(o => o.date <= date).sort(recentFirst);
+  const open = (plan.commitments || []).filter(c => c.status === "open").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const areas = (plan.areas || []).filter(a => !a.archivedAt);
+  const area = areas.find(a => a.id === target.areaId) || areas.find(a => a.slot === "primary") || areas[0];
+  const competency = competencies.find(c => c.id === area?.competencyId);
+  const observation = observations.find(o => o.areaId === area?.id) || observations[0];
+  const behaviour = competency?.behaviours?.[0] || area?.actions || area?.desired;
+  const support = open.find(c => c.owner === "manager" || c.owner === "shared");
+  const profile = plan.profile || {};
+  return {
+    last: previousConversation(completed[0]),
+    followUp: followUps(open, areas, observations, today),
+    questions: conversationQuestions({ profile, staff, area, competency, open, observation, template, last: completed[0] }),
+    probes: [
+      area?.desired ? "How would you recognise " + quote(area.desired) + " in a real situation?" : "What happened just before that?",
+      area?.why ? "What makes " + quote(area.why) + " important to you now?" : "What other explanation might fit?",
+      "What would you choose to do next, and when should we check in?",
+    ],
+    observe: behaviour ? "Use " + quote(behaviour) + " as a prompt. Note what happens before and after." :
+      "Agree on one situation to observe. Capture the words or actions you notice and ask how they experienced it.",
+    reminder: support ? "Start with your part in " + quote(support.action) + ". Ask what support is still needed." :
+      "Let them describe the moment first. Ask what you might be missing before offering your view.",
+    summary: reviewSummary({ plan, template, completed, observations, date }),
+  };
+}

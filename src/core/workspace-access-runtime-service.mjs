@@ -343,6 +343,7 @@ return "medical-team";
 if (workspace.kind === "player-profiles") {
 return "player-profiles";
 }
+if (workspace.kind === "sdp") return "sdp";
 if (workspace.kind === "idp") {
 return "idp";
 }

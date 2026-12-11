@@ -1,0 +1,55 @@
+# Staff Development
+
+Open **SDP** beside IDP or use `/?workspace=sdp`. The four pages are Overview, Staff, Development Meetings and Competency Library. The interface uses English throughout.
+
+## Getting started
+
+1. A team administrator opens Staff, selects an existing person and chooses **Assign manager**. Coaching, sporting and departmental leads are assigned by responsibility. A professional job title never confers access.
+2. In the profile, edit the professional context and identify a primary focus. A second focus is optional. Choose a competency or name a personal focus. Record what to try, what would count as evidence, who can help and when to review it.
+3. Use **Prepare Conversation** for a private guide. Edit it and save it privately if useful. An explicit approval includes the text in the formal meeting record. An observation describes behaviour separately from an interpretation.
+4. Schedule the conversation or document it afterwards. The questions are prompts. A single notes field is enough. On completion review the proposed follow-up date, add commitments and explicitly approve any proposed focus update. Clearing the follow-up date keeps the next meeting as a suggestion.
+5. Use **Requires Attention** to open follow-ups. Complete, reschedule or cancel an action with a note. A completed focus stays in the Development Journey. A human chooses every development status.
+
+## Ownership and privacy
+
+My Team and Platform Identity own staff accounts. A current staff or contractor membership, matching active Auth role, active Platform profile and active team hierarchy are required. Inactive accounts and unprovisioned identities are excluded. SDP never creates people, accounts, memberships or access roles. The optional professional role and department are plan context. A library administrator can extend the vocabulary without modifying the source profile.
+
+| Viewer | Visible information |
+| --- | --- |
+| Staff member without delegation | Own explicitly shared feedback, team competencies and meeting templates |
+| Assigned manager | Assigned plans, formal meeting notes, observations, commitments and history |
+| Scoped administrator | Formal records in the team, manager assignments, team library and templates |
+| Private note author | Own preparations and leadership reflections while authorized for the subject |
+
+An administrator can manage their own plan. Self assignment and circular reporting lines are rejected. A new manager sees formal history, while previous private notes stay author scoped. A shared commitment records the responsible manager at creation. Reassigning a plan does not silently rewrite historical responsibility.
+
+`GET /api/sdp` returns an authorized snapshot. `POST /api/sdp` accepts a single validated command and the current document version. The API verifies the session and permission matrix. The database repeats scoped authorization and version checks for each write in the same transaction as a content-free audit entry. A stale write returns 409. Review the latest version before retrying. The team library stores overrides to stable starter IDs. Formal documents are versioned per team and person. Private notes are separately versioned per author and person. Browser roles have no direct table or RPC grants.
+
+SDP uses an online, memory-only workspace. It refreshes on reconnect, focus and visible minute intervals. An unsaved form stays in memory on a transient save failure. Account, team, workspace and delegated-access changes clear confidential views. No development records or attachments are placed into shared app-state, the Sessions offline package, local storage or Chat. Preserve the database and private bucket together for recovery. The generic app-state export does not back up SDP.
+
+## Calendar, reminders and evidence
+
+Schedule events are read for date context. Team seasons supply the history filters, with calendar years available when no mapped season exists. SDP retains its own meeting records because shared Schedule events do not have individual development permissions. A saved booking can be exported to a personal calendar with a stable UID, generic title and 30-minute reminder. The file is a snapshot. Later edits require a new export. Times use the device time zone.
+
+Quarterly reviews replace scheduled monthly check-ins in the same calendar month. A completed meeting can book one follow-up. Open commitments carry forward by reference. Overview highlights scheduled meetings and reviews within seven days, overdue items, missing plans, suggested conversations and all open commitments. The Home navigation indicator receives one boolean from an authenticated check, with no names or development text. It refreshes on Home at most once per 15 minutes per active session. The server uses UTC dates for this indicator. Chat and player feedback notification subscriptions remain separate. There is no external push or email delivery of staff development details.
+
+Observation attachments use signed Supabase Storage operations in a private bucket, with 50 MiB maximum size. The server chooses the path and checks the object metadata before linking an observation. An authorized download link is valid for 60 seconds. An upload that succeeds before a failed record save may leave a private orphan. There is no automated deletion of evidence or unused objects. Apply the organisation's retention and disclosure policy before collecting staff information.
+
+## Conversation intelligence
+
+The default guide works with no model credentials. It selects documented context, review evidence, competency questions, open commitments and prompts for reflection. Quarterly and annual summaries use dated records within the configured period. Private leadership notes, files and hypothesis-driven judgements are excluded.
+
+Optional AI is a separate user action. Before enabling it, review the organisation's privacy requirements, provider retention, processing region and staff notice. Configure the following only on the server.
+
+| Variable | Meaning |
+| --- | --- |
+| `SDP_AI_TEAM_IDS` | Comma-separated exact authorized Platform team UUIDs |
+| `SDP_AI_ENDPOINT` | Approved HTTPS Chat Completions endpoint supporting strict JSON schema |
+| `SDP_AI_MODEL` | Approved model identifier |
+| `SDP_AI_KEY` | Provider bearer credential held in secret storage |
+
+The request uses a bounded selection of authorized formal text and removes common identifiers. Free text can still identify people. The provider can return only questions and follow-up probes. Previous events, evidence, status and the leadership reminder remain grounded in the local guide. Provider failure leaves the guide usable. Adding model output to the draft and approving formal inclusion are separate actions. Disable the integration by removing a team from the allow-list.
+
+## Verification and release
+
+Run `node --test qa/sdp-*.test.mjs` and `npx playwright test --config=qa/playwright.config.mjs qa/sdp-*.smoke.spec.mjs`. Browser fixtures use synthetic data, including the full lifecycle and revocation during editing. Run the project static, contract and browser gates. Validate the additive migration on staging before applying it to production. The normal GitHub Supabase verification workflow only performs a dry run. Check that the private tables, grants, bucket and scoped RPCs exist before publishing the UI. Use read-only checks for live records. Code rollback leaves the additive storage intact.

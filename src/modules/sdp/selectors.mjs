@@ -1,0 +1,57 @@
+import { asPlan, resolveLibrary } from "./library.mjs";
+import { nextMeeting } from "./process.mjs";
+import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
+
+export function selectStaff(data, today) {
+  const library = resolveLibrary(data.library);
+  const soon = parseScheduleDateValue(today);
+  soon.setDate(soon.getDate() + 7);
+  const horizon = formatScheduleDateValue(soon);
+  const rows = data.staff.map(staff => {
+    const plan = asPlan(data.plans[staff.id]);
+    const areas = plan.areas.filter(a => !a.archivedAt);
+    const meetings = [...plan.meetings].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const last = meetings.findLast(m => m.status === "completed");
+    const scheduled = meetings.filter(m => m.status === "scheduled");
+    const open = plan.commitments.filter(c => c.status === "open");
+    const suggestion = nextMeeting(plan, library.templates, today);
+    const attention = [];
+    function add(kind, action, label, date = "", ref = "", mine = false) {
+      attention.push({ kind, action, staff, ref, label, date, mine, overdue: Boolean(date && date < today) });
+    }
+    if (staff.canManage) {
+      if (!areas.length) add("plan", "person", "No active development plan");
+      if (!scheduled.length) add("meeting", "meeting", "Arrange " +
+        library.templates.find(t => t.id === suggestion.templateId).name, suggestion.date);
+      for (const meeting of scheduled.filter(m => m.date <= horizon)) {
+        add("meeting", "meeting", library.templates.find(t => t.id === meeting.templateId).name, meeting.date, meeting.id);
+      }
+      for (const area of areas.filter(a => a.reviewDate <= horizon)) {
+        add("review", "area", "Review " + area.name, area.reviewDate, area.id);
+      }
+      for (const item of open) {
+        const mine = (item.owner !== "staff" && item.managerId === data.actorId) ||
+          (item.owner !== "manager" && staff.id === data.actorId);
+        add("commitment", "followUp", item.action, item.dueDate, item.id, mine);
+      }
+    }
+    return {
+      staff, plan, last, scheduled, suggestion, areas, open, attention,
+      department: plan.profile.department || staff.department, role: plan.profile.role || staff.role,
+    };
+  });
+  const managed = rows.filter(r => r.staff.canManage);
+  const attention = managed.flatMap(r => r.attention).sort((a, b) =>
+    (a.date || today).localeCompare(b.date || today) || Number(b.mine) - Number(a.mine));
+  const upcoming = managed.flatMap(r => r.scheduled.filter(m => m.date >= today).map(m => ({ ...m, staff: r.staff })))
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const counts = [
+    ["Total staff members", rows.length], ["With active plans", managed.filter(r => r.areas.length).length],
+    ["Active development areas", managed.reduce((n, r) => n + r.areas.length, 0)],
+    ["Areas due for review", attention.filter(i => i.kind === "review" && i.date <= today).length],
+    ["Upcoming meetings", upcoming.length], ["Overdue meetings", attention.filter(i => i.kind === "meeting" && i.overdue).length],
+    ["Open commitments", attention.filter(i => i.kind === "commitment").length],
+    ["My commitments", attention.filter(i => i.mine).length],
+  ];
+  return { ...data, rows, managed, attention, counts, upcoming, library, today, horizon };
+}

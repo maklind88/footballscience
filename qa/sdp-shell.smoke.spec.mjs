@@ -14,6 +14,9 @@ async function openShell(page, role, workspace) {
     const request = route.request();
     requests.push({ method: request.method(), authenticated: /^Bearer .+/.test(request.headers().authorization) });
     if (role === "guest" || request.method() !== "GET") return route.fulfill({ status: 403, json: { ok: false } });
+    if (new URL(request.url()).searchParams.get("reminders") === "1") {
+      return route.fulfill({ json: { ok: true, actorId, dueSoon: true } });
+    }
     return route.fulfill({ json: {
       ok: true, admin: false, actorId, teamId, library: { version: 0 },
       staff: [
@@ -70,6 +73,19 @@ test("An assigned coach opens SDP, reads Staff on mobile and leaves no plan in t
     Object.values(storage).some(value => value.includes(text))), focus)).toBe(false);
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.every(req => req.method === "GET" && req.authenticated)).toBe(true);
+});
+
+test("Home shows a private reminder once and dismisses it on opening Staff Development", async ({ page }) => {
+  const requests = await openShell(page, "coach", "home");
+  const sdp = page.getByRole("navigation", { name: "Platform sections" }).getByRole("button", { name: "SDP", exact: true });
+  await expect(sdp).toHaveClass(/has-notification/, { timeout: 15_000 });
+  await expect(sdp).toHaveAttribute("aria-description", /follow-ups due/);
+  expect(requests).toEqual([{ method: "GET", authenticated: true }]);
+  await expect(page.locator("#sdpWorkspace")).toBeEmpty();
+  await expect(page.locator("body")).not.toContainText(focus);
+  await sdp.click();
+  await expect(page.locator("#sdpWorkspace")).toContainText("Requires Attention");
+  await expect(sdp).not.toHaveClass(/has-notification/);
 });
 
 test("A guest deep link cannot mount SDP or request a development record", async ({ page }) => {

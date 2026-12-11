@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
+import { openScoutingDatabaseTab, startScoutingDatabaseLoad, waitForScoutingRows } from "./helpers/scouting-database-readiness.mjs";
 
 const workspaceHubKey = "football-workspace-hub-v3";
 
@@ -38,22 +40,13 @@ async function bootApp(page) {
   await dismissDashboardModal(page);
 }
 
-async function openWorkspace(page, workspaceId, viewId = workspaceId) {
-  await dismissDashboardModal(page);
-  const visibleTrigger = page.locator(`[data-open-workspace="${workspaceId}"]:visible`).first();
-  if ((await visibleTrigger.count()) > 0) {
-    await visibleTrigger.click();
-  } else {
-    await page.evaluate((targetWorkspaceId) => {
-      window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: targetWorkspaceId } }));
-    }, workspaceId);
+function mockScoutingDatabase(route) {
+  const params = new URL(route.request().url()).searchParams;
+  const action = params.get("action");
+  const base = { ok: true, enabled: true, source: "api" };
+  if (action === "status") {
+    return route.fulfill({ json: { ...base, dataset: { available: true, ready: true, readMode: "versioned" } } });
   }
-  await expect(page.locator(`[data-workspace-view="${viewId}"].is-active`)).toBeVisible();
-}
-
-function mockFootballScienceDb(route) {
-  const url = new URL(route.request().url());
-  const action = url.searchParams.get("action") || "players";
   const player = {
     id: "11111111-1111-4111-8111-111111111111",
     fsdbId: "fsdb_padaexample",
@@ -119,67 +112,51 @@ function mockFootballScienceDb(route) {
     ],
   };
 
-  if (action === "quality" || action === "health") {
-    return route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        ok: true,
-        totals: { players: 1, women: 1, men: 0, mixed: 0, unknownGender: 0 },
-        coverage: {
-          profileCompleteness: 100,
-          fullNamePct: 100,
-          dedupePct: 100,
-          sourceLinkPct: 100,
-          rosterPct: 100,
-          statsPct: 100,
-          spiderMetricPct: 100,
-        },
-        counts: { missingDedupe: 0, initialNames: 1 },
-        reviewQueues: {
-          weakIdentity: [],
-          initialNames: [
-            {
-              id: player.id,
-              fsdbId: player.fsdbId,
-              name: "A. Example",
-              team: player.currentTeam,
-              position: player.primaryPosition,
-              nationality: player.nationality,
-              sourceLinkCount: 2,
-              metricCount: 6,
-              reviewLabel: "Needs identity review",
-              reviewReasons: [{ code: "full_name", label: "Full name needs confirmation", priority: "high" }],
-            },
-          ],
-        },
-      }),
-    });
-  }
-
+  const { currentCompetition, currentTeam, nationality } = player;
+  const { season, matches, minutes } = profile.stats[0];
+  const options = { leagues: [currentCompetition], seasons: [season], positions: ["CF"], teams: [currentTeam] };
+  if (action === "options") return route.fulfill({ json: { ...base, options } });
+  const record = ["qa-ada", player.name, currentTeam, currentTeam, currentCompetition, season,
+    "CF", 24, matches, minutes, nationality, nationality, "", "", {}];
   if (action === "profile") {
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(profile) });
+    expect(params.get("recordId")).toBe(record[0]);
+    return route.fulfill({ json: {
+      ...base, record, seasons: [record], player: { canonicalName: player.name },
+      footballScienceDb: { ok: true, linkStatus: "linked", profile },
+    } });
   }
-
-  return route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({
-      ok: true,
-      source: "api",
-      players: [player],
-      page: { limit: 25, returned: 1, hasMore: false, nextCursor: null, total: 1 },
-    }),
-  });
+  expect(action).toBe("snapshot");
+  return route.fulfill({ json: {
+    ...base, options, records: [record], metrics: [],
+    page: { offset: 0, limit: 20, returned: 1, total: 1, hasMore: false },
+  } });
 }
 
 test("Source enrichment stays behind the unified Scouting database", async ({ page }) => {
-  await page.route("**/api/football-science-db**", mockFootballScienceDb);
+  const standaloneRequests = [];
+  await page.route("**/api/football-science-db**", route => {
+    standaloneRequests.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("**/api/scouting**", mockScoutingDatabase);
   await bootApp(page);
-  await openWorkspace(page, "scouting");
-
-  await page.locator('.scouting-tab[data-scouting-tab="database"]').click();
+  await clickScoutingWorkspace(page);
+  await openScoutingDatabaseTab(page);
   const activeScoutingWorkspace = page.locator('[data-workspace-view="scouting"].is-active');
   await expect(activeScoutingWorkspace.locator("[data-scouting-load-fsdb]")).toHaveCount(0);
-  const loadPanel = activeScoutingWorkspace.locator(".scouting-load-panel:has([data-scouting-load-database])").first();
-  await expect(loadPanel.locator("[data-scouting-load-database]")).toBeVisible({ timeout: 15_000 });
-  await expect(loadPanel).toContainText("Source enrichment stays attached inside each player profile.");
+
+  // Database may already be loaded. Check the linked source inside the actual profile.
+  await startScoutingDatabaseLoad(page);
+  const player = await waitForScoutingRows(page, { timeout: 15_000 });
+  await expect(player).toBeVisible();
+  await expect(player).toContainText("Ada Example");
+  await player.click();
+  const profile = activeScoutingWorkspace.getByRole("dialog", { name: /Ada Example/ });
+  await profile.getByRole("tab", { name: "History", exact: true }).click();
+  const history = profile.locator("[data-scouting-profile-api-panel]");
+  await expect(history.getByText("Source enrichment linked", { exact: true })).toBeVisible();
+  await expect(history).toContainText("Ada Lovelace Example · Spider ready");
+  await expect(history).toContainText("2 source links · 6 metrics");
+  await expect(activeScoutingWorkspace.locator("[data-scouting-load-fsdb]")).toHaveCount(0);
+  expect(standaloneRequests).toEqual([]);
 });

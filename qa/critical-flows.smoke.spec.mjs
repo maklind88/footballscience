@@ -5702,7 +5702,8 @@ test("Home highlights a birthday today and Team Meeting opens the generated birt
   await expect(birthdaySlide).toContainText("Evelyn Ijeh turns 25 today.");
   await expect(birthdaySlide.locator('[contenteditable="true"]')).toHaveCount(0);
   await expect(presentation.locator("[data-presentation-send-slide-menu]")).toHaveCount(0);
-  await expect(presentation.locator("[data-presentation-delete-slide]")).toBeDisabled();
+  await expect(presentation.locator(".presentation-slide-fixed-note")).toHaveText("This slide is read-only.");
+  await expect(presentation.locator("[data-presentation-delete-slide]")).toHaveCount(0);
   await expect(presentation).not.toContainText("Generated from player profiles");
   await birthdaySlide.click({ button: "right" });
   await expect(presentation.locator("[data-presentation-context-menu]")).toHaveCount(0);

@@ -264,28 +264,23 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   const focusedDatePickerBox = await datePickerButton.boundingBox();
   expect(hoveredDatePickerBox?.y).toBeCloseTo(normalDatePickerBox?.y ?? 0, 1);
   expect(focusedDatePickerBox?.y).toBeCloseTo(normalDatePickerBox?.y ?? 0, 1);
-  const datePickerButtonOpensPicker = await presentation.evaluate(() => {
-    const input = document.querySelector("[data-presentation-date-input]");
-    const button = document.querySelector("[data-presentation-date-picker]");
-    if (!input || !button) return false;
-    let called = false;
-    Object.defineProperty(input, "showPicker", {
-      configurable: true,
-      value: () => {
-        called = true;
-      },
-    });
-    button.click();
-    return called && document.activeElement === input;
-  });
-  expect(datePickerButtonOpensPicker).toBe(true);
+  await datePickerButton.click();
+  const calendar = page.getByRole("dialog", { name: "Choose presentation date" });
+  await expect(calendar).toBeVisible();
+  const selectedDay = calendar.locator(`[data-calendar-day="${dateValue}"]`);
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedDay).toBeFocused();
+  await selectedDay.press("Escape");
+  await expect(calendar).toHaveCount(0);
+  await expect(datePickerButton).toBeFocused();
   await expect(presentation.locator(".presentation-control-brand strong")).toHaveText("Presentation Mode");
   await expect(presentation.locator(".presentation-control-brand")).not.toContainText("Matchday Presentation Training");
   await expect(presentation.locator(".presentation-pass-controls label > span", { hasText: /^Date$/ })).toHaveCount(0);
   await expect(presentation.locator("[data-presentation-theme-menu]")).toBeVisible();
   await expect(presentation.locator("[data-presentation-theme-menu] > summary")).toHaveAttribute("aria-label", "Open slide theme picker");
   await expect(presentation.locator("[data-presentation-theme-preset='stadium']")).toBeHidden();
-  await expect(presentation.locator("[data-presentation-delete-slide]")).toBeDisabled();
+  await expect(presentation.locator(".presentation-slide-fixed-note")).toContainText("generated from the meeting");
+  await expect(presentation.locator("[data-presentation-delete-slide]")).toHaveCount(0);
   await presentation.locator("[data-presentation-theme-menu] > summary").click();
   await presentation.locator('[data-theme-family="dark"]').click();
   await expect(presentation.locator("[data-presentation-theme-preset='stadium']")).toBeVisible();
@@ -299,7 +294,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     const buttonStyle = getComputedStyle(button);
     return {
       inViewport: popoverRect.left >= 0 && popoverRect.right <= innerWidth && popoverRect.bottom <= innerHeight,
-      readableButton: buttonStyle.color === "rgb(211, 223, 230)",
+      readableButton: buttonStyle.color === "rgb(168, 239, 198)",
       cardCount: document.querySelectorAll("[data-presentation-theme-preset]").length,
     };
   });
@@ -463,15 +458,10 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   const infoTitle = presentation.locator(".presentation-info-title");
   await infoTitle.click();
   await expect(infoTitle).toHaveAttribute("data-presentation-active-text", "true");
-  const activeTextMarker = await infoTitle.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      background: style.backgroundColor,
-      boxShadow: style.boxShadow,
-    };
-  });
-  expect(activeTextMarker.background).not.toBe("rgba(0, 0, 0, 0)");
-  expect(activeTextMarker.boxShadow).not.toBe("none");
+  await expect(infoTitle).toHaveCSS("outline", "rgb(100, 139, 165) solid 1px");
+  await expect(infoTitle).toHaveCSS("outline-offset", "2px");
+  await expect(infoTitle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(infoTitle).toHaveCSS("box-shadow", "none");
   await expect(presentation).toHaveClass(/is-text-toolbar-open/);
   await expect(textToolbar).toBeVisible();
   const toolbarDockLayout = await presentation.evaluate((root, beforeTop) => {
@@ -496,10 +486,10 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     toolbarFitsControlBand: true,
     slideDidNotJump: true,
   });
-  await expect(presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]")).toHaveText("New Slide");
-  await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
+  await expect(presentation.getByRole("button", { name: "Choose new slide layout", exact: true })).toHaveAttribute("title", "New slide");
+  await presentation.getByRole("button", { name: "Choose new slide layout", exact: true }).click();
   await expect(page.locator(".presentation-slide-chooser")).toBeVisible();
-  await expect(page.locator(".presentation-slide-chooser")).toContainText("Choose a layout");
+  await expect(page.getByRole("dialog", { name: "New slide" }).getByRole("group", { name: "Layout category" })).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="text"]')).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="title-subtitle"]')).toBeVisible();
   await expect(page.locator('.presentation-slide-chooser [data-presentation-add-info="video"]')).toBeVisible();
@@ -555,6 +545,15 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     slotsInsidePitch: true,
     slotCount: 11,
   });
+  // Empty positions only display their position circles. Project an actual XI for the name checks.
+  const playerSelectors = lineupSlide.locator("[data-presentation-lineup-player]");
+  await expect(playerSelectors).toHaveCount(11);
+  const playerIds = await playerSelectors.first().evaluate(select =>
+    [...select.options].filter(option => option.value && !option.disabled).slice(0, 11).map(option => option.value)
+  );
+  expect(new Set(playerIds).size).toBe(11);
+  for (const [index, id] of playerIds.entries()) await playerSelectors.nth(index).selectOption(id);
+  await expect(lineupSlide.locator(".presentation-lineup-slot.has-player")).toHaveCount(11);
   const assertLineupProjectionLayout = async ({
     minPitchFill,
     minSlotHeight,
@@ -584,13 +583,20 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
           whiteSpace: style?.whiteSpace || "",
         };
       });
-      const overlaps = slots.some((slot, index) =>
-        slots.slice(index + 1).some((other) => {
-          const horizontalGap = Math.max(0, Math.max(other.left - slot.right, slot.left - other.right));
-          const verticalGap = Math.max(0, Math.max(other.top - slot.bottom, slot.top - other.bottom));
-          return horizontalGap < 2 && verticalGap < 2;
-        })
+      // Each transparent position wraps two visible elements, the portrait and the name.
+      const players = slotNodes.map(slot => [".presentation-lineup-avatar", "strong"].map(selector => {
+        const node = slot.querySelector(selector);
+        return node?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? node.getBoundingClientRect() : null;
+      }).filter(rect => rect?.width && rect?.height));
+      const tooClose = (a, b) => {
+        const horizontalGap = Math.max(b.left - a.right, a.left - b.right);
+        const verticalGap = Math.max(b.top - a.bottom, a.top - b.bottom);
+        return horizontalGap < 2 && verticalGap < 2;
+      };
+      const overlaps = players.some((player, index) =>
+        players.slice(index + 1).some(other => player.some(a => other.some(b => tooClose(a, b))))
       );
+      const footer = pitch.closest(".presentation-mode-shell").querySelector(".presentation-footer-nav").getBoundingClientRect();
       return {
         aspect: rect.width / rect.height,
         fillsProjectorHeight: slideRect ? rect.height / slideRect.height : 0,
@@ -599,7 +605,9 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
           headingRect.left >= slideRect.left &&
           headingRect.right <= slideRect.right &&
           headingRect.bottom <= rect.top,
-        labelsReadable: labels.every((label) => label.visible && label.whiteSpace !== "nowrap" && label.textOverflow !== "ellipsis"),
+        labelsReadable: labels.every((label) => label.visible && label.fontSize >= 14 && label.whiteSpace !== "nowrap" && label.textOverflow !== "ellipsis"),
+        clearOfNavigation: players.every(player => player.every(rect => !tooClose(footer, rect))),
+        portraitsAndNamesVisible: players.every(player => player.length === 2),
         noSlotOverlap: !overlaps,
         slotCount: slots.length,
         slotHeight: slots.length ? Math.min(...slots.map((slot) => slot.height)) : 0,
@@ -616,6 +624,8 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
     expect(geometry).toMatchObject({
       headingFitsSlide: true,
       labelsReadable: true,
+      clearOfNavigation: true,
+      portraitsAndNamesVisible: true,
       noSlotOverlap: true,
       slotCount: 11,
     });
@@ -700,28 +710,47 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   const videoChooserPromise = page.waitForEvent("filechooser");
   await presentation.locator('[data-presentation-context-action="video"]').click();
   const videoChooser = await videoChooserPromise;
-  await videoChooser.setFiles({
-    name: "analysis-clip.mp4",
-    mimeType: "video/mp4",
-    buffer: Buffer.from([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109, 0, 0, 2, 0, 105, 115, 111, 109, 105, 115, 111, 50]),
+  // Use a decodable clip so the media importer can read its dimensions and duration.
+  const clip = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const ctx = canvas.getContext("2d");
+    const stream = canvas.captureStream(10);
+    const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+    const chunks = [];
+    recorder.ondataavailable = event => chunks.push(event.data);
+    const done = new Promise(resolve => recorder.onstop = resolve);
+    recorder.start();
+    for (let frame = 0; frame < 6; frame++) {
+      ctx.fillStyle = frame % 2 ? "#22c55e" : "#123456";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    recorder.stop();
+    await done;
+    stream.getTracks().forEach(track => track.stop());
+    return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
   });
+  const clipFile = { mimeType: "video/webm", buffer: Buffer.from(clip) };
+  await videoChooser.setFiles({ ...clipFile, name: "analysis-clip.webm" });
   const videoBox = presentation.locator("[data-presentation-text-box-shell][data-presentation-text-box-kind='video']").first();
   await expect(videoBox).toBeVisible();
   await expect(videoBox.locator(".presentation-local-media-box.is-video")).toBeVisible();
   await expect(videoBox.locator(".presentation-local-media-object")).toHaveAttribute("src", /^blob:/);
-  await expect(videoBox.locator("figcaption")).toContainText("analysis-clip.mp4");
+  await expect(videoBox.locator("figcaption")).toContainText("analysis-clip.webm");
   await expect(videoBox.locator("[data-presentation-resize-text-box]")).toHaveCount(8);
   await videoBox.focus();
   await page.keyboard.press("Delete");
   await expect(presentation.locator("[data-presentation-text-box-shell][data-presentation-text-box-kind='video']")).toHaveCount(0);
-  await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
+  await presentation.getByRole("button", { name: "Choose new slide layout", exact: true }).click();
   await expect(page.locator(".presentation-slide-chooser")).toBeVisible();
   await page.locator('.presentation-slide-chooser [data-presentation-add-info="media"]').click();
   await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Question");
   await page.getByRole("button", { name: "Add slide", exact: false }).click();
   const imageSlide = presentation.locator(".presentation-slide-info");
   await expect(imageSlide.locator(".presentation-info-media-panel.is-image.is-empty")).toBeVisible();
-  await expect(imageSlide.locator(".presentation-info-media-empty-mark")).toHaveCount(0);
+  await expect(imageSlide.locator(".presentation-info-media-empty-mark")).toHaveText("Image");
   const imageSlideChooserPromise = page.waitForEvent("filechooser");
   await imageSlide.locator("[data-presentation-info-media-pick='image']").click();
   const imageSlideChooser = await imageSlideChooserPromise;
@@ -771,7 +800,7 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
   await expect(presentation.locator(".presentation-slide-tabs")).not.toContainText("Question");
-  await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
+  await presentation.getByRole("button", { name: "Choose new slide layout", exact: true }).click();
   await expect(page.locator(".presentation-slide-chooser")).toBeVisible();
   await page.locator('.presentation-slide-chooser [data-presentation-add-info="video"]').click();
   await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Video Analysis");
@@ -782,14 +811,10 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   const videoSlideChooserPromise = page.waitForEvent("filechooser");
   await videoSlide.locator("[data-presentation-info-media-pick='video']").click();
   const videoSlideChooser = await videoSlideChooserPromise;
-  await videoSlideChooser.setFiles({
-    name: "film-room-clip.mp4",
-    mimeType: "video/mp4",
-    buffer: Buffer.from([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109, 0, 0, 2, 0, 105, 115, 111, 109, 105, 115, 111, 50]),
-  });
+  await videoSlideChooser.setFiles({ ...clipFile, name: "film-room-clip.webm" });
   await expect(videoSlide.locator(".presentation-info-media-panel.is-video.has-media")).toBeVisible();
   await expect(videoSlide.locator("video.presentation-info-media-object")).toHaveAttribute("src", /^blob:/);
-  await expect(videoSlide.locator(".presentation-info-media-caption")).toContainText("film-room-clip.mp4");
+  await expect(videoSlide.locator(".presentation-info-media-caption")).toContainText("film-room-clip.webm");
   await expect(videoSlide.locator("[data-presentation-info-media-pick='video']")).toContainText("Replace Video");
   await page.getByLabel("Slide actions", {exact:true}).click();
   await presentation.locator("[data-presentation-delete-slide]").click();
@@ -1340,7 +1365,7 @@ test("Presentation Mode sends a complete custom slide to another date without re
   const sourceDate = await presentation.locator("[data-presentation-date-input]").inputValue();
   const [sourceYear, sourceMonth, sourceDay] = sourceDate.split("-").map(Number);
   const targetDate = new Date(Date.UTC(sourceYear, sourceMonth - 1, sourceDay + 1)).toISOString().slice(0, 10);
-  await presentation.locator(".presentation-pass-controls [data-presentation-add-info-menu]").click();
+  await presentation.getByRole("button", { name: "Choose new slide layout", exact: true }).click();
   await page.locator('.presentation-slide-chooser [data-presentation-add-info="bullets"]').click();
   await page.getByRole("textbox", { name: "Slide name", exact: true }).fill("Opponent briefing");
   await page.getByRole("button", { name: "Add slide", exact: false }).click();
@@ -1352,7 +1377,7 @@ test("Presentation Mode sends a complete custom slide to another date without re
   const sendMenu = presentation.locator("[data-presentation-send-slide-menu]");
   await expect(sendMenu).toBeVisible();
   await sendMenu.locator("summary").click();
-  await expect(sendMenu.locator(".presentation-send-slide-panel")).toBeVisible();
+  await expect(sendMenu.getByRole("region", { name: "Copy to another meeting" })).toBeVisible();
   await sendMenu.locator("[data-presentation-send-date]").fill(targetDate);
   await sendMenu.locator("[data-presentation-send-slide]").click();
 

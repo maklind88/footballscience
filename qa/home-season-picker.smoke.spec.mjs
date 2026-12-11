@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
+test.use({ serviceWorkers: "block" });
+
 const teamId = "423faaf2-9a7a-4892-a851-b37516d24387";
+const summerSeason = { id: "575bacf9-ddb6-4203-8e05-918e895074d8", label: "Summer 2026", startsOn: "2026-06-01", endsOn: "2026-08-24" };
 const scheduleKey = "football-schedule-v1";
 const schedule = JSON.stringify({
   importVersion: "ncc-2026-numbers-v1",
@@ -14,7 +17,7 @@ const schedule = JSON.stringify({
   ],
 });
 
-test("Home can switch seasons, show all dates and create a cross-year season", async ({ page, baseURL }) => {
+async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
   await page.route("**/*", (route) => {
@@ -23,7 +26,8 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
     return url.origin === origin && request.method() === "GET" && !url.pathname.startsWith("/api/")
       ? route.continue() : route.abort();
   });
-  await installSetPiecesCentralFixture(page);
+  const central = await installSetPiecesCentralFixture(page);
+  central.actor.app_metadata.role = role;
   await page.route("**/api/app-state**", (route) => {
     const request = route.request();
     if (request.method() !== "GET") return route.abort();
@@ -43,12 +47,25 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
     localStorage.setItem(scheduleKey, schedule);
   }, { scheduleKey, schedule });
 
-  const seasons = [{ id: "575bacf9-ddb6-4203-8e05-918e895074d8", label: "Summer 2026", startsOn: "2026-06-01", endsOn: "2026-08-24" }];
+  const seasons = [{ ...summerSeason }];
   const creations = [];
+  const renames = [];
   await page.route("**/api/team-seasons", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
-      return route.fulfill({ json: { ok: true, team: { id: teamId, name: "QA Team" }, canCreate: true, seasons } });
+      return route.fulfill({ json: { ok: true, team: { id: teamId, name: "QA Team" }, canCreate: true, canRename, seasons } });
+    }
+    if (request.method() === "PATCH") {
+      const changes = request.postDataJSON();
+      renames.push(changes);
+      if (!canRename) return route.fulfill({ status: 403, json: { ok: false, reason: "You cannot rename seasons." } });
+      if (renameConflict && renames.length === 1) {
+        return route.fulfill({ status: 409, json: { ok: false, reason: "This name is already in use." } });
+      }
+      const season = seasons.find(({ id }) => id === changes.seasonId);
+      if (!season) return route.fulfill({ status: 404, json: { ok: false, reason: "Season not found." } });
+      season.label = changes.label;
+      return route.fulfill({ json: { ok: true, season } });
     }
     if (request.method() !== "POST") return route.abort();
     const { label, startsOn, endsOn } = request.postDataJSON();
@@ -67,6 +84,11 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
   await expect(seasonControl).toBeVisible();
   const dismiss = homeModal.locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
   if (await dismiss.isVisible()) await dismiss.click();
+  return { picker, calendar, matches, seasonControl, creations, renames };
+}
+
+test("Home can switch seasons, show all dates and create a cross-year season", async ({ page, baseURL }) => {
+  const { picker, calendar, matches, seasonControl, creations } = await openHome(page, baseURL);
   await expect(matches).toContainText("Winter Cup");
   await expect(calendar.getByRole("heading", { name: "December" })).toBeVisible();
 
@@ -77,12 +99,14 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
   await expect(calendar.getByRole("button", { name: "Go to today" })).toBeDisabled();
   await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-08-15"]')).toHaveAccessibleName(/Summer Cup/);
   await expect(matches).not.toContainText("Winter Cup");
-  await expect(page.locator("#dashboardDate")).toContainText("Friday 4 December");
 
   await picker.locator("summary").click();
   await picker.getByRole("button", { name: "All seasons", exact: true }).click();
   await expect(matches).toContainText("Winter Cup");
-  await expect(calendar.getByRole("button", { name: "Go to today" })).toBeEnabled();
+  const today = calendar.getByRole("button", { name: "Go to today" });
+  await expect(today).toBeEnabled();
+  await today.click();
+  await expect(calendar.getByRole("button", { name: "Friday, 4 December 2026" })).toHaveClass(/is-today/);
 
   await page.setViewportSize({ width: 390, height: 720 });
   await picker.locator("summary").click();
@@ -107,4 +131,67 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
   await expect(picker.locator("summary")).toContainText("2027–28");
   await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("Home renames the selected season without changing dates or the active filter", async ({ page, baseURL }) => {
+  const { picker, calendar, matches, seasonControl, creations, renames } = await openHome(page, baseURL, { renameConflict: true });
+  const rename = picker.getByRole("button", { name: "Rename season", exact: true });
+  await seasonControl.click();
+  await expect(rename).toBeHidden();
+  await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(matches).not.toContainText("Winter Cup");
+
+  await page.setViewportSize({ width: 390, height: 720 });
+  await picker.locator("summary").click();
+  const range = await picker.getByRole("button", { name: /Summer 2026/ }).locator("small").textContent();
+  await expect(rename).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await rename.click();
+  const dialog = page.getByRole("dialog", { name: "Rename season", exact: true });
+  const name = dialog.getByLabel("Season name");
+  const save = dialog.getByRole("button", { name: "Save name", exact: true });
+  await expect(dialog).toBeInViewport();
+  await expect(save).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(name).toHaveValue(summerSeason.label);
+  await expect(dialog.getByLabel("Start date")).toBeHidden();
+  await expect(dialog.getByLabel("End date")).toBeHidden();
+  await name.fill("  Summer Series  ");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toHaveText("This name is already in use.");
+  await expect(picker.locator("summary")).toContainText(summerSeason.label);
+  await expect(name).toHaveValue("  Summer Series  ");
+  await expect(save).toBeEnabled();
+  const request = { teamId, seasonId: summerSeason.id, label: "Summer Series" };
+  expect(renames).toEqual([request]);
+
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(picker.locator("summary")).toContainText("Summer Series");
+  expect(renames).toEqual([request, request]);
+  expect(creations).toEqual([]);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(picker.locator("summary")).toContainText("Summer Series");
+  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(calendar.getByRole("button", { name: "Next month" })).toBeDisabled();
+  await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-08-15"]')).toHaveAccessibleName(/Summer Cup/);
+  await expect(matches).not.toContainText("Winter Cup");
+  await picker.locator("summary").click();
+  await expect(picker.getByRole("button", { name: /Summer Series/ }).locator("small")).toHaveText(range);
+  await picker.getByRole("button", { name: "All seasons", exact: true }).click();
+  await picker.locator("summary").click();
+  await expect(rename).toBeHidden();
+  await expect(matches).toContainText("Winter Cup");
+});
+
+test("a coach can create a season without being offered the rename action", async ({ page, baseURL }) => {
+  const { picker, seasonControl, renames } = await openHome(page, baseURL, { role: "coach", canRename: false });
+  await seasonControl.click();
+  await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await picker.locator("summary").click();
+  await expect(picker.getByRole("button", { name: "New season", exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Rename season", exact: true })).toBeHidden();
+  expect(renames).toEqual([]);
 });

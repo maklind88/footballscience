@@ -46,7 +46,10 @@ export function createHomeSeasonPicker({
         <button type="button" data-home-season-all aria-pressed="true">All seasons</button>
         <div data-home-season-list></div>
         <p class="home-season-status" role="status" hidden></p>
-        <button type="button" class="home-season-new" data-home-season-new hidden>New season</button>
+        <div class="home-season-actions" hidden>
+          <button type="button" data-home-season-rename aria-haspopup="dialog" hidden>Rename season</button>
+          <button type="button" data-home-season-new aria-haspopup="dialog" hidden>New season</button>
+        </div>
       </div>
     </details>
     <div class="home-season-load-error" hidden>
@@ -81,13 +84,17 @@ export function createHomeSeasonPicker({
   const allButton = disclosure.querySelector("[data-home-season-all]");
   const seasonList = disclosure.querySelector("[data-home-season-list]");
   const status = disclosure.querySelector(".home-season-status");
-  const newButton = disclosure.querySelector("[data-home-season-new]");
+  const actions = disclosure.querySelector(".home-season-actions");
+  const renameButton = actions.querySelector("[data-home-season-rename]");
+  const newButton = actions.querySelector("[data-home-season-new]");
   const loadError = root.querySelector(".home-season-load-error");
   const retryButton = loadError.querySelector("button");
   const dialog = root.querySelector("dialog");
   const form = dialog.querySelector("form");
+  const dialogTitle = dialog.querySelector("#homeSeasonDialogTitle");
   const teamLabel = dialog.querySelector("[data-home-season-team]");
   const labelInput = form.elements.namedItem("label");
+  const dateFields = form.querySelector(".home-season-dates");
   const startInput = form.elements.namedItem("startsOn");
   const endInput = form.elements.namedItem("endsOn");
   const formError = dialog.querySelector(".home-season-form-error");
@@ -101,7 +108,9 @@ export function createHomeSeasonPicker({
   let team = null;
   let seasons = [];
   let selectedSeason = null;
+  let seasonToRename = null;
   let canCreate = false;
+  let canRename = false;
   let saving = false;
 
   function selectionKey() {
@@ -147,6 +156,8 @@ export function createHomeSeasonPicker({
     status.textContent = message;
     status.hidden = !message;
     newButton.hidden = !canCreate;
+    renameButton.hidden = !canRename || !selectedSeason;
+    actions.hidden = newButton.hidden && renameButton.hidden;
     loadError.hidden = loadState !== "error";
   }
 
@@ -167,9 +178,28 @@ export function createHomeSeasonPicker({
 
   function setSaving(value) {
     saving = value;
+    const renaming = Boolean(seasonToRename);
     form.setAttribute("aria-busy", String(saving));
     for (const control of formControls) control.disabled = saving;
-    submitButton.textContent = saving ? "Creating…" : "Create season";
+    startInput.disabled = endInput.disabled = saving || renaming;
+    submitButton.textContent = renaming
+      ? (saving ? "Saving…" : "Save name")
+      : (saving ? "Creating…" : "Create season");
+  }
+
+  function openSeasonDialog(season = null) {
+    disclosure.open = false;
+    seasonToRename = season;
+    dialogTitle.textContent = season ? "Rename season" : "New season";
+    teamLabel.textContent = team.name;
+    teamLabel.hidden = !team.name;
+    form.reset();
+    dateFields.hidden = Boolean(season);
+    if (season) labelInput.value = season.label;
+    showFormError();
+    setSaving(false);
+    dialog.showModal();
+    if (season) labelInput.select();
   }
 
   function changeScope(nextUserId) {
@@ -181,7 +211,9 @@ export function createHomeSeasonPicker({
     team = null;
     seasons = [];
     selectedSeason = null;
+    seasonToRename = null;
     canCreate = false;
+    canRename = false;
     disclosure.open = false;
     if (dialog.open) dialog.close();
     form.reset();
@@ -217,6 +249,7 @@ export function createHomeSeasonPicker({
         team = { id, name: cleanText(payload.team.name) };
         seasons = payload.seasons.map(normalizeSeason).filter(Boolean);
         canCreate = payload.canCreate === true;
+        canRename = payload.canRename === true;
         selectedSeason = readSelection();
         loadState = "ready";
       } catch {
@@ -269,12 +302,11 @@ export function createHomeSeasonPicker({
 
   newButton.addEventListener("click", () => {
     if (!canCreate || !team) return;
-    disclosure.open = false;
-    teamLabel.textContent = team.name;
-    teamLabel.hidden = !team.name;
-    form.reset();
-    showFormError();
-    dialog.showModal();
+    openSeasonDialog();
+  });
+  renameButton.addEventListener("click", () => {
+    if (!canRename || !team || !selectedSeason) return;
+    openSeasonDialog(selectedSeason);
   });
   for (const button of dialog.querySelectorAll("[data-home-season-dismiss]")) {
     button.addEventListener("click", () => dialog.close());
@@ -288,19 +320,31 @@ export function createHomeSeasonPicker({
   form.addEventListener("input", () => showFormError());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (saving || !canCreate || !team) return;
+    const seasonId = seasonToRename?.id;
+    if (saving || !team || (seasonId ? !canRename : !canCreate)) return;
     const label = cleanText(labelInput.value);
-    const startsOn = normalizeDate(startInput.value);
-    const endsOn = normalizeDate(endInput.value);
     if (!label) {
       showFormError("Enter a season name.");
       labelInput.focus();
       return;
     }
-    if (!startsOn || !endsOn || startsOn > endsOn) {
-      showFormError("Enter valid dates with the end date on or after the start date.");
-      endInput.focus();
-      return;
+
+    const body = { teamId: team.id, label };
+    if (seasonId) {
+      if (label === seasonToRename.label) {
+        dialog.close();
+        return;
+      }
+      body.seasonId = seasonId;
+    } else {
+      const startsOn = normalizeDate(startInput.value);
+      const endsOn = normalizeDate(endInput.value);
+      if (!startsOn || !endsOn || startsOn > endsOn) {
+        showFormError("Enter valid dates with the end date on or after the start date.");
+        endInput.focus();
+        return;
+      }
+      Object.assign(body, { startsOn, endsOn });
     }
 
     const signal = scopeController.signal;
@@ -308,18 +352,22 @@ export function createHomeSeasonPicker({
     setSaving(true);
     let season;
     try {
-      const payload = await request("POST", signal, { teamId: team.id, label, startsOn, endsOn });
+      const payload = await request(seasonId ? "PATCH" : "POST", signal, body);
       if (signal.aborted) return;
       season = normalizeSeason(payload.season);
-      if (!season) throw new Error("The saved season could not be displayed. Reload the page to check it.");
+      if (!season || (seasonId && season.id !== seasonId)) {
+        throw new Error("The saved season could not be displayed. Reload the page to check it.");
+      }
     } catch (error) {
       if (signal.aborted) return;
       setSaving(false);
-      showFormError(error?.message || "Could not create the season. Try again.");
+      showFormError(error?.message || "Could not save the season. Try again.");
       return;
     }
     setSaving(false);
-    seasons = [season, ...seasons.filter((entry) => entry.id !== season.id)];
+    seasons = seasonId
+      ? seasons.map((entry) => entry.id === seasonId ? season : entry)
+      : [season, ...seasons.filter((entry) => entry.id !== season.id)];
     dialog.close();
     select(season);
   });

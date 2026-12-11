@@ -111,10 +111,13 @@
   font-size: .72rem;
 }
 
-.home-season-options .home-season-new {
+.home-season-actions {
   margin-top: .2rem;
   border-top: 1px solid var(--fs-border);
-  border-radius: 0 0 6px 6px;
+  padding-top: .2rem;
+}
+
+.home-season-options .home-season-actions button {
   color: var(--fs-control-action);
   font-weight: 650;
 }

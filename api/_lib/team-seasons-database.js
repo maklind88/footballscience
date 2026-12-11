@@ -9,7 +9,7 @@ function seasonPayload(row) {
   return { id: row.id, label: row.label, startsOn: row.starts_on, endsOn: row.ends_on };
 }
 
-async function requestSeasons(squadTeam, { config = readConfig(), fetchImpl = fetch, query = {}, body } = {}) {
+async function requestSeasons(squadTeam, { config = readConfig(), fetchImpl = fetch, query = {}, body, method = "GET" } = {}) {
   if (!isUuid(squadTeam?.id) || !isUuid(squadTeam?.organizationId)) {
     return failure(409, "The current team has no verified season catalogue.");
   }
@@ -26,7 +26,7 @@ async function requestSeasons(squadTeam, { config = readConfig(), fetchImpl = fe
       team_id: `eq.${squadTeam.id}`,
     }).toString();
     const response = await fetchImpl(url.toString(), {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
         ...buildSupabaseKeyHeaders(config.serviceRoleKey, { contentType: body ? "application/json" : undefined }),
         ...(body && { Prefer: "return=representation" }),
@@ -52,20 +52,26 @@ async function listTeamSeasons(squadTeam, options) {
   return result.ok ? { ok: true, seasons: result.rows.map(seasonPayload) } : result;
 }
 
-async function createTeamSeason(squadTeam, actorId, season, options) {
-  if (/^\d{4}$/.test(season.label)) {
-    // Legacy Squad initialization uses the plain year as its operational season name.
-    const active = await requestSeasons(squadTeam, {
-      ...options, query: { select: "id", status: "eq.active", limit: "1" },
-    });
-    if (!active.ok) return active;
-    if (!active.rows.length) {
-      return failure(400, "Until this team has an active Squad season, use a descriptive name such as 2026 NWSL.");
-    }
+async function checkSeasonLabel(squadTeam, label, options) {
+  if (!/^\d{4}$/.test(label)) return { ok: true };
+
+  // Legacy Squad initialization uses the plain year as its operational season name.
+  const active = await requestSeasons(squadTeam, {
+    ...options, query: { select: "id", status: "eq.active", limit: "1" },
+  });
+  if (active.ok && !active.rows.length) {
+    return failure(400, "Until this team has an active Squad season, use a descriptive name such as 2026 NWSL.");
   }
+  return active;
+}
+
+async function createTeamSeason(squadTeam, actorId, season, options) {
+  const labelCheck = await checkSeasonLabel(squadTeam, season.label, options);
+  if (!labelCheck.ok) return labelCheck;
 
   const result = await requestSeasons(squadTeam, {
     ...options,
+    method: "POST",
     body: {
       organization_id: squadTeam.organizationId,
       team_id: squadTeam.id,
@@ -81,4 +87,18 @@ async function createTeamSeason(squadTeam, actorId, season, options) {
   return { ok: true, season: seasonPayload(result.rows[0]) };
 }
 
-module.exports = { createTeamSeason, listTeamSeasons };
+async function renameTeamSeason(squadTeam, { seasonId, label }, options) {
+  if (!isUuid(seasonId)) return failure(400, "Select a valid season.");
+  const labelCheck = await checkSeasonLabel(squadTeam, label, options);
+  if (!labelCheck.ok) return labelCheck;
+
+  const result = await requestSeasons(squadTeam, {
+    ...options, method: "PATCH", query: { id: `eq.${seasonId}` }, body: { label },
+  });
+  if (!result.ok) return result;
+  if (!result.rows.length) return failure(404, "The season could not be found for this team.");
+  if (result.rows.length !== 1) return failure(503, "The season could not be confirmed. Check the season list before trying again.");
+  return { ok: true, season: seasonPayload(result.rows[0]) };
+}
+
+module.exports = { createTeamSeason, listTeamSeasons, renameTeamSeason };

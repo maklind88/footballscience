@@ -487,7 +487,7 @@ const apiRouteSecurity = Object.freeze({
   }),
   "/api/team-seasons": Object.freeze({
     moduleId: "schedule",
-    actions: Object.freeze({ GET: "read", POST: "write" }),
+    actions: Object.freeze({ GET: "read", POST: "write", PATCH: "write" }),
     rateLimits: Object.freeze({ read: 60, write: 12 }),
     enforcePermission: true,
   }),
@@ -686,4 +686,5 @@ module.exports = {
   platformPermissionMatrix,
   platformPermissionMatrixByModule,
   platformRoles,
+  scopedAdminRoles,
 };

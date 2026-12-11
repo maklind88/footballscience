@@ -15,6 +15,8 @@ import {
 
 const require = createRequire(import.meta.url);
 const appStateHandler = require("../api/app-state.js");
+const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
+test.beforeEach(() => rateLimitBuckets.clear());
 
 const supabaseEnvKeys = [
   "APP_STATE_DATABASE_MODE",

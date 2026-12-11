@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import * as countryHelpers from "../src/modules/scouting/scouting-player-country.mjs";
 
 const require = createRequire(import.meta.url);
 const fsdb = require("../api/_lib/football-science-db.js");
@@ -14,12 +15,14 @@ const projectRoot = resolve(__dirname, "..");
 
 function loadScoutingWorkerSandbox() {
   const sandbox = {
-    self: { addEventListener() {} },
+    self: { addEventListener() {}, countryHelpers },
     Map,
     Set,
   };
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(resolve(projectRoot, "scouting-database-worker.js"), "utf8"), sandbox);
+  // Direct query tests bypass handleWorkerMessage, where the worker imports this module.
+  vm.runInContext("countryHelpers = self.countryHelpers", sandbox);
   return sandbox;
 }
 

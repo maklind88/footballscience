@@ -427,7 +427,10 @@ test("Squad shows Player Development status and opens the matching player's Clip
     if (query.get("action") === "player" && query.get("playerId") === injured) {
       return route.fulfill({ json: {
         profile, focuses: [focus],
-        clipBank: [{ id: "qa-status-clip", playerId: injured, videoTitle: "Squad status training clip", status: "New" }],
+        clipBank: [{
+          id: "qa-status-clip", playerId: injured, videoTitle: "Squad status training clip", status: "New",
+          eventType: "training", matchDate: "2026-09-14", startMs: 3000, endMs: 9000,
+        }],
       } });
     }
     return route.fulfill({ json: {} });
@@ -451,7 +454,13 @@ test("Squad shows Player Development status and opens the matching player's Clip
   const clipBank = idpView.getByRole("button", { name: "Clip Bank", exact: true });
   await expect(clipBank).toHaveAttribute("aria-pressed", "true");
   await expect(clipBank).toBeFocused();
-  await expect(idpView.locator(".idp-clip-bank-row").filter({ hasText: "Squad status training clip" })).toBeVisible();
+  // Training rows show the date and time. The original video title is searchable.
+  const clip = idpView.getByRole("button", { name: "Play clip: Training, 2026-09-14, 0:03", exact: true });
+  await expect(clip).toBeVisible();
+  await expect(clip).toHaveAttribute("data-idp-clip-play", "qa-status-clip");
+  await idpView.getByRole("searchbox", { name: "Search clips" }).fill("Squad status training clip");
+  await expect(idpView.getByText("1 of 1 clip", { exact: true })).toBeVisible();
+  await expect(clip).toBeVisible();
 });
 
 test("Squad IDP attention links open the matching player's form without saving", async ({ page }) => {

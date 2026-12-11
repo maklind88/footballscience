@@ -166,9 +166,19 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         await expect(club).toHaveText("North Carolina Courage");
         await expect(mark.locator("img")).toBeVisible();
         await expect.poll(() => mark.locator("img").evaluate((logo) => logo.naturalWidth)).toBeGreaterThan(0);
-        await expect(header).toHaveCSS("border-radius", "8px");
+        // Scouting uses a compact, borderless workbench header with its own sizing.
+        const scouting = id === "scouting";
+        if (scouting) {
+          await expect(header).toHaveClass(/scouting-hero/);
+          await expect(header).toHaveCSS("border-width", "0px");
+          await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          await expect(header).toHaveCSS("padding", "4px 0px");
+          await expect(header).toHaveCSS("min-height", "66px");
+        }
+        await expect(header).toHaveCSS("border-radius", scouting ? "0px" : "8px");
         await expect(header).toHaveCSS("box-shadow", "none");
-        await expect(heading).toHaveCSS("font-size", width > 540 ? "32px" : "26.4px");
+        const titleSize = scouting ? (width > 660 ? 24 : 21) : (width > 540 ? 32 : 26.4);
+        await expect(heading).toHaveCSS("font-size", `${titleSize}px`);
         if (controlSelector) {
           const controlScope = id === "admin" ? view : header;
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
@@ -220,8 +230,10 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           expect(Math.abs(medical.actions.center)).toBeLessThanOrEqual(1);
         }
 
-        await expect.poll(async () => Math.abs((await measureHeader(page))?.height - medical.height), {
-          message: `${title} matches Medical Room's header height`,
+        // scouting-workspace.css sets desktop height to 5.15rem, independently of the workbench minimum.
+        const expectedHeight = scouting ? 5.15 * 16 : medical.height;
+        await expect.poll(async () => Math.abs((await measureHeader(page))?.height - expectedHeight), {
+          message: `${title} matches its expected header height of ${expectedHeight}px`,
         }).toBeLessThanOrEqual(1);
 
         const geometry = await measureHeader(page);
@@ -236,7 +248,8 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         if (controlSelector && id !== "admin") expect(geometry.actions).not.toBeNull();
         if (geometry.actions) {
           expect(geometry.actions).toMatchObject({ inside: true, separated: true });
-          expect(Math.abs(geometry.actions.rightInset - medical.actions.rightInset)).toBeLessThanOrEqual(1);
+          const expectedInset = scouting ? 0 : medical.actions.rightInset;
+          expect(Math.abs(geometry.actions.rightInset - expectedInset)).toBeLessThanOrEqual(1);
           expect(Math.abs(geometry.actions.center - medical.actions.center)).toBeLessThanOrEqual(1);
           if (id === "gameplan") {
             expect(geometry.actions.rightmostControlInset).not.toBeNull();

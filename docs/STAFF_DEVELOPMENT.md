@@ -1,6 +1,6 @@
 # Staff Development
 
-Open **SDP** beside IDP or use `/?workspace=sdp`. The four pages are Overview, Staff, Development Meetings and Competency Library. The interface uses English throughout.
+The designated platform administrator opens **More → SDP** or uses `/?workspace=sdp`. The same account grant as the other More workspaces controls navigation, direct links and in-app reminders. The API separately enforces the record permissions below. The four pages are Overview, Staff, Development Meetings and Competency Library. The interface uses English throughout.
 
 ## Getting started
 

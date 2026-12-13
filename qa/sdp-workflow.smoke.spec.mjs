@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
+import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 import { applyCommand } from "../src/modules/sdp/domain.mjs";
 import { formatScheduleDateValue } from "../src/modules/schedule/events.mjs";
 
 const staffId = "11111111-2222-4333-8444-555555555555";
 const teamId = "22222222-3333-4444-8555-666666666666";
 async function setup(page) {
-  const { server } = await installStorageHealthAppFixture(page);
+  const { server } = await installSdpAppFixture(page);
   const actorId = server.actor.id;
   const data = {
     ok: true, teamId, actorId, admin: true,

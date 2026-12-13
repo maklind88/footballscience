@@ -30,7 +30,6 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
     "session-planner",
     "set-pieces-room",
     "idp",
-    "sdp",
     "analysis-room",
   ]);
   expect(platformSidebarMoreOrder).toEqual([
@@ -40,6 +39,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
     "gameplan",
     "transfer-room",
     "staff",
+    "sdp",
     "admin",
   ]);
   expect(placeholderWorkspaceContent).toEqual({});

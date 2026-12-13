@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
+import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 
 const teamId = "32323232-1000-4000-8000-200000000001";
 const first = "32323232-1000-4000-8000-200000000002";
@@ -8,8 +8,7 @@ const aiQuestion = "What did you notice about the first briefing?";
 const privateDetail = "Restricted second focus";
 
 async function open(page) {
-  const { server } = await installStorageHealthAppFixture(page);
-  server.actor.app_metadata.role = "coach";
+  const { server } = await installSdpAppFixture(page);
   const actorId = server.actor.id;
   const requests = [];
   let release;

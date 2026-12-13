@@ -213,7 +213,6 @@ export const platformSidebarPrimaryOrder = [
   "session-planner",
   "set-pieces-room",
   "idp",
-  "sdp",
   "analysis-room",
 ];
 
@@ -224,6 +223,7 @@ export const platformSidebarMoreOrder = [
   "gameplan",
   "transfer-room",
   "staff",
+  "sdp",
   "admin",
 ];
 

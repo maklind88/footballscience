@@ -62,14 +62,14 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     if (ui.periodizationWindowLabel) ui.periodizationWindowLabel.textContent = `${rendered.selectedMonthName} ${rendered.selectedYear}`;
     if (ui.periodizationPrevMonthButton) ui.periodizationPrevMonthButton.disabled = rendered.prevDisabled;
     if (ui.periodizationNextMonthButton) ui.periodizationNextMonthButton.disabled = rendered.nextDisabled;
-    const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.("[data-periodization-focus][aria-expanded=true]") || [],
+    const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.(".periodization-week-range button[aria-expanded=true]") || [],
       button => button.getAttribute("aria-controls"));
     ui.periodizationBoard.innerHTML = rendered.bodyHtml;
     for (const id of expanded) {
-      const focus = ui.periodizationBoard.querySelector(`[data-periodization-focus][aria-controls="${id}"]`);
-      if (!focus) continue;
-      focus.setAttribute("aria-expanded", "true");
-      focus.closest("[data-periodization-week-start]").querySelector(".periodization-week-focus").hidden = false;
+      const toggle = ui.periodizationBoard.querySelector(`.periodization-week-range button[aria-controls="${id}"]`);
+      if (!toggle) continue;
+      toggle.setAttribute("aria-expanded", "true");
+      ui.periodizationBoard.querySelector("#" + id).hidden = false;
     }
     options.afterRender?.();
     if (previousOverlay.open && getOverlayState().open) {

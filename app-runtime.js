@@ -1127,6 +1127,15 @@ canEdit: canEditPeriodizationWorkspace,
 isOffDay: isPeriodizationOffDay,
 getScheduleEventsForDate,
 getSessionPlannerState: getPeriodizationSessionPlannerState,
+canCheckWeekPlan: () => {
+  if (!getWorkspaceById("schedule") || !getWorkspaceById("session-planner")) return false;
+  const bridge = getCentralStateBridge();
+  if (!bridge?.getReadScope?.()) return false;
+  if (win.platformAuthStore?.isDevMode?.()) return true;
+  return Boolean(bridge.isHydrated?.() &&
+    (bridge.isKeyHydrated?.(sessionPlannerStorageKey) || bridge.getStatus?.()?.metadata?.[sessionPlannerStorageKey]));
+},
+getPlanCheckIcon: source => source === "clock" ? renderSessionPlannerActionIcon("clock") : getTopIconSvg(source),
 getMultiSelectOpenField: getPeriodizationMultiSelectOpenField,
 renderActionIcon: renderSessionPlannerActionIcon,
 });

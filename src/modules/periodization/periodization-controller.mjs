@@ -27,6 +27,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
     clearTimeout: options.win?.clearTimeout?.bind(options.win),
   });
   let isBound = false;
+  let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
     board: ui.periodizationBoard,
@@ -83,6 +84,11 @@ export function createPeriodizationWorkspaceController(options = {}) {
     setOverlayState(false, "view");
     options.setMultiSelectOpenField?.("");
     render();
+    if (planCheckOrigin) {
+      const trigger = ui.periodizationBoard.querySelector("#" + planCheckOrigin);
+      trigger?.focus({ preventScroll: true });
+      planCheckOrigin = "";
+    }
   }
 
   function setSelectedOverlayMode(mode) {
@@ -175,11 +181,23 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
-    const focus = getClosest(event.target, "[data-periodization-focus]");
-    if (focus) {
-      const list = focus.closest("[data-periodization-week-start]").querySelector(".periodization-week-focus");
-      list.hidden = !list.hidden;
-      focus.setAttribute("aria-expanded", String(!list.hidden));
+    const weekToggle = getClosest(event.target, ".periodization-week-range button[aria-controls]");
+    if (weekToggle) {
+      const week = weekToggle.closest("[data-periodization-week-start]");
+      const open = weekToggle.getAttribute("aria-expanded") !== "true";
+      for (const button of week.querySelectorAll(".periodization-week-range button[aria-controls]")) {
+        const active = open && button === weekToggle;
+        button.setAttribute("aria-expanded", String(active));
+        week.querySelector("#" + button.getAttribute("aria-controls")).hidden = !active;
+      }
+      return;
+    }
+    const issue = getClosest(event.target, "[data-periodization-check-date]");
+    if (issue) {
+      planCheckOrigin = issue.id;
+      options.setMultiSelectOpenField?.("");
+      options.selectDate?.(issue.dataset.periodizationCheckDate, true, "view");
+      ui.periodizationBoard.querySelector("[data-periodization-close]")?.focus({ preventScroll: true });
       return;
     }
     const tab = getClosest(event.target, "[data-periodization-review-tab]");

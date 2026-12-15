@@ -79,6 +79,7 @@ Important behavior:
 - `app.js` remains the integration shell until the module moves to database-primary storage.
 - Month view includes whole Monday-Sunday weeks across month and year boundaries. Today selects and scrolls without opening the day.
 - Weekly Focus summarizes existing plans. Day arrows, collapsed blocks and notes, and Review are read-only. Tactical history counts days with a planned phase over the 28 days ending on the selected date.
+- Plan Check starts collapsed on training weeks. It reports missing exercise blocks, blank physical load and timed exercise blocks exceeding a single explicit Schedule time range. It skips ambiguous time comparisons and standalone Lift/IDP, never changes plans and opens the day in view mode.
 - Review loads Performance only on demand for authorized users. Each metric compares paired player targets and verified GPS results for the same scheduled activity. Missing data is not zero.
 - In the board editor, Clear training day confirms the date and clears only Periodization fields. Undo is available until the day is edited, closed, changed or reloaded. No Schedule events or Session Planner records are cleared.
 - Week view should be visually clean and symmetrical.

@@ -8,6 +8,7 @@ import {
 } from "./periodization-state.mjs";
 import { gameModelSubPhases } from "../game-model/catalog.mjs";
 import { renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
+import { renderPlanCheck } from "./periodization-plan-check.mjs";
 import { renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
 
 const subPhaseIdByLabel = new Map(gameModelSubPhases.map(({ id, label }) => [label, id]));
@@ -108,13 +109,13 @@ export function createPeriodizationRenderer(options = {}) {
     return label.toUpperCase() === "N/A" ? "" : label;
   }
 
-  function getScheduledMatchTitle(dateValue) {
-    const matchEvent = getScheduleEventsForDate(dateValue).find((event) => event?.type === "match");
+  function getScheduledMatchTitle(dateValue, events = getScheduleEventsForDate(dateValue)) {
+    const matchEvent = events.find((event) => event?.type === "match");
     return String(matchEvent?.title || "").trim();
   }
 
-  function getMatchDayDisplayLabel(dateValue, day) {
-    const matchTitle = getScheduledMatchTitle(dateValue);
+  function getMatchDayDisplayLabel(dateValue, day, events) {
+    const matchTitle = getScheduledMatchTitle(dateValue, events);
     if (matchTitle) {
       return matchTitle;
     }
@@ -605,9 +606,9 @@ title="${escapeHtml(`${item.date.toLocaleDateString("en-US", { weekday: "short",
   `;
   }
 
-  function renderDayCard(date, monthIndex) {
+  function renderDayCard(date, monthIndex, item) {
     const dateValue = formatDateValue(date);
-    const day = getDay(dateValue);
+    const day = item?.day ?? getDay(dateValue);
     const state = getState();
     const isSelected = state?.selectedDate === dateValue;
     const isOutsideMonth = date.getMonth() !== monthIndex;
@@ -615,7 +616,7 @@ title="${escapeHtml(`${item.date.toLocaleDateString("en-US", { weekday: "short",
     const loadTone = getLoadTone(day.physicalLoad);
     const offDay = isOffDay(day);
     const dayScheduleLabel = getDayScheduleLabel(day);
-    const matchDayLabel = getMatchDayDisplayLabel(dateValue, day);
+    const matchDayLabel = getMatchDayDisplayLabel(dateValue, day, item?.events);
     const loadLabel = offDay && loadTone === "off" ? "" : day.physicalLoad;
     const pitchLabel = getPitchLabel(day.pitchSize);
     const preTrainingVideoLabel = day.preTrainingVideo || "";
@@ -725,9 +726,11 @@ ${renderActionIcon("pencil")}
     return config ? renderMultiField(config.label, key, config.value, config.values, config.className) : "";
   }
 
-  function renderWeek(weekDates, monthIndex) {
+  function renderWeek(weekDates, monthIndex, sessions) {
     const weekNumber = getIsoWeekNumber(weekDates[0]);
     const model = getMicrocycleModel(weekDates);
+    const days = model.days.map(item => ({ ...item, events: getScheduleEventsForDate(item.dateValue) }));
+    const check = renderPlanCheck(days, sessions, escapeHtml, options.getPlanCheckIcon);
     const focus = renderWeeklyFocus(model, escapeHtml);
     return `
     <section class="periodization-microcycle-card" data-periodization-week-start="${escapeHtml(formatDateValue(weekDates[0]))}">
@@ -739,12 +742,14 @@ ${renderActionIcon("pencil")}
         <div class="periodization-week-range">
           <p>${escapeHtml(model.rangeLabel)}</p>
           ${focus ? `<button type="button" data-periodization-focus aria-controls="periodization-focus-${escapeHtml(model.days[0].dateValue)}" aria-expanded="false">Weekly Focus</button>` : ""}
+          ${check?.button || ""}
         </div>
         ${renderMicrocycleLoadRail(model)}
       </header>
       ${focus}
+      ${check?.panel || ""}
       <div class="periodization-week-grid">
-        ${weekDates.map((date) => renderDayCard(date, monthIndex)).join("")}
+        ${days.map(item => renderDayCard(item.date, monthIndex, item)).join("")}
       </div>
     </section>
   `;
@@ -1050,10 +1055,11 @@ ${renderActionIcon("pencil")}
   `;
   }
 
-  function renderWorkspace(state, options = {}) {
+  function renderWorkspace(state, view = {}) {
     const selectedMonthName = periodizationMonthNames[state.selectedMonthIndex];
     const selectedYear = state.selectedYear;
     const weeks = getWeeksForMonth(selectedYear, state.selectedMonthIndex);
+    const sessions = options.canCheckWeekPlan?.() ? getSessionPlannerState()?.sessions : null;
     return {
       selectedMonthName,
       selectedYear,
@@ -1063,10 +1069,10 @@ ${renderActionIcon("pencil")}
       bodyHtml: `
     <div class="periodization-board-grid">
       <main class="periodization-week-stack">
-        ${weeks.map((week) => renderWeek(week, state.selectedMonthIndex)).join("")}
+        ${weeks.map((week) => renderWeek(week, state.selectedMonthIndex, sessions)).join("")}
       </main>
     </div>
-    ${options.overlayOpen ? renderDayOverlay(state.selectedDate, options.overlayMode) : ""}
+    ${view.overlayOpen ? renderDayOverlay(state.selectedDate, view.overlayMode) : ""}
   `,
     };
   }

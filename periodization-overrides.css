@@ -413,7 +413,7 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   gap: .4rem .8rem;
 }
 
-.periodization-shell :is([data-periodization-focus], [data-periodization-undo], [data-periodization-review-tab]) {
+.periodization-shell :is([data-periodization-focus], [data-periodization-check], [data-periodization-undo], [data-periodization-review-tab]) {
   background: transparent;
   color: var(--fs-text-muted);
   padding: .4rem .2rem;
@@ -430,7 +430,7 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   text-underline-offset: .3rem;
 }
 
-.periodization-shell [data-periodization-focus]::after,
+.periodization-shell .periodization-week-range button::after,
 .periodization-disclosure summary::after {
   content: "";
   display: inline-block;
@@ -442,7 +442,7 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   margin-inline: .55rem .2rem;
 }
 
-.periodization-shell [data-periodization-focus][aria-expanded="true"]::after,
+.periodization-shell .periodization-week-range button[aria-expanded="true"]::after,
 .periodization-disclosure[open] summary::after {
   transform: translateY(.08rem) rotate(225deg);
 }
@@ -468,6 +468,131 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   margin: .2rem 0 0;
   font-weight: 650;
   font-size: .9rem;
+}
+
+@media (min-width: 1081px) {
+  .platform-periodization-view .periodization-microcycle-head {
+    grid-template-columns: minmax(7rem, .6fr) minmax(17rem, 1.6fr) minmax(13rem, 1fr);
+  }
+}
+
+.periodization-shell .periodization-week-range button {
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.periodization-shell .periodization-week-range button:is(:hover, [aria-expanded="true"]) {
+  color: var(--fs-text-strong);
+}
+
+.periodization-check-count,
+.periodization-check-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--fs-text-strong);
+  background: color-mix(in srgb, #f5b346 28%, var(--fs-panel-bg-strong));
+  border-radius: 50%;
+}
+
+.periodization-check-count {
+  margin-inline-start: .15rem;
+  min-width: 1.2rem;
+  min-height: 1.2rem;
+  padding-inline: .2rem;
+  border-radius: 1rem;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.periodization-check-icon {
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: center;
+  width: 2rem;
+  height: 2rem;
+}
+
+.periodization-check-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.periodization-plan-check:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+  gap: 1px;
+  padding-block: 1px;
+  background: var(--fs-border);
+}
+
+.periodization-plan-check > :is(button, p) {
+  display: grid;
+  gap: .2rem .5rem;
+  align-content: center;
+  margin: 0;
+  padding: .8rem 1rem;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
+  box-shadow: none;
+  font: inherit;
+  font-size: .86rem;
+  letter-spacing: 0;
+}
+
+.periodization-plan-check > p {
+  grid-column: 1 / -1;
+}
+
+.periodization-plan-check > button {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: .7rem;
+}
+
+.periodization-plan-check :is(small, p) {
+  font-size: .8rem;
+  color: var(--fs-text-muted);
+}
+
+.periodization-plan-check button::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  transform: rotate(-45deg);
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  color: var(--fs-text-muted);
+  grid-area: 1 / 3 / 3 / 4;
+  align-self: center;
+  justify-self: end;
+}
+
+.periodization-plan-check button:is(:hover, :focus-visible) {
+  background: var(--fs-control-muted);
+  outline-offset: -3px;
+}
+
+@media (pointer: coarse) {
+  .periodization-week-range button { min-height: 44px; }
+}
+
+@media (max-width: 700px) {
+  .periodization-week-range:has([data-periodization-check]) {
+    gap: .3rem .55rem;
+  }
+  .periodization-week-range:has([data-periodization-check]) > p {
+    flex-basis: 100%;
+  }
+  .periodization-plan-check > button {
+    padding: .7rem;
+    column-gap: .55rem;
+  }
 }
 
 .periodization-day-feedback {

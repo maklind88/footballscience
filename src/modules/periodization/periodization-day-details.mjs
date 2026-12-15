@@ -1,3 +1,5 @@
+import { isSessionPlannerWarmUpBlock } from "../session-planner/session-planner-medical-block-rules.mjs";
+
 export function renderDayNavigation(date, shift, format, escape) {
   return [-1, 1].map(offset => {
     const direction = offset < 0 ? "Previous" : "Next";
@@ -16,12 +18,16 @@ export function renderFeedback() {
   </div>`;
 }
 
-export function sessionPlanSummary(session) {
-  const blocks = Array.isArray(session?.blocks) ? session.blocks.filter(block => {
+export function plannedSessionBlocks(session) {
+  return Array.isArray(session?.blocks) ? session.blocks.filter(block => {
     const name = String(block?.title || "").trim().toLowerCase();
     return name && !["new exercise", "empty block", "not set"].includes(name)
-      && String(block.label || "").trim().toLowerCase() !== "warm up";
+      && !isSessionPlannerWarmUpBlock(block);
   }) : [];
+}
+
+export function sessionPlanSummary(session) {
+  const blocks = plannedSessionBlocks(session);
   if (!blocks.length) return "";
   const minutes = blocks.reduce((total, block) => total + Math.max(0, Number(block.minutes) || 0), 0);
   return `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"}${minutes > 0 ? " · " + minutes + " min" : ""}`;

@@ -1,11 +1,23 @@
 .session-gk-print-sheet {
-  padding: clamp(1rem, 3vw, 2rem);
-  border-radius: 8px;
-  background: #fff;
-  color: #111827;
-  font-size: 1rem;
-  line-height: 1.45;
+  --gk-ink: #142741;
+  --gk-muted: #485e75;
+  --gk-accent: #0757ad;
+  --gk-rule: #cbd7e3;
+  --gk-space: .62em;
+  background: white;
+  color: var(--gk-ink);
+  font-size: 10.5pt;
+  line-height: 1.32;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* Short plans without a drawing have room for a larger type size. */
+.session-gk-print-sheet.is-spacious {
+  --gk-space: 1.25em;
+  font-size: 12pt;
 }
 
 .session-gk-print-sheet :is(h1, h2, p, dl, dd) {
@@ -13,225 +25,304 @@
   color: inherit;
 }
 
-.session-gk-print-heading h1 {
-  font-size: 1.75rem;
+.session-gk-print-sheet :is(h1, h2) {
   line-height: 1.15;
+  letter-spacing: -.025em;
+  break-after: avoid;
 }
 
-.session-gk-print-heading p,
+.session-gk-print-sheet h1 { font-size: 1.85em; }
+.session-gk-print-sheet h2 { font-size: 1.25em; }
+
 .session-gk-print-sheet :is(dt, small, th) {
-  color: #475569;
-  font-weight: 650;
+  color: var(--gk-muted);
+  font-size: .8em;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.session-gk-print-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  padding-bottom: var(--gk-space);
+  border-bottom: 2px solid var(--gk-ink);
+  break-inside: avoid;
+}
+
+.session-gk-print-heading {
+  padding-right: 1em;
 }
 
 .session-gk-print-heading p {
-  margin-top: .25rem;
+  margin-top: .22em;
+  font-size: .95em;
+  font-weight: 550;
+  color: var(--gk-muted);
 }
 
-.session-gk-print-sheet :is(dt, small, th) {
-  font-size: .8rem;
-}
-
-.session-gk-print-sheet .session-gk-print-summary {
+.session-gk-print-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: .65rem 1rem;
-  padding: .75rem 0;
-  margin-block: .65rem;
-  border-block: 1px solid #cbd5e1;
-  break-inside: avoid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.session-gk-print-summary > div {
+  padding-inline: 1.25em .6em;
+  border-left: 1px solid var(--gk-rule);
 }
 
 .session-gk-print-summary dd {
-  font-weight: 700;
+  margin-top: .15em;
+  font-size: 1.16em;
+  font-weight: 750;
 }
 
-.session-gk-print-sheet .session-gk-print-focus {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  margin-bottom: .75rem;
+.session-gk-print-focus,
+.session-gk-print-fields.is-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
+  gap: 1em;
+}
+
+.session-gk-print-focus {
+  padding-block: var(--gk-space);
+  font-weight: 650;
   break-inside: avoid;
+}
+
+.session-gk-print-fields dt,
+.session-gk-print-focus dt {
+  margin-bottom: .13em;
+  break-after: avoid;
+}
+
+.session-gk-print-fields dd {
+  white-space: pre-wrap;
+  orphans: 2;
+  widows: 2;
+}
+
+.session-gk-print-fields > div + div { margin-top: .6em; }
+.session-gk-print-fields.is-compact > div { margin: 0; }
+
+.session-gk-print-principles {
+  border-left: 3px solid var(--gk-accent);
+  padding-left: .75em;
+}
+
+.session-gk-print-overview + .session-gk-print-principles {
+  margin-top: var(--gk-space);
+}
+
+.session-gk-print-block,
+.session-gk-print-requests {
+  padding-top: var(--gk-space);
+  margin-top: var(--gk-space);
+  border-top: 1px solid var(--gk-rule);
+  break-inside: avoid;
+}
+
+.session-gk-print-overview + .session-gk-print-block,
+.session-gk-print-focus + .session-gk-print-block {
+  border: 0;
+  margin-top: 0;
+}
+
+.session-gk-print-block.is-long { break-inside: auto; }
+
+.session-gk-print-block-head,
+.session-gk-print-block-head > div,
+.session-gk-print-requests > header {
+  display: flex;
+  align-items: baseline;
+  gap: .7em;
+  break-after: avoid;
+}
+
+.session-gk-print-block-head,
+.session-gk-print-requests > header {
+  justify-content: space-between;
+}
+
+.session-gk-print-block-head > div,
+.session-gk-print-block-head h2 { min-width: 0; }
+
+.session-gk-print-block-head small {
+  flex: none;
+  padding: .28em .54em;
+  border: 1px solid #b7d3ef;
+  border-radius: 4px;
+  color: #144d88;
+  background: #eef6ff;
+}
+
+.session-gk-print-sheet header strong {
+  flex: none;
+  font-weight: 750;
+  font-size: 1.12em;
 }
 
 .session-gk-print-content {
   display: flow-root;
 }
 
+.session-gk-print-content > :first-child,
+.session-gk-print-requests table {
+  margin-top: calc(var(--gk-space) * .75);
+}
+
 .session-gk-print-content [data-gk-pitch] {
   float: right;
-  width: 48%;
+  width: 32%;
+  max-height: 52mm;
   height: auto;
-  margin: .25rem 0 .5rem 1rem;
+  margin-left: 1em;
   break-inside: avoid;
-  print-color-adjust: exact;
+}
+
+.session-gk-print-content [data-gk-pitch] + dl {
+  margin-top: calc(var(--gk-space) * .75);
 }
 
 .session-gk-print-content [data-gk-pitch]:only-child {
   display: block;
   float: none;
-  width: 64%;
+  width: 50%;
+  max-height: 72mm;
   margin-inline: auto;
 }
 
-@media screen and (max-width: 640px) {
-  .session-gk-print-content [data-gk-pitch] {
-    float: none;
-    margin-inline: 0;
-    width: 100%;
-  }
-}
-
-.session-gk-print-block,
-.session-gk-print-requests {
-  padding-block: .75rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.session-gk-print-block-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: .35rem;
-  break-after: avoid;
-}
-
-.session-gk-print-block-head strong {
-  flex: none;
-}
-
-.session-gk-print-sheet h2 {
-  font-size: 1.1rem;
-  line-height: 1.25;
-  break-after: avoid;
-}
-
-.session-gk-print-fields {
-  display: grid;
-  gap: .5rem;
-}
-
-.session-gk-print-fields dt {
-  break-after: avoid;
-}
-
-.session-gk-print-fields dd {
-  white-space: pre-wrap;
-}
+.session-gk-print-content [data-gk-pitch] image { display: none; }
+.session-gk-print-content .session-gk-print-goal { display: inline; }
 
 .session-gk-print-requests table {
   width: 100%;
-  margin-top: .35rem;
-  font-variant-numeric: tabular-nums;
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: .96em;
 }
 
+.session-gk-print-requests tr { break-inside: avoid; }
+.session-gk-print-requests thead { break-after: avoid; }
+
 .session-gk-print-requests :is(th, td) {
-  padding: .35rem .5rem .35rem 0;
-  border-bottom: 1px solid #e2e8f0;
-  text-align: start;
+  text-align: left;
+  padding: calc(var(--gk-space) * .55) 8pt;
+  border-bottom: 1px solid var(--gk-rule);
+  vertical-align: middle;
 }
+
+.session-gk-print-requests th {
+  background: #edf2f7;
+  color: #354b64;
+}
+
+.session-gk-print-requests th:first-child { width: 34%; }
+.session-gk-print-requests th:nth-last-child(-n+2) { width: 16%; }
 
 .session-gk-print-requests :is(th, td):nth-last-child(-n+2) {
   text-align: center;
-  width: 17%;
+  padding-inline: .2em;
 }
 
-.session-gk-print-requests :is(th, td):first-child {
-  width: 19%;
+.session-gk-print-requests td { font-weight: 500; }
+.session-gk-print-requests td:first-child { font-weight: 650; }
+.session-gk-print-requests td:last-child { font-size: 1.08em; }
+
+/* Each interval uses the same time scale, with numeric times preserved on paper. */
+.session-gk-print-interval {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  gap: 6pt;
+  align-items: center;
+}
+
+.session-gk-print-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  letter-spacing: 0;
+  font-weight: 550;
+}
+
+.session-gk-print-scale span:first-child { text-align: left; }
+.session-gk-print-scale span:last-child { text-align: right; }
+
+.session-gk-print-track {
+  position: relative;
+  height: .54em;
+  background: #e2e9f0;
+  border-radius: 1em;
+}
+
+.session-gk-print-span {
+  position: absolute;
+  top: 0;
+  border-top: .54em solid #4279b0;
+  border-radius: 1em;
 }
 
 .session-gk-print-requests .is-handover {
-  font-weight: 750;
-  color: #124b8b;
+  background: #e9f3ff;
+  color: #084884;
 }
 
-.session-gk-print-requests tr {
-  break-inside: avoid;
+.session-gk-print-requests .is-handover td {
+  font-weight: 750;
+  border-color: #a0bddc;
+}
+
+.session-gk-print-requests .is-handover td:first-child {
+  border-left: 2pt solid var(--gk-accent);
+  padding-left: 6pt;
+}
+
+.session-gk-print-join {
+  display: inline-block;
+  color: var(--gk-accent);
+}
+
+.session-gk-print-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.session-gk-print-count > :first-child { grid-column: 2; }
+
+.session-gk-print-short {
+  justify-self: start;
+  margin-left: .48em;
+  padding: .13em .33em;
+  border: 1px solid #d9b580;
+  border-radius: .32em;
+  background: #fff5e6;
+  color: #853e05;
+  font-size: .8em;
+  font-weight: 650;
+}
+
+.session-gk-print-requests p {
+  margin-top: .65em;
+  color: var(--gk-muted);
+  font-size: .9em;
+  break-before: avoid;
+}
+
+@media screen {
+  .session-gk-print-sheet {
+    box-sizing: border-box;
+    padding: 12mm;
+    min-height: var(--session-print-height);
+    outline: 1px solid #d6dfe8;
+    border-radius: 3px;
+  }
 }
 
 @media print {
   body.is-session-printing .session-print-document.session-gk-print-document {
     width: auto !important;
-  }
-
-  .session-gk-print-sheet {
-    padding: 0;
-    font-size: 10pt;
-    line-height: 1.3;
-  }
-
-  .session-gk-print-overview {
-    display: grid;
-    grid-template-columns: 2fr 3fr;
-    align-items: center;
-    gap: 1rem;
-    border-bottom: 1px solid #cbd5e1;
-    margin-bottom: .55rem;
-    padding-bottom: .5rem;
-    break-inside: avoid;
-  }
-
-  .session-gk-print-requests {
-    break-inside: avoid;
-    padding-block: .5rem;
-    border: 0;
-  }
-
-  .session-gk-print-requests :is(th, td) {
-    padding-block: .15rem;
-    font-size: 9pt;
-  }
-
-  .session-gk-print-block {
-    break-inside: avoid;
-    padding-block: .5rem;
-  }
-
-  .session-gk-print-block.is-long {
-    break-inside: auto;
-  }
-
-  .session-gk-print-content [data-gk-pitch] {
-    width: 36%;
-    margin-block: 0;
-  }
-
-  .session-gk-print-content [data-gk-pitch] image {
-    display: none;
-  }
-
-  .session-gk-print-content .session-gk-print-goal {
-    display: inline;
-  }
-
-  .session-gk-print-fields {
-    gap: .25rem;
-  }
-
-  .session-gk-print-fields.is-compact {
-    grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
-    column-gap: 1rem;
-  }
-
-  .session-gk-print-block-head > div {
-    display: flex;
-    align-items: baseline;
-    gap: .6rem;
-  }
-
-  .session-gk-print-block-head small {
-    flex: none;
-  }
-
-  .session-gk-print-heading h1 {
-    font-size: 1.35rem;
-  }
-
-  .session-gk-print-sheet .session-gk-print-summary {
-    grid-template-columns: 1fr 2fr;
-    border: 0;
-    padding: 0;
-    margin: 0;
   }
 }

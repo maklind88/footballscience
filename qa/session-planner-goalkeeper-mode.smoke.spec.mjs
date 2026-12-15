@@ -698,12 +698,18 @@ test("GK timeline matches the coach sheet and stays readable on smaller screens"
   await expect(sheet.locator("tbody td:last-child")).toHaveText(["3", "2", "1", "0"]);
   await expect(sheet.locator(".is-handover")).toContainText("40–60 min");
   await page.evaluate(() => { window.print = () => {}; });
+  // The print root is prepared on the next animation frame, after clicking Print.
+  const printed = page.locator("body > [data-session-print-root] .session-gk-print-document");
   await root.getByRole("button", { name: "Print", exact: true }).click();
+  await expect(printed.locator(".is-handover")).toContainText("40–60 min");
   await page.pdf({ path: testInfo.outputPath("timeline.pdf"), preferCSSPageSize: true, printBackground: true });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(printed).toHaveCount(0);
   await root.getByLabel("Paper", { exact: true }).selectOption("a4");
   await expect(sheet).toHaveAttribute("data-session-print-paper", "a4");
   await root.getByRole("button", { name: "Print", exact: true }).click();
+  await expect(printed).toHaveAttribute("data-session-print-paper", "a4");
+  await expect(printed.locator(".session-gk-print-span")).toHaveCount(blocks.length);
   await page.pdf({ path: testInfo.outputPath("timeline-a4.pdf"), preferCSSPageSize: true, printBackground: true });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await root.getByRole("button", { name: "Close print preview" }).click();
@@ -714,5 +720,87 @@ test("GK timeline matches the coach sheet and stays readable on smaller screens"
   await assertTimelineAlignment();
   await timeline.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.screenshot({ path: testInfo.outputPath("timeline-mobile.png") });
+  expect(server.writes).toEqual([]);
+});
+
+test("GK print shows proportional Team intervals and shortages without exposing private details", async ({ page }, testInfo) => {
+  const day = "2026-12-11";
+  const roster = ["Keeper A", "Keeper B", "Keeper C"].map((name, i) => ({
+    name, id: `keeper-${i}`, position: "GK", participation: null,
+  }));
+  const blocks = [
+    { id: "warm-up", label: "Warm Up", title: "Warm Up", minutes: 10 },
+    { id: "one", label: "Block 1", title: "Position Specific - Technical & Passing", minutes: 15 },
+    { id: "two", label: "Block 2", title: "Possession (10v10)", minutes: 20, goalkeeperRequirement: { count: 1, inherit: false } },
+    { id: "three", label: "Block 3", title: "Big Sided Games", minutes: 30, goalkeeperRequirement: { count: 3, inherit: false } },
+    { id: "four", label: "Block 4", title: "Set Pieces", minutes: 15 },
+  ];
+  const goalkeeperPlan = {
+    postSessionNotes: "Private reflection",
+    blocks: [{ id: "crossing", title: "Crossing", minutes: 10, objective: "Read the flight of the ball.",
+      setup: "Cross from both sides.", equipment: "Balls and cones" }],
+  };
+  const server = await useSessionsCentralFixture(page, {
+    [day]: { date: day, title: "Training", blocks, goalkeeperPlan },
+  }, goalkeeperMedicalEntries(roster, [day]));
+  server.state.selectedDate = day;
+  await page.clock.setFixedTime(new Date(`${day}T16:00:00Z`));
+  await page.setViewportSize({ width: 1418, height: 900 });
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+  if (await intro.isVisible()) await intro.click();
+  const root = page.locator("#sessionPlannerWorkspace");
+  await root.getByRole("button", { name: "GK mode", exact: true }).click();
+  await expect(root.locator(".session-gk-availability dd")).toHaveText(["Not set", "Not set", "Not set"]);
+  await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
+  const dialog = root.getByRole("dialog", { name: "Print goalkeeper plan" });
+  const sheet = dialog.locator(".session-gk-print-document");
+  await expect(sheet.locator(".session-gk-print-summary dd")).toHaveText(["10 min", "Not scheduled"]);
+  await expect(sheet.locator(".is-handover, [data-gk-pitch]")).toHaveCount(0);
+  await expect(sheet.locator("tbody td:first-child")).toHaveText(["0–10 min", "10–25 min", "25–45 min", "45–75 min", "75–90 min"]);
+  await expect(sheet.locator(".session-gk-print-count > :first-child")).toHaveText(["0", "0", "1", "3", "0"]);
+  await expect(sheet.locator(".session-gk-print-short")).toHaveText(["1 short", "3 short"]);
+  await expect(sheet.locator(".session-gk-print-scale span")).toHaveText(["0′", "45′", "90′"]);
+  await expect(sheet).toContainText("3 unconfirmed goalkeepers excluded from availability.");
+  await expect(sheet.locator("tbody td:last-child")).toHaveText(["0", "0", "0", "0", "0"]);
+  await expect(sheet).not.toContainText(/Keeper [ABC]\b|Private reflection/);
+  const checkLayout = async () => {
+    for (const area of [dialog.locator(".session-print-preview-scroll"), sheet]) {
+      expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    const numbers = await sheet.locator(".session-gk-print-count > :first-child").evaluateAll((cells) =>
+      cells.map((cell) => cell.getBoundingClientRect().left));
+    expect(Math.max(...numbers) - Math.min(...numbers)).toBeLessThan(1);
+    const bars = await sheet.locator("tbody td:first-child .session-gk-print-track").evaluateAll((tracks) =>
+      tracks.map((track) => {
+        const rail = track.getBoundingClientRect();
+        const bar = track.querySelector(".session-gk-print-span").getBoundingClientRect();
+        return { width: rail.width, offset: bar.left - rail.left, length: bar.width };
+      }));
+    expect(bars).toHaveLength(blocks.length);
+    let start = 0;
+    bars.forEach(({ width, offset, length }, i) => {
+      expect(length).toBeGreaterThan(0);
+      expect(Math.abs(offset - width * start / 90)).toBeLessThan(2);
+      expect(Math.abs(length - width * blocks[i].minutes / 90)).toBeLessThan(2);
+      start += blocks[i].minutes;
+    });
+  };
+  await checkLayout();
+  await sheet.screenshot({ path: testInfo.outputPath("shortage.png") });
+  await page.evaluate(() => { window.print = () => {}; });
+  for (const paper of ["letter", "a4"]) {
+    await dialog.getByLabel("Paper", { exact: true }).selectOption(paper);
+    await expect(sheet).toHaveAttribute("data-session-print-paper", paper);
+    await dialog.getByRole("button", { name: "Print", exact: true }).click();
+    const printed = page.locator("body > [data-session-print-root]");
+    await expect(printed.locator(".session-gk-print-span")).toHaveCount(blocks.length);
+    await expect(printed).not.toContainText(/Keeper [ABC]\b|Private reflection/);
+    await page.pdf({ path: testInfo.outputPath(`shortage-${paper}.pdf`), preferCSSPageSize: true, printBackground: true });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkLayout();
   expect(server.writes).toEqual([]);
 });

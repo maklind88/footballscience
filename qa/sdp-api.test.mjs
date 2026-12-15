@@ -208,3 +208,16 @@ test("Observation links are scoped, versioned and preserve the original formal o
   assert.equal((await api.request(command)).code, 200);
   assert.deepEqual(api.writes[0].document.observations[0], { ...observation, areaId: area.id });
 });
+
+test("Experiment writes require subject delegation and the current document version", async () => {
+  const api = fixture();
+  api.snapshot.plans[staff].areas = [{ id: "a", startDate: "2026-01-01" }];
+  const command = { type: "experiment", title: "Pause", behaviour: "Wait", areaId: "a", activity: "training",
+    evidence: "Another reply", startDate: "2026-04-10", reviewDate: "2026-04-23" };
+  assert.equal((await api.request(command, { body: { staffId: other } })).code, 403);
+  assert.equal((await api.request(command, { body: { version: 8 } })).code, 409);
+  assert.equal((await api.request(command)).code, 200);
+  assert.equal(api.writes.length, 1);
+  assert.equal(api.writes[0].document.experiments[0].actorId, actor);
+  assert.equal((await api.request({ type: "reviewExperiment", id: "fake" }, { body: { staffId: other } })).code, 403);
+});

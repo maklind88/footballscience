@@ -4,6 +4,7 @@ import { selectStaff } from "../src/modules/sdp/selectors.mjs";
 import { dueSoon } from "../src/modules/sdp/reminders.mjs";
 import { calendarFile, suggestFollowUp, meetingContents } from "../src/modules/sdp/meeting.mjs";
 import { renderPage } from "../src/modules/sdp/pages.mjs";
+import { activitiesForDay, observationPlan } from "../src/modules/sdp/observation-plan.mjs";
 import { groupAttention } from "../src/modules/sdp/overview.mjs";
 import { formContents } from "../src/modules/sdp/forms.mjs";
 
@@ -108,4 +109,28 @@ test("A first conversation opens without a plan, observations or promises", () =
   assert.match(body, /Before your first conversation/);
   assert.match(body, /No new observations/);
   assert.match(body, /No open promises/);
+});
+
+test("The daily observation plan is a read-only match of today's activities with eligible focus records", () => {
+  const doc = { areas: [{ id: "a", name: "Presence", startDate: "2026-05-01", reviewDate: today, actions: "Wait" }] };
+  const m = model(doc);
+  const schedule = [{ type: "training", title: "Passing", time: "11:00", date: today, note: "Not for SDP" },
+    { type: "match", title: "Final", time: "18:00", date: today }, { type: "training", title: "Warm-up", time: "08:00", date: today },
+    { type: "training", title: "Tomorrow", date: "2026-05-11" }];
+  const activities = activitiesForDay(schedule, today);
+  assert.deepEqual(observationPlan(m), []);
+  const result = observationPlan({ ...m, activities });
+  assert.equal(result.length, 1);
+  assert.match(result[0].context, /Warm-up.*Passing/);
+  assert.doesNotMatch(JSON.stringify(result), /Not for SDP|Tomorrow|Final/);
+  const experiment = { areaId: "a", id: "trial", behaviour: "Ask first", activity: "match", status: "active",
+    startDate: today, reviewDate: today };
+  const team = model({ ...doc, experiments: [experiment] });
+  assert.deepEqual(observationPlan(team), []);
+  assert.equal(observationPlan({ ...team, activities })[0].behaviour, "Ask first");
+  assert.deepEqual(observationPlan({ ...team, activities, managed: [] }), []);
+  assert.equal(observationPlan({ ...team, activities, today: "2026-05-11" })[0].ref, "a");
+  const agreed = model({ areas: [{...doc.areas[0], actions: ""}], commitments: [
+    { id: "p", owner: "staff", areaId: "a", action: "Lead the group", dueDate: today, status: "open" }] });
+  assert.equal(observationPlan({ ...agreed, activities })[0].behaviour, "Lead the group");
 });

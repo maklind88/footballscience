@@ -6,8 +6,9 @@ import { selectScheduleEventsForDate } from "../schedule/events.mjs";
 
 function draftText(draft) {
   return [
-    "What we discussed last time", draft.last, "",
-    "What you observed", ...draft.observed, ...draft.changes, "", "Follow up", draft.followUp,
+    "What we discussed last time", draft.last, ...draft.agreements, "",
+    "What has changed?", ...draft.observed, ...draft.changes, ...draft.reviews, "", "What remains unexplored?", draft.followUp,
+    "", "What might I be missing?", draft.perspective,
     "", "Questions", ...draft.questions, "", "Possible follow-up questions", ...draft.probes,
     "", "What to observe next", draft.observe, "", "Leadership reminder", draft.reminder,
   ].join("\n");
@@ -33,9 +34,14 @@ export function guide(model, row, meeting) {
       <h3>${brief.since ? "Since your last conversation" : "Before your first conversation"}</h3>
       ${facts({ last: "Previous conversation" }, brief)}
       ${review ? facts({ summary: "Period summary · all focus areas" }, brief) : ""}
-      <h4>What you observed</h4>
+      ${brief.agreements.length ? "<h4>Previous agreements</h4>" + lines(brief.agreements) : ""}
+      <h4>What has changed?</h4>
       ${brief.observed.length ? lines(brief.observed) : empty("No new observations. Ask for a recent example.")}
       ${brief.changes.length ? "<h4>Completed actions & outcomes</h4>" + lines(brief.changes) : ""}
+      ${brief.reviews.length ? "<h4>What we learned from experiments</h4>" + lines(brief.reviews) : ""}
+      <h4>What remains unexplored?</h4>
+      <p>${e(brief.followUp)}</p>
+      ${facts({ perspective: "What might I be missing?" }, brief)}
       <h4>What you promised</h4>
       ${brief.promised.length ? lines(brief.promised) : empty("No open promises for this focus.")}
       <h4>Questions worth exploring</h4>${lines(brief.questions)}
@@ -104,9 +110,13 @@ export function meetingContents(model, row, ref, getSchedule) {
       field("time", "Start time", meeting.time, "time", "required"))}
     <small data-schedule>${e(scheduleContext(getSchedule(), meeting.date))}</small>
     ${focusSelect(row.plan, meeting.areaId)}
+    <button type="button" data-mode="start">Conversation Mode</button>
+    <section data-live-view hidden></section>
     <section data-brief>${guide(model, row, meeting)}</section>
     ${area("notes", "Conversation notes", meeting.notes, 'maxlength="12000" placeholder="Use this space during the conversation or return afterwards."')}
+    <button type="button" class="primary" data-mode="finish" hidden>Finish conversation</button>
     <details data-outcome><summary>After the meeting</summary>
+      <p class="sd-hint">Review next steps and the follow-up date, then choose Complete meeting.</p>
       ${grid(notes(meetingFields, meeting))}
       <div data-commitments></div>${button("addCommitment", "Add commitment")}
       ${field("nextDate", "Book next follow-up", meeting.nextDate || suggestFollowUp(model, row, meeting), "date")}

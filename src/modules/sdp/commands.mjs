@@ -18,6 +18,12 @@ export function buildCommand(form, dialog, complete = false) {
     ...Object.fromEntries(Object.keys(listFields).map(key => [key, lines(input[key])])),
   };
   if (type === "reflection") return { type: "private", kind: "reflection", meetingId: ref, body: reflectionBody(input) };
+  if (type === "experiment" || type === "observation") {
+    const trial = row.plan.experiments.find(item => item.id === ref);
+    if (type === "experiment") return { type, ...input, id: trial?.id, areaId: trial?.areaId || ref };
+    return trial ? { type, ...input, areaId: trial.areaId, experimentId: trial.id } : { type, ...input };
+  }
+  if (type === "reviewExperiment") return { type, ...input, id: ref, cancel: fd.has("cancel") };
   if (type === "area") {
     const item = row.areas.find(a => a.id === ref);
     return { type, ...input, slot: item?.slot || ref, id: item?.id, strength: fd.has("strength") };

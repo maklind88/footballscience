@@ -18,7 +18,7 @@
   --sd-border: var(--fs-border, #d4dae1);
   --sd-muted: color-mix(in srgb, var(--sd-ink) 68%, var(--sd-paper));
   color: var(--sd-ink);
-  font-size: .92rem;
+  font-size: .96rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -112,9 +112,9 @@
 .sdp .sd-split { grid-template-columns: minmax(0, 1.85fr) minmax(18.5rem, 1fr); }
 .sdp .sd-panel {
   background: var(--sd-paper);
-  border: 1px solid var(--sd-border);
-  border-radius: 1rem;
-  padding: clamp(.95rem, 1.6vw, 1.45rem);
+  border: 0;
+  border-radius: 1.1rem;
+  padding: clamp(1rem, 1.9vw, 1.65rem);
 }
 .sdp .sd-panel > .sd-line { margin-bottom: .7rem; }
 .sdp .sd-panel > .sd-line:not(:first-child) { margin-top: 2rem; }
@@ -123,12 +123,13 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 2.4rem;
-  width: 2.4rem;
+  height: 2.85rem;
+  width: 2.85rem;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--sd-soft);
-  font-size: .8rem;
+  background: color-mix(in srgb, var(--sd-accent) 8%, var(--sd-paper));
+  color: var(--sd-accent);
+  font-size: .86rem;
   font-weight: 650;
   flex-shrink: 0;
 }
@@ -163,7 +164,7 @@
 .sdp .sd-timeline li { position: relative; padding: 0 0 1.4rem 1.3rem; margin: 0; border-left: 1px solid var(--sd-border); }
 .sdp .sd-timeline li::before {
   content: ""; position: absolute; top: .3rem; left: -.28rem; width: .5rem; height: .5rem;
-  background: var(--sd-muted); border-radius: 50%; box-shadow: 0 0 0 4px var(--sd-paper);
+  background: var(--sd-accent); border-radius: 50%; box-shadow: 0 0 0 4px var(--sd-paper);
 }
 .sdp dialog {
   background: var(--sd-paper);
@@ -230,7 +231,7 @@
   .sdp dialog footer button { padding-inline: .48rem; font-size: .8rem; }
 }
 
-.sdp .sd-identity .sd-avatar { width: 3.6rem; height: 3.6rem; font-size: 1rem; }
+.sdp .sd-identity .sd-avatar { width: 4.4rem; height: 4.4rem; font-size: 1.24rem; }
 .sdp .sd-identity h2 { font-size: clamp(1.4rem, 2vw, 1.85rem); margin-bottom: .25rem; }
 .sdp .sd-portrait {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem;
@@ -274,3 +275,71 @@
 .sdp .sd-leadership small { font-weight: 450; }
 .sdp .sd-review article { margin-top: .65rem; border-top: 1px solid var(--sd-border); padding: .75rem 0; }
 .sdp .sd-review p { margin-top: .3rem; }
+
+.sdp .sd-in-session :is(header, footer),
+.sdp .sd-in-session .sd-fields > :not([data-live-view], label:has([name="notes"]), [data-mode="finish"]) {
+  display: none;
+}
+.sdp .sd-in-session [data-live-view] { margin: 0; }
+.sdp [data-outcome] { scroll-margin-top: 6rem; }
+
+.sdp .sd-identity { gap: 1.2rem; }
+.sdp .sd-directory .sd-person strong, .sdp .sd-row strong { font-size: .97rem; }
+.sdp .sd-directory .sd-person small { margin-top: .2rem; }
+.sdp .sd-dashboard { gap: clamp(1rem, 2vw, 1.6rem); }
+.sdp .sd-day .sd-empty { border: none; padding: 0 0 .45rem; }
+.sdp .sd-watch { margin: 1.45rem 0 1.8rem; }
+.sdp .sd-watch h3 { font-size: 1.05rem; letter-spacing: -.02em; }
+.sdp .sd-watch > .sd-line { margin-bottom: .65rem; }
+.sdp .sd-watch article, .sdp .sd-trials article { border-top: 1px solid var(--sd-border); padding-top: 1rem; }
+.sdp .sd-watch article + article, .sdp .sd-trials article + article { margin-top: .7rem; }
+.sdp .sd-watch article p, .sdp .sd-trials article p { margin: .65rem 0 .35rem; }
+.sdp .sd-trials { margin-top: .8rem; }
+.sdp .sd-trials h4 { margin: 0; }
+.sdp .sd-trials article .sd-tools { margin-block: .7rem; }
+.sdp .sd-trials + .sd-tools { border-top: 1px solid var(--sd-border); margin-top: .7rem; padding-top: .3rem; }
+.sdp .sd-timeline { margin-block: 1.4rem 0; }
+.sdp .sd-timeline strong { font-size: 1.025rem; margin: .2rem 0; }
+.sdp .sd-timeline p { max-width: 70ch; line-height: 1.6; }
+.sdp .sd-timeline li:last-child { border-left-color: transparent; }
+.sdp .sd-timeline li { padding: 0 0 1.8rem 1.45rem; }
+.sdp .sd-passport { margin-top: 1.6rem; }
+.sdp .sd-passport article { padding-bottom: .75rem; }
+.sdp .sd-passport article h4 { font-size: 1rem; color: var(--sd-accent); }
+.sdp .sd-passport dl { margin: .65rem 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+.sdp .sd-passport dl > div { border-top: 1px solid var(--sd-border); padding: .8rem 0 0; }
+.sdp .sd-passport dt { font-weight: 630; color: var(--sd-ink); }
+.sdp .sd-passport dd { font-weight: 430; font-size: .91rem; margin-top: .4rem; }
+.sdp .sd-passport summary { font-size: .8rem; color: var(--sd-accent); }
+.sdp .sd-passport p small { margin-top: .22rem; }
+.sdp .sd-report dl { grid-template-columns: 1fr; gap: .8rem; }
+.sdp .sd-report dl > div { display: grid; grid-template-columns: 26% 1fr; gap: 1rem; }
+.sdp .sd-report dd { margin-top: 0; }
+.sdp .sd-insights :is(h3, h4) { margin: 1.4rem 0 .5rem; }
+.sdp .sd-insights small { margin-top: .35rem; }
+.sdp .sd-insights details { margin-block: .3rem; }
+.sdp .sd-intention, .sdp .sd-agreements { margin-top: 1rem; padding: .9rem 1.1rem; border-radius: .75rem; background: var(--sd-soft); }
+.sdp .sd-intention strong { margin-bottom: .2rem; }
+.sdp .sd-review { margin-top: 1.7rem; }
+.sdp .sd-live-questions { margin: 1.3rem 0; padding-left: 1.5rem; }
+.sdp .sd-live-questions li { font-size: clamp(1rem, 1.45vw, 1.15rem); font-weight: 560; padding-left: .3rem; }
+.sdp .sd-live-questions li + li { margin-top: .7rem; }
+.sdp .sd-live-questions li::marker { color: var(--sd-accent); font-weight: 630; }
+.sdp .sd-agreements p { margin-top: .2rem; }
+.sdp .sd-in-session textarea { min-height: clamp(6rem, 15dvh, 12rem); font-size: 1rem; }
+.sdp .sd-in-session [data-mode=finish] { display: block; margin-inline-start: auto; }
+.sdp [data-mode=start] { color: var(--sd-accent); }
+@media (max-width: 970px) {
+  .sdp .sd-passport:not(.sd-report) dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .sdp .sd-identity .sd-avatar { width: 3.65rem; height: 3.65rem; }
+  .sdp .sd-next .sd-tools { align-items: stretch; width: 100%; }
+  .sdp .sd-next .sd-tools button { flex: 1 1 7rem; }
+  .sdp .sd-next .sd-tools button.primary { flex-basis: 100%; }
+  .sdp .sd-passport:not(.sd-report) dl, .sdp .sd-report dl > div { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  .sdp .sd-live-questions { margin-block: 1rem; }
+  .sdp .sd-in-session [data-mode=finish] { width: 100%; }
+  .sdp .sd-in-session [data-mode=back] { padding-block: .2rem; min-height: 2rem; }
+  .sdp .sd-directory .sd-person { grid-column: 1 / -1; }
+}

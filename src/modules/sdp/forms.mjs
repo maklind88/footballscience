@@ -1,3 +1,5 @@
+import { seasonSummary } from "./passport.mjs";
+import { experimentEditor, observationContext } from "./experiments.mjs";
 import { areaFields, listFields, profileFields, statuses, owners } from "./library.mjs";
 import { area, button, check, displayDate, e, field, focusSelect, grid, lines, notes, select, unique } from "./ui.mjs";
 import { shiftMonths } from "./process.mjs";
@@ -72,6 +74,7 @@ export function commitmentFields(plan, today, prefix = "") {
 
 export function formContents(model, row, type, ref) {
   if (["competency", "competencyEdit", "taxonomy", "template"].includes(type)) return libraryDialog(model, type, ref);
+  if (type === "passport") return ["Season summary", seasonSummary(model, row, ref), ""];
   if (type === "leadership") return ["My leadership", leadershipSummary(model), ""];
   const { plan, staff } = row;
   switch (type) {
@@ -94,12 +97,13 @@ export function formContents(model, row, type, ref) {
     case "linkObservation": return ["Link observation to focus",
       `<p>${e(plan.observations.find(o => o.id === ref)?.observation)}</p>` +
       select("areaId", "Development area", [["", "Choose a focus"], ...row.areas.map(a => [a.id, a.name])], "", "required"), "Link to focus"];
+    case "experiment": case "reviewExperiment": return experimentEditor(row, type, ref, model.today);
     case "observation": return ["Add observation",
       area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Capture one moment in their own words or actions."') +
       `<div class="sd-tools"><button type="button" data-dictate hidden>Dictate</button>
       <small data-speech-status role="status">Type or use your keyboard’s dictation.</small></div>` +
-      grid(focusSelect(plan) + field("date", "Date", model.today, "date", "required")) +
-      `<small>Save as General to link a focus later. This observation is part of the formal record.</small>
+      observationContext(row, ref, model.today) +
+      `<small>This observation is part of the formal record.</small>
       <details><summary>Reflection, question or evidence</summary>${area("reflection", "Observer’s reflection · formal record")}
         ${field("question", "Follow-up question")}${field("attachment", "Video, image or document · up to 50 MB", "", "file",
           'accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm"')}</details>`, "Save observation"];

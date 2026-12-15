@@ -1,4 +1,5 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
+import { activitiesForDay } from "./observation-plan.mjs";
 import { selectStaff } from "./selectors.mjs";
 import { renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
@@ -68,7 +69,8 @@ export function mount(root, context) {
       if (editor) return;
       const seasons = model?.teamId === data.teamId ? model.seasons : await client.seasons(data.teamId);
       if (!current() || version !== revision || editor) return;
-      const next = selectStaff({ ...data, seasons }, today());
+      const day = today();
+      const next = selectStaff({ ...data, seasons, activities: activitiesForDay(getSchedule(), day) }, day);
       if (background && model && JSON.stringify(next) === JSON.stringify(model)) return;
       model = next;
       paint(notice);
@@ -108,7 +110,7 @@ export function mount(root, context) {
     }
   }
   async function save(form, complete) {
-    if (editor.type === "leadership" || (editor.type === "observation" && !editor.row)) return;
+    if (["leadership", "passport"].includes(editor.type) || (editor.type === "observation" && !editor.row)) return;
     editor.stopSpeech?.();
     const command = buildCommand(form, editor, complete);
     const id = editor.row?.staff.id;
@@ -181,7 +183,7 @@ export function mount(root, context) {
       }
       return lock(async () => {
         if (action === "suggest") {
-          const result = await client.send(model, staffId, { type: "prepare", meetingId, templateId: fields.templateId.value });
+          const result = await client.send(model, staffId, { type: "prepare", meetingId, areaId: fields.areaId.value, templateId: fields.templateId.value });
           if (!current() || editor !== original || !source.isConnected || editor.row.staff.id !== staffId) return;
           showSuggestions(editor, result);
           message("");
@@ -218,6 +220,7 @@ export function mount(root, context) {
   }, { signal });
   root.addEventListener("submit", event => {
     event.preventDefault();
+    if (editor?.el.classList.contains("sd-in-session")) return;
     lock(() => save(event.target, event.submitter?.name === "finish"));
   }, { signal });
   root.addEventListener("change", event => { if (event.target.tagName === "SELECT") filter(event.target); }, { signal });

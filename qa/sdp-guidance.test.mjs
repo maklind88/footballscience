@@ -132,3 +132,20 @@ test("profile-only preparation selects an initial conversation and uses the exis
   const local = prepareConversation({ staff, plan: {}, today: "2026-01-01" });
   assert.match(local.questions.join(" "), /Analyst/);
 });
+
+test("Optional questions respect the selected focus and never take experiment records or another focus", async t => {
+  const { calls } = setup(t);
+  const doc = structuredClone(plan);
+  doc.areas[0].actions = "Leave a pause";
+  doc.areas.push({ id: "other", name: "PRIVATE" });
+  doc.meetings.push({ id: "different", date: "2024-06-06", status: "completed", areaId: "other", actions: "PRIVATE" });
+  doc.observations[0].areaId = "focus-id";
+  doc.observations.push({ areaId: "other", date: "2024-06-09", observation: "PRIVATE" });
+  doc.experiments = [{ behaviour: "PRIVATE", support: "PRIVATE" }];
+  await suggest({ ...input, plan: doc, command: { ...input.command, areaId: "focus-id" } });
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(calls[0].options.body, /PRIVATE/);
+  const context = JSON.parse(JSON.parse(calls[0].options.body).messages[1].content);
+  assert.equal(context.areas[0].observableBehaviour, "Leave a pause");
+  assert.match(context.documentedObservations[0], /Asked a question/);
+});

@@ -31,12 +31,15 @@ function saveArea(state, input) {
     strength: input.strength === true,
   };
   check(area.reviewDate >= area.startDate, "Review date must be on or after the start date.");
+  check(!plan.experiments.some(x => x.areaId === area.id && x.startDate < area.startDate),
+    "The focus must start on or before its first experiment.");
   check(!plan.areas.some(a => !a.archivedAt && a.id !== area.id &&
     (a.name.toLowerCase() === area.name.toLowerCase() || (area.competencyId && a.competencyId === area.competencyId))),
     "Choose a different focus for each development area.");
   plan.areas = upsert(plan.areas, area);
   history(state, "Area", previous ? "Focus updated" : "Focus identified", [area.name, area.desired, area.actions].filter(Boolean).join("\n"),
     area.id, previous ? state.today : area.startDate);
+  if (!previous && area.current) plan.history.at(-1).startingPoint = area.current;
   if (area.status !== (previous?.status || statuses[0])) {
     history(state, "Status", area.name, (previous?.status || statuses[0]) + " → " + area.status, area.id);
     if (area.status === "Established") history(state, "Milestone", "Established · " + area.name, area.evidence, area.id);
@@ -47,12 +50,52 @@ function saveArea(state, input) {
 function archive(state, input) {
   const area = existing(state.plan.areas, input.id);
   check(!area.archivedAt, "This focus is already archived.");
+  check(!state.plan.experiments.some(x => x.areaId === area.id && x.status === "active"),
+    "Review or end the active experiments before archiving this focus.");
   area.archivedAt = state.now;
   history(state, "Completed", area.name, [area.status, area.evidence, text(input.details)].filter(Boolean).join("\n"), area.id);
 }
 
 function link(plan, id) {
   return id ? existing(plan.areas, id).id : "";
+}
+
+function saveExperiment(state, input) {
+  const { plan, now, actorId } = state;
+  const previous = input.id && existing(plan.experiments, input.id);
+  const focus = existing(plan.areas, input.areaId);
+  check(!focus.archivedAt && (!previous || (previous.status === "active" && previous.areaId === focus.id)),
+    "Choose an active focus and experiment.");
+  const item = {
+    id: previous?.id || crypto.randomUUID(), areaId: focus.id, status: "active",
+    createdAt: previous?.createdAt || now, actorId: previous?.actorId || actorId,
+    title: text(input.title, 160, true), period: text(input.period, 180),
+    behaviour: text(input.behaviour, 1200, true), evidence: text(input.evidence, 1200, true),
+    support: text(input.support, 1200), activity: oneOf(input.activity, ["training", "match", "meeting", "any"]),
+    startDate: date(input.startDate), reviewDate: date(input.reviewDate),
+  };
+  check(item.startDate >= focus.startDate && item.reviewDate >= item.startDate,
+    "Start on or after the focus start date and review on or after the experiment starts.");
+  check(!plan.observations.some(o => o.experimentId === item.id && o.date < item.startDate),
+    "The start date cannot move past a linked observation.");
+  plan.experiments = upsert(plan.experiments, item);
+  history(state, "Experiment", item.title, [previous ? "Updated" : "Planned", item.behaviour, item.evidence,
+    item.startDate + " – " + item.reviewDate].join("\n"), focus.id, state.today, item.id);
+}
+
+function reviewExperiment(state, input) {
+  const trial = existing(state.plan.experiments, input.id);
+  check(trial.status === "active", "This experiment is already closed.");
+  trial.status = input.cancel === true ? "cancelled" : "completed";
+  trial.reviewedAt = state.now;
+  trial.reviewedBy = state.actorId;
+  trial.happened = text(input.happened, 4000, true);
+  check(trial.status === "cancelled" || trial.startDate <= state.today, "This experiment has not started yet.");
+  trial.learned = text(input.learned, 4000, trial.status === "completed");
+  trial.keep = text(input.keep);
+  trial.change = text(input.change);
+  history(state, "Experiment review", trial.title, [trial.status === "completed" ? "Completed" : "Ended early",
+    trial.happened, trial.learned, trial.keep, trial.change].filter(Boolean).join("\n"), trial.areaId, state.today, trial.id);
 }
 
 function addObservation(state, input) {
@@ -62,6 +105,13 @@ function addObservation(state, input) {
     observation: text(input.observation, 4000, true), reflection: text(input.reflection), question: text(input.question),
     actorId: state.actorId,
   };
+  check(item.date <= state.today, "An observation cannot be in the future.");
+  if (input.experimentId) {
+    const trial = existing(plan.experiments, input.experimentId);
+    check(trial.status === "active" && trial.areaId === item.areaId && item.date >= trial.startDate,
+      "Choose an active experiment in this focus and check the observation date.");
+    item.experimentId = trial.id;
+  }
   if (input.attachment) {
     const { id, name, mime, size } = input.attachment;
     check(Number.isSafeInteger(size) && size > 0 && size <= 50 * 1024 ** 2);
@@ -186,6 +236,8 @@ export function applyCommand({ document = {}, command, actorId, now, library = {
       break;
     case "area": saveArea(state, command); break;
     case "archive": archive(state, command); break;
+    case "experiment": saveExperiment(state, command); break;
+    case "reviewExperiment": reviewExperiment(state, command); break;
     case "observation": addObservation(state, command); break;
     case "linkObservation": linkObservation(state, command); break;
     case "meeting": recordMeeting(state, command); break;

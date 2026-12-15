@@ -197,3 +197,20 @@ test("A focused conversation separates dated observations and commitment outcome
   assert.match(guide.changes[0], /Player answered/);
   assert.doesNotMatch(JSON.stringify(guide), /STALE|OTHER|FUTURE|PRIVATE/);
 });
+
+test("A later meeting about another focus cannot hide evidence or replace an individual agreement", () => {
+  const plan = { areas: [{ id: "a", actions: "Try this\nAsk a player first", competencyId: "x" }],
+    meetings: [meeting("one", "2026-12-01", "monthly", "completed", { areaId: "a", actions: "Wait for a reply" }),
+      meeting("two", "2026-12-08", "monthly", "completed", { areaId: "b", notes: "Different topic" })],
+    experiments: ["a", "b"].map(areaId => ({ areaId, title: "Goal " + areaId, status: "completed",
+      reviewedAt: "2026-12-05T12:00:00Z", learned: "The pause helped" })),
+    observations: [{ areaId: "a", date: "2026-12-05", observation: "Player explained", question: "Who else spoke?" }] };
+  const result = brief(plan, { areaId: "a", templateId: "monthly", date: today },
+    { competencies: [{id: "x", behaviours: ["Generic prompt"]}] });
+  assert.equal(result.since, "2026-12-01");
+  assert.match(result.observe, /Ask a player first/);
+  assert.match(result.observed[0], /Player explained/);
+  assert.deepEqual(result.reviews, ["2026-12-05 · Goal a · The pause helped"]);
+  assert.match(result.followUp, /Who else spoke/);
+  assert.doesNotMatch(JSON.stringify(result), /Different topic|Generic prompt/);
+});

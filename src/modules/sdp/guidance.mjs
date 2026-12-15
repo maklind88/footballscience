@@ -36,8 +36,9 @@ function followUps(open, areas, observations, today) {
   for (const area of areas) {
     if (area.reviewDate) rows.push(excerpt(area.name) + " · review " + area.reviewDate);
   }
-  const question = observations.find(o => o.question);
-  if (question) rows.push("Recorded question · " + excerpt(question.question));
+  for (const question of unique(observations.map(o => o.question)).slice(0, 4)) {
+    rows.unshift("Recorded question · " + excerpt(question, 220));
+  }
   return rows.join("\n") || "No open follow-ups recorded. Ask what needs attention now.";
 }
 
@@ -114,11 +115,17 @@ export function prepareConversation({ plan, staff = {}, meeting, templates = def
   const completed = (plan.meetings || []).filter(m => m.status === "completed" && m.date <= date &&
     m.id !== target.id && (m.date !== target.date || !target.time || m.time < target.time)).sort(recentFirst);
   const matches = item => !target.areaId || item.areaId === target.areaId;
-  const since = completed[0]?.date || "";
+  // A later meeting on a different focus must not move this starting point.
+  const last = completed.find(matches) || completed.find(m => !m.areaId);
+  const since = last?.date || "";
   // Observations have no time. Include the conversation date and show dates explicitly.
   const observations = (plan.observations || []).filter(o => o.date <= date && matches(o)).reverse().sort(recentFirst);
   const recent = observations.filter(o => o.date >= since);
   const changes = outcomes(plan, matches, since, date);
+  const reviews = (plan.experiments || []).filter(x => x.status === "completed" && matches(x) &&
+    x.reviewedAt?.slice(0, 10) >= since && x.reviewedAt.slice(0, 10) <= date)
+    .sort((a,b) => b.reviewedAt.localeCompare(a.reviewedAt)).slice(0, 3)
+    .map(x => x.reviewedAt.slice(0, 10) + " · " + excerpt(x.title) + " · " + excerpt(x.learned, 220));
   const open = (plan.commitments || []).filter(c => c.status === "open").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const areas = (plan.areas || []).filter(a => !a.archivedAt);
   const area = target.areaId ? plan.areas?.find(a => a.id === target.areaId) :
@@ -127,16 +134,22 @@ export function prepareConversation({ plan, staff = {}, meeting, templates = def
   const myPart = relevant.filter(c => actorId ? isMyCommitment(c, staff.id, actorId) : c.owner !== "staff");
   const competency = competencies.find(c => c.id === area?.competencyId);
   const observation = recent[0];
-  const behaviour = competency?.behaviours?.[0] || area?.actions || area?.desired;
+  const experiment = (plan.experiments || []).find(x => x.status === "active" && x.areaId === area?.id &&
+    x.startDate <= date && date <= x.reviewDate);
+  const behaviour = experiment?.behaviour || area?.actions?.trim().split("\n").filter(Boolean).at(-1) || area?.desired || competency?.behaviours?.[0];
   const support = myPart[0];
   const profile = plan.profile || {};
   return {
-    last: previousConversation(completed[0]),
-    since, changes,
-    observed: recent.slice(0, 5).map(o => [o.date, excerpt(o.observation, 220), o.question && excerpt(o.question)].filter(Boolean).join(" · ")),
+    last: previousConversation(last),
+    agreements: unique([last?.decisions, last?.actions]).map(line => excerpt(line, 220)),
+    questionsToRevisit: unique(recent.map(o => o.question)).slice(0, 4).map(q => excerpt(q, 220)),
+    perspective: observation ? "What might the person who was there have noticed that you missed? Ask before interpreting the observation." :
+      "Whose perspective would help you understand this focus? Ask for their example first.",
+    since, changes, reviews,
+    observed: recent.slice(0, 5).map(o => [o.date, excerpt(o.observation, 220)].filter(Boolean).join(" · ")),
     promised: myPart.map(c => c.dueDate + " · " + excerpt(c.action)),
     followUp: followUps(relevant, areas.filter(a => !target.areaId || a.id === target.areaId), recent, today),
-    questions: conversationQuestions({ profile, staff, area, competency, open: relevant, observation, template, last: completed[0] }),
+    questions: conversationQuestions({ profile, staff, area, competency, open: relevant, observation, template, last }),
     probes: [
       area?.desired ? "How would you recognise " + quote(area.desired) + " in a real situation?" : "What happened just before that?",
       area?.why ? "What makes " + quote(area.why) + " important to you now?" : "What other explanation might fit?",

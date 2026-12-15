@@ -1,4 +1,5 @@
 import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { leadershipInsights } from "./leadership-insights.mjs";
 import { isMyCommitment } from "./selectors.mjs";
 import { area, displayDate, e, empty, select, unique } from "./ui.mjs";
 import { reflectionQuestions } from "./guidance.mjs";
@@ -42,11 +43,14 @@ export function leadershipEntries({ managed, privateNotes, actorId }) {
 export function leadershipSummary(model, selected) {
   const seasons = model.seasons || [];
   const entries = leadershipEntries(model);
-  const years = unique([model.today, ...entries.map(item => item.date)].map(date => date.slice(0, 4))).sort().reverse();
+  const dates = model.managed.flatMap(({ plan }) => [...plan.observations.filter(o => o.actorId === model.actorId),
+    ...plan.meetings.filter(m => m.status === "completed" && m.managerId === model.actorId)].map(i => i.date));
+  const years = unique([model.today, ...dates, ...entries.map(item => item.date)].map(date => date.slice(0, 4))).sort().reverse();
   const current = seasons.find(s => isDateInHomeSeason(model.today, s));
   const key = selected ?? current?.id ?? model.today.slice(0, 4);
   const season = seasons.find(s => s.id === key);
-  const visible = entries.filter(item => season ? isDateInHomeSeason(item.date, season) : item.date.startsWith(key));
+  const includes = date => season ? isDateInHomeSeason(date, season) : date.startsWith(key);
+  const visible = entries.filter(item => includes(item.date));
   function group(kind, label, message) {
     const records = visible.filter(item => item.kind === kind);
     if (kind === "open") records.reverse();
@@ -57,6 +61,7 @@ export function leadershipSummary(model, selected) {
   }
   return `<span class="sd-eyebrow">Private · Only you</span>
     ${select("leadershipSeason", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], key)}
+    ${leadershipInsights(model, visible, includes)}
     <p class="sd-hint">Reflections use the conversation date when available. Open commitments use their due date and completed ones use their completion date.</p>
     ${group("reflection", "My reflections", "After a conversation, choose Leadership reflection to add your own notes.")}
     ${group("open", "Still to do", "No open promises due in this period.")}

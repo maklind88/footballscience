@@ -29,7 +29,7 @@ function directory({ rows, today }, f) {
     ${filter("manager", "Manager", [...new Map(rows.filter(r => r.staff.managerId)
       .map(r => [r.staff.managerId, r.staff.managerName]))], f)}
     ${filter("follow", "Follow-up", [["overdue", "Overdue"], ["plan", "No plan"], ["meeting", "Meeting needed"],
-      ["review", "Review due soon"], ["commitment", "Open commitment"]], f)}</div>
+      ["review", "Review due soon"], ["experiment", "Experiment review"], ["commitment", "Open commitment"]], f)}</div>
     <section class="sd-panel sd-directory">
     <div class="sd-columns sd-labels"><span>Staff member</span><span>Department / Manager</span>
       <span>Primary focus</span><span>Secondary focus</span><span>Last meeting</span><span>Next meeting</span></div>

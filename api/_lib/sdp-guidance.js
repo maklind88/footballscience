@@ -41,8 +41,12 @@ function selectContext({ plan, staff, command }, library, clean, nextMeeting) {
   const template = library.templates.find(t => t.id === templateId);
   if (!template) return null;
   const cutoff = selected?.date && selected.date < today ? selected.date : today;
-  const last = meetings.filter(m => m.status === "completed" && m.id !== selected?.id && m.date <= cutoff &&
-    (m.date !== selected?.date || m.time < selected.time)).sort(newest)[0];
+  const focus = command.areaId ?? selected?.areaId;
+  if (focus && !plan.areas?.some(a => a.id === focus && !a.archivedAt)) return null;
+  const matches = entry => !focus || entry.areaId === focus;
+  const completed = meetings.filter(m => m.status === "completed" && m.id !== selected?.id && m.date <= cutoff &&
+    (m.date !== selected?.date || m.time < selected.time)).sort(newest);
+  const last = completed.find(matches) || completed.find(m => !m.areaId);
   const profile = plan.profile || {};
   return {
     conversation: clean(template.name),
@@ -50,19 +54,19 @@ function selectContext({ plan, staff, command }, library, clean, nextMeeting) {
     ambitions: clean(profile.ambitions),
     strengths: clean(profile.strengths),
     support: clean(profile.support),
-    areas: (plan.areas || []).filter(a => !a.archivedAt).slice(0, 2).map(a => {
+    areas: (plan.areas || []).filter(a => !a.archivedAt && (!focus || a.id === focus)).slice(0, 2).map(a => {
       const competency = library.competencies.find(c => c.id === a.competencyId);
       return {
         focus: clean(a.name), desired: clean(a.desired), practice: clean(a.actions), evidence: clean(a.evidence),
         review: a.reviewDate <= today ? "due" : "upcoming",
-        observableBehaviour: clean(competency?.behaviours?.[0]),
+        observableBehaviour: clean(a.actions?.trim().split("\n").at(-1) || competency?.behaviours?.[0]),
         exampleQuestion: clean(competency?.questions?.[0]),
       };
     }),
     previousMeeting: last ? { discovery: clean(last.discovery), decisions: clean(last.decisions), actions: clean(last.actions) } : null,
-    documentedObservations: (plan.observations || []).filter(o => o.date <= cutoff).sort(newest)
+    documentedObservations: (plan.observations || []).filter(o => matches(o) && o.date <= cutoff && (!last || o.date >= last.date)).sort(newest)
       .slice(0, 3).map(o => clean(o.observation)),
-    outstanding: (plan.commitments || []).filter(c => c.status === "open").sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    outstanding: (plan.commitments || []).filter(c => matches(c) && c.status === "open").sort((a, b) => a.dueDate.localeCompare(b.dueDate))
       .slice(0, 4).map(c => ({ owner: clean(c.owner), action: clean(c.action), due: c.dueDate < today ? "overdue" : "upcoming" })),
   };
 }

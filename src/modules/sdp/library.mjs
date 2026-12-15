@@ -32,5 +32,5 @@ export function resolveLibrary(library = {}) {
 }
 
 export function asPlan(doc) {
-  return { version: 0, managerId: "", profile: {}, areas: [], meetings: [], observations: [], commitments: [], history: [], ...doc };
+  return { version: 0, managerId: "", profile: {}, areas: [], experiments: [], meetings: [], observations: [], commitments: [], history: [], ...doc };
 }

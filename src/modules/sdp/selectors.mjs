@@ -34,6 +34,9 @@ export function selectStaff(data, today) {
       for (const area of areas.filter(a => a.reviewDate <= horizon)) {
         add("review", "area", "Review " + area.name, area.reviewDate, area.id);
       }
+      for (const trial of plan.experiments.filter(x => x.status === "active" && x.reviewDate <= horizon)) {
+        add("experiment", "reviewExperiment", "Review experiment · " + trial.title, trial.reviewDate, trial.id);
+      }
       for (const item of open) {
         const mine = isMyCommitment(item, staff.id, data.actorId);
         add("commitment", "followUp", item.action, item.dueDate, item.id, mine);

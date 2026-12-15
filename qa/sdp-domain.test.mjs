@@ -281,3 +281,36 @@ test("Linking a quick observation preserves the original evidence, authorship an
   assert.throws(() => run(updated, cmd));
   assert.throws(() => run(run(plan, { type: "archive", id: cmd.areaId }), cmd));
 });
+
+test("Experiments, reviews and evidence are scoped to one active focus, never rating the person", () => {
+  let plan = run({}, area);
+  const areaId = plan.areas[0].id;
+  const trial = { type: "experiment", areaId, title: "Wait", behaviour: "Observe a pause", evidence: "Second reply",
+    startDate: today, reviewDate: "2026-09-17", activity: "training", actorId: "fake", status: "completed" };
+  rejects({ ...trial, areaId: "unrelated" }, plan);
+  rejects({ ...trial, reviewDate: "2026-09-09" }, plan);
+  plan = run(plan, trial);
+  const { id, status, actorId: author } = plan.experiments[0];
+  assert.equal(author, actorId);
+  assert.equal(status, "active");
+  const observation = { type: "observation", date: today, observation: "Player answered twice", experimentId: id, areaId };
+  rejects({ ...area, id: areaId, startDate: "2026-09-11" }, plan);
+  rejects({ ...observation, date: "2026-09-11" }, plan);
+  rejects({ ...observation, areaId: "" }, plan);
+  rejects({ ...observation, experimentId: "fake" }, plan);
+  plan = run(plan, observation);
+  assert.equal(plan.observations[0].experimentId, id);
+  rejects({ ...trial, id, startDate: "2026-09-12" }, plan);
+  rejects({ type: "archive", id: areaId }, plan);
+  const review = { type: "reviewExperiment", id, happened: "Two replies", learned: "Wait", keep: "Pause", change: "Timing" };
+  const future = run({ areas: plan.areas }, { ...trial, startDate: "2026-09-12" });
+  const early = { ...review, id: future.experiments[0].id };
+  rejects(early, future);
+  assert.equal(run(future, { ...early, cancel: true }).experiments[0].learned, "Wait");
+  plan = run(plan, review);
+  assert.equal(plan.experiments[0].learned, "Wait");
+  assert.equal(plan.areas[0].status, "Identified");
+  rejects(review, plan);
+  rejects(observation, plan);
+  assert.equal(run(plan, { type: "archive", id: areaId }).experiments[0].status, "completed");
+});

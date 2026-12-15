@@ -1,3 +1,4 @@
+import { watchPanel } from "./observation-plan.mjs";
 import { avatar, button, displayDate, e, empty, filter, header } from "./ui.mjs";
 
 export function groupAttention(model, filterBy = "") {
@@ -52,7 +53,7 @@ export function overview(model, filters) {
       ${entries.map(item => row(item, today)).join("") || empty(none)}</section>`;
   };
   const controls = filter("attention", "Show", [["due", "Due now"], ["mine", "My commitments"],
-    ["meeting", "Meetings"], ["review", "Reviews"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
+    ["meeting", "Meetings"], ["review", "Reviews"], ["experiment", "Experiments"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
   const pending = Object.values(items).some(entries => entries.length);
   const personal = items.mine.filter(i => i.date <= today).length;
   const dueMessage = personal ? `${personal} due or overdue under My commitments.` : "No follow-ups due today.";
@@ -60,6 +61,7 @@ export function overview(model, filters) {
     <section class="sd-panel sd-day">
       ${header("Requires Attention", controls)}
       ${list("Today", items.today, dueMessage)}
+      ${!group ? watchPanel(model) : ""}
       ${list("This week", items.week, "No other follow-ups in the next seven days.")}
       ${items.later.length ? `<details><summary>Later · ${items.later.length}</summary>${items.later.map(i => row(i, today)).join("")}</details>` : ""}
       ${startingPoints(items, group)}
@@ -73,7 +75,7 @@ export function overview(model, filters) {
       ${feedback}
       <button type="button" data-action="leadership" class="sd-panel sd-leadership">
         <span class="sd-eyebrow">Private · Only you</span><strong>My leadership ›</strong>
-        <small>Review your reflections and commitments by season</small></button>
+        <small>See who needs a check-in and what to try next month</small></button>
       <details class="sd-panel sd-numbers"><summary>Team summary · ${rows.length} staff</summary>
         <dl class="sd-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
       </details>

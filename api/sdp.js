@@ -35,7 +35,7 @@ function snapshotView(snapshot) {
       continue;
     }
     plans[row.id] = {
-      profile: {}, sharedFeedback: "", areas: [], meetings: [], observations: [], commitments: [], history: [], ...doc,
+      profile: {}, sharedFeedback: "", areas: [], experiments: [], meetings: [], observations: [], commitments: [], history: [], ...doc,
     };
     privateNotes[row.id] = snapshot.privateNotes[row.id] || { version: 0, notes: [] };
   }
@@ -58,9 +58,10 @@ async function executeCommand(input, state, services) {
   }
   if (command.type === "prepare") {
     const suggest = services.suggest || require("./_lib/sdp-guidance.js").suggest;
-    const { meetingId, templateId } = command;
+    const { meetingId, templateId, areaId } = command;
+    if (areaId && !plan.areas.some(a => a.id === areaId && !a.archivedAt)) fail(400, "Choose an active focus for this person.");
     if (meetingId && !plan.meetings.some(item => item.id === meetingId)) fail(400, "Choose a meeting for this person.");
-    return suggest({ plan, library, staff, teamId, command: { type: "prepare", meetingId, templateId } });
+    return suggest({ plan, library, staff, teamId, command: { type: "prepare", meetingId, templateId, areaId } });
   }
   if (command.attachment) {
     if (command.type !== "observation") fail(400, "Attach evidence to an observation.");

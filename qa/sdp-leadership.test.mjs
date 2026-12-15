@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { leadershipSummary, reflectionBody } from "../src/modules/sdp/leadership.mjs";
+import { leadershipSignals } from "../src/modules/sdp/leadership-insights.mjs";
+import { leadershipEntries } from "../src/modules/sdp/leadership.mjs";
 import { selectStaff } from "../src/modules/sdp/selectors.mjs";
 
 test("The private recap uses author-only reflections, meeting dates and the original commitment owner", () => {
@@ -29,4 +31,26 @@ test("Partial answers remain private free text and blank submissions are rejecte
   assert.equal(reflectionBody({ body: "Listen longer" }), "Listen longer");
   assert.match(reflectionBody({ answer0: "Yes", body: "Pause" }), /Did I listen.*\nYes\n\nPause/);
   assert.throws(() => reflectionBody({ answer0: " " }));
+});
+
+test("Leadership looks only at my recorded contact and recurring answers, excluding prompts and my own profile", () => {
+  const date = "2026-06-01", today = "2026-06-30";
+  const note = body => ({ kind: "reflection", body: reflectionBody({ answer0: body }), createdAt: date });
+  const contact = { actorId: "me", date, areaId: "strength" };
+  const m = selectStaff({ actorId: "me", staff: ["me", "a", "b"].map(id => ({ id, name: id, canManage: true })),
+    privateNotes: { a: { notes: [note("Fråga om nästa steg"), note("More questions"), note("Practice"),
+      { ...note("Listen"), kind: "preparation" }] } },
+    plans: { me: { observations: [contact] }, a: { observations: [contact, { ...contact, date: "2025-06-01" }],
+      areas: [{ id: "strength", strength: true, reviewDate: today }],
+      commitments: [{ action: "Clip", dueDate: date, managerId: "me", owner: "manager", status: "open" }],
+      meetings: [{ status: "completed", date, managerId: "me", templateId: "monthly" }] },
+      b: { observations: [{ ...contact, actorId: "someone" }],
+        meetings: [{ status: "scheduled", templateId: "initial", managerId: "me", date: today }] } } }, today);
+  const result = leadershipSignals(m, leadershipEntries(m), day => day.startsWith("2026"));
+  assert.equal(result.total, 2);
+  assert.equal(result.strength, 1);
+  assert.deepEqual(result.quiet, [{ name: "b", date: "" }]);
+  assert.deepEqual(result.recurring.map(t => t.label), ["Questions"]);
+  assert.equal(result.overdue.length, 1);
+  assert.match(result.next, /overdue/);
 });

@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
+import { formatScheduleDateValue, parseScheduleDateValue } from "../src/modules/schedule/events.mjs";
+
+async function startExperiment(page) {
+  const fixture = await setup(page);
+  const { root, click, field, save, data } = fixture;
+  const plan = () => data.plans[staffId];
+  const openProfile = async () => {
+    await click("Staff");
+    await root.getByRole("button", { name: /QA Assistant/ }).click();
+  };
+
+  await openProfile();
+  await root.getByRole("button", { name: "Add focus", exact: true }).first().click();
+  await field("name").fill("Coach interventions");
+  await field("status").selectOption("Working on it");
+  await save();
+  await expect(root.getByRole("button", { name: "Edit focus" })).toBeVisible();
+  const [focus] = plan().areas;
+  const review = parseScheduleDateValue(focus.startDate);
+  review.setDate(review.getDate() + 7);
+  const experiment = {
+    title: "Wait before stepping in",
+    behaviour: "Pause for five seconds after a question.",
+    evidence: "A player proposes the next adjustment.",
+    support: "Review a clip together.",
+    startDate: focus.startDate,
+    reviewDate: formatScheduleDateValue(review),
+  };
+  await click("New experiment");
+  for (const [name, value] of Object.entries(experiment)) await field(name).fill(value);
+  await field("activity").selectOption("any");
+  await save("Save experiment");
+  expect(plan().experiments).toHaveLength(1);
+  const [saved] = plan().experiments;
+  expect(saved).toMatchObject({ ...experiment, status: "active", activity: "any", areaId: focus.id });
+  expect(saved.id).toBeTruthy();
+
+  await expect(root.getByRole("button", { name: "Review experiment", exact: true })).toBeVisible();
+  return { ...fixture, plan, openProfile, saved, focus };
+}
+
+test("A manager observes an experiment from Overview and completes it without changing the focus status", async ({ page }) => {
+  const { root, click, dialog, field, save, plan, openProfile, saved, focus, errors } = await startExperiment(page);
+  await click("Overview");
+  const watch = root.locator(".sd-watch");
+  await expect(watch).toContainText("What to observe today");
+  await expect(watch).toContainText("QA Assistant");
+  await click("Add observation", watch);
+  await expect(dialog).toContainText(saved.title);
+  const observation = "The winger suggested switching play before the coach replied.";
+  await field("observation").fill(observation);
+  await save("Save observation");
+  await expect(root.locator(".sd-message")).toHaveText("Saved.");
+  expect(plan().observations).toHaveLength(1);
+  expect(plan().observations[0]).toMatchObject({ observation, areaId: focus.id, experimentId: saved.id });
+
+  await openProfile();
+  await click("Review experiment");
+  await expect(dialog).toContainText(observation);
+  const findings = {
+    happened: "The player offered an adjustment.",
+    learned: "Waiting gave the player time to decide.",
+    keep: "Leave room for a first answer.",
+    change: "Invite a second perspective.",
+  };
+  for (const [name, value] of Object.entries(findings)) await field(name).fill(value);
+  await save("Complete experiment");
+  expect(plan().areas[0]).toMatchObject({ id: focus.id, status: "Working on it" });
+  expect(plan().experiments[0]).toMatchObject({ id: saved.id, status: "completed", ...findings });
+  expect(plan().history).toContainEqual(expect.objectContaining({
+    type: "Experiment review", reference: saved.id, areaId: focus.id, details: expect.stringContaining(findings.learned),
+  }));
+  const passport = root.locator(".sd-passport");
+  await expect(passport).toContainText(saved.title);
+  await expect(passport).toContainText(findings.learned);
+  await click("Season summary", passport);
+  await expect(field("passportSeason")).toHaveValue("season");
+  await expect(dialog).toContainText(findings.change);
+  if (process.env.SDP_VISUAL_CHECK === "1") await page.screenshot({ path: "/private/tmp/fs-sdp-passport.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await field("passportSeason").selectOption(focus.startDate.slice(0, 4));
+  await expect(dialog).toContainText(findings.learned);
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await click("Close", dialog);
+  expect(errors).toEqual([]);
+});
+
+test("Access denied while submitting another staff member's review clears the confidential draft", async ({ page }) => {
+  const { root, click, dialog, field, data, plan, saved, errors } = await startExperiment(page);
+  const before = structuredClone(data.plans);
+  await click("Review experiment");
+  await field("happened").fill("Coach waited for one reply.");
+  await field("learned").fill("Confidential review in progress");
+  const attempts = [];
+  await page.route("**/api/sdp**", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const { staffId: subject, command, version } = route.request().postDataJSON();
+    attempts.push({ subject, type: command.type, id: command.id, version });
+    return route.fulfill({ status: 403, json: { ok: false, reason: "Access revoked." } });
+  });
+  await click("Complete experiment", dialog);
+  await expect(root.getByRole("alert")).toHaveText("Access revoked.");
+  await expect(dialog).toHaveCount(0);
+  await expect(root).not.toContainText(saved.title);
+  expect(attempts).toEqual([{ subject: staffId, type: "reviewExperiment", id: saved.id, version: plan().version }]);
+  expect(data.plans).toEqual(before);
+  expect(errors).toEqual([]);
+});

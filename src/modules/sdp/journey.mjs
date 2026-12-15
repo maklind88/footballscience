@@ -1,4 +1,4 @@
-import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { inPeriod, passport, periodOptions } from "./passport.mjs";
 import { button, displayDate, e, empty, filter, header, unique } from "./ui.mjs";
 
 // Use recorded changes only. Planned actions and a target are not proof of progress.
@@ -7,7 +7,7 @@ function evidence(item) {
     return item.title + " · " + item.details.slice("Completed\n".length);
   }
   if (item.type === "Evidence" && item.reference) return "";
-  if (["Observation", "Evidence", "Status", "Reflection", "Milestone", "Completed"].includes(item.type)) {
+  if (["Observation", "Evidence", "Experiment review", "Status", "Reflection", "Milestone", "Completed"].includes(item.type)) {
     return item.details || item.title;
   }
   return "";
@@ -53,19 +53,17 @@ function progress(plan, events) {
 
 export function journey(model, row, f) {
   const { plan, staff } = row;
-  const years = unique(plan.history.map(i => i.date.slice(0, 4))).sort().reverse();
-  const seasons = model.seasons || [];
-  const season = seasons.find(s => s.id === f.season);
-  const events = plan.history.filter(item =>
-    (!f.season || (season ? isDateInHomeSeason(item.date, season) : item.date.startsWith(f.season))) &&
+  const includes = inPeriod(model, f.season);
+  const events = plan.history.filter(item => includes(item.date) &&
     (!f.focus || item.areaId === f.focus) && (!f.event || item.type === f.event))
     .reverse().sort((a, b) => b.date.localeCompare(a.date));
   return `<section class="sd-panel">${header("Development Journey")}
     <div class="sd-tools sd-filters">
-      ${filter("season", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], f)}
+      ${filter("season", "Season", periodOptions(model, plan), f)}
       ${filter("focus", "Development area", plan.areas.map(a => [a.id, a.name + (a.archivedAt ? " · Archived" : "")]), f)}
       ${filter("event", "Event", unique(plan.history.map(i => i.type)).sort(), f)}
     </div>
+    ${f.event ? "" : passport(model, row, f)}
     ${progress(plan, events)}
     <h4>Full history</h4>
     <ol class="sd-timeline">${events.map(item => {

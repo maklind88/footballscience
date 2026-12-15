@@ -1,3 +1,5 @@
+import { seasonSummary } from "./passport.mjs";
+import { bindConversation } from "./conversation-mode.mjs";
 import { leadershipSummary } from "./leadership.mjs";
 import { bindDictation } from "./dictation.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
@@ -16,6 +18,8 @@ export async function discard(editor) {
 }
 
 export function showEditor(root, model, type, ref, person, getSchedule) {
+  const launch = type === "conversation";
+  if (launch) type = "meeting";
   const isMeeting = type === "meeting" || type === "prepare";
   const choose = !person && (isMeeting || type === "observation");
   const row = person ? model.rows.find(r => r.staff.id === person) : choose ? model.managed[0] : null;
@@ -39,11 +43,10 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     const calendar = isMeeting && ref && ref !== "new" && save ? button("calendar", "Add to calendar") : "";
     el.innerHTML = `<form autocomplete="off">
       <header class="sd-line"><div><h2 id="sd-editor-title">${e(title)}</h2>
-        ${editor.row && !choose ? "<small>" + e(editor.row.staff.name) + "</small>" : ""}</div>
+        ${editor.row && !choose && type !== "passport" ? "<small>" + e(editor.row.staff.name) + "</small>" : ""}</div>
         ${button("close", "Close", "", "quiet")}</header>
       <div class="sd-fields">${selector}${body}</div>
-      <footer><div role="alert" data-error></div><div class="sd-tools">${calendar}
-        ${save ? `<button type="submit" class="${extra ? "" : "primary"}">${e(save)}</button>` : ""}${extra}</div></footer></form>`;
+      <footer><div role="alert" data-error></div><div class="sd-tools">${calendar}${save ? `<button type="submit" class="${extra ? "" : "primary"}">${e(save)}</button>` : ""}${extra}</div></footer></form>`;
     if (quick) editor.stopSpeech = bindDictation(el);
     if (type === "area") renderGuide();
   }
@@ -54,6 +57,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   }
   draw();
   el.showModal();
+  if (isMeeting) bindConversation(editor, model, launch);
   if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
   if (type === "prepare") {
     const conversation = el.querySelector("[data-conversation]");
@@ -61,7 +65,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     el.querySelector("[data-context]").scrollIntoView({ block: "start" });
   }
   el.addEventListener("input", event => {
-    if (type === "leadership") return;
+    if (type === "leadership" || type === "passport") return;
     if (event.target.name !== "staffSelector") editor.dirty = true;
     if (!["staffSelector", "preparation"].includes(event.target.name)) editor.otherEdits = true;
     if (event.target.name === "preparation") {
@@ -73,6 +77,11 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     const { name, value, form } = event.target;
     if (form.inert) {
       if (name === "staffSelector") event.target.value = editor.row?.staff.id || "";
+      return;
+    }
+    if (name === "passportSeason") {
+      el.querySelector(".sd-fields").innerHTML = seasonSummary(model, editor.row, value);
+      el.querySelector("[name=passportSeason]").focus();
       return;
     }
     if (name === "leadershipSeason") {

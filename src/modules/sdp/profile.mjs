@@ -1,8 +1,10 @@
+import { experimentList } from "./experiments.mjs";
 import { journey } from "./journey.mjs";
 import { areaFields, owners, profileFields } from "./library.mjs";
 import { avatar, button, displayDate, e, empty, facts, header } from "./ui.mjs";
 
-function focusPanel({ areas, staff }, slot) {
+function focusPanel(row, slot, today) {
+  const { areas, staff } = row;
   const focus = areas.find(a => a.slot === slot);
   const label = slot === "primary" ? "Primary Focus" : "Secondary Focus";
   return `<section class="sd-panel">${header(label, button("area", focus ? "Edit focus" : "Add focus", focus?.id || slot, "", staff.id))}
@@ -11,6 +13,7 @@ function focusPanel({ areas, staff }, slot) {
       <small>${displayDate(focus.startDate)} · Review ${displayDate(focus.reviewDate)}</small>
       ${focus.desired ? `<p>${preview(focus.desired)}</p>` : ""}
       <details><summary>Plan & evidence</summary>${facts(areaFields, focus) || empty("No details recorded yet.")}</details>
+      ${experimentList(row, focus, today)}
       <div class="sd-tools">${focus.competencyId ? button("competency", "Question guide", focus.competencyId, "quiet") : ""}
         ${button("archive", "Complete & archive", focus.id, "quiet", staff.id)}</div>`
       : empty("Identify one skill or strength to develop.")}</section>`;
@@ -56,8 +59,9 @@ function planSections(model, row) {
     <div><small>${scheduled.length ? "Next meeting" : "Suggested conversation"}</small>
       <strong>${e(template.name)} · ${scheduled.length || row.last ? displayDate(next.date) : "Not scheduled"} ${e(next.time)}</strong></div>
     <div class="sd-tools">${button("meeting", scheduled.length ? "Open meeting" : "Schedule meeting", next.id, "", staff.id)}
-      ${button("prepare", "Prepare Conversation", next.id, "primary", staff.id)}</div></div>
-    <div class="sd-grid">${focusPanel(row, "primary")}${focusPanel(row, "secondary")}</div>
+      ${button("prepare", "Prepare Conversation", next.id, "", staff.id)}
+      ${button("conversation", "Conversation Mode", next.id || "new", "primary", staff.id)}</div></div>
+    <div class="sd-grid">${focusPanel(row, "primary", model.today)}${focusPanel(row, "secondary", model.today)}</div>
     <section class="sd-panel">${header("Open commitments", button("commitment", "Add commitment", "", "", staff.id))}
       ${open.map(item => `<button type="button" class="sd-row" data-action="followUp" data-person="${e(staff.id)}" data-ref="${e(item.id)}">
         <span><strong>${e(item.action)}</strong><small>${owners[item.owner]} · ${e(plan.areas.find(a => a.id === item.areaId)?.name || "General")}</small></span>

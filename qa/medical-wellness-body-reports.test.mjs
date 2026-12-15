@@ -42,7 +42,7 @@ const identity = {
   actor: { id: scope.actorId, role: "medical", status: "active" },
   scope: {
     organizations: [{ id: "org-1", status: "active" }],
-    teams: [{ id: scope.teamId, slug: "north-carolina-courage", organizationId: "org-1", clubId: "club-1", status: "active" }],
+    teams: [{ id: scope.teamId, slug: "north-carolina-courage-first-team", organizationId: "org-1", clubId: "club-1", status: "active" }],
     memberships: [{ role: "medical", status: "active", scope: "team", organizationId: "org-1", teamId: scope.teamId }],
   },
 };
@@ -219,6 +219,29 @@ test("confirms a single explicitly selected active team using current Medical me
   const ambiguous = structuredClone(identity);
   ambiguous.scope.teams.push({ ...ambiguous.scope.teams[0], id: fixtureId(4) });
   assert.equal(resolveMedicalWellnessTeam(ambiguous, scope.actorId, "team-north-carolina-courage"), null);
+});
+
+test("Courage resolves only one exact legacy or first-team identifier with active Medical access", () => {
+  const workspace = "team-north-carolina-courage";
+  const resolve = (candidate) => resolveMedicalWellnessTeam(candidate, scope.actorId, workspace);
+  const legacy = structuredClone(identity);
+  legacy.scope.teams[0].slug = "north-carolina-courage";
+  assert.equal(resolve(legacy), scope.teamId);
+  const both = structuredClone(identity);
+  both.scope.teams.push({ ...legacy.scope.teams[0], id: fixtureId(4) });
+  assert.equal(resolve(both), null);
+  for (const change of [
+    (candidate) => { candidate.scope.teams[0].slug = "north-carolina-courage-first-team-b"; },
+    (candidate) => { candidate.actor.role = "coach"; },
+    (candidate) => { candidate.scope.memberships[0].role = "performance"; },
+    (candidate) => { candidate.scope.memberships[0].teamId = fixtureId(4); },
+    (candidate) => { candidate.scope.memberships[0].status = "removed"; },
+    (candidate) => { candidate.scope.organizations[0].status = "paused"; },
+  ]) {
+    const candidate = structuredClone(identity);
+    change(candidate);
+    assert.equal(resolve(candidate), null);
+  }
 });
 
 test("the existing private player profile mounts a hidden report host and disposes the prior one before rerendering", () => {

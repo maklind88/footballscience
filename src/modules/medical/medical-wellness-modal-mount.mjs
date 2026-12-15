@@ -5,7 +5,7 @@ import { createMedicalWellnessReviewPanel, createMedicalWellnessReviewRequest } 
 const identityPath = "/api/platform-identity";
 const identitySchema = "footballscience-platform-identity-scope-v1";
 const legacyCourageTeam = "team-north-carolina-courage";
-const courageTeamSlug = "north-carolina-courage";
+const courageTeamSlugs = new Set(["north-carolina-courage", "north-carolina-courage-first-team"]);
 const validUuid = (value) => typeof value === "string" && uuidPattern.test(value);
 
 function coversMedicalTeam(membership, team) {
@@ -25,7 +25,7 @@ export function resolveMedicalWellnessTeam(identity, actorId, workspaceTeamId) {
   // The legacy Medical roster is still keyed by the Courage workspace slug.
   // Require the authenticated identity response to select exactly one team.
   const candidates = teams.filter((team) => team?.status === "active" && validUuid(team.id)
-    && (team.id === workspaceTeamId || (workspaceTeamId === legacyCourageTeam && team.slug === courageTeamSlug)));
+    && (team.id === workspaceTeamId || (workspaceTeamId === legacyCourageTeam && courageTeamSlugs.has(team.slug))));
   if (candidates.length !== 1) return null;
   const [team] = candidates;
   if (!organizations.some((organization) => organization?.id === team.organizationId && organization.status === "active")

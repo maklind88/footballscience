@@ -718,7 +718,7 @@ body.is-dark-mode .platform-sidebar .platform-profile-menu {
   }
 }
 
-@media (max-height: 590px) and (min-width: 821px) {
+@media (max-height: 725px) and (min-width: 821px) {
   .platform-sidebar,
   .coach-platform.is-sidebar-collapsed .platform-sidebar {
     gap: .65rem;

@@ -200,6 +200,8 @@
     <link rel="stylesheet" href="src/modules/home/home-dashboard.css">
     <link rel="stylesheet" href="src/modules/home/home-season-picker.css">
     <link rel="stylesheet" href="src/modules/platform/workspace-top-card.css">
+    <link rel="stylesheet" href="src/modules/platform/sidebar-favorites.css">
+    <link rel="stylesheet" href="src/modules/platform/coach-tools.css">
     <link id=mc rel=stylesheet>
     <link id=mr rel=stylesheet>
     <link id=mo rel=stylesheet>
@@ -338,6 +340,10 @@
             </div>
           </button>
         </div>
+        <button id="coachSearch" class="coach-search" type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" title="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <span>Search</span><kbd></kbd>
+        </button>
         <nav id="workspaceList" class="platform-nav" aria-label="Platform sections"></nav>
         <div class="platform-sidebar-foot">
           <button id="sidebarToggle" type="button" class="platform-sidebar-toggle"
@@ -422,6 +428,9 @@
                 </div>
                 <div class="platform-home-hero-actions workspace-top-card__actions">
                   <div id="homeSeasonPicker" class="home-season-picker" hidden></div>
+                  <button type="button" class="coach-bell" id="homeNotifications" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20a2.3 2.3 0 0 0 4 0"/></svg>
+                  </button>
                 </div>
               </section>
               <div id="dashboardGrid" class="workspace-grid"></div>

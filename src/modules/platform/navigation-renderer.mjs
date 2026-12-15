@@ -1,3 +1,5 @@
+import { canPinSidebarItem, sidebarPinLimit, sidebarSections } from "./sidebar-favorites.mjs";
+
 function defaultEscapeHtml(value = "") {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -12,12 +14,13 @@ export function createPlatformNavigationRenderer(options = {}) {
   const getTopIconSvg = typeof options.getTopIconSvg === "function" ? options.getTopIconSvg : () => "";
   const getTopIconLabel = typeof options.getTopIconLabel === "function" ? options.getTopIconLabel : (workspace = {}) => workspace.title || workspace.id || "";
 
-  function renderPlatformNavItem(workspace, activeWorkspaceId, extraClass = "") {
+  function renderPlatformNavItem(workspace, activeWorkspaceId, extraClass = "", shortcut = false) {
     const label = getTopIconLabel(workspace);
     const isActive = workspace.id === activeWorkspaceId;
     const activeClass = isActive ? " is-active" : "";
+    const destination = shortcut ? "data-sidebar-open" : "data-open-workspace";
     return `
-          <button type="button" class="platform-nav-item${extraClass}${activeClass}" data-open-workspace="${escapeHtml(workspace.id)}" aria-label="${escapeHtml(label)}"${isActive ? ' aria-current="page"' : ""}>
+          <button type="button" class="platform-nav-item${extraClass}${activeClass}" ${destination}="${escapeHtml(workspace.id)}" aria-label="${shortcut ? "Open " : ""}${escapeHtml(label)}"${isActive && !shortcut ? ' aria-current="page"' : ""}>
             <span class="platform-nav-icon" aria-hidden="true">${getTopIconSvg(workspace.id)}</span>
             <span class="platform-nav-text">
               <strong>${escapeHtml(label)}</strong>
@@ -48,9 +51,48 @@ export function createPlatformNavigationRenderer(options = {}) {
       .join("");
   }
 
-  function renderPlatformWorkspaceList({ primaryWorkspaces = [], overflowWorkspaces = [], activeWorkspaceId = "" } = {}) {
+  function renderSidebarPin(item, pins) {
+    if (!canPinSidebarItem(item.id)) return "";
+    const pinned = pins.includes(item.id);
+    const label = `${pinned ? "Unpin" : "Pin"} ${getTopIconLabel(item)}`;
+    return `<button type="button" class="sidebar-pin" data-sidebar-pin="${escapeHtml(item.id)}"
+      aria-label="${escapeHtml(label)}" aria-pressed="${pinned}"${!pinned && pins.length >= sidebarPinLimit ? " disabled" : ""}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="m12 2.8 2.95 6 6.65.96-4.8 4.69 1.13 6.61L12 17.94l-5.93 3.12 1.13-6.61-4.8-4.69 6.65-.96z"/>
+      </svg>
+    </button>`;
+  }
+
+  function renderSidebarGroups(favorites, primaryWorkspaces, activeWorkspaceId) {
+    const { all, pins, recent } = favorites;
+    const recentMarkup = recent.length ? `
+      <div class="sidebar-recent">
+        <span>Recently opened</span>
+        ${recent.map(item => `<button type="button" data-sidebar-open="${escapeHtml(item.id)}"
+          aria-label="Reopen ${escapeHtml(getTopIconLabel(item))}">${escapeHtml(getTopIconLabel(item))}</button>`).join("")}
+      </div>` : "";
+    return `
+      <div class="sidebar-group-heading">
+        <strong>My sidebar</strong>
+        <span role="status">${pins.length} / ${sidebarPinLimit} pinned</span>
+      </div>
+      ${recentMarkup}
+      <div class="sidebar-groups">
+        ${sidebarSections(all).map(([title, items]) => `
+          <div class="sidebar-group" role="group" aria-label="${title}">
+            <div class="sidebar-group-title">${title}</div>
+            ${items.map(item => `
+              <div class="sidebar-group-row">
+                ${renderPlatformNavItem(item, activeWorkspaceId, " platform-nav-more-item", primaryWorkspaces.includes(item))}
+                ${renderSidebarPin(item, pins)}
+              </div>`).join("")}
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function renderPlatformWorkspaceList({ primaryWorkspaces = [], overflowWorkspaces = [], activeWorkspaceId = "", favorites } = {}) {
     const hasActiveOverflowWorkspace = overflowWorkspaces.some((workspace) => workspace.id === activeWorkspaceId);
-    const overflowMarkup = overflowWorkspaces.length
+    const overflowMarkup = overflowWorkspaces.length || favorites
       ? `
         <details class="platform-nav-more">
           <summary class="platform-nav-item platform-nav-more-trigger${hasActiveOverflowWorkspace ? " is-active" : ""}" aria-label="More sections" title="More sections">
@@ -66,8 +108,9 @@ export function createPlatformNavigationRenderer(options = {}) {
               <small>Team, admin, identity</small>
             </span>
           </summary>
-          <div class="platform-nav-more-menu" role="menu" aria-label="More platform sections">
-            ${overflowWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId, " platform-nav-more-item")).join("")}
+          <div class="platform-nav-more-menu${favorites ? " sidebar-favorites" : ""}" role="menu" aria-label="More platform sections">
+            ${favorites ? renderSidebarGroups(favorites, primaryWorkspaces, activeWorkspaceId)
+              : overflowWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId, " platform-nav-more-item")).join("")}
           </div>
         </details>
       `
@@ -75,9 +118,9 @@ export function createPlatformNavigationRenderer(options = {}) {
     return `${primaryWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId)).join("")}${overflowMarkup}`;
   }
 
-  function renderWorkspaceList({ visibleWorkspaces = [], activeWorkspaceId = "", isPlatformNav = false, primaryWorkspaces = [], overflowWorkspaces = [] } = {}) {
+  function renderWorkspaceList({ visibleWorkspaces = [], activeWorkspaceId = "", isPlatformNav = false, primaryWorkspaces = [], overflowWorkspaces = [], favorites } = {}) {
     if (isPlatformNav) {
-      return renderPlatformWorkspaceList({ primaryWorkspaces, overflowWorkspaces, activeWorkspaceId });
+      return renderPlatformWorkspaceList({ primaryWorkspaces, overflowWorkspaces, activeWorkspaceId, favorites });
     }
     return visibleWorkspaces
       .map((workspace) => {

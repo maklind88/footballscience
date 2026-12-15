@@ -240,6 +240,83 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
   }
 }
 
+/* The desktop launcher uses the same control and badge inside the rail.
+   Without a visible rail the movable launcher above remains available. */
+@media (min-width: 821px) {
+  #hubSidebar .dashboard-chat-widget-root {
+    --chat-launcher-width: 2.72rem;
+    --chat-launcher-height: 2.72rem;
+    position: relative !important;
+    inset: auto !important;
+    z-index: auto !important;
+    filter: none !important;
+  }
+
+  #hubSidebar .dashboard-chat-widget {
+    filter: none !important;
+  }
+
+  #hubSidebar .dashboard-chat-launcher {
+    border: 1px solid transparent !important;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: var(--rail-text) !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    touch-action: manipulation !important;
+  }
+
+  #hubSidebar .dashboard-chat-launcher:hover {
+    background: var(--rail-hover) !important;
+  }
+
+  #hubSidebar .dashboard-chat-launcher:focus-visible {
+    outline: 2px solid var(--rail-focus) !important;
+    outline-offset: -2px !important;
+  }
+
+  #hubSidebar :is(.dashboard-chat-launcher-icon, .dashboard-chat-launcher-icon svg) {
+    width: 1.45rem !important;
+    height: 1.45rem !important;
+    color: currentColor !important;
+  }
+
+  .coach-platform:not([data-sidebar-mode="expanded"]) #hubSidebar .dashboard-chat-launcher-label {
+    display: none !important;
+  }
+
+  .coach-platform:not([data-sidebar-mode="expanded"]) #hubSidebar .dashboard-chat-header-badge.is-unread {
+    position: absolute !important;
+    top: 0 !important;
+    right: -.25rem !important;
+  }
+
+  .coach-platform[data-sidebar-mode="expanded"] #hubSidebar .dashboard-chat-widget-root {
+    --chat-launcher-width: 100%;
+  }
+
+  .coach-platform[data-sidebar-mode="expanded"] #hubSidebar .dashboard-chat-launcher {
+    justify-content: flex-start !important;
+    gap: .58rem !important;
+    padding-inline: .56rem !important;
+  }
+
+  .coach-platform[data-sidebar-mode="expanded"] #hubSidebar :is(.dashboard-chat-launcher-icon, .dashboard-chat-launcher-icon svg) {
+    width: 1.19rem !important;
+    height: 1.19rem !important;
+  }
+
+  #hubSidebar .dashboard-chat-launcher-label {
+    color: var(--rail-text) !important;
+    font-size: .82rem !important;
+    font-weight: 600 !important;
+  }
+
+  #hubSidebar .dashboard-chat-widget-toast {
+    inset: auto auto 0 calc(100% + 1.75rem) !important;
+  }
+}
+
 @media (max-width: 820px) {
   html body.has-dashboard-chat-widget.is-dashboard-chat-closed .dashboard-chat-widget-root {
     right: max(0.9rem, env(safe-area-inset-right)) !important;

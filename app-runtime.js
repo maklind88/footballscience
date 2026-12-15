@@ -107,6 +107,7 @@ import { createPlatformDisplayHelpers, formatPlatformUserName, getPlatformRoleLa
 import { buildPlatformTemporaryLoginMessage, buildPlatformUserCredentialMessage, getPlatformPasswordValidationMessage, readPlatformFormValues, stripPlatformPasswordConfirmation } from "./src/modules/platform/form-helpers.mjs";
 import { createPlatformNavigationController, getPlatformTopIconLabel } from "./src/modules/platform/navigation-controller.mjs";
 import { createPlatformNavigationRenderer } from "./src/modules/platform/navigation-renderer.mjs";
+import { bindCoachTools } from "./src/modules/platform/coach-tools.mjs";
 import { createPlatformWorkspaceRenderers } from "./src/modules/platform/workspace-renderers.mjs";
 import { getTopIconSvg } from "./top-icons.js";
 import { buildPlatformAppearanceConfigFromForm, createDefaultPlatformAppearanceConfig, getHomeAppearanceImpactSummary, normalizePlatformAppearanceConfig, normalizePlatformAppearanceValue, platformAppearanceDensityOptions, platformAppearanceHomeComponentTypeIds, platformAppearanceHomeSectionDefaults, platformAppearanceThemeOptions, platformAppearanceToneOptions } from "./src/core/appearance-governance.mjs";
@@ -600,6 +601,8 @@ const platformNavigationController = createPlatformNavigationController({
 document,
 window: win,
 renderer: platformNavigationRenderer,
+getCurrentUser: getCurrentPlatformUser,
+getActiveTeam: () => getPlatformTeamDisplayTeam(),
 getUi: () => ui,
 getHubState: () => hubState,
 setHubState: (nextState) => {
@@ -675,6 +678,7 @@ getUi: () => ui,
 homeContextSelectors: dashboardHomeContextSelectors,
 homeCardsRenderer: dashboardHomeCardsRenderer,
 scheduleMonthRenderer: scheduleHomeMonthRenderer,
+canAccessSchedule: () => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("schedule")),
 getSeasonAuthToken: getPlatformApiAccessToken,
 appearanceStorageKey: platformAppearanceStorageKey,
 readJson: readDashboardJson,
@@ -3673,6 +3677,15 @@ platformNavigationController.hideTopIconTooltip();
 }
 });
 dashboardRuntimeController.bindInteractions();
+bindCoachTools({
+  doc: document, getUser: getCurrentPlatformUser, getTeam: getPlatformTeamDisplayTeam,
+  getWorkspaces: getAccessibleWorkspacePool, getLabel: getPlatformTopIconLabel,
+  getActive: () => hubState?.activeWorkspaceId, setActive: setActiveWorkspace,
+  getPlayers: () => playerProfilesState?.players || [], openPlayer: openPlayerProfileModal,
+  getSchedule: dashboardHomeContextSelectors.getScheduleState, isTraining: isScheduleSessionEvent,
+  openDate: date => scheduleWorkspaceController?.selectDate(date), openSession: selectSessionPlannerDate,
+  dashboard: dashboardRuntimeController, getTasks: readDashboardTasks,
+});
 function closeChatMenus(x = null) {
   ui.dashboardChatWidgetRoot
     ?.querySelectorAll(".dashboard-chat-message-menu[open], .dashboard-chat-message-reaction-menu[open], .dashboard-chat-more-menu[open], .dashboard-chat-thread-filter-more[open]")

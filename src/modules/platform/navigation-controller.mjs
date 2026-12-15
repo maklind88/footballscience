@@ -1,3 +1,5 @@
+import { createSidebarFavorites } from "./sidebar-favorites.mjs";
+
 const topIconLabels = Object.freeze({
   home: "Home",
   schedule: "Schedule",
@@ -46,6 +48,7 @@ export function createPlatformNavigationController(options = {}) {
   const topIconMenuOrder = Array.isArray(options.topIconMenuOrder) ? options.topIconMenuOrder : [];
   const sidebarPrimaryOrder = Array.isArray(options.sidebarPrimaryOrder) ? options.sidebarPrimaryOrder : [];
   const sidebarMoreOrder = Array.isArray(options.sidebarMoreOrder) ? options.sidebarMoreOrder : [];
+  const favorites = createSidebarFavorites({ win, getCurrentUser: options.getCurrentUser, getActiveTeam: options.getActiveTeam });
   const placeholderContent = options.placeholderContent && typeof options.placeholderContent === "object" ? options.placeholderContent : {};
 
   function getTooltip() {
@@ -103,6 +106,62 @@ export function createPlatformNavigationController(options = {}) {
     return workspace && canAccessWorkspace(workspace) && (!workspace.hiddenFromNav || workspace.id === "home");
   }
 
+  function visibleSidebarItems(order) {
+    return order.map(id => getWorkspaceById(id)).filter(isSidebarWorkspaceVisible);
+  }
+
+  function handleSidebarAction(event) {
+    const list = getUi().workspaceList;
+    const menu = list?.querySelector?.(".platform-nav-more[open]");
+    if (!menu) return;
+    if (!menu.contains(event.target)) {
+      menu.open = false;
+      return;
+    }
+    const button = event.target.closest("[data-sidebar-pin], [data-sidebar-open]");
+    if (!button || button.disabled) return;
+    const { sidebarPin, sidebarOpen } = button.dataset;
+    const allowed = visibleSidebarItems([...sidebarPrimaryOrder, ...sidebarMoreOrder]);
+    if (sidebarOpen) {
+      if (!allowed.some(item => item.id === sidebarOpen)) return;
+      // Use the canonical workspace trigger so all transition guards still run.
+      const trigger = [...list.querySelectorAll("[data-open-workspace]")]
+        .find(node => node.dataset.openWorkspace === sidebarOpen);
+      trigger?.click();
+      return;
+    }
+    if (!favorites.toggle(sidebarPin, allowed)) return;
+    const scrollTop = menu.querySelector(".platform-nav-more-menu").scrollTop;
+    const reminder = menu.querySelector('[data-open-workspace="sdp"]');
+    renderWorkspaceList();
+    const next = list.querySelector(".platform-nav-more");
+    if (!next) return;
+    if (reminder) next.querySelector('[data-open-workspace="sdp"]')?.replaceWith(reminder);
+    next.open = true;
+    next.querySelector(".platform-nav-more-menu").scrollTop = scrollTop;
+    const pin = [...next.querySelectorAll("[data-sidebar-pin]")].find(node => node.dataset.sidebarPin === sidebarPin);
+    pin?.focus({ preventScroll: true });
+  }
+
+  function handleSidebarKeys(event) {
+    if (event.defaultPrevented || !["Escape", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    const menu = getUi().workspaceList?.querySelector?.(".platform-nav-more[open]");
+    if (!menu || !menu.contains(event.target)) return;
+    event.preventDefault();
+    if (event.key === "Escape") {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+      return;
+    }
+    const items = [...menu.querySelectorAll("button:enabled")];
+    const current = items.indexOf(event.target);
+    const next = event.key === "ArrowDown" ? current + 1 : current <= 0 ? items.length - 1 : current - 1;
+    items[next % items.length]?.focus();
+  }
+
+  doc?.addEventListener?.("click", handleSidebarAction);
+  doc?.addEventListener?.("keydown", handleSidebarKeys);
+
   function renderTopIconMenu() {
     const ui = getUi();
     const hubState = getHubState();
@@ -132,12 +191,9 @@ export function createPlatformNavigationController(options = {}) {
     let visibleWorkspaces = getVisibleWorkspaces();
     const isPlatformNav = ui.workspaceList.classList.contains("platform-nav");
     if (isPlatformNav) {
-      const primaryWorkspaces = sidebarPrimaryOrder.map((workspaceId) => getWorkspaceById(workspaceId)).filter(isSidebarWorkspaceVisible);
-      const overflowWorkspaces = sidebarMoreOrder.map((workspaceId) => getWorkspaceById(workspaceId)).filter(isSidebarWorkspaceVisible);
       ui.workspaceList.innerHTML = renderer.renderWorkspaceList({
         isPlatformNav,
-        primaryWorkspaces,
-        overflowWorkspaces,
+        ...favorites.arrange(visibleSidebarItems(sidebarPrimaryOrder), visibleSidebarItems(sidebarMoreOrder), repairedState?.activeWorkspaceId),
         activeWorkspaceId: repairedState?.activeWorkspaceId,
       });
       return;

@@ -1,6 +1,6 @@
 import { selectHomeTaskQueues } from "./tasks.mjs";
 import { selectHomeUpcomingLineup } from "./upcoming-lineup-card.mjs";
-import { isDateInHomeSeason } from "./home-season-dates.mjs";
+import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
 
 function addCalendarDays(date, days) {
   const nextDate = new Date(date);
@@ -349,8 +349,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
       scheduleMatches,
       presentationState,
       players,
-      dateLabel: match?.date ? formatDateLabel(match.date, "short") : "",
-      relativeLabel: match?.date ? getRelativeDateLabel(match.date, todayValue) : "",
+      dateLabel: match?.date ? formatHomeDate(match.date) : "",
       history,
     });
   }

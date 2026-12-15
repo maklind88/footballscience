@@ -61,7 +61,7 @@ test("Schedule renders the current month preview for Home from the shared schedu
     },
   });
 
-  expect(markup).toContain("<h2>August</h2>");
+  expect(markup).toContain("<h2>August 2026</h2>");
   expect(markup).toContain('data-dashboard-select-schedule-date="2026-08-19"');
   expect(markup).toContain('class="dashboard-schedule-day is-today has-event is-training"');
   expect(markup).toContain('data-dashboard-select-schedule-date="2026-08-22"');
@@ -95,7 +95,7 @@ test("Schedule renders the current month preview for Home from the shared schedu
     },
   });
 
-  expect(selectedMarkup).toContain("<h2>September</h2>");
+  expect(selectedMarkup).toContain("<h2>September 2026</h2>");
   const selectedDay = selectedMarkup.match(/<button\b[^>]*data-dashboard-select-schedule-date="2026-09-01"[^>]*>/)?.[0];
   expect(selectedDay).toContain('class="dashboard-schedule-day is-selected has-event is-training"');
   expect(selectedDay).toContain('aria-label="Tuesday, 1 September 2026. Next month training"');
@@ -118,7 +118,7 @@ test("Home schedule preview limits month navigation and event markers to a custo
   };
 
   const firstMonth = renderer.render({ season, state, todayValue: "2025-07-20", selectedDate: "2025-08-14" });
-  expect(firstMonth).toContain("<h2>August</h2>");
+  expect(firstMonth).toContain("<h2>August 2025</h2>");
   expect(firstMonth).toContain('aria-label="Previous month" disabled');
   expect(firstMonth).toContain('aria-label="Go to today" disabled');
   expect(firstMonth).toContain('aria-label="Next month">');
@@ -130,7 +130,7 @@ test("Home schedule preview limits month navigation and event markers to a custo
   expect(firstMonth).not.toContain('aria-pressed="true"');
 
   const lastMonth = renderer.render({ season, state, todayValue: "2026-05-22", monthValue: "2026-06-01" });
-  expect(lastMonth).toContain("<h2>May</h2>");
+  expect(lastMonth).toContain("<h2>May 2026</h2>");
   expect(lastMonth).toContain('aria-label="Previous month">');
   expect(lastMonth).toContain('aria-label="Go to today">');
   expect(lastMonth).toContain('aria-label="Next month" disabled');

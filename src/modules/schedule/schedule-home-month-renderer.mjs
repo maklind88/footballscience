@@ -5,7 +5,7 @@ import {
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
 import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
-import { clampHomeSeasonDate, isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { clampHomeSeasonDate, formatHomeDate, isDateInHomeSeason } from "../home/home-season-dates.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -91,11 +91,11 @@ export function createScheduleHomeMonthRenderer(options = {}) {
     `;
   }
 
-  function renderLegend(monthEvents = []) {
+  function renderLegend(monthEvents = [], shortcutDate = "") {
     const types = Array.from(new Set(monthEvents.map((event) => event.type)))
       .filter((type) => scheduleEventTypes[type])
       .sort((first, second) => (scheduleMainEventPriority[first] ?? 99) - (scheduleMainEventPriority[second] ?? 99));
-    if (!types.length) {
+    if (!types.length && !shortcutDate) {
       return "";
     }
     return `
@@ -106,6 +106,15 @@ export function createScheduleHomeMonthRenderer(options = {}) {
             return `<span class="is-${escapeHtml(eventType.tone)}"><i aria-hidden="true"></i>${escapeHtml(eventType.label)}</span>`;
           })
           .join("")}
+        ${shortcutDate ? `
+          <button type="button" class="dashboard-schedule-shortcut"
+            data-dashboard-open-schedule-date="${escapeHtml(shortcutDate)}"
+            aria-label="Open Schedule · ${escapeHtml(formatHomeDate(shortcutDate))}">
+            Schedule
+            <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75">
+              <path d="M4 12l8-8M4 4h8v8"/>
+            </svg>
+          </button>` : ""}
       </div>
     `;
   }
@@ -140,7 +149,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
       events.push(event);
       eventsByDate.set(event.date, events);
     });
-    const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(displayedMonth);
+    const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(displayedMonth);
 
     return `
       <article class="dashboard-schedule-month-card">
@@ -163,7 +172,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
             .map((date) => renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate, season))
             .join("")}
         </div>
-        ${renderLegend(monthEvents)}
+        ${renderLegend(monthEvents, context.shortcutDate)}
       </article>
     `;
   }

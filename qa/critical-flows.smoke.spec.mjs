@@ -919,11 +919,18 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
     };
   });
   expect(launcherLayout).toEqual({ inline: true, badgeContained: true });
+  await expect(page.locator("#hubSidebar .dashboard-chat-launcher")).toBeVisible();
+  await page.locator("#sidebarToggle").click();
+  await expect(label).toBeHidden();
+  await expect(badge).toBeVisible();
+  await expect(launcher).toHaveCount(1);
+  await expect(launcher).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(false);
 
   await launcher.press("Enter");
   await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
+  await expect(page.locator("#hubSidebar #dashboardChatWidgetRoot")).toHaveCount(0);
   const railToggle = page.locator(".dashboard-chat-rail-toggle");
   await expect(railToggle).toHaveCount(0);
   await expect
@@ -1287,9 +1294,12 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
 });
 
 test("Chat launcher moves without opening and hides during immersive work", async ({ page }) => {
+  // Only the mobile fallback should float or persist a dragged position.
+  await page.setViewportSize({ width: 390, height: 844 });
   await bootApp(page);
   const launcher = page.locator(".dashboard-chat-launcher");
   await expect(launcher).toBeVisible();
+  await expect(page.locator("#hubSidebar #dashboardChatWidgetRoot")).toHaveCount(0);
 
   const initialBox = await launcher.boundingBox();
   expect(initialBox).not.toBeNull();
@@ -1324,6 +1334,18 @@ test("Chat launcher moves without opening and hides during immersive work", asyn
   expect(Math.abs(restoredBox.x - storedPosition.left)).toBeLessThanOrEqual(2);
   expect(Math.abs(restoredBox.y - storedPosition.top)).toBeLessThanOrEqual(2);
 
+  await page.setViewportSize({ width: 1165, height: 764 });
+  const dock = page.locator("#hubSidebar .platform-sidebar-foot > #dashboardChatWidgetRoot");
+  await expect(dock.locator(".dashboard-chat-launcher")).toBeVisible();
+  await expect(launcher).toHaveCount(1);
+  expect(await dock.evaluate((root) => {
+    const toggle = document.getElementById("sidebarToggle");
+    const sidebar = document.getElementById("hubSidebar").getBoundingClientRect();
+    const rect = root.getBoundingClientRect();
+    return root.nextElementSibling === toggle && rect.bottom <= toggle.getBoundingClientRect().top
+      && rect.left >= sidebar.left && rect.right <= sidebar.right;
+  })).toBe(true);
+
   await page.evaluate(() => document.body.classList.add("is-video-analysis-fs-player-code-mode"));
   await expect(page.locator(".dashboard-chat-launcher")).toBeHidden();
   await page.evaluate(() => document.body.classList.remove("is-video-analysis-fs-player-code-mode"));
@@ -1342,6 +1364,8 @@ test("Chat launcher moves without opening and hides during immersive work", asyn
   await expect(page.locator(".dashboard-chat-launcher")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dock).toHaveCount(0);
+  await expect.poll(async () => (await launcher.boundingBox())?.x).toBeCloseTo(storedPosition.left, 0);
   await expect
     .poll(async () => {
       const mobileBox = await page.locator(".dashboard-chat-launcher").boundingBox();
@@ -1571,9 +1595,12 @@ test("Chat launcher desktop filters, details, and composer controls remain reach
       ready: { configurable: true, value: Promise.resolve(registration) },
     });
   });
-  await page.route((url) => url.pathname === "/api/client-config" && url.searchParams.has("push"), (route) =>
-    route.fulfill({ json: { ok: true, chatPush: { enabled: true, publicKey: "AQ" } } })
-  );
+  // A predicate route makes Playwright intercept every module during startup.
+  await page.route("**/api/client-config**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/client-config" || !url.searchParams.has("push")) return route.fallback();
+    return route.fulfill({ json: { ok: true, chatPush: { enabled: true, publicKey: "AQ" } } });
+  });
   await page.route("**/api/push-subscriptions**", async (route) => {
     if (route.request().method() === "POST") notificationRequests.push(route.request().postDataJSON());
     await route.fulfill({ json: { ok: true, configured: true, subscriptions: [] } });
@@ -5505,7 +5532,7 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(lineupPanel.locator(".dashboard-lineup-pitch, .dashboard-lineup-slot")).toHaveCount(0);
   await expect(lineupPanel).not.toContainText("Avery Stone");
   await expect(lineupPanel.locator(".dashboard-match-gateway-head h2")).toHaveText(
-    "NCC - Boston (Sat 16 May · 19:00)"
+    "NCC - Boston (Sat 16 May 2026 · 19:00)"
   );
   await expect(lineupPanel.locator(".dashboard-match-gateway-head > span")).toHaveCount(0);
   await expect(lineupPanel.locator(".dashboard-match-gateway-summary")).toHaveCount(0);
@@ -5529,12 +5556,12 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(calendar.locator("[data-dashboard-schedule-next]")).toBeVisible();
 
   await calendar.locator("[data-dashboard-schedule-next]").click();
-  await expect(calendar.locator("h2")).toHaveText("June");
+  await expect(calendar.locator("h2")).toHaveText("June 2026");
   await calendar.locator("[data-dashboard-schedule-prev]").click();
-  await expect(calendar.locator("h2")).toHaveText("May");
+  await expect(calendar.locator("h2")).toHaveText("May 2026");
   await calendar.locator("[data-dashboard-schedule-next]").click();
   await calendar.locator("[data-dashboard-schedule-today]").click();
-  await expect(calendar.locator("h2")).toHaveText("May");
+  await expect(calendar.locator("h2")).toHaveText("May 2026");
   await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-05-09"]')).toHaveAttribute("aria-pressed", "true");
   const calendarHeight = await calendar.evaluate((element) => element.getBoundingClientRect().height);
   const stableHomeCardHeightsAfter = await stableHomeCardLocator.evaluateAll((cards) =>

@@ -24,10 +24,32 @@ async function railMetrics(sidebar) {
   });
 }
 
+test("More pins a favorite without losing the displaced destination", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1418, height: 754 });
+  await page.goto("/?workspace=schedule");
+  const more = page.locator(".platform-nav-more-trigger");
+  const pin = page.locator('[data-sidebar-pin="scouting"]');
+  await more.click();
+  await expect(pin).toBeVisible();
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#workspaceList > [data-open-workspace]").first()).toHaveAttribute("data-open-workspace", "scouting");
+  await expect(page.locator('.platform-nav-more [data-open-workspace="analysis-room"]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath("sidebar-menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#workspaceList > [data-open-workspace="scouting"]')).toBeVisible();
+  await more.click();
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+});
+
 test("Desktop sidebar switches both ways with keyboard, larger icons and the same navigation", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1180, height: 766 });
   await enableSelectablePlatformTheme(page);
   await page.goto("/?workspace=schedule");
+  await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === "schedule");
   const sidebar = page.locator("#hubSidebar");
   const toggle = sidebar.locator("#sidebarToggle");
   const schedule = sidebar.getByRole("button", { name: "Schedule", exact: true });

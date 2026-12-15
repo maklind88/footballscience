@@ -161,6 +161,14 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   color: var(--fs-control-action) !important;
 }
 
+.platform-home-view .dashboard-presentation-date {
+  font-size: .72rem;
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--fs-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .platform-home-view .dashboard-meeting-grid {
   --home-card-inline-padding: .68rem;
   --home-open-height: 2.7rem;

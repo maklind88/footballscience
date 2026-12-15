@@ -54,6 +54,9 @@ for (const width of [390, 800, 1180, 1440]) {
         getUi: () => ({ dashboardGrid }),
         getCurrentUser: () => ({ id: "coach" }),
         canViewLeaderboard: () => true,
+        canAccessSchedule: () => true,
+        setActiveWorkspace: (id) => { dashboardGrid.dataset.destination = id; },
+        openScheduleDate: (date) => { dashboardGrid.dataset.openedDate = date; },
         homeContextSelectors: {
           getTodayValue: () => "2026-05-09",
           getHomeContext: () => ({
@@ -113,19 +116,29 @@ for (const width of [390, 800, 1180, 1440]) {
     }
 
     const calendar = page.locator("#dashboardSchedulePreview");
+    const meetingDates = page.locator(".dashboard-presentation-date");
+    await expect(meetingDates).toHaveText(["Sat 9 May 2026", "Sat 9 May 2026"]);
+    await expect(calendar.getByRole("heading")).toHaveText("May 2026");
     const day = calendar.getByRole("button", { name: "Sunday, 10 May 2026", exact: true });
     const inlineDay = calendar.locator(".dashboard-schedule-day-panel");
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await day.press("Enter");
     await expect(day).toHaveAttribute("aria-pressed", "true");
     await expect(day).toBeFocused();
+    await expect(meetingDates).toHaveText(["Sun 10 May 2026", "Sun 10 May 2026"]);
+    await calendar.getByRole("button", { name: "Open Schedule · Sun 10 May 2026" }).click();
+    await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-destination", "schedule");
+    await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-opened-date", "2026-05-10");
     await expect(inlineDay).toHaveCount(0);
     expect(await measure()).toEqual(before);
     await page.locator('[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]').click();
     await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-presented-date", "2026-05-10");
 
     await calendar.getByRole("button", { name: "Next month" }).click();
-    await expect(calendar.getByRole("heading")).toHaveText("June");
+    await expect(calendar.getByRole("heading")).toHaveText("June 2026");
+    await expect(meetingDates).toHaveText(["Mon 1 Jun 2026", "Mon 1 Jun 2026"]);
+    await page.locator('[data-dashboard-presentation-type="technical"] [data-dashboard-open-presentation]').click();
+    await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-presented-date", "2026-06-01");
     await calendar.getByRole("button", { name: "Previous month" }).click();
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await expect(inlineDay).toHaveCount(0);

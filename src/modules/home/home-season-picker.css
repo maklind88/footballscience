@@ -31,6 +31,12 @@
   cursor: pointer;
 }
 
+.home-season-trigger > svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
 .home-season-trigger::-webkit-details-marker {
   display: none;
 }
@@ -108,7 +114,8 @@
 
 .home-season-options button > small {
   color: var(--fs-text-muted);
-  font-size: .72rem;
+  font-size: .75rem;
+  font-weight: 500;
 }
 
 .home-season-actions {
@@ -283,6 +290,10 @@
 }
 
 @media (max-width: 400px) {
+  .home-season-trigger > span {
+    display: none;
+  }
+
   .home-season-dates {
     grid-template-columns: minmax(0, 1fr);
   }

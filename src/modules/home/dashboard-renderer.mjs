@@ -155,6 +155,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
             <div class="dashboard-presentation-copy">
               <p class="dashboard-card-kicker">Presentation Mode</p>
               <h2>${escapeHtml(card.title)}</h2>
+              <time class="dashboard-presentation-date"></time>
             </div>
             <div class="dashboard-presentation-action">
               <button type="button" data-dashboard-open-presentation>Open</button>

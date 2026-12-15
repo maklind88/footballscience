@@ -233,6 +233,33 @@ test("Home dashboard runtime keeps tutorial/news and appearance storage scoped t
   expect(appearance).toMatchObject({ theme: "auto", meta: { updatedBy: "coach-1" } });
 });
 
+test("Home renders and opens the schedule link only while the user has access", () => {
+  let allowed = false;
+  const opened = [];
+  const { controller, dashboardListeners, dashboardSchedulePreview } = createRuntime({
+    canAccessSchedule: () => allowed,
+    scheduleMonthRenderer: { render: ({ shortcutDate }) => shortcutDate },
+    setActiveWorkspace: (id) => opened.push(id),
+    openScheduleDate: (date) => opened.push(date),
+  });
+  controller.bindInteractions();
+  controller.renderCards();
+  expect(dashboardSchedulePreview.innerHTML).toBe("");
+  allowed = true;
+  controller.renderCards();
+  expect(dashboardSchedulePreview.innerHTML).toBe("2026-06-07");
+  const target = {
+    dataset: { dashboardOpenScheduleDate: controller.getHomeDate() },
+    closest: (selector) => (selector === "[data-dashboard-open-schedule-date]" ? target : null),
+  };
+  allowed = false;
+  dashboardListeners.click({ target });
+  expect(opened).toEqual([]);
+  allowed = true;
+  dashboardListeners.click({ target });
+  expect(opened).toEqual(["schedule", "2026-06-07"]);
+});
+
 test("Home dashboard runtime opens the exact Presentation Mode selection target", () => {
   const presentationCalls = [];
   const { controller, dashboardListeners } = createRuntime({

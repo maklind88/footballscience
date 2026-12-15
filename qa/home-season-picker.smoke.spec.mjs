@@ -17,6 +17,10 @@ const schedule = JSON.stringify({
   ],
 });
 
+async function waitForHome(page) {
+  await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === "home");
+}
+
 async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -76,6 +80,7 @@ async function openHome(page, baseURL, { role = "admin", canRename = true, renam
   });
 
   await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
+  await waitForHome(page);
   const picker = page.locator("#homeSeasonPicker");
   const calendar = page.locator("#dashboardSchedulePreview");
   const matches = page.locator(".dashboard-upcoming-lineup-card");
@@ -87,14 +92,46 @@ async function openHome(page, baseURL, { role = "admin", canRename = true, renam
   return { picker, calendar, matches, seasonControl, creations, renames };
 }
 
+test("Coach tools respect the selected season, reminders and keyboard navigation", async ({ page, baseURL }, info) => {
+  const { picker, seasonControl } = await openHome(page, baseURL);
+  const search = page.locator("#coachSearch");
+  const dialog = page.locator(".coach-tools-dialog");
+  await expect(search).toBeVisible();
+  await page.screenshot({ path: info.outputPath("varsam-home.png") });
+  await page.locator("#homeNotifications").click();
+  await expect(dialog).toContainText("Winter Cup");
+  await dialog.locator("[data-ack]").click();
+  await expect(dialog.locator("[data-ack]")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await seasonControl.click();
+  await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await search.click();
+  const field = dialog.getByRole("searchbox");
+  await expect(field).toBeFocused();
+  await field.fill("Cup");
+  await expect(dialog).toContainText("Summer Cup");
+  await expect(dialog).not.toContainText("Winter Cup");
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await field.fill("Summer Cup");
+  await field.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  await expect(dialog).toBeHidden();
+});
+
 test("Home can switch seasons, show all dates and create a cross-year season", async ({ page, baseURL }) => {
   const { picker, calendar, matches, seasonControl, creations } = await openHome(page, baseURL);
   await expect(matches).toContainText("Winter Cup");
-  await expect(calendar.getByRole("heading", { name: "December" })).toBeVisible();
+  await expect(calendar.getByRole("heading", { name: "December 2026" })).toBeVisible();
+  await expect(picker.locator(".home-season-trigger svg")).toBeVisible();
 
   await seasonControl.click();
   await picker.getByRole("button", { name: /Summer 2026/ }).click();
-  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
+  await expect(page.locator(".dashboard-presentation-date")).toHaveText(["Mon 24 Aug 2026", "Mon 24 Aug 2026"]);
   await expect(calendar.getByRole("button", { name: "Next month" })).toBeDisabled();
   await expect(calendar.getByRole("button", { name: "Go to today" })).toBeDisabled();
   await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-08-15"]')).toHaveAccessibleName(/Summer Cup/);
@@ -124,12 +161,14 @@ test("Home can switch seasons, show all dates and create a cross-year season", a
   await expect(dialog).toBeHidden();
   await expect(picker.locator("summary")).toContainText("2027–28");
   expect(creations).toEqual([{ teamId, label: "2027–28", startsOn: "2027-08-15", endsOn: "2028-05-22" }]);
-  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(calendar.getByRole("heading", { name: "August 2027" })).toBeVisible();
+  await expect(page.locator(".dashboard-presentation-date")).toHaveText(["Sun 15 Aug 2027", "Sun 15 Aug 2027"]);
   await expect(calendar.getByRole("button", { name: "Previous month" })).toBeDisabled();
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
   await expect(picker.locator("summary")).toContainText("2027–28");
-  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(calendar.getByRole("heading", { name: "August 2027" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
@@ -173,8 +212,9 @@ test("Home renames the selected season without changing dates or the active filt
   expect(creations).toEqual([]);
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
   await expect(picker.locator("summary")).toContainText("Summer Series");
-  await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
+  await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
   await expect(calendar.getByRole("button", { name: "Next month" })).toBeDisabled();
   await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-08-15"]')).toHaveAccessibleName(/Summer Cup/);
   await expect(matches).not.toContainText("Winter Cup");

@@ -1,5 +1,5 @@
 import { canViewHomeTask } from "./tasks.mjs";
-import { clampHomeSeasonDate } from "./home-season-dates.mjs";
+import { clampHomeSeasonDate, formatHomeDate } from "./home-season-dates.mjs";
 import { createHomeSeasonPicker } from "./home-season-picker.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
@@ -63,6 +63,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getFormValues = () => ({}),
     confirm = (config) => confirmPlatformAction(config, { win }),
     openScheduleDate = noop,
+    canAccessSchedule = () => false,
     openPeriodizationDate = noop,
     openSessionDate = noop,
     openPresentationMode = noop,
@@ -382,14 +383,32 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }, 350);
   }
 
+  function getHomeDate(todayValue = getTodayValue()) {
+    const anchor = clampHomeSeasonDate(todayValue, homeSeason);
+    const displayed = clampHomeSeasonDate(schedulePreviewMonthValue || anchor, homeSeason);
+    const month = displayed.slice(0, 7);
+    if (schedulePreviewSelectedDate.startsWith(month)) {
+      return clampHomeSeasonDate(schedulePreviewSelectedDate, homeSeason);
+    }
+    return anchor.startsWith(month) ? anchor : displayed;
+  }
+
   function renderSchedulePreview(options = {}) {
     const preview = options.preview || getElement("dashboardSchedulePreview") || getUi().dashboardSchedulePreview;
     if (!preview) {
       return;
     }
+    const todayValue = options.todayValue || getTodayValue();
+    const homeDate = getHomeDate(todayValue);
+    const label = formatHomeDate(homeDate);
+    for (const time of getUi().dashboardGrid?.querySelectorAll?.(".dashboard-presentation-date") || []) {
+      time.dateTime = homeDate;
+      time.textContent = label;
+    }
     preview.innerHTML = scheduleMonthRenderer?.render?.({
       state: homeContextSelectors?.getScheduleState?.(),
-      todayValue: options.todayValue || homeContextSelectors?.getTodayValue?.(),
+      todayValue,
+      shortcutDate: canAccessSchedule() ? homeDate : "",
       monthValue: schedulePreviewMonthValue,
       selectedDate: schedulePreviewSelectedDate,
       season: homeSeason,
@@ -547,6 +566,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
     const scheduleDateButton = event.target.closest("[data-dashboard-open-schedule-date]");
     if (scheduleDateButton) {
+      if (!canAccessSchedule()) return true;
       setActiveWorkspace("schedule");
       openScheduleDate(scheduleDateButton.dataset.dashboardOpenScheduleDate);
       return true;
@@ -566,7 +586,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     const presentationButton = event.target.closest("[data-dashboard-open-presentation]");
     if (presentationButton) {
       const card = presentationButton.closest("[data-dashboard-presentation-card]");
-      const dateValue = schedulePreviewSelectedDate || clampHomeSeasonDate(getTodayValue(), homeSeason);
+      const dateValue = getHomeDate();
       const meetingType = card?.dataset.dashboardPresentationType || "team";
       openPresentationMode(dateValue, meetingType);
       return true;
@@ -713,6 +733,8 @@ export function createDashboardRuntimeController(dependencies = {}) {
     createTask,
     getDashboardDateLabel,
     getHomeContext,
+    getHomeDate,
+    getHomeSeason: () => homeSeason,
     getSessionPlannerState,
     getSessionTotalMinutes,
     getTodayValue,

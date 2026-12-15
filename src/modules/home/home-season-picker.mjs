@@ -39,6 +39,9 @@ export function createHomeSeasonPicker({
   root.innerHTML = `
     <details class="home-season-disclosure">
       <summary class="home-season-trigger">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h3m4 3h3"/>
+        </svg>
         <span>Season</span>
         <strong data-home-season-current>All seasons</strong>
       </summary>

@@ -27,7 +27,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .dashboard-schedule-month-card > header,
@@ -208,9 +209,39 @@
 .dashboard-schedule-legend {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.22rem 0.48rem;
   min-height: 0.75rem;
   padding-top: 0.08rem;
+}
+
+.dashboard-schedule-legend .dashboard-schedule-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  margin-inline-start: auto;
+  min-height: 1.55rem;
+  padding: 0 .12rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fs-control-action);
+  font-size: .72rem;
+  font-weight: 650;
+}
+
+.dashboard-schedule-shortcut svg {
+  width: .85rem;
+  height: .85rem;
+}
+
+.dashboard-schedule-shortcut:hover {
+  text-decoration: underline;
+}
+
+.dashboard-schedule-shortcut:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 1px;
 }
 
 .dashboard-schedule-legend span {

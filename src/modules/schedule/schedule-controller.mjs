@@ -1,12 +1,14 @@
 import {
-  createScheduleDayClipboard,
+  createScheduleDaysClipboard,
   createScheduleEventClipboard,
   createScheduleEventsClipboard,
   getScheduleClipboardReplacementCount,
+  getScheduleClipboardText,
   getScheduleEventMoveConflict,
   getScheduleEventUpsertConflict,
   getScheduleEventsReorderedWithinDay,
   getScheduleNavigationStepForState,
+  getSchedulePasteTargets,
   moveScheduleEventToDate,
   pasteScheduleClipboard,
   removeScheduleEventsById,
@@ -653,12 +655,12 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!state || !canEdit()) {
       return;
     }
-    const events = getEventsForDate(state.selectedDate);
-    if (!events.length) {
-      return;
-    }
-    clipboard = createScheduleDayClipboard(events);
-    setScheduleNotice(`Copied ${events.length} plan${events.length === 1 ? "" : "s"}`, { tone: "neutral" });
+    const dates = getPlannerTargetDates(state.selectedDate);
+    clipboard = createScheduleDaysClipboard(dates, getEventsForDate, state.dayNotes);
+    const message = !clipboard ? "Nothing to copy"
+      : clipboard.kind === "days" ? `Copied ${dates.length} days`
+      : clipboard.note ? "Copied day with note" : `Copied ${formatPlanCount(clipboard.events.length)}`;
+    setScheduleNotice(message, { tone: "neutral" });
     render();
   }
 
@@ -687,11 +689,18 @@ export function createScheduleWorkspaceController(options = {}) {
   async function pasteClipboardToDate(dateValue) {
     const state = getState();
     const copied = clipboard;
-    if (!state || !canEdit() || !copied?.events?.length || !dateValue) {
+    if (!state || !canEdit() || !copied || !dateValue) {
       return false;
     }
-    const dates = getPlannerTargetDates(dateValue);
-    const appendOnly = dates.length > 1;
+    const targets = getSchedulePasteTargets(copied, getPlannerTargetDates(dateValue));
+    if (!targets.length) {
+      setScheduleNotice(`Select a start date or ${copied.days.length} days to paste`, { tone: "neutral" });
+      plannerMenu = null;
+      render();
+      focusPlannerDate(dateValue);
+      return false;
+    }
+    const appendOnly = targets.length > 1;
     const replacementCount = appendOnly ? 0 : getScheduleClipboardReplacementCount(state, copied, dateValue);
     if (replacementCount) {
       const confirmedEvents = state.events.filter((event) => event.date === dateValue);
@@ -708,10 +717,11 @@ export function createScheduleWorkspaceController(options = {}) {
     if (state !== getState() || !canEdit()) return false;
     const draft = { ...state, events: [...state.events] };
     let changedDays = 0;
-    for (const date of dates) {
+    for (const { date, content } of targets) {
+      if (!content) continue;
       const before = draft.events.length;
-      pasteScheduleClipboard(draft, copied, { date, appendOnly, allowRemoval: replacementCount > 0 });
-      if (replacementCount || draft.events.length !== before) changedDays++;
+      pasteScheduleClipboard(draft, content, { date, appendOnly, allowRemoval: replacementCount > 0 });
+      if (replacementCount || draft.events.length !== before || draft.dayNotes?.[date] !== state.dayNotes?.[date]) changedDays++;
     }
     if (!changedDays) {
       closePlannerMenu({ restoreFocus: true });
@@ -720,10 +730,11 @@ export function createScheduleWorkspaceController(options = {}) {
     const fromMenu = Boolean(plannerMenu);
     captureScheduleUndo("Paste plans");
     state.events = draft.events;
+    state.dayNotes = draft.dayNotes;
     plannerMenu = null;
     if (fromMenu) plannerSelection.clear();
     setScheduleNotice(
-      appendOnly ? `Pasted to ${formatBatchDayCount(changedDays, dates.length)}` : `Pasted to ${formatNoticeDate(dateValue)}`,
+      appendOnly ? `Pasted to ${formatBatchDayCount(changedDays, targets.length)}` : `Pasted to ${formatNoticeDate(dateValue)}`,
       { canUndo: true }
     );
     writeState();
@@ -2091,37 +2102,20 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handleDocumentCopy(event) {
-    const state = getState();
-    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target)) {
+    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) ||
+        getClosest(event.target, "[data-platform-confirm-layer]")) {
       return;
     }
     flushPlannerSingleClick();
-    const selectedPlannerEvents = state?.viewMode === "planner" ? getSelectedPlannerEvents(state) : [];
-    if (selectedPlannerEvents.length) {
-      event.preventDefault?.();
-      copySelectedPlannerEvents();
-      event.clipboardData?.setData?.(
-        "text/plain",
-        selectedPlannerEvents
-          .map((item) => [item.time, item.title, item.note].filter(Boolean).join(" - "))
-          .join("\n")
-      );
-      return;
-    }
-    const events = getEventsForDate(state?.selectedDate);
-    if (!events.length) {
-      return;
-    }
+    if (!copySelectedPlannerEvents()) copySelectedDay();
+    if (!clipboard) return;
     event.preventDefault?.();
-    copySelectedDay();
-    event.clipboardData?.setData?.(
-      "text/plain",
-      events.map((item) => [item.time, item.title, item.note].filter(Boolean).join(" - ")).join("\n")
-    );
+    event.clipboardData?.setData?.("text/plain", getScheduleClipboardText(clipboard));
   }
 
   function handleDocumentPaste(event) {
-    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) || !clipboard?.events?.length) {
+    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) || !clipboard ||
+        getClosest(event.target, "[data-platform-confirm-layer]")) {
       return;
     }
     event.preventDefault?.();

@@ -88,52 +88,94 @@ export function createScheduleEventsClipboard(events = []) {
     : null;
 }
 
-export function createScheduleDayClipboard(events = []) {
-  const copiedEvents = events.map(cloneScheduleEvent);
-  return copiedEvents.length
-    ? {
-        kind: "day",
-        events: copiedEvents,
-      }
-    : null;
+export function createScheduleDayClipboard(events = [], note = "") {
+  const copiedEvents = sortSchedulePlannerEvents(events).map(cloneScheduleEvent);
+  return copiedEvents.length || note ? { kind: "day", events: copiedEvents, note } : null;
+}
+
+export function createScheduleDaysClipboard(dates, getEventsForDate, dayNotes = {}) {
+  const days = [...new Set(dates)].sort().map((date) => ({
+    date,
+    content: createScheduleDayClipboard(getEventsForDate(date), dayNotes[date]),
+  }));
+  if (days.length === 1) return days[0].content;
+  return days.some((day) => day.content) ? { kind: "days", days } : null;
+}
+
+export function getSchedulePasteTargets(clipboard, dates) {
+  if (clipboard.kind !== "days") return dates.map((date) => ({ date, content: clipboard }));
+  const targets = [...dates].sort();
+  const { days } = clipboard;
+  if (targets.length !== 1 && targets.length !== days.length) return [];
+
+  // ISO date-only strings are UTC midnights, so offsets survive daylight saving changes.
+  const offset = Date.parse(targets[0]) - Date.parse(days[0].date);
+  return days.map(({ date, content }, index) => ({
+    date: targets.length === 1 ? new Date(Date.parse(date) + offset).toISOString().slice(0, 10) : targets[index],
+    content,
+  }));
+}
+
+export function getScheduleClipboardText(clipboard) {
+  if (!clipboard) return "";
+  if (clipboard.kind === "days") {
+    return clipboard.days.map(({ date, content }) => [date, getScheduleClipboardText(content)].join("\n")).join("\n\n");
+  }
+  const plans = clipboard.events.map((item) => [item.time, item.title, item.note].filter(Boolean).join(" - "));
+  return [...plans, clipboard.note].filter(Boolean).join("\n");
 }
 
 export function getScheduleClipboardReplacementCount(state, clipboard, dateValue = state?.selectedDate) {
-  if (!state || clipboard?.kind !== "day" || !dateValue) {
+  if (!state || clipboard?.kind !== "day" || !clipboard.events?.length || !dateValue) {
     return 0;
   }
   return state.events.filter((event) => event.date === dateValue).length;
 }
 
 export function pasteScheduleClipboard(state, clipboard, options = {}) {
-  if (!state || !clipboard?.events?.length) {
+  if (!state || !clipboard?.events) {
     return state;
   }
 
   const date = options.date ?? state.selectedDate;
   if (!date) return state;
-  const replaceDay = clipboard.kind === "day" && !options.appendOnly;
+  const replaceDay = clipboard.kind === "day" && clipboard.events.length && !options.appendOnly;
   if (replaceDay && getScheduleClipboardReplacementCount(state, clipboard, date) && options.allowRemoval !== true) {
     return state;
   }
   if (replaceDay) {
     state.events = state.events.filter((event) => event.date !== date);
   }
-  const signatures = new Set(state.events.filter((event) => event.date === date).map(getScheduleEventDedupKey));
-  const keepOrder = clipboard.kind === "day" && signatures.size === 0;
+  const existing = state.events.filter((event) => event.date === date);
+  const signatures = new Set(existing.map(getScheduleEventDedupKey));
+  const added = [];
   clipboard.events.forEach((event) => {
     const copiedEvent = cloneScheduleEvent({
       ...event,
       id: "",
       date,
-      plannerOrder: keepOrder ? event.plannerOrder : undefined,
+      plannerOrder: clipboard.kind === "day" && !existing.length ? event.plannerOrder : undefined,
     });
     const signature = getScheduleEventDedupKey(copiedEvent);
     if (!signatures.has(signature)) {
       signatures.add(signature);
-      state.events.push(copiedEvent);
+      added.push(copiedEvent);
     }
   });
+  state.events.push(...added);
+  if (clipboard.kind === "day" && existing.length && added.length) {
+    const intended = [...sortSchedulePlannerEvents(existing), ...added];
+    if (sortSchedulePlannerEvents(intended).some((event, index) => event !== intended[index])) {
+      state.events = withPlannerDayOrder(state.events, intended);
+    }
+  }
+  if (clipboard.note) {
+    const current = state.dayNotes?.[date] || "";
+    const alreadyIncluded = `\n${current}\n`.includes(`\n${clipboard.note}\n`);
+    if (!alreadyIncluded) {
+      state.dayNotes = { ...state.dayNotes, [date]: [current, clipboard.note].filter(Boolean).join("\n") };
+    }
+  }
   return state;
 }
 

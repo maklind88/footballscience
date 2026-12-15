@@ -3,7 +3,10 @@ import { normalizeScheduleState, sortSchedulePlannerEvents } from "../src/module
 import { cloneScheduleState, mergeScheduleStatePreservingLocalUi } from "../src/modules/schedule/schedule-state.mjs";
 import {
   createScheduleDayClipboard,
+  createScheduleDaysClipboard,
+  getScheduleClipboardText,
   getScheduleEventsReorderedWithinDay,
+  getSchedulePasteTargets,
   moveScheduleEventToDate,
   pasteScheduleClipboard,
   selectScheduleStateDate,
@@ -146,6 +149,49 @@ test("Schedule append-only paste uses explicit target dates without replacing pl
     { title: "Training", date: "2027-01-05" },
   ]);
   expect(new Set(state.events.map((event) => event.id)).size).toBe(4);
+});
+
+test("Schedule day blocks preserve offsets across DST, empty days, note-only dates and manual order", () => {
+  const match = { id: "m", date: "2027-03-15", type: "match", title: "NCC - Boston", time: "19:00", note: "Home", plannerOrder: 2 };
+  const photos = { id: "p", date: match.date, type: "other", title: "Photos", color: "rose", plannerOrder: 1 };
+  const notes = { "2027-03-14": "Staff only", [match.date]: "Kickoff: 19:00 ET" };
+  const block = createScheduleDaysClipboard(
+    [match.date, "2027-03-13", "2027-03-14"], date => date === match.date ? [match, photos] : [], notes
+  );
+  match.title = "Changed later";
+  notes[match.date] = "Changed later";
+  expect(getScheduleClipboardText(block)).toContain("Photos\n19:00 - NCC - Boston - Home\nKickoff: 19:00 ET");
+  expect(getSchedulePasteTargets(block, ["2027-04-02", "2027-04-04"])).toEqual([]);
+  const targets = getSchedulePasteTargets(block, ["2027-12-30"]);
+  expect(targets.map(item => item.date)).toEqual(["2027-12-30", "2027-12-31", "2028-01-01"]);
+  const state = {
+    events: [{ id: "a", date: "2028-01-01", type: "training", title: "Lift" }],
+    dayNotes: { "2027-12-30": "Unchanged", "2027-12-31": "Meeting" },
+  };
+  for (const { date, content } of [...targets, ...targets]) {
+    pasteScheduleClipboard(state, content, { date, appendOnly: true });
+  }
+  expect(state.dayNotes).toEqual({
+    "2027-12-30": "Unchanged", "2027-12-31": "Meeting\nStaff only", "2028-01-01": "Kickoff: 19:00 ET",
+  });
+  expect(sortSchedulePlannerEvents(state.events)).toMatchObject([
+    { id: "a", title: "Lift" },
+    { title: "Photos", type: "other", color: "rose", date: "2028-01-01" },
+    { title: "NCC - Boston", type: "match", time: "19:00", note: "Home", date: "2028-01-01" },
+  ]);
+  expect(state.events.every(event => !["m", "p"].includes(event.id))).toBe(true);
+});
+
+test("Schedule copying just a note keeps existing plans, and a cancelled replacement also leaves notes intact", () => {
+  const date = "2027-02-13";
+  const plan = { id: "home", date, type: "match", title: "NCC - Denver" };
+  const state = { selectedDate: date, events: [plan], dayNotes: { [date]: "Staff" } };
+  const note = createScheduleDaysClipboard(["2027-01-20"], () => [], { "2027-01-20": "Bus at 10" });
+  pasteScheduleClipboard(state, note);
+  pasteScheduleClipboard(state, createScheduleDayClipboard([{ ...plan, title: "Different plan" }], "Other"));
+  expect(state.events).toEqual([plan]);
+  expect(state.dayNotes[date]).toBe("Staff\nBus at 10");
+  expect(createScheduleDaysClipboard([date], () => [], {})).toBeNull();
 });
 
 test("Schedule edit refuses duplicate merge until removal is confirmed", () => {

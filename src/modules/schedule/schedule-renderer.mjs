@@ -459,7 +459,7 @@ ${escapeHtml(eventType.label)}
         </section>`;
     }
     const quickActions = Array.isArray(context.plannerQuickActions) ? context.plannerQuickActions : [];
-    const pasteDisabled = clipboard?.events?.length ? "" : "disabled";
+    const pasteDisabled = clipboard ? "" : "disabled";
     const noteLabel = context.state?.dayNotes?.[dateValue] ? "Edit note" : "Add note";
     const hasSelectedPlans = isBatch && context.state?.events?.some((event) => dates.has(event.date));
     return `
@@ -666,10 +666,10 @@ ${escapeHtml(eventType.label)}
       ui.scheduleEventForm.setAttribute("aria-hidden", String(!isEditingDay));
     }
     if (ui.schedulePasteDayButton) {
-      ui.schedulePasteDayButton.disabled = !clipboard?.events?.length;
+      ui.schedulePasteDayButton.disabled = !clipboard;
     }
     if (ui.scheduleCopyDayButton) {
-      ui.scheduleCopyDayButton.disabled = !context.getEventsForDate(selectedDateValue).length;
+      ui.scheduleCopyDayButton.disabled = !state.dayNotes?.[selectedDateValue] && !context.getEventsForDate(selectedDateValue).length;
     }
 
     ui.schedulePlannerGrid.innerHTML = `${Array.from({ length: plannerMonthCount }, (_, index) =>

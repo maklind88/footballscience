@@ -429,6 +429,60 @@ test("Escape cancels an in-progress Planner date drag without clearing existing 
   await expect(page.locator('.schedule-planner-date[aria-pressed="true"]')).toHaveCount(1);
 });
 
+test("Planner copies all marked days with their spacing, activities and notes in one undo step", async ({ page }) => {
+  await openSchedule(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const first = dateButton(page, "2027-01-06");
+  const last = dateButton(page, "2027-01-09");
+  await last.click();
+  await first.click({ modifiers: [modifier] });
+  await page.keyboard.press(modifier + "+c");
+  await dateButton(page, "2027-01-30").click();
+  await page.keyboard.press(modifier + "+v");
+  const target = day(page, "2027-01-30");
+  const later = day(page, "2027-02-02");
+  await expect(target).toContainText("Existing plan");
+  await expect(later).toContainText("Training/IDP");
+  await expect(target.locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Staff note");
+  await expect(day(page, "2027-01-31").locator("[data-planner-event-id]")).toHaveCount(0);
+  await page.keyboard.press(modifier + "+z");
+  await expect(target.locator("[data-planner-event-id], [data-note-preview]")).toHaveCount(0);
+  await expect(later.locator("[data-planner-event-id]")).toHaveCount(0);
+  await expect(day(page, "2027-01-06")).toContainText("Existing plan");
+});
+
+test("Planner pairs marked dates chronologically through Paste here, including notes without plans", async ({ page }) => {
+  await openSchedule(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const a = dateButton(page, "2027-01-06");
+  const b = dateButton(page, "2027-01-09");
+  const menu = page.getByRole("menu", { name: menuName });
+  await a.click();
+  await b.click({ modifiers: [modifier] });
+  await page.keyboard.press(modifier + "+c");
+  await dateButton(page, "2027-02-12").click();
+  const target = dateButton(page, "2027-01-07");
+  await target.click({ modifiers: [modifier] });
+  await target.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Paste to 2 days" }).click();
+  const first = day(page, "2027-01-07");
+  await expect(first.locator("[data-planner-event-id]")).toHaveText(["Recovery", "Existing plan"]);
+  await expect(first.locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Staff note");
+  await expect(day(page, "2027-02-12")).toContainText("Training/IDP");
+  await a.click();
+  await page.keyboard.press("Delete");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete plan", exact: true }).click();
+  await a.click();
+  await page.keyboard.press(modifier + "+c");
+  await b.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "Paste here" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.reload();
+  await expect(day(page, "2027-01-09").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Staff note");
+  await expect(day(page, "2027-01-09")).toContainText("Training/IDP");
+  await expect(day(page, "2027-02-12")).toContainText("Training/IDP");
+});
+
 test("Planner pastes to Ctrl-marked dates and confirms one batch deletion without removing notes", async ({ page }) => {
   await openSchedule(page);
   const source = dateButton(page, "2027-01-07");

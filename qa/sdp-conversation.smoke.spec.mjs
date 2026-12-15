@@ -7,6 +7,7 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   await root.getByRole("button", { name: /QA Assistant/ }).click();
   const privateGuide = "Private reminder to listen before offering an example.";
   await click("Prepare Conversation");
+  await dialog.getByText("Private guide & notes", { exact: true }).click();
   await field("preparation").fill(privateGuide);
   await click("Save privately", dialog);
   await expect(dialog).toContainText("Private guide saved");
@@ -45,6 +46,7 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   await click("Finish conversation", dialog);
   await expect(dialog.locator("[data-outcome]")).toHaveJSProperty("open", true);
   await expect(field("notes")).toHaveValue(notes);
+  await dialog.getByText("More details", { exact: true }).click();
   await field("reflections").fill("The group identified the pressing cue.");
   expect(commands).toEqual([]);
   expect(data.plans).toEqual(before);

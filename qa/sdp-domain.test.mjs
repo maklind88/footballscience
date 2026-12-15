@@ -314,3 +314,44 @@ test("Experiments, reviews and evidence are scoped to one active focus, never ra
   rejects(observation, plan);
   assert.equal(run(plan, { type: "archive", id: areaId }).experiments[0].status, "completed");
 });
+
+test("Preparation questions are validated and stay out of formal writes", () => {
+  const cmd = { type: "private", kind: "preparation", templateId: "initial", body: "Draft", questions: ["One", "Two", "Three"] };
+  assert.deepEqual(run({}, cmd).notes[0].questions, cmd.questions);
+  rejects({ ...cmd, questions: ["one"] });
+  rejects({ ...cmd, questions: ["one", "two", " "] });
+  assert.equal(run({}, { ...initial, questions: cmd.questions }).meetings[0].questions, undefined);
+});
+
+test("Staff Voice is entered explicitly and never copied to a follow-up or shared feedback", () => {
+  const cmd = { ...initial, voiceLearning: " I gave them time ", voiceChange: "We waited",
+    voiceNext: "Try in a match", voiceSupport: "Show a clip", nextDate: "2026-10-10" };
+  const result = run({}, cmd);
+  assert.equal(result.meetings[0].voiceLearning, "I gave them time");
+  assert.equal(result.meetings[0].voiceSupport, cmd.voiceSupport);
+  assert.equal(result.meetings[1].voiceLearning, undefined);
+  assert.doesNotMatch(result.sharedFeedback || "", /Show a clip/);
+  rejects({ ...cmd, voiceSupport: "a".repeat(4001) });
+});
+
+test("Closing creates linked steps once for the person and signed-in leader, including without a booking", () => {
+  const base = { managerId: "different" };
+  const cmd = { ...initial, myStep: "Bring footage", theirStep: "Choose the clip", nextDate: "2026-09-28" };
+  const plan = run(base, cmd);
+  assert.equal(plan.commitments.length, 2);
+  assert.equal(plan.commitments[1].managerId, actorId);
+  assert.equal(plan.commitments[0].dueDate, cmd.nextDate);
+  assert.ok(plan.commitments.every(c => c.meetingId === plan.meetings[0].id));
+  const alone = run(base, { ...cmd, nextDate: "", stepDue: "2026-09-20" });
+  assert.equal(alone.meetings.length, 1);
+  assert.equal(alone.commitments[1].dueDate, "2026-09-20");
+  rejects({ ...cmd, nextDate: "" }, base);
+  rejects({ ...cmd, status: "scheduled", nextDate: "" }, base);
+});
+
+test("An older booking form preserves existing Staff Voice answers", () => {
+  const before = run({}, { ...initial, status: "scheduled", voiceLearning: "Give them time" });
+  const after = run(before, { ...initial, id: before.meetings[0].id });
+  assert.equal(after.meetings[0].voiceLearning, "Give them time");
+  assert.equal(after.meetings[0].completedBy, actorId);
+});

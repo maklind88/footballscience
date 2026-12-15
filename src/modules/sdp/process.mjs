@@ -56,6 +56,8 @@ function overlaps(a, b) {
     start(b.time) < start(a.time) + Number(a.duration);
 }
 
+export const sameFocus = (a, b) => (a.areaId || "") === (b.areaId || "");
+
 function place(meetings, entry) {
   if (entry.status === "cancelled") return meetings.map(m => m.id === entry.id ? entry : m);
   const existing = meetings.find(m => m.id === entry.id);
@@ -63,6 +65,7 @@ function place(meetings, entry) {
     if (m.id === entry.id) return entry;
     if (m.status === "cancelled" || month(m.date) !== month(entry.date)) return m;
     if (entry.templateId === "quarterly" && m.templateId === "monthly" && m.status === "scheduled") {
+      if (!sameFocus(m, entry)) fail("A check-in for another focus is booked this month. Review it before replacing it.");
       return { ...m, status: "cancelled" };
     }
     if (entry.templateId === "monthly" && m.templateId === "quarterly" && existing?.status !== "completed") {
@@ -88,7 +91,9 @@ function bookFollowUp(meetings, source, templates, newId) {
   const due = dueDates(completed, templates).find(d => month(d.date) <= month(date));
   const templateId = due?.templateId || "monthly";
   const template = templates.find(t => t.id === templateId);
-  const existing = meetings.find(m => m.status === "scheduled" && m.date === date && m.id !== previous?.id);
+  const booked = meetings.filter(m => m.status === "scheduled" && m.date === date && m.id !== previous?.id);
+  const existing = booked.find(m => sameFocus(m, source));
+  if (booked.length && !existing) fail("A different focus is booked on this date. Choose another follow-up date.", 400);
   if (existing && !(templateId === "quarterly" && existing.templateId === "monthly")) {
     // Reuse an independent booking without taking ownership of it.
     delete source.followUpId;

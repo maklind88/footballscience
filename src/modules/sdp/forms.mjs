@@ -1,3 +1,5 @@
+import { focusEditor } from "./leadership-focus.mjs";
+import { retentionEditor } from "./retention.mjs";
 import { seasonSummary } from "./passport.mjs";
 import { experimentEditor, observationContext } from "./experiments.mjs";
 import { areaFields, listFields, profileFields, statuses, owners } from "./library.mjs";
@@ -21,7 +23,11 @@ function focus(model, row, ref) {
     ${select("competencyId", "Competency", [["", "Individual focus"], ...catalog], a.competencyId)}
     <div data-custom ${a.competencyId ? "hidden" : ""}>${field("name", "Individual focus name", a.name, "text", 'maxlength="120"')}</div>
     <div data-guide></div>${check("strength", "Build on a super strength", a.strength)}
-    ${grid(notes(areaFields, a))}
+    ${grid(notes({ current: ref === "primary" || ref === "secondary" ? "Starting point" : "Current state", desired: areaFields.desired }, a))}
+    ${area("actions", "What will you try?", a.actions)}
+    <details><summary>Why, support & evidence</summary>
+      ${notes({ why: areaFields.why, support: areaFields.support, evidence: areaFields.evidence }, a)}
+    </details>
     ${grid(field("startDate", "Start date", a.startDate, "date", "required") + field("reviewDate", "Review date", a.reviewDate, "date", "required"))}
     ${select("status", "Development status", statuses, a.status)}
     <small>Use conversations, observations and evidence to decide what has changed.</small>`;
@@ -75,7 +81,8 @@ export function commitmentFields(plan, today, prefix = "") {
 export function formContents(model, row, type, ref) {
   if (["competency", "competencyEdit", "taxonomy", "template"].includes(type)) return libraryDialog(model, type, ref);
   if (type === "passport") return ["Season summary", seasonSummary(model, row, ref), ""];
-  if (type === "leadership") return ["My leadership", leadershipSummary(model), ""];
+  if (type === "leadershipFocus") return focusEditor(model, ref);
+  if (type === "leadership") return ["My leadership", leadershipSummary(model, ref || undefined), ""];
   const { plan, staff } = row;
   switch (type) {
     case "assign": return ["Responsible manager",
@@ -97,6 +104,7 @@ export function formContents(model, row, type, ref) {
     case "linkObservation": return ["Link observation to focus",
       `<p>${e(plan.observations.find(o => o.id === ref)?.observation)}</p>` +
       select("areaId", "Development area", [["", "Choose a focus"], ...row.areas.map(a => [a.id, a.name])], "", "required"), "Link to focus"];
+    case "retention": return retentionEditor(row, ref, model.today);
     case "experiment": case "reviewExperiment": return experimentEditor(row, type, ref, model.today);
     case "observation": return ["Add observation",
       area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Capture one moment in their own words or actions."') +

@@ -2,31 +2,37 @@
 
 The designated platform administrator opens **More → SDP** or uses `/?workspace=sdp`. The same account grant as the other More workspaces controls navigation, direct links and in-app reminders. The API separately enforces the record permissions below. The four pages are Overview, Staff, Development Meetings and Competency Library. The interface uses English throughout.
 
-## Getting started
+## The shortest path through a conversation
 
-1. A team administrator opens Staff, selects an existing person and chooses **Assign manager**. Coaching, sporting and departmental leads are assigned by responsibility. A professional job title never confers access.
-2. In the profile, edit the professional context and identify a primary focus. A second focus is optional. Choose a competency or name a personal focus. Record what to try, what would count as evidence, who can help and when to review it.
-3. Use **Prepare Conversation** for a private guide. Edit it and save it privately if useful. An explicit approval includes the text in the formal meeting record. An observation describes behaviour separately from an interpretation.
-4. Schedule the conversation or document it afterwards. The questions are prompts. A single notes field is enough. On completion review the proposed follow-up date, add commitments and explicitly approve any proposed focus update. Clearing the follow-up date keeps the next meeting as a suggestion.
-5. Use **Requires Attention** to open follow-ups. Complete, reschedule or cancel an action with a note. A completed focus stays in the Development Journey. A human chooses every development status.
+1. Open **More → SDP**. In **Today**, use **Start conversation** beside a booking. For an unplanned conversation use **Open a profile** and **Conversation Mode**. A development plan is optional.
+2. To prepare, choose **Prepare Conversation**. Edit or reorder three questions, or choose from the suggestions. **Save privately** keeps them for the selected person, focus and meeting type. Booking the prepared conversation links its questions to that appointment. The private guide is separate. Only explicit approval copies its text to the formal meeting record.
+3. Use the single notes field during the conversation. **Finish conversation** shows four optional fields for the main takeaway, their next step, your next step and the next conversation date. **Back to notes** keeps the draft open. **More details** contains optional Staff Voice answers, decisions, additional commitments and plan updates.
+4. Check the date before **Complete meeting**. A date books a follow-up or reuses a compatible appointment and sets both steps due then. Clear the date to skip booking. If you entered a step, choose its due date instead. Closing the meeting records each step against its owner. The plan changes only with explicit approval.
+
+**Professional Profile & settings** contains profile editing, manager assignment and shared feedback. Start with one focus. Add a second if needed. **Plan & evidence** contains the full plan and archiving action. Staff identities come from the platform.
 
 ## Working through the week
 
-- **Requires Attention** groups overdue and current work under Today and the next seven days under This week. My commitments shows the signed-in person's open promises, including shared responsibilities. The filters can combine these with other dated work. An unbooked first conversation has no deadline. Staff without a plan and first conversations are separate from dated work. Team summary expands to show the eight counts.
+- **Requires Attention** groups overdue and current work under Today and the next seven days under This week. Your own promises due now appear in Today, including shared responsibilities. Expand My upcoming commitments for later dates. The filters can combine these with other dated work. An unbooked first conversation has no deadline. Staff without a plan and first conversations are separate from dated work. Team summary expands to show the eight counts.
 - The profile opens with ambition, super strength, the active focuses, the next staff action and the viewer's earliest open responsibility. The full plan and the other commitments remain available below.
 - **Prepare Conversation** uses observations for the chosen focus from the previous conversation date through the meeting date or today, whichever comes first. Observations have day precision, so the previous conversation date is inclusive. The brief shows up to five recent observations and three completed outcomes. Period reviews also include a broader recap. An edited draft survives a change of context and must be approved again before inclusion in a formal record.
 - **Add observation** requires a person when launched outside a managed profile. Type directly or use the device keyboard. The optional Dictate control requires local speech support, starts only on request and never switches to a remote provider. An unavailable language or microphone leaves typing available. Check the text and save explicitly. No audio is stored by SDP. The observer's interpretation belongs to the formal record. General observations can be linked once to an active focus in Full history.
 - **Development Journey** groups dated evidence, changes of status, observed behaviour and completed outcomes by focus and month. The same filters apply to the full record. The summary does not infer progress from a planned action.
-- **My leadership** is a private, read-only view of the current author's leadership reflections and their own open and completed commitments across accessible profiles. The season filter uses the meeting date for reflections (otherwise the note date), due dates for open items and completion dates for finished ones. The view is assembled in memory and excludes preparation drafts and formal staff reflections. No summary is sent to AI.
+- **My leadership** is a private view of the current author's leadership reflections and their own open and completed commitments across accessible profiles. The season filter uses the meeting date for reflections (otherwise the note date), due dates for open items and completion dates for finished ones. Contact counts use recorded observations and completed conversations, attributed to the person who completed the meeting when known. Review monthly counts, gaps and commitments moved more than once. **My Leadership Focus** holds one private behaviour per month and an optional reflection on what changed. The view excludes preparation drafts and formal staff reflections. No summary is sent to AI.
 
 ## Experiments and conversations
 
 1. Prepare Conversation starts with the latest completed conversation about this focus, falling back to a general one. Reviews, observations and agreements inform three prompts about change, open questions and alternative perspectives. Individual actions take precedence over library examples.
 2. Choose **New experiment** in an active focus. Describe a behaviour, what would count as evidence, support, activity and dates. Add observations to the trial and review what happened, what you learned and what to keep or change. Ending early retains the reason and any reflections. Review or end all active experiments before archiving. Focus status remains a human decision.
 3. **What to observe today** pairs current trials with today's training, matches or meetings. Any day works without a booking. Individual actions or a staff commitment can prompt observation on training days. The schedule provides context only and cannot confirm attendance. Saving an observation always requires a person and an explicit action.
-4. **Conversation Mode** shows three prompts, prior agreements and one notes field. Back to preparation keeps the notes in memory. Finish conversation opens the review step. Check the meeting date, outcome and next booking before choosing Complete meeting.
-5. **Development Passport** groups dated records by focus, including archived work. The season summary covers all focuses in the selected team season or calendar year. Missing baselines stay unknown. Experiment learning uses the actual review date. Full history retains meeting links and authorized evidence downloads.
-6. **My leadership** shows gaps in the viewer's own recorded contacts, overdue promises and how often a conversation or observation was linked to an area currently marked as a strength. Recurring topics match English and Swedish keywords across at least two private reflections, excluding standard prompts. A suggested next step stays private. These indicators never rank staff or generate a rating.
+4. When completing an experiment, choose a date for another observation in a different setting. The default is 30 days later. Clear the date to skip it, or move or remove the reminder later. **Observe again** shows the first example or the original review. Save the new example to compare them in the Development Journey. This leaves development status unchanged.
+5. Record **Staff Voice** together in the person's own words. What did they learn, what changed, what will they try and what support do they need? Answers belong to the formal record. They appear in the next relevant briefing and the Development Passport. No additional account or sharing step is required.
+6. **Development Passport** groups dated records by focus, including archived work. The season summary covers all focuses in the selected team season or calendar year. Missing baselines stay unknown. Experiment learning uses the actual review date. Full history retains meeting links and authorized evidence downloads.
+7. **My leadership** shows gaps in the viewer's own recorded contacts, overdue promises and how often a conversation or observation was linked to an area currently marked as a strength. Recurring topics match English and Swedish keywords across at least two private reflections, excluding standard prompts. A suggested next step stays private. These indicators never rank staff or generate a rating.
+
+## Season Story
+
+Open **Season summary**, choose the period and select **Review PDF** when entries are available. Check the individual entries. Current profile text and Staff Voice quotations require opt-in. **Preview selection** shows the name, period and selected content. Use **Print / Save PDF** and choose Save as PDF in the browser print dialog. Printing uses an isolated document. It excludes private notes, leadership reflections and attachments. Review the wording of selected entries before sharing the file.
 
 ## Ownership and privacy
 
@@ -37,7 +43,7 @@ My Team and Platform Identity own staff accounts. A current staff or contractor 
 | Staff member without delegation | Own explicitly shared feedback, team competencies and meeting templates |
 | Assigned manager | Assigned plans, formal meeting notes, observations, commitments and history |
 | Scoped administrator | Formal records in the team, manager assignments, team library and templates |
-| Private note author | Own preparations and leadership reflections while authorized for the subject |
+| Private note author | Own preparations, leadership reflections and personal monthly focus while authorized |
 
 An administrator can manage their own plan. Self assignment and circular reporting lines are rejected. A new manager sees formal history, while previous private notes stay author scoped. A shared commitment records the responsible manager at creation. Reassigning a plan does not silently rewrite historical responsibility.
 

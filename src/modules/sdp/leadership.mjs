@@ -1,4 +1,5 @@
 import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { monthlyFocus } from "./leadership-focus.mjs";
 import { leadershipInsights } from "./leadership-insights.mjs";
 import { isMyCommitment } from "./selectors.mjs";
 import { area, displayDate, e, empty, select, unique } from "./ui.mjs";
@@ -44,8 +45,9 @@ export function leadershipSummary(model, selected) {
   const seasons = model.seasons || [];
   const entries = leadershipEntries(model);
   const dates = model.managed.flatMap(({ plan }) => [...plan.observations.filter(o => o.actorId === model.actorId),
-    ...plan.meetings.filter(m => m.status === "completed" && m.managerId === model.actorId)].map(i => i.date));
-  const years = unique([model.today, ...dates, ...entries.map(item => item.date)].map(date => date.slice(0, 4))).sort().reverse();
+    ...plan.meetings.filter(m => m.status === "completed" && (m.completedBy || m.managerId) === model.actorId)].map(i => i.date));
+  const focuses = (model.privateNotes[model.actorId]?.notes || []).filter(n => n.kind === "leadershipFocus");
+  const years = unique([model.today, ...focuses.map(n => n.month), ...dates, ...entries.map(item => item.date)].map(date => date.slice(0, 4))).sort().reverse();
   const current = seasons.find(s => isDateInHomeSeason(model.today, s));
   const key = selected ?? current?.id ?? model.today.slice(0, 4);
   const season = seasons.find(s => s.id === key);
@@ -61,6 +63,7 @@ export function leadershipSummary(model, selected) {
   }
   return `<span class="sd-eyebrow">Private · Only you</span>
     ${select("leadershipSeason", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], key)}
+    ${monthlyFocus(model, includes)}
     ${leadershipInsights(model, visible, includes)}
     <p class="sd-hint">Reflections use the conversation date when available. Open commitments use their due date and completed ones use their completion date.</p>
     ${group("reflection", "My reflections", "After a conversation, choose Leadership reflection to add your own notes.")}

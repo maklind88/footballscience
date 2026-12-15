@@ -1,5 +1,5 @@
 import { isScheduleTrainingEvent, selectScheduleEventsForDate } from "../schedule/events.mjs";
-import { avatar, button, e, empty, header } from "./ui.mjs";
+import { avatar, button, e, header } from "./ui.mjs";
 
 // Keep only transient display context. Neither events nor attendance go into staff records.
 export function activitiesForDay(schedule, day) {
@@ -40,7 +40,8 @@ export function observationPlan({ managed, today, activities = [], library }) {
 
 export function watchPanel(model) {
   const items = observationPlan(model);
-  const seen = items.filter(i => i.latest === model.today).length;
+  if (!items.length) return "";
+  const count = Math.min(3, items.filter(i => i.latest !== model.today).length);
   function entry(i) {
     return `<article><div class="sd-person">${avatar(i.staff)}<div><strong>${e(i.staff.name)}</strong>
       <small>${e(i.label)}</small></div></div><p>${e(i.behaviour)}</p><div class="sd-line">
@@ -48,9 +49,7 @@ export function watchPanel(model) {
       ${button("observation", "Add observation", i.ref, "quiet", i.staff.id)}</div></article>`;
   }
   return `<section class="sd-watch">${header("What to observe today")}
-    ${items.slice(0, 3).map(entry).join("") || empty(model.managed.some(r => r.areas.length)
-      ? "No matching activity today. You can still record an observation."
-      : "Add a focus to see suggestions for training days.")}
-    ${items.length > 3 ? `<details><summary>Show ${items.length - 3} more${seen ? " · " + seen + " observed today" : ""}</summary>
-      ${items.slice(3).map(entry).join("")}</details>` : ""}</section>`;
+    ${items.slice(0, count).map(entry).join("")}
+    ${items.length > count ? `<details><summary>${count ? "More suggestions & observations" : "Observed today"} · ${items.length - count}</summary>
+      ${items.slice(count).map(entry).join("")}</details>` : ""}</section>`;
 }

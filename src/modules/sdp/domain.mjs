@@ -1,11 +1,28 @@
 import { areaFields, asPlan, meetingFields, owners, profileFields, resolveLibrary, statuses } from "./library.mjs";
 import { check, date, existing, fields, minutes, oneOf, text, updateLibrary, upsert } from "./validation.mjs";
+import { voiceFields } from "./staff-voice.mjs";
+import { pendingCheck } from "./retention.mjs";
 import { saveMeeting } from "./process.mjs";
 
 function savePrivate(doc, cmd, now) {
-  const kind = oneOf(cmd.kind, ["reflection", "preparation"]);
+  const kind = oneOf(cmd.kind, ["reflection", "preparation", "leadershipFocus"]);
   const meetingId = text(cmd.meetingId, 60);
   const note = { id: crypto.randomUUID(), kind, meetingId, body: text(cmd.body, 14000, true), createdAt: now };
+  if (kind === "leadershipFocus") {
+    check(!meetingId && /^\d{4}-\d\d$/.test(cmd.month) && typeof cmd.month === "string");
+    note.month = date(cmd.month + "-01").slice(0, 7);
+    note.body = text(cmd.body, 500, true);
+    note.review = text(cmd.review);
+  }
+  if (kind === "preparation" && cmd.questions !== undefined) {
+    check(Array.isArray(cmd.questions) && cmd.questions.length === 3, "Choose three questions.");
+    note.questions = cmd.questions.map(q => text(q, 500, true));
+    // Reserve a separate meeting ID. No guide content or private note ID goes into the plan.
+    if (!meetingId) note.bookingId = crypto.randomUUID();
+    note.areaId = text(cmd.areaId, 60);
+    note.afterId = text(cmd.afterId, 60);
+    note.templateId = text(cmd.templateId, 60, true);
+  }
   return { ...doc, notes: [...(doc.notes || []), note] };
 }
 
@@ -89,6 +106,7 @@ function reviewExperiment(state, input) {
   trial.status = input.cancel === true ? "cancelled" : "completed";
   trial.reviewedAt = state.now;
   trial.reviewedBy = state.actorId;
+  if (trial.status === "completed" && input.retentionDate) trial.retentionDate = futureDate(state, input.retentionDate);
   trial.happened = text(input.happened, 4000, true);
   check(trial.status === "cancelled" || trial.startDate <= state.today, "This experiment has not started yet.");
   trial.learned = text(input.learned, 4000, trial.status === "completed");
@@ -96,6 +114,19 @@ function reviewExperiment(state, input) {
   trial.change = text(input.change);
   history(state, "Experiment review", trial.title, [trial.status === "completed" ? "Completed" : "Ended early",
     trial.happened, trial.learned, trial.keep, trial.change].filter(Boolean).join("\n"), trial.areaId, state.today, trial.id);
+}
+
+function futureDate(state, value) {
+  const when = date(value);
+  check(when > state.today, "Choose a future date to check again.");
+  return when;
+}
+
+function changeReminder(state, input) {
+  const trial = existing(state.plan.experiments, input.id);
+  check(pendingCheck(state.plan, trial), "This reminder is no longer active.");
+  trial.retentionDate = input.retentionDate ? futureDate(state, input.retentionDate) : "";
+  history(state, "Reminder", trial.title, trial.retentionDate || "Removed", trial.areaId, state.today, trial.id);
 }
 
 function addObservation(state, input) {
@@ -108,8 +139,13 @@ function addObservation(state, input) {
   check(item.date <= state.today, "An observation cannot be in the future.");
   if (input.experimentId) {
     const trial = existing(plan.experiments, input.experimentId);
-    check(trial.status === "active" && trial.areaId === item.areaId && item.date >= trial.startDate,
-      "Choose an active experiment in this focus and check the observation date.");
+    check(trial.areaId === item.areaId && item.date >= trial.startDate,
+      "Choose an experiment in this focus and check the observation date.");
+    if (input.retention === true) {
+      check(pendingCheck(plan, trial) && item.date >= trial.retentionDate, "This follow-up is not due or is already recorded.");
+      item.retention = true;
+      item.context = text(input.context, 160, true);
+    } else check(trial.status === "active", "This experiment has ended.");
     item.experimentId = trial.id;
   }
   if (input.attachment) {
@@ -134,14 +170,14 @@ function linkObservation(state, input) {
   history(state, "Focus linked", focus.name, "Observation from " + item.date, focus.id);
 }
 
-function addCommitment(state, input, meetingId = "") {
+function addCommitment(state, input, meetingId = "", mine = false) {
   const { plan } = state;
   check(input && typeof input === "object" && !Array.isArray(input));
   const owner = oneOf(input.owner, Object.keys(owners));
   const item = {
     id: crypto.randomUUID(), action: text(input.action, 1000, true), owner, dueDate: date(input.dueDate),
     areaId: link(plan, input.areaId), meetingId, status: "open", completedDate: "",
-    managerId: plan.managerId || state.actorId,
+    managerId: mine ? state.actorId : plan.managerId || state.actorId,
   };
   plan.commitments.push(item);
   history(state, "Commitment", item.action, owners[owner] + " · Due " + item.dueDate, item.areaId, undefined, item.id);
@@ -168,15 +204,17 @@ function recordMeeting(state, input) {
   const { plan, library, today } = state;
   const previous = input.id && existing(plan.meetings, input.id);
   const template = existing(library.templates, input.templateId);
+  if (input.bookingId) check(!previous && !plan.meetings.some(m => m.id === input.bookingId), "This meeting is already booked.");
   const meeting = {
-    id: previous?.id || crypto.randomUUID(), templateId: template.id,
+    id: previous?.id || input.bookingId || crypto.randomUUID(), templateId: template.id,
     date: date(input.date), time: text(input.time, 5, true), duration: minutes(input.duration),
     status: oneOf(input.status, ["scheduled", "completed", "cancelled"]),
     areaId: link(plan, input.areaId), managerId: previous?.managerId || plan.managerId || state.actorId,
-    notes: text(input.notes, 12000), preparation: previous?.preparation || "", ...fields(input, meetingFields),
+    notes: text(input.notes, 12000), preparation: previous?.preparation || "", ...fields(input, meetingFields), ...fields({ ...previous, ...input }, voiceFields),
     nextDate: input.nextDate ? date(input.nextDate) : "",
   };
   check(/^([01]\d|2[0-3]):[0-5]\d$/.test(meeting.time), "Choose a valid time.");
+  if (meeting.status === "completed") meeting.completedBy = state.actorId;
   if (input.approvePreparation === true) meeting.preparation = text(input.preparation, 14000, true);
   check(!previous || previous.status === "scheduled", "This meeting is closed.");
   state.plan = saveMeeting({ plan, meeting, templates: library.templates, today });
@@ -197,12 +235,21 @@ function recordMeeting(state, input) {
       "Complete the meeting before adding commitments.");
     for (const item of input.commitments) addCommitment(state, item, meeting.id);
   }
+  const myStep = text(input.myStep, 1000);
+  const theirStep = text(input.theirStep, 1000);
+  if (myStep || theirStep) {
+    check(meeting.status === "completed", "Complete the meeting to save the steps.");
+    check((input.commitments?.length || 0) + Number(!!myStep) + Number(!!theirStep) <= 12, "Use up to 12 commitments per meeting.");
+    const timing = { areaId: meeting.areaId, dueDate: meeting.nextDate || date(input.stepDue) };
+    if (theirStep) addCommitment(state, { ...timing, action: theirStep, owner: "staff" }, meeting.id);
+    if (myStep) addCommitment(state, { ...timing, action: myStep, owner: "manager" }, meeting.id, true);
+  }
   if (input.approveUpdate === true) {
     check(meeting.status === "completed", "Complete the meeting to update the plan.");
     const area = existing(state.plan.areas, meeting.areaId);
     saveArea(state, {
       ...area, status: input.areaStatus, reviewDate: input.reviewDate || area.reviewDate,
-      actions: [area.actions, meeting.actions].filter(Boolean).join("\n"),
+      actions: [area.actions, meeting.actions, theirStep].filter(Boolean).join("\n"),
       evidence: [area.evidence, text(input.evidence)].filter(Boolean).join("\n"),
     });
   }
@@ -236,6 +283,7 @@ export function applyCommand({ document = {}, command, actorId, now, library = {
       break;
     case "area": saveArea(state, command); break;
     case "archive": archive(state, command); break;
+    case "reminder": changeReminder(state, command); break;
     case "experiment": saveExperiment(state, command); break;
     case "reviewExperiment": reviewExperiment(state, command); break;
     case "observation": addObservation(state, command); break;

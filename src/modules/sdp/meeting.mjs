@@ -1,7 +1,10 @@
 import { area, button, check, displayDate, e, empty, facts, field, focusSelect, grid, lines, notes, select } from "./ui.mjs";
 import { meetingFields, owners, statuses } from "./library.mjs";
+import { later } from "./retention.mjs";
+import { voiceFields, voiceForm, voiceQuotes } from "./staff-voice.mjs";
+import { defaultArea, matchingGuide, priorityEditor } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
-import { nextMeeting } from "./process.mjs";
+import { nextMeeting, sameFocus } from "./process.mjs";
 import { selectScheduleEventsForDate } from "../schedule/events.mjs";
 
 function draftText(draft) {
@@ -22,17 +25,19 @@ export function scheduleContext(source, date) {
 
 export function guide(model, row, meeting) {
   const { plan, staff } = row;
-  const latest = model.privateNotes[staff.id]?.notes.findLast(n => n.kind === "preparation" &&
-    n.id && (!n.meetingId || n.meetingId === meeting.id));
+  const latest = matchingGuide(model, row, meeting) || model.privateNotes[staff.id]?.notes.findLast(n =>
+    n.kind === "preparation" && n.id && !n.questions && (!n.meetingId || n.meetingId === meeting.id));
   const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
   const template = model.library.templates.find(t => t.id === meeting.templateId);
   const review = ["quarterly", "annual"].includes(template.id);
   const focus = plan.areas.find(a => a.id === meeting.areaId);
   return `<div class="sd-prep">
+    <details class="sd-background"><summary>Previous conversations & observations</summary>
     <div data-context>
       <span class="sd-eyebrow">${e(focus?.name || "All focus areas")}</span>
       <h3>${brief.since ? "Since your last conversation" : "Before your first conversation"}</h3>
       ${facts({ last: "Previous conversation" }, brief)}
+      ${brief.previousId ? voiceQuotes({ meetings: plan.meetings.filter(m => m.id === brief.previousId) }, () => true) : ""}
       ${review ? facts({ summary: "Period summary · all focus areas" }, brief) : ""}
       ${brief.agreements.length ? "<h4>Previous agreements</h4>" + lines(brief.agreements) : ""}
       <h4>What has changed?</h4>
@@ -44,7 +49,7 @@ export function guide(model, row, meeting) {
       ${facts({ perspective: "What might I be missing?" }, brief)}
       <h4>What you promised</h4>
       ${brief.promised.length ? lines(brief.promised) : empty("No open promises for this focus.")}
-      <h4>Questions worth exploring</h4>${lines(brief.questions)}
+
       ${facts({ reminder: "Leadership reminder", observe: "What to observe next" }, brief)}
       <details><summary>Plan, commitments & template</summary>
         ${row.areas.map(a => `<p><strong>${e(a.name)}</strong> · ${e(a.status)} · Review ${displayDate(a.reviewDate)}
@@ -53,18 +58,20 @@ export function guide(model, row, meeting) {
           owners[c.owner] + " · " + c.action + " · " + displayDate(c.dueDate))) : ""}
         <h4>${e(template.name)}</h4>${lines(template.questions)}
       </details>
-    </div>
+    </div></details>
     <details data-conversation><summary>Prepare Conversation</summary>
-      <small>Private draft · Review the questions before you decide what to keep.</small>
-      ${latest ? `<details><summary>Saved private guide · ${displayDate(latest.createdAt)}</summary>
-        <p>${e(latest.body)}</p>${button("reuse", "Replace draft with saved guide", latest.id)}</details>` : ""}
+      ${priorityEditor(model, row, meeting, brief)}
+      <details data-full-guide><summary>Private guide & notes</summary>
+      <div data-saved-guide>${latest ? `<details><summary>Saved private guide · ${displayDate(latest.createdAt)}</summary>
+        <p>${e(latest.body)}</p>${button("reuse", "Replace draft with saved guide", latest.id)}</details>` : ""}</div>
       ${area("preparation", "Conversation guide", meeting.preparation || draftText(brief), 'maxlength="14000" class="sd-draft"')}
-      <div class="sd-tools">${button("savePrivate", "Save privately")}</div>
+      ${check("approvePreparation", "Include this guide in the formal meeting record", false)}
+      </details>
       <details><summary>Optional AI questions</summary>
         <p class="sd-hint">If enabled, selected profile, plan, meeting and observation text goes to your organisation’s configured AI provider. Free text may identify a person. Private notes and files stay here.</p>
         ${button("suggest", "Request AI questions")}<div data-suggestions role="status"></div>
       </details>
-      ${check("approvePreparation", "I approve including this edited guide in the formal meeting record", false)}
+
     </details></div>`;
 }
 
@@ -72,15 +79,17 @@ function completed(model, row, meeting) {
   const title = model.library.templates.find(t => t.id === meeting.templateId).name;
   const items = row.plan.commitments.filter(c => c.meetingId === meeting.id);
   return [title, `<p>${displayDate(meeting.date)} · ${e(meeting.time)} · ${meeting.duration} min · ${e(meeting.status)}</p>
-    ${facts({ preparation: "Approved conversation guide", notes: "Notes", ...meetingFields, nextDate: "Follow-up" }, meeting)}
+    ${facts({ preparation: "Approved conversation guide", notes: "Notes", ...meetingFields, ...voiceFields, nextDate: "Follow-up" }, meeting)}
     ${items.length ? lines(items.map(c => owners[c.owner] + " · " + c.action + " · " + c.status)) : ""}
     ${meeting.status === "completed" ? button("reflection", "Leadership reflection", meeting.id, "", row.staff.id) : ""}`, ""];
 }
 
 export function suggestFollowUp(model, row, meeting) {
   const suggested = nextMeeting({ meetings: [...row.plan.meetings.filter(m =>
-    m.id !== meeting.id && (m.status === "scheduled" ? m.date > meeting.date : m.date <= meeting.date)),
+    m.id !== meeting.id && (m.status === "scheduled" ? m.date > meeting.date && sameFocus(m, meeting) : m.date <= meeting.date)),
     { ...meeting, status: "completed" }] }, model.library.templates, model.today).date;
+  const booked = row.plan.meetings.filter(m => m.status === "scheduled" && m.date === suggested);
+  if (booked.length && !booked.some(m => sameFocus(m, meeting))) return "";
   // An overdue review stays visible in Overview. Do not book it in the past by default.
   return suggested > meeting.date && suggested >= model.today ? suggested : "";
 }
@@ -100,32 +109,42 @@ export function meetingContents(model, row, ref, getSchedule) {
   if (previous && previous.status !== "scheduled") return completed(model, row, previous);
   const meeting = previous || {
     date: ref === "new" || row.suggestion.date < model.today ? model.today : row.suggestion.date,
-    time: "10:00", templateId: row.suggestion.templateId, areaId: row.areas.length === 1 ? row.areas[0].id : "",
+    time: "10:00", templateId: row.suggestion.templateId, areaId: defaultArea(model, row),
   };
   const template = model.library.templates.find(t => t.id === meeting.templateId);
   return [previous ? "Development meeting" : "New development meeting",
-    `${grid(select("templateId", "Meeting type", model.library.templates.map(t => [t.id, t.name]), template.id) +
+    `<details data-booking-settings><summary>Meeting settings · ${displayDate(meeting.date)}</summary>
+    ${grid(select("templateId", "Meeting type", model.library.templates.map(t => [t.id, t.name]), template.id) +
       field("duration", "Minutes", meeting.duration || template.duration, "number", "min=5 max=480 required"))}
     ${grid(field("date", "Meeting date", meeting.date, "date", "required") +
       field("time", "Start time", meeting.time, "time", "required"))}
-    <small data-schedule>${e(scheduleContext(getSchedule(), meeting.date))}</small>
+    <small data-schedule>${e(scheduleContext(getSchedule(), meeting.date))}</small></details>
     ${focusSelect(row.plan, meeting.areaId)}
-    <button type="button" data-mode="start">Conversation Mode</button>
     <section data-live-view hidden></section>
     <section data-brief>${guide(model, row, meeting)}</section>
     ${area("notes", "Conversation notes", meeting.notes, 'maxlength="12000" placeholder="Use this space during the conversation or return afterwards."')}
     <button type="button" class="primary" data-mode="finish" hidden>Finish conversation</button>
     <details data-outcome><summary>After the meeting</summary>
-      <p class="sd-hint">Review next steps and the follow-up date, then choose Complete meeting.</p>
-      ${grid(notes(meetingFields, meeting))}
-      <div data-commitments></div>${button("addCommitment", "Add commitment")}
-      ${field("nextDate", "Book next follow-up", meeting.nextDate || suggestFollowUp(model, row, meeting), "date")}
-      <small>Booked on completion. Clear the date to leave it as a suggestion.</small>
-      <div data-update>${updateFields(row, meeting.areaId)}</div>
+      <div class="sd-line sd-close-heading"><h3>Wrap up</h3><button type="button" class="quiet" data-mode="start">Back to notes</button></div>
+      ${area("discovery", "Main takeaway", meeting.discovery, 'maxlength="4000" placeholder="What stood out?"')}
+      ${grid(field("theirStep", "Their next step", "", "text", 'maxlength="1000" placeholder="Optional"') +
+        field("myStep", "My next step", "", "text", 'maxlength="1000" placeholder="Optional"'))}
+      ${field("nextDate", "Next conversation", meeting.nextDate || suggestFollowUp(model, row, meeting), "date")}
+      <small data-booking>Completion books this date and makes any steps due then. Clear it to skip booking.</small>
+      <div hidden data-step-due>${field("stepDue", "Steps due", later(model.today, 7), "date", "disabled required")}</div>
+      <details data-more-outcome><summary>More details</summary>
+        ${voiceForm(meeting)}
+        <h4>Meeting record</h4>
+        ${grid(notes({ reflections: meetingFields.reflections, decisions: meetingFields.decisions, actions: meetingFields.actions }, meeting))}
+        <div data-commitments></div>${button("addCommitment", "Add commitment")}
+        <div data-update>${updateFields(row, meeting.areaId)}</div>
+      </details>
     </details>
     ${previous ? check("cancelMeeting", "Cancel this meeting and retain its history", false) : ""}
-    <small>Use Save to keep a scheduled meeting or draft notes. Complete meeting records decisions and books the follow-up.</small>`,
-    "Save", '<button type="submit" name="finish" value="yes" class="primary">Complete meeting</button>'];
+    <small data-meeting-hint>Save keeps a booking. Open After the meeting to record the outcome.</small>`,
+    "Save", button("savePrivate", "Save privately", "", "quiet") +
+      '<button type="button" data-mode="start" class="primary">Conversation Mode</button>' +
+      '<button type="submit" name="finish" value="yes" class="primary">Complete meeting</button>'];
 }
 
 export function calendarFile(meeting) {

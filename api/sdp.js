@@ -67,6 +67,12 @@ async function executeCommand(input, state, services) {
     if (command.type !== "observation") fail(400, "Attach evidence to an observation.");
     command.attachment = attachmentFields(command.attachment);
   }
+  if (command.type === "meeting" && command.bookingId) {
+    const reserved = state.privateNotes[staffId]?.notes?.some(n => n.kind === "preparation" && !n.meetingId &&
+      n.bookingId === command.bookingId && n.templateId === command.templateId && n.areaId === (command.areaId || ""));
+    if (!reserved || !validId(command.bookingId)) fail(400, "Reopen the preparation for this meeting.");
+  }
+  if (command.type === "private" && command.kind === "leadershipFocus" && staffId !== actorId) fail(403);
   if (command.type === "private" && command.meetingId &&
       !plan.meetings.some(item => item.id === command.meetingId)) fail(400, "Choose a meeting for this person.");
   const current = command.type === "library" ? library
@@ -78,8 +84,8 @@ async function executeCommand(input, state, services) {
   });
   await (services.writeSnapshot || writeSnapshot)({ actorId, teamId, staffId, command, version, document });
   if (command.type === "private") {
-    const { id, createdAt } = document.notes.at(-1);
-    return { noteId: id, createdAt };
+    const { id, createdAt, bookingId } = document.notes.at(-1);
+    return { noteId: id, createdAt, bookingId };
   }
   return {};
 }

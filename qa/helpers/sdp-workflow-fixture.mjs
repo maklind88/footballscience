@@ -34,8 +34,8 @@ export async function setup(page) {
         now: formatScheduleDateValue(new Date()) + "T12:00:00.000Z", staffIds: data.staff.map(s => s.id) });
       collection[key] = { ...result, version: version + 1 };
       if (command.type === "private") {
-        const { id: noteId, createdAt } = result.notes.at(-1);
-        return route.fulfill({ json: { ok: true, noteId, createdAt } });
+        const { id: noteId, createdAt, bookingId } = result.notes.at(-1);
+        return route.fulfill({ json: { ok: true, noteId, createdAt, bookingId } });
       }
       return route.fulfill({ json: { ok: true } });
     } catch (error) {

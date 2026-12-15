@@ -1,5 +1,5 @@
 import { watchPanel } from "./observation-plan.mjs";
-import { avatar, button, displayDate, e, empty, filter, header } from "./ui.mjs";
+import { avatar, button, displayDate, e, empty, filter, header, select } from "./ui.mjs";
 
 export function groupAttention(model, filterBy = "") {
   const { today, horizon, attention } = model;
@@ -21,9 +21,11 @@ export function groupAttention(model, filterBy = "") {
 function row(item, today) {
   const { staff, date, ref, action, overdue, label, mine } = item;
   const when = date === today ? "Today" : date ? displayDate(date) : "Schedule";
-  return `<button type="button" class="sd-row" data-action="${action}" data-ref="${e(ref)}" data-person="${e(staff.id)}">
+  const main = `<button type="button" class="sd-row" data-action="${action}" data-ref="${e(ref)}" data-person="${e(staff.id)}">
     ${avatar(staff)}<span><strong>${e(staff.name)}</strong><span>${mine ? "My commitment · " : ""}${e(label)}</span></span>
     <small class="${overdue ? "late" : ""}">${overdue ? "Overdue · " : ""}${when} ›</small></button>`;
+  if (action !== "meeting" || date !== today || !ref) return main;
+  return `<div class="sd-meeting-now">${main}${button("conversation", "Start conversation", ref, "primary", staff.id)}</div>`;
 }
 
 function startingPoints({ plans, initial }, group) {
@@ -53,23 +55,27 @@ export function overview(model, filters) {
       ${entries.map(item => row(item, today)).join("") || empty(none)}</section>`;
   };
   const controls = filter("attention", "Show", [["due", "Due now"], ["mine", "My commitments"],
-    ["meeting", "Meetings"], ["review", "Reviews"], ["experiment", "Experiments"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
+    ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
   const pending = Object.values(items).some(entries => entries.length);
-  const personal = items.mine.filter(i => i.date <= today).length;
-  const dueMessage = personal ? `${personal} due or overdue under My commitments.` : "No follow-ups due today.";
+  const now = [...items.today, ...items.mine.filter(i => i.date <= today)].sort((a,b) => a.date.localeCompare(b.date));
+  const later = items.mine.filter(i => i.date > today);
+  const jump = select("staffJump", "Open a profile", [["", "Choose a staff member…"],
+    ...managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")])], "", "data-jump");
   return `<div class="sd-split sd-dashboard">
     <section class="sd-panel sd-day">
       ${header("Requires Attention", controls)}
-      ${list("Today", items.today, dueMessage)}
+      ${list("Today", now)}
+      ${!group && !now.length ? empty("Nothing due today.") : ""}
       ${!group ? watchPanel(model) : ""}
-      ${list("This week", items.week, "No other follow-ups in the next seven days.")}
+      ${list("This week", items.week)}
       ${items.later.length ? `<details><summary>Later · ${items.later.length}</summary>${items.later.map(i => row(i, today)).join("")}</details>` : ""}
       ${startingPoints(items, group)}
       ${group && !pending ? empty("Nothing matches this filter.") : ""}
     </section>
     <aside class="sd-stack">
       <section class="sd-panel sd-promises">
-        ${list("My commitments", items.mine, "You have no open commitments.")}
+        ${jump}
+        ${later.length ? `<details><summary>My upcoming commitments · ${later.length}</summary>${later.map(item => row(item, today)).join("")}</details>` : ""}
         <div class="sd-tools">${button("meeting", "Schedule meeting")}${button("page", "All meetings", "meetings", "quiet")}</div>
       </section>
       ${feedback}

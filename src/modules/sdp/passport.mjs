@@ -1,3 +1,6 @@
+import { storySections, storyPicker } from "./season-story.mjs";
+import { comparisons } from "./retention.mjs";
+import { voiceQuotes } from "./staff-voice.mjs";
 import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
 import { avatar, button, displayDate, e, empty, header, select, unique } from "./ui.mjs";
 
@@ -71,8 +74,15 @@ export function passport(model, row, filters) {
   const groups = passportEntries(row.plan, inPeriod(model, filters.season), filters.focus);
   return `<section class="sd-passport">
     ${header("Development Passport", button("passport", "Season summary", filters.season, "", row.staff.id))}
+    ${comparisons(row.plan, inPeriod(model, filters.season), filters.focus)}
+    ${voiceQuotes(row.plan, inPeriod(model, filters.season), filters.focus)}
     ${cards(groups) || empty("Capture a starting point, try one change and return here to review it together.")}
   </section>`;
+}
+
+export function exportSections(model, row, key) {
+  const includes = inPeriod(model, key);
+  return { name: row.staff.name, sections: storySections(row.plan, passportEntries(row.plan, includes), includes) };
 }
 
 export function seasonSummary(model, row, selection) {
@@ -85,9 +95,11 @@ export function seasonSummary(model, row, selection) {
   const observations = plan.observations.filter(o => includes(o.date)).length;
   return `<div class="sd-person">${avatar(staff)}<div><h3>${e(staff.name)}</h3><small>${e(row.role)}</small></div></div>
     ${select("passportSeason", "Season", periodOptions(model, plan), key)}
+    ${storyPicker(storySections(plan, groups, includes))}
     <div class="sd-passport sd-report">
-      <span class="sd-eyebrow">Annual conversation · All focus areas</span>
+      <span class="sd-eyebrow">Season Story · Annual conversation</span>
       <p>Completed conversations · ${meetings} &nbsp; Observations · ${observations}</p>
+      ${voiceQuotes(plan, includes)}
       ${cards(groups, true) || empty("No development entries recorded for this period.")}
       <h4>Looking ahead</h4><p>Which change is worth keeping next season? What support will make that possible?</p>
     </div>`;

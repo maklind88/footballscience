@@ -145,7 +145,7 @@ export function prepareConversation({ plan, staff = {}, meeting, templates = def
     questionsToRevisit: unique(recent.map(o => o.question)).slice(0, 4).map(q => excerpt(q, 220)),
     perspective: observation ? "What might the person who was there have noticed that you missed? Ask before interpreting the observation." :
       "Whose perspective would help you understand this focus? Ask for their example first.",
-    since, changes, reviews,
+    since, previousId: last?.id, changes, reviews,
     observed: recent.slice(0, 5).map(o => [o.date, excerpt(o.observation, 220)].filter(Boolean).join(" · ")),
     promised: myPart.map(c => c.dueDate + " · " + excerpt(c.action)),
     followUp: followUps(relevant, areas.filter(a => !target.areaId || a.id === target.areaId), recent, today),

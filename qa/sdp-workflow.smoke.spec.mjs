@@ -8,9 +8,11 @@ test("Manager completes the whole development cycle using the platform shell", a
   if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-overview.png" });
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
+  await root.getByText("Professional Profile & settings", { exact: true }).click();
   await click("Assign manager");
   await field("managerId").selectOption(data.actorId);
   await save();
+  await root.getByText("Professional Profile & settings", { exact: true }).click();
   await click("Edit profile");
   await field("ambitions").fill("Lead a video review");
   await save();
@@ -29,11 +31,13 @@ test("Manager completes the whole development cycle using the platform shell", a
   }
   await click("Prepare Conversation");
   await expect(field("preparation")).toHaveValue(/Lead a video review/);
+  await dialog.getByText("Private guide & notes", { exact: true }).click();
   await field("preparation").fill("Private working draft");
   await click("Save privately", dialog);
   await expect(dialog).toContainText("Private guide saved");
   await click("Close", dialog);
   await click("Prepare Conversation");
+  await dialog.getByText("Private guide & notes", { exact: true }).click();
   await dialog.getByText(/Saved private guide ·/).click();
   await click("Replace draft with saved guide", dialog);
   await expect(field("preparation")).toHaveValue("Private working draft");
@@ -41,6 +45,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await field("areaId").selectOption(data.plans[staffId].areas[0].id);
   await field("notes").fill("Tried a new approach");
   await dialog.getByText("After the meeting", { exact: true }).click();
+  await dialog.getByText("More details", { exact: true }).click();
   await field("reflections").fill("Wait before answering");
   await field("actions").fill("Ask a player to lead");
   await click("Add commitment", dialog);
@@ -85,9 +90,11 @@ test("Manager completes the whole development cycle using the platform shell", a
   expect(data.plans[staffId].commitments[0].completedDate).toBeTruthy();
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
+  await root.getByText("Plan & evidence", { exact: true }).first().click();
   await root.getByRole("button", { name: "Complete & archive" }).first().click();
   await field("details").fill("Review now led by players");
   await save("Complete & archive");
+  await root.getByText("Filter development journey", { exact: true }).click();
   await root.locator("select[name=season]").selectOption("season");
   await root.locator("select[name=event]").selectOption("Completed");
   await expect(root.locator(".sd-timeline")).toContainText("Review now led by players");
@@ -167,6 +174,7 @@ test("A general observation can be linked later and switching focus refreshes co
   await click("Prepare Conversation");
   await field("areaId").selectOption(first.id);
   await expect(dialog.locator("[data-context]")).toContainText("Waited for a second reply");
+  await dialog.getByText("Private guide & notes", { exact: true }).click();
   await field("preparation").fill("My draft");
   await field("approvePreparation").check();
   await field("areaId").selectOption(second.id);

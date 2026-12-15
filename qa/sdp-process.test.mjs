@@ -214,3 +214,16 @@ test("A later meeting about another focus cannot hide evidence or replace an ind
   assert.match(result.followUp, /Who else spoke/);
   assert.doesNotMatch(JSON.stringify(result), /Different topic|Generic prompt/);
 });
+
+test("A booking in a different focus cannot silently take over a follow-up", () => {
+  const other = meeting("b", "2026-12-19", "monthly", "scheduled", { areaId: "b" });
+  const entry = meeting("a", today, "initial", "completed", { areaId: "a" });
+  const model = { today, library: { templates } };
+  const plan = { meetings: [other] };
+  assert.equal(suggestFollowUp(model, { plan }, entry), "2027-01-11");
+  assert.throws(() => save(plan, { ...entry, nextDate: other.date }), /different focus/);
+  assert.throws(() => save(plan, { ...entry, templateId: "quarterly" }), /another focus/);
+  const same = { ...entry, areaId: "b", nextDate: other.date };
+  assert.equal(suggestFollowUp(model, { plan }, same), other.date);
+  assert.deepEqual(save(plan, same).meetings[0], other);
+});

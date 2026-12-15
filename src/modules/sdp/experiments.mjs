@@ -1,5 +1,7 @@
 import { area, button, check, displayDate, e, facts, field, focusSelect, grid, lines, select } from "./ui.mjs";
 
+import { checkLinks, later } from "./retention.mjs";
+
 const activities = { training: "Training", match: "Match", meeting: "Meeting", any: "Any day" };
 const labels = { behaviour: "Behaviour to observe", evidence: "Evidence to look for", support: "My support",
   happened: "What happened?", learned: "What did we learn?", keep: "Keep", change: "Change" };
@@ -18,6 +20,7 @@ export function experimentList(row, focus, today) {
         button("observation", "Record observation", x.id, "", staff.id)}
         ${button("reviewExperiment", "Review experiment", x.id, "", staff.id)}
         ${button("experiment", "Edit experiment", x.id, "quiet", staff.id)}</div></article>`).join("")}
+    ${checkLinks(row, focus, today)}
     ${finished.length ? `<details><summary>Past experiments · ${finished.length}</summary>${finished.map(x =>
       `<article><strong>${e(x.title)}</strong><small>${e(x.status)} · ${displayDate(x.reviewedAt)}</small>${facts(labels, x)}</article>`).join("")}</details>` : ""}
   </section>`;
@@ -34,6 +37,8 @@ export function experimentEditor(row, type, ref, today) {
       ${area("happened", "What happened?", "", 'maxlength="4000" required')}
       ${area("learned", "What did we learn?")}
       ${grid(area("keep", "What should we keep?") + area("change", "What should we change?"))}
+      <div data-reminder>${field("retentionDate", "Observe again in another setting", later(today), "date", `min="${later(today, 1)}"`)}
+        <small>Suggested in 30 days. Clear the date for no reminder.</small></div>
       ${check("cancel", "End early. Record the reason above. Any reflections will be kept.", false)}
       <small>Completing an experiment leaves the development status unchanged.</small>`, "Complete experiment"];
   }

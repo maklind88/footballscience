@@ -328,7 +328,7 @@
 .sdp .sd-agreements p { margin-top: .2rem; }
 .sdp .sd-in-session textarea { min-height: clamp(6rem, 15dvh, 12rem); font-size: 1rem; }
 .sdp .sd-in-session [data-mode=finish] { display: block; margin-inline-start: auto; }
-.sdp [data-mode=start] { color: var(--sd-accent); }
+
 @media (max-width: 970px) {
   .sdp .sd-passport:not(.sd-report) dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -342,4 +342,82 @@
   .sdp .sd-in-session [data-mode=finish] { width: 100%; }
   .sdp .sd-in-session [data-mode=back] { padding-block: .2rem; min-height: 2rem; }
   .sdp .sd-directory .sd-person { grid-column: 1 / -1; }
+}
+
+.sdp .sd-priority { display: grid; grid-template-columns: 1.15rem 1fr auto; gap: .2rem .4rem; margin-top: .85rem; align-items: start; }
+.sdp .sd-priority > span { color: var(--sd-accent); font-weight: 650; padding-top: .5rem; }
+.sdp .sd-priority textarea { min-height: 3.9rem; }
+.sdp .sd-pick { grid-column: 2; width: fit-content; position: relative; color: var(--sd-accent); cursor: pointer; padding-block: .2rem; }
+.sdp .sd-pick:focus-within { outline: 2px solid currentColor; }
+.sdp .sd-pick select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.sdp .sd-shift { display: flex; flex-direction: column; gap: .1rem; }
+.sdp .sd-shift button { padding: .1rem; min-height: 1.95rem; min-width: 2.2rem; font-size: 1.05rem; }
+
+.sdp .sd-voice { margin-block: 1rem; }
+.sdp .sd-voice blockquote { margin: .65rem 0; padding-left: .9rem; border-left: 3px solid var(--sd-accent); }
+.sdp .sd-voice p { margin: .2rem 0; font-size: 1.03rem; }
+.sdp .sd-voice summary { font-size: .85rem; color: var(--sd-accent); }
+
+.sdp .sd-comparison, .sdp .sd-checkback { margin-block: .9rem; padding: .9rem; background: var(--sd-soft); border-radius: .7rem; }
+.sdp .sd-comparison h4 { margin: 0; }
+.sdp .sd-comparison .sd-grid { margin: .75rem 0; }
+
+.sdp .sd-close-heading { display: none; }
+.sdp .sd-closing .sd-fields > :not([data-outcome]),
+.sdp .sd-closing footer button:not([name=finish]),
+.sdp .sd-closing [data-outcome] > summary { display: none; }
+.sdp .sd-closing [data-outcome], .sdp .sd-closing .sd-close-heading { margin: 0; }
+.sdp .sd-closing .sd-close-heading { display: flex; }
+.sdp .sd-closing [name=discovery] { min-height: 4rem; height: 4.1rem; }
+.sdp [data-more-outcome] summary { color: var(--sd-accent); }
+.sdp .sd-closing [data-booking] { margin-top: .45rem; }
+.sdp .sd-closing .sd-fields { padding-block: .8rem; }
+.sdp .sd-closing footer [name=finish] { min-width: 12rem; }
+@media (max-width: 640px) {
+  .sdp .sd-closing footer [name=finish] { width: 100%; }
+  .sdp .sd-closing [data-outcome] > * + *, .sdp .sd-closing [data-outcome] > .sd-grid { margin-top: .55rem; gap: .55rem; }
+}
+
+.sdp [data-story] small { margin-block: .3rem .55rem; }
+.sdp [data-story] fieldset label { align-items: start; cursor: pointer; }
+.sdp [data-story] fieldset label input { margin-top: .15rem; }
+.sdp [data-story] fieldset span { font-size: .94rem; font-weight: 450; color: var(--sd-ink); white-space: pre-line; }
+.sdp [data-story] fieldset small { margin: 0 0 .16rem; }
+.sdp [data-story] iframe { background: white; width: 100%; height: 52dvh; border: 1px solid var(--sd-border); border-radius: .7rem; }
+.sdp [data-selection] > .sd-tools { position: sticky; bottom: 0; background: var(--sd-paper); padding-block: .7rem; }
+
+.sdp .sd-day > .sd-empty { padding-block: .5rem; }
+.sdp .sd-promises [data-jump] { width: 100%; }
+.sdp .sd-promises details { margin-top: .8rem; }
+.sdp .sd-meeting-now { display: flex; gap: .6rem; align-items: center; border-top: 1px solid var(--sd-border); }
+.sdp .sd-meeting-now .sd-row { flex: 1; border: 0; }
+.sdp .sd-spare { padding-inline: .7rem; }
+.sdp .sd-journey .sd-passport { margin-top: .3rem; }
+.sdp .sd-journey details > summary, .sdp .sd-solo details > summary { font-size: .88rem; }
+.sdp .sd-journey > details:first-child summary { color: var(--sd-muted); font-weight: 500; }
+@media (max-width:640px) {
+  .sdp .sd-meeting-now { display: block; padding-bottom: .8rem; }
+  .sdp .sd-meeting-now button.primary { width: 100%; }
+}
+
+.sdp [data-booking-settings] > summary { font-size: .87rem; color: var(--sd-muted); }
+.sdp dialog:has([data-outcome]) footer button[type=submit]:not([name]) { background: var(--fs-button-primary-bg, #152235); color: var(--fs-button-primary-text, white); }
+.sdp dialog:not(:has([data-conversation][open])) footer [data-action=savePrivate],
+.sdp dialog:not(:has([data-outcome][open])) footer [name=finish],
+.sdp dialog:has([data-outcome][open]) footer :is([data-mode=start], [data-action=calendar]),
+.sdp dialog:has([data-conversation][open]):not(:has([data-booking-settings][open])) footer :is([data-action=calendar], [type=submit]:not([name])),
+.sdp dialog:has([data-conversation][open]) [data-meeting-hint] { display: none; }
+.sdp dialog:has([data-conversation][open]) footer button[type=submit]:not([name]) { background: var(--sd-paper); color: var(--sd-ink); }
+.sdp .sd-background > summary { padding-top: 0; font-size: .88rem; }
+.sdp [data-conversation][open] > summary { padding-bottom: 0; }
+.sdp .sd-priorities h4 { margin-top: 0; }
+.sdp .sd-prep summary { font-size: .88rem; }
+.sdp dialog .sd-fields:has([data-outcome]) { padding-top: .65rem; }
+.sdp dialog.sd-closing .sd-close-heading h3 { display: none; }
+.sdp dialog.sd-closing .sd-close-heading button { min-height: 2rem; padding-block: .1rem; }
+@media (max-width:640px) {
+  .sdp .sd-prep { padding: .75rem; }
+  .sdp .sd-priority { grid-template-columns: .8rem minmax(0,1fr) 2rem; }
+  .sdp .sd-shift button { min-width: 2rem; }
+  .sdp .sd-priorities small { font-size: .78rem; }
 }

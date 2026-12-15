@@ -1,4 +1,5 @@
 import { asPlan, resolveLibrary } from "./library.mjs";
+import { pendingCheck } from "./retention.mjs";
 import { nextMeeting } from "./process.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 
@@ -36,6 +37,9 @@ export function selectStaff(data, today) {
       }
       for (const trial of plan.experiments.filter(x => x.status === "active" && x.reviewDate <= horizon)) {
         add("experiment", "reviewExperiment", "Review experiment · " + trial.title, trial.reviewDate, trial.id);
+      }
+      for (const trial of plan.experiments.filter(x => pendingCheck(plan, x) && x.retentionDate <= horizon)) {
+        add("retention", "retention", "Observe again · " + trial.title, trial.retentionDate, trial.id);
       }
       for (const item of open) {
         const mine = isMyCommitment(item, staff.id, data.actorId);

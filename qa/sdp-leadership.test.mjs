@@ -54,3 +54,17 @@ test("Leadership looks only at my recorded contact and recurring answers, exclud
   assert.equal(result.overdue.length, 1);
   assert.match(result.next, /overdue/);
 });
+
+test("Personal focuses and repeated postponements respect authorship, month, and period", () => {
+  const date = "2026-06-12", focus = { kind: "leadershipFocus", month:"2026-06", createdAt:date, body:"Listen before answering" };
+  const history = ["a","a","b","b"].map(reference => ({ reference, type:"Commitment", details:"Rescheduled from 01 to 05", date }));
+  const m = selectStaff({ actorId:"me", staff:["me","x"].map(id => ({ id, name:id, canManage:true })),
+    privateNotes:{ me:{ notes:[focus] }, x:{ notes:[{ ...focus, body:"SECRET" }] } },
+    plans:{ x:{ history, commitments:["a","b"].map(id => ({ id, owner:"manager", managerId:id==="a"?"me":"other",
+      status:"open", action:id==="a"?"Review a player clip":"SECRET", dueDate:date })) } } }, date);
+  const html = leadershipSummary(m);
+  assert.match(html, /Listen before answering/);
+  assert.match(html, /Review a player clip · Moved 2 times/);
+  assert.doesNotMatch(html, /SECRET/);
+  assert.doesNotMatch(leadershipSummary(m, "2025"), /Listen before answering|Moved 2 times/);
+});

@@ -221,3 +221,35 @@ test("Experiment writes require subject delegation and the current document vers
   assert.equal(api.writes[0].document.experiments[0].actorId, actor);
   assert.equal((await api.request({ type: "reviewExperiment", id: "fake" }, { body: { staffId: other } })).code, 403);
 });
+
+test("A leadership focus belongs only to the author's own private document", async () => {
+  const api = fixture({ admin: true });
+  const cmd = { type: "private", kind: "leadershipFocus", body: "Ask one more question", month: "2027-01", review: "Waited" };
+  assert.equal((await api.request(cmd, { body: { version: 2 } })).code, 403);
+  const options = { body: { version: 1, staffId: actor } };
+  assert.equal((await api.request({ ...cmd, month: "2026-13" }, options)).code, 400);
+  assert.equal((await api.request(cmd, options)).code, 200);
+  assert.equal(api.writes.length, 1);
+  assert.equal(api.writes[0].staffId, actor);
+  assert.equal(api.writes[0].document.notes.at(-1).review, "Waited");
+});
+
+test("Only a private reservation for this profile and context can supply a new meeting ID", async () => {
+  const api = fixture();
+  const result = await api.request({ type: "private", kind: "preparation", templateId: "initial",
+    body: "Private guide", questions: ["One", "Two", "Three"] }, { body: { version: 2 } });
+  assert.equal(result.code, 200);
+  const { bookingId, noteId } = result.json;
+  assert.ok(bookingId && bookingId !== noteId);
+  const command = { type: "meeting", bookingId, status: "scheduled", templateId: "initial",
+    time: "10:00", date: "2027-01-10", duration: 30 };
+  assert.equal((await api.request(command)).code, 400);
+  api.snapshot.privateNotes[staff] = api.writes[0].document;
+  assert.equal((await api.request({ ...command, templateId: "annual" })).code, 400);
+  assert.equal((await api.request(command)).code, 200);
+  const plan = api.writes[1].document;
+  assert.equal(plan.meetings[0].id, bookingId);
+  assert.doesNotMatch(JSON.stringify(plan), /Private guide|Three/);
+  api.snapshot.plans[staff] = { ...plan, version: 1 };
+  assert.equal((await api.request(command, { body: { version: 1 } })).code, 400);
+});

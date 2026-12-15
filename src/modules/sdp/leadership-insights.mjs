@@ -1,3 +1,4 @@
+import { promiseHistory } from "./leadership-focus.mjs";
 import { reflectionQuestions } from "./guidance.mjs";
 import { displayDate, e, lines } from "./ui.mjs";
 
@@ -14,12 +15,12 @@ export function leadershipSignals(model, entries, includes) {
   let total = 0, strength = 0;
   for (const { staff, plan } of model.managed) {
     if (staff.id === model.actorId) continue;
-    const records = [...plan.meetings.filter(m => m.status === "completed" && m.managerId === model.actorId),
+    const records = [...plan.meetings.filter(m => m.status === "completed" && (m.completedBy || m.managerId) === model.actorId),
       ...plan.observations.filter(o => o.actorId === model.actorId)].filter(r => includes(r.date) && r.date <= model.today);
     const strengths = new Set(plan.areas.filter(a => a.strength).map(a => a.id));
     strength += records.filter(r => strengths.has(r.areaId)).length;
     total += records.length;
-    contacts.push({ name: staff.name, date: records.map(r => r.date).sort().at(-1) || "" });
+    contacts.push({ name: staff.name, count: records.length, date: records.map(r => r.date).sort().at(-1) || "" });
   }
   const overdue = entries.filter(r => r.kind === "open" && r.date < model.today);
   const notes = entries.filter(r => r.kind === "reflection").map(r =>
@@ -27,7 +28,7 @@ export function leadershipSignals(model, entries, includes) {
   const recurring = themes.map(([label, pattern, prompt]) => ({
     label, prompt, count: notes.filter(body => pattern.test(body)).length,
   })).filter(t => t.count >= 2).sort((a,b) => b.count - a.count);
-  const quiet = contacts.filter(c => !c.date);
+  const quiet = contacts.filter(c => !c.date).map(({ name, date }) => ({ name, date }));
   const oldest = contacts.filter(c => c.date).sort((a,b) => a.date.localeCompare(b.date));
   const next = overdue.length ? "Revisit an overdue promise. Agree on a new date or close it together." :
     recurring[0]?.prompt || (quiet.length ? "Arrange a check-in with someone you have no recorded contact with this period." :
@@ -46,6 +47,9 @@ export function leadershipInsights(model, entries, includes) {
       ${lines(oldest.map(c => c.name + " · " + displayDate(c.date)))}</details>` : ""}
     <p>${total ? `${strength} of ${total} linked to a focus marked as a strength.` : "Link an observation to a strength to see it here."}</p>
     <small>Based on records with other staff in this period and current strength labels. Informal conversations may be missing.</small>
+    ${oldest.length ? `<details><summary>Recorded contact by person</summary>${lines([...oldest].sort((a,b) => a.name.localeCompare(b.name))
+      .map(c => c.name + " · " + c.count))}</details>` : ""}
+    ${promiseHistory(model, includes)}
     <h4>My overdue promises · ${overdue.length}</h4>
     ${overdue.length ? lines([...overdue].reverse().map(c => c.name + " · " + c.text + " · " + displayDate(c.date))) :
       "<p>No outstanding promises past their due date in this period.</p>"}

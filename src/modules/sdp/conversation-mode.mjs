@@ -1,10 +1,10 @@
+import { readPriorities } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
 import { avatar, displayDate, e, unique } from "./ui.mjs";
 
-function conversation(model, row, meeting) {
+function conversation(model, row, meeting, questions) {
   const { plan, staff } = row;
   const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
-  const questions = unique([brief.questionsToRevisit.find(q => q.endsWith("?")), ...brief.questions]).slice(0, 3);
   const focus = plan.areas.find(a => a.id === meeting.areaId);
   const agreements = unique([...brief.agreements, ...row.open.filter(c =>
     !meeting.areaId || c.areaId === meeting.areaId).map(c => c.action)]);
@@ -21,6 +21,20 @@ function conversation(model, row, meeting) {
 // Reuse the same form and notes field throughout. Changing mode never writes a draft.
 export function bindConversation(editor, model, launch) {
   const { el, ref } = editor;
+  function syncDeadline() {
+    const target = el.querySelector("[data-step-due]");
+    if (!target) return;
+    const f = target.closest("form").elements;
+    const booked = Boolean(f.nextDate.value);
+    target.hidden = f.stepDue.disabled = booked || !(f.theirStep.value.trim() || f.myStep.value.trim());
+    el.querySelector("[data-booking]").textContent = booked
+      ? "Completion books this date and makes any steps due then. Clear it to skip booking."
+      : "No follow-up will be booked.";
+  }
+  editor.syncDeadline = syncDeadline;
+  el.addEventListener("input", syncDeadline);
+  el.addEventListener("change", syncDeadline);
+  syncDeadline();
   function toggle(mode) {
     const live = el.querySelector("[data-live-view]");
     if (!live) return;
@@ -28,8 +42,9 @@ export function bindConversation(editor, model, launch) {
     const start = mode === "start";
     if (start) {
       const meeting = { ...Object.fromEntries(new FormData(form)), id: ref };
-      live.innerHTML = conversation(model, editor.row, meeting);
+      live.innerHTML = conversation(model, editor.row, meeting, readPriorities(el));
     }
+    el.classList.remove("sd-closing");
     el.classList.toggle("sd-in-session", start);
     el.setAttribute("aria-labelledby", start ? "sd-live-title" : "sd-editor-title");
     live.hidden = !start;
@@ -40,15 +55,23 @@ export function bindConversation(editor, model, launch) {
     } else if (mode === "finish") {
       const outcome = el.querySelector("[data-outcome]");
       outcome.open = true;
-      if (form.elements.date.value > model.today) {
+      if (!form.elements.date.value || form.elements.date.value > model.today) {
+        el.querySelector("[data-booking-settings]").open = true;
         el.querySelector("[data-error]").textContent = "This booking is in the future. Check the date before completing the meeting.";
         form.elements.date.focus();
         return;
       }
-      outcome.querySelector("textarea").focus({ preventScroll: true });
-      outcome.scrollIntoView({ block: "start" });
+      el.classList.add("sd-closing");
+      el.querySelector("#sd-editor-title").textContent = "Finish conversation";
+      el.scrollTop = 0;
+      form.elements.discovery.focus({ preventScroll: true });
     } else {
-      el.querySelector("[data-mode=start]").focus();
+      el.querySelector("[data-outcome]").open = false;
+      el.querySelector("[data-conversation]").open = true;
+      el.querySelector("#sd-editor-title").textContent = "Prepare Conversation";
+      el.querySelector("[data-conversation] > summary").textContent = "Questions & guide";
+      el.querySelector("footer [data-mode=start]").focus({ preventScroll: true });
+      el.scrollTop = 0;
     }
   }
   el.addEventListener("click", event => {
@@ -56,7 +79,7 @@ export function bindConversation(editor, model, launch) {
     if (control && !control.form.inert) toggle(control.dataset.mode);
   });
   el.addEventListener("cancel", event => {
-    if (!el.classList.contains("sd-in-session")) return;
+    if (!el.matches(".sd-in-session, .sd-closing")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     toggle("back");

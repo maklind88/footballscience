@@ -1,10 +1,12 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
+import { matchingGuide } from "./priorities.mjs";
+import { preparationAction } from "./preparation-actions.mjs";
 import { activitiesForDay } from "./observation-plan.mjs";
 import { selectStaff } from "./selectors.mjs";
 import { renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
 import { buildCommand } from "./commands.mjs";
-import { addCommitment, discard, showEditor, showSuggestions } from "./editor.mjs";
+import { addCommitment, discard, showEditor } from "./editor.mjs";
 import { calendarFile } from "./meeting.mjs";
 import { button, e } from "./ui.mjs";
 
@@ -79,8 +81,10 @@ export function mount(root, context) {
     }
   }
   function open(type, ref, id) {
+    const period = type === "leadershipFocus" && editor?.el.querySelector("[name=leadershipSeason]")?.value;
     close();
     editor = showEditor(root, model, type, ref, id, getSchedule);
+    if (period) editor.returnPeriod = period;
     editor.el.addEventListener("cancel", event => {
       event.preventDefault();
       if (!busy) requestClose(editor);
@@ -112,7 +116,16 @@ export function mount(root, context) {
   async function save(form, complete) {
     if (["leadership", "passport"].includes(editor.type) || (editor.type === "observation" && !editor.row)) return;
     editor.stopSpeech?.();
+    if (editor.unsavedQuestions && !complete && !form.elements.cancelMeeting?.checked) {
+      editor.el.querySelector("[data-conversation]").open = true;
+      throw new Error("Choose Save privately to keep your edited questions before booking.");
+    }
     const command = buildCommand(form, editor, complete);
+    if (command.type === "meeting" && !command.id) {
+      const bookingId = matchingGuide(model, editor.row, command)?.bookingId;
+      if (bookingId) command.bookingId = bookingId;
+    }
+    const focusPeriod = editor.type === "leadershipFocus" && (editor.returnPeriod || editor.ref.slice(0, 4));
     const id = editor.row?.staff.id;
     const file = form.elements.attachment?.files?.[0];
     if (file) command.attachment = await client.upload(model, id, file);
@@ -122,6 +135,9 @@ export function mount(root, context) {
     close();
     if (complete) Object.assign(state, { page: "staff", person: id, filters: {} });
     await load("Saved.");
+    if (focusPeriod && current() && model && model.managed.some(r => r.staff.id === model.actorId)) {
+      open("leadership", focusPeriod, "");
+    }
     if (complete && current() && model) {
       const meeting = model.plans[id]?.meetings?.find(m => m.status === "completed" &&
         m.date === command.date && m.time === command.time && m.templateId === command.templateId);
@@ -162,48 +178,18 @@ export function mount(root, context) {
       win.setTimeout(() => URL.revokeObjectURL(url), 5000);
       return;
     }
-    if (action === "reuse") {
-      const fields = editor.el.querySelector("form").elements;
-      fields.preparation.value = model.privateNotes[editor.row.staff.id].notes.find(n => n.id === ref).body;
-      fields.preparation.dispatchEvent(new Event("input", { bubbles: true }));
-      fields.preparation.focus();
-      return;
-    }
-    if (["savePrivate", "suggest", "append"].includes(action)) {
-      const staffId = editor.row.staff.id;
-      const meetingId = editor.ref === "new" ? "" : editor.ref;
+    if (["savePrivate", "suggest", "append", "reuse"].includes(action)) {
       const original = editor;
-      const source = editor.el.querySelector("form");
-      const fields = source.elements;
-      if (action === "append") {
-        fields.preparation.value += "\n\nAI questions for review\n" + editor.ai.join("\n");
-        fields.preparation.dispatchEvent(new Event("input", { bubbles: true }));
-        target.disabled = true;
-        return;
-      }
-      return lock(async () => {
-        if (action === "suggest") {
-          const result = await client.send(model, staffId, { type: "prepare", meetingId, areaId: fields.areaId.value, templateId: fields.templateId.value });
-          if (!current() || editor !== original || !source.isConnected || editor.row.staff.id !== staffId) return;
-          showSuggestions(editor, result);
-          message("");
-          return;
-        }
-        const body = fields.preparation.value;
-        const { noteId, createdAt } = await client.send(model, staffId, { type: "private", kind: "preparation", body, meetingId });
-        if (!current() || editor !== original || !source.isConnected || editor.row.staff.id !== staffId) return;
-        const previous = model.privateNotes[staffId] || { version: 0, notes: [] };
-        model.privateNotes[staffId] = { version: previous.version + 1,
-          notes: [...previous.notes, { id: noteId, kind: "preparation", body: body.trim(), createdAt, meetingId }] };
-        if (!editor.otherEdits && fields.preparation.value === body) editor.dirty = false;
-        message("Private guide saved. Only you can see it.");
-      });
+      return preparationAction(target, { editor, model, client, lock, message, active: () => current() && editor === original });
     }
     const pickStaff = action === "observation" && !model.managed.some(r => r.staff.id === id);
     open(action, ref, pickStaff ? "" : id);
   }
 
   function filter(target) {
+    if (target.hasAttribute("data-jump") && target.value) {
+      return click({ dataset: { action: "person", ref: target.value } });
+    }
     if (!target.hasAttribute("data-filter")) return;
     state.filters[target.name] = target.value;
     const pos = target.selectionStart;
@@ -220,7 +206,7 @@ export function mount(root, context) {
   }, { signal });
   root.addEventListener("submit", event => {
     event.preventDefault();
-    if (editor?.el.classList.contains("sd-in-session")) return;
+    if (editor?.el.classList.contains("sd-in-session") || (event.submitter && !event.submitter.getClientRects().length)) return;
     lock(() => save(event.target, event.submitter?.name === "finish"));
   }, { signal });
   root.addEventListener("change", event => { if (event.target.tagName === "SELECT") filter(event.target); }, { signal });

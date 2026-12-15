@@ -134,3 +134,14 @@ test("The daily observation plan is a read-only match of today's activities with
     { id: "p", owner: "staff", areaId: "a", action: "Lead the group", dueDate: today, status: "open" }] });
   assert.equal(observationPlan({ ...agreed, activities })[0].behaviour, "Lead the group");
 });
+
+test("A new conversation quotes only the correct previous meeting, including on a shared date", () => {
+  const m = model({ meetings: [
+    { ...entry("a", today, "completed"), time: "08:00", voiceLearning: "Previous example" },
+    { ...entry("b", today, "completed"), time: "11:00", voiceLearning: "Later example" },
+    { ...entry("c", today), time: "09:30" },
+  ] });
+  const [, body] = meetingContents(m, m.rows[0], "c", () => ({}));
+  assert.match(body, /Previous example/);
+  assert.doesNotMatch(body, /Later example/);
+});

@@ -1,5 +1,5 @@
 import { inPeriod, passport, periodOptions } from "./passport.mjs";
-import { button, displayDate, e, empty, filter, header, unique } from "./ui.mjs";
+import { button, displayDate, e, empty, filter, unique } from "./ui.mjs";
 
 // Use recorded changes only. Planned actions and a target are not proof of progress.
 function evidence(item) {
@@ -57,13 +57,17 @@ export function journey(model, row, f) {
   const events = plan.history.filter(item => includes(item.date) &&
     (!f.focus || item.areaId === f.focus) && (!f.event || item.type === f.event))
     .reverse().sort((a, b) => b.date.localeCompare(a.date));
-  return `<section class="sd-panel">${header("Development Journey")}
+  const filtered = f.event || f.focus || f.season;
+  const unlinked = row.areas.length && plan.observations.some(o => !o.areaId);
+  return `<section class="sd-panel sd-journey">
+    <details ${filtered ? "open" : ""}><summary>Filter development journey</summary>
     <div class="sd-tools sd-filters">
       ${filter("season", "Season", periodOptions(model, plan), f)}
       ${filter("focus", "Development area", plan.areas.map(a => [a.id, a.name + (a.archivedAt ? " · Archived" : "")]), f)}
       ${filter("event", "Event", unique(plan.history.map(i => i.type)).sort(), f)}
-    </div>
+    </div></details>
     ${f.event ? "" : passport(model, row, f)}
+    <details ${filtered || unlinked ? "open" : ""}><summary>Development Journey · ${events.length} entries</summary>
     ${progress(plan, events)}
     <h4>Full history</h4>
     <ol class="sd-timeline">${events.map(item => {
@@ -78,5 +82,5 @@ export function journey(model, row, f) {
         ${observation?.attachment && (item.type === "Observation" || f.event === "Evidence") ? button("download", observation.attachment.name, observation.attachment.id, "quiet", staff.id) : ""}
         ${item.type === "Meeting" && item.reference ? button("meeting", "View meeting", item.reference, "quiet", staff.id) : ""}
       </li>`;
-    }).join("")}</ol>${events.length ? "" : empty("Your development history will appear here.")}</section>`;
+    }).join("")}</ol>${events.length ? "" : empty("Your development history will appear here.")}</details></section>`;
 }

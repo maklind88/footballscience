@@ -1,3 +1,4 @@
+import { retentionCommand } from "./retention.mjs";
 import { reflectionBody } from "./leadership.mjs";
 import { listFields } from "./library.mjs";
 const lines = value => value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -17,12 +18,14 @@ export function buildCommand(form, dialog, complete = false) {
     ...input, type: "library", kind: "competencies", id: ref, departments: fd.getAll("departments"),
     ...Object.fromEntries(Object.keys(listFields).map(key => [key, lines(input[key])])),
   };
+  if (type === "leadershipFocus") return { type: "private", kind: "leadershipFocus", body: input.body, review: input.review, month: ref };
   if (type === "reflection") return { type: "private", kind: "reflection", meetingId: ref, body: reflectionBody(input) };
   if (type === "experiment" || type === "observation") {
     const trial = row.plan.experiments.find(item => item.id === ref);
     if (type === "experiment") return { type, ...input, id: trial?.id, areaId: trial?.areaId || ref };
     return trial ? { type, ...input, areaId: trial.areaId, experimentId: trial.id } : { type, ...input };
   }
+  if (type === "retention") return retentionCommand(row, ref, input);
   if (type === "reviewExperiment") return { type, ...input, id: ref, cancel: fd.has("cancel") };
   if (type === "area") {
     const item = row.areas.find(a => a.id === ref);
@@ -39,7 +42,7 @@ export function buildCommand(form, dialog, complete = false) {
     });
     const cancelled = fd.has("cancelMeeting");
     if (cancelled && complete) throw new Error("Clear the cancellation box to complete this conversation.");
-    if (!complete && (commitments.length || fd.has("approveUpdate"))) throw new Error("Complete the meeting to save commitments and plan changes.");
+    if (!complete && (commitments.length || input.theirStep?.trim() || input.myStep?.trim() || fd.has("approveUpdate"))) throw new Error("Complete the meeting to save commitments and plan changes.");
     const approvePreparation = fd.has("approvePreparation");
     if (!approvePreparation) delete input.preparation;
     return {

@@ -1,0 +1,134 @@
+import { expect, test } from "@playwright/test";
+import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
+import { formatScheduleDateValue, parseScheduleDateValue } from "../src/modules/schedule/events.mjs";
+
+test("Private question order carries into Conversation Mode and the close records both owners and Staff Voice", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { root, click, dialog, field, save, data, errors } = await setup(page);
+  const fitsMobile = async () => {
+    await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  await root.getByLabel("Open a profile").selectOption(staffId);
+  await click("Prepare Conversation");
+
+  const questions = [
+    "How did the winger respond to the pause?",
+    "What did you notice before you stepped in?",
+    "Which moment would you approach differently?",
+  ];
+  const priority = dialog.locator("input[data-priority], textarea[data-priority], [data-priority] input, [data-priority] textarea");
+  await expect(priority).toHaveCount(3);
+  for (const [i, question] of questions.entries()) {
+    const input = priority.nth(i);
+    await expect(input).toBeVisible();
+    await expect(input).toBeEditable();
+    expect(await input.getAttribute("name")).toBeNull();
+    await input.fill(question);
+  }
+  await click("Move question 2 up", dialog);
+  const ordered = [questions[1], questions[0], questions[2]];
+  for (const [i, question] of ordered.entries()) await expect(priority.nth(i)).toHaveValue(question);
+  await fitsMobile();
+  if (process.env.SDP_VISUAL_CHECK === "1") {
+    await priority.nth(1).evaluate(el => el.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: "/private/tmp/fs-sdp-questions.png" });
+  }
+  await click("Save privately", dialog);
+  await expect(dialog).toContainText("Private guide saved");
+  await click("Close", dialog);
+  await expect(dialog).toHaveCount(0);
+  for (const question of questions) expect(JSON.stringify(data.privateNotes[staffId])).toContain(question);
+  expect(data.plans[staffId].version).toBe(0);
+
+  await click("Conversation Mode");
+  await expect(dialog.locator(".sd-live-questions li:visible")).toHaveText(ordered);
+  await fitsMobile();
+  await click("Finish conversation", dialog);
+  const discovery = "The group found the solution when given time.";
+  const theirStep = "Pause after the first question at training.";
+  const myStep = "Bring a clip from the next session.";
+  for (const name of ["discovery", "theirStep", "myStep", "nextDate"]) await expect(field(name)).toBeVisible();
+  await field("discovery").fill(discovery);
+  await field("theirStep").fill(theirStep);
+  await field("myStep").fill(myStep);
+  const followUp = parseScheduleDateValue(await field("date").inputValue());
+  followUp.setDate(followUp.getDate() + 14);
+  const nextDate = formatScheduleDateValue(followUp);
+  await field("nextDate").fill(nextDate);
+  await fitsMobile();
+  if (process.env.SDP_VISUAL_CHECK === "1") {
+    await field("theirStep").evaluate(el => el.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: "/private/tmp/fs-sdp-close.png" });
+  }
+
+  const voice = {
+    voiceLearning: "I can give players more time to read the situation.",
+    voiceChange: "I gave one cue instead of three.",
+    voiceNext: "I want to try this in a small-sided game.",
+    voiceSupport: "Help me review the clip after training.",
+  };
+  await expect(field("voiceLearning")).toBeHidden();
+  await dialog.getByText("More details", { exact: true }).click();
+  for (const [name, text] of Object.entries(voice)) await field(name).fill(text);
+  await fitsMobile();
+  expect(data.plans[staffId].version).toBe(0);
+  await save("Complete meeting");
+
+  const plan = data.plans[staffId];
+  const completed = plan.meetings.filter(m => m.status === "completed");
+  expect(completed).toHaveLength(1);
+  expect(completed[0]).toMatchObject({ discovery, ...voice });
+  expect(plan.meetings).toContainEqual(expect.objectContaining({ status: "scheduled", date: nextDate }));
+  const open = plan.commitments.filter(c => c.status === "open");
+  expect(open).toHaveLength(2);
+  for (const [owner, action] of [["staff", theirStep], ["manager", myStep]]) {
+    expect(open).toContainEqual(expect.objectContaining({ owner, action, meetingId: completed[0].id }));
+  }
+  for (const question of questions) expect(JSON.stringify(data.plans)).not.toContain(question);
+  await click("Season summary");
+  await expect(dialog).toContainText(voice.voiceLearning);
+  for (const question of questions) await expect(dialog).not.toContainText(question);
+  await fitsMobile();
+  expect(errors).toEqual([]);
+});
+
+test("Questions prepared before booking follow only that appointment through the Today shortcut", async ({ page }) => {
+  const { root, dialog, click, field, save, data, errors } = await setup(page);
+  await root.getByLabel("Open a profile").selectOption(staffId);
+  for (const name of ["Communication", "Review"]) {
+    await root.getByRole("button", { name: "Add focus" }).first().click();
+    await field("name").fill(name);
+    await save();
+  }
+  const area = data.plans[staffId].areas[1];
+  const question = "Which review would you run again?";
+  await click("Schedule meeting");
+  await field("areaId").selectOption(area.id);
+  await dialog.getByText("Prepare Conversation", { exact: true }).click();
+  await dialog.getByLabel("Question 1", { exact: true }).fill(question);
+  await click("Save", dialog);
+  await expect(dialog).toContainText("Choose Save privately");
+  await click("Save privately", dialog);
+  await expect(dialog).toContainText("Private guide saved");
+  await save();
+  const plan = data.plans[staffId];
+  expect(plan.meetings).toHaveLength(1);
+  expect(plan.meetings[0].id).toEqual(data.privateNotes[staffId].notes.at(-1).bookingId);
+  expect(JSON.stringify(plan)).not.toContain(question);
+  await click("Overview");
+  await click("Start conversation");
+  await expect(dialog.locator(".sd-live-questions")).toContainText(question);
+  await click("Finish conversation", dialog);
+  await click("Back to notes", dialog);
+  await click("Back to preparation", dialog);
+  await expect(field("areaId")).toHaveValue(area.id);
+  await click("Conversation Mode", dialog);
+  await expect(dialog.locator(".sd-live-questions")).toContainText(question);
+  await click("Back to preparation", dialog);
+  await click("Close", dialog);
+  await click("Schedule meeting");
+  await dialog.getByText("Prepare Conversation", { exact: true }).click();
+  await field("areaId").selectOption(area.id);
+  await expect(dialog.getByLabel("Question 1", { exact: true })).not.toHaveValue(question);
+  expect(errors).toEqual([]);
+});

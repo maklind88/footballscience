@@ -42,6 +42,24 @@ test("reaching the eligible count fills later Team blocks until another anchor, 
   expect(getTeamGoalkeeperRequirements(blocks).get("4").count).toBe(4);
 });
 
+test("GK time ranges show partial team requests, full handover and an independent later return", () => {
+  const blocks = [
+    { ...warmUp, minutes: 10 },
+    block("one", { minutes: 15, ...requirement(1) }),
+    block("two", { minutes: 15, ...requirement(2) }),
+    block("three", requirement(3, true)),
+    block("four", requirement(0)),
+  ];
+  const keepers = Array.from({ length: 3 }, () => ({ record: {}, participation: 100 }));
+  const view = getGoalkeeperPlanView({
+    session: { blocks }, goalkeeperAvailability: getTeamGoalkeeperAvailability(blocks, keepers),
+  });
+  expect(view.teamTimeline.map(({ start, end, requested, withCoach }) => [start, end, requested, withCoach]))
+    .toEqual([[0, 10, 0, 3], [10, 25, 1, 2], [25, 40, 2, 1], [40, 60, 3, 0], [60, 80, 0, 3]]);
+  expect(view.handover?.start).toBe(40);
+  expect(getGoalkeeperPlanView({ session: { blocks } }).teamTimeline[0].withCoach).toBeNull();
+});
+
 test("medical block limits cap inherited requests and determine the first positive handover", () => {
   const keepers = [100, 50, 25, 0].map((participation) => ({ record: {}, participation }));
   keepers.push({ record: null, participation: 100 });
@@ -64,6 +82,8 @@ test("medical block limits cap inherited requests and determine the first positi
     goalkeeperAvailability: getTeamGoalkeeperAvailability(blocks, goalkeepers),
   });
   expect(view(blocks).handover).toMatchObject({ id: "two", start: 35 });
+  expect(view(blocks).teamTimeline.map(({ withCoach }) => withCoach)).toEqual([3, 1, 0, 0]);
+  expect(view(blocks).teamTimeline.map(({ shortfall }) => shortfall)).toEqual([0, 0, 1, 0]);
   expect(view(blocks, [{ record: null, participation: 100 }]).handover).toBeUndefined();
   expect(view([block("one", requirement(3))]).handover).toMatchObject({ id: "one", start: 0 });
   expect(view([block("one", requirement(0))]).handover).toBeUndefined();

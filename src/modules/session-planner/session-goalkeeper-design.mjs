@@ -64,6 +64,7 @@ function renderControls() {
 export function openGoalkeeperDesign({ block, editable, onSave }) {
   const dialog = document.createElement("dialog");
   dialog.className = "session-gk-design";
+  dialog.classList.toggle("is-preview", !editable);
   dialog.setAttribute("aria-labelledby", "sessionGkDesignTitle");
   dialog.innerHTML = `
     <header>

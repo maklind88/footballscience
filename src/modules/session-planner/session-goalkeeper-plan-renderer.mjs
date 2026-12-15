@@ -15,12 +15,18 @@ function getTeamTimeline(blocks = [], goalkeeperAvailability) {
     const minutes = Number(block.minutes);
     const label = block.label || `Block ${index + 1}`;
     const title = block.title || label;
+    const end = start + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
+    const goalkeeperRequirement = requirements.get(block.id);
+    const requested = goalkeeperRequirement?.count ?? 0;
+    const { available, unconfirmed } = goalkeeperAvailability?.get(block.id) ?? {};
+    // Requests are per-block totals. A later override can return keepers after the handover.
+    const withCoach = Number.isInteger(available) ? Math.max(0, available - requested) : null;
+    const shortfall = Number.isInteger(available) ? Math.max(0, requested - available) : 0;
     const row = {
-      id: block.id, label, title, start,
-      goalkeeperRequirement: requirements.get(block.id),
-      ...goalkeeperAvailability?.get(block.id),
+      id: block.id, label, title, start, end, goalkeeperRequirement,
+      available, unconfirmed, requested, withCoach, shortfall,
     };
-    start += Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
+    start = end;
     return row;
   });
 }
@@ -145,6 +151,14 @@ ${escapeHtml(block.objective ?? "")}</textarea>
   `;
 }
 
+export function renderGoalkeeperFocusChips(plan) {
+  const chips = goalkeeperFocusFields.filter(({ key }) => plan[key]).map(({ key, label }) =>
+    `<span title="${escapeHtml(label)}">${escapeHtml(plan[key])}</span>`
+  );
+  if (chips.length) return chips.join("");
+  return plan.principles?.trim() ? "<small>Principles &amp; Coaching Points</small>" : "";
+}
+
 function renderFocus({ plan, date, editable }) {
   const fields = goalkeeperFocusFields.map(({ key, label, choices }) => {
     if (!editable) return plan[key]
@@ -168,10 +182,18 @@ ${escapeHtml(plan.principles || "")}</textarea>
       <span>Principles &amp; Coaching Points</span><p>${escapeHtml(plan.principles)}</p>
     </div>` : "";
   return fields || principles ? `
-    <section class="session-gk-focus" aria-label="Goalkeeper session focus">
-      <strong>Session focus</strong>
+    <details class="session-detail-card session-post-notes-card session-gk-focus" data-gk-focus-date="${escapeHtml(date)}">
+      <summary>
+        <span class="session-post-notes-summary-copy">
+          <b>Session focus</b>
+          <span class="session-gk-focus-chips">${renderGoalkeeperFocusChips(plan)}</span>
+        </span>
+        <svg class="session-post-notes-chevron" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none">
+          <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </summary>
       <div class="session-builder-fields">${fields}${principles}</div>
-    </section>` : "";
+    </details>` : "";
 }
 
 function renderReflections({ plan, date, editable }) {
@@ -237,66 +259,80 @@ function renderTimingSummary({ handover, teamTimeline, totalMinutes }) {
   return `
     <dl class="session-gk-timing-metrics">
       <div><dt>GK planned</dt><dd>${formatMinutes(totalMinutes)}</dd></div>
-      <div><dt>Time before joining</dt><dd>${formatGoalkeeperHandoverTime(handover)}</dd></div>
+      <div><dt>Join the team</dt><dd>${formatGoalkeeperHandoverTime(handover)}</dd></div>
     </dl>
     <p class="session-gk-timing-message${remaining < 0 ? " is-warning" : ""}">${escapeHtml(headline)}</p>
   `;
 }
 
-function renderTeamTimeline(view) {
-  if (!view.teamTimeline.length) return "";
-  return `
-    <section class="session-gk-team-timeline" aria-labelledby="sessionGoalkeeperTimelineTitle">
-      <h3 id="sessionGoalkeeperTimelineTitle">Team timeline</h3>
-      <ol>
-        ${view.teamTimeline.map((row) => {
-          const isHandover = row.id === view.handover?.id;
-          const { goalkeeperRequirement: requirement, available, unconfirmed } = row;
-          const hasShortfall = requirement && Number.isInteger(available) && requirement.count > available;
-          const detail = requirement ? [
-            `${requirement.count} requested`,
-            Number.isInteger(available) ? `Planning limit ${available}` : "",
-            unconfirmed > 0
-              ? `${unconfirmed} medical ${unconfirmed === 1 ? "status" : "statuses"} not set`
-              : "",
-          ].filter(Boolean).join(" · ") : "";
-          return `
-            <li data-session-gk-team-row="${escapeHtml(row.id)}"${isHandover ? ' aria-current="true"' : ""}>
-              <span class="session-gk-team-offset">${formatMinutes(row.start)}</span>
-              <div><strong>${escapeHtml(row.title)}</strong>${row.label === row.title ? "" : `<small>${escapeHtml(row.label)}</small>`}</div>
-              <div class="session-gk-team-markers">
-                ${requirement ? `<span class="session-gk-team-required${hasShortfall ? " is-over-available" : ""}" data-session-gk-team-required
-                  title="${escapeHtml(detail)}">${requirement.count} GK</span>` : ""}
-                <b data-session-gk-team-join-marker${isHandover ? "" : " hidden"}>Join</b>
-              </div>
-            </li>
-          `;
-        }).join("")}
-      </ol>
-    </section>
-  `;
+export function formatGoalkeeperInterval({ start, end }) {
+  return end > start ? `${minuteNumber.format(start)}–${formatMinutes(end)}` : formatMinutes(start);
 }
 
-function renderDiagram({ selectedBlock: block, date, editable }) {
+function renderTimelineRow(row, isHandover) {
+  const { requested, withCoach, shortfall, title, label, id } = row;
+  return `
+    <tr data-session-gk-team-row="${escapeHtml(id)}"${isHandover ? ' aria-current="true"' : ""}>
+      <th scope="row">
+        <strong>${escapeHtml(title)}</strong>
+        <small>
+          <span class="session-gk-team-offset">${formatGoalkeeperInterval(row)}</span>${label === title ? "" : ` · ${escapeHtml(label)}`}
+          ${isHandover ? '<b data-session-gk-team-join-marker>Join</b>' : ""}
+        </small>
+      </th>
+      <td>
+        <span data-session-gk-team-required>${requested}</span>
+        ${shortfall > 0 ? `<small class="session-gk-shortfall">${shortfall} short</small>` : ""}
+      </td>
+      <td><strong data-session-gk-with-coach>${withCoach ?? "—"}</strong></td>
+    </tr>`;
+}
+
+function renderTeamTimeline({ teamTimeline, handover }) {
+  if (!teamTimeline.length) return "";
+  const pending = teamTimeline[0].unconfirmed;
+  return `
+    <section class="session-gk-team-timeline" aria-labelledby="sessionGoalkeeperTimelineTitle">
+      <table>
+        <thead><tr>
+          <th scope="col"><h2 id="sessionGoalkeeperTimelineTitle">Team timeline</h2></th>
+          <th scope="col" title="Goalkeepers requested by the team">Team</th>
+          <th scope="col" title="Goalkeepers remaining with the goalkeeper coach">GK coach</th>
+        </tr></thead>
+        <tbody>${teamTimeline.map((row) => renderTimelineRow(row, row.id === handover?.id)).join("")}</tbody>
+      </table>
+      ${pending > 0 ? `<p>${pending} unconfirmed ${pending === 1 ? "goalkeeper" : "goalkeepers"} excluded.</p>` : ""}
+    </section>`;
+}
+
+function renderDiagram({ selectedBlock: block, date, editable }, renderActionIcon) {
   if (!block || (!editable && !block.diagram)) return "";
   const diagram = block.diagram || { pitch: "box", marks: [] };
   const pitch = goalkeeperPitches.find(({ id }) => id === diagram.pitch);
   return `
     <section class="session-gk-visual" aria-label="Exercise diagram">
-      <div>
-        <strong>${pitch.label}</strong>
-        <button class="session-builder-action-button" type="button" data-session-gk-design="${escapeHtml(block.id)}"
-          data-session-gk-date="${escapeHtml(date)}">${editable ? "Edit diagram" : "View diagram"}</button>
-      </div>
       ${renderGoalkeeperPitch(diagram)}
+      <div class="session-media-toolbar">
+        <strong>${pitch.label}</strong>
+        <div class="session-media-actions" role="group" aria-label="Exercise visual actions">
+          <button type="button" data-session-gk-preview="${escapeHtml(block.id)}" data-session-gk-date="${escapeHtml(date)}"
+            aria-label="Preview diagram" title="Preview diagram" aria-haspopup="dialog">
+            ${renderActionIcon?.("eye") || "View"}
+          </button>
+          ${editable ? `
+            <button type="button" data-session-gk-design="${escapeHtml(block.id)}" data-session-gk-date="${escapeHtml(date)}"
+              aria-label="Edit diagram" title="Edit diagram" aria-haspopup="dialog">
+              ${renderActionIcon?.("pencil") || "Edit"}
+            </button>` : ""}
+        </div>
+      </div>
     </section>`;
 }
 
-export function renderGoalkeeperTimingPanel(view, reviewLocalSaves = "") {
+export function renderGoalkeeperTimingPanel(view, reviewLocalSaves = "", renderActionIcon) {
   return `
-    <aside class="session-card session-tools-card session-gk-timing-card" aria-labelledby="sessionGoalkeeperTimingTitle">
-      ${renderDiagram(view)}
-      <h2 id="sessionGoalkeeperTimingTitle">Join the team</h2>
+    <aside class="session-card session-tools-card session-gk-timing-card" aria-label="Goalkeeper timing and diagram">
+      ${renderDiagram(view, renderActionIcon)}
       <div data-session-gk-timing-summary aria-live="polite" aria-atomic="true">
         ${renderTimingSummary(view)}
       </div>

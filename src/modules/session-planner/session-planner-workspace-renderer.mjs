@@ -461,7 +461,7 @@ export function createSessionPlannerWorkspaceRenderer({
         <main class="session-card session-builder-card session-gk-builder">
           ${renderGoalkeeperExerciseEditor(goalkeeperView)}
         </main>
-        ${renderGoalkeeperTimingPanel(goalkeeperView, reviewLocalSaves)}
+        ${renderGoalkeeperTimingPanel(goalkeeperView, reviewLocalSaves, renderSessionPlannerActionIcon)}
       ` : `
       <main class="session-card session-builder-card${isWarmUp ? " session-warm-up-builder" : ""}">
         ${

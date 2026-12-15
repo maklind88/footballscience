@@ -648,7 +648,7 @@ function getGoalkeeperPlanningData(session, includeRoster = false) {
   });
 }
 
-function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
+function changeSessionPlannerGoalkeeperRequirement(blockId, delta) {
   if (!canEditSessionPlanner() || goalkeeperPlan.getMode() !== "team") return;
   const session = getSessionPlannerSelectedSession();
   const blockIndex = session.blocks.findIndex((candidate) => candidate.id === blockId);
@@ -658,7 +658,6 @@ function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
   const requirement = updateTeamGoalkeeperRequirement(session.blocks, blockId, delta, availability);
   if (!requirement) return;
 
-  const restoreFocus = document.activeElement === control;
   const previousBlock = session.blocks[blockIndex];
   const updatedBlock = { ...previousBlock, goalkeeperRequirement: requirement };
   markSessionPlannerBlockFieldsUpdated(updatedBlock, ["goalkeeperRequirement"]);
@@ -670,13 +669,6 @@ function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
     showSessionPlannerToast("The goalkeeper request could not be saved. Try again.", "warning");
   }
   renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
-
-  if (restoreFocus) {
-    const nextControl = [...ui.sessionPlannerWorkspace.querySelectorAll("[data-session-team-gk-count]")].find(
-      (button) => button.dataset.sessionTeamGkCount === blockId && Number(button.dataset.sessionTeamGkDelta) === delta
-    );
-    nextControl?.focus({ preventScroll: true });
-  }
 }
 
 function getSessionPlannerGoalkeeperSelectionContext(block) {
@@ -2978,6 +2970,10 @@ local.sessionPlannerHistoryLoadedDate !== local.sessionPlannerState.selectedDate
 ) {
 loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
 }
+const previousGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
+// The save acknowledgement can redraw the stepper again after the initial click.
+const focusedGKRequest = previousRenderedSelectedDate === session.date
+  ? ui.sessionPlannerWorkspace.querySelector("[data-session-team-gk-count]:focus")?.dataset : null;
 const focusSlot = ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]");
 const focusedControl = focusSlot?.contains(document.activeElement) ? document.activeElement : null;
 const previousPlayerBoardDialog = ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal");
@@ -3000,6 +2996,17 @@ sessionMatchDayLabel,
 sessionTitle,
 sessionTotalMinutes,
 });
+if (previousGKFocus?.open && previousGKFocus.dataset.gkFocusDate === local.sessionPlannerState.selectedDate) {
+  const nextGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
+  if (nextGKFocus) nextGKFocus.open = true;
+}
+if (focusedGKRequest && !ui.sessionPlannerWorkspace.querySelector('[role="dialog"]')) {
+  const nextControl = [...ui.sessionPlannerWorkspace.querySelectorAll("[data-session-team-gk-count]")].find(
+    ({ dataset }) => dataset.sessionTeamGkCount === focusedGKRequest.sessionTeamGkCount &&
+      dataset.sessionTeamGkDelta === focusedGKRequest.sessionTeamGkDelta
+  );
+  nextControl?.focus({ preventScroll: true });
+}
 mountSessionPlayerAppFocus?.(
   ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"),
   local.sessionPlannerState.selectedDate,

@@ -180,9 +180,10 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   await expect(join).toHaveAttribute("data-session-gk-team-row", "possession");
   await expect(planningTime).toHaveText("GK 30 min");
   expect(server.revision).toBe(revisionAtHandover);
-  await expect(timeline.locator("h3 + ol")).toBeVisible();
-  await expect(timeline.locator(".session-gk-team-offset")).toHaveText(["0 min", "10 min", "30 min"]);
-  await expect(timing.locator("dt")).toHaveText(["GK planned", "Time before joining"]);
+  await expect(timeline.getByRole("columnheader")).toHaveText(["Team timeline", "Team", "GK coach"]);
+  await expect(timeline.locator(".session-gk-team-offset")).toHaveText(["0–10 min", "10–30 min", "30–45 min"]);
+  await expect(timeline.locator("[data-session-gk-with-coach]")).toHaveText(["1", "1", "0"]);
+  await expect(timing.locator("dt")).toHaveText(["GK planned", "Join the team"]);
   await expect(timingValues).toHaveText(["8 min", "30 min"]);
   await expect(timing).toContainText("22 min available before joining.");
   expect(readPlan().joinBlockId).toBe("build-up");
@@ -295,6 +296,8 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   const row = (id) => root.locator(".session-block-row").filter({ has: page.locator(`[data-session-block-id="${id}"]`) });
   const count = (id) => row(id).locator("[data-session-team-gk-value]");
   const timeline = (id) => root.locator(`[data-session-gk-team-row="${id}"]`);
+  const teamCounts = root.locator("[data-session-gk-team-required]");
+  const coachCounts = root.locator("[data-session-gk-with-coach]");
   const requests = () => server.state.sessions[date].blocks
     .map((item) => item.goalkeeperRequirement ?? null);
   const teamMode = root.locator('[data-session-training-mode="team"]');
@@ -317,7 +320,8 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(count("team-1")).toHaveText("GK 2");
   await expect.poll(requests).toEqual([{ count: 2, inherit: true }, null, null, null, null]);
   await gkMode.click();
-  await expect(timeline("warm-up")).toContainText("2 GK");
+  await expect(teamCounts).toHaveText(["2", "2", "2", "1", "1"]);
+  await expect(coachCounts).toHaveText(["0", "0", "0", "0", "0"]);
   await expect(timeline("warm-up")).toHaveAttribute("aria-current", "true");
   await expect(planningTime).toHaveText("GK 0 min");
   await teamMode.click();
@@ -341,6 +345,8 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(root.locator("[data-session-team-gk-count]")).toHaveCount(0);
   await expect(planningTime).toHaveText("GK —");
   await expect(timeline("team-2")).not.toHaveAttribute("aria-current");
+  await expect(coachCounts).toHaveText(["2", "2", "1", "1", "1"]);
+  await expect(root.locator(".session-gk-team-timeline p")).toHaveText("1 unconfirmed goalkeeper excluded.");
   await teamMode.click();
   await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
   await button("team-2", 1).click();
@@ -359,13 +365,12 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(count("team-3")).toHaveText("GK 0");
   await expect(count("team-4")).toHaveText("GK 1");
   await expect.poll(requests).toEqual([warmUpCleared, null, { count: 2, inherit: true }, { count: 0, inherit: false }, null]);
+  await expect(button("team-3", -1)).toBeFocused();
 
   await gkMode.click();
-  await expect(timeline("team-1")).not.toContainText(/\d GK/);
-  await expect(timeline("team-2")).toContainText("2 GK");
+  await expect(teamCounts).toHaveText(["0", "0", "2", "0", "1"]);
+  await expect(coachCounts).toHaveText(["2", "2", "0", "1", "0"]);
   await expect(timeline("team-2")).toHaveAttribute("aria-current", "true");
-  await expect(timeline("team-3")).toContainText("0 GK");
-  await expect(timeline("team-4")).toContainText("1 GK");
   await expect(planningTime).toHaveText("GK 25 min");
 
   const revisionBeforeMedicalUpdate = server.revision;
@@ -376,11 +381,14 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(timeline("team-4")).toHaveAttribute("aria-current", "true");
   await expect(planningTime).toHaveText("GK 55 min");
   await expect(timeline("team-2")).not.toHaveAttribute("aria-current");
+  await expect(teamCounts).toHaveText(["0", "0", "2", "0", "2"]);
+  await expect(coachCounts).toHaveText(["3", "3", "1", "2", "0"]);
+  await expect(root.locator(".session-gk-team-timeline p")).toHaveCount(0);
   expect(server.revision).toBe(revisionBeforeMedicalUpdate);
 
   await root.locator(`[data-session-date="${otherDate}"]`).click();
-  await expect(timeline("team-4")).not.toContainText(/\d GK/);
-  await expect(timeline("team-3")).not.toContainText(/\d GK/);
+  await expect(teamCounts).toHaveText(["0", "0", "0", "0", "0"]);
+  await expect(coachCounts).toHaveText(["3", "3", "3", "2", "2"]);
 
   await page.reload();
   await page.waitForFunction(() => window.__footballScienceAppReady &&
@@ -388,8 +396,8 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   if (await intro.isVisible()) await intro.click();
   await root.locator(`[data-session-date="${date}"]`).click();
   if (!(await timeline("team-3").isVisible())) await gkMode.click();
-  await expect(timeline("team-3")).toContainText("0 GK");
-  await expect(timeline("team-4")).toContainText("2 GK");
+  await expect(teamCounts).toHaveText(["0", "0", "2", "0", "2"]);
+  await expect(coachCounts).toHaveText(["3", "3", "1", "2", "0"]);
   await expect(timeline("team-4")).toHaveAttribute("aria-current", "true");
   await teamMode.click();
   await root.getByRole("button", { name: "Add exercise", exact: true }).click();
@@ -445,11 +453,12 @@ test("GK mode previews and prints the day's full goalkeeper plan with the Team h
   await expect(preview.locator(".session-gk-print-block small")).toHaveText(["GK Block 1", "GK Block 2"]);
   await expect(preview.locator(".session-gk-print-block-head strong")).toHaveText(["8 min", "7 min"]);
   await expect(preview.locator(".session-gk-print-summary dd")).toHaveText(["15 min", "10 min · Team finishing"]);
-  await expect(preview.locator("tbody tr")).toHaveText("10 min Team finishing · Join the team 1");
+  await expect(preview.locator("tbody tr").first().locator("td")).toHaveText(["0–10 min", "Team activation", "0", "1"]);
+  await expect(preview.locator("tbody tr.is-handover td")).toHaveText(["10–30 min", "Team finishing · Join the team", "1", "0"]);
   await expect(preview.getByText("Two stations", { exact: true })).toBeVisible();
   await expect(preview.getByText("Cones and balls", { exact: true })).toBeVisible();
   await expect(preview.getByText(/Final recovery cue/)).toHaveCSS("white-space", "pre-wrap");
-  await expect(preview.getByText("Team activation", { exact: true })).toHaveCount(0);
+  await expect(preview.locator(".session-gk-print-block").filter({ hasText: "Team activation" })).toHaveCount(0);
 
   await dialog.getByLabel("Paper", { exact: true }).selectOption("a4");
   await expect(preview.locator("[data-session-print-document]")).toHaveAttribute("data-session-print-paper", "a4");
@@ -512,11 +521,21 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   const roster = root.locator(".session-gk-availability dl > div");
   await expect(roster.filter({ hasText: "First Keeper" }).locator("dd")).toHaveText("100%");
   await expect(roster.filter({ hasText: "Second Keeper" }).locator("dd")).toHaveText("0%");
+  const focus = root.locator(".session-gk-focus");
+  const summary = focus.locator("summary");
+  await expect(field("phase")).toBeHidden();
+  await summary.click();
   await field("phase").selectOption("Defending the Goal");
   await field("subPhase").selectOption("1v1: Block/Spread/Smother");
   await field("possessionFocus").selectOption("Playing Through");
   await field("principles").fill("Stay balanced.\nRecover early.");
   await field("principles").blur();
+  await summary.click();
+  await expect(focus.locator(".session-gk-focus-chips > span")).toHaveText([
+    "Defending the Goal", "1v1: Block/Spread/Smother", "Playing Through",
+  ]);
+  await expect(field("phase")).toBeHidden();
+  await summary.click();
   await root.locator(".session-gk-notes summary").click();
   await field("postSessionNotes").fill("Internal reflections");
   await field("postSessionNotes").blur();
@@ -572,15 +591,29 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   expect(plan().blocks[0].diagram.marks.at(-1).type).toBe("arrow");
   await root.locator('[data-session-gk-block="keeper-1"]').click();
   await expect(root.locator(".session-gk-visual text")).toHaveCount(0);
+  await expect(field("phase")).toBeVisible();
   await expect(field("phase")).toHaveValue("Defending the Goal");
   await root.locator(`[data-session-date="${otherDate}"]`).click();
   await expect(field("phase")).toHaveValue("");
+  await expect(field("phase")).toBeHidden();
+  await expect(focus.locator(".session-gk-focus-chips")).toBeEmpty();
   await expect(field("postSessionNotes")).toHaveValue("");
   await open();
   await expect(root.locator(".session-gk-visual text")).toHaveText(["GK", "S", "9", "7", "11"]);
   await expect(field("postSessionNotes")).toHaveValue("Internal reflections");
   await expect(field("principles")).toHaveValue("Stay balanced.\nRecover early.");
+  const previewDiagram = root.getByRole("button", { name: "Preview diagram", exact: true });
+  await expect(previewDiagram.locator("svg")).toBeVisible();
+  await expect(edit.locator("svg")).toBeVisible();
+  await expect(focus.locator(".session-gk-focus-chips")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("gk-plan.png") });
+  const beforePreview = server.revision;
+  await previewDiagram.click();
+  await expect(pitch.locator("text")).toHaveText(["GK", "S", "9", "7", "11"]);
+  await expect(dialog.getByRole("button")).toHaveCount(1);
+  await action("Close").click();
+  await expect(previewDiagram).toBeFocused();
+  expect(server.revision).toBe(beforePreview);
   await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
   const sheet = root.locator(".session-gk-print-document");
   await expect(sheet.locator("[data-gk-pitch] text")).toHaveText(["GK", "S", "9", "7", "11"]);
@@ -606,4 +639,80 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   await expect(root.locator(".session-gk-visual [data-gk-pitch]")).toHaveAttribute("data-gk-pitch", "box");
   expect(server.state.sessions[date].blocks).toEqual(team);
   expect(plan().blocks[1]).not.toHaveProperty("diagram");
+});
+
+test("GK timeline matches the coach sheet and stays readable on smaller screens", async ({ page }, testInfo) => {
+  const blocks = [
+    { id: "warm-up", label: "Warm Up", title: "Activation", minutes: 10 },
+    { id: "one", label: "Block 1", title: "Build-up", minutes: 15, goalkeeperRequirement: { count: 1, inherit: false } },
+    { id: "two", label: "Block 2", title: "Possession", minutes: 15, goalkeeperRequirement: { count: 2, inherit: false } },
+    { id: "three", label: "Block 3", title: "Finishing", minutes: 20, goalkeeperRequirement: { count: 3, inherit: true } },
+  ];
+  const roster = ["Keeper A", "Keeper B", "Keeper C"].map((name, i) => ({
+    name, id: `keeper-${i}`, position: "GK", participation: 100,
+  }));
+  const drill = { id: "keeper-cross", title: "Crossing", minutes: 20,
+    objective: "Decide whether to catch or punch.", setup: "Alternate deliveries from both sides.",
+    equipment: "Balls and cones", diagram: { pitch: "box", marks: [
+      { type: "keeper", x: 50, y: 32 }, { type: "server", x: 10, y: 51 },
+      { type: "ball", x: 16, y: 48 }, { type: "arrow", x: 20, y: 48, x2: 55, y2: 41 },
+      { type: "player", number: "9", x: 59, y: 60 }, { type: "player", number: "11", x: 36, y: 63 },
+      { type: "cone", x: 10, y: 73 }, { type: "cone", x: 90, y: 73 },
+    ] } };
+  const server = await useSessionsCentralFixture(page, {
+    [date]: { date, title: "Training", blocks, goalkeeperPlan: {
+      blocks: [drill, { id: "keeper-pass", title: "Distribution", minutes: 15, objective: "Play through the first line.", setup: "", equipment: "Balls" }],
+      joinBlockId: "", phase: "Defending the Area", subPhase: "Crossing", possessionFocus: "Playing Through",
+      principles: "Read the flight of the ball. Communicate early.",
+    } },
+  }, goalkeeperMedicalEntries(roster, [date]));
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+  const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+  if (await intro.isVisible()) await intro.click();
+  const root = page.locator("#sessionPlannerWorkspace");
+  await root.locator('[data-session-training-mode="gk"]').click();
+  const timeline = root.locator(".session-gk-team-timeline");
+  await expect(timeline.locator(".session-gk-team-offset")).toHaveText(["0–10 min", "10–25 min", "25–40 min", "40–60 min"]);
+  await expect(timeline.locator("[data-session-gk-team-required]")).toHaveText(["0", "1", "2", "3"]);
+  await expect(timeline.locator("[data-session-gk-with-coach]")).toHaveText(["3", "2", "1", "0"]);
+  await expect(timeline.locator("[aria-current=true]")).toContainText("Finishing");
+  await expect(root.locator("[data-session-gk-handover-time]")).toHaveText("40 min");
+  const assertTimelineAlignment = async () => {
+    const layout = await timeline.evaluate((section) => {
+      const title = section.querySelector("tbody th");
+      const cols = [...section.querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().width);
+      return { inset: parseFloat(getComputedStyle(title).paddingLeft), cols };
+    });
+    expect(layout.inset).toBeGreaterThanOrEqual(16);
+    expect(layout.cols[0]).toBeGreaterThan(layout.cols[1] * 2);
+    expect(Math.abs(layout.cols[1] - layout.cols[2])).toBeLessThan(1);
+  };
+  await assertTimelineAlignment();
+  await expect(timeline.locator("[aria-current=true] [data-session-gk-with-coach]")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("timeline.png"), fullPage: true });
+  await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
+  const sheet = root.locator(".session-gk-print-document");
+  await expect(sheet.locator("tbody td:last-child")).toHaveText(["3", "2", "1", "0"]);
+  await expect(sheet.locator(".is-handover")).toContainText("40–60 min");
+  await page.evaluate(() => { window.print = () => {}; });
+  await root.getByRole("button", { name: "Print", exact: true }).click();
+  await page.pdf({ path: testInfo.outputPath("timeline.pdf"), preferCSSPageSize: true, printBackground: true });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await root.getByLabel("Paper", { exact: true }).selectOption("a4");
+  await expect(sheet).toHaveAttribute("data-session-print-paper", "a4");
+  await root.getByRole("button", { name: "Print", exact: true }).click();
+  await page.pdf({ path: testInfo.outputPath("timeline-a4.pdf"), preferCSSPageSize: true, printBackground: true });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await root.getByRole("button", { name: "Close print preview" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const selector of [".session-gk-builder", ".session-gk-focus", ".session-gk-timing-card", ".session-gk-team-timeline"]) {
+    expect(await root.locator(selector).evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await assertTimelineAlignment();
+  await timeline.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.screenshot({ path: testInfo.outputPath("timeline-mobile.png") });
+  expect(server.writes).toEqual([]);
 });

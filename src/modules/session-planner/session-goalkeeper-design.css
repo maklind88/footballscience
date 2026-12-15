@@ -1,18 +1,34 @@
-#sessionPlannerWorkspace .session-gk-focus,
-#sessionPlannerWorkspace .session-gk-visual {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .75rem;
-  min-width: 0;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--fs-border);
+#sessionPlannerWorkspace .session-gk-builder > :is(.session-gk-focus, .session-gk-notes) > summary {
+  padding: .72rem .85rem;
+  flex-wrap: nowrap;
 }
 
-#sessionPlannerWorkspace .session-gk-focus strong,
-#sessionPlannerWorkspace .session-gk-visual strong {
-  font-size: 1rem;
-  font-weight: 750;
-  color: var(--fs-text-strong);
+#sessionPlannerWorkspace .session-gk-focus > .session-builder-fields {
+  padding: .85rem;
+}
+
+#sessionPlannerWorkspace .session-gk-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28rem;
+  padding-block-start: .16rem;
+}
+
+#sessionPlannerWorkspace .session-gk-focus-chips > span {
+  display: inline-block;
+  padding: .18rem .4rem;
+  border-radius: 5px;
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+  font-size: .7rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace .session-gk-focus-chips:empty,
+#sessionPlannerWorkspace .session-gk-focus[open] .session-gk-focus-chips {
+  display: none;
 }
 
 #sessionPlannerWorkspace .session-gk-focus select {
@@ -50,12 +66,19 @@
   }
 }
 
-#sessionPlannerWorkspace .session-gk-visual > div {
-  display: flex;
-  justify-content: space-between;
+#sessionPlannerWorkspace .session-gk-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .5rem;
-  align-items: center;
-  flex-wrap: wrap;
+  min-width: 0;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--fs-border);
+}
+
+#sessionPlannerWorkspace .session-gk-visual .session-media-toolbar strong {
+  font-size: .8125rem;
+  font-weight: 650;
+  color: var(--fs-text-muted);
 }
 
 .session-gk-visual [data-gk-pitch],
@@ -64,6 +87,11 @@
   width: 100%;
   height: auto;
   border-radius: 8px;
+}
+
+#sessionPlannerWorkspace .session-gk-visual > [data-gk-pitch] {
+  width: calc(100% + 1rem);
+  margin: -.5rem -.5rem 0;
 }
 
 dialog.session-gk-design {
@@ -225,6 +253,28 @@ dialog.session-gk-design {
 
 .gk-design-canvas:has([data-gk-pitch="half"]) {
   width: min(100%, max(20rem, (96dvh - 16rem) * 100 / 88));
+}
+
+.session-gk-design.is-preview {
+  --gk-preview-ratio: 100 / 59;
+  width: min(96vw, max(20rem, (96dvh - 7rem) * var(--gk-preview-ratio) + 2.5rem));
+}
+
+.session-gk-design.is-preview:has([data-gk-pitch="half"]) {
+  --gk-preview-ratio: 100 / 88;
+}
+
+.session-gk-design.is-preview .gk-design-canvas {
+  width: 100%;
+  touch-action: auto;
+}
+
+.session-gk-design.is-preview header > div {
+  flex: 1;
+}
+
+.session-gk-design.is-preview header button {
+  flex: none;
 }
 
 .gk-design-tools + .gk-design-canvas {

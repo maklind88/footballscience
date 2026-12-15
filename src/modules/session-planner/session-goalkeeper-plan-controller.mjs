@@ -1,5 +1,5 @@
 import { goalkeeperFocusFields, goalkeeperPlanLimits, goalkeeperTextFields, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
-import { refreshGoalkeeperEditorOverview } from "./session-goalkeeper-plan-renderer.mjs";
+import { refreshGoalkeeperEditorOverview, renderGoalkeeperFocusChips } from "./session-goalkeeper-plan-renderer.mjs";
 import { openGoalkeeperDesign } from "./session-goalkeeper-design.mjs";
 import { sameSessionValue } from "./session-save-protocol.mjs";
 
@@ -127,14 +127,15 @@ export function bindSessionGoalkeeperPlan({
   }
 
   function editDesign(button) {
-    const { sessionGkDate: date, sessionGkDesign: id } = button.dataset;
+    const { sessionGkDate: date, sessionGkDesign, sessionGkPreview } = button.dataset;
+    const id = sessionGkPreview ?? sessionGkDesign;
     const session = getSession();
     if (session.date !== date) return;
     const block = normalizeGoalkeeperPlan(session.goalkeeperPlan).blocks.find((item) => item.id === id);
     if (!block) return;
     openGoalkeeperDesign({
       block,
-      editable: canEdit(),
+      editable: sessionGkPreview === undefined && canEdit(),
       onSave(diagram) {
         if (!editedSession(date)) return "This session can no longer be edited.";
         const current = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
@@ -157,13 +158,16 @@ export function bindSessionGoalkeeperPlan({
     const field = goalkeeperFocusFields.find((item) => item.key === key);
     if (field ? input.value !== "" && !field.choices.includes(input.value) : !goalkeeperTextFields.includes(key)) return;
     if (input.value === (plan[key] ?? "")) return;
-    const saved = savePlan({ ...plan, [key]: input.value.slice(0, goalkeeperPlanLimits.text) });
+    const next = { ...plan, [key]: input.value.slice(0, goalkeeperPlanLimits.text) };
+    const saved = savePlan(next);
     if (!saved) {
       input.setAttribute("aria-invalid", "true");
       input.focus({ preventScroll: true });
       return;
     }
     input.removeAttribute("aria-invalid");
+    const chips = input.closest(".session-gk-focus")?.querySelector(".session-gk-focus-chips");
+    if (chips) chips.innerHTML = renderGoalkeeperFocusChips(next);
     if (key === "postSessionNotes") {
       workspace.querySelector("[data-session-gk-note-status]").textContent =
         input.value.trim() ? "View session reflections" : "Reflect on the goalkeeper session";
@@ -177,7 +181,7 @@ export function bindSessionGoalkeeperPlan({
       return;
     }
     if (mode !== "gk") return;
-    const design = event.target.closest?.("[data-session-gk-design]");
+    const design = event.target.closest?.("[data-session-gk-design], [data-session-gk-preview]");
     if (design) {
       editDesign(design);
       return;

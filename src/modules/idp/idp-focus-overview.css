@@ -115,6 +115,8 @@
 .idp-focus-disclosure { white-space: nowrap; color: var(--focus-accent); font-weight: 600; }
 .idp-focus-card-detail {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   margin: 0 16px;
   padding: 16px 0;
@@ -123,8 +125,41 @@
 .idp-focus-card-detail[hidden] { display: none; }
 .idp-focus-links-group h4 { margin: 0 0 6px; font-size: 12px; font-weight: 650; }
 .idp-focus-links-group h4 span { color: var(--focus-muted); margin-left: 4px; font-weight: 400; }
-.idp-focus-links-group ul { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 16px; }
-.idp-focus-links-group li { font-size: 13px; line-height: 1.5; margin-top: 6px; overflow-wrap: anywhere; }
+.idp-focus-links-group ul { max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.idp-focus-links-group li + li { border-top: 1px solid var(--focus-border); }
+.idp-focus-links-group button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 8px 7px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--focus-accent);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.idp-focus-links-group button::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.idp-player-profile [data-idp-focus-target]:focus {
+  outline: 2px solid #087f76;
+  outline-offset: 2px;
+}
+body.is-dark-mode .idp-player-profile [data-idp-focus-target]:focus { outline-color: #61ccba; }
 .idp-focus-no-links { color: var(--focus-muted); font-size: 12px; margin: 0; }
 .idp-focus-history > summary { cursor: pointer; font-size: 13px; padding: 8px 0; color: var(--focus-muted); }
 .idp-focus-history[open] > summary { margin-bottom: 8px; }
@@ -141,4 +176,5 @@ body.is-dark-mode .idp-focus-overview {
 }
 @media (max-width: 600px) {
   .idp-focus-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .idp-focus-links-group button { min-height: 44px; }
 }

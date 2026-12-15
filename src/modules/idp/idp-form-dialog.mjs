@@ -1,3 +1,6 @@
+import { mountReviewForm } from "./idp-review.mjs";
+import { mountGoalLogging } from "./idp-goal-logging.mjs";
+
 export function mountIdpFormDialog(root) {
   const dialog = root?.querySelector?.("[data-idp-form-dialog]");
   if (!dialog?.showModal || dialog.open) return;
@@ -23,12 +26,19 @@ export function mountIdpFormDialog(root) {
       title.textContent = select.selectedOptions[0]?.textContent.trim() || "Choose focus";
     });
   }
+  mountReviewForm(dialog);
+  mountGoalLogging(dialog);
   dialog.showModal();
 }
 
 export async function saveIdpDialogForm(form, save, errorMessage) {
   if (form.dataset.saving === "true") return;
   const formData = new FormData(form);
+  // Reuse the same insert ID when retrying after a lost response.
+  if (form.matches("[data-idp-add-goal-checkin], [data-idp-complete-review]")) {
+    form.dataset.submissionId ||= globalThis.crypto?.randomUUID?.() || "";
+    formData.set("submissionId", form.dataset.submissionId);
+  }
   const submit = form.querySelector('button[type="submit"]');
   const feedback = form.querySelector("[data-idp-form-dialog-error]");
   const closeButtons = form.closest("[data-idp-form-dialog]").querySelectorAll("[data-idp-close-action]");

@@ -19,7 +19,7 @@ const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
-const { readStaffPlayerGoalAttempts } = require("./idp-goal-attempts.js");
+const { readStaffPlayerGoalAttempts, validateGoalAttemptTracking } = require("./idp-goal-attempts.js");
 
 const IDP_SCHEMA = "footballscience-idp-v1";
 const CATEGORIES = new Set(["Technical", "Tactical", "Physical", "Psychological", "Leadership"]);
@@ -375,6 +375,7 @@ function goalAuditSummary(row = {}) {
     metric_label: normalizeText(row.metric_label, 160),
     current_value: row.current_value ?? null,
     target_value: row.target_value ?? null,
+    player_tracks_attempts: row.player_tracks_attempts === true,
     due_on: normalizeText(row.due_on, 40),
   };
 }
@@ -883,9 +884,29 @@ async function reviewClipBank(payload, actor) {
   params.set("id", `eq.${itemId}`);
   params.set("deleted_at", "is.null");
   const status = normalizeClipStatus(payload.status);
+  const focusId = normalizeUuid(payload.focusId || payload.focus_id) || null;
+  const playerId = normalizeText(payload.playerId || payload.player_id, 160);
+  const version = normalizeRowVersion(payload.rowVersion || payload.row_version);
+  if (!scope.actorId || !playerId || !version || !CLIP_STATUSES.has(payload.status)
+    || ((payload.focusId || payload.focus_id) && !focusId)
+    || (["Linked To Focus", "Marked As Evidence"].includes(status) && !focusId)
+    || (status === "Reviewed" && focusId)) {
+    return { ok: false, status: 400, reason: "Choose the player, current clip version and a valid focus." };
+  }
+  if (focusId) {
+    const owned = await requireOwnedFocus(scope, playerId, focusId);
+    if (!owned.ok) return owned;
+    if (owned.payload.player_id !== playerId || owned.payload.id !== focusId
+      || !["Active", "Needs Evidence", "Ready For Review", "Reviewed"].includes(owned.payload.status)) {
+      return { ok: false, status: 409, reason: "Choose an active focus for this player." };
+    }
+  }
+  params.set("player_id", `eq.${playerId}`);
+  params.set("row_version", `eq.${version}`);
+  if (["Linked To Focus", "Reviewed"].includes(status)) params.set("status", 'in.(New,Reviewed,"Linked To Focus")');
   const patch = {
     status,
-    linked_focus_id: normalizeUuid(payload.focusId || payload.focus_id) || null,
+    linked_focus_id: focusId,
     reviewed_by: scope.actorId,
     reviewed_at: new Date().toISOString(),
     updated_by: scope.actorId,
@@ -893,6 +914,11 @@ async function reviewClipBank(payload, actor) {
   const result = await patchRows("idp_clip_bank_items", params, patch);
   if (!result.ok) return result;
   const item = result.payload?.[0] || null;
+  if (!item) return { ok: false, status: 409, reason: "The clip changed elsewhere. Reload and try again." };
+  await insertAuditEvent(scope, {
+    playerId, action: "clip_bank.reviewed", entityType: "idp_clip_bank_item", entityId: item.id,
+    changedFields: ["status", "linked_focus_id"], afterSummary: { status, linked_focus_id: focusId },
+  });
   if (status === "Marked As Evidence" && item?.linked_focus_id) {
     await addEvidence({
       playerId: item.player_id,
@@ -1155,65 +1181,99 @@ async function completeReview(payload, actor) {
   if (!playerId || !focusId) return { ok: false, status: 400, reason: "playerId and focusId are required." };
   const focusResult = await requireOwnedFocus(scope, playerId, focusId);
   if (!focusResult.ok) return focusResult;
-  const profileResult = await ensureProfile(scope, playerId, payload);
-  if (!profileResult.ok) return profileResult;
+  const focus = focusResult.payload;
+  const rowVersion = normalizeRowVersion(payload.rowVersion || payload.row_version);
+  const active = ["Active", "Needs Evidence", "Ready For Review", "Reviewed"];
+  if (!active.includes(focus.status) || (payload.decision && !rowVersion) || (rowVersion && rowVersion !== focus.row_version)) {
+    return { ok: false, status: 409, reason: "Focus changed elsewhere. Reload before reviewing." };
+  }
+  const reviewId = normalizeUuid(payload.reviewId);
+  const decision = payload.decision || "continue";
+  const status = decision === "complete" ? "Completed" : "Reviewed";
+  const nextAction = normalizeText(payload.nextAction || payload.next_action, 400);
+  const legacyStatus = payload.statusChange || payload.status_change;
+  if (!["continue", "adjust", "complete"].includes(decision) || (legacyStatus && legacyStatus !== status)
+    || (payload.reviewId && !reviewId) || (decision === "adjust" && !nextAction)) {
+    return { ok: false, status: 400, reason: "Choose a review decision and describe any adjustment in Next action." };
+  }
+  const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+  const followUp = dateOrNull(payload.followUpOn);
+  if (payload.followUpOn && (!followUp || followUp <= today || status === "Completed"
+    || !Number.isFinite(Date.parse(followUp)) || new Date(followUp).toISOString().slice(0, 10) !== followUp)) {
+    return { ok: false, status: 400, reason: "Choose a future follow-up date for an ongoing focus." };
+  }
+  const reviewDate = status === "Completed" ? null
+    : !("followUpOn" in payload) && focus.review_date > today ? focus.review_date : followUp;
+  const base = {
+    organization_id: scope.organizationId, team_id: scope.teamId, player_id: playerId,
+    profile_id: focus.profile_id, focus_id: focusId, created_by: scope.actorId,
+  };
   const result = await insertRow("idp_reviews", {
-    organization_id: scope.organizationId,
-    team_id: scope.teamId,
-    player_id: playerId,
-    profile_id: profileResult.payload.id,
-    focus_id: focusId,
+    ...base,
+    ...(reviewId ? { id: reviewId } : {}),
     review_type: normalizeText(payload.reviewType || payload.review_type || "coach-review", 80),
     progress_summary: normalizeNote(payload.progressSummary || payload.progress_summary, 1200) || null,
     evidence_summary: normalizeNote(payload.evidenceSummary || payload.evidence_summary, 1200) || null,
     coach_note: normalizeNote(payload.coachNote || payload.coach_note, 1200) || null,
     player_response: normalizeNote(payload.playerResponse || payload.player_response, 1200) || null,
-    next_action: normalizeText(payload.nextAction || payload.next_action, 400) || null,
-    status_change: normalizeText(payload.statusChange || payload.status_change, 80) || null,
-    created_by: scope.actorId,
+    next_action: nextAction || null,
+    status_change: status,
+    metadata: { decision, follow_up_on: reviewDate, focus_title: focus.title },
     updated_by: scope.actorId,
   });
+  if (result.status === 409) return { ok: false, status: 409, reason: "Check History before submitting this review again." };
   if (!result.ok) return result;
+  const review = result.payload?.[0];
+  if (!review?.id) return { ok: false, status: 502, reason: "Could not confirm this review. Check History before trying again." };
+
+  // Once the review is stored, report incomplete follow-up writes without asking for a second submission.
   const focusParams = buildTeamParams(scope);
   focusParams.set("id", `eq.${focusId}`);
-  await patchRows("idp_focuses", focusParams, {
-    evidence_status: "Ready For Review",
-    status: normalizeFocusStatus(payload.statusChange || payload.status_change, "Reviewed"),
+  focusParams.set("player_id", `eq.${playerId}`);
+  focusParams.set("row_version", `eq.${focus.row_version}`);
+  focusParams.set("deleted_at", "is.null");
+  const updated = await patchRows("idp_focuses", focusParams, {
+    status, review_date: reviewDate,
+    ...(status === "Completed" ? { completed_at: now } : {}),
+    ...(focus.evidence_status === "Ready For Review" ? { evidence_status: "Has Evidence" } : {}),
     updated_by: scope.actorId,
-  });
-  const nextAction = normalizeText(payload.nextAction || payload.next_action, 180);
-  if (nextAction) {
-    await insertRow("idp_next_actions", {
-      organization_id: scope.organizationId,
-      team_id: scope.teamId,
-      player_id: playerId,
-      profile_id: profileResult.payload.id,
-      focus_id: focusId,
-      action_type: "Create Next Focus",
-      title: nextAction,
-      owner_id: scope.actorId,
-      due_on: dateOrNull(payload.nextActionDueOn || payload.next_action_due_on),
-      status: "open",
-      source_module: "idp",
-      source_id: result.payload?.[0]?.id || null,
-      created_by: scope.actorId,
+  }).catch(() => null);
+  const focusSaved = updated?.ok && updated.payload?.[0]?.id === focusId;
+  const source = { ...base, source_module: "idp", source_id: review.id };
+  const [milestone, action] = await Promise.all([
+    insertRow("idp_milestones", {
+      ...source, milestone_type: "First Review Completed", title: "Review completed",
+    }).catch(() => null),
+    focusSaved && nextAction ? insertRow("idp_next_actions", {
+      ...source,
+      action_type: status === "Completed" ? "Create Next Focus" : "Update Focus",
+      title: nextAction.slice(0, 180), owner_id: scope.actorId, status: "open",
+      due_on: reviewDate || dateOrNull(payload.nextActionDueOn || payload.next_action_due_on),
       updated_by: scope.actorId,
-    });
+    }).catch(() => null) : null,
+  ]);
+  const pending = [];
+  if (!focusSaved) pending.push("focus status and date");
+  if (nextAction && !action?.payload?.[0]?.id) pending.push("next action");
+  if (!milestone?.payload?.[0]?.id) pending.push("milestone");
+  const warning = pending.length ? `Review saved. Check the ${pending.join(", ")} before continuing.` : "";
+  const sync = await buildSyncMeta(scope, playerId).catch(() => null);
+  return { ok: true, payload: { schema: IDP_SCHEMA, review, warning, sync: sync?.ok ? sync.payload : null } };
+}
+
+async function validateGoalSettings(actor, scope, playerId, payload, fields, before = {}) {
+  const tracking = await validateGoalAttemptTracking({ actor, scope, payload, fields, before });
+  if (!tracking.ok) return tracking;
+  const focusId = Object.hasOwn(fields, "focus_id") ? fields.focus_id : before.focus_id;
+  if (focusId && (focusId !== before.focus_id || tracking.checkFocus)) {
+    const focus = await requireOwnedFocus(scope, playerId, focusId);
+    if (!focus.ok) return focus;
+    if (tracking.checkFocus && !["Active", "Needs Evidence", "Ready For Review", "Reviewed"].includes(focus.payload.status)) {
+      return { ok: false, status: 400, reason: "Choose an active focus for weekly attempts." };
+    }
   }
-  await insertRow("idp_milestones", {
-    organization_id: scope.organizationId,
-    team_id: scope.teamId,
-    player_id: playerId,
-    profile_id: profileResult.payload.id,
-    focus_id: focusId,
-    milestone_type: "First Review Completed",
-    title: "Review completed",
-    source_module: "idp",
-    source_id: result.payload?.[0]?.id || null,
-    created_by: scope.actorId,
-  });
-  const sync = await buildSyncMeta(scope, playerId);
-  return { ok: true, payload: { schema: IDP_SCHEMA, review: result.payload?.[0] || null, sync: sync.ok ? sync.payload : null } };
+  return tracking;
 }
 
 async function createDevelopmentGoal(payload, actor) {
@@ -1222,20 +1282,13 @@ async function createDevelopmentGoal(payload, actor) {
   const title = normalizeText(payload.title, 180);
   const metricLabel = normalizeText(payload.metricLabel || payload.metric_label, 160) || "Coach observation";
   if (!playerId || !title) return { ok: false, status: 400, reason: "playerId and title are required." };
-  const profileResult = await ensureProfile(scope, playerId, payload);
-  if (!profileResult.ok) return profileResult;
   const focusId = normalizeUuid(payload.focusId || payload.focus_id) || null;
   if ((payload.focusId || payload.focus_id) && !focusId) return { ok: false, status: 400, reason: "focusId is invalid." };
-  if (focusId) {
-    const focusResult = await requireOwnedFocus(scope, playerId, focusId);
-    if (!focusResult.ok) return focusResult;
-  }
-  const result = await insertRow("idp_development_goals", {
+  const fields = {
     organization_id: scope.organizationId,
     club_id: scope.clubId,
     team_id: scope.teamId,
     player_id: playerId,
-    profile_id: profileResult.payload.id,
     focus_id: focusId,
     goal_role: normalizeGoalRole(payload.goalRole || payload.goal_role),
     category: normalizeCategory(payload.category),
@@ -1252,6 +1305,14 @@ async function createDevelopmentGoal(payload, actor) {
     status: normalizeGoalStatus(payload.status),
     created_by: scope.actorId,
     updated_by: scope.actorId,
+  };
+  const tracking = await validateGoalSettings(actor, scope, playerId, payload, fields);
+  if (!tracking.ok) return tracking;
+  const profileResult = await ensureProfile(scope, playerId, payload);
+  if (!profileResult.ok) return profileResult;
+  const result = await insertRow("idp_development_goals", {
+    ...fields, profile_id: profileResult.payload.id,
+    ...(tracking.setting ? { player_tracks_attempts: true } : {}),
   });
   if (!result.ok) return result;
   const goal = result.payload?.[0] || null;
@@ -1260,7 +1321,8 @@ async function createDevelopmentGoal(payload, actor) {
     action: "development_goal.created",
     entityType: "idp_development_goal",
     entityId: goal?.id,
-    changedFields: ["title", "goal_role", "category", "metric_label", "target_value", "status"],
+    changedFields: ["title", "goal_role", "category", "metric_label", "target_value", "status",
+      ...(tracking.setting ? ["player_tracks_attempts"] : [])],
     afterSummary: goalAuditSummary(goal),
   });
   const sync = await buildSyncMeta(scope, playerId);
@@ -1292,10 +1354,6 @@ async function updateDevelopmentGoal(payload, actor) {
   if ("focusId" in payload || "focus_id" in payload) {
     patch.focus_id = normalizeUuid(payload.focusId || payload.focus_id) || null;
     if ((payload.focusId || payload.focus_id) && !patch.focus_id) return { ok: false, status: 400, reason: "focusId is invalid." };
-    if (patch.focus_id && patch.focus_id !== before.focus_id) {
-      const focusResult = await requireOwnedFocus(scope, playerId, patch.focus_id);
-      if (!focusResult.ok) return focusResult;
-    }
     changedFields.push("focus_id");
   }
   if ("goalRole" in payload || "goal_role" in payload) {
@@ -1349,6 +1407,12 @@ async function updateDevelopmentGoal(payload, actor) {
   if ("status" in payload) {
     patch.status = normalizeGoalStatus(payload.status);
     changedFields.push("status");
+  }
+  const tracking = await validateGoalSettings(actor, scope, playerId, payload, patch, before);
+  if (!tracking.ok) return tracking;
+  if (tracking.setting !== undefined) {
+    patch.player_tracks_attempts = tracking.setting;
+    changedFields.push("player_tracks_attempts");
   }
   const params = buildTeamParams(scope);
   params.set("id", `eq.${goalId}`);
@@ -1423,18 +1487,34 @@ async function addGoalCheckin(payload, actor) {
   const goalId = normalizeUuid(payload.goalId || payload.goal_id);
   const playerId = normalizeText(payload.playerId || payload.player_id, 160);
   if (!goalId || !playerId) return { ok: false, status: 400, reason: "goalId and playerId are required." };
-  const goalParams = buildTeamParams(scope);
-  goalParams.set("select", "*");
-  goalParams.set("id", `eq.${goalId}`);
-  goalParams.set("player_id", `eq.${playerId}`);
-  goalParams.set("deleted_at", "is.null");
-  goalParams.set("limit", "1");
-  const goalResult = await selectRows("idp_development_goals", goalParams);
+  const goalResult = await requireOwnedGoal(scope, playerId, goalId);
   if (!goalResult.ok) return goalResult;
-  const goal = goalResult.payload?.[0] || null;
-  if (!goal) return { ok: false, status: 404, reason: "Development goal was not found." };
+  const goal = goalResult.payload;
+  const checkinId = normalizeUuid(payload.checkinId);
+  if (payload.checkinId && !checkinId) return { ok: false, status: 400, reason: "Invalid check-in ID." };
+  if (payload.rowVersion != null && normalizeRowVersion(payload.rowVersion) !== Number(goal.row_version)) {
+    return { ok: false, status: 409, reason: "Goal changed elsewhere. Reload the goal before adding a check-in." };
+  }
+  const checkinOn = dateOrNull(payload.checkinOn || payload.checkin_on) || new Date().toISOString().slice(0, 10);
   const value = normalizeOptionalNumeric(payload.value);
+  const changesValue = value !== null && value !== normalizeOptionalNumeric(goal.current_value);
+  let backdated = false;
+  if (changesValue) {
+    const newerParams = buildTeamParams(scope);
+    newerParams.set("select", "id");
+    newerParams.set("player_id", `eq.${playerId}`);
+    newerParams.set("goal_id", `eq.${goalId}`);
+    newerParams.set("entry_source", "eq.staff");
+    newerParams.set("deleted_at", "is.null");
+    newerParams.set("value", "not.is.null");
+    newerParams.set("checkin_on", `gt.${checkinOn}`);
+    newerParams.set("limit", "1");
+    const newer = await selectRows("idp_goal_checkins", newerParams);
+    if (!newer.ok) return newer;
+    backdated = newer.payload.length > 0;
+  }
   const checkinResult = await insertRow("idp_goal_checkins", {
+    ...(checkinId ? { id: checkinId } : {}),
     organization_id: scope.organizationId,
     club_id: scope.clubId,
     team_id: scope.teamId,
@@ -1446,20 +1526,30 @@ async function addGoalCheckin(payload, actor) {
     confidence: normalizeConfidence(payload.confidence),
     note: normalizeNote(payload.note, 1200) || null,
     status_snapshot: normalizeGoalStatus(payload.statusSnapshot || payload.status_snapshot || goal.status),
-    checkin_on: dateOrNull(payload.checkinOn || payload.checkin_on) || new Date().toISOString().slice(0, 10),
+    checkin_on: checkinOn,
     created_by: scope.actorId,
     updated_by: scope.actorId,
   });
+  if (checkinResult.status === 409) return { ok: false, status: 409, reason: "Check the goal history before submitting this check-in again." };
   if (!checkinResult.ok) return checkinResult;
-  if (value !== null) {
+  const checkin = checkinResult.payload?.[0];
+  if (!checkin?.id) return { ok: false, status: 502, reason: "Could not confirm this check-in. Check the goal before trying again." };
+  let refreshShare = false;
+  const warnings = [];
+  if (changesValue && !backdated) {
     const patchParams = buildTeamParams(scope);
     patchParams.set("id", `eq.${goal.id}`);
     patchParams.set("player_id", `eq.${playerId}`);
+    patchParams.set("row_version", `eq.${goal.row_version}`);
     patchParams.set("deleted_at", "is.null");
-    await patchRows("idp_development_goals", patchParams, { current_value: value, updated_by: scope.actorId });
+    const updated = await patchRows("idp_development_goals", patchParams, { current_value: value, updated_by: scope.actorId }).catch(() => null);
+    if (!updated?.ok || updated.payload?.[0]?.id !== goal.id) {
+      warnings.push("Check the goal’s current value. Its update could not be confirmed.");
+    } else {
+      refreshShare = goal.player_tracks_attempts === true;
+    }
   }
-  const checkin = checkinResult.payload?.[0] || null;
-  await insertAuditEvent(scope, {
+  const audit = await insertAuditEvent(scope, {
     playerId,
     action: "development_goal.checkin_added",
     entityType: "idp_goal_checkin",
@@ -1471,9 +1561,11 @@ async function addGoalCheckin(payload, actor) {
       checkin_on: normalizeText(checkin?.checkin_on, 40),
       status_snapshot: normalizeText(checkin?.status_snapshot, 40),
     },
-  });
-  const sync = await buildSyncMeta(scope, playerId);
-  return { ok: true, payload: { schema: IDP_SCHEMA, checkin, sync: sync.ok ? sync.payload : null } };
+  }).catch(() => null);
+  if (!audit?.ok) warnings.push("Could not confirm the activity log entry.");
+  const warning = warnings.length ? `Check-in saved. ${warnings.join(" ")}` : "";
+  const sync = await buildSyncMeta(scope, playerId).catch(() => null);
+  return { ok: true, payload: { schema: IDP_SCHEMA, checkin, refreshShare, backdated, warning, sync: sync?.ok ? sync.payload : null } };
 }
 
 async function createDevelopmentIntervention(payload, actor) {

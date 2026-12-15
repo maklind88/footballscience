@@ -260,6 +260,8 @@ for (const width of [1450, 390]) {
     await expect(saveReview).toBeInViewport({ ratio: 1 });
     const reviewFocusTitle = reviewDialog.locator(".idp-form-focus-title");
     await expect(reviewFocusTitle).toHaveText(`${mainFocusTitle} · Main focus`);
+    const reviewContext = reviewDialog.locator(".idp-review-context:visible");
+    await expect(reviewContext).toContainText("0 observations");
     const changeReviewFocus = reviewDialog.locator("summary").filter({ hasText: "Change" });
     await changeReviewFocus.click();
     const reviewFocus = reviewDialog.locator('[name="focusId"]');
@@ -267,9 +269,23 @@ for (const width of [1450, 390]) {
     await changeReviewFocus.click();
     await expect(reviewFocus).toBeHidden();
     await expect(reviewFocusTitle).toHaveText("Scanning before receiving · Supporting focus");
+    await expect(reviewContext).toContainText("1 observation");
+    await expect(reviewContext).toContainText("Opened up and played forward.");
+    const date = reviewDialog.getByLabel("Follow-up date");
+    await date.fill("2099-01-12");
+    await reviewDialog.getByText("Complete", { exact: true }).click();
+    await expect(date).toBeHidden();
+    await expect(reviewDialog.getByRole("button", { name: "Complete focus", exact: true })).toBeVisible();
+    await expect(reviewDialog.locator("[data-review-impact]")).toContainText("Player App");
+    await reviewDialog.getByText("Adjust", { exact: true }).click();
+    await expect(date).toHaveValue("2099-01-12");
+    await expect(nextAction).toHaveAttribute("required");
     const review = {
       playerId: "p1",
       focusId: "secondary-focus",
+      rowVersion: 1,
+      decision: "adjust",
+      followUpOn: "2099-01-12",
       progressSummary: "Scans before receiving under pressure.",
       evidenceSummary: "Opened up and played forward in training.",
       coachNote: null,
@@ -280,6 +296,8 @@ for (const width of [1450, 390]) {
     await nextAction.fill(review.nextAction);
     await saveReview.click();
     await expect(reviewDialog.getByRole("alert")).toHaveText("Review temporarily unavailable.");
+    review.reviewId = writes.find((write) => write.action === "complete-review").review.reviewId;
+    expect(review.reviewId).toMatch(/^[a-f0-9-]{36}$/);
     await expect(reviewFocusTitle).toHaveText("Scanning before receiving · Supporting focus");
     await expect(progress).toHaveValue(review.progressSummary);
     await expect(observationSummary).toHaveValue(review.evidenceSummary);

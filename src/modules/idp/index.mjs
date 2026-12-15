@@ -1,6 +1,8 @@
 import { openIdpClipPrinciples } from "./idp-clip-principles-dialog.mjs";
+import { openIdpClipFocus } from "./idp-clip-focus-dialog.mjs";
 import { openIdpClipEditor } from "./idp-clip-edit-dialog.mjs";
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
+import { handleIdpFocusLinkClick } from "./idp-focus-navigation.mjs";
 import { archiveIdpFocusFromEditor, mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
@@ -472,6 +474,7 @@ export function handleClick(event) {
     return;
   }
   if (handleGameModelClick(event, runtime?.context.getGameModelCatalog?.())) return;
+  if (handleIdpFocusLinkClick(event, runtime)) return;
   if (handleIdpPlayerBoardClick(event, runtime)) return;
   const deletePlayerBoardTrigger = event?.target?.closest?.("[data-idp-board-delete]");
   if (deletePlayerBoardTrigger) {
@@ -578,6 +581,12 @@ export function handleClick(event) {
   const openFilterMenu = runtime?.store.getState?.()?.ui?.openFilterMenu || "";
   if (openFilterMenu && !event?.target?.closest?.("[data-idp-filter-shell]")) {
     runtime?.store.setState({ ui: { openFilterMenu: "" } });
+    return;
+  }
+  const clipFocus = event?.target?.closest?.("[data-idp-clip-focus-open]");
+  if (clipFocus) {
+    event.preventDefault();
+    openIdpClipFocus(clipFocus, runtime);
     return;
   }
   const clipEdit = event?.target?.closest?.("[data-idp-clip-edit-open]");

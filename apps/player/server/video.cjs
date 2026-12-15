@@ -1,5 +1,7 @@
 const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
+const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
+const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { buildTeamParams, selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
@@ -12,7 +14,7 @@ const { relayAuth } = require("./session-relay.cjs");
 const unavailable = "Player videos are temporarily unavailable. Try again.";
 const assetTable = "video_portable_media_assets";
 const targetTable = "video_portable_media_share_targets";
-const clipBankPrincipleWaitMs = 2_000;
+const clipBankMetadataWaitMs = 2_000;
 
 function videoParams(playerId, id, publicationWindow) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
@@ -54,40 +56,54 @@ function isPlayerClip(row, playerId) {
       target.target_id === playerId && target.status === "active" && target.access_level === "view");
 }
 
-async function readClipBankPrinciples(assets, playerId, queryRows) {
-  const principlesByClip = new Map();
-  if (!assets.length) return principlesByClip;
+async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
+  const metadata = new Map();
+  if (!assets.length) return metadata;
   const clipIds = new Set(assets.map((asset) => asset.clip_id));
   let timeout;
   try {
     const { canEditIdpClipPrinciples, IDP_CLIP_PRINCIPLE_IDS_KEY, idpClipPrincipleActiveStatuses, idpClipPrincipleTitles } =
       await import("../../../src/modules/idp/idp-clip-principles.mjs");
     const query = buildTeamParams(PLAYER_CLIP_SCOPE);
-    query.set("select", `clip_instance_id,organization_id,team_id,player_id,status,deleted_at,principle_ids:metadata->${IDP_CLIP_PRINCIPLE_IDS_KEY}`);
+    query.set("select", `clip_instance_id,organization_id,team_id,player_id,status,deleted_at,linked_focus_id,principle_ids:metadata->${IDP_CLIP_PRINCIPLE_IDS_KEY}`);
     query.set("clip_instance_id", `in.(${[...clipIds].join(",")})`);
     query.set("player_id", `eq.${playerId}`);
     query.set("status", `in.(${idpClipPrincipleActiveStatuses.map((status) => JSON.stringify(status)).join(",")})`);
     query.set("deleted_at", "is.null");
     query.set("limit", String(clipIds.size));
-    const deadline = new Promise((resolve) => { timeout = setTimeout(resolve, clipBankPrincipleWaitMs); });
+    const deadline = new Promise((resolve) => { timeout = setTimeout(resolve, clipBankMetadataWaitMs); });
     const result = await Promise.race([queryRows("idp_clip_bank_items", query), deadline]);
-    if (!result?.ok || !Array.isArray(result.payload)) return principlesByClip;
+    if (!result?.ok || !Array.isArray(result.payload)) return metadata;
+    const linkedFocuses = new Map();
     for (const row of result.payload) {
       if (row?.organization_id !== PLAYER_CLIP_SCOPE.organizationId || row.team_id !== PLAYER_CLIP_SCOPE.teamId
         || row.player_id !== playerId || !clipIds.has(row.clip_instance_id) || row.deleted_at !== null
         || !canEditIdpClipPrinciples(row.status)) continue;
       const titles = idpClipPrincipleTitles(row.principle_ids);
-      if (titles.length) principlesByClip.set(row.clip_instance_id, titles);
+      if (titles.length) metadata.set(row.clip_instance_id, { principles: titles });
+      if (isUuid(row.linked_focus_id)) linkedFocuses.set(row.clip_instance_id, row.linked_focus_id);
+    }
+    if (linkedFocuses.size) {
+      // A clip assignment alone does not grant access to its focus. Reuse the player's visible publications.
+      const source = await Promise.race([
+        rpc("read_courage_player_profile_modules", { p_user_id: userId, p_week: null }), deadline,
+      ]);
+      const modules = projectPlayerModules(source, playerId, new Map());
+      const visible = new Set((modules?.developmentSharing?.focuses || [])
+        .filter((focus) => Number.isFinite(Date.parse(focus.publishedAt))).map((focus) => focus.id));
+      for (const [clipId, focusId] of linkedFocuses) {
+        if (visible.has(focusId)) metadata.set(clipId, { ...metadata.get(clipId), focusId });
+      }
     }
   } catch {
     // An optional Clip Bank lookup must not hide otherwise playable shared videos.
   } finally {
     clearTimeout(timeout);
   }
-  return principlesByClip;
+  return metadata;
 }
 
-function playerVideoMetadata(row, principles) {
+function playerVideoMetadata(row, { principles, focusId } = {}) {
   const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
   return {
     id: row.id,
@@ -96,6 +112,7 @@ function playerVideoMetadata(row, principles) {
     durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
     ...(coachMessage ? { coachMessage } : {}),
     ...(principles?.length ? { principles } : {}),
+    ...(focusId ? { focusId } : {}),
   };
 }
 
@@ -112,7 +129,7 @@ function playbackUrl(value, path, config) {
   return signed.toString();
 }
 
-function createVideoHandler({ playback = false, config, bind = readBoundPlayer, queryRows = selectRows,
+function createVideoHandler({ playback = false, config, bind = readBoundPlayer, queryRows = selectRows, rpc = callCheckinRpc,
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }), sign = createPortablePlaybackUrl,
   secret = () => process.env.PLAYER_SESSION_RELAY_SECRET } = {}) {
   return playerRoute(["GET"], async (req, res, target) => {
@@ -133,8 +150,8 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
     const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
     if (!playback) {
-      const principles = await readClipBankPrinciples(eligible, playerId, queryRows);
-      return sendJson(res, 200, { ok: true, videos: eligible.map((row) => playerVideoMetadata(row, principles.get(row.clip_id))) });
+      const metadata = await readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc);
+      return sendJson(res, 200, { ok: true, videos: eligible.map((row) => playerVideoMetadata(row, metadata.get(row.clip_id))) });
     }
     const row = eligible.find((video) => video.id === id);
     if (!hasPlayableVideoStorage(row)) return notFound();

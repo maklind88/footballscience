@@ -8,9 +8,9 @@ export function createClipBankEditActions({ store, api, context }) {
     if (!updated.playerId || ui.selectedPlayerId !== updated.playerId || playerDetail?.profile?.playerId !== updated.playerId) return;
     const clip = playerDetail.clipBank.find((item) => item.id === updated.id);
     if (!clip || updated.rowVersion <= clip.rowVersion) return;
-    const { idpPrincipleIds, idpClassification, rowVersion } = updated;
+    const { idpPrincipleIds, idpClassification, linkedFocusId, status, rowVersion } = updated;
     store.setState({ playerDetail: { ...playerDetail, clipBank: playerDetail.clipBank.map((item) =>
-      item === clip ? { ...item, idpPrincipleIds, idpClassification, rowVersion } : item) } });
+      item === clip ? { ...item, idpPrincipleIds, idpClassification, linkedFocusId, status, rowVersion } : item) } });
   }
 
   async function save({ id, playerId, rowVersion }, { request, field, input, resultField, label, reopen }) {
@@ -25,7 +25,8 @@ export function createClipBankEditActions({ store, api, context }) {
     try {
       const payload = await request({ id, playerId, rowVersion, [field]: input });
       const updated = normalizeIdpClipBankItem(payload.clipBankItem || {});
-      if (updated.id !== id || updated.playerId !== playerId || updated.rowVersion <= rowVersion || updated[resultField] === null) {
+      if (updated.id !== id || updated.playerId !== playerId || updated.rowVersion <= rowVersion || updated[resultField] === null
+        || (field === "focus" && updated.linkedFocusId !== input.id)) {
         throw new Error(`Could not confirm the saved ${label}.`);
       }
       applyUpdatedRow(updated);
@@ -39,6 +40,10 @@ export function createClipBankEditActions({ store, api, context }) {
   }
 
   return {
+    updateClipFocus: (edit) => save(edit, {
+      request: ({ focus, ...clip }) => api.reviewClipBank({ ...clip, focusId: focus.id, status: focus.id ? "Linked To Focus" : "Reviewed" }),
+      field: "focus", input: { id: edit.focusId }, resultField: "linkedFocusId", label: "focus", reopen: "Focus",
+    }),
     updateClipBankPrinciples: (edit) => save(edit, {
       request: api.updateClipBankPrinciples, field: "principleIds", input: normalizeIdpClipPrincipleIds(edit.principleIds),
       resultField: "idpPrincipleIds", label: "principles", reopen: "Principles",

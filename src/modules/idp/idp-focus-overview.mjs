@@ -1,5 +1,7 @@
 import { renderLinkedGameModelAction } from "./game-model/action-renderer.mjs";
+import { formatIdpClipLinkLabel } from "./idp-clip-bank-renderer.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
+import { isPersistedIdpPlayerBoardInterventionId } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { activeFocusStatuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
 
@@ -7,14 +9,42 @@ function escape(value = "") {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function linkedItems(detail, focusId, key) {
-  return (detail[key] || []).filter((item) => (item.focusId || item.focus_id) === focusId && !item.deletedAt && !item.deleted_at && item.status !== "archived");
+export function linkedFocusItems(detail, focusId) {
+  const playerId = detail.profile?.playerId;
+  const available = (item) => item?.id && (!(item.playerId || item.player_id) || (item.playerId || item.player_id) === playerId)
+    && !item.deletedAt && !item.deleted_at && !["archived", "deleted", "hidden"].includes(String(item.status).toLowerCase());
+  const linked = (item) => available(item) && (item.focusId || item.focus_id) === focusId;
+  const focus = detail.focuses?.find((item) => item.id === focusId);
+  if (!playerId || !available(focus)) return { goal: [], observation: [], exercise: [], clip: [] };
+  const observation = (detail.evidence || []).filter(linked);
+  const clipIds = new Set(observation.filter((item) => item.evidenceType === "Video Clip" && item.clipBankItemId)
+    .map((item) => item.clipBankItemId));
+  return {
+    goal: (detail.goals || []).filter(linked),
+    observation,
+    exercise: (detail.interventions || []).filter((item) => linked(item) && isPersistedIdpPlayerBoardInterventionId(item.id)),
+    clip: (detail.clipBank || []).filter((item) => available(item) && (item.linkedFocusId === focusId || clipIds.has(item.id))),
+  };
 }
 
-function renderLinkedGroup(label, items, getTitle) {
+function renderLinkedGroup(label, kind, items, getTitle) {
   return `<div class="idp-focus-links-group"><h4>${label} <span>${items.length}</span></h4>
-    ${items.length ? `<ul>${items.map((item) => `<li>${escape(getTitle(item))}</li>`).join("")}</ul>` : '<p class="idp-focus-no-links">None linked</p>'}
+    ${items.length ? `<ul>${items.map((item) => `
+      <li><button type="button" data-idp-focus-link="${kind}" value="${escape(item.id)}"
+        ${kind === "clip" ? `data-idp-clip-play="${escape(item.id)}" aria-haspopup="dialog"` : ""}>
+        <span>${escape(getTitle(item))}</span>
+      </button></li>`).join("")}</ul>` : '<p class="idp-focus-no-links">None linked</p>'}
   </div>`;
+}
+
+function renderFocusLinks(detail, focusId) {
+  const links = linkedFocusItems(detail, focusId);
+  return [
+    renderLinkedGroup("Goals", "goal", links.goal, (item) => item.title || "Untitled goal"),
+    renderLinkedGroup("Observations", "observation", links.observation, (item) => item.note || item.evidenceType || "Observation"),
+    renderLinkedGroup("Exercises", "exercise", links.exercise, (item) => item.title || "Individual exercise"),
+    renderLinkedGroup("Clips", "clip", links.clip, formatIdpClipLinkLabel),
+  ].join("");
 }
 
 function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary) {
@@ -22,9 +52,6 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
   const expanded = focus.id === expandedId;
   const level = focusLevel(focus);
   const description = summary(focus);
-  const goals = linkedItems(detail, focus.id, "goals");
-  const observations = linkedItems(detail, focus.id, "evidence");
-  const exercises = linkedItems(detail, focus.id, "interventions");
   const historical = !activeFocusStatuses.includes(focus.status);
   return `<article class="idp-focus-card ${level === "main" ? "is-main" : ""} ${expanded ? "is-expanded" : ""}">
     <div class="idp-focus-card-head">
@@ -43,9 +70,7 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
     </button>
     <div class="idp-focus-card-detail" id="idp-focus-detail-${id}" ${expanded ? "" : "hidden"}>
       ${renderLinkedGameModelAction(focus.gameModelAction)}
-      ${renderLinkedGroup("Goals", goals, (item) => item.title || "Untitled goal")}
-      ${renderLinkedGroup("Observations", observations, (item) => item.note || item.evidenceType || "Observation")}
-      ${renderLinkedGroup("Exercises", exercises, (item) => item.title || "Individual exercise")}
+      ${expanded ? renderFocusLinks(detail, focus.id) : ""}
     </div>
   </article>`;
 }

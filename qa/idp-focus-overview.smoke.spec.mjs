@@ -6,7 +6,7 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, clipBank = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
@@ -14,7 +14,7 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], can
     goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
     evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note", createdAt: "2026-09-08T18:00:00Z" }],
     clipBank,
-    interventions: [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
+    interventions: interventions ?? [{ id: "i1", focusId: "support-focus", title: "Receive and turn", status: "active" }, { id: "i2", focusId: "", title: "Unlinked exercise", status: "active" }],
   };
   const initial = structuredClone(detail);
   await page.route("**/__idp-overview-test", (route) => route.fulfill({ contentType: "text/html", body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>' }));
@@ -103,6 +103,101 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
     expect(writes).toEqual([]);
   });
 }
+
+for (const [width, canEdit] of [[1450, true], [390, false]]) {
+  test(`focus links reveal the exact saved record without writes at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 820 });
+    const link = { focusId: "support-focus", playerId: "p1" };
+    const { writes } = await mount(page, {
+      canEdit,
+      goals: [
+        { id: "first", title: "First goal", createdAt: "2026-12-14" },
+        { ...link, id: "linked", title: "Third man runs", createdAt: "2026-12-01" },
+        { ...link, id: "archived", title: "Archived", status: "archived" },
+        { ...link, id: "foreign", title: "Other player", playerId: "p2" },
+      ],
+      evidence: [
+        ...Array.from({ length: 6 }, (_, i) => ({ id: `later-${i}`, note: "Later note", createdAt: "2026-12-12" })),
+        { ...link, id: "note", note: "Scan <before> the pass & run", createdAt: "2026-12-01" },
+        { ...link, id: "other", note: "Unrelated", focusId: "main-focus" },
+      ],
+      interventions: [
+        ...Array.from({ length: 4 }, (_, i) => ({ id: `other-${i}`, title: "Unrelated exercise", updatedAt: "2026-12-12" })),
+        { ...link, id: "run", title: "Receive and turn", updatedAt: "2026-12-01" },
+        { ...link, id: "removed", title: "Hidden exercise", status: "deleted" },
+      ],
+    });
+    await page.getByRole("button", { name: "Player Board", exact: true }).click();
+    await page.locator('[data-idp-board-select="other-1"]').click();
+    await page.getByRole("button", { name: "Search exercises" }).click();
+    await page.getByRole("searchbox", { name: "Search exercises" }).fill("unrelated");
+    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
+    const links = page.locator("#idp-focus-detail-support-focus");
+    await expect(links.getByRole("button")).toHaveCount(3);
+    expect(await links.getByRole("button").evaluateAll((buttons) =>
+      buttons.every((button) => button.scrollWidth <= button.clientWidth && button.offsetHeight >= 40))).toBe(true);
+    await links.screenshot({ path: testInfo.outputPath(`focus-links-${width}.png`) });
+    for (const [label, key] of [["Third man runs", "goal:linked"], ["Scan <before> the pass & run", "observation:note"]]) {
+      const target = page.locator(`[data-idp-focus-target="${key}"]`);
+      await expect(target).toBeHidden();
+      await links.getByRole("button", { name: label, exact: true }).press("Enter");
+      await expect(target).toBeFocused();
+      await expect(target).toContainText(label);
+      await expect(target).toBeInViewport();
+    }
+    await links.getByRole("button", { name: "Receive and turn", exact: true }).click();
+    const exercise = page.locator('[data-idp-board-select="run"]');
+    await expect(exercise).toHaveAttribute("aria-pressed", "true");
+    await expect(exercise).toBeFocused();
+    await expect(exercise).toBeInViewport();
+    await expect(page.locator("[data-idp-board-title], [data-idp-form-dialog]")).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("focus clips use direct and observation links once each, independent of the bank selection", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  const direct = { playerId: "p1", linkedFocusId: "support-focus", eventType: "match", matchDate: "2026-12-12" };
+  const observation = { playerId: "p1", focusId: direct.linkedFocusId, evidenceType: "Video Clip" };
+  const { writes } = await mount(page, {
+    canEdit: false,
+    evidence: [
+      { ...observation, id: "one", clipBankItemId: "direct" },
+      { ...observation, id: "two", clipBankItemId: "indirect" },
+      { ...observation, id: "three", clipBankItemId: "indirect" },
+      { ...observation, id: "wrong-focus", focusId: "main-focus", clipBankItemId: "other" },
+    ],
+    clipBank: [
+      { ...direct, id: "direct", matchTitle: "Home", startMs: 75000 },
+      { ...direct, id: "indirect", matchTitle: "Away", linkedFocusId: "", startMs: 90000 },
+      { ...direct, id: "other", matchTitle: "Other", linkedFocusId: "" },
+      { ...direct, id: "foreign", matchTitle: "Foreign", playerId: "p2" },
+      { ...direct, id: "archived", matchTitle: "Archived", status: "Archived" },
+      { ...direct, id: "hidden", matchTitle: "Hidden", status: "Hidden" },
+    ],
+  });
+  const bank = page.getByRole("button", { name: "Clip Bank", exact: true });
+  await bank.click();
+  const preselected = page.locator('[data-idp-clip-select="other"]');
+  await preselected.check();
+  await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+  await page.locator('[data-idp-select-focus="support-focus"]').click();
+  const links = page.locator('#idp-focus-detail-support-focus [data-idp-focus-link="clip"]');
+  await expect(links).toHaveText(["Home · 2026-12-12 · 1:15", "Away · 2026-12-12 · 1:30"]);
+  for (const title of ["Home", "Away"]) {
+    const link = links.filter({ hasText: title });
+    await link.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Player Clip Bank review player" });
+    await expect(dialog.locator(".idp-clip-preview-title")).toContainText(title);
+    await expect(dialog.getByRole("button", { name: "Reconnect local file" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeFocused();
+  }
+  await bank.click();
+  await expect(preselected).toBeChecked();
+  expect(writes).toEqual([]);
+});
 
 for (const width of [1450, 768, 390]) {
   test(`focus cards preserve data and stay readable at ${width}px`, async ({ page }, testInfo) => {

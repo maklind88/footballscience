@@ -17,10 +17,13 @@ import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { activeFocusStatuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
+import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
+import { renderGoalLogging } from "./idp-goal-logging.mjs";
 import { renderFocusOverview } from "./idp-focus-overview.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
+import { renderReviewForm, reviewContext, reviewHistoryRows, reviewMilestones } from "./idp-review.mjs";
 
 const goalCategories = idpDevelopmentCategories.filter((category) => category !== "Leadership");
 
@@ -420,9 +423,7 @@ function daysUntil(value = "") {
   return Math.ceil((target.getTime() - today.getTime()) / 86400000);
 }
 
-function upcomingReviewLabel(profile = {}, focus = null) {
-  const date = profile.nextReviewOn || focus?.reviewDate || "";
-  const remaining = daysUntil(date);
+function upcomingReviewLabel(remaining) {
   if (remaining === null || remaining > 7) return "";
   if (remaining < 0) return "Review overdue";
   if (remaining === 0) return "Review today";
@@ -653,23 +654,29 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
     return { status: "No focus set", action: { label: "Create focus", action: "focus" }, fallback: openGoals };
   }
 
-  const observations = detail.evidence?.length || 0;
+  const { previous, observations } = reviewContext(detail, focus.id);
+  const profileDate = !previous && detail.focuses?.length === 1 ? profile.nextReviewOn : "";
+  const remaining = daysUntil(focus.reviewDate || profileDate);
+  const due = remaining !== null && remaining <= 0 && activeFocusStatuses.includes(focus.status);
   const clips = detail.clipBank || [];
   const pendingClips = clips.filter((clip) => clip.status === "New").length;
   const reviewClips = { label: "Review clips", profileView: "clip-bank" };
-  if (pendingClips) {
+  if (pendingClips && !due) {
     return { status: `${pendingClips} new ${pendingClips === 1 ? "clip" : "clips"}`, action: reviewClips };
   }
 
+  if (!activeFocusStatuses.includes(focus.status)) {
+    return { status: "No active focus selected", action: { label: "Open history", profileView: "history" } };
+  }
   const addObservation = { label: "Add observation", action: "evidence" };
   const availableClips = clips.some((clip) => !["Archived", "Hidden"].includes(clip.status));
   const openClipBank = availableClips ? { label: "Open Clip Bank", profileView: "clip-bank" } : null;
-  if (!observations) {
-    return { status: "No observations yet", action: addObservation, fallback: openClipBank };
+  const review = upcomingReviewLabel(remaining);
+  if (!observations.length && !due) {
+    return { status: review || (previous ? "No new observations" : "No observations yet"), action: addObservation, fallback: openClipBank };
   }
 
-  const review = upcomingReviewLabel(profile, focus);
-  if (review || observations >= 3) {
+  if (review || observations.length >= 3) {
     return {
       status: review || "Ready for review",
       action: { label: "Complete review", action: "review" },
@@ -678,7 +685,7 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
   }
 
   return {
-    status: `${observations} ${observations === 1 ? "observation" : "observations"} recorded`,
+    status: `${observations.length} ${observations.length === 1 ? "observation" : "observations"} ${previous ? "since review" : "recorded"}`,
     action: addObservation,
     fallback: openClipBank || openGoals,
   };
@@ -735,20 +742,6 @@ function activeGoals(detail = {}) {
     });
 }
 
-function goalCheckins(detail = {}, goalId = "") {
-  return newestFirst(detail.goalCheckins || [], ["checkinOn", "createdAt"])
-    .filter((item) => item.goalId === goalId && item.entrySource !== "player_attempts");
-}
-
-const attemptDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-});
-
-function formatAttemptDate(value) {
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? attemptDate.format(time) : value;
-}
-
 function renderPlayerGoalAttempts(report) {
   if (!report) return "";
   const { weekStart, total, target, entries } = report;
@@ -759,7 +752,7 @@ function renderPlayerGoalAttempts(report) {
           <small>Player-reported attempts</small>
           <strong>${escapeHtml(total)} of ${escapeHtml(target)} attempts</strong>
         </div>
-        <span>Week of <time datetime="${escapeHtml(weekStart)}">${escapeHtml(formatAttemptDate(weekStart))}</time></span>
+        <span>Week of <time datetime="${escapeHtml(weekStart)}">${escapeHtml(formatGoalDate(weekStart))}</time></span>
       </div>
       ${entries.length ? `
         <details>
@@ -767,7 +760,7 @@ function renderPlayerGoalAttempts(report) {
           <ul>
             ${entries.map(({ sessionDate, attempts }) => `
               <li>
-                <time datetime="${escapeHtml(sessionDate)}">${escapeHtml(formatAttemptDate(sessionDate))}</time>
+                <time datetime="${escapeHtml(sessionDate)}">${escapeHtml(formatGoalDate(sessionDate))}</time>
                 <span>${escapeHtml(attempts)} ${attempts === 1 ? "attempt" : "attempts"}</span>
               </li>
             `).join("")}
@@ -776,26 +769,6 @@ function renderPlayerGoalAttempts(report) {
       ` : ""}
     </section>
   `;
-}
-
-function numericGoalValue(value) {
-  if (value === "" || value === null || value === undefined) return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-function formatGoalValue(value, unit = "") {
-  const number = numericGoalValue(value);
-  if (number === null) return "-";
-  const formatted = Number.isInteger(number) ? String(number) : String(Math.round(number * 10) / 10);
-  return unit ? `${formatted}${unit}` : formatted;
-}
-
-function goalProgress(goal = {}) {
-  const current = numericGoalValue(goal.currentValue);
-  const target = numericGoalValue(goal.targetValue);
-  if (current === null || target === null || target === 0) return 0;
-  return Math.max(0, Math.min(100, Math.round((current / target) * 100)));
 }
 
 function renderGoalActions(goal, options) {
@@ -825,16 +798,13 @@ function renderGoalActions(goal, options) {
 }
 
 function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
-  const checkins = goalCheckins(detail, goal.id);
   const linkedFocus = (detail.focuses || []).find((focus) => focus.id === goal.focusId);
-  const latest = checkins[0] || {};
   const playerAttempts = detail.playerGoalAttempts?.find(({ goalId }) => goalId === goal.id);
-  const progress = goalProgress(goal);
   const isLeadership = goalSlotRole(goal) === "leadership";
   const label = isLeadership ? "Leadership" : `${goalRoleLabel(goal.goalRole)} / ${goal.category || "Tactical"}`;
   const status = normalizeText(goal.status) || "active";
   return `
-    <article class="idp-goal-card${isLeadership ? " is-leadership" : ""}">
+    <article class="idp-goal-card${isLeadership ? " is-leadership" : ""}" data-idp-focus-target="goal:${escapeHtml(goal.id)}" tabindex="-1">
       <header>
         <div class="idp-goal-meta">
           <span>${escapeHtml(label)}</span>
@@ -844,22 +814,12 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         ${canEdit ? renderGoalActions(goal, options) : ""}
       </header>
       <small class="idp-goal-focus-label">Focus: ${escapeHtml(linkedFocus?.title || (goal.focusId ? "Archived focus" : "No focus"))}</small>
-      <div class="idp-goal-meter" aria-label="Goal progress">
-        <span style="width:${progress}%"></span>
-      </div>
-      <div class="idp-goal-metrics">
-        <span><small>Metric</small><strong>${escapeHtml(goal.metricLabel || goalMetricLabel(goal.metricType))}</strong></span>
-        <span><small>Now</small><strong>${escapeHtml(formatGoalValue(goal.currentValue, goal.unit))}</strong></span>
-        <span><small>Target</small><strong>${escapeHtml(formatGoalValue(goal.targetValue, goal.unit))}</strong></span>
-        <span><small>Cadence</small><strong>${escapeHtml(goal.cadence || "weekly")}</strong></span>
-      </div>
+      ${renderGoalProgress(goal, goal.metricLabel || goalMetricLabel(goal.metricType))}
       ${goal.description || playerAttempts ? `<div class="idp-goal-details">
         ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ""}
         ${renderPlayerGoalAttempts(playerAttempts)}
       </div>` : ""}
-      <div class="idp-goal-footer">
-        <small>${escapeHtml(latest.note ? `Latest: ${latest.note}` : latest.checkinOn ? `Last check-in ${formatShortDate(latest.checkinOn)}` : goal.dueOn ? `Due ${formatShortDate(goal.dueOn)}` : "No check-in yet")}</small>
-      </div>
+      <div class="idp-goal-footer">${renderCoachCheckins(goal, detail)}</div>
     </article>
   `;
 }
@@ -1118,37 +1078,11 @@ function renderFormDialogFooter(label, disabled = false) {
   </footer>`;
 }
 
-function renderReviewForm(focus = null, detail = {}) {
-  const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
-  return `
-    <form class="idp-action-form" data-idp-complete-review>
-      <div class="idp-form-dialog-body">
-        ${focusId ? renderFormFocus(detail, focusId) : '<p class="idp-form-note">Add a focus before completing a review.</p>'}
-        <div class="idp-review-notes">
-          <label>
-            <span>Progress</span>
-            <textarea name="progressSummary" rows="4" placeholder="What has improved, and what still needs work?"></textarea>
-          </label>
-          <label>
-            <span>Observation summary</span>
-            <textarea name="evidenceSummary" rows="4" placeholder="Which training or match moments support the review?"></textarea>
-          </label>
-        </div>
-        <label class="idp-review-next-action">
-          <span>Next action</span>
-          <input name="nextAction" placeholder="What should the player work on next?">
-        </label>
-      </div>
-      ${renderFormDialogFooter("Complete review", !focusId)}
-    </form>
-  `;
-}
-
 function goalFormValue(value = "") {
   return value === null || value === undefined ? "" : String(value);
 }
 
-function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", initialRole = "") {
+function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", initialRole = "", canShare = false) {
   const goalId = goal?.id || "";
   const isEditing = mode === "edit-goal";
   const preferredRole = mode === "leadership-goal" ? "leadership" : initialRole;
@@ -1199,6 +1133,7 @@ function renderGoalForm(detail = {}, focus = null, goal = null, mode = "goal", i
             <label><span>Target</span><input name="targetValue" type="number" step="0.01" value="${escapeHtml(goalFormValue(target))}"></label>
             <label><span>Cadence</span><select name="cadence">${optionList(idpGoalCadences, goal?.cadence || "weekly", goalMetricLabel)}</select></label>
           </div>
+          ${canShare ? renderGoalLogging(goal) : ""}
         </section>
         ${isEditing ? goalContext : ""}
         <details class="idp-goal-more">
@@ -1223,7 +1158,7 @@ function renderGoalCheckinForm(goal = null) {
   if (!goal?.id) {
     return `<div class="idp-form-dialog-body">This goal is no longer available.</div>`;
   }
-  const target = goalFormValue(goal.targetValue);
+  const hasBaseline = goalFormValue(goal.baselineValue) !== "";
   const today = new Date();
   const checkinDate = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
     .map((part) => String(part).padStart(2, "0")).join("-");
@@ -1234,14 +1169,18 @@ function renderGoalCheckinForm(goal = null) {
         <section class="idp-checkin-goal" aria-labelledby="idp-checkin-goal-title">
           <h3 id="idp-checkin-goal-title">${escapeHtml(goal.title || "Development goal")}</h3>
           <p id="idp-checkin-metric">${escapeHtml(goal.metricLabel || goalMetricLabel(goal.metricType))}</p>
-          <div class="idp-checkin-values">
+          <div class="idp-checkin-values${hasBaseline ? " has-baseline" : ""}">
+            ${hasBaseline ? `<div class="idp-checkin-baseline">
+              <span>Baseline</span>
+              <strong>${escapeHtml(formatGoalValue(goal.baselineValue, goal.unit))}</strong>
+            </div>` : ""}
             <label>
               <span>Current value${goal.unit ? ` (${escapeHtml(goal.unit)})` : ""}</span>
               <input name="value" type="number" step="0.01" value="${escapeHtml(goalFormValue(goal.currentValue))}" aria-describedby="idp-checkin-metric">
             </label>
             <div class="idp-checkin-target">
               <span>Target</span>
-              <strong>${target ? escapeHtml([target, goal.unit].filter(Boolean).join(" ")) : "—"}</strong>
+              <strong>${escapeHtml(formatGoalValue(goal.targetValue, goal.unit))}</strong>
             </div>
           </div>
         </section>
@@ -1330,7 +1269,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
       title, playerName: profile.playerName, className: `idp-goal-dialog${isEditing ? " idp-goal-edit-dialog" : ""}`,
       form: isEditing && !editingGoal?.id
         ? `<div class="idp-form-dialog-body">This goal is no longer available.</div>`
-        : renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault),
+        : renderGoalForm(state.playerDetail, focus, editingGoal, mode, state.ui?.actionDefault, canSharePlayerDevelopment(options)),
     });
   }
   if (mode === "evidence" || mode === "edit-evidence") {
@@ -1344,7 +1283,7 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   if (mode === "review") {
     return renderFormDialog({
       title, playerName: profile.playerName, className: "idp-review-dialog",
-      form: renderReviewForm(focus, state.playerDetail),
+      form: renderReviewForm(focus, state.playerDetail, renderFormDialogFooter, (id) => resolveStaffName(id, options)),
     });
   }
   return renderFormDialog({
@@ -1553,6 +1492,7 @@ function timelineObservationDetailLabel(observation = {}) {
 }
 
 function timelineMilestoneDetailRows(milestone = {}, lookups = {}) {
+  if (milestone.review) return reviewHistoryRows(milestone.review, lookups.focusById.get(milestone.review.focusId));
   if (isObservationMilestone(milestone)) {
     const observation = timelineObservationForMilestone(milestone, lookups.evidenceById, lookups.observations);
     const note = timelineSnippet(observation?.note || "");
@@ -1593,7 +1533,7 @@ function timelineMilestoneLabel(milestone = {}, lookups = {}) {
 function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], canShare = false) {
   const linkedFocus = focuses.find((focus) => focus.id === item.focusId);
   return `
-    <div class="idp-stream-item">
+    <div class="idp-stream-item" data-idp-focus-target="observation:${escapeHtml(item.id)}" tabindex="-1">
       <div class="idp-stream-heading">
         <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
         ${renderObservationDate(item.createdAt)}
@@ -1692,7 +1632,7 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
   const lookups = { evidenceById, focusById, observations };
   const feedback = options.historyFeedback;
   const entries = newestFirst([
-    ...(detail.milestones || []).filter(Boolean).map((milestone) => ({
+    ...reviewMilestones(detail.milestones, detail.reviews).map((milestone) => ({
       milestone, sortDate: milestone.occurredOn || milestone.createdAt || "",
     })),
     ...historyFeedbackRows(feedback?.entries),

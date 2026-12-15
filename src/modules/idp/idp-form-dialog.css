@@ -247,14 +247,53 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary)
 
 .idp-review-dialog { --dialog-width: 680px; }
 .idp-review-dialog .idp-form-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.idp-review-dialog .idp-form-note { margin: 0; }
+.idp-review-dialog .idp-form-note { margin: 0; color: var(--idp-muted); font-size: .82rem; line-height: 1.45; }
+.idp-review-context { min-width: 0; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.45; }
+.idp-review-context-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.idp-review-context-head span, .idp-review-context > p { color: var(--idp-muted); }
+.idp-review-context p { margin: 3px 0 0; font-size: .86rem; }
+.idp-review-context ul { list-style: none; padding: 0; margin: 0; }
+.idp-review-context li { margin-top: 8px; padding-left: 10px; border-left: 3px solid var(--dialog-accent); font-size: .78rem; }
+.idp-review-context summary { margin-top: 6px; cursor: pointer; color: var(--idp-muted); font-weight: 650; }
 .idp-review-notes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .idp-review-dialog .idp-review-notes textarea { min-height: 104px; line-height: 1.5; }
-.idp-review-dialog .idp-review-next-action { padding-top: 12px; border-top: 1px solid var(--idp-line); }
+.idp-review-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(155px, 32%);
+  align-items: end;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--idp-line);
+}
+.idp-review-plan fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.idp-review-plan legend { margin-bottom: 4px; padding: 0; font-size: .8rem; font-weight: 650; }
+.idp-review-plan fieldset > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.idp-review-dialog .idp-review-plan label[hidden] { display: none; }
+.idp-review-plan fieldset label { position: relative; cursor: pointer; }
+.idp-review-dialog .idp-review-plan input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  min-height: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  clip-path: inset(50%);
+}
+.idp-review-dialog .idp-review-plan input + span {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  background: var(--dialog-section);
+  color: var(--idp-muted);
+}
+.idp-review-plan label:first-child input + span { border-radius: 8px 0 0 8px; }
+.idp-review-plan label:last-child input + span { border-radius: 0 8px 8px 0; }
+.idp-review-dialog .idp-review-plan input:checked + span { background: var(--dialog-accent); color: #fff; }
+.idp-review-plan input:focus-visible + span { outline: 2px solid var(--idp-ink); outline-offset: 2px; }
 .idp-review-dialog .idp-review-next-action input { min-height: 42px; }
 
 .idp-assign-coach-dialog { --dialog-width: 460px; }
@@ -265,7 +304,7 @@ body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary)
   .idp-checkin-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .idp-checkin-details > :first-child { grid-column: 1 / -1; }
   .idp-checkin-dialog .idp-action-form :is(input, select, textarea) { font-size: 1rem; }
-  .idp-review-notes { grid-template-columns: minmax(0, 1fr); }
+  .idp-review-notes, .idp-review-plan { grid-template-columns: minmax(0, 1fr); }
   .idp-review-dialog .idp-action-form :is(input, select, textarea) { font-size: 1rem; }
   .idp-goal-context,
   .idp-goal-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }

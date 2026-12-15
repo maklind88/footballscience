@@ -1,4 +1,5 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
+import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
 import { idpClipClassification } from "./domain/idp-clip-classification.mjs";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { canEditIdpClipPrinciples, idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
@@ -79,6 +80,15 @@ function eventTypeLabel(clip = {}) {
 
 function clipTitle(clip) {
   return eventTypeLabel(clip) === "Match" ? sourceTitle(clip) : "Training";
+}
+
+export function isClipFocusOption(focus) {
+  return Boolean(focus.id && !focus.id.startsWith("legacy-") && activeFocusStatuses.includes(focus.status));
+}
+
+export function formatIdpClipLinkLabel(clip = {}) {
+  const { subPhase } = idpClipClassification(clip);
+  return [subPhase, clipTitle(clip), dateLabel(clip), formatClipTime(clip.startMs)].filter(Boolean).join(" · ");
 }
 
 function tacticalTitle(clip = {}) {
@@ -305,6 +315,7 @@ export function renderIdpClipPreviewOverlay(detail = {}, ui = {}, canShare = fal
             ${renderClipPreviewIdentity(activeClip)}
             <div class="idp-clip-preview-header-actions">
               ${renderClipPreviewQueue(queueClips, activeIndex)}
+              ${canEditTags && activeClip.status !== "Marked As Evidence" && (activeClip.linkedFocusId || detail.focuses?.some(isClipFocusOption)) ? `<button type="button" data-idp-clip-focus-open aria-haspopup="dialog" title="Link clip to focus">${activeClip.linkedFocusId ? "Focus ✓" : "+ Focus"}</button>` : ""}
               ${canEditTags ? `<button type="button" data-idp-clip-edit-open aria-label="Edit clip" title="Edit clip tags" aria-haspopup="dialog">${playerHeaderIcon("pencil")}</button>` : ""}
               ${clipKey(activeClip) ? `<button type="button" data-idp-clip-principles-open aria-haspopup="dialog"
                 aria-description="${principleCount} selected">Principles

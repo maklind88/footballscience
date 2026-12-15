@@ -26,12 +26,12 @@ const link = (clipId, principleIds, overrides = {}) => ({
   principle_ids: principleIds, ...overrides,
 });
 
-async function listVideos(queryRows, recipientId = playerId) {
+async function listVideos(queryRows, recipientId = playerId, rpc = async () => null) {
   const handler = video.createVideoHandler({
     config: () => ({ url: "https://example.invalid" }),
     bind: async () => ({ actor: { id: uuid("c"), playerOnly: true }, playerId: recipientId }),
     readRoster: async () => [{ id: playerId }, { id: teammate }],
-    queryRows,
+    queryRows, rpc,
   });
   let body;
   const res = { setHeader() {}, end(value) { body = JSON.parse(value); } };
@@ -101,4 +101,80 @@ test("Player App still lists authorized videos when principle rows are empty, un
   const empty = await listVideos(async (table) => { calls.push(table); return { ok: true, payload: [] }; });
   assert.deepEqual(calls, ["video_portable_media_assets"]);
   assert.deepEqual(empty, []);
+});
+
+test("video focus IDs come only from the recipient's visible published focus cards", async () => {
+  const first = uuid("1");
+  const second = uuid("2");
+  const hidden = uuid("3");
+  const sharedFocus = uuid("e");
+  const privateFocus = uuid("f");
+  const rows = [asset(uuid("4"), first), asset(uuid("5"), second), asset(uuid("6"), hidden)];
+  const bank = [
+    link(first, ["early-crosses"], { linked_focus_id: sharedFocus }),
+    link(second, [], { linked_focus_id: sharedFocus }),
+    link(hidden, ["change-corridor"], { linked_focus_id: privateFocus }),
+  ];
+  const reads = [];
+  const calls = [];
+  const videos = await listVideos(async (table, params) => {
+    reads.push([table, params]);
+    return { ok: true, payload: table === "video_portable_media_assets" ? rows : bank };
+  }, playerId, async (name, fields) => {
+    calls.push([name, fields]);
+    return { playerId, gps: [], developmentSharing: { focuses: [
+      { id: uuid("d"), title: "Main", publishedAt: sharedAt },
+      { id: sharedFocus, title: "Supporting", description: "Not video metadata", publishedAt: sharedAt },
+    ] } };
+  });
+  assert.match(reads[1][1].get("select"), /\blinked_focus_id\b/);
+  assert.deepEqual(calls, [["read_courage_player_profile_modules", { p_user_id: uuid("c"), p_week: null }]]);
+  const expected = { title: "Training clip", sharedAt, durationSeconds: 25 };
+  assert.deepEqual(videos, [
+    { ...expected, id: uuid("4"), focusId: sharedFocus, principles: ["Early crosses"] },
+    { ...expected, id: uuid("5"), focusId: sharedFocus },
+    { ...expected, id: uuid("6"), principles: ["Change corridor"] },
+  ]);
+});
+
+test("a missing, withdrawn or mismatched focus never hides a playable clip or leaks its ID", async () => {
+  const clip = uuid("2");
+  const card = { id: uuid("d"), title: "Private", publishedAt: sharedAt };
+  const query = async (table) => ({ ok: true, payload: table === "video_portable_media_assets"
+    ? [asset(uuid("5"), clip)] : [link(clip, ["early-crosses"], { linked_focus_id: card.id })] });
+  const profile = { playerId, gps: [], developmentSharing: { focuses: [card] } };
+  for (const rpc of [
+    async () => null,
+    async () => { throw Error("Focus read unavailable"); },
+    async () => ({ ...profile, playerId: teammate }),
+    async () => ({ ...profile, developmentSharing: { focuses: [], focus: card } }),
+    async () => ({ ...profile, developmentSharing: { focuses: [{ ...card, publishedAt: null }] } }),
+    async () => ({ ...profile, developmentSharing: { focuses: [{ ...card, publishedAt: "invalid" }] } }),
+    async () => ({ playerId, gps: [], development: { focus: card.title, id: card.id, nextStep: "Legacy" } }),
+  ]) {
+    assert.deepEqual(await listVideos(query, playerId, rpc), [
+      { id: uuid("5"), title: "Training clip", sharedAt, durationSeconds: 25, principles: ["Early crosses"] },
+    ]);
+  }
+});
+
+test("foreign, hidden or unassigned clip rows cannot initiate a player focus lookup", async () => {
+  const clip = uuid("1");
+  const linked = { linked_focus_id: uuid("d") };
+  const rows = [asset(uuid("2"), clip), asset(uuid("3"), uuid("4"), [teammate])];
+  const bank = [
+    link(clip, [], { ...linked, organization_id: "outside" }),
+    link(clip, [], { ...linked, team_id: "outside" }),
+    link(clip, [], { ...linked, player_id: teammate }),
+    link(clip, [], { ...linked, deleted_at: sharedAt }),
+    link(clip, [], { ...linked, status: "Hidden" }),
+    link(clip, [], { ...linked, status: "Archived" }),
+    link(clip, [], { linked_focus_id: "invalid" }),
+    link(uuid("4"), [], linked),
+  ];
+  let calls = 0;
+  const videos = await listVideos(async (table) => ({ ok: true, payload: table === "video_portable_media_assets" ? rows : bank }),
+    playerId, async () => { calls++; });
+  assert.equal(calls, 0);
+  assert.deepEqual(videos, [{ id: uuid("2"), title: "Training clip", sharedAt, durationSeconds: 25 }]);
 });

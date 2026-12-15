@@ -24,13 +24,22 @@ for (const width of [1450, 768, 390]) {
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
       const players = [{ profile, focus: { title: "Attacking the box" }, overallStatus: "New Clips To Review" }];
-      return route.fulfill({ json: action === "dashboard" ? { players } : { profile, focuses: [], clipBank } });
+      return route.fulfill({ json: action === "dashboard" ? { players } : { profile, focuses: [{ id: crossingId, playerId: "p1", title: "Find space", status: "Active" }], clipBank } });
     });
     await page.route("**/api/idp", (route) => {
       expect(route.request().method()).toBe("POST");
       const { action, clipBankItem } = route.request().postDataJSON();
       expect(clipBankItem.id).toBe(crossingLinkId);
       expect(clipBankItem.playerId).toBe(profile.playerId);
+      if (action === "review-clip-bank") {
+        const current = clipBank[0];
+        expect(clipBankItem.rowVersion).toBe(current.row_version);
+        expect(clipBankItem.focusId).toBe(current.linked_focus_id ? "" : crossingId);
+        expect(clipBankItem.status).toBe(clipBankItem.focusId ? "Linked To Focus" : "Reviewed");
+        clipBank[0] = { ...current, linked_focus_id: clipBankItem.focusId || null,
+          status: clipBankItem.status, row_version: current.row_version + 1 };
+        return route.fulfill({ json: { clipBankItem: clipBank[0] } });
+      }
       if (action === "update-clip-bank-classification") {
         const current = clipBank[0];
         expect(clipBankItem.rowVersion).toBe(current.row_version);
@@ -531,6 +540,17 @@ for (const width of [1450, 768, 390]) {
       await expect(previewTitle.locator("strong")).toHaveText("Training");
       await expect(previewTags).toHaveCount(0);
       await expect(subPhase).toHaveCount(0);
+      const link = preview.locator("[data-idp-clip-focus-open]");
+      await link.click();
+      const dialog = page.getByRole("dialog", { name: "Link clip to focus" });
+      await dialog.getByLabel("Player focus").selectOption({ label: "Find space" });
+      await dialog.getByRole("button", { name: "Save link" }).click();
+      await expect(link).toHaveText("Focus ✓");
+      await link.click();
+      await expect(dialog.getByLabel("Player focus")).toHaveValue(crossingId);
+      await dialog.getByLabel("Player focus").selectOption("");
+      await dialog.getByRole("button", { name: "Remove link" }).click();
+      await expect(link).toHaveText("+ Focus");
       await preview.getByRole("button", { name: "Close preview" }).click();
       await bank.getByRole("searchbox").fill("Build Up");
       await expect(bank.getByRole("status")).toHaveText("No clips match this search.");

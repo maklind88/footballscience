@@ -824,11 +824,12 @@
   .idp-clip-preview-header .idp-clip-bank-share { width: 40px; }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 525px) {
   .idp-clip-preview-header { grid-template-columns: minmax(0, 1fr); }
   .idp-clip-preview-title { grid-area: auto; display: flex; gap: 6px; }
   .idp-clip-preview-tags { grid-area: auto; }
-  .idp-clip-preview-header-actions { grid-area: auto; justify-self: end; gap: 4px; }
+  .idp-clip-preview-header-actions { grid-area: auto; justify-self: stretch; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+  .idp-clip-preview-header-actions .idp-clip-preview-queue { margin-right: auto; }
 }
 
 .idp-clip-share-dialog video {

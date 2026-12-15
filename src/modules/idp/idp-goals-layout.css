@@ -6,6 +6,80 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.idp-goal-progress,
+.idp-goal-checkin-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.idp-goal-progress .idp-goal-meter { flex: 1; background: var(--idp-line); }
+.idp-goal-progress b,
+.idp-goal-metrics > span:nth-child(3) > strong { color: var(--idp-teal); }
+.idp-goal-metrics > span:only-child { grid-column: 1 / -1; }
+.idp-goal-card .idp-goal-metrics { padding-block: 12px 0; font-variant-numeric: tabular-nums; }
+
+.idp-goal-card .idp-goal-footer,
+.idp-goal-history li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.idp-goal-checkin-line { flex-wrap: wrap; color: var(--idp-muted); }
+.idp-goal-checkin-line strong { font-size: .9rem; }
+.idp-goal-card .idp-goal-checkin-line small { font-size: .76rem; }
+.idp-goal-card .idp-goal-footer .idp-goal-checkin-context { font-size: .75rem; }
+.idp-goal-checkin-context::first-letter { text-transform: uppercase; }
+
+.idp-goal-history summary {
+  padding-block: 6px;
+  cursor: pointer;
+  color: var(--idp-cobalt);
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.idp-goal-history ol { padding: 0; margin: 0; list-style: none; }
+.idp-goal-history li { padding-block: 8px; border-top: 1px solid var(--idp-line); }
+.idp-goal-history li small { font-size: .82rem; font-weight: 500; line-height: 1.5; }
+
+.idp-checkin-goal .idp-checkin-values.has-baseline {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.idp-checkin-baseline { display: grid; align-content: start; gap: 4px; }
+.idp-checkin-baseline span { font-size: .8rem; font-weight: 650; }
+.idp-checkin-baseline strong { padding-block: 7px; font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+
+.idp-goal-logging { margin-top: 10px; border-top: 1px solid var(--idp-line); padding-top: 8px; }
+.idp-goal-form:has([name="goalRole"] option[value="leadership"]:checked) .idp-goal-logging:not(:has(input:checked)) {
+  display: none;
+}
+
+.idp-form-dialog .idp-action-form .idp-goal-logging label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.idp-form-dialog .idp-action-form .idp-goal-logging input[type="checkbox"] {
+  appearance: auto;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--dialog-accent);
+}
+
+.idp-goal-logging small { display: block; color: var(--idp-muted); font-size: .78rem; line-height: 1.45; }
+
 @container idp-goals-page (min-width: 58.5rem) {
   .idp-profile-goals-page > .idp-goals-board {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -54,7 +128,7 @@
     .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > header > strong { align-self: start; }
 
     .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-focus-label { grid-row: goal-focus; }
-    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-meter { grid-row: goal-progress; }
+    .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-progress { grid-row: goal-progress; }
     .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-details { grid-row: goal-details; }
     .idp-goals-board > section > .idp-goals-grid > .idp-goal-card > .idp-goal-footer { grid-row: goal-checkin; }
 

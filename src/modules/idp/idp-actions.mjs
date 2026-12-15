@@ -1,4 +1,5 @@
 import { createClipBankEditActions } from "./idp-clip-bank-edit-actions.mjs";
+import { validateGoalLogging } from "./idp-goal-logging.mjs";
 import {
   buildIdpDashboardFromSquadState,
   buildLegacyPlayerDetail,
@@ -564,20 +565,39 @@ export function createIdpActions({ store, api, context = {} }) {
   }
 
   async function completeReview(formData) {
-    const playerId = selectedPlayerIdFromState(store.getState());
-    const detail = store.getState().playerDetail;
-    const focusId = formData.get("focusId") || "";
-    if (!focusId) throw new Error("Choose a focus before completing a review.");
-    await api.completeReview({
+    const initial = store.getState();
+    const playerId = selectedPlayerIdFromState(initial);
+    const focusId = formData.get("focusId");
+    const focus = initial.playerDetail?.focuses?.find((item) => item.id === focusId);
+    if (!focus?.rowVersion || initial.playerDetail.profile.playerId !== playerId) {
+      throw new Error("Choose an active focus before completing a review.");
+    }
+    const decision = formData.get("decision");
+    const result = await api.completeReview({
       playerId,
       focusId,
+      rowVersion: focus.rowVersion,
+      reviewId: formData.get("submissionId"),
+      decision,
+      followUpOn: decision === "complete" ? "" : formData.get("followUpOn"),
       progressSummary: formData.get("progressSummary"),
       evidenceSummary: formData.get("evidenceSummary"),
       coachNote: formData.get("coachNote"),
       nextAction: formData.get("nextAction"),
     });
-    store.setState({ ui: { actionMode: "", message: "Review completed." } });
-    await refreshSelectedPlayer();
+    if (selectedPlayerIdFromState(store.getState()) !== playerId) return;
+    if (!result?.review?.id) throw new Error("Could not confirm this review. Check History before trying again.");
+    let error = result.warning || "";
+    try {
+      await refreshSelectedPlayer();
+    } catch {
+      error = `${error || "Review saved."} Reload the player to see the latest changes.`;
+    }
+    if (selectedPlayerIdFromState(store.getState()) !== playerId) return;
+    store.setState({ ui: {
+      actionMode: "", error, message: error ? "" : decision === "complete" ? "Focus completed." : "Review completed.",
+      ...(decision === "complete" && !error && initial.ui.selectedFocusId === focusId ? { selectedFocusId: "", expandedFocusId: "" } : {}),
+    } });
   }
 
   async function finishGoalWrite(playerId, message) {
@@ -621,28 +641,53 @@ export function createIdpActions({ store, api, context = {} }) {
       dueOn: formData.get("dueOn") || "",
       status: formData.get("status") || "active",
     };
+    const logging = formData.get("playerTracksAttempts");
+    if (logging === "true" || logging === "false") payload.playerTracksAttempts = logging === "true";
+    validateGoalLogging(payload, detail, existing);
     if (goalId) {
       await api.updateGoal({ ...payload, rowVersion: formData.get("rowVersion") });
     } else {
       await api.createGoal(payload);
     }
-    await finishGoalWrite(playerId, "Development goal saved.");
+    const remindToShare = payload.playerTracksAttempts && ["active", "at_risk"].includes(payload.status);
+    await finishGoalWrite(playerId, remindToShare
+      ? "Goal saved. Share the focus first, then share this version of the goal to allow weekly attempts."
+      : "Development goal saved.");
   }
 
   async function addGoalCheckin(formData) {
-    const playerId = selectedPlayerIdFromState(store.getState());
+    const state = store.getState();
+    const playerId = selectedPlayerIdFromState(state);
     const goalId = persistedGoalId({ id: formData.get("goalId") || "" });
-    if (!playerId || !goalId) throw new Error("Development goal check-in could not be saved.");
-    await api.addGoalCheckin({
+    const goal = state.playerDetail?.goals?.find((item) => item.id === goalId);
+    if (!playerId || !goalId || !goal) throw new Error("Development goal check-in could not be saved.");
+    const result = await api.addGoalCheckin({
       playerId,
       goalId,
+      checkinId: formData.get("submissionId"),
+      rowVersion: goal.rowVersion,
       value: numericFieldValue(formData.get("value")),
       confidence: numericFieldValue(formData.get("confidence")),
       note: formData.get("note") || "",
       statusSnapshot: formData.get("statusSnapshot") || "",
       checkinOn: formData.get("checkinOn") || "",
     });
-    await finishGoalWrite(playerId, "Goal check-in added.");
+    if (selectedPlayerIdFromState(store.getState()) !== playerId) return;
+    if (!result?.checkin?.id) throw new Error("Could not confirm this check-in. Check the goal before trying again.");
+    const shareNote = result.refreshShare ? " Update the shared goal so the player can log weekly attempts." : "";
+    if (!result.warning) {
+      const message = result.backdated ? "Earlier check-in added. Current value unchanged." : "Goal check-in added.";
+      return finishGoalWrite(playerId, message + shareNote);
+    }
+    let error = result.warning + shareNote;
+    try {
+      await refreshSelectedPlayer();
+    } catch {
+      error += " Reload the player profile to see the update.";
+    }
+    if (selectedPlayerIdFromState(store.getState()) === playerId) {
+      store.setState({ ui: { actionMode: "", editGoalId: "", message: "", error } });
+    }
   }
 
   async function archiveGoal(goalId = "") {

@@ -13,6 +13,7 @@ import {
   IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
   idpPlayerBoardHelpers,
   isPersistedIdpPlayerBoardInterventionId,
+  listIdpPlayerBoardInterventions,
   normalizePositiveInteger,
 } from "./idp-player-board-helpers.mjs";
 import {
@@ -468,7 +469,7 @@ function setPreviewOpen(activeRuntime = {}, isOpen = false) {
   getRoot(activeRuntime)?.querySelector?.(target)?.focus({ preventScroll: true });
 }
 
-function selectExercise(activeRuntime = {}, interventionId = "") {
+function selectExercise(activeRuntime = {}, interventionId = "", navigation = {}) {
   activeRuntime.idpBoardHistory = null;
   closeTransientTacticalState(activeRuntime);
   setLocalSelectedInterventionId(activeRuntime, interventionId || "");
@@ -476,12 +477,27 @@ function selectExercise(activeRuntime = {}, interventionId = "") {
   activeRuntime.idpPlayerBoardActivePlayerId = "";
   activeRuntime.store?.setState?.({
     ui: {
+      ...navigation,
       idpPlayerBoardSelectedInterventionId: interventionId || "",
       idpPlayerBoardEditingInterventionId: "",
       idpPlayerBoardPreviewOpen: false,
       idpPlayerBoardOpen: false,
     },
   });
+}
+
+export function openIdpPlayerBoardExercise(activeRuntime, interventionId) {
+  const { playerDetail, ui } = activeRuntime.store.getState();
+  const detail = getDraftDetailForCurrentPlayer(activeRuntime, playerDetail) || playerDetail;
+  const index = listIdpPlayerBoardInterventions(detail).findIndex((item) => item.id === interventionId);
+  if (index < 0) return;
+  selectExercise(activeRuntime, interventionId, {
+    profileView: "player-board",
+    idpPlayerBoardExerciseSearchOpen: false,
+    idpPlayerBoardExerciseSearchQuery: "",
+    idpPlayerBoardExerciseVisibleCount: Math.max(ui.idpPlayerBoardExerciseVisibleCount, index + 1),
+  });
+  return getRoot(activeRuntime).querySelector('[data-idp-board-select][aria-pressed="true"]');
 }
 
 function startNewExercise(activeRuntime = {}) {

@@ -13,16 +13,20 @@ for (const width of [1450, 390]) {
       description: "Recognise the available space before receiving and choose the next action with composure.",
       goalRole: "supporting", category: "Psychological", status: "active",
       metricLabel: "Player observations of composed decisions under pressure", metricType: "count",
-      currentValue: 3, targetValue: 10, cadence: "weekly",
+      baselineValue: 2, currentValue: 3, targetValue: 10, cadence: "weekly",
     };
     let goals = [goal, { ...goal, id: "archived-goal", goalRole: "primary", status: "archived", title: "Archived goal" }];
     const note = "Looked up before receiving and found the forward pass. Repeat this in the next training session, including when the first option is blocked.";
     const playerCheckinNote = "A player log has its own session history";
     const goalCheckins = [
-      { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", note },
-      { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", note: playerCheckinNote },
+      { id: "check-1", goalId: goal.id, checkinOn: "2026-09-23", value: 3, note },
+      { id: "session-2", goal_id: goal.id, entry_source: "player_attempts", checkin_on: "2026-12-02", value: 20, note: playerCheckinNote },
+      { id: "losses-old", goalId: "goal-4", checkinOn: "2026-11-28", value: 6 },
+      { id: "losses-now", goalId: "goal-4", checkinOn: "2026-12-12", value: 4, note: "Received on the back foot." },
+      { id: "losses-mid", goalId: "goal-4", checkinOn: "2026-12-05", value: 5 },
     ];
     const checkinWrites = [];
+    const goalWrites = [];
     const playerGoalAttempts = [{
       goalId: goal.id, target: 10, total: 5, weekStart: "2026-11-30", weekEnd: "2026-12-06",
       entries: [{ id: "session-2", sessionDate: "2026-12-02", attempts: 2, revision: 1 },
@@ -35,7 +39,15 @@ for (const width of [1450, 390]) {
     await page.route("**/api/idp**", (route) => {
       const request = route.request();
       if (request.method() === "POST") {
-        const { action, checkin } = request.postDataJSON();
+        const { action, checkin, goal: savedGoal } = request.postDataJSON();
+        if (action === "create-goal" || action === "update-goal") {
+          goalWrites.push(savedGoal);
+          const { playerTracksAttempts, ...fields } = savedGoal;
+          const row = { ...fields, id: savedGoal.id || "125e055b-df04-4ec5-9db2-6c126882d43b",
+            player_tracks_attempts: playerTracksAttempts, rowVersion: goalWrites.length };
+          goals = [...goals.filter((item) => item.id !== row.id), row];
+          return route.fulfill({ json: { goal: row } });
+        }
         expect(action).toBe("add-goal-checkin");
         checkinWrites.push(checkin);
         if (checkinWrites.length === 1) return route.fulfill({ status: 503, json: { reason: "Could not save right now." } });
@@ -59,9 +71,9 @@ for (const width of [1450, 390]) {
         profile, focuses: [focus], goals, playerGoalAttempts, goalCheckins,
       } });
     });
-    async function openGoals() {
+    async function openGoals(teamName = "North Carolina Courage") {
       await page.goto("/__idp-goals-test");
-      await page.evaluate(async () => {
+      await page.evaluate(async (teamName) => {
         const module = await import("/src/modules/idp/index.mjs");
         const root = document.getElementById("idpWorkspace");
         root.addEventListener("click", module.handleClick);
@@ -69,9 +81,9 @@ for (const width of [1450, 390]) {
         root.addEventListener("submit", module.handleSubmit);
         module.render({
           ui: { idpWorkspace: root }, win: window, canEdit: () => true,
-          teamName: "North Carolina Courage", currentUser: { role: "coach" },
+          teamName, currentUser: { role: "coach" },
         });
-      });
+      }, teamName);
       await page.locator('[data-idp-player="p1"]').click();
       await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
     }
@@ -114,6 +126,7 @@ for (const width of [1450, 390]) {
     await expect(checkin.getByText(goal.metricLabel, { exact: true })).toBeVisible();
     await expect(checkin.locator('[name="goalId"]')).toHaveValue(goal.id);
     await expect(checkin.getByRole("spinbutton", { name: "Current value", exact: true })).toHaveValue("3");
+    await expect(checkin.locator(".idp-checkin-baseline")).toHaveText("Baseline 2");
     await expect(checkin.locator(".idp-checkin-target")).toHaveText("Target 10");
     await expect(checkin.getByLabel("Date", { exact: true })).toHaveValue("2026-12-06");
     const checkinBox = await checkin.boundingBox();
@@ -166,7 +179,9 @@ for (const width of [1450, 390]) {
     await expect(card).toContainText(goal.metricLabel);
     await expect(card.locator(".idp-goal-footer")).toContainText(note);
     await expect(card.locator(".idp-goal-footer")).not.toContainText(playerCheckinNote);
-    await expect(card.locator(".idp-goal-metrics > span").nth(1).locator("strong")).toHaveText("3");
+    await expect(card.locator(".idp-goal-metrics strong")).toHaveText([goal.metricLabel, "2", "3", "10"]);
+    await expect(card.getByRole("meter", { name: "Goal progress" })).toHaveAttribute("aria-valuenow", "13");
+    await expect(card.locator(".idp-goal-footer")).not.toContainText("20 →");
     const playerAttempts = card.getByRole("region", { name: "Player-reported attempts" });
     await expect(playerAttempts).toContainText("5 of 10 attempts");
     await expect(playerAttempts).toContainText("Week of 30 Nov 2026");
@@ -232,7 +247,8 @@ for (const width of [1450, 390]) {
       { ...goal, description: "" },
       { ...goal, id: "goal-2", title: "First touch into space", category: "Technical", createdAt: "2026-12-01T18:00:00Z" },
       { ...goal, id: "goal-3", category: "Leadership", title: "Organise the midfield before restarting and call the next action when the first option is blocked", metricLabel: "Leadership moments", targetValue: null },
-      { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Find a pass through the first line", description: "" },
+      { ...goal, id: "goal-4", goalRole: "primary", status: "paused", title: "Reduce ball losses on the wing", description: "",
+        metricLabel: "Ball losses per match", baselineValue: 6, currentValue: 4, targetValue: 2 },
     ];
     await openGoals();
     await expect(page.locator(".idp-goals-board .idp-goal-card")).toHaveCount(4);
@@ -245,11 +261,22 @@ for (const width of [1450, 390]) {
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("region", { name: "Supporting goal", exact: true }).locator(".idp-goal-card")).toHaveCount(2);
     const leadership = page.getByRole("region", { name: "Leadership goal", exact: true });
+    await expect(leadership.getByRole("meter")).toHaveCount(0);
+    await expect(leadership.getByText("No numeric target")).toBeVisible();
+    const primary = page.getByRole("region", { name: "Primary goal", exact: true });
+    await expect(primary.getByRole("meter", { name: "Goal progress" })).toHaveAttribute("aria-valuenow", "50");
+    await expect(primary.getByText("50% progress", { exact: true })).toBeVisible();
+    await expect(primary.locator(".idp-goal-metrics strong")).toHaveText(["Ball losses per match", "6", "4", "2"]);
+    await expect(primary.locator(".idp-goal-checkin-line").first()).toContainText("5 → 4");
+    await expect(primary.locator(".idp-goal-checkin-line").first()).toContainText("12 Dec 2026");
+    await primary.getByText("Previous check-ins", { exact: true }).press("Enter");
+    await expect(primary.getByRole("listitem")).toHaveText(["5 Dec 2026 5", "28 Nov 2026 6"]);
     await expect(leadership).toContainText("Organise the midfield before restarting");
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     await leadership.getByRole("button", { name: "Edit", exact: true }).click();
     const editLeadership = page.getByRole("dialog", { name: "Edit development goal" });
     await expect(editLeadership.getByLabel("Goal type")).toHaveValue("leadership");
+    await expect(editLeadership.locator(".idp-goal-logging")).toBeHidden();
     await expect(editLeadership.locator('[name="category"]')).toBeHidden();
     await expect(editLeadership.getByRole("spinbutton", { name: "Target", exact: true })).toHaveValue("");
     await editLeadership.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -264,7 +291,7 @@ for (const width of [1450, 390]) {
     if (width === 1450) {
       async function assertSameRows() {
         const rows = await firstCards.evaluateAll((cards) => cards.map((card) => {
-          const anchors = ["header", "header > strong", ".idp-goal-focus-label", ".idp-goal-meter", ".idp-goal-metrics > span:first-child", ".idp-goal-metrics > span:nth-child(2)", ".idp-goal-footer"];
+          const anchors = ["header", "header > strong", ".idp-goal-focus-label", ".idp-goal-progress", ".idp-goal-metrics > span:first-child", ".idp-goal-metrics > span:nth-child(2)", ".idp-goal-footer"];
           return [...anchors.map((anchor) => card.querySelector(anchor).getBoundingClientRect().top), card.getBoundingClientRect().bottom];
         }));
         for (const [index, top] of rows[0].entries()) {
@@ -321,10 +348,56 @@ for (const width of [1450, 390]) {
       await saveCheckin.click();
       await expect(checkin).toHaveCount(0);
       await expect(editedCard.locator(".idp-goal-footer")).toContainText(newNote);
-      await expect(editedCard.locator(".idp-goal-metrics > span").nth(1).locator("strong")).toHaveText("7");
+      await expect(editedCard.locator(".idp-goal-metrics strong")).toHaveText([goal.metricLabel, "2", "7", "10"]);
+      await expect(editedCard.getByRole("meter")).toHaveAttribute("aria-valuenow", "63");
+      await expect(editedCard.getByText("3 → 7", { exact: true })).toBeVisible();
+      await expect(editedCard.locator(".idp-goal-footer")).toContainText("Confidence 4/5");
       await expect(editedTrigger).toBeFocused();
-      const expected = { playerId: "p1", goalId: goal.id, value: "7", confidence: "4", note: newNote, statusSnapshot: "paused", checkinOn: "2026-12-05" };
+      const checkinId = checkinWrites[0].checkinId;
+      expect(checkinId).toMatch(/^[a-f0-9-]{36}$/);
+      const expected = { playerId: "p1", goalId: goal.id, rowVersion: 1, checkinId, value: "7", confidence: "4", note: newNote, statusSnapshot: "paused", checkinOn: "2026-12-05" };
       expect(checkinWrites).toEqual([expected, expected]);
     }
+
+    await page.locator('.idp-profile-menu [data-idp-profile-view="goals"]').click();
+    await page.getByLabel("Open quick actions").click();
+    await page.getByRole("menuitem", { name: "New Goal", exact: true }).click();
+    const loggingLabel = "Let the player log weekly attempts";
+    const toggle = dialog.getByRole("checkbox", { name: loggingLabel });
+    await expect(toggle).not.toBeChecked();
+    await goalInput.fill("Try ten runs");
+    await dialog.getByLabel("Cadence").selectOption("monthly");
+    await toggle.check();
+    await expect(dialog.getByLabel("Cadence")).toHaveValue("weekly");
+    await expect(dialog.locator('[name="metricType"]')).toHaveValue("count");
+    await expect(toggle).toHaveAccessibleDescription(/share the focus first, then share the saved goal/i);
+    await toggle.uncheck();
+    await expect(dialog.getByLabel("Cadence")).toHaveValue("monthly");
+    await expect(dialog.locator('[name="metricType"]')).toHaveValue("observation");
+    await toggle.check();
+    await dialog.getByLabel("Target").fill("1.5");
+    await save.click();
+    await expect(dialog.getByRole("alert")).toContainText("whole target");
+    expect(goalWrites).toHaveLength(0);
+    await dialog.getByLabel("Target").fill("10");
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    expect(goalWrites[0]).toMatchObject({ playerTracksAttempts: true, targetValue: "10",
+      metricType: "count", cadence: "weekly", focusId: focus.id });
+    const loggedGoal = card.filter({ hasText: "Try ten runs" });
+    await loggedGoal.getByRole("button", { name: "Edit", exact: true }).click();
+    const enabled = editor.getByRole("checkbox", { name: loggingLabel });
+    await expect(enabled).toBeChecked();
+    await enabled.uncheck();
+    await editor.getByRole("button", { name: "Save goal" }).click();
+    await expect(editor).toHaveCount(0);
+    expect(goalWrites[1]).toMatchObject({ playerTracksAttempts: false, rowVersion: "1" });
+    await openGoals("Another team");
+    await loggedGoal.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('[name="playerTracksAttempts"]')).toHaveCount(0);
+    await editor.getByRole("button", { name: "Save goal" }).click();
+    await expect(editor).toHaveCount(0);
+    expect(goalWrites[2]).not.toHaveProperty("playerTracksAttempts");
   });
 }

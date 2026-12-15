@@ -20,52 +20,123 @@ export function sidebarSections(workspaces) {
   return [...groups].filter(([, items]) => items.length);
 }
 
-export function createSidebarFavorites({ win, getCurrentUser, getActiveTeam }) {
-  let key = "";
+function applyChanges(saved, changes) {
+  let next = saved;
+  for (const { id, pinned } of changes) {
+    next = next.filter(pin => pin !== id);
+    if (pinned) next = [id, ...next].slice(0, sidebarPinLimit);
+  }
+  return next;
+}
+
+function samePins(left, right) {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+export function createSidebarFavorites({ win, getCurrentUser, getActiveTeam, readAccount, onChange = () => {} }) {
+  let current;
   let pins = [];
   let recent = [];
 
   function scope() {
     const userId = getCurrentUser?.()?.id;
     const teamId = userId && getActiveTeam?.()?.id;
-    return userId && teamId ? "football-sidebar-pins-v1:" + JSON.stringify([userId, teamId]) : "";
+    if (!userId || !teamId) return null;
+    return { userId, teamId, key: "football-sidebar-pins-v1:" + JSON.stringify([userId, teamId]) };
   }
 
-  function load(nextKey) {
-    key = nextKey;
+  function load(owner) {
+    current = owner && { ...owner, pending: [], running: false, failed: false };
     pins = [];
     recent = [];
-    if (!key) return;
+    if (!current) return;
     try {
-      const stored = JSON.parse(win.localStorage.getItem(key));
-      if (Array.isArray(stored)) pins = [...new Set(stored)];
+      const stored = JSON.parse(win.localStorage.getItem(current.key));
+      // v1 arrays are also the local fallback for a confirmed account save.
+      if (Array.isArray(stored)) pins = stored;
+      else if (Array.isArray(stored?.pins) && Array.isArray(stored.pending)) {
+        pins = stored.pins;
+        current.pending = stored.pending.filter(edit => typeof edit?.id === "string" && typeof edit.pinned === "boolean");
+      }
     } catch {
       // Browser storage can be unavailable. Keep preferences in memory in that case.
     }
   }
 
-  function toggle(id, allowed) {
-    if (!key || key !== scope() || !canPinSidebarItem(id) || !allowed.some(item => item.id === id)) return false;
-    if (pins.includes(id)) pins = pins.filter(item => item !== id);
-    else if (pins.length < sidebarPinLimit) pins = [id, ...pins];
-    else return false;
+  function cache() {
+    const value = current.pending.length ? { pins, pending: current.pending } : pins;
+    try { win.localStorage.setItem(current.key, JSON.stringify(value)); } catch { /* tab-local */ }
+  }
+
+  const isCurrent = state => state === current && state.key === scope()?.key;
+  const visible = list => [...new Set(list)].filter(id => current.allowed.has(id)).slice(0, sidebarPinLimit);
+
+  async function refresh() {
+    const state = current;
+    if (!readAccount || !state?.allowed?.size || state.running || !isCurrent(state)) return;
+    state.running = true;
     try {
-      win.localStorage.setItem(key, JSON.stringify(pins));
+      do {
+        const account = await readAccount(state);
+        if (!isCurrent(state) || !account) return;
+        // Replay only intentional edits on top of the current account list.
+        // Missing permits first-time import. A saved [] means explicitly cleared.
+        const batch = state.pending;
+        const base = account.pins === undefined ? pins : visible(account.pins);
+        const next = applyChanges(base, batch);
+        const needsSave = account.pins === undefined ? next.length > 0 || batch.length > 0
+          : batch.length > 0 && !samePins(next, base);
+        if (needsSave) await account.save(next, () => isCurrent(state) && next.every(id => state.allowed.has(id)));
+        if (!isCurrent(state)) return;
+        state.pending = state.pending.filter(edit => !batch.includes(edit));
+        const updated = visible(applyChanges(next, state.pending));
+        const changed = !samePins(updated, pins);
+        const redraw = state.failed || changed || (batch.length && !state.pending.length);
+        state.failed = false;
+        pins = updated;
+        if (changed || batch.length) cache();
+        if (redraw) onChange();
+      } while (state.pending.length && isCurrent(state));
     } catch {
-      // Continue with tab-local pins.
+      if (isCurrent(state) && !state.failed) {
+        state.failed = true;
+        onChange();
+      }
+    } finally {
+      state.running = false;
     }
+  }
+
+  function toggle(id, allowed) {
+    if (!current || !isCurrent(current) || !current.allowed?.has(id) || !allowed.some(item => item.id === id)) return false;
+    const edit = { id, pinned: !pins.includes(id) };
+    if (edit.pinned && pins.length >= sidebarPinLimit) return false;
+    pins = applyChanges(pins, [edit]);
+    if (readAccount && !win?.platformAuthStore?.isDevMode?.()) {
+      current.pending = [...current.pending.filter(item => item.id !== id), edit];
+    }
+    cache();
+    void refresh();
     return true;
   }
 
   function arrange(primary, overflow, activeId) {
-    const nextKey = scope();
-    if (key !== nextKey) load(nextKey);
+    const owner = scope();
+    if (current?.key !== owner?.key) load(owner);
     const original = { primaryWorkspaces: primary, overflowWorkspaces: overflow };
-    if (!key || !overflow.length) return original;
+    if (!current) return original;
+    if (!overflow.length) {
+      if (current.allowed) load(null);
+      return original;
+    }
     const all = [...primary, ...overflow];
     const byId = new Map(all.map(item => [item.id, item]));
     const available = id => byId.has(id) && canPinSidebarItem(id);
-    pins = pins.filter(available).slice(0, sidebarPinLimit);
+    const first = !current.allowed;
+    current.allowed = new Set([...byId.keys()].filter(available));
+    current.pending = current.pending.filter(edit => available(edit.id));
+    pins = visible(pins);
+    if (first) void refresh();
     recent = [...new Set([activeId, ...recent])].filter(available).slice(0, 3);
     const primaryWorkspaces = [
       ...pins.map(id => byId.get(id)),
@@ -75,11 +146,11 @@ export function createSidebarFavorites({ win, getCurrentUser, getActiveTeam }) {
       primaryWorkspaces,
       overflowWorkspaces: all.filter(item => !primaryWorkspaces.includes(item)),
       favorites: {
-        pins, all,
+        pins, all, syncFailed: current.failed, pending: current.pending.length > 0,
         recent: recent.filter(id => id !== activeId).slice(0, 2).map(id => byId.get(id)),
       },
     };
   }
 
-  return { arrange, toggle };
+  return { arrange, toggle, refresh, reset: () => load(null) };
 }

@@ -1,4 +1,5 @@
 import { createSidebarFavorites } from "./sidebar-favorites.mjs";
+import { createSidebarAccount } from "./sidebar-favorites-account.mjs";
 
 const topIconLabels = Object.freeze({
   home: "Home",
@@ -48,7 +49,12 @@ export function createPlatformNavigationController(options = {}) {
   const topIconMenuOrder = Array.isArray(options.topIconMenuOrder) ? options.topIconMenuOrder : [];
   const sidebarPrimaryOrder = Array.isArray(options.sidebarPrimaryOrder) ? options.sidebarPrimaryOrder : [];
   const sidebarMoreOrder = Array.isArray(options.sidebarMoreOrder) ? options.sidebarMoreOrder : [];
-  const favorites = createSidebarFavorites({ win, getCurrentUser: options.getCurrentUser, getActiveTeam: options.getActiveTeam });
+  let sidebarMarkup = "";
+  const favorites = createSidebarFavorites({
+    win, getCurrentUser: options.getCurrentUser, getActiveTeam: options.getActiveTeam,
+    readAccount: createSidebarAccount(win),
+    onChange: refreshSidebar,
+  });
   const placeholderContent = options.placeholderContent && typeof options.placeholderContent === "object" ? options.placeholderContent : {};
 
   function getTooltip() {
@@ -131,16 +137,29 @@ export function createPlatformNavigationController(options = {}) {
       return;
     }
     if (!favorites.toggle(sidebarPin, allowed)) return;
+    refreshSidebar(button);
+  }
+
+  function refreshSidebar(focused = doc?.activeElement) {
+    const list = getUi().workspaceList;
+    const menu = list?.querySelector?.(".platform-nav-more");
+    if (!menu) return;
+    const open = menu.open;
+    const restoreFocus = list.contains(focused);
     const scrollTop = menu.querySelector(".platform-nav-more-menu").scrollTop;
     const reminder = menu.querySelector('[data-open-workspace="sdp"]');
     renderWorkspaceList();
     const next = list.querySelector(".platform-nav-more");
     if (!next) return;
     if (reminder) next.querySelector('[data-open-workspace="sdp"]')?.replaceWith(reminder);
-    next.open = true;
+    next.open = open;
     next.querySelector(".platform-nav-more-menu").scrollTop = scrollTop;
-    const pin = [...next.querySelectorAll("[data-sidebar-pin]")].find(node => node.dataset.sidebarPin === sidebarPin);
-    pin?.focus({ preventScroll: true });
+    if (restoreFocus) {
+      const field = ["sidebarPin", "sidebarOpen", "openWorkspace"].find(key => focused.dataset[key]);
+      const target = field && [...list.querySelectorAll("button")].find(node =>
+        node.dataset[field] === focused.dataset[field] && node.getClientRects().length);
+      (target || next.querySelector("summary"))?.focus({ preventScroll: true });
+    }
   }
 
   function handleSidebarKeys(event) {
@@ -161,6 +180,17 @@ export function createPlatformNavigationController(options = {}) {
 
   doc?.addEventListener?.("click", handleSidebarAction);
   doc?.addEventListener?.("keydown", handleSidebarKeys);
+  win?.addEventListener?.("platform:user-change", event => {
+    if (!event.detail?.user) {
+      sidebarMarkup = "";
+      favorites.reset();
+    }
+  });
+  win?.addEventListener?.("online", favorites.refresh);
+  win?.addEventListener?.("focus", favorites.refresh);
+  doc?.addEventListener?.("visibilitychange", () => {
+    if (doc.visibilityState === "visible") void favorites.refresh();
+  });
 
   function renderTopIconMenu() {
     const ui = getUi();
@@ -191,11 +221,16 @@ export function createPlatformNavigationController(options = {}) {
     let visibleWorkspaces = getVisibleWorkspaces();
     const isPlatformNav = ui.workspaceList.classList.contains("platform-nav");
     if (isPlatformNav) {
-      ui.workspaceList.innerHTML = renderer.renderWorkspaceList({
+      const markup = renderer.renderWorkspaceList({
         isPlatformNav,
         ...favorites.arrange(visibleSidebarItems(sidebarPrimaryOrder), visibleSidebarItems(sidebarMoreOrder), repairedState?.activeWorkspaceId),
         activeWorkspaceId: repairedState?.activeWorkspaceId,
       });
+      // On window focus the shared state can refresh just before or after our
+      // account read. Avoid replacing the open menu when nothing has changed.
+      if (markup === sidebarMarkup && ui.workspaceList.querySelector?.(".platform-nav-more[open]")) return;
+      sidebarMarkup = markup;
+      ui.workspaceList.innerHTML = markup;
       return;
     }
     if (!visibleWorkspaces.length) {

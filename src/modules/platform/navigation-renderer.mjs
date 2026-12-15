@@ -65,6 +65,7 @@ export function createPlatformNavigationRenderer(options = {}) {
 
   function renderSidebarGroups(favorites, primaryWorkspaces, activeWorkspaceId) {
     const { all, pins, recent } = favorites;
+    const sync = favorites.syncFailed ? "Sync pending · " : favorites.pending ? "Saving… · " : "";
     const recentMarkup = recent.length ? `
       <div class="sidebar-recent">
         <span>Recently opened</span>
@@ -74,7 +75,7 @@ export function createPlatformNavigationRenderer(options = {}) {
     return `
       <div class="sidebar-group-heading">
         <strong>My sidebar</strong>
-        <span role="status">${pins.length} / ${sidebarPinLimit} pinned</span>
+        <span role="status">${sync}${pins.length} / ${sidebarPinLimit} pinned</span>
       </div>
       ${recentMarkup}
       <div class="sidebar-groups">

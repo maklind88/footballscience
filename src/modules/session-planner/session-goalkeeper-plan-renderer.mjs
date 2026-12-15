@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
-import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { goalkeeperFocusFields, goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { goalkeeperPitches, renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
@@ -144,7 +145,63 @@ ${escapeHtml(block.objective ?? "")}</textarea>
   `;
 }
 
+function renderFocus({ plan, date, editable }) {
+  const fields = goalkeeperFocusFields.map(({ key, label, choices }) => {
+    if (!editable) return plan[key]
+      ? `<div class="session-field-readonly"><span>${label}</span><p>${escapeHtml(plan[key])}</p></div>` : "";
+    return `<label class="session-builder-field">
+      <span>${label}</span>
+      <select data-session-gk-plan-field="${key}" data-session-gk-date="${escapeHtml(date)}">
+        <option value="">Select ${label.toLowerCase()}</option>
+        ${choices.map((choice) => `<option${plan[key] === choice ? " selected" : ""}>${escapeHtml(choice)}</option>`).join("")}
+      </select>
+    </label>`;
+  }).join("");
+  const principles = editable ? `
+    <label class="session-builder-field session-builder-field-long">
+      <span>Principles &amp; Coaching Points</span>
+      <textarea rows="2" data-session-gk-plan-field="principles" data-session-gk-date="${escapeHtml(date)}"
+        maxlength="${goalkeeperPlanLimits.text}" placeholder="Key cues for this session">
+${escapeHtml(plan.principles || "")}</textarea>
+    </label>` : plan.principles ? `
+    <div class="session-field-readonly session-field-long">
+      <span>Principles &amp; Coaching Points</span><p>${escapeHtml(plan.principles)}</p>
+    </div>` : "";
+  return fields || principles ? `
+    <section class="session-gk-focus" aria-label="Goalkeeper session focus">
+      <strong>Session focus</strong>
+      <div class="session-builder-fields">${fields}${principles}</div>
+    </section>` : "";
+}
+
+function renderReflections({ plan, date, editable }) {
+  const notes = plan.postSessionNotes || "";
+  if (!editable && !notes) return "";
+  return `
+    <details class="session-detail-card session-post-notes-card session-gk-notes">
+      <summary>
+        <span class="session-post-notes-summary-copy">
+          <b>Post-Session Notes</b>
+          <small data-session-gk-note-status>${notes.trim() ? "View session reflections" : "Reflect on the goalkeeper session"}</small>
+        </span>
+        <svg class="session-post-notes-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="session-post-notes-body">
+        ${editable ? `<label class="session-post-notes-field">
+          <span>Session reflections</span>
+          <textarea rows="5" data-session-gk-plan-field="postSessionNotes" data-session-gk-date="${escapeHtml(date)}"
+            maxlength="${goalkeeperPlanLimits.text}" placeholder="What worked? What should we revisit next time?">
+${escapeHtml(notes)}</textarea>
+        </label>` : `<p>${escapeHtml(notes)}</p>`}
+      </div>
+    </details>`;
+}
+
 export function renderGoalkeeperExerciseEditor(view) {
+  return renderFocus(view) + renderExercise(view) + renderReflections(view);
+}
+
+function renderExercise(view) {
   const block = view.selectedBlock;
   if (!block) {
     const detail = view.editable
@@ -220,9 +277,25 @@ function renderTeamTimeline(view) {
   `;
 }
 
+function renderDiagram({ selectedBlock: block, date, editable }) {
+  if (!block || (!editable && !block.diagram)) return "";
+  const diagram = block.diagram || { pitch: "box", marks: [] };
+  const pitch = goalkeeperPitches.find(({ id }) => id === diagram.pitch);
+  return `
+    <section class="session-gk-visual" aria-label="Exercise diagram">
+      <div>
+        <strong>${pitch.label}</strong>
+        <button class="session-builder-action-button" type="button" data-session-gk-design="${escapeHtml(block.id)}"
+          data-session-gk-date="${escapeHtml(date)}">${editable ? "Edit diagram" : "View diagram"}</button>
+      </div>
+      ${renderGoalkeeperPitch(diagram)}
+    </section>`;
+}
+
 export function renderGoalkeeperTimingPanel(view, reviewLocalSaves = "") {
   return `
     <aside class="session-card session-tools-card session-gk-timing-card" aria-labelledby="sessionGoalkeeperTimingTitle">
+      ${renderDiagram(view)}
       <h2 id="sessionGoalkeeperTimingTitle">Join the team</h2>
       <div data-session-gk-timing-summary aria-live="polite" aria-atomic="true">
         ${renderTimingSummary(view)}

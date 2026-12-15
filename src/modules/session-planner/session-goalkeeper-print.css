@@ -46,6 +46,42 @@
   font-weight: 700;
 }
 
+.session-gk-print-sheet .session-gk-print-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin-bottom: .75rem;
+  break-inside: avoid;
+}
+
+.session-gk-print-content {
+  display: flow-root;
+}
+
+.session-gk-print-content [data-gk-pitch] {
+  float: right;
+  width: 48%;
+  height: auto;
+  margin: .25rem 0 .5rem 1rem;
+  break-inside: avoid;
+  print-color-adjust: exact;
+}
+
+.session-gk-print-content [data-gk-pitch]:only-child {
+  display: block;
+  float: none;
+  width: 64%;
+  margin-inline: auto;
+}
+
+@media screen and (max-width: 640px) {
+  .session-gk-print-content [data-gk-pitch] {
+    float: none;
+    margin-inline: 0;
+    width: 100%;
+  }
+}
+
 .session-gk-print-block,
 .session-gk-print-requests {
   padding-block: .75rem;
@@ -107,5 +143,36 @@
   .session-gk-print-sheet {
     padding: 0;
     font-size: 10pt;
+    line-height: 1.3;
+  }
+
+  .session-gk-print-block {
+    break-inside: avoid;
+    padding-block: .5rem;
+  }
+
+  .session-gk-print-content [data-gk-pitch] {
+    width: 38%;
+  }
+
+  .session-gk-print-content [data-gk-pitch] image {
+    display: none;
+  }
+
+  .session-gk-print-content .session-gk-print-goal {
+    display: inline;
+  }
+
+  .session-gk-print-fields {
+    gap: .25rem;
+  }
+
+  .session-gk-print-heading h1 {
+    font-size: 1.35rem;
+  }
+
+  .session-gk-print-sheet .session-gk-print-summary {
+    padding: .5rem 0;
+    margin-block: .45rem;
   }
 }

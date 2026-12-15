@@ -1,6 +1,7 @@
 import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
 import { isGoalkeeperOnlyDateShell } from "./session-goalkeeper-plan.mjs";
-import { getTeamGoalkeeperAvailability, updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
+import { getGoalkeeperPlanningContext } from "./session-goalkeeper-availability.mjs";
+import { updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
 import { createSessionPlannerDateNavigation } from "./session-planner-date-navigation.mjs";
 import { createSessionPlannerGoalkeeperSelection } from "./session-planner-goalkeeper-selection.mjs";
 import { createSessionPlannerPlayerBoardTidyHelpers } from "./session-planner-player-board-tidy-helpers.mjs";
@@ -223,7 +224,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
   const goalkeeperPlan = bindSessionGoalkeeperPlan({
     workspace: ui?.sessionPlannerWorkspace,
     getSession: getSessionPlannerSelectedSession,
-    getGoalkeeperAvailability: getGoalkeeperPlanningAvailability,
+    getGoalkeeperAvailability: (session) => getGoalkeeperPlanningData(session).goalkeeperAvailability,
     ensureSession: ensureSessionPlannerSelectedSession,
     canEdit: canEditSessionPlanner,
     write: () => writeSessionPlannerState({ goalkeeperPlan: true }),
@@ -639,12 +640,12 @@ setSessionPlannerTacticalClickSuppression(false);
 clearSessionPlannerTacticalSelection();
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
-function getGoalkeeperPlanningAvailability(session) {
-  const goalkeepers = getSessionPlannerAvailabilityItems(session.date).filter(({ player }) =>
-    !isTemporaryPlayerProfile(player) &&
-    getSessionPlannerPlayerBoardPlayerRoleProfile(player).roleKey === "goalkeeper"
-  );
-  return getTeamGoalkeeperAvailability(session.blocks, goalkeepers);
+function getGoalkeeperPlanningData(session, includeRoster = false) {
+  return getGoalkeeperPlanningContext(session.blocks, getSessionPlannerAvailabilityItems(session.date), {
+    getRoleProfile: getSessionPlannerPlayerBoardPlayerRoleProfile,
+    isTemporary: isTemporaryPlayerProfile,
+    includeRoster,
+  });
 }
 
 function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
@@ -653,7 +654,7 @@ function changeSessionPlannerGoalkeeperRequirement(blockId, delta, control) {
   const blockIndex = session.blocks.findIndex((candidate) => candidate.id === blockId);
   if (blockIndex < 0) return;
 
-  const availability = getGoalkeeperPlanningAvailability(session);
+  const { goalkeeperAvailability: availability } = getGoalkeeperPlanningData(session);
   const requirement = updateTeamGoalkeeperRequirement(session.blocks, blockId, delta, availability);
   if (!requirement) return;
 
@@ -2988,7 +2989,7 @@ block,
 historyContext: getSessionPlannerHistoryPanelContext(),
 isAdmin,
 canManageWarmUp: canEditWarmUp(),
-goalkeeperAvailability: getGoalkeeperPlanningAvailability(session),
+...getGoalkeeperPlanningData(session, goalkeeperPlan.getMode() === "gk"),
 leaderboardAwardAction,
 selectedDate: local.sessionPlannerState.selectedDate,
 selectedDateLabel,

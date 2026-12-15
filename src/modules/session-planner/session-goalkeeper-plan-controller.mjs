@@ -1,5 +1,7 @@
-import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { goalkeeperFocusFields, goalkeeperPlanLimits, goalkeeperTextFields, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { refreshGoalkeeperEditorOverview } from "./session-goalkeeper-plan-renderer.mjs";
+import { openGoalkeeperDesign } from "./session-goalkeeper-design.mjs";
+import { sameSessionValue } from "./session-save-protocol.mjs";
 
 const defaultTitle = "New GK exercise";
 const titleSelector = '[data-session-gk-field="title"]';
@@ -27,7 +29,7 @@ export function bindSessionGoalkeeperPlan({
 
   function savePlan(plan) {
     const view = getSession();
-    if (JSON.stringify(normalizeGoalkeeperPlan(view.goalkeeperPlan)) === JSON.stringify(plan)) return true;
+    if (sameSessionValue(normalizeGoalkeeperPlan(view.goalkeeperPlan), plan)) return true;
     const session = ensureSession();
     const previousPlan = session.goalkeeperPlan;
     session.goalkeeperPlan = plan;
@@ -124,6 +126,50 @@ export function bindSessionGoalkeeperPlan({
     return savePlan({ ...plan, blocks: plan.blocks.map((block) => block.id === id ? next : block) });
   }
 
+  function editDesign(button) {
+    const { sessionGkDate: date, sessionGkDesign: id } = button.dataset;
+    const session = getSession();
+    if (session.date !== date) return;
+    const block = normalizeGoalkeeperPlan(session.goalkeeperPlan).blocks.find((item) => item.id === id);
+    if (!block) return;
+    openGoalkeeperDesign({
+      block,
+      editable: canEdit(),
+      onSave(diagram) {
+        if (!editedSession(date)) return "This session can no longer be edited.";
+        const current = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
+        const drill = current.blocks.find((item) => item.id === id);
+        if (!drill || !sameSessionValue(drill.diagram, block.diagram)) {
+          return "This exercise changed elsewhere. Reopen the diagram to see the latest version.";
+        }
+        drill.diagram = diagram;
+        if (!savePlan(current)) return "Diagram could not be saved. Please try again.";
+        renderAndFocus("[data-session-gk-design]");
+        return "";
+      },
+    });
+  }
+
+  function saveSessionField(input) {
+    const { sessionGkDate: date, sessionGkPlanField: key } = input.dataset;
+    if (!editedSession(date)) return;
+    const plan = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
+    const field = goalkeeperFocusFields.find((item) => item.key === key);
+    if (field ? input.value !== "" && !field.choices.includes(input.value) : !goalkeeperTextFields.includes(key)) return;
+    if (input.value === (plan[key] ?? "")) return;
+    const saved = savePlan({ ...plan, [key]: input.value.slice(0, goalkeeperPlanLimits.text) });
+    if (!saved) {
+      input.setAttribute("aria-invalid", "true");
+      input.focus({ preventScroll: true });
+      return;
+    }
+    input.removeAttribute("aria-invalid");
+    if (key === "postSessionNotes") {
+      workspace.querySelector("[data-session-gk-note-status]").textContent =
+        input.value.trim() ? "View session reflections" : "Reflect on the goalkeeper session";
+    }
+  }
+
   function handleClick(event) {
     const modeButton = event.target.closest?.("[data-session-training-mode]");
     if (modeButton) {
@@ -131,6 +177,11 @@ export function bindSessionGoalkeeperPlan({
       return;
     }
     if (mode !== "gk") return;
+    const design = event.target.closest?.("[data-session-gk-design]");
+    if (design) {
+      editDesign(design);
+      return;
+    }
     if (event.target.closest?.("[data-session-gk-add]")) {
       addDrill();
       return;
@@ -172,6 +223,10 @@ export function bindSessionGoalkeeperPlan({
   function handleChange(event) {
     if (mode !== "gk") return;
     const input = event.target;
+    if (input.matches?.("[data-session-gk-plan-field]")) {
+      saveSessionField(input);
+      return;
+    }
     if (!input.matches?.("[data-session-gk-field]")) return;
     const form = input.closest("[data-session-gk-form]");
     if (form && saveDrillFields(form, [input])) refreshOverview();

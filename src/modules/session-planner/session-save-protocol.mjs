@@ -112,7 +112,9 @@ function mergeValue(before, after, current, conflicts, path, preferLocalOnConfli
   if (path.endsWith(".blocks") && [before, after, current].every(Array.isArray)) {
     return mergeBlocks(before, after, current, conflicts, path, preferLocalOnConflict);
   }
-  if (!path.endsWith(".goalkeeperRequirement") && object(after) && object(current) &&
+  // A goalkeeper diagram's marks are positioned relative to its pitch.
+  const goalkeeperDiagram = path.includes(".goalkeeperPlan.blocks.") && path.endsWith(".diagram");
+  if (!goalkeeperDiagram && !path.endsWith(".goalkeeperRequirement") && object(after) && object(current) &&
       (object(before) || before === undefined || before === null)) {
     if (path.endsWith(".session.goalkeeperPlan") && before == null) before = normalizeGoalkeeperPlan();
     const merged = {};

@@ -169,3 +169,46 @@ test("history restoring a previous Team snapshot preserves GK unless the snapsho
   expect(restoreSessionWithGoalkeeperPlan(current, null, date, { undoGoalkeeperCreation: true }))
     .toEqual({ ...current, goalkeeperPlan: plan([], "") });
 });
+
+test("GK session focus is optional, bounded and allow-listed, including days without exercises", () => {
+  const metadata = {
+    phase: "Defending the Space", subPhase: "Recoveries", possessionFocus: "Playing Over",
+    principles: "Scan", postSessionNotes: "Next time",
+  };
+  const empty = { ...plan([]), ...metadata };
+  expect(normalizeGoalkeeperPlan(empty)).toEqual(empty);
+  expect(isValidGoalkeeperPlan(empty)).toBe(true);
+  for (const fields of [
+    { phase: "unknown" }, { subPhase: 42 }, { possessionFocus: {} },
+    { extra: true }, { principles: "x".repeat(goalkeeperPlanLimits.text + 1) }, { postSessionNotes: [] },
+  ]) expect(isValidGoalkeeperPlan({ ...empty, ...fields })).toBe(false);
+  expect(isValidGoalkeeperPlan(plan([drill("gk", { diagram: { pitch: "other", marks: [] } })]))).toBe(false);
+  const read = withTeam({ goalkeeperPlan: empty });
+  const active = projectGoalkeeperPlanWrite(read, date, plan());
+  expect(active.sessions[date].goalkeeperPlan).toMatchObject(metadata);
+});
+
+test("older clients preserve session settings and diagrams, while explicit clearing and conflicting edits work", () => {
+  const diagram = { pitch: "box", marks: [{ type: "server", x: 35, y: 50 }] };
+  const before = withTeam({ goalkeeperPlan: {
+    ...plan([drill("gk-first", { diagram })]), phase: "Defending the Goal", principles: "Cues", postSessionNotes: "Notes",
+  } });
+  const legacy = withTeam({ goalkeeperPlan: plan([drill("gk-first", { minutes: 8 })]) });
+  const current = structuredClone(before);
+  current.sessions[date].goalkeeperPlan.blocks[0].diagram.pitch = "half";
+  current.sessions[date].goalkeeperPlan.postSessionNotes = "Latest";
+  const replay = merge(before, legacy, current);
+  expect(replay.ok).toBe(true);
+  expect(replay.next.session.goalkeeperPlan).toMatchObject({
+    phase: "Defending the Goal", principles: "Cues", postSessionNotes: "Latest",
+    blocks: [{ minutes: 8, diagram: { ...diagram, pitch: "half" } }],
+  });
+  const cleared = withTeam({ goalkeeperPlan: {
+    ...plan([drill("gk-first", { diagram: { pitch: "box", marks: [] } })]), phase: "", principles: "", postSessionNotes: "",
+  } });
+  expect(merge(before, cleared, before).next.session.goalkeeperPlan).toEqual(cleared.sessions[date].goalkeeperPlan);
+  const conflict = merge(before, cleared, current);
+  expect(conflict.ok).toBe(false);
+  expect(conflict.conflicts).toContain(`${date}.session.goalkeeperPlan.blocks.gk-first.diagram`);
+  expect(conflict.state).toEqual(current);
+});

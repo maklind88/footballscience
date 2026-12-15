@@ -1,5 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { formatGoalkeeperBlockLabel, formatGoalkeeperMinutes } from "./session-goalkeeper-plan-renderer.mjs";
+import { goalkeeperFocusFields } from "./session-goalkeeper-plan.mjs";
+import { renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 
 function renderExercise(block, index) {
   const fields = [
@@ -16,11 +18,14 @@ function renderExercise(block, index) {
         </div>
         <strong>${formatGoalkeeperMinutes(block.minutes)}</strong>
       </header>
+      <div class="session-gk-print-content">
+      ${block.diagram ? renderGoalkeeperPitch(block.diagram) : ""}
       ${fields.length ? `
         <dl class="session-gk-print-fields">
           ${fields.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
         </dl>
       ` : ""}
+      </div>
     </section>
   `;
 }
@@ -50,6 +55,7 @@ function renderTeamRequests(timeline, handover) {
 export function renderGoalkeeperPrintDocument(view, { paper, paperKey, dateLabel, matchDayLabel }) {
   const { plan, handover, teamTimeline, totalMinutes } = view;
   const context = [dateLabel, matchDayLabel].filter(Boolean).join(" · ");
+  const focus = goalkeeperFocusFields.filter(({ key }) => plan[key]);
   return `
     <div class="session-print-document session-gk-print-document" data-session-print-document
       data-session-print-paper="${escapeHtml(paperKey)}" style="--session-print-width: ${escapeHtml(paper.width)};">
@@ -62,6 +68,12 @@ export function renderGoalkeeperPrintDocument(view, { paper, paperKey, dateLabel
           <div><dt>GK planned</dt><dd>${formatGoalkeeperMinutes(totalMinutes)}</dd></div>
           <div><dt>Join the team</dt><dd>${handover ? `${formatGoalkeeperMinutes(handover.start)} · ${escapeHtml(handover.title)}` : "Not scheduled"}</dd></div>
         </dl>
+        ${focus.length ? `<dl class="session-gk-print-focus">
+          ${focus.map(({ key, label }) => `<div><dt>${label}</dt><dd>${escapeHtml(plan[key])}</dd></div>`).join("")}
+        </dl>` : ""}
+        ${plan.principles?.trim() ? `<dl class="session-gk-print-fields">
+          <dt>Principles &amp; Coaching Points</dt><dd>${escapeHtml(plan.principles)}</dd>
+        </dl>` : ""}
         ${plan.blocks.length ? plan.blocks.map(renderExercise).join("") : "<p>No goalkeeper exercises planned.</p>"}
         ${renderTeamRequests(teamTimeline, handover)}
       </article>

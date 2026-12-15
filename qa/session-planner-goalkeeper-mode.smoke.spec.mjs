@@ -478,3 +478,132 @@ test("GK mode previews and prints the day's full goalkeeper plan with the Team h
   await expect(preview.locator(".session-gk-print-summary dd")).toHaveText(["0 min", "Not scheduled"]);
   expect(server.writes).toEqual([]);
 });
+
+test("GK session focus, reflections and exercise diagrams survive reload and print separately", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  const team = [{ id: "team", label: "Block 1", title: "Possession", minutes: 20 }];
+  const blocks = ["Reaction saves", "Passing"].map((title, i) => ({
+    id: `keeper-${i}`, title, objective: "Set before the shot", setup: "Two stations", minutes: 10, equipment: "Cones",
+  }));
+  const server = await useSessionsCentralFixture(page, {
+    [date]: { date, title: "Training", blocks: team, goalkeeperPlan: { blocks, joinBlockId: "" } },
+    [otherDate]: { date: otherDate, title: "Training", blocks: [] },
+  }, goalkeeperMedicalEntries([
+    { id: "full-keeper", name: "First Keeper", position: "GK", participation: 100 },
+    { id: "out-keeper", name: "Second Keeper", position: "GK", participation: 0 },
+  ], [date]));
+  const plan = () => server.state.sessions[date].goalkeeperPlan;
+  const root = page.locator("#sessionPlannerWorkspace");
+  const field = (key) => root.locator(`[data-session-gk-plan-field="${key}"]`);
+  const edit = root.getByRole("button", { name: "Edit diagram", exact: true });
+  const dialog = page.locator("dialog.session-gk-design");
+  const pitch = dialog.locator("[data-gk-pitch]");
+  const action = (name) => dialog.getByRole("button", { name, exact: true });
+  const open = async () => {
+    await page.goto("/?workspace=session-planner");
+    await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+    const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+    if (await intro.isVisible()) await intro.click();
+    await root.locator(`[data-session-date="${date}"]`).click();
+    await root.locator('[data-session-training-mode="gk"]').click();
+  };
+  await open();
+  const roster = root.locator(".session-gk-availability dl > div");
+  await expect(roster.filter({ hasText: "First Keeper" }).locator("dd")).toHaveText("100%");
+  await expect(roster.filter({ hasText: "Second Keeper" }).locator("dd")).toHaveText("0%");
+  await field("phase").selectOption("Defending the Goal");
+  await field("subPhase").selectOption("1v1: Block/Spread/Smother");
+  await field("possessionFocus").selectOption("Playing Through");
+  await field("principles").fill("Stay balanced.\nRecover early.");
+  await field("principles").blur();
+  await root.locator(".session-gk-notes summary").click();
+  await field("postSessionNotes").fill("Internal reflections");
+  await field("postSessionNotes").blur();
+  await expect.poll(plan).toMatchObject({
+    phase: "Defending the Goal", subPhase: "1v1: Block/Spread/Smother", possessionFocus: "Playing Through",
+    principles: "Stay balanced.\nRecover early.", postSessionNotes: "Internal reflections",
+  });
+  await root.locator(".session-gk-notes summary").click();
+  await edit.click();
+  await expect(pitch).toHaveAttribute("data-gk-pitch", "box");
+  await action("Green grass").click();
+  await expect(pitch.locator("image, path")).toHaveCount(0);
+  await action("Half pitch").click();
+  await expect(pitch).toHaveAttribute("data-gk-pitch", "half");
+  await action("18-yard box").click();
+  const bounds = await pitch.boundingBox();
+  const put = async (x, y) => pitch.click({ position: { x: x * bounds.width, y: y * bounds.height } });
+  await put(.5, .29);
+  await action("Server").click();
+  await put(.15, .55);
+  for (const [number, x] of [["9", .5], ["7", .78], ["11", .27]]) {
+    await action("Player").click();
+    await dialog.getByLabel("Position number").selectOption(number);
+    await put(x, .72);
+  }
+  await action("Ball").click();
+  await put(.23, .54);
+  await action("Cone").click();
+  await put(.38, .43);
+  await put(.62, .43);
+  await action("Erase").click();
+  await put(.62, .43);
+  await expect(pitch.locator("[data-gk-mark-index]")).toHaveCount(7);
+  await action("Undo").click();
+  await expect(pitch.locator("[data-gk-mark-index]")).toHaveCount(8);
+  const move = async (x, y) => page.mouse.move(bounds.x + bounds.width * x, bounds.y + bounds.height * y);
+  await action("Keeper").click();
+  await move(.5, .29);
+  await page.mouse.down();
+  await move(.5, .32);
+  await page.mouse.up();
+  await action("Arrow").click();
+  await move(.27, .53);
+  await page.mouse.down();
+  await move(.44, .36);
+  await page.mouse.up();
+  await expect(pitch.locator("[data-gk-mark-index]")).toHaveCount(9);
+  await page.screenshot({ path: testInfo.outputPath("gk-design.png") });
+  await action("Save diagram").click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => plan().blocks[0].diagram?.marks.length).toBe(9);
+  expect(plan().blocks[0].diagram.marks[0].y).toBeCloseTo(32, 0);
+  expect(plan().blocks[0].diagram.marks.at(-1).type).toBe("arrow");
+  await root.locator('[data-session-gk-block="keeper-1"]').click();
+  await expect(root.locator(".session-gk-visual text")).toHaveCount(0);
+  await expect(field("phase")).toHaveValue("Defending the Goal");
+  await root.locator(`[data-session-date="${otherDate}"]`).click();
+  await expect(field("phase")).toHaveValue("");
+  await expect(field("postSessionNotes")).toHaveValue("");
+  await open();
+  await expect(root.locator(".session-gk-visual text")).toHaveText(["GK", "S", "9", "7", "11"]);
+  await expect(field("postSessionNotes")).toHaveValue("Internal reflections");
+  await expect(field("principles")).toHaveValue("Stay balanced.\nRecover early.");
+  await page.screenshot({ path: testInfo.outputPath("gk-plan.png") });
+  await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
+  const sheet = root.locator(".session-gk-print-document");
+  await expect(sheet.locator("[data-gk-pitch] text")).toHaveText(["GK", "S", "9", "7", "11"]);
+  await expect(sheet).toContainText("Stay balanced.");
+  await expect(sheet).toContainText("Defending the Goal");
+  await expect(sheet).not.toContainText("Internal reflections");
+  await expect(sheet).not.toContainText("First Keeper");
+  await page.evaluate(() => { window.print = () => {}; });
+  await root.getByRole("button", { name: "Print", exact: true }).click();
+  const printed = page.locator("body > [data-session-print-root]");
+  await expect(printed.locator("[data-gk-pitch] text")).toHaveText(["GK", "S", "9", "7", "11"]);
+  await expect(printed).not.toContainText("Internal reflections");
+  await page.pdf({ path: testInfo.outputPath("gk-sheet.pdf"), preferCSSPageSize: true, printBackground: true });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await root.getByRole("button", { name: "Close print preview" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await edit.click();
+  await action("Half pitch").click();
+  await expect(pitch.locator("text")).toHaveCount(5);
+  await page.screenshot({ path: testInfo.outputPath("gk-mobile.png") });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await action("Cancel").click();
+  await expect(root.locator(".session-gk-visual [data-gk-pitch]")).toHaveAttribute("data-gk-pitch", "box");
+  expect(server.state.sessions[date].blocks).toEqual(team);
+  expect(plan().blocks[1]).not.toHaveProperty("diagram");
+});

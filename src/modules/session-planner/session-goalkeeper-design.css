@@ -1,0 +1,258 @@
+#sessionPlannerWorkspace .session-gk-focus,
+#sessionPlannerWorkspace .session-gk-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  min-width: 0;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--fs-border);
+}
+
+#sessionPlannerWorkspace .session-gk-focus strong,
+#sessionPlannerWorkspace .session-gk-visual strong {
+  font-size: 1rem;
+  font-weight: 750;
+  color: var(--fs-text-strong);
+}
+
+#sessionPlannerWorkspace .session-gk-focus select {
+  appearance: auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .45rem .55rem;
+  border: 1px solid var(--fs-input-border);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+#sessionPlannerWorkspace .session-gk-focus .session-builder-field:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+#sessionPlannerWorkspace .session-gk-focus .session-builder-field textarea {
+  resize: vertical;
+  overflow: auto;
+}
+
+#sessionPlannerWorkspace :is(.session-gk-focus, .session-gk-notes) p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@container session-builder (max-width: 25rem) {
+  #sessionPlannerWorkspace .session-gk-focus .session-builder-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+#sessionPlannerWorkspace .session-gk-visual > div {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.session-gk-visual [data-gk-pitch],
+.gk-design-canvas [data-gk-pitch] {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+dialog.session-gk-design {
+  width: min(65rem, 96vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--fs-border);
+  border-radius: 14px;
+  color: var(--fs-text-strong);
+  background: var(--fs-panel-bg-strong, #fff);
+  box-shadow: 0 20px 68px #0e192638;
+  overscroll-behavior: contain;
+}
+
+.session-gk-design::backdrop {
+  background: rgb(8 22 43 / .46);
+  backdrop-filter: blur(5px);
+}
+
+.session-gk-design[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+}
+
+.session-gk-design :is(header, .gk-design-bar, [role="group"]) {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.session-gk-design header {
+  border-bottom: 1px solid var(--fs-border);
+  padding-bottom: .85rem;
+}
+
+.session-gk-design header > div {
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.session-gk-design h2 {
+  margin: .1rem 0 0;
+  font-size: 1.4rem;
+  letter-spacing: -.04em;
+  line-height: 1.18;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-gk-design small {
+  font-size: .72rem;
+  font-weight: 750;
+  letter-spacing: .05em;
+  color: var(--fs-text-muted);
+  text-transform: uppercase;
+}
+
+.session-gk-design :is(button, select) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.35rem;
+  min-width: 2.35rem;
+  padding: .36rem .68rem;
+  border: 1px solid var(--fs-input-border);
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--fs-text-strong);
+  background: var(--fs-input-bg);
+  font: inherit;
+  font-size: .815rem;
+  font-weight: 670;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.session-gk-design button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session-gk-design select {
+  appearance: auto;
+  min-width: 3.8rem;
+  padding-inline: .45rem;
+}
+
+.session-gk-design button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.session-gk-design button:not(:disabled):hover {
+  transform: none;
+  background: var(--fs-button-bg-hover);
+  box-shadow: none;
+}
+
+.session-gk-design button[aria-pressed="true"] {
+  border-color: var(--fs-control-action);
+  color: var(--fs-control-selection-text);
+  background: var(--fs-control-selection);
+}
+
+.session-gk-design button[data-gk-action="save"] {
+  color: #fff;
+  background: var(--fs-control-action, #0064ce);
+  border-color: transparent;
+}
+
+.session-gk-design button[data-gk-action="save"]:hover {
+  background: #004fa6;
+}
+
+.session-gk-design .gk-design-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.session-gk-design .gk-design-tools {
+  flex-wrap: wrap;
+}
+
+.gk-design-tools button {
+  flex: 1 0 auto;
+}
+
+.gk-design-tools button > span {
+  display: grid;
+  place-items: center;
+  width: 1.33rem;
+  height: 1.33rem;
+  border-radius: 50%;
+  font-size: .7rem;
+  font-weight: 800;
+}
+
+.gk-design-tools [data-gk-tool="keeper"] span { background: #142d50; color: white; }
+.gk-design-tools [data-gk-tool="server"] span { background: #bb3d15; color: white; }
+.gk-design-tools [data-gk-tool="player"] span { background: #045dce; color: white; }
+.gk-design-tools [data-gk-tool="cone"] span { color: #c94a00; }
+
+.gk-design-canvas {
+  width: min(100%, max(22rem, (96dvh - 16rem) * 100 / 59));
+  justify-self: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gk-design-canvas:has([data-gk-pitch="half"]) {
+  width: min(100%, max(20rem, (96dvh - 16rem) * 100 / 88));
+}
+
+.gk-design-tools + .gk-design-canvas {
+  cursor: crosshair;
+}
+
+.gk-design-canvas [data-gk-mark-index] { cursor: grab; }
+.gk-design-canvas:active { cursor: grabbing; }
+
+.session-gk-design p {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .82rem;
+  text-align: center;
+}
+
+.session-gk-design p:empty { display: none; }
+
+@media (max-width: 700px) {
+  dialog.session-gk-design { padding: .8rem; }
+  .session-gk-design header { flex-wrap: wrap; }
+  .session-gk-design header > div { flex-basis: 100%; }
+  .session-gk-design header button { flex: 1; }
+  .session-gk-design :is(button, select) { font-size: .78rem; padding-inline: .38rem; }
+  .session-gk-design .gk-design-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gk-design-tools button { flex-direction: column; gap: .1rem; }
+  .session-gk-design .gk-design-bar > div:first-child { flex: 1 0 100%; flex-wrap: wrap; }
+  .gk-design-bar [data-gk-view] { flex: 1; }
+  .session-gk-design .gk-design-tools select { align-self: stretch; min-width: 0; width: 100%; }
+  .session-gk-design .gk-design-tools button { padding-inline: .1rem; font-size: .73rem; }
+}

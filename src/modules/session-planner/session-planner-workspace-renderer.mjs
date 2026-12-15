@@ -7,6 +7,7 @@ import { renderSessionPlannerAddMenu } from "./session-planner-add-menu-renderer
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
+import { renderGoalkeeperAvailability } from "./session-goalkeeper-availability.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { renderTeamGoalkeeperRequest } from "./session-goalkeeper-request-renderer.mjs";
 import {
@@ -362,6 +363,7 @@ export function createSessionPlannerWorkspaceRenderer({
     trainingMode = "team",
     selectedGoalkeeperBlockId = "",
     goalkeeperAvailability,
+    goalkeeperRoster,
   } = {}) => {
     const hasWarmUp = session.blocks?.some(isSessionPlannerWarmUpBlock);
     const isWarmUp = isSessionPlannerWarmUpBlock(block);
@@ -441,7 +443,10 @@ export function createSessionPlannerWorkspaceRenderer({
         </div>
         ${renderSessionPlannerModeSwitch(goalkeeperView ? "gk" : "team")}
         ${renderSessionPlannerPeriodizationSummary(selectedDate)}
-        ${goalkeeperView ? renderGoalkeeperExerciseList(goalkeeperView) : `
+        ${goalkeeperView ? `
+          ${renderGoalkeeperAvailability(goalkeeperRoster)}
+          ${renderGoalkeeperExerciseList(goalkeeperView)}
+        ` : `
         ${renderSessionPlannerMedicalAvailability(selectedDate)}
         <section class="session-exercise-list" aria-labelledby="sessionExerciseListTitle">
           <h3 id="sessionExerciseListTitle">Exercises</h3>

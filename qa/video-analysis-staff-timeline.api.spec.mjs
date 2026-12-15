@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { handleVideoAnalysisRequest } = require("../api/_lib/video-analysis-database.js");
+const sharing = require("../api/_lib/video-analysis-clip-sharing.js");
+const matchId = "11111111-1111-4111-8111-111111111111";
+const videoId = "22222222-2222-4222-8222-222222222222";
+
+test("staff can review team and player clips without permission to mutate the original", () => {
+  const owner = { id: "coach-a", firstName: "Coach", lastName: "A" };
+  const other = { id: "coach-b" };
+  for (const visibility of ["team", "idp", "private"]) {
+    const metadata = sharing.buildClipSharingMetadata({
+      actor: owner, payload: { visibility, metadata: { ownerId: "coach-b", ownerName: "Someone else" } },
+    });
+    const clip = { id: "tag", metadata, created_by: owner.id };
+    expect(metadata).toMatchObject({ ownerId: owner.id, ownerName: "Coach A" });
+    expect(sharing.canActorViewClip(clip, other)).toBe(visibility !== "private");
+    expect(sharing.canActorMutateClip(clip, other)).toBe(false);
+    expect(sharing.canActorMutateClip(clip, owner)).toBe(true);
+  }
+  expect(sharing.canActorViewClip({ id: "legacy" }, other)).toBe(true);
+});
+
+test("timeline checks use the same team, video, owner visibility and stable revision order as tag loads", async () => {
+  const original = { fetch, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+  process.env.SUPABASE_URL = "https://timeline-test.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test";
+  const rows = Array.from({ length: 205 }, (_, n) => ({
+    id: crypto.randomUUID(), created_by: "coach-a", revision: 1,
+    metadata: { visibility: n === 0 ? "private" : "team" }, match_id: matchId, video_id: videoId,
+  }));
+  const params = [];
+  global.fetch = async url => {
+    const parsed = new URL(url);
+    if (!parsed.pathname.endsWith("/video_clip_instances")) return Response.json([]);
+    const query = parsed.searchParams;
+    params.push(Object.fromEntries(query));
+    const offset = Number(query.get("offset"));
+    return Response.json(rows.slice(offset, offset + Number(query.get("limit"))));
+  };
+  async function request(mode, offset = 0) {
+    const url = `/api/video-analysis?action=clips&timeline=${mode}&matchId=${matchId}&videoId=${videoId}&limit=200&offset=${offset}`;
+    let result;
+    const response = { setHeader() {}, end(value) { result = JSON.parse(value); } };
+    await handleVideoAnalysisRequest({ method: "GET", url }, response, { id: "coach-b", clubId: "club", teamId: "team" });
+    expect(response.statusCode).toBe(200);
+    return result;
+  }
+  try {
+    const first = await request("load");
+    const next = await request("load", 200);
+    const check = await request("check");
+    expect(first.clips).toHaveLength(199);
+    expect(next.clips).toHaveLength(5);
+    expect(check).toEqual({ viewerId: "coach-b", versions: [...first.versions, ...next.versions], pageSize: 205 });
+    expect(JSON.stringify(first)).not.toContain(rows[0].id);
+    rows[0].revision++;
+    expect((await request("check")).versions).toEqual(check.versions);
+    rows[201].revision++;
+    expect((await request("check")).versions).not.toEqual(check.versions);
+    for (const fields of params) expect(fields).toMatchObject({
+      organization_id: "eq.club", team_id: "eq.team", match_id: "eq." + matchId,
+      video_id: "eq." + videoId, status: "eq.active", order: "start_ms.asc,id.asc",
+    });
+  } finally {
+    global.fetch = original.fetch;
+    if (original.url === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = original.url;
+    if (original.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = original.key;
+  }
+});
+
+test("coding and deduplication only use the analyst's own tags even with all staff visible", async () => {
+  const { codingClipsFromState, resolveOutcomeTargetClip, findReusableSameCategoryClip } =
+    await import("../src/modules/video-analysis/services/codingInteractionService.js");
+  const { includeTagAuthor, selectStaff, staffTimelineClips } = await import("../src/modules/video-analysis/timeline/timeline.staff.js");
+  const tag = { startMs: 0, endMs: 15000, phase: "In Possession", subPhase: "Build Up", matchId, videoId };
+  const clips = [{ ...tag, id: "b", ownerId: "B" }, { ...tag, id: "legacy" }, { ...tag, id: "a", createdBy: "A" }];
+  const state = { clips, match: { id: matchId }, video: { id: videoId }, staff: { viewerId: "A" } };
+  expect(staffTimelineClips(state)).toEqual([clips[2]]);
+  const all = selectStaff(state, []);
+  expect(staffTimelineClips(all)).toEqual(clips);
+  expect(codingClipsFromState(all)).toEqual([clips[2]]);
+  expect(resolveOutcomeTargetClip(all, 50)?.id).toBe("a");
+  expect(resolveOutcomeTargetClip({ ...all, selectedClipId: "b" }, 50)).toBeNull();
+  const colleague = selectStaff(all, ["B"]);
+  expect(resolveOutcomeTargetClip(colleague, 50)).toBeNull();
+  expect(staffTimelineClips(includeTagAuthor(colleague))).toEqual([clips[0], clips[2]]);
+  expect(findReusableSameCategoryClip({ ...all, clips: [clips[0]] }, { laneMode: "subPhase", label: "Build Up" })).toBeNull();
+  expect(staffTimelineClips(selectStaff(all, [""]))).toEqual([clips[1]]);
+  expect(state.clips).toBe(clips);
+});

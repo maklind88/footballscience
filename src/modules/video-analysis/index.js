@@ -13,6 +13,8 @@ import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controlle
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
+import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips } from "./timeline/timeline.staff.js";
+import { createStaffSync, timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE_MS, VIDEO_SHUTTLE_MAX_FRAME_MS,
@@ -183,7 +185,6 @@ let presenterController = null;
 let thumbnailController = null;
 let clipIntelligenceController = null;
 const CLIP_PAGE_LIMIT = 200;
-const CLIP_WORKSPACE_LIMIT = 1000;
 const PLAYBACK_RATE_OPTIONS = [0.5, 1, 1.5, 2, 3];
 const KEYBOARD_CLIP_TRIM_MIN_MS = 1000;
 const VIDEO_ANALYSIS_TOAST_DISMISS_MS = 1600;
@@ -255,6 +256,12 @@ function createRuntime(context = {}) {
       getContext: () => runtime?.context || context, shouldLoadMetadata,
     }),
     clips,
+    staffSync: createStaffSync({
+      win: context.win || globalThis,
+      list: clips.list,
+      active: query => runtime?.store === store && canRefreshStaff(runtime, query),
+      refresh: () => loadClips(null, { background: true }),
+    }),
     clipBrowser: createClipLibraryBrowseController({
       store, listClips: clips.list,
       canLoad: state => shouldLoadMetadata(runtime?.context || context, state),
@@ -1824,12 +1831,24 @@ function paint(root, state) {
   if (activeTabId === "presentation") thumbnails(runtime?.context || {}).ensureThumbnails();
 }
 
-async function loadClips(nextFilters = null) {
+function canRefreshStaff(run, query) {
+  const state = run.store.getState();
+  const root = getRoot(run.context);
+  return state.match?.id === query.matchId && state.video?.id === query.videoId
+    && isFsPlayerInteractionActive(run.context, state) && state.clipLoadStatus === "ready"
+    && state.status === "ready" && !state.timeline?.pendingArchiveClipIds?.length
+    && !run.timelineClipEditor?.isOpen() && !run.codePipInteraction
+    && root && !root.ownerDocument.hidden
+    && !root.querySelector(".video-analysis-template-overlay, #fs-timeline-staff:popover-open, input:focus, textarea:focus, [role=dialog]:not([popover])");
+}
+
+async function loadClips(nextFilters = null, { background = false } = {}) {
   const run = runtime;
   if (!run) return;
   const state = run.store.getState();
+  if (!background) run.staffSync.stop();
   const request = run.clipLoadRequest = Symbol();
-  const isCurrent = () => run.clipLoadRequest === request && isSameVideoSession(state, run.store.getState());
+  const isCurrent = () => runtime === run && run.clipLoadRequest === request && isSameVideoSession(state, run.store.getState());
   const filters = nextFilters || state.filters;
   if (!shouldLoadMetadata(run.context, state)) {
     const preservePlaybackPreparation = shouldPreservePlaybackPreparation(state);
@@ -1841,36 +1860,40 @@ async function loadClips(nextFilters = null) {
     return;
   }
   const preservePlaybackPreparation = shouldPreservePlaybackPreparation(state);
-  run.store.setState({
+  if (!background) run.store.setState({
     status: "loading-clips",
     clipLoadStatus: "loading",
     error: preservePlaybackPreparation ? state.error : "",
   });
   try {
-    const timelineLoad = run.timelineWorkspaceRuntime.load({ matchId: state.match?.id || state.videoRef?.matchId || "" });
+    const timelineLoad = !background && run.timelineWorkspaceRuntime.load({ matchId: state.match?.id || state.videoRef?.matchId || "" });
+    const query = {
+      search: filters.search, phase: filters.phase, subPhase: filters.subPhase, outcome: filters.outcome,
+      miniGamePrincipleId: filters.miniGamePrincipleId, unit: filters.unit, descriptorValue: filters.descriptorValue,
+      matchId: state.match?.id || "", videoId: state.video?.id || "",
+    };
+    const versions = [];
+    let viewerId = "";
     let clips = [];
-    for (let offset = 0; offset < CLIP_WORKSPACE_LIMIT; offset += CLIP_PAGE_LIMIT) {
+    for (let offset = 0; offset < timelineClipLimit; offset += CLIP_PAGE_LIMIT) {
       if (!isCurrent()) return;
       const payload = await run.clips.list({
-        search: filters.search,
-        phase: filters.phase,
-        subPhase: filters.subPhase,
-        outcome: filters.outcome,
-        miniGamePrincipleId: filters.miniGamePrincipleId,
-        unit: filters.unit,
-        descriptorValue: filters.descriptorValue,
-        matchId: state.match?.id || "",
-        videoId: state.video?.id || "",
+        ...query, timeline: query.matchId && query.videoId ? "load" : "",
         limit: CLIP_PAGE_LIMIT,
         offset,
       });
+      if (payload.viewerId && Array.isArray(payload.versions)) {
+        if (viewerId && viewerId !== payload.viewerId) throw new Error("Staff account changed. Reopen the video.");
+        viewerId = payload.viewerId;
+        versions.push(...payload.versions);
+      }
       const pageClips = (payload.clips || []).map(normalizeClipInstance);
       const pageSize = Math.max(0, Number(payload.pageSize ?? pageClips.length) || 0);
       clips = clips.concat(pageClips);
       if (pageSize < CLIP_PAGE_LIMIT) break;
     }
-    if (!isCurrent()) return;
-    clips = clips.slice(0, CLIP_WORKSPACE_LIMIT);
+    if (!isCurrent() || (background && (!canRefreshStaff(run, query) || state.clips !== run.store.getState().clips))) return;
+    clips = [...new Map(clips.map(clip => [clip.id, clip])).values()];
     if (filters.playerId) {
       clips = clips.filter((clip) => (clip.players || []).some((player) => (player.player_id || player.playerId) === filters.playerId));
     }
@@ -1879,6 +1902,7 @@ async function loadClips(nextFilters = null) {
     }
     if (filters.tag) clips = clips.filter((clip) => clipHasTag(clip, filters.tag));
     if (filters.ownerId) clips = clips.filter((clip) => clipMatchesOwner(clip, filters.ownerId));
+    const restore = background && preserveTimelineViewport(getRoot(run.context));
     run.store.update((current) => {
       const preservePlaybackPreparation = shouldPreservePlaybackPreparation(current);
       const pendingArchiveIds = new Set(uniqueClipIds(current.timeline?.pendingArchiveClipIds || []));
@@ -1887,16 +1911,20 @@ async function loadClips(nextFilters = null) {
         : clips;
       return {
         ...current,
+        staff: viewerId ? { ...current.staff, viewerId } : current.staff,
         status: preservePlaybackPreparation ? current.status : "ready",
         clipLoadStatus: "ready",
         clips: visibleClips,
         filters,
-        error: preservePlaybackPreparation ? current.error : "",
+        error: background || preservePlaybackPreparation ? current.error : "",
       };
     });
+    if (restore) restore();
+    if (isCurrent()) run.staffSync.watch(query, versions, viewerId);
     await timelineLoad;
   } catch (error) {
     if (!isCurrent()) return;
+    if (background) throw error;
     run.store.setState({ status: "error", clipLoadStatus: "error", error: error.message || "Could not load clips." });
   }
 }
@@ -2239,13 +2267,13 @@ function currentPlayheadMs(context = {}, state = {}) {
 
 function findTimelineCategoryClips(state = {}, laneMode = "", label = "") {
   const normalizedLaneMode = normalizeTimelineLaneMode(laneMode);
-  const lanes = buildTimelineLanes(Array.isArray(state.clips) ? state.clips : [], normalizedLaneMode);
+  const lanes = staffLanes(state, buildTimelineLanes(staffTimelineClips(state), normalizedLaneMode));
   return lanes.find((lane) => lane.label === label)?.clips || [];
 }
 
 function visibleTimelineLanes(state = {}) {
   const laneMode = normalizeTimelineLaneMode(state.timeline?.laneMode);
-  const lanes = buildTimelineLanes(Array.isArray(state.clips) ? state.clips : [], laneMode);
+  const lanes = staffLanes(state, buildTimelineLanes(staffTimelineClips(state), laneMode));
   return { laneMode, lanes: runtime?.timelineRowOrder.orderLanes(lanes, state) || lanes };
 }
 
@@ -2403,7 +2431,7 @@ function trimSelectedClipByKeyboard(context = {}, payload = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
   const clipId = state.selectedClipId || state.timeline?.selectedCategory?.activeClipId || state.codingSession?.lastClipId || "";
-  const clip = [...(state.clips || []), ...(state.allClips || [])].find((item) => item.id === clipId);
+  const clip = staffTimelineClips(state).find(item => item.id === clipId && canChangeTag(state, item));
   if (!clip?.id) {
     run.store.update((current) => ({ ...current, message: "Select a tag before trimming." }));
     return true;
@@ -2541,6 +2569,11 @@ async function archiveTimelineClips(context = {}, clipIds = [], options = {}) {
   }
   const stateBeforeArchive = run.store.getState();
   const archivedClips = ids.map((id) => clipByIdFromState(stateBeforeArchive, id)).filter(Boolean);
+  const editable = new Set(staffTimelineClips(stateBeforeArchive).filter(clip => canChangeTag(stateBeforeArchive, clip)).map(clip => clip.id));
+  if (ids.some(id => !editable.has(id))) {
+    run.store.setState({ message: "Only your own visible tags can be deleted." });
+    return false;
+  }
   const navigationAnchor = deletedTimelineNavigationAnchor(stateBeforeArchive, ids);
   try {
     run.store.update((state) => ({
@@ -2586,6 +2619,10 @@ async function mergeTimelineSelection(context = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
   const clips = clipsForTimelineSelection(state);
+  if (clips.some(clip => !canChangeTag(state, clip))) {
+    run.store.setState({ message: "Only your own tags can be merged." });
+    return false;
+  }
   const validation = validateTimelineMerge(clips);
   if (!validation.ok) {
     run.store.update((current) => ({ ...current, error: validation.reason }));
@@ -3216,6 +3253,7 @@ export function render(context = {}) {
 }
 
 export function resetVideoAnalysisRuntimeForTests() {
+  runtime?.staffSync?.stop();
   runtime?.clipBrowser?.cancel();
   runtime?.timelineRowOrder?.dispose();
   runtime?.timelineClipEditor?.close();
@@ -3493,7 +3531,7 @@ function clipMomentKey(clip = {}) {
 function buildMomentKey(state = {}, startMs = 0) {
   const videoId = state.video?.id || state.videoId || "video";
   const bucketMs = Math.round(Math.max(0, Number(startMs || 0)) / 2000) * 2000;
-  return `${videoId}:${bucketMs}`;
+  return [videoId, state.staff?.viewerId, String(bucketMs)].filter(Boolean).join(":");
 }
 
 function momentKeyForTagAction(state = {}, playheadMs = 0) {
@@ -4477,6 +4515,7 @@ export function handleClick(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (handleStaffPicker(target, run.store)) return true;
   closeClipLibraryFacet(getRoot(context), target);
   if (target.closest("[data-clip-facet-clear]")) {
     const patch = clipLibraryFacetPatch(target);
@@ -6248,6 +6287,7 @@ export function handleKeydown(event, context = {}) {
   // A native modal owns its keys, including Escape, Space, Enter and Tab.
   if (run.timelineClipEditor?.isOpen()) return false;
   const root = getRoot(context);
+  if (eventElement(event)?.closest?.("#fs-timeline-staff") || root.querySelector("#fs-timeline-staff:popover-open")) return false;
   const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
   if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);
   if (event.key === "Escape" && closeClipLibraryFacet(root, eventElement(event), true)) {

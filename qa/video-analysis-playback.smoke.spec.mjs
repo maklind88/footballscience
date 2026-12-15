@@ -1181,7 +1181,7 @@ test("Clip Library searches across sources without replacing the active FS Playe
     window.__videoAnalysisSmokeClips = clips;
     window.__videoAnalysisInitialState = {
       status: "ready", view: "workspace", activeAnalysisRoomTab: "fs-player",
-      match: matches[0], video: matches[0].latest_video, clips: [clips[0]],
+      match: matches[0], video: matches[0].latest_video, clips: [{ ...clips[0], created_by: "smoke-analyst" }],
       library: { status: "ready", matches },
     };
   });
@@ -2184,7 +2184,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
     subPhase: "Build Up",
     miniGamePrincipleId: "",
     codingMode: "instant",
-    visibility: "private",
+    visibility: "team",
   });
   await expect.poll(() => page.evaluate(async () => {
     const { clips } = await (await fetch("/api/video-analysis?action=clips")).json();
@@ -2433,7 +2433,7 @@ test("Video Analysis Tag Panel uses the red timeline playhead when video metadat
     subPhase: "High Press",
     metadata: { clipKind: "subPhase" },
     codingMode: "instant",
-    visibility: "private",
+    visibility: "team",
   });
   await expect.poll(() => page.evaluate(async () => {
     const { clips } = await (await fetch("/api/video-analysis?action=clips")).json();

@@ -6,6 +6,7 @@ import { createDefaultCodingTemplate } from "./services/codingTemplateService.js
 import { createInitialPresentationWorkspace } from "./services/presentationService.js";
 import { createReviewSections } from "./services/reviewSessionService.js";
 import { createDefaultTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
+import { staffIdentity } from "./timeline/timeline.staff.js";
 import { createInitialMediaProductionState } from "./services/mediaProductionService.js";
 import { createInitialClipIntelligenceState } from "./services/clipAnalyticsService.js";
 import { selectPerformanceSquadPlayers } from "../performance/performance-squad-roster.mjs";
@@ -101,6 +102,7 @@ export function createInitialVideoAnalysisState(context = {}) {
       error: "",
     },
     clips: [],
+    staff: staffIdentity(context),
     savedSearches: [],
     intelligence: createInitialClipIntelligenceState(),
     selectedClipId: "",
@@ -203,7 +205,7 @@ export function createInitialVideoAnalysisState(context = {}) {
       decision: "",
       execution: "",
       tags: "",
-      visibility: "private",
+      visibility: "team",
       note: "",
     },
     reviewList: [],

@@ -25,6 +25,7 @@ import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleServic
 import { formatClipEditorTime } from "./timeline.clip-editor.renderer.js";
 import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
+import { renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
 import { selectedTimelineRowKeys } from "./timeline.selection.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
@@ -93,8 +94,6 @@ function buildTimelineLaneModeCounts(clips = []) {
 function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts = {}, loadStatus = "") {
   const statusText = !clipCount && (loadStatus === "loading" ? "Loading tags..." : loadStatus === "error" ? "Tags unavailable" : "");
   return `
-    <label class="video-analysis-timeline-view-select">
-      <span>Timeline</span>
       <span class="video-analysis-timeline-view-control${!statusText && activeLaneMode !== "all" ? " is-filtered" : ""}">
         <select data-video-analysis-timeline-lane-select aria-label="Timeline view"${statusText ? " disabled" : ""}>
           ${statusText ? `<option value="">${statusText}</option>` : `
@@ -107,7 +106,6 @@ function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts 
         ${playerHeaderIcon("listFilter")}
         ${playerHeaderIcon("chevronDown")}
       </span>
-    </label>
   `;
 }
 
@@ -234,7 +232,7 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
           ${visibleClips.map((clip, index) => renderClipBlock(
             clip,
             window,
-            laneDisplayLabel(lane.label, laneMode),
+            [laneDisplayLabel(lane.label, laneMode), lane.taggedBy].filter(Boolean).join(" / "),
             selectedClipIds,
             hitInsets[index],
             selected,
@@ -311,14 +309,14 @@ function renderTimelineCategoryTray(lane = null, laneMode = "phase", timeline = 
 }
 
 export function renderTimeline(state = {}) {
-  const clips = Array.isArray(state.clips) ? state.clips : [];
-  const allClips = Array.isArray(state.allClips) ? state.allClips : clips;
+  const clips = staffTimelineClips(state);
+  const allClips = state.allClips?.length ? state.allClips : state.clips || [];
   const totalMs = getTimelineDurationMs({ ...state, clips: allClips.length ? allClips : clips });
   const timeline = state.timeline || {};
   const laneMode = normalizeTimelineLaneMode(timeline.laneMode);
   const zoom = normalizeTimelineZoom(timeline.zoom);
   const timelineIndex = buildTimelineIndex(clips, laneMode);
-  const lanes = orderTimelineLanes(timelineIndex.lanes, timeline.rowOrder);
+  const lanes = orderTimelineLanes(staffLanes(state, timelineIndex.lanes), timeline.rowOrder);
   const laneModeCounts = buildTimelineLaneModeCounts(clips);
   const density = getTimelineDensity(timelineIndex, totalMs);
   const selectedLane = selectedTimelineLane(lanes, laneMode, timeline);
@@ -341,7 +339,10 @@ export function renderTimeline(state = {}) {
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
         <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">
-            ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}
+            <div class="video-analysis-timeline-view-select">
+              ${renderStaffPicker(state)}
+              ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}
+            </div>
             ${renderTimelineRuler(ticks, timelineWindow)}
           </div>
           <div

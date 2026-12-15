@@ -69,6 +69,7 @@ function buildClipSharingMetadata({ payload = {}, clip = {}, existing = null, ac
     ...payloadMetadata,
     visibility,
     ownerId,
+    ownerName: existing ? existingMetadata.ownerName : normalizeText([actor.firstName, actor.lastName].filter(Boolean).join(" "), 160),
     isShared: shared,
     sharedBy: shared ? (actorIdentifier || existingMetadata.sharedBy || null) : null,
     sharedAt: shared ? (existingMetadata.sharedAt || now) : null,
@@ -100,10 +101,9 @@ function canActorViewClip(clip = {}, actor = {}) {
 
 function canActorMutateClip(clip = {}, actor = {}) {
   const enriched = attachClipSharingState(clip);
-  if (enriched.visibility !== "private") return true;
-  const identifier = actorId(actor);
-  if (!identifier) return false;
-  return [enriched.owner_id, clip.created_by].some((value) => normalizeText(value, 160) === identifier);
+  // Shared visibility allows review, not edits to another analyst's original.
+  if (!enriched.owner_id) return enriched.visibility !== "private";
+  return enriched.owner_id === actorId(actor);
 }
 
 module.exports = {

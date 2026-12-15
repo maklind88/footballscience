@@ -1,0 +1,140 @@
+import { escapeHtml } from "../components/renderHelpers.js";
+import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+
+export function tagOwner(clip = {}) {
+  return String(clip.ownerId || clip.owner_id || clip.metadata?.ownerId || clip.metadata?.owner_id
+    || clip.createdBy || clip.created_by || "").trim();
+}
+
+export function canChangeTag(state, clip) {
+  return !state.staff?.viewerId || state.staff.viewerId === tagOwner(clip);
+}
+
+export function staffIdentity(context = {}) {
+  const user = context.currentUser || context.getCurrentPlatformUser?.() || context.user || {};
+  const viewerId = String(user.id || user.userId || user.user_id || "").trim();
+  const names = new Map();
+  for (const staff of Array.isArray(context.users) ? context.users : []) {
+    const name = context.formatUserName?.(staff) || staff.name || staff.displayName;
+    if (staff.id && name) names.set(String(staff.id), name);
+  }
+  return { viewerId, names };
+}
+
+// Only the timeline is projected. Library, playlists and the original clips stay intact.
+export function staffTimelineClips(state) {
+  const clips = state.clips || [];
+  const viewer = state.staff?.viewerId;
+  const ids = state.timeline?.staffIds ?? (viewer ? [viewer] : []);
+  if (!ids.length) return clips;
+  const selected = new Set(ids);
+  return clips.filter(clip => selected.has(tagOwner(clip)));
+}
+
+function ownerLabel(state, clip) {
+  const owner = tagOwner(clip);
+  if (!owner) return "Unassigned";
+  if (owner === state.staff?.viewerId) return "My tags";
+  return state.staff?.names?.get(owner) || clip.ownerName || clip.createdByName
+    || clip.metadata?.ownerName || `Staff ${owner.slice(0, 6)}`;
+}
+
+// Separate simultaneous tags on the same lane so neither block covers the other.
+export function staffLanes(state, lanes) {
+  if (!state.timeline?.staffIds || state.timeline.staffIds.length === 1) return lanes;
+  return lanes.flatMap(lane => {
+    const groups = new Map();
+    for (const clip of lane.clips) {
+      const id = tagOwner(clip);
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(clip);
+    }
+    if (groups.size < 2) return lane.clips.length ? { ...lane, taggedBy: ownerLabel(state, lane.clips[0]) } : lane;
+    const names = [...groups.values()].map(group => ownerLabel(state, group[0]));
+    return [...groups].map(([id, clips], index) => {
+      const name = names[index];
+      const suffix = names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${index + 1})`;
+      return { ...lane, id: JSON.stringify([lane.id, id]), label: `${lane.label} / ${suffix}`,
+        clips, clipCount: clips.length, clipIds: clips.map(clip => clip.id),
+        firstStartMs: clips[0].startMs, lastEndMs: Math.max(...clips.map(clip => clip.endMs)) };
+    });
+  });
+}
+
+export function selectStaff(state, staffIds) {
+  return {
+    ...state, selectedClipId: "",
+    timeline: { ...state.timeline, staffIds, selectedCategory: {}, selectedClipIds: [],
+      selectedReviewClips: {}, rowSelection: null, editorOpen: false },
+  };
+}
+
+export function includeTagAuthor(state) {
+  const ids = state.timeline?.staffIds;
+  const viewer = state.staff?.viewerId;
+  return ids?.length && viewer && !ids.includes(viewer) ? selectStaff(state, [...ids, viewer]) : state;
+}
+
+export function renderStaffPicker(state) {
+  const viewer = state.staff?.viewerId;
+  if (!viewer) return "<span>Timeline</span>";
+  const selected = state.timeline?.staffIds ?? [viewer];
+  const owners = new Map([[viewer, { label: "My tags", count: 0 }]]);
+  for (const clip of state.clips || []) {
+    const id = tagOwner(clip);
+    if (!owners.has(id)) owners.set(id, { label: ownerLabel(state, clip), count: 0 });
+    owners.get(id).count++;
+  }
+  const title = !selected.length ? "All staff" : selected.length > 1 ? `${selected.length} selected`
+    : owners.get(selected[0])?.label || "Selected staff";
+  const mine = selected.length === 1 && selected[0] === viewer;
+  const rows = [...owners].sort((a, b) => a[1].label.localeCompare(b[1].label));
+  return `
+    <div class="fs-staff-line">
+      <span>Timeline</span>
+      <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
+        title="Tagged by: ${escapeHtml(title)}" popovertarget="fs-timeline-staff">
+        <b>${escapeHtml(title)}</b>${playerHeaderIcon("chevronDown")}
+      </button>
+    </div>
+    <div popover id="fs-timeline-staff" role="dialog" aria-label="Timeline staff">
+      <button type="button" data-staff-scope="mine" aria-pressed="${mine}">My tags <small>${owners.get(viewer).count}</small></button>
+      <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${state.clips.length}</small></button>
+      ${owners.size > 1 ? `
+        <fieldset><legend>Tagged by</legend>
+          ${rows.map(([id, item]) => `
+            <label><input type="checkbox" value="${escapeHtml(id)}" ${!mine && selected.includes(id) ? "checked" : ""}>
+              ${escapeHtml(id === viewer ? "Me" : item.label)} <small>${item.count}</small>
+            </label>`).join("")}
+        </fieldset>
+        <button type="button" data-staff-scope="apply" ${mine || !selected.length ? "disabled" : ""}>Apply</button>` : ""}
+    </div>`;
+}
+
+export function handleStaffPicker(target, store) {
+  const trigger = target.closest("[data-staff-picker]");
+  if (trigger) {
+    const menu = trigger.popoverTargetElement;
+    const rect = trigger.getBoundingClientRect();
+    const win = trigger.ownerDocument.defaultView;
+    const above = rect.top > win.innerHeight / 2;
+    menu.style.left = Math.max(8, Math.min(rect.left, win.innerWidth - 268)) + "px";
+    menu.style.top = above ? "auto" : `${rect.bottom + 5}px`;
+    menu.style.bottom = above ? `${win.innerHeight - rect.top + 5}px` : "auto";
+    menu.style.maxHeight = `${(above ? rect.top : win.innerHeight - rect.bottom) - 16}px`;
+    return true;
+  }
+  const menu = target.closest("#fs-timeline-staff");
+  if (!menu) return false;
+  const action = target.closest("[data-staff-scope]")?.dataset.staffScope;
+  const ids = [...menu.querySelectorAll("input:checked")].map(input => input.value);
+  if (!action) {
+    const apply = menu.querySelector('[data-staff-scope="apply"]');
+    if (apply) apply.disabled = !ids.length;
+    return true;
+  }
+  const root = menu.closest(".video-analysis-fs-player-timeline");
+  store.update(state => selectStaff(state, action === "mine" ? null : action === "all" ? [] : ids));
+  root?.ownerDocument.querySelector("[data-staff-picker]")?.focus({ preventScroll: true });
+  return true;
+}

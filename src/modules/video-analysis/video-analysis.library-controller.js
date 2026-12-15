@@ -21,6 +21,9 @@ function selectedSessionPatch(state, item) {
     timelineWorkspace: createDefaultTimelineWorkspace(item.match?.id),
     timeline: {
       ...state.timeline,
+      staffIds: null,
+      rowSelection: null,
+      selectedReviewClips: {},
       playheadMs: 0,
       selectedClipIds: [],
       pendingArchiveClipIds: [],

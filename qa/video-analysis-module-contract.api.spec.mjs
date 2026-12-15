@@ -596,7 +596,7 @@ test("video analysis workstation keeps controls out of the video player", () => 
   expect(timeline).not.toContain("renderTimelineStatus");
   expect(timeline).not.toContain("video-analysis-timeline-status");
   expect(timeline).not.toContain("${clipCount} clip");
-  expect(timeline).toContain("${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}\n            ${renderTimelineRuler(ticks, timelineWindow)}");
+  expect(timeline).toContain("${renderStaffPicker(state)}\n              ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}\n            </div>\n            ${renderTimelineRuler(ticks, timelineWindow)}");
   expect(timeline).not.toContain("</div>\n          ${renderTimelineRuler(ticks, timelineWindow)}");
   const timelineStyles = read("src/modules/video-analysis/video-analysis.css");
   expect(timelineStyles).not.toContain("video-analysis-timeline-status");

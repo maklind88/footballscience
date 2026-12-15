@@ -1,5 +1,6 @@
 import { getTimelineLaneValues } from "../timeline/timeline.selectors.js";
 import { isOutcomeOnlyClip } from "./clipInstanceService.js";
+import { tagOwner } from "../timeline/timeline.staff.js";
 
 const defaultTargetToleranceMs = 250;
 export const sameMomentTagWindowMs = 2000;
@@ -31,6 +32,8 @@ export function clipContainsPlayhead(clip = {}, playheadMs = 0, toleranceMs = de
 }
 
 export function codingClipsFromState(state = {}) {
+  const shown = state.timeline?.staffIds;
+  if (shown?.length && state.staff?.viewerId && !shown.includes(state.staff.viewerId)) return [];
   const clips = [
     ...(Array.isArray(state.clips) ? state.clips : []),
     ...(Array.isArray(state.allClips) ? state.allClips : []),
@@ -38,6 +41,7 @@ export function codingClipsFromState(state = {}) {
   const seen = new Set();
   return clips.filter((clip) => {
     const id = clipId(clip);
+    if (state.staff?.viewerId && tagOwner(clip) !== state.staff.viewerId) return false;
     if (!id || seen.has(id)) return false;
     seen.add(id);
     return true;
@@ -137,6 +141,8 @@ export function resolveSameMomentCodingTargetClips(state = {}, playheadMs = 0, o
 
 export function resolveOutcomeTargetClip(state = {}, playheadMs = 0) {
   if (!state.match?.id || !state.video?.id) return null;
+  const selected = state.selectedClipId && state.clips?.find(clip => clip.id === state.selectedClipId);
+  if (selected && state.staff?.viewerId && tagOwner(selected) !== state.staff.viewerId && clipContainsPlayhead(selected, playheadMs)) return null;
   const pendingArchive = new Set(state.timeline?.pendingArchiveClipIds || []);
   const clips = codingClipsFromState(state).filter(clip =>
     (clip.matchId || clip.match_id) === state.match.id

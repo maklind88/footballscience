@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
 const {
   MAX_BODY_BYTES,
@@ -107,7 +108,7 @@ function buildClipSearchParams(query = {}, scope = actorScope()) {
   if (normalizeText(query.teamPrincipleId || query.team_principle_id || query.principleId, 120)) {
     params.set("team_principle_id", `eq.${normalizeText(query.teamPrincipleId || query.team_principle_id || query.principleId, 120)}`);
   }
-  params.set("order", query.searchMode === "words" ? "created_at.desc,id.desc" : "start_ms.asc");
+  params.set("order", query.searchMode === "words" ? "created_at.desc,id.desc" : "start_ms.asc,id.asc");
   params.set("limit", String(asLimit(query.limit)));
   params.set("offset", String(asOffset(query.offset)));
   return params;
@@ -538,26 +539,47 @@ function clipMatchesFilters(clip = {}, query = {}) {
   return !miniGamePrincipleId || clipMatchesPrinciple(clip, miniGamePrincipleId);
 }
 
+// A check covers up to five normal pages without loading notes, labels or media.
+function timelineVersions(rows, actor) {
+  const versions = [];
+  for (let start = 0; start < rows.length; start += 200) {
+    const page = rows.slice(start, start + 200).filter(row => canActorViewClip(row, actor));
+    versions.push(createHash("sha256").update(JSON.stringify(page.map(row => [row.id, row.revision]))).digest("hex"));
+  }
+  return versions;
+}
+
 async function listClips(query, actor) {
   const scope = actorScope(actor);
+  const timeline = query.timeline === "load" || query.timeline === "check";
+  if (timeline && (!normalizeUuid(query.matchId) || !normalizeUuid(query.videoId))) {
+    return { ok: false, status: 400, reason: "A match and video are required for timeline updates." };
+  }
   const dateMatchIds = await matchIdsForDate(query, scope);
   if (dateMatchIds?.ok === false) return dateMatchIds;
   if (Array.isArray(dateMatchIds) && /^\d{4}-\d{2}-\d{2}$/.test(normalizeText(query.date || query.matchDate || query.match_date, 20)) && !dateMatchIds.length) {
     return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips: [] } };
   }
-  const result = await selectRows("video_clip_instances", buildClipSearchParams(
+  const params = buildClipSearchParams(
     Array.isArray(dateMatchIds) && dateMatchIds.length ? { ...query, matchIds: dateMatchIds } : query,
     scope
-  ));
+  );
+  if (query.timeline === "check") {
+    params.set("select", "id,revision,created_by,metadata");
+    params.set("limit", "1000");
+  }
+  const result = await selectRows("video_clip_instances", params);
   if (!result.ok) return result;
   const pageSize = rowList(result).length;
+  const stamp = timeline ? { viewerId: scope.actorId, versions: timelineVersions(rowList(result), actor) } : {};
+  if (query.timeline === "check") return { ok: true, payload: { ...stamp, pageSize } };
   let clips = await attachClipRelations(result.payload, scope);
   const search = normalizeText(query.search || query.q, 120).toLowerCase();
   const words = query.searchMode === "words" ? searchWords(search) : null;
   const facets = parseClipLibraryFacets(query);
   clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words)
     && clipMatchesFilters(clip, query) && clipMatchesLibraryFacets(clip, facets));
-  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips, pageSize } };
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips, pageSize, ...stamp } };
 }
 
 async function syncClipPlayersToIdp(clip = {}, saved = {}, actor = {}) {
@@ -598,7 +620,7 @@ async function saveClip(payload, actor, { autoPhase = false } = {}) {
     return { ok: false, status: 409, reason: "Clip revision conflict. Reload the clip before saving again." };
   }
   if (existing && !canActorMutateClip(existing, actor)) {
-    return { ok: false, status: 403, reason: "Private clips can only be changed by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change this clip." };
   }
   const metadata = buildClipSharingMetadata({ payload, clip, existing, actor });
   const row = {
@@ -704,7 +726,7 @@ async function trimClip(payload, actor) {
   const existing = await findClipById(scope, id);
   if (!existing) return { ok: false, status: 404, reason: "Clip could not be found." };
   if (!canActorMutateClip(existing, actor)) {
-    return { ok: false, status: 403, reason: "Private clips can only be changed by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change this clip." };
   }
   if (expectedRevision && Number(existing.revision || 1) !== expectedRevision) {
     return { ok: false, status: 409, reason: "Clip revision conflict. Reload the clip before trimming again." };
@@ -738,7 +760,7 @@ async function archiveClip(payload, actor) {
   const existing = await findClipById(scope, id);
   if (!existing) return { ok: false, status: 404, reason: "Clip could not be found." };
   if (!canActorMutateClip(existing, actor)) {
-    return { ok: false, status: 403, reason: "Private clips can only be changed by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change this clip." };
   }
   if (expectedRevision && Number(existing.revision || 1) !== expectedRevision) {
     return { ok: false, status: 409, reason: "Clip revision conflict. Reload the clip before archiving it." };
@@ -796,7 +818,7 @@ async function archiveClips(payload, actor) {
   const missingIds = ids.filter((id) => !existingIds.has(id));
   if (missingIds.length) return { ok: false, status: 404, reason: "One or more clips could not be found." };
   if (existingRows.some((row) => !canActorMutateClip(row, actor))) {
-    return { ok: false, status: 403, reason: "Private clips can only be changed by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change these clips." };
   }
 
   const archivedAt = new Date().toISOString();
@@ -832,7 +854,7 @@ async function restoreClips(payload, actor) {
   const missingIds = ids.filter((id) => !existingIds.has(id));
   if (missingIds.length) return { ok: false, status: 404, reason: "One or more clips could not be found." };
   if (existingRows.some((row) => !canActorMutateClip(row, actor))) {
-    return { ok: false, status: 403, reason: "Private clips can only be changed by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change these clips." };
   }
 
   const restored = [];
@@ -862,7 +884,7 @@ async function shareClip(payload, actor) {
   const existing = await findClipById(scope, id);
   if (!existing) return { ok: false, status: 404, reason: "Clip could not be found." };
   if (!canActorMutateClip(existing, actor)) {
-    return { ok: false, status: 403, reason: "Private clips can only be shared by their owner." };
+    return { ok: false, status: 403, reason: "Only the owner can change sharing for this clip." };
   }
   const hasPlayerLinks = await clipHasPlayerLinks(scope, id);
   const metadata = buildClipSharingMetadata({
@@ -982,7 +1004,7 @@ async function handleVideoAnalysisRequest(req, res, actor) {
                           : action === "player-clip-delivery-status"
                             ? await listPlayerClipDeliveryStatus(query, actor)
             : await listClips(query, actor);
-    if (action === "player-clip-delivery-status") res.setHeader("Cache-Control", "private, no-store");
+    if (action === "player-clip-delivery-status" || action === "clips") res.setHeader("Cache-Control", "private, no-store");
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });

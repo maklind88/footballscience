@@ -1,4 +1,5 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { includeTagAuthor } from "../timeline/timeline.staff.js";
 
 export const TAG_BUTTON_FEEDBACK_MS = 1400;
 
@@ -16,7 +17,8 @@ export async function runTagButtonAction(store, key, action, clock = now) {
   const prior = buttonFeedback(initial)[key];
   if (prior?.pending && prior.scope === scope) return false;
   const pending = { pending: true, scope };
-  store.update((state) => withButtonFeedback(state, { ...buttonFeedback(state), [key]: pending }));
+  store.update((state) => withButtonFeedback(key.startsWith("outcome:") ? state : includeTagAuthor(state),
+    { ...buttonFeedback(state), [key]: pending }));
 
   let result;
   try {

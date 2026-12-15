@@ -1,4 +1,5 @@
 import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
+import { canChangeTag } from "./timeline.staff.js";
 import { clipTimingInMs, clipTimingIssue, formatClipSeconds, formatClipTiming } from "./timeline.clip-timing.js";
 import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { clipEditorClassificationEdits, clipEditorClassificationIssue } from "./timeline.clip-classification.js";
@@ -65,7 +66,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let editorTitle = "";
   let restoreViewport = null;
   const contextKey = () => `${getState().match?.id || ""}:${getState().video?.id || ""}`;
-  const canEditClip = () => getState().canEdit && !returnLibraryTrigger;
+  const canEditClip = () => getState().canEdit && !returnLibraryTrigger && (Boolean(playlist) || canChangeTag(getState(), activeClip));
   const field = name => dialog?.querySelector(`[data-video-analysis-timeline-edit-field="${name}"]`);
   const disablePairOverlay = () => dialog?.querySelector(':is([data-player-pair-toggle], [data-body-motion-toggle])[aria-pressed="true"]')?.click();
   const readTiming = (originalClip = activeClip) => clipTimingInMs({

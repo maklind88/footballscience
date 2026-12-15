@@ -41,6 +41,120 @@
   position: relative;
 }
 
+#analysisRoomWorkspace .fs-staff-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 4px;
+}
+
+#analysisRoomWorkspace .fs-staff-line button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 21px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--fs-timeline-selection);
+  color: var(--fs-timeline-accent);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.fs-staff-line button b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fs-staff-line button svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+#fs-timeline-staff {
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(260px, 100% - 16px);
+  padding: 6px;
+  border: 1px solid var(--fs-timeline-line);
+  border-radius: 8px;
+  color: var(--fs-timeline-ink);
+  background: var(--fs-timeline-paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#fs-timeline-staff :is(button, label) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+#fs-timeline-staff small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+#fs-timeline-staff fieldset {
+  margin: 6px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+#fs-timeline-staff legend {
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--fs-timeline-muted);
+}
+
+#fs-timeline-staff input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--fs-timeline-accent);
+}
+
+#fs-timeline-staff :is(label, button):hover {
+  background: var(--fs-timeline-hover);
+}
+
+#fs-timeline-staff [aria-pressed="true"] {
+  background: var(--fs-timeline-selection);
+  color: var(--fs-timeline-accent);
+}
+
+#fs-timeline-staff [data-staff-scope="apply"] {
+  justify-content: center;
+  color: white;
+  background: var(--fs-timeline-accent);
+}
+
+#fs-timeline-staff button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select {
   display: block;
   block-size: 28px;

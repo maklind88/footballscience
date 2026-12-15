@@ -33,7 +33,7 @@
       const clips = (Array.isArray(window.__videoAnalysisSmokeClips) && window.__videoAnalysisSmokeClips.length
         ? window.__videoAnalysisSmokeClips
         : defaultClips
-      ).map((clip) => ({ ...clip }));
+      ).map((clip) => ({ created_by: "smoke-analyst", ...clip }));
       const matches = window.__videoAnalysisSmokeMatches || [
         {
           id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
@@ -525,6 +525,7 @@
           const input = body.clip || {};
           const existingClip = input.id ? clips.find((item) => item.id === input.id) : null;
           const clip = {
+            created_by: "smoke-analyst",
             ...(existingClip || {}),
             id: input.id || `clip-${clips.length + 1}`,
             revision: Number(existingClip?.revision || 0) + 1,

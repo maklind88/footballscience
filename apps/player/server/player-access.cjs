@@ -62,6 +62,21 @@ async function readBoundPlayer(auth, { readActor = getCurrentActor, rpc = callCh
   return { actor, playerId: binding.playerId, demo: binding.demo === true };
 }
 
+async function readPlayerScope(readRows, actorId, playerId) {
+  const result = await readRows("performance_player_accounts", {
+    select: "organization_id,team_id,player_id",
+    user_id: `eq.${actorId}`,
+    revoked_at: "is.null",
+    demo_until: "is.null",
+    limit: "2",
+  });
+  if (!result.ok) throw new Error("Player account unavailable.");
+  const [link] = result.rows;
+  if (result.rows.length !== 1 || link.player_id !== playerId ||
+      !isUuid(link.organization_id) || !isUuid(link.team_id)) return null;
+  return { organization_id: `eq.${link.organization_id}`, team_id: `eq.${link.team_id}` };
+}
+
 function rejectPlayer(res, status = 403) {
   return sendJson(res, status, {
     ok: false,
@@ -90,4 +105,4 @@ async function saveOwnAuthUser(config, auth, body) {
   return { ok: true, user: { id: user.id, firstName, lastName, profileImageUrl } };
 }
 
-module.exports = { authorizationHeader, playerConfig, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer, saveOwnAuthUser };
+module.exports = { authorizationHeader, playerConfig, playerDay, playerRoute, playerWeek, readPlayerScope, readBoundPlayer, rejectPlayer, saveOwnAuthUser };

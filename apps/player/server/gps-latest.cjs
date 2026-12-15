@@ -1,4 +1,3 @@
-const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
 const { fetchRows } = require("../../../api/_lib/leaderboard-database.js");
 const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceActivities, readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
@@ -6,25 +5,10 @@ const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { projectGpsTestReport } = require("../../../api/_lib/performance-gps-test-report.js");
 const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
 const { sendJson } = require("../../../api/_lib/supabase-admin.js");
-const { authorizationHeader, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
+const { authorizationHeader, readPlayerScope, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
 const noReport = { ok: true, date: null, gps: [] };
 const pageSize = 24;
-
-async function readGpsScope(readRows, actorId, playerId) {
-  const result = await readRows("performance_player_accounts", {
-    select: "organization_id,team_id,player_id",
-    user_id: `eq.${actorId}`,
-    revoked_at: "is.null",
-    demo_until: "is.null",
-    limit: "2",
-  });
-  if (!result.ok) throw new Error("Player GPS account unavailable.");
-  const [link] = result.rows;
-  if (result.rows.length !== 1 || link.player_id !== playerId ||
-      !isUuid(link.organization_id) || !isUuid(link.team_id)) return null;
-  return { organization_id: `eq.${link.organization_id}`, team_id: `eq.${link.team_id}` };
-}
 
 function indexActivities(activities) {
   const byWeek = new Map();
@@ -94,7 +78,7 @@ function createLatestGpsHandler({
       config: target, fetchImpl: (url, init) => fetch(url, { ...init, signal }),
     });
     const [scope, players, activities] = await Promise.all([
-      readGpsScope(query, actor.id, playerId),
+      readPlayerScope(query, actor.id, playerId),
       readRoster(),
       readActivities("1900-01-01", tomorrow.toISOString().slice(0, 10)),
     ]);

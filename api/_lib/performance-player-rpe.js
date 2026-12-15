@@ -1,3 +1,4 @@
+const { activeActivity, teamActivity } = require("./player-home-schedule.js");
 const { currentCourageActivity } = require("./performance-checkins.js");
 const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
 
@@ -13,12 +14,12 @@ function projectRpeEntry(activity, rating) {
 function assignedRpeEntries(entries, activities, now) {
   return entries.flatMap(({ activityId, date, rating }) => {
     const activity = activities.get(activityId);
-    return activity?.date === date && currentCourageActivity(activity, now) ? [projectRpeEntry(activity, rating)] : [];
+    return activity?.date === date && (assignedRating(rating) || activeActivity(activity)) && currentCourageActivity(activity, now) ? [projectRpeEntry(activity, rating)] : [];
   });
 }
 
 function scheduledRpeActivities(activities, now) {
-  return new Map([...activities.values()].filter((activity) => canRateScheduledActivity(activity, now))
+  return new Map([...activities.values()].filter((activity) => teamActivity(activity) && canRateScheduledActivity(activity, now))
     .slice(0, 200).map((activity) => [activity.id, activity]));
 }
 

@@ -3,6 +3,7 @@ import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
+import { createInlineTextTools } from "./presentation-inline-text.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
 import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
@@ -411,6 +412,8 @@ function normalizeTextFieldStyles(textFieldStyles = {}) {
                 const normalized = {
                   motion: normalizeMotion(textStyle.motion),
                   fontSize: textStyle.fontSize ? normalizeFontSize(textStyle.fontSize) : "",
+                  fontWeight: ["400", "700"].includes(textStyle.fontWeight) ? textStyle.fontWeight : "",
+                  textAlign: ["left", "center", "right"].includes(textStyle.textAlign) ? textStyle.textAlign : "",
                   textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
                   textColorExplicit: textStyle.textColorExplicit === true ? true : "",
                   offsetX: normalizeTextFieldOffset(textStyle.offsetX),
@@ -978,6 +981,19 @@ export function createPresentationModeController(dependencies = {}) {
     getStyle: () => { const model=buildModel(); return normalizePresentationSlideStyle(model.slides[model.slideIndex]?.style); },
     applyTheme: value => updateCurrentSlideStyle(typeof value === 'string' ? 'theme' : 'palette', value),
   });
+  const inlineText = createInlineTextTools({
+    win, getRoot: () => root, getField: getActiveTextElement, getStyle: getActiveTextStyle,
+    apply: (field, value) => {
+      textEditing.leave();
+      if (textEditing.hasPendingChanges()) return;
+      updateActiveTextStyle(field, value);
+      if (String(getActiveTextStyle()[field] || "") !== String(value)) throw new Error("Style not saved");
+    },
+    done: () => {
+      getActiveTextElement()?.blur?.();
+      hideTextToolbar();
+    },
+  });
   const stylePanel = createStylePanel({
     getRoot: () => root,
     getContext: () => {
@@ -1271,6 +1287,7 @@ export function createPresentationModeController(dependencies = {}) {
     }
     const store = readStore();
     const nextDeck = normalizeDeck(snapshot.deck, dateValue, meetingType);
+    const finishHistory = textEditing.beforeHistory(dateValue, meetingType);
     writeStore(
       writeDeckToStore(
         store,
@@ -1282,6 +1299,7 @@ export function createPresentationModeController(dependencies = {}) {
         meetingType
       )
     );
+    finishHistory();
     state.dateValue = dateValue;
     state.meetingType = meetingType;
     state.activeShapeTarget = clonePlain(snapshot.state?.activeShapeTarget);
@@ -2114,7 +2132,10 @@ export function createPresentationModeController(dependencies = {}) {
     if (!element?.isConnected) {
       return;
     }
-    element.style.removeProperty("font-size");
+    const editable = element.matches("[data-presentation-info-field], .is-text .presentation-free-text-box");
+    const chosenSize = editable && element.style.getPropertyValue("--presentation-editable-font-size");
+    if (chosenSize) element.style.fontSize = chosenSize;
+    else element.style.removeProperty("font-size");
     element.style.removeProperty("--presentation-editable-fit-size");
     const computed = win?.getComputedStyle?.(element);
     const startingSize = Number.parseFloat(computed?.fontSize || "");
@@ -2123,7 +2144,8 @@ export function createPresentationModeController(dependencies = {}) {
     }
     const minimumSize = Math.min(startingSize, getTextFitMinimum(element));
     let nextSize = startingSize;
-    for (let index = 0; index < 12 && nextSize > minimumSize && elementOverflows(element); index += 1) {
+    const iterations = editable ? 30 : 12;
+    for (let index = 0; index < iterations && nextSize > minimumSize && elementOverflows(element); index += 1) {
       nextSize = Math.max(minimumSize, nextSize * 0.92);
       element.style.fontSize = `${Number(nextSize.toFixed(2))}px`;
     }
@@ -2138,6 +2160,7 @@ export function createPresentationModeController(dependencies = {}) {
       ".presentation-cover-copy p",
       ".presentation-info-title",
       ".presentation-info-body",
+      ".presentation-slide:not(.presentation-slide-overview) .is-text .presentation-free-text-box",
       ".presentation-overview-metric strong",
       ".presentation-overview-video-notes",
       ".presentation-day-overview strong",
@@ -2497,6 +2520,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function close() {
+    inlineText.clear();
     cancelSlideDialog?.();
     cancelSlideDialog = null;
     lineupEditor.close();
@@ -2853,7 +2877,7 @@ export function createPresentationModeController(dependencies = {}) {
 
   function updateActiveTextStyle(field = "", value = "") {
     const target = state.activeTextTarget;
-    const allowedFields = new Set(["fontSize", "textColor"]);
+    const allowedFields = new Set(["fontSize", "textColor", "fontWeight", "textAlign"]);
     if (!target?.slideId || !target.field || !allowedFields.has(field)) {
       return;
     }
@@ -2865,7 +2889,7 @@ export function createPresentationModeController(dependencies = {}) {
           ...(deck.textFieldStyles?.[target.slideId] || {}),
           [target.field]: {
             ...(deck.textFieldStyles?.[target.slideId]?.[target.field] || {}),
-            [field]: field === "fontSize" ? (value ? normalizeFontSize(value) : "") : normalizeHexColor(value, "#f8fafc"),
+            [field]: field === "textColor" ? normalizeHexColor(value, "#f8fafc") : value,
             ...(field === "textColor" ? { textColorExplicit: true } : {}),
           },
         },
@@ -2980,6 +3004,8 @@ export function createPresentationModeController(dependencies = {}) {
 
   function syncTextToolbar() {
     if (!root) return;
+    if (state.presenting) inlineText.clear();
+    else inlineText.sync();
     syncHistoryControls();
     objectTools.sync();
     lineupEditor.sync();
@@ -3090,7 +3116,7 @@ export function createPresentationModeController(dependencies = {}) {
     const isSymbol = kind === "symbol";
     const isMedia = kind === "image" || kind === "video";
     const fallbackText = isSymbol ? "•" : kind === "image" ? "Image Placeholder" : kind === "video" ? "Video Placeholder" : "Text box";
-    const text = String(options.text ?? fallbackText).slice(0, maxTextOverrideLength) || fallbackText;
+    const text = String(options.text ?? fallbackText).slice(0, maxTextOverrideLength) || (options.recoverDraft ? "" : fallbackText);
     const fontSize = normalizeFontSize(options.fontSize || (isSymbol ? "88" : isMedia ? "32" : "36"));
     const textColor = normalizeHexColor(options.textColor, "#f8fafc");
     const width = clampTextBoxWidth(options.width || (isSymbol ? 14 : isMedia ? 34 : 30));
@@ -3163,6 +3189,7 @@ export function createPresentationModeController(dependencies = {}) {
         const selection = win.getSelection(); selection.removeAllRanges(); selection.addRange(range);
       }
     }
+    return field;
   }
 
   function getLocalMediaFileLabel(file = null, safeKind = "image") {
@@ -3443,8 +3470,8 @@ export function createPresentationModeController(dependencies = {}) {
           ...(currentDeck.textFieldStyles?.[safeSlideId] || {}),
           [nextField]: {
             ...(currentDeck.textFieldStyles?.[safeSlideId]?.[sourceField] || {}),
-            fontSize: sourceBox.fontSize || currentDeck.textFieldStyles?.[safeSlideId]?.[sourceField]?.fontSize || "36",
-            textColor: sourceBox.textColor || currentDeck.textFieldStyles?.[safeSlideId]?.[sourceField]?.textColor || "#f8fafc",
+            fontSize: currentDeck.textFieldStyles?.[safeSlideId]?.[sourceField]?.fontSize || sourceBox.fontSize || "36",
+            textColor: currentDeck.textFieldStyles?.[safeSlideId]?.[sourceField]?.textColor || sourceBox.textColor || "#f8fafc",
           },
         },
       }),
@@ -5110,6 +5137,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
     if (stylePanel.handle(event)) return;
     if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
@@ -5315,6 +5343,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
     if (
       event.target.closest?.(
         "[data-lineup-picker], [data-presentation-object-actions], [data-presentation-context-menu], .presentation-tool-popover-panel, .presentation-insert-popover, .presentation-new-slide-popover, .presentation-theme-popover"
@@ -5476,12 +5505,30 @@ export function createPresentationModeController(dependencies = {}) {
     return { exists, value: String(deck.textOverrides?.[context.slideId]?.[context.field] ?? fallback) };
   }
 
+  function activeDraftRecordId() {
+    const slide = renderedModel?.slides[renderedModel.slideIndex];
+    if (!state.isOpen || state.presenting || !slide?.id || slide.readOnly) return "";
+    return [state.dateValue, state.meetingType, slide.id].join(":");
+  }
+
+  function restoreTextBox(draft) {
+    if (!draft?.scope || draft.scope !== String(dependencies.getDraftScope?.() || "").trim()
+      || !draft.field?.startsWith("textbox.") || draft.recordId !== activeDraftRecordId()
+      || typeof draft.value !== "string" || draft.value.length > maxTextOverrideLength) return "";
+    const slide = buildModel().slides[state.slideIndex];
+    if (!slide || slide.readOnly || slide.id !== draft.slideId
+      || (slide.textBoxes?.length || 0) >= maxTextBoxesPerSlide || readPresentationSavedText(draft).exists) return "";
+    return addTextBox({ kind: "text", text: draft.value, recoverDraft: true }) || "";
+  }
+
   const textEditing = createPresentationTextEditing({
     win, documentRef, getRoot: () => root, getContext: getPresentationTextDraftContext,
+    getActiveRecordId: activeDraftRecordId, restoreTextBox,
     getScope: dependencies.getDraftScope, readSaved: readPresentationSavedText,
     writeSaved: (context, value) => {
       if (context.infoField) updateInfoSlideField(context.slideId, context.infoField, value, context);
       else updateTextOverride(context.slideId, context.field, value, context);
+      syncHistoryControls();
     },
   });
 
@@ -5505,6 +5552,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function handleFocusout(event) {
+    inlineText.rememberSelection(event.target);
     commitPresentationTextField(event.target);
     textEditing.flush();
   }
@@ -5513,6 +5561,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
+    if (inlineText.handle(event)) return;
     if (stylePanel.handle(event)) return;
     if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
@@ -5623,6 +5672,8 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function handleKeydown(event) {
+    if (state.isOpen && inlineText.handle(event)) return;
+    if (event.target.closest?.("[data-presentation-draft-recovery], [data-presentation-undo-choice]")) return;
     if (event.key === "Escape" && lineupEditor.escape()) { event.preventDefault(); return; }
     if (event.target.closest?.('[data-lineup-picker]')) {
       if (event.key === 'Escape') { event.preventDefault(); lineupEditor.escape(); }

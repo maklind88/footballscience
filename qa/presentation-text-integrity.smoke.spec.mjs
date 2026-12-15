@@ -40,7 +40,7 @@ async function openHarness(page, type = "team", options = {}) {
         if (!window.textHarness?.failWrites) localStorage.setItem(key, JSON.stringify(value));
       },
       canViewLeaderboard: () => Boolean(options.leaderboard),
-      getLeaderboardSnapshot: () => ({ status: "loading", standings: [] }),
+      getLeaderboardSnapshot: () => ({ status: window.textHarness?.leaderboardLoading ? "loading" : "ready", standings: [] }),
       localMediaStore: { resolve: () => mediaPromise },
     });
     const sync = createCentralSyncRuntimeService({
@@ -53,13 +53,19 @@ async function openHarness(page, type = "team", options = {}) {
       const store = JSON.parse(localStorage.getItem(key));
       return type === "team" ? store.decks[date] : store.meetingDecks.technical[date];
     };
-    const deliverSync = (body = "Original saved text") => {
+    const deliverSync = (body = "Original saved text", { withoutCoverBoxes = false } = {}) => {
       const previous = localStorage.getItem(key);
       const incoming = JSON.parse(previous);
       const syncedDeck = type === "team" ? incoming.decks[date] : incoming.meetingDecks.technical[date];
       syncedDeck.updatedAt = "2099-01-01T00:00:00.000Z";
       syncedDeck.infoSlides[0].body = body;
       syncedDeck.infoSlides[0].fieldUpdatedAt = { body: "2099-01-01T00:00:00.000Z" };
+      if (withoutCoverBoxes) {
+        // A newer deck from another editor who never had the new Cover box.
+        delete syncedDeck.textBoxes.cover;
+        delete syncedDeck.textOverrides.cover;
+        delete syncedDeck.textOverrideUpdatedAt.cover;
+      }
       sync.applyCentralSyncedStateValue({ key, value: previous }, JSON.stringify(incoming));
     };
     window.textHarness = { controller, stats, date, type, key, getDeck, deliverSync,
@@ -74,6 +80,95 @@ async function openHarness(page, type = "team", options = {}) {
 async function saved(page, field = "body") {
   return page.evaluate((field) => window.textHarness.getDeck().infoSlides[0][field], field);
 }
+
+test("Team Information quick formatting keeps the draft, caret and actual style through reload and Present", async ({ page }) => {
+  await openHarness(page);
+  const tools = page.getByRole("group", { name: "Quick text formatting" });
+  const body = page.locator(".presentation-info-body");
+  const title = page.locator(".presentation-info-title");
+  await expect(tools).toHaveCount(0);
+  await body.fill("09:30 · Film room");
+  await body.evaluate(el => el.setSelectionRange(3, 5));
+  await tools.getByRole("button", { name: "Blue text" }).click();
+  await expect(body).toHaveCSS("color", "rgb(37, 99, 235)");
+  expect(await body.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([3, 5]);
+  expect(await saved(page)).toBe("09:30 · Film room");
+  await tools.getByLabel("Font size").focus();
+  await tools.getByLabel("Font size").selectOption("48");
+  expect(await body.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([3, 5]);
+  await expect(body).toHaveCSS("font-size", "48px");
+  await tools.getByRole("button", { name: "Larger text" }).click();
+  await expect(body).toHaveCSS("font-size", "52px");
+  await tools.getByRole("button", { name: "Smaller text" }).click();
+  await tools.getByRole("button", { name: "Bold" }).click();
+  await tools.getByRole("button", { name: /Change alignment/ }).click();
+  await expect(body).toHaveCSS("text-align", "center");
+  await expect(body).toHaveCSS("font-weight", "700");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(body).not.toHaveCSS("text-align", "center");
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(body).toHaveCSS("text-align", "center");
+  await title.focus();
+  await tools.getByRole("button", { name: "Red text" }).click();
+  await expect(title).toHaveCSS("color", "rgb(220, 38, 38)");
+  await tools.getByRole("button", { name: "Finish editing" }).click();
+  await expect(tools).toHaveCount(0);
+  await openHarness(page);
+  await expect(body).toHaveValue("09:30 · Film room");
+  await expect(body).toHaveCSS("font-size", "48px");
+  await page.locator("[data-presentation-start]").click();
+  await expect(page.locator(".is-presenting")).toBeVisible();
+  await expect(tools).toHaveCount(0);
+  await expect(body).toHaveCSS("font-size", "48px");
+  await expect(body).toHaveCSS("font-weight", "700");
+  await expect(body).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect(body).toHaveCSS("text-align", "center");
+});
+
+test("quick formatting follows a free text box, clears on navigation and stays in the viewport", async ({ page }) => {
+  await openHarness(page, "technical");
+  const tools = page.locator("[data-presentation-inline-text]");
+  await page.locator("[data-presentation-text-toolbar] [data-presentation-add-text-box]").click();
+  const box = page.locator(".presentation-free-text-box");
+  await box.fill("Play forward");
+  await box.evaluate(el => getSelection().setBaseAndExtent(el.firstChild, 2, el.firstChild, 5));
+  await tools.getByLabel("Font size").focus();
+  await tools.getByLabel("Font size").selectOption("36");
+  expect(await box.evaluate(() => getSelection().toString())).toBe("ay ");
+  await tools.getByRole("button", { name: "Green text" }).click();
+  await expect(box).toHaveCSS("color", "rgb(22, 163, 74)");
+  await expect(box).toHaveText("Play forward");
+  for (const width of [1418, 820, 375, 320]) {
+    await page.setViewportSize({ width, height: 756 });
+    await expect.poll(() => tools.evaluate(node => {
+      const r = node.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    })).toBe(true);
+  }
+  await page.setViewportSize({ width: 1418, height: 756 });
+  await page.locator('[data-presentation-slide-index="0"]').click();
+  await expect(tools).toHaveCount(0);
+  await openHarness(page, "technical");
+  await expect(box).toHaveText("Play forward");
+  await expect(box).toHaveCSS("color", "rgb(22, 163, 74)");
+});
+
+test("oversize meeting notes fit during Present and the editor keeps the chosen size", async ({ page }) => {
+  await openHarness(page);
+  const body = page.locator(".presentation-info-body");
+  const tools = page.locator("[data-presentation-inline-text]");
+  await body.fill("Meet at 09:30\nVideo at 10:00\nTraining at 10:20\nLunch at 12:00");
+  await tools.getByLabel("Font size").selectOption("128");
+  await expect(tools).toContainText("Text exceeds box");
+  await page.locator("[data-presentation-start]").click();
+  await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(5);
+  await openHarness(page);
+  await expect(body).toHaveCSS("font-size", "128px");
+  await page.getByRole("button", { name: "Go to Overview", exact: true }).click();
+  await page.locator("[data-presentation-text-toolbar] [data-presentation-add-text-box]").click();
+  await expect(page.locator(".presentation-slide-overview .presentation-free-text-box")).toBeVisible();
+  await expect(tools).toHaveCount(0);
+});
 
 for (const type of ["team", "technical"]) {
   for (const field of ["body", "title"]) {
@@ -96,7 +191,15 @@ for (const type of ["team", "technical"]) {
     await openHarness(page, type, { leaderboard: true, media: true });
     const input = page.locator(".presentation-info-body");
     await input.fill("Instructions during background loading");
-    const before = await page.evaluate(() => window.textHarness.stats.renders);
+    // Start the real retry after typing. A busy browser can exhaust all 20
+    // retries before fill(), and a second retry could mask a missing media render.
+    const before = await page.evaluate(() => {
+      const harness = window.textHarness;
+      harness.leaderboardLoading = true;
+      harness.controller.render();
+      harness.leaderboardLoading = false;
+      return harness.stats.renders;
+    });
     await expect.poll(() => page.evaluate(() => window.textHarness.stats.renders)).toBeGreaterThan(before);
     await expect(input).toHaveValue("Instructions during background loading");
     await expect(input).toBeFocused();
@@ -126,7 +229,12 @@ for (const type of ["team", "technical"]) {
     expect(await saved(page)).toBe("Another coach's saved text");
     await openHarness(page, type);
     await expect(page.locator("[data-presentation-draft-recovery]")).toBeVisible();
-    await expect(page.locator("[data-presentation-recovered-text]")).toHaveValue("My draft during a slow response");
+    const draft = page.locator("[data-presentation-recovered-text]");
+    const stored = page.locator("[data-presentation-stored-text]");
+    await expect(draft).toHaveValue("My draft during a slow response");
+    await expect(stored).toHaveValue("Another coach's saved text");
+    await expect(draft).toHaveJSProperty("readOnly", true);
+    await expect(stored).toHaveJSProperty("readOnly", true);
     expect(await saved(page)).toBe("Another coach's saved text");
     if (type === "team") await page.screenshot({ path: testInfo.outputPath("draft-conflict.png") });
     await page.getByRole("button", { name: "Use my draft", exact: true }).click();
@@ -179,20 +287,104 @@ test("blank edits, actual slide clicks, and meeting-type switches keep their own
     .toBe("Technical Notes");
 });
 
+test("saved text compares with its previous version after reload and restoration can be undone", async ({ page }) => {
+  await openHarness(page);
+  const input = page.locator(".presentation-info-body");
+  await input.fill("Meet at 10:15");
+  await input.blur();
+  await openHarness(page);
+  const compare = page.getByRole("button", { name: "Saved locally" });
+  await compare.click();
+  await expect(page.locator("[data-presentation-recovered-text]")).toHaveValue("Original saved text");
+  await expect(page.locator("[data-presentation-stored-text]")).toHaveValue("Meet at 10:15");
+  await page.getByRole("button", { name: "Restore previous text" }).click();
+  await expect(input).toHaveValue("Original saved text");
+  expect(await saved(page)).toBe("Original saved text");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(input).toHaveValue("Meet at 10:15");
+  await expect(page.locator("[data-presentation-draft-recovery]")).toHaveCount(0);
+});
+
+test("sync back to the original value cannot silently replay a committed draft", async ({ page }) => {
+  await openHarness(page);
+  const input = page.locator(".presentation-info-body");
+  await input.fill("Keep my note");
+  await input.blur();
+  await page.evaluate(() => window.textHarness.deliverSync());
+  await expect(input).toHaveValue("Original saved text");
+  await input.press("X");
+  await expect(input).toHaveValue("Original saved text");
+  await expect(page.locator("[data-presentation-recovered-text]")).toHaveValue("Keep my note");
+  await page.getByRole("button", { name: "Use my draft" }).click();
+  expect(await saved(page)).toBe("Keep my note");
+});
+
 test("a committed local draft survives a later competing server value and unchanged blur", async ({ page }) => {
   await openHarness(page);
   const input = page.locator(".presentation-info-body");
-  await input.fill("My locally committed version"); await input.blur();
+  const status = page.locator("[data-presentation-text-status]");
+  await input.fill("My locally committed version");
+  await expect(status).toContainText("Draft in this tab");
+  expect(await saved(page)).toBe("Original saved text");
+  await input.blur();
+  await expect(status).toContainText("Saved locally");
   expect(await saved(page)).toBe("My locally committed version");
   await page.evaluate(() => window.textHarness.deliverSync("Concurrent server version"));
+  await expect(status).toContainText("Review draft");
   await expect(input).toHaveValue("Concurrent server version");
   await expect(page.locator("[data-presentation-recovered-text]")).toHaveValue("My locally committed version");
   await input.focus(); await input.blur();
   expect(await saved(page)).toBe("Concurrent server version");
   await page.getByRole("button", { name: "Keep saved text", exact: true }).click();
+  await expect(page.locator("[data-presentation-recovered-text]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo choice", exact: true }).click();
+  await expect(page.locator("[data-presentation-recovered-text]")).toHaveValue("My locally committed version");
+  await expect(page.locator("[data-presentation-stored-text]")).toHaveValue("Concurrent server version");
+  expect(await saved(page)).toBe("Concurrent server version");
+  await page.getByRole("button", { name: "Keep saved text", exact: true }).click();
   await openHarness(page);
   await expect(input).toHaveValue("Concurrent server version");
   await expect(page.locator("[data-presentation-draft-recovery]")).toHaveCount(0);
+});
+
+test("a missing Cover box keeps the last keystrokes through a failed restore and reopens exactly once", async ({ page }) => {
+  await openHarness(page);
+  const cover = page.getByRole("button", { name: "Go to Cover", exact: true });
+  const box = page.locator(".presentation-free-text-box");
+  const draft = page.locator("[data-presentation-recovered-text]");
+  const restore = page.getByRole("button", { name: "Restore as new text box", exact: true });
+  await cover.click();
+  await page.locator("[data-presentation-text-toolbar] [data-presentation-add-text-box]").click();
+  const originalField = await box.getAttribute("data-presentation-text-field");
+  await box.fill("Meet at 09:00");
+  await box.blur();
+  await box.fill("Meet at 09:15 on pitch B");
+  await page.evaluate(() => window.textHarness.deliverSync("New team note", { withoutCoverBoxes: true }));
+  await expect(box).toHaveCount(0);
+  expect(await page.evaluate(field => window.textHarness.getDeck().textOverrides.cover[field], originalField))
+    .toBe("Meet at 09:00");
+  await expect(draft).toHaveValue("Meet at 09:15 on pitch B");
+  await page.evaluate(() => { window.textHarness.failWrites = true; });
+  await restore.click();
+  await expect(box).toHaveCount(0);
+  await expect(draft).toHaveValue("Meet at 09:15 on pitch B");
+
+  await openHarness(page);
+  await expect(page.locator(".presentation-info-body")).toHaveValue("New team note");
+  await expect(draft).toHaveCount(0);
+  await cover.click();
+  await expect(draft).toHaveValue("Meet at 09:15 on pitch B");
+  await restore.click();
+  await expect(box).toHaveText("Meet at 09:15 on pitch B");
+  await expect(box).not.toHaveAttribute("data-presentation-text-field", originalField);
+  await expect(draft).toHaveCount(0);
+  await openHarness(page);
+  await cover.click();
+  await page.evaluate(() => window.textHarness.controller.render());
+  await expect(box).toHaveCount(1);
+  await expect(box).toHaveText("Meet at 09:15 on pitch B");
+  await expect(page.locator("[data-presentation-draft-recovery]")).toHaveCount(0);
+  expect(await saved(page)).toBe("New team note");
 });
 
 test("another field's sync does not prevent committing an independent edit", async ({ page }) => {

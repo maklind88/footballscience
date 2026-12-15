@@ -1,4 +1,5 @@
 import { escapeLineupHtml as esc } from './presentation-lineup-board.mjs';
+export const presentationTextColors = [['Black','#111827'],['White','#ffffff'],['Blue','#2563eb'],['Red','#dc2626'],['Green','#16a34a'],['Amber','#d97706']];
 export const presentationTextSizes = [16,18,20,22,24,26,28,30,32,34,36,40,44,48,52,56,60,64,72,80,88,96,104,112,120,128];
 export function renderStylePanel(style) {
   return `<div class="presentation-style-inspector" role="group" aria-label="Style controls">
@@ -6,7 +7,7 @@ export function renderStylePanel(style) {
     <section class="presentation-style-type" data-style-text hidden><header><h3>Text size</h3><button type="button" data-style-size="" aria-label="Use automatic text size">Auto</button></header>
       <div class="presentation-style-size-stepper"><button type="button" data-style-size-step="-1" aria-label="Decrease text size">−</button><select data-presentation-active-font-size aria-label="Text size"><option value="">Auto</option>${presentationTextSizes.map(n=>`<option value="${n}">${n} pt</option>`).join('')}</select><button type="button" data-style-size-step="1" aria-label="Increase text size">+</button></div>
       <div class="presentation-style-text-color"><header><h3>Text color</h3><label class="presentation-style-custom-color"><input type="color" data-presentation-active-text-color aria-label="Text color" value="#111827"><span data-style-text-color-value>#111827</span></label></header>
-        <div class="presentation-style-text-swatches" role="group" aria-label="Text color presets">${[['Black','#111827'],['White','#ffffff'],['Blue','#2563eb'],['Red','#dc2626'],['Green','#16a34a'],['Amber','#d97706']].map(([name,color])=>`<button type="button" data-style-text-color="${color}" aria-label="${name} text" aria-pressed="false" style="--text-chip:${color}"></button>`).join('')}</div>
+        <div class="presentation-style-text-swatches" role="group" aria-label="Text color presets">${presentationTextColors.map(([name,color])=>`<button type="button" data-style-text-color="${color}" aria-label="${name} text" aria-pressed="false" style="--text-chip:${color}"></button>`).join('')}</div>
       </div>
       <div class="presentation-style-overflow" data-style-overflow hidden><span>Text exceeds its box.</span><button type="button" data-style-fit-box>Fit box to text</button></div>
     </section>

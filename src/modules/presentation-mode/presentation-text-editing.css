@@ -1,42 +1,80 @@
+.presentation-control-brand [data-presentation-text-status] {
+  color: #9cebc0;
+  font: 500 10px/1.2 var(--font-ui, system-ui, sans-serif);
+}
+.presentation-control-brand [data-presentation-text-status][data-tone="draft"] { color: #b4d7f7; }
+.presentation-control-brand [data-presentation-text-status][data-tone="warning"] { color: #ffce77; }
+.presentation-control-brand [data-presentation-text-status] button {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 0; padding: 0; margin: 0; border: none;
+  background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer;
+}
+.presentation-control-brand [data-presentation-text-status] button::after {
+  content: ""; width: 5px; height: 5px; border: solid currentColor;
+  border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg);
+}
+.presentation-control-brand [data-presentation-text-status] button:hover { text-decoration: underline; }
+
 .presentation-draft-recovery {
   position: fixed;
   z-index: 40;
   right: 1rem;
-  bottom: 1rem;
-  width: min(30rem, calc(100vw - 2rem));
-  max-height: 55vh;
+  bottom: 5rem;
+  box-sizing: border-box;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: min(65vh, calc(100dvh - 6rem));
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 1rem;
-  border: 1px solid #d8b56c;
-  border-radius: 12px;
-  background: #fffaf0;
-  color: #332919;
-  box-shadow: 0 8px 32px #0003;
+  border: 1px solid #405362;
+  border-radius: 14px;
+  background: #15232e;
+  color: #f5f9fc;
+  box-shadow: 0 10px 32px #0004;
+  font: 500 .875rem/1.45 var(--font-ui, system-ui, sans-serif);
 }
-.presentation-draft-recovery p { margin: 0 0 .5rem; }
+.presentation-draft-recovery[data-presentation-undo-choice] { width: fit-content; padding: .55rem .75rem; }
+.presentation-draft-choice { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+.presentation-draft-recovery > * + section { border-top: 1px solid #405362; margin-top: 1rem; padding-top: 1rem; }
+.presentation-draft-recovery strong { font-size: 1rem; overflow-wrap: anywhere; }
+.presentation-draft-versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .5rem; margin-top: .6rem; }
+.presentation-draft-recovery p { margin: .15rem 0 .75rem; color: #ffdb9b; font-size: .8125rem; }
+.presentation-draft-recovery label { display: block; color: #c3d4df; font: 600 .75rem/1.5 var(--font-ui, system-ui, sans-serif); }
 .presentation-draft-recovery textarea {
   display: block;
-  box-sizing: border-box;
   width: 100%;
-  min-height: 5rem;
-  margin-bottom: .5rem;
-  color: #1d1d1f;
-  background: #fff;
+  height: 7rem;
+  box-sizing: border-box;
+  margin: .25rem 0 .75rem;
+  padding: .5rem;
+  border: 1px solid #405362;
+  border-radius: 8px;
+  background: #0d1922;
+  color: #f5f9fc;
+  font: 400 .875rem/1.4 var(--font-ui, system-ui, sans-serif);
+  resize: vertical;
+  user-select: text;
 }
-.presentation-draft-recovery button { margin: .25rem .5rem .25rem 0; }
-.presentation-draft-recovery { font: 500 .875rem/1.45 var(--font-ui, system-ui, sans-serif); }
-.presentation-draft-recovery textarea { padding: .5rem; border: 1px solid #d5d0c4; border-radius: 6px; font: inherit; }
+.presentation-draft-recovery textarea::placeholder { color: #b4c5d1; font-style: italic; }
 .presentation-draft-recovery button {
-  padding: .45rem .7rem;
-  border: 1px solid #d5d0c4;
-  border-radius: 6px;
-  background: #fff;
-  color: #332919;
-  font: inherit;
+  min-height: 36px;
+  padding: .5rem .75rem;
+  border: 1px solid #476070;
+  border-radius: 8px;
+  background: #213340;
+  color: #f5f9fc;
+  font: 600 .8125rem/1.4 var(--font-ui, system-ui, sans-serif);
   cursor: pointer;
 }
-.presentation-draft-recovery button:first-of-type { background: #203c32; border-color: #203c32; color: #fff; }
-.presentation-draft-recovery button:focus-visible, .presentation-draft-recovery textarea:focus-visible {
-  outline: 2px solid #276cba;
-  outline-offset: 2px;
+.presentation-draft-recovery section button:first-of-type { margin-right: .5rem; border-color: transparent; background: #91edb6; color: #103527; }
+.presentation-draft-recovery button:hover { filter: brightness(1.12); }
+.presentation-draft-recovery :is(button, textarea):focus-visible { outline: 2px solid #91edb6; outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .is-organized .presentation-control-brand > div:has([data-presentation-text-status]) { display: grid; }
+  .is-organized .presentation-control-brand > div:has([data-presentation-text-status]) :is(strong, small) { display: none; }
+  .presentation-draft-recovery section button { width: 100%; margin: .2rem 0; }
+}
+@media (max-width: 420px) {
+  .is-organized .presentation-control-brand:has([data-presentation-text-status]) .presentation-logo-corner { display: none; }
 }

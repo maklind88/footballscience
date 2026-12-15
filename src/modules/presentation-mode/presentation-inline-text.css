@@ -1,0 +1,70 @@
+.presentation-mode-root .presentation-inline-text {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  box-sizing: border-box;
+  padding: 4px 6px;
+  background: #152632;
+  color: #eef7fc;
+  border: 1px solid #38505f;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px #05182226;
+  color-scheme: dark;
+}
+.presentation-mode-root .presentation-inline-text :is(button, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 31px;
+  min-height: 0;
+  width: 30px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: inherit;
+  background: transparent;
+  font: 600 12px/1 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.presentation-mode-root .presentation-inline-text select {
+  width: 86px;
+  appearance: auto;
+  background: #243b4a;
+  padding-inline: 6px 1px;
+  text-align: center;
+}
+.presentation-inline-text .inline-divider { width: 1px; height: 19px; background: #3b505e; margin: 0 3px; }
+.presentation-mode-root .presentation-inline-text button:is(:hover:enabled,[aria-pressed=true]) { background: #324956; }
+.presentation-mode-root .presentation-inline-text button:disabled { opacity: .4; cursor: default; }
+.presentation-mode-root .presentation-inline-text :is(button, select):focus-visible { outline: 2px solid #96edbc; }
+.presentation-inline-text .inline-swatch {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff65;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+}
+.presentation-inline-text .inline-swatch svg { width: 13px; height: 13px; stroke-width: 3; }
+.presentation-inline-text [aria-pressed="false"] .inline-swatch svg { visibility: hidden; }
+.presentation-inline-text [data-inline-action="done"] { color: #96edbc; }
+.presentation-inline-text :is([data-inline-error], [data-inline-overflow]) { font-size: 12px; color: #ffce8c; padding-inline: 4px; }
+.presentation-mode-root:has(.presentation-control-bar details[open], [data-presentation-draft-recovery], [data-presentation-context-menu]) .presentation-inline-text,
+.presentation-mode-root:has(.is-presenting) .presentation-inline-text { display: none; }
+@media (max-width: 500px) {
+  .presentation-mode-root .presentation-inline-text { gap: 0; padding: 3px; }
+  .presentation-mode-root .presentation-inline-text button { width: 27px; }
+  .presentation-mode-root .presentation-inline-text select { width: 77px; }
+  .presentation-inline-text .inline-divider { display: none; }
+}
+@media print {
+  .presentation-mode-root .presentation-inline-text { display: none; }
+}

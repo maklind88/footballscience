@@ -240,11 +240,15 @@ export function createPresentationModeRenderer(options = {}) {
     if (extraStyle) {
       declarations.push(String(extraStyle).replace(/;+$/g, ""));
     }
+    if (["400", "700"].includes(style.fontWeight)) declarations.push("font-weight: " + style.fontWeight);
+    if (["left", "center", "right"].includes(style.textAlign)) declarations.push("text-align: " + style.textAlign);
     if (style.fontSize) {
       const remSize = `${Number((Number(getSafeSize(style.fontSize)) / 16).toFixed(3))}rem`;
       declarations.push(`--presentation-editable-font-size: ${remSize}`);
       declarations.push(
-        "font-size: min(var(--presentation-editable-font-size), var(--presentation-editable-fit-size, var(--presentation-editable-font-size)))"
+        field === "info.title" || field === "info.body"
+          ? "font-size: var(--presentation-editable-font-size)"
+          : "font-size: min(var(--presentation-editable-font-size), var(--presentation-editable-fit-size, var(--presentation-editable-font-size)))"
       );
     }
     // Keep legacy/theme contrast defaults; a deliberate editor color choice is exact.
@@ -303,7 +307,8 @@ export function createPresentationModeRenderer(options = {}) {
   }
 
   function renderEditableTextArea(model = {}, slide = {}, field = "", fallback = "", attributes = "", options = {}) {
-    const value = getSlideText(slide, field, fallback).replace(/\r\n?/g, "\n").trim();
+    const raw = getSlideText(slide, field, fallback).replace(/\r\n?/g, "\n");
+    const value = field.startsWith("textbox.") ? raw : raw.trim();
     if (!value && !options.keepEmpty) {
       return "";
     }

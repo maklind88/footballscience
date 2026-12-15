@@ -267,3 +267,17 @@ test("Malformed commands and invalid references fail without accepting part of a
     areaStatus: "Established", reviewDate: "2024-01-01" }, untouched);
   assert.deepEqual(untouched, snapshot);
 });
+
+test("Linking a quick observation preserves the original evidence, authorship and day", () => {
+  let plan = run({}, { type: "observation", observation: "Player answered", date: today, reflection: "Wait again" });
+  const original = plan.observations[0];
+  plan = run(plan, area);
+  const cmd = { type: "linkObservation", id: original.id, areaId: plan.areas[0].id };
+  assert.throws(() => run(plan, { ...cmd, areaId: "other" }));
+  assert.throws(() => run(plan, { ...cmd, id: "other" }));
+  const updated = run(plan, cmd);
+  assert.deepEqual(updated.observations[0], { ...original, areaId: cmd.areaId });
+  assert.equal(updated.history.filter(h => h.reference === original.id && h.areaId === cmd.areaId).length, 2);
+  assert.throws(() => run(updated, cmd));
+  assert.throws(() => run(run(plan, { type: "archive", id: cmd.areaId }), cmd));
+});

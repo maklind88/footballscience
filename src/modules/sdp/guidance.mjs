@@ -1,3 +1,4 @@
+import { isMyCommitment } from "./selectors.mjs";
 import { templates as defaults } from "./templates.mjs";
 import { nextMeeting, shiftMonths } from "./process.mjs";
 
@@ -44,7 +45,7 @@ function reviewSummary({ plan, template, completed, observations, date }) {
   if (!["annual", "quarterly"].includes(template.id)) {
     const observation = observations[0];
     return observation ? ["Observed", observation.date, excerpt(observation.observation)].join(" · ") :
-      "No observation recorded yet. Invite a recent example from their work.";
+      "No observation for this conversation. Invite a recent example from their work.";
   }
   const months = template.interval || (template.id === "annual" ? 12 : 3);
   const start = shiftMonths(date, -months);
@@ -96,34 +97,57 @@ function conversationQuestions({ profile, staff, area, competency, open, observa
   return questions.slice(0, 5);
 }
 
-export function prepareConversation({ plan, staff = {}, meeting, templates = defaults, competencies = [], today }) {
+function outcomes(plan, matches, since, until) {
+  return (plan.commitments || []).filter(c => c.status === "completed" && matches(c) &&
+    c.completedDate >= since && c.completedDate <= until).sort((a,b) => b.completedDate.localeCompare(a.completedDate))
+    .slice(0, 3).map(c => {
+      const record = c.id && plan.history?.findLast(h => h.type === "Commitment" && h.reference === c.id &&
+        h.date === c.completedDate && h.details?.startsWith("Completed\n"));
+      return [c.completedDate, excerpt(c.action), record && excerpt(record.details.slice("Completed\n".length), 220)].filter(Boolean).join(" · ");
+    });
+}
+
+export function prepareConversation({ plan, staff = {}, meeting, templates = defaults, competencies = [], today, actorId }) {
   const target = meeting || nextMeeting(plan, templates, today);
   const date = meeting?.date && meeting.date < today ? meeting.date : today;
   const template = templates.find(t => t.id === target.templateId) || templates[0];
   const completed = (plan.meetings || []).filter(m => m.status === "completed" && m.date <= date &&
     m.id !== target.id && (m.date !== target.date || !target.time || m.time < target.time)).sort(recentFirst);
-  const observations = (plan.observations || []).filter(o => o.date <= date).sort(recentFirst);
+  const matches = item => !target.areaId || item.areaId === target.areaId;
+  const since = completed[0]?.date || "";
+  // Observations have no time. Include the conversation date and show dates explicitly.
+  const observations = (plan.observations || []).filter(o => o.date <= date && matches(o)).reverse().sort(recentFirst);
+  const recent = observations.filter(o => o.date >= since);
+  const changes = outcomes(plan, matches, since, date);
   const open = (plan.commitments || []).filter(c => c.status === "open").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const areas = (plan.areas || []).filter(a => !a.archivedAt);
-  const area = areas.find(a => a.id === target.areaId) || areas.find(a => a.slot === "primary") || areas[0];
+  const area = target.areaId ? plan.areas?.find(a => a.id === target.areaId) :
+    areas.find(a => a.slot === "primary") || areas[0];
+  const relevant = open.filter(matches);
+  const myPart = relevant.filter(c => actorId ? isMyCommitment(c, staff.id, actorId) : c.owner !== "staff");
   const competency = competencies.find(c => c.id === area?.competencyId);
-  const observation = observations.find(o => o.areaId === area?.id) || observations[0];
+  const observation = recent[0];
   const behaviour = competency?.behaviours?.[0] || area?.actions || area?.desired;
-  const support = open.find(c => c.owner === "manager" || c.owner === "shared");
+  const support = myPart[0];
   const profile = plan.profile || {};
   return {
     last: previousConversation(completed[0]),
-    followUp: followUps(open, areas, observations, today),
-    questions: conversationQuestions({ profile, staff, area, competency, open, observation, template, last: completed[0] }),
+    since, changes,
+    observed: recent.slice(0, 5).map(o => [o.date, excerpt(o.observation, 220), o.question && excerpt(o.question)].filter(Boolean).join(" · ")),
+    promised: myPart.map(c => c.dueDate + " · " + excerpt(c.action)),
+    followUp: followUps(relevant, areas.filter(a => !target.areaId || a.id === target.areaId), recent, today),
+    questions: conversationQuestions({ profile, staff, area, competency, open: relevant, observation, template, last: completed[0] }),
     probes: [
       area?.desired ? "How would you recognise " + quote(area.desired) + " in a real situation?" : "What happened just before that?",
       area?.why ? "What makes " + quote(area.why) + " important to you now?" : "What other explanation might fit?",
-      "What would you choose to do next, and when should we check in?",
+      changes.length ? "What changed after you tried it, and what did you see that tells you so?" :
+        "What would you choose to do next, and when should we check in?",
     ],
     observe: behaviour ? "Use " + quote(behaviour) + " as a prompt. Note what happens before and after." :
       "Agree on one situation to observe. Capture the words or actions you notice and ask how they experienced it.",
     reminder: support ? "Start with your part in " + quote(support.action) + ". Ask what support is still needed." :
       "Let them describe the moment first. Ask what you might be missing before offering your view.",
-    summary: reviewSummary({ plan, template, completed, observations, date }),
+    summary: reviewSummary({ plan, template, completed, observations: ["annual", "quarterly"].includes(template.id) ?
+      (plan.observations || []) : recent, date }),
   };
 }

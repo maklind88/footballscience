@@ -1,3 +1,4 @@
+import { overview } from "./overview.mjs";
 import { e, avatar, button, displayDate, empty, filter, header, matches, search, unique } from "./ui.mjs";
 import { profileView } from "./profile.mjs";
 
@@ -16,32 +17,6 @@ export function renderPage(model, state) {
     ).join("")}</nav>
     <div class="sd-message" role="status" aria-live="polite"></div>
     <section class="sd-content" tabindex="-1">${content}</section>`;
-}
-
-function overview(model, filters) {
-  const { counts, attention, upcoming, today, managed, rows } = model;
-  const own = rows.find(r => !r.staff.canManage);
-  const feedback = own ? `<section class="sd-panel">${header("My shared feedback", button("person", "My profile", own.staff.id))}
-    <p>${e(own.plan.sharedFeedback || "Your manager has not shared feedback yet.")}</p></section>` : "";
-  if (!managed.length) return feedback || empty("No active staff memberships were found.");
-  const group = filters.attention || "all";
-  const unscheduled = new Set(attention.filter(i => i.kind === "meeting" && !i.ref).map(i => i.staff.id));
-  const missing = new Set(attention.filter(i => i.kind === "plan").map(i => i.staff.id));
-  const entries = attention.filter(i => !(group === "all" && i.kind === "plan" && unscheduled.has(i.staff.id))).filter(i => group === "all" || (group === "mine" ? i.mine :
-    group === "due" ? i.date && i.date <= today : i.kind === group));
-  return `<dl class="sd-counts">${counts.map(([label, count]) =>
-    `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
-    <div class="sd-split"><section class="sd-panel">
-    ${header("Requires Attention", filter("attention", "Show", [["due", "Due now"], ["mine", "My commitments"],
-      ["meeting", "Meetings"], ["review", "Reviews"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters))}
-    ${entries.map(i => `<button type="button" class="sd-row" data-action="${i.action}" data-ref="${e(i.ref || (i.action === "person" ? i.staff.id : ""))}" data-person="${e(i.staff.id)}">
-      ${avatar(i.staff)}<span><strong>${e(i.staff.name)}</strong><span>${i.mine ? "My commitment · " : ""}${e(i.label)}${i.kind === "meeting" && !i.ref && missing.has(i.staff.id) ? " · No active plan" : ""}</span></span>
-      <small class="${i.overdue ? "late" : ""}">${i.overdue ? "Overdue · " : ""}${i.date === today ? "Today" : i.date ? displayDate(i.date) : "Open plan"} ›</small></button>`).join("")
-      || empty("Nothing needs your attention here.")}</section>
-    <aside class="sd-stack"><section class="sd-panel">
-      ${header("Coming up", button("page", "All meetings", "meetings", "quiet"))}
-      ${upcoming.slice(0, 5).map(m => meetingRow(model, m.staff, m)).join("") || empty("No upcoming meetings.")}
-      ${button("meeting", "Schedule meeting")}</section>${feedback}</aside></div>`;
 }
 
 function directory({ rows, today }, f) {

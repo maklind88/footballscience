@@ -69,8 +69,19 @@ function addObservation(state, input) {
   }
   plan.observations.push(item);
   history(state, "Observation", "Observed behaviour", item.observation, item.areaId, item.date, item.id);
-  if (item.reflection) history(state, "Reflection", "Observer’s reflection", item.reflection, item.areaId, item.date);
+  if (item.reflection) history(state, "Reflection", "Observer’s reflection", item.reflection, item.areaId, item.date, item.id);
   if (item.attachment) history(state, "Evidence", "Attachment", item.attachment.name, item.areaId, item.date, item.id);
+}
+
+function linkObservation(state, input) {
+  const item = existing(state.plan.observations, input.id);
+  const focus = existing(state.plan.areas, input.areaId);
+  check(!item.areaId && !focus.archivedAt, "Choose an unlinked observation and an active focus.");
+  item.areaId = focus.id;
+  for (const entry of state.plan.history) {
+    if (entry.reference === item.id && ["Observation", "Evidence", "Reflection"].includes(entry.type)) entry.areaId = focus.id;
+  }
+  history(state, "Focus linked", focus.name, "Observation from " + item.date, focus.id);
 }
 
 function addCommitment(state, input, meetingId = "") {
@@ -176,6 +187,7 @@ export function applyCommand({ document = {}, command, actorId, now, library = {
     case "area": saveArea(state, command); break;
     case "archive": archive(state, command); break;
     case "observation": addObservation(state, command); break;
+    case "linkObservation": linkObservation(state, command); break;
     case "meeting": recordMeeting(state, command); break;
     case "commitment": addCommitment(state, command); break;
     case "followUp": followUp(state, command); break;

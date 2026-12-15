@@ -169,3 +169,31 @@ test("an overdue suggestion still prepares from recent work and never assumes a 
   const overdue = brief({ meetings: [initial], observations: [{ date: "2026-12-01", observation: "Asked for feedback" }] });
   assert.match(overdue.summary, /Asked for feedback/);
 });
+
+test("A focused conversation separates dated observations and commitment outcomes from other topics and private notes", () => {
+  const plan = {
+    areas: [{ id: "a", name: "Sessions" }, { id: "b", name: "Interventions", reviewDate: "2026-12-19" }],
+    meetings: [meeting("last", "2026-11-12")],
+    observations: [
+      { date: "2026-11-01", areaId: "b", observation: "STALE", question: "STALE?" },
+      { date: "2026-11-12", areaId: "b", observation: "Player led", question: "Why wait?" },
+      { date: "2026-11-13", areaId: "a", observation: "OTHER", question: "OTHER?" },
+      { date: today, areaId: "b", observation: "FUTURE" },
+    ],
+    commitments: [
+      { id: "done", status: "completed", action: "Ask first", completedDate: "2026-11-18", areaId: "b" },
+      { owner: "manager", managerId: "actor", action: "Watch again", status: "open", dueDate: today, areaId: "b" },
+      { owner: "manager", managerId: "another", action: "Follow up", status: "open", dueDate: today, areaId: "b" },
+    ],
+    history: [
+      { type: "Commitment", reference: "done", date: "2026-11-18", details: "Completed\nPlayer answered" },
+      { type: "Reflection", reference: "done", date: "2026-11-18", details: "PRIVATE" },
+    ],
+  };
+  const guide = brief(plan, { templateId: "monthly", date: "2026-12-01", areaId: "b" }, { actorId: "actor" });
+  assert.deepEqual(guide.promised, [today + " · Watch again"]);
+  assert.match(guide.followUp, /Why wait/);
+  assert.match(guide.followUp, /review 2026-12-19/);
+  assert.match(guide.changes[0], /Player answered/);
+  assert.doesNotMatch(JSON.stringify(guide), /STALE|OTHER|FUTURE|PRIVATE/);
+});

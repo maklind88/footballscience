@@ -1,3 +1,4 @@
+import { reflectionBody } from "./leadership.mjs";
 import { listFields } from "./library.mjs";
 const lines = value => value.split("\n").map(s => s.trim()).filter(Boolean);
 
@@ -16,7 +17,7 @@ export function buildCommand(form, dialog, complete = false) {
     ...input, type: "library", kind: "competencies", id: ref, departments: fd.getAll("departments"),
     ...Object.fromEntries(Object.keys(listFields).map(key => [key, lines(input[key])])),
   };
-  if (type === "reflection") return { type: "private", kind: "reflection", meetingId: ref, body: input.body };
+  if (type === "reflection") return { type: "private", kind: "reflection", meetingId: ref, body: reflectionBody(input) };
   if (type === "area") {
     const item = row.areas.find(a => a.id === ref);
     return { type, ...input, slot: item?.slot || ref, id: item?.id, strength: fd.has("strength") };

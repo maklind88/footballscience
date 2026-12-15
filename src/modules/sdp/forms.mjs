@@ -1,7 +1,7 @@
 import { areaFields, listFields, profileFields, statuses, owners } from "./library.mjs";
 import { area, button, check, displayDate, e, field, focusSelect, grid, lines, notes, select, unique } from "./ui.mjs";
 import { shiftMonths } from "./process.mjs";
-import { reflectionQuestions } from "./guidance.mjs";
+import { leadershipSummary, reflectionForm } from "./leadership.mjs";
 
 function profile(model, row) {
   const { library } = model;
@@ -72,6 +72,7 @@ export function commitmentFields(plan, today, prefix = "") {
 
 export function formContents(model, row, type, ref) {
   if (["competency", "competencyEdit", "taxonomy", "template"].includes(type)) return libraryDialog(model, type, ref);
+  if (type === "leadership") return ["My leadership", leadershipSummary(model), ""];
   const { plan, staff } = row;
   switch (type) {
     case "assign": return ["Responsible manager",
@@ -90,12 +91,18 @@ export function formContents(model, row, type, ref) {
         select("status", "Outcome", [["completed", "Complete"], ["open", "Reschedule"], ["cancelled", "Cancel commitment"]]) +
         `<div data-due hidden>${field("dueDate", "New due date", item.dueDate, "date")}</div>` + area("details", "Follow-up note")];
     }
-    case "observation": return ["Add observation", grid(field("date", "Date", model.today, "date", "required") + focusSelect(plan)) +
-      area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Capture a concrete behaviour or a moment of progress."') +
-      `<details><summary>Reflection, question or evidence</summary>${area("reflection", "Your reflection")}
+    case "linkObservation": return ["Link observation to focus",
+      `<p>${e(plan.observations.find(o => o.id === ref)?.observation)}</p>` +
+      select("areaId", "Development area", [["", "Choose a focus"], ...row.areas.map(a => [a.id, a.name])], "", "required"), "Link to focus"];
+    case "observation": return ["Add observation",
+      area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Capture one moment in their own words or actions."') +
+      `<div class="sd-tools"><button type="button" data-dictate hidden>Dictate</button>
+      <small data-speech-status role="status">Type or use your keyboard’s dictation.</small></div>` +
+      grid(focusSelect(plan) + field("date", "Date", model.today, "date", "required")) +
+      `<small>Save as General to link a focus later. This observation is part of the formal record.</small>
+      <details><summary>Reflection, question or evidence</summary>${area("reflection", "Observer’s reflection · formal record")}
         ${field("question", "Follow-up question")}${field("attachment", "Video, image or document · up to 50 MB", "", "file",
           'accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm"')}</details>`, "Save observation"];
-    case "reflection": return ["Leadership reflection", "<small>Private · Only you</small>" + lines(reflectionQuestions) +
-      area("body", "What will you take into the next conversation?", "", "required"), "Save privately"];
+    case "reflection": return ["Leadership reflection", reflectionForm(), "Save privately"];
   }
 }

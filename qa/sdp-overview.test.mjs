@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { selectStaff } from "../src/modules/sdp/selectors.mjs";
 import { dueSoon } from "../src/modules/sdp/reminders.mjs";
-import { calendarFile, suggestFollowUp } from "../src/modules/sdp/meeting.mjs";
+import { calendarFile, suggestFollowUp, meetingContents } from "../src/modules/sdp/meeting.mjs";
 import { renderPage } from "../src/modules/sdp/pages.mjs";
+import { groupAttention } from "../src/modules/sdp/overview.mjs";
 import { formContents } from "../src/modules/sdp/forms.mjs";
 
 const today = "2026-05-10";
@@ -53,4 +54,58 @@ test("Staff-supplied profile text is escaped on dashboards, forms and in the dir
   const [, body] = formContents(m, m.rows[0], "share", "");
   assert.match(body, /&lt;img/);
   assert.doesNotMatch(body, /<img/);
+});
+
+test("First conversations are undated and stay separate from booked meetings, reviews and personal work", () => {
+  const start = selectStaff({ staff: Array.from({ length: 20 }, (_, i) => ({ ...rows[0], id: String(i) })),
+    library: {}, plans: {} }, today);
+  assert.equal(groupAttention(start).today.length, 0);
+  assert.equal(groupAttention(start, "due").today.length, 0);
+  assert.equal(groupAttention(start).plans.length, 20);
+  assert.equal(groupAttention(start).initial.length, 20);
+  assert.equal(dueSoon(start), false);
+  const m = model({ meetings: [entry("now", today), entry("soon", "2026-05-17")],
+    commitments: [{ owner: "manager", managerId: "lead", status: "open", dueDate: today, id: "mine" },
+      { owner: "staff", status: "open", dueDate: "2026-05-18", id: "later" }] });
+  const grouped = groupAttention(m);
+  assert.deepEqual(["today","week","mine","later"].map(k => grouped[k].map(i => i.ref)), [["now"],["soon"],["mine"],["later"]]);
+  assert.equal(groupAttention(m, "due").today.length, 2);
+});
+
+test("The profile separates the next staff action from my own commitments and escapes the summary", () => {
+  const m = model({ profile: { ambitions: "<Video>" + "x".repeat(180) + "Full value", strengths: "Listening" },
+    areas: [{ id: "a", name: "Questions", slot: "primary", reviewDate: today }],
+    commitments: [
+      { id: "p", action: "Ask a player", owner: "staff", dueDate: today, status: "open" },
+      { id: "x", action: "Other manager", owner: "manager", managerId: "x", dueDate: today, status: "open" },
+      { id: "m", action: "Bring a clip", owner: "manager", managerId: "lead", dueDate: today, status: "open" },
+    ] });
+  const html = renderPage(m, { page: "staff", person: "member", filters: {} }).split("</dl>")[0];
+  assert.match(html, /&lt;Video&gt;[\s\S]*Listening[\s\S]*Questions[\s\S]*Next Step[\s\S]*Ask a player[\s\S]*My Responsibility[\s\S]*Bring a clip/);
+  assert.doesNotMatch(html, /Other manager|<Video>|Full value/);
+  assert.match(renderPage(m, { page: "staff", person: "member", filters: {} }), /Full value/);
+});
+
+test("Journey compares recorded changes by focus and month, including archived areas and filtered dates", () => {
+  const m = model({ areas: [{ id: "a", name: "Listening", archivedAt: today }, { id: "b", name: "Another topic" }],
+    history: [
+      { date: "2025-01-02", areaId: "a", type: "Evidence", details: "Outside" },
+      { date: "2026-01-02", areaId: "a", type: "Observation", details: "Waited" },
+      { date: "2026-02-01", areaId: "a", type: "Commitment", details: "Completed\nLed the review", title: "Review" },
+      { date: "2026-02-02", areaId: "a", type: "Status", details: "Progressing" },
+      { date: "2026-02-03", areaId: "b", type: "Observation", details: "Another area" },
+      { date: today, areaId: "a", type: "Area", details: "Only proposed" },
+    ] });
+  const html = renderPage(m, { page: "staff", person: "member", filters: { season: "2026", focus: "a" } });
+  const summary = html.split("Change over time")[1].split("Full history")[0];
+  assert.match(summary, /Listening · Archived[\s\S]*January 2026[\s\S]*Waited[\s\S]*February 2026[\s\S]*Progressing[\s\S]*Led the review/);
+  assert.doesNotMatch(summary, /Outside|Another area|Only proposed/);
+});
+
+test("A first conversation opens without a plan, observations or promises", () => {
+  const m = model({});
+  const [, body] = meetingContents(m, m.rows[0], "", () => ({}));
+  assert.match(body, /Before your first conversation/);
+  assert.match(body, /No new observations/);
+  assert.match(body, /No open promises/);
 });

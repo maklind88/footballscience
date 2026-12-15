@@ -29,6 +29,7 @@ export function mount(root, context) {
     if (target) target.textContent = value;
   }
   function close() {
+    editor?.stopSpeech?.();
     editor?.el.close();
     editor?.el.remove();
     editor = null;
@@ -106,8 +107,9 @@ export function mount(root, context) {
       busy = false;
     }
   }
-
   async function save(form, complete) {
+    if (editor.type === "leadership" || (editor.type === "observation" && !editor.row)) return;
+    editor.stopSpeech?.();
     const command = buildCommand(form, editor, complete);
     const id = editor.row?.staff.id;
     const file = form.elements.attachment?.files?.[0];
@@ -128,7 +130,6 @@ export function mount(root, context) {
       }
     }
   }
-
   function click(target) {
     const { action, ref, person } = target.dataset;
     const id = person || state.person;

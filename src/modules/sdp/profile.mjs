@@ -1,34 +1,6 @@
-import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { journey } from "./journey.mjs";
 import { areaFields, owners, profileFields } from "./library.mjs";
-import { avatar, button, displayDate, e, empty, facts, filter, header, unique } from "./ui.mjs";
-
-function journey(model, row, f) {
-  const { plan, staff } = row;
-  const years = unique(plan.history.map(i => i.date.slice(0, 4))).sort().reverse();
-  const seasons = model.seasons || [];
-  const season = seasons.find(s => s.id === f.season);
-  const events = plan.history.filter(item =>
-    (!f.season || (season ? isDateInHomeSeason(item.date, season) : item.date.startsWith(f.season))) &&
-    (!f.focus || item.areaId === f.focus) && (!f.event || item.type === f.event))
-    .reverse().sort((a, b) => b.date.localeCompare(a.date));
-  return `<section class="sd-panel">${header("Development Journey")}
-    <div class="sd-tools sd-filters">
-      ${filter("season", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], f)}
-      ${filter("focus", "Development area", plan.areas.map(a => [a.id, a.name + (a.archivedAt ? " · Archived" : "")]), f)}
-      ${filter("event", "Event", unique(plan.history.map(i => i.type)).sort(), f)}
-    </div>
-    <ol class="sd-timeline">${events.map(item => {
-      const observation = plan.observations.find(o => o.id === item.reference);
-      const focus = plan.areas.find(a => a.id === item.areaId);
-      const actor = model.staff.find(s => s.id === item.actorId);
-      return `<li><small>${displayDate(item.date)} · ${e(item.type)}${focus ? " · " + e(focus.name) : ""}${actor ? " · " + e(actor.name) : ""}</small>
-        <strong>${e(item.title)}</strong><p>${e(item.details)}</p>
-        ${observation?.question && item.type === "Observation" ? "<p>Follow up · " + e(observation.question) + "</p>" : ""}
-        ${observation?.attachment ? button("download", observation.attachment.name, observation.attachment.id, "quiet", staff.id) : ""}
-        ${item.type === "Meeting" && item.reference ? button("meeting", "View meeting", item.reference, "quiet", staff.id) : ""}
-      </li>`;
-    }).join("")}</ol>${events.length ? "" : empty("Your development history will appear here.")}</section>`;
-}
+import { avatar, button, displayDate, e, empty, facts, header } from "./ui.mjs";
 
 function focusPanel({ areas, staff }, slot) {
   const focus = areas.find(a => a.slot === slot);
@@ -37,10 +9,41 @@ function focusPanel({ areas, staff }, slot) {
     ${focus ? `<h2>${e(focus.name)}</h2><p><span class="sd-tag">${e(focus.status)}</span>
       ${focus.strength ? " Build on a strength" : ""}</p>
       <small>${displayDate(focus.startDate)} · Review ${displayDate(focus.reviewDate)}</small>
-      ${facts(areaFields, focus)}
+      ${focus.desired ? `<p>${preview(focus.desired)}</p>` : ""}
+      <details><summary>Plan & evidence</summary>${facts(areaFields, focus) || empty("No details recorded yet.")}</details>
       <div class="sd-tools">${focus.competencyId ? button("competency", "Question guide", focus.competencyId, "quiet") : ""}
         ${button("archive", "Complete & archive", focus.id, "quiet", staff.id)}</div>`
       : empty("Identify one skill or strength to develop.")}</section>`;
+}
+
+// Full values stay available in the plan, profile and commitment editor.
+function preview(value) {
+  const text = value.trim().replace(/\s+/g, " ");
+  return e(text.length > 120 ? text.slice(0, 119).trimEnd() + "…" : text);
+}
+
+function snapshot(row) {
+  const { profile } = row.plan;
+  const areas = [...row.areas].sort((a, b) => a.slot.localeCompare(b.slot));
+  const open = [...row.open].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const step = open.find(c => c.owner !== "manager");
+  const mine = new Set(row.attention.filter(i => i.mine).map(i => i.ref));
+  const promises = open.filter(c => mine.has(c.id));
+  const first = areas[0];
+  const summary = (title, text, placeholder) => `<div>
+    <dt>${title}</dt><dd>${text ? preview(text) : `<small>${placeholder}</small>`}</dd></div>`;
+  const commitment = item => `<button class="sd-step" type="button" data-action="followUp" data-ref="${e(item.id)}">
+    ${preview(item.action)}<small>${owners[item.owner]} · ${row.attention.some(i => i.ref === item.id && i.overdue) ? "Overdue" : "Due"} ${displayDate(item.dueDate)} ›</small></button>`;
+  const next = step ? commitment(step) : first?.actions ? preview(first.actions) :
+    `<small>${first ? "Agree on a next step." : "Choose a focus together."}</small>`;
+  return `<dl class="sd-portrait">
+    ${summary("Ambition", profile.ambitions, "Discuss their ambition.")}
+    ${summary("Super Strength", profile.strengths || areas.filter(a => a.strength).map(a => a.name).join(" · "), "Identify a strength.")}
+    ${summary("Current Focus", areas.map(a => a.name).join(" · "), "No active focus.")}
+    <div><dt>Next Step</dt><dd>${next}</dd></div>
+    <div><dt>My Responsibility</dt><dd>${promises.length ? commitment(promises[0]) : "<small>No open commitments.</small>"}
+      ${promises.length > 1 ? `<small>+ ${promises.length - 1} more below</small>` : ""}</dd></div>
+  </dl>`;
 }
 
 function planSections(model, row) {
@@ -49,9 +52,9 @@ function planSections(model, row) {
   const template = model.library.templates.find(t => t.id === next.templateId);
   const archived = plan.areas.filter(a => a.archivedAt);
   const privateNotes = model.privateNotes[staff.id]?.notes || [];
-  return `<div class="sd-panel sd-next">
+  return `${snapshot(row)}<div class="sd-panel sd-next">
     <div><small>${scheduled.length ? "Next meeting" : "Suggested conversation"}</small>
-      <strong>${e(template.name)} · ${displayDate(next.date)} ${e(next.time)}</strong></div>
+      <strong>${e(template.name)} · ${scheduled.length || row.last ? displayDate(next.date) : "Not scheduled"} ${e(next.time)}</strong></div>
     <div class="sd-tools">${button("meeting", scheduled.length ? "Open meeting" : "Schedule meeting", next.id, "", staff.id)}
       ${button("prepare", "Prepare Conversation", next.id, "primary", staff.id)}</div></div>
     <div class="sd-grid">${focusPanel(row, "primary")}${focusPanel(row, "secondary")}</div>
@@ -77,7 +80,7 @@ export function profileView(model, row, filters) {
   const { staff, role, department, plan } = row;
   return `<div class="sd-stack">
     <div class="sd-tools">${button("page", "‹ Staff", "staff", "quiet")}</div>
-    <div class="sd-line"><div class="sd-person">${avatar(staff)}<div><h2>${e(staff.name)}</h2>
+    <div class="sd-line sd-identity"><div class="sd-person">${avatar(staff)}<div><h2>${e(staff.name)}</h2>
     <small>${e([role, department].filter(Boolean).join(" · "))} · Manager ${e(staff.managerName || "unassigned")}</small></div></div>
     <div class="sd-tools">${model.admin ? button("assign", "Assign manager", "", "", staff.id) : ""}
       ${staff.canManage ? button("meeting", "New meeting", "new", "", staff.id) : ""}</div></div>

@@ -1,3 +1,5 @@
+import { leadershipSummary } from "./leadership.mjs";
+import { bindDictation } from "./dictation.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { e, select, button, lines } from "./ui.mjs";
 import { commitmentFields, competencyGuide, formContents } from "./forms.mjs";
@@ -17,12 +19,21 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   const isMeeting = type === "meeting" || type === "prepare";
   const choose = !person && (isMeeting || type === "observation");
   const row = person ? model.rows.find(r => r.staff.id === person) : choose ? model.managed[0] : null;
-  const selector = choose ? select("staffSelector", "Staff member", model.managed.map(r => [r.staff.id, r.staff.name]), row.staff.id) : "";
+  const quick = type === "observation";
+  const choices = model.managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")]);
+  if (choose && quick) choices.unshift(["", "Choose a staff member"]);
   const el = document.createElement("dialog");
   el.setAttribute("aria-labelledby", "sd-editor-title");
   root.append(el);
-  const editor = { el, type, ref, row, dirty: false };
+  const editor = { el, type, ref, row: choose && quick ? null : row, dirty: false };
   function draw() {
+    editor.stopSpeech?.();
+    const selector = choose ? select("staffSelector", "Staff member", choices, editor.row?.staff.id || "", "required") : "";
+    if (choose && !editor.row) {
+      el.innerHTML = `<form autocomplete="off"><header class="sd-line"><h2 id="sd-editor-title">Add observation</h2>
+        ${button("close", "Close", "", "quiet")}</header><div class="sd-fields">${selector}</div></form>`;
+      return;
+    }
     const [title, body, save = "Save", extra = ""] = isMeeting ?
       meetingContents(model, editor.row, ref, getSchedule) : formContents(model, editor.row, type, ref);
     const calendar = isMeeting && ref && ref !== "new" && save ? button("calendar", "Add to calendar") : "";
@@ -33,7 +44,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       <div class="sd-fields">${selector}${body}</div>
       <footer><div role="alert" data-error></div><div class="sd-tools">${calendar}
         ${save ? `<button type="submit" class="${extra ? "" : "primary"}">${e(save)}</button>` : ""}${extra}</div></footer></form>`;
-    if (choose) el.querySelector("[name=staffSelector]").value = editor.row.staff.id;
+    if (quick) editor.stopSpeech = bindDictation(el);
     if (type === "area") renderGuide();
   }
   function renderGuide() {
@@ -43,13 +54,14 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   }
   draw();
   el.showModal();
-  if (type === "observation") el.querySelector("[name=observation]").focus();
+  if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
   if (type === "prepare") {
     const conversation = el.querySelector("[data-conversation]");
     conversation.open = true;
-    conversation.scrollIntoView({ block: "start" });
+    el.querySelector("[data-context]").scrollIntoView({ block: "start" });
   }
   el.addEventListener("input", event => {
+    if (type === "leadership") return;
     if (event.target.name !== "staffSelector") editor.dirty = true;
     if (!["staffSelector", "preparation"].includes(event.target.name)) editor.otherEdits = true;
     if (event.target.name === "preparation") {
@@ -60,11 +72,16 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   el.addEventListener("change", async event => {
     const { name, value, form } = event.target;
     if (form.inert) {
-      if (name === "staffSelector") event.target.value = editor.row.staff.id;
+      if (name === "staffSelector") event.target.value = editor.row?.staff.id || "";
+      return;
+    }
+    if (name === "leadershipSeason") {
+      el.querySelector(".sd-fields").innerHTML = leadershipSummary(model, value);
+      el.querySelector("[name=leadershipSeason]").focus();
       return;
     }
     if (name === "staffSelector") {
-      event.target.value = editor.row.staff.id;
+      event.target.value = editor.row?.staff.id || "";
       if (!await discard(editor) || !el.open || !form.isConnected) return;
       editor.row = model.managed.find(r => r.staff.id === value);
       editor.dirty = false;
@@ -73,23 +90,31 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       editor.otherEdits = false;
       editor.ai = null;
       draw();
+      if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
     }
     if (name === "category") el.querySelector("[data-departments]").hidden = value === "Core";
     if (name === "status" && type === "followUp") el.querySelector("[data-due]").hidden = value !== "open";
     if (name === "competencyId") renderGuide();
-    if (isMeeting && ["date", "templateId", "areaId"].includes(name)) {
+    if (isMeeting && ["date", "time", "templateId", "areaId"].includes(name)) {
       const input = Object.fromEntries(new FormData(form));
       if (name === "areaId") el.querySelector("[data-update]").innerHTML = updateFields(editor.row, value);
       if (!input.date) return;
       if (name === "templateId") form.elements.duration.value = model.library.templates.find(t => t.id === value).duration;
       if (name === "date") el.querySelector("[data-schedule]").textContent = scheduleContext(getSchedule(), value);
       const meeting = { ...input, id: ref, preparation: "" };
-      if (!editor.customDraft && !form.elements.approvePreparation.checked) {
-        const wasOpen = el.querySelector("[data-conversation]").open;
-        el.querySelector("[data-brief]").innerHTML = guide(model, editor.row, meeting);
-        el.querySelector("[data-conversation]").open = wasOpen;
+      const updated = document.createElement("template");
+      updated.innerHTML = guide(model, editor.row, meeting);
+      el.querySelector("[data-context]").replaceWith(updated.content.querySelector("[data-context]"));
+      editor.ai = null;
+      el.querySelector("[data-suggestions]").replaceChildren();
+      const saved = editor.row.plan.meetings.find(m => m.id === ref)?.preparation;
+      if (!saved && !editor.customDraft && !form.elements.approvePreparation.checked) {
+        form.elements.preparation.value = updated.content.querySelector("[name=preparation]").value;
+      } else {
+        form.elements.approvePreparation.checked = false;
+        el.querySelector("[data-error]").textContent = "Context updated. Your draft was kept. Review it before including it.";
       }
-      if (name !== "areaId" && !editor.customNext) form.elements.nextDate.value = suggestFollowUp(model, editor.row, meeting);
+      if (["date", "templateId"].includes(name) && !editor.customNext) form.elements.nextDate.value = suggestFollowUp(model, editor.row, meeting);
     }
     if (name === "nextDate") editor.customNext = true;
   });

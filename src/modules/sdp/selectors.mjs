@@ -2,6 +2,11 @@ import { asPlan, resolveLibrary } from "./library.mjs";
 import { nextMeeting } from "./process.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 
+export function isMyCommitment(item, staffId, actorId) {
+  return (item.owner !== "staff" && item.managerId === actorId) ||
+    (item.owner !== "manager" && staffId === actorId);
+}
+
 export function selectStaff(data, today) {
   const library = resolveLibrary(data.library);
   const soon = parseScheduleDateValue(today);
@@ -22,16 +27,15 @@ export function selectStaff(data, today) {
     if (staff.canManage) {
       if (!areas.length) add("plan", "person", "No active development plan");
       if (!scheduled.length) add("meeting", "meeting", "Arrange " +
-        library.templates.find(t => t.id === suggestion.templateId).name, suggestion.date);
+        library.templates.find(t => t.id === suggestion.templateId).name, last ? suggestion.date : "");
       for (const meeting of scheduled.filter(m => m.date <= horizon)) {
-        add("meeting", "meeting", library.templates.find(t => t.id === meeting.templateId).name, meeting.date, meeting.id);
+        add("meeting", "meeting", library.templates.find(t => t.id === meeting.templateId).name + " · " + meeting.time, meeting.date, meeting.id);
       }
       for (const area of areas.filter(a => a.reviewDate <= horizon)) {
         add("review", "area", "Review " + area.name, area.reviewDate, area.id);
       }
       for (const item of open) {
-        const mine = (item.owner !== "staff" && item.managerId === data.actorId) ||
-          (item.owner !== "manager" && staff.id === data.actorId);
+        const mine = isMyCommitment(item, staff.id, data.actorId);
         add("commitment", "followUp", item.action, item.dueDate, item.id, mine);
       }
     }

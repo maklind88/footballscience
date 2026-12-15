@@ -1,0 +1,65 @@
+import { isDateInHomeSeason } from "../home/home-season-dates.mjs";
+import { isMyCommitment } from "./selectors.mjs";
+import { area, displayDate, e, empty, select, unique } from "./ui.mjs";
+import { reflectionQuestions } from "./guidance.mjs";
+
+export function reflectionForm() {
+  return `<span class="sd-eyebrow">Private · Only you</span>
+    <p>Choose any questions that help. Your answers stay out of the meeting record.</p>
+    ${[0, 2, 4].map(i => area("answer" + i, reflectionQuestions[i])).join("")}
+    ${area("body", "What could I do differently next time?")}`;
+}
+
+export function reflectionBody(input) {
+  const answers = reflectionQuestions.flatMap((question, i) => {
+    const text = input["answer" + i]?.trim();
+    return text ? [question + "\n" + text] : [];
+  });
+  const body = [...answers, input.body?.trim()].filter(Boolean).join("\n\n");
+  if (!body) throw new Error("Write at least one reflection before saving.");
+  if (body.length > 14000) throw new Error("Keep your combined reflection under 14,000 characters.");
+  return body;
+}
+
+// Only the author's scoped notes are eligible. Never pull text from a staff member's formal reflections.
+export function leadershipEntries({ managed, privateNotes, actorId }) {
+  const items = [];
+  for (const { plan, staff } of managed) {
+    for (const note of privateNotes[staff.id]?.notes || []) {
+      if (note.kind !== "reflection") continue;
+      const meeting = plan.meetings.find(m => m.id === note.meetingId);
+      items.push({ kind: "reflection", date: meeting?.date || note.createdAt.slice(0, 10), name: staff.name, text: note.body });
+    }
+    for (const item of plan.commitments) {
+      if (!["open", "completed"].includes(item.status) || !isMyCommitment(item, staff.id, actorId)) continue;
+      const date = item.status === "completed" ? item.completedDate : item.dueDate;
+      if (date) items.push({ kind: item.status, date, name: staff.name, text: item.action });
+    }
+  }
+  return items.sort((a,b) => b.date.localeCompare(a.date));
+}
+
+export function leadershipSummary(model, selected) {
+  const seasons = model.seasons || [];
+  const entries = leadershipEntries(model);
+  const years = unique([model.today, ...entries.map(item => item.date)].map(date => date.slice(0, 4))).sort().reverse();
+  const current = seasons.find(s => isDateInHomeSeason(model.today, s));
+  const key = selected ?? current?.id ?? model.today.slice(0, 4);
+  const season = seasons.find(s => s.id === key);
+  const visible = entries.filter(item => season ? isDateInHomeSeason(item.date, season) : item.date.startsWith(key));
+  function group(kind, label, message) {
+    const records = visible.filter(item => item.kind === kind);
+    if (kind === "open") records.reverse();
+    return `<section class="sd-review"><h3>${label} · ${records.length}</h3>
+      ${records.map(item => `<article>
+        <small>${e(item.name)} · ${kind === "open" ? "Due " : ""}${displayDate(item.date)}</small>
+        <p>${e(item.text)}</p></article>`).join("") || empty(message)}</section>`;
+  }
+  return `<span class="sd-eyebrow">Private · Only you</span>
+    ${select("leadershipSeason", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], key)}
+    <p class="sd-hint">Reflections use the conversation date when available. Open commitments use their due date and completed ones use their completion date.</p>
+    ${group("reflection", "My reflections", "After a conversation, choose Leadership reflection to add your own notes.")}
+    ${group("open", "Still to do", "No open promises due in this period.")}
+    ${group("completed", "What I followed through on", "No promises completed in this period.")}
+    <p class="sd-hint">What did you change in how you led these conversations? Which promise needs your attention next?</p>`;
+}

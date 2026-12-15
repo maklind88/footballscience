@@ -194,3 +194,17 @@ test("SDP records are private and the write RPC rechecks scope, version, attachm
     "version = p_version", "insert into app_private.sdp_audit_log", "with recursive chain",
     "from storage.objects", "from public, anon, authenticated, service_role"]) assert.ok(sql.includes(term), term);
 });
+
+test("Observation links are scoped, versioned and preserve the original formal observation", async () => {
+  const api = fixture();
+  const observation = { id: id(44), observation: "Waited for the player", areaId: "", actorId: staff, date: "2026-02-01" };
+  const area = { id: id(45), name: "Communication" };
+  Object.assign(api.snapshot.plans[staff], { observations: [observation], areas: [area] });
+  const command = { type: "linkObservation", id: observation.id, areaId: area.id, observation: "Forged" };
+  assert.equal((await api.request(command, { body: { staffId: other } })).code, 403);
+  assert.equal((await api.request(command, { body: { version: 1 } })).code, 409);
+  assert.equal((await api.request({ ...command, areaId: id(99) })).code, 400);
+  assert.equal(api.writes.length, 0);
+  assert.equal((await api.request(command)).code, 200);
+  assert.deepEqual(api.writes[0].document.observations[0], { ...observation, areaId: area.id });
+});

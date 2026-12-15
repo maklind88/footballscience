@@ -1,4 +1,4 @@
-import { area, button, check, displayDate, e, facts, field, focusSelect, grid, lines, notes, select } from "./ui.mjs";
+import { area, button, check, displayDate, e, empty, facts, field, focusSelect, grid, lines, notes, select } from "./ui.mjs";
 import { meetingFields, owners, statuses } from "./library.mjs";
 import { prepareConversation } from "./guidance.mjs";
 import { nextMeeting } from "./process.mjs";
@@ -6,7 +6,8 @@ import { selectScheduleEventsForDate } from "../schedule/events.mjs";
 
 function draftText(draft) {
   return [
-    "What we discussed last time", draft.last, "", "Follow up", draft.followUp,
+    "What we discussed last time", draft.last, "",
+    "What you observed", ...draft.observed, ...draft.changes, "", "Follow up", draft.followUp,
     "", "Questions", ...draft.questions, "", "Possible follow-up questions", ...draft.probes,
     "", "What to observe next", draft.observe, "", "Leadership reminder", draft.reminder,
   ].join("\n");
@@ -22,23 +23,31 @@ export function guide(model, row, meeting) {
   const { plan, staff } = row;
   const latest = model.privateNotes[staff.id]?.notes.findLast(n => n.kind === "preparation" &&
     n.id && (!n.meetingId || n.meetingId === meeting.id));
-  const previous = plan.commitments.filter(c => c.status === "completed").sort((a, b) =>
-    b.completedDate.localeCompare(a.completedDate)).slice(0, 3);
-  const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today });
+  const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
   const template = model.library.templates.find(t => t.id === meeting.templateId);
-  const observations = [...plan.observations].filter(o => o.date <= model.today)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const review = ["quarterly", "annual"].includes(template.id);
+  const focus = plan.areas.find(a => a.id === meeting.areaId);
   return `<div class="sd-prep">
-    <h4>Before the conversation</h4>${facts({ last: "Previous meeting", summary: "Recorded evidence" }, brief)}
-    ${row.areas.map(a => `<p><strong>${e(a.name)}</strong> · ${e(a.status)} · Review ${displayDate(a.reviewDate)}
-      ${a.evidence ? "<br>" + e(a.evidence) : ""}</p>`).join("")}
-    ${row.open.length ? "<h4>Unfinished commitments</h4>" + lines(row.open.map(c =>
-      owners[c.owner] + " · " + c.action + " · " + displayDate(c.dueDate))) : ""}
-    ${previous.length ? "<details><summary>Recently completed commitments</summary>" +
-      lines(previous.map(c => c.action + " · " + displayDate(c.completedDate))) + "</details>" : ""}
-    ${observations.length ? "<details><summary>Recent observations & follow-up questions</summary>" +
-      lines(observations.slice(0, 5).map(o => [displayDate(o.date), o.observation, o.question].filter(Boolean).join(" · "))) + "</details>" : ""}
-    <details><summary>Suggested questions · ${e(template.name)}</summary>${lines(template.questions)}</details>
+    <div data-context>
+      <span class="sd-eyebrow">${e(focus?.name || "All focus areas")}</span>
+      <h3>${brief.since ? "Since your last conversation" : "Before your first conversation"}</h3>
+      ${facts({ last: "Previous conversation" }, brief)}
+      ${review ? facts({ summary: "Period summary · all focus areas" }, brief) : ""}
+      <h4>What you observed</h4>
+      ${brief.observed.length ? lines(brief.observed) : empty("No new observations. Ask for a recent example.")}
+      ${brief.changes.length ? "<h4>Completed actions & outcomes</h4>" + lines(brief.changes) : ""}
+      <h4>What you promised</h4>
+      ${brief.promised.length ? lines(brief.promised) : empty("No open promises for this focus.")}
+      <h4>Questions worth exploring</h4>${lines(brief.questions)}
+      ${facts({ reminder: "Leadership reminder", observe: "What to observe next" }, brief)}
+      <details><summary>Plan, commitments & template</summary>
+        ${row.areas.map(a => `<p><strong>${e(a.name)}</strong> · ${e(a.status)} · Review ${displayDate(a.reviewDate)}
+          ${a.evidence ? "<br>" + e(a.evidence) : ""}</p>`).join("")}
+        ${row.open.length ? "<h4>All open commitments</h4>" + lines(row.open.map(c =>
+          owners[c.owner] + " · " + c.action + " · " + displayDate(c.dueDate))) : ""}
+        <h4>${e(template.name)}</h4>${lines(template.questions)}
+      </details>
+    </div>
     <details data-conversation><summary>Prepare Conversation</summary>
       <small>Private draft · Review the questions before you decide what to keep.</small>
       ${latest ? `<details><summary>Saved private guide · ${displayDate(latest.createdAt)}</summary>

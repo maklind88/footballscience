@@ -1,7 +1,10 @@
+const snapshot = box => JSON.stringify([box.formation, box.lineup]);
+export const snapshotLineups = slide => new Map(slide.textBoxes.filter(b => b.kind === 'lineup').map(b => [b.id, snapshot(b)]));
+export const matchesSnapshot = (snapshots, box) => snapshots?.get(box.id) === snapshot(box);
+
 // Pointer gestures only. The editor owns assignments, undo and persistence.
 export function createLineupDrag({ getRoot, getModel, commit }) {
   let drag = null, blockedClickUntil = 0;
-  const snapshot = box => JSON.stringify([box?.formation, box?.lineup]);
   const scope = model => `${model.meetingType}:${model.dateValue}:${model.slides[model.slideIndex]?.id}`;
   function cancel() {
     if (!drag) return false;
@@ -16,6 +19,7 @@ export function createLineupDrag({ getRoot, getModel, commit }) {
   }
   function down(event) {
     if (event.button !== 0 || event.isPrimary === false) return false;
+    blockedClickUntil = 0;
     const source = event.target.closest('[data-lineup-slot].is-filled');
     const root = getRoot();
     if (!source || !root?.contains(source)) return false;
@@ -25,8 +29,7 @@ export function createLineupDrag({ getRoot, getModel, commit }) {
     cancel();
     drag = { source, pointer: event.pointerId, x: event.clientX, y: event.clientY,
       scope: scope(model), boxId: box.id, slot: source.dataset.lineupSlot,
-      playerId: box.lineup[source.dataset.lineupSlot], formation: box.formation,
-      assignments: JSON.stringify(box.lineup), targets: new Map(slide.textBoxes.filter(b => b.kind === 'lineup').map(b => [b.id, snapshot(b)])), moved: false };
+      playerId: box.lineup[source.dataset.lineupSlot], targets: snapshotLineups(slide), moved: false };
     return true;
   }
   function move(event) {
@@ -63,13 +66,13 @@ export function createLineupDrag({ getRoot, getModel, commit }) {
     const model = getModel(), slide = model.slides[model.slideIndex];
     const box = slide?.textBoxes?.find(b => b.id === pending.boxId);
     if (model.presenting || slide?.readOnly || scope(model) !== pending.scope || !box ||
-        box.formation !== pending.formation || JSON.stringify(box.lineup) !== pending.assignments) return;
+        !matchesSnapshot(pending.targets, box)) return;
     const targetBox = slide.textBoxes?.find(b => b.id === destinationBoard && b.kind === 'lineup');
-    if (!targetBox || pending.targets.get(targetBox.id) !== snapshot(targetBox)) return;
+    if (!targetBox || !matchesSnapshot(pending.targets, targetBox)) return;
     commit(slide, box, destination, pending.playerId, targetBox, pending.slot);
   }
-  function consumeClick() {
-    if (Date.now() > blockedClickUntil) return false;
+  function consumeClick(event) {
+    if (!event.detail || Date.now() > blockedClickUntil) return false;
     blockedClickUntil = 0;
     return true;
   }

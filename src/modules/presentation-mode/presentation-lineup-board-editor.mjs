@@ -1,4 +1,4 @@
-import { createLineupDrag } from './presentation-lineup-drag.mjs';
+import { createLineupDrag, snapshotLineups, matchesSnapshot } from './presentation-lineup-drag.mjs';
 import { getLineupBoardFormation, remapLineupBoard } from './presentation-lineup-formations.mjs';
 import { syncLineupFormationPreviews } from './presentation-player-library.mjs';
 import { lineupBoardColors, lineupBoardColor, normalizeLineupBoard, assignLineupBoardPlayer, escapeLineupHtml as esc, lineupInitials } from './presentation-lineup-board.mjs';
@@ -18,12 +18,28 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     const box = valid && slide.textBoxes?.find(b => b.id === target.box && b.kind === 'lineup');
     return { model, slide, box };
   }
-  function close() {
+  function positionButton(box, slot) {
+    return [...getRoot().querySelectorAll('button[data-lineup-slot]')].find(el => el.dataset.lineupBoard === box && el.dataset.lineupSlot === slot);
+  }
+  function announce(message) {
+    const root = getRoot();
+    root.querySelector('.presentation-lineup-notice')?.remove();
+    const notice = root.ownerDocument.createElement('div');
+    notice.className = 'presentation-lineup-notice';
+    notice.setAttribute('role', 'status');
+    root.append(notice);
+    notice.textContent = message;
+    setTimeout(() => notice.remove(), 1800);
+  }
+  function close(restoreFocus = true) {
     drag.cancel();
     const previous = target; target = null;
     getRoot()?.querySelector('[data-lineup-picker]')?.remove();
-    getRoot()?.querySelectorAll('.is-lineup-editing').forEach(e => e.classList.remove('is-lineup-editing'));
-    if (previous) [...(getRoot()?.querySelectorAll('[data-lineup-slot]') || [])].find(e => e.dataset.lineupBoard === previous.box && e.dataset.lineupSlot === previous.slot)?.focus();
+    getRoot()?.querySelectorAll('.is-lineup-editing').forEach(e => {
+      e.classList.remove('is-lineup-editing');
+      e.setAttribute('aria-pressed', 'false');
+    });
+    if (previous && restoreFocus) positionButton(previous.box, previous.slot)?.focus({ preventScroll: true });
   }
   function sync() {
     drag.sync();
@@ -31,7 +47,11 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     const { model, box } = context();
     if (!box) { if (target) close(); return; }
     const root = getRoot();
-    root.querySelectorAll('[data-lineup-slot]').forEach(e => e.classList.toggle('is-lineup-editing', e.dataset.lineupBoard === box.id && e.dataset.lineupSlot === target.slot));
+    root.querySelectorAll('button[data-lineup-slot]').forEach(e => {
+      const picked = e.dataset.lineupBoard === box.id && e.dataset.lineupSlot === target.slot;
+      e.classList.toggle('is-lineup-editing', picked);
+      e.setAttribute('aria-pressed', String(picked));
+    });
     let dialog = root.querySelector('[data-lineup-picker]');
     const key = JSON.stringify([target, box.formation, box.lineup, model.presentationPlayers]);
     if (dialog?.dataset.key === key) return;
@@ -41,9 +61,22 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     dialog.setAttribute('aria-label', 'Choose lineup player');
     const slots = getLineupBoardFormation(box.formation).slots;
     const assignments = normalizeLineupBoard(box.lineup, box.formation);
+    const roster = new Set(model.presentationPlayers.map(player => player.id));
+    const count = Object.values(assignments).filter(id => roster.has(id)).length;
     const slot = slots.find(s => s.id === target.slot);
-    dialog.innerHTML = `<header><div><small>${lineupBoardColor(box)} · ${Object.keys(assignments).length}/11</small><h2>${esc(slot.label)} <span>Choose player</span></h2></div><button type="button" data-lineup-done aria-label="Close player selection">×</button></header>
-      <p>Choose a player. The next empty position opens automatically.</p>
+    if (!slot || (target.picked && target.picked !== assignments[slot.id])) { close(); return; }
+    const selecting = target.picked && !target.expand;
+    if (selecting) {
+      // Leave both pitches accessible for the next click. Use a compact action on narrow screens.
+      const width = root.ownerDocument.documentElement.clientWidth;
+      const boards = [...root.querySelectorAll('.presentation-lineup-board')].map(el => el.getBoundingClientRect());
+      const room = Math.min(...boards.map(rect => Number(box.x) > 40 ? rect.left : width - rect.right)) - 28;
+      dialog.classList.add('is-selecting');
+      if (room >= 184) dialog.style.width = Math.min(352, room) + 'px';
+      else dialog.classList.add('is-compact');
+    }
+    dialog.innerHTML = `<header><div><small>${lineupBoardColor(box)} · ${count}/11</small><h2>${esc(slot.label)} <span>Choose player</span></h2></div><button type="button" data-lineup-expand>Change player</button><button type="button" data-lineup-done aria-label="Close player selection">×</button></header>
+      <p>${selecting ? 'Select another position to move or swap, or choose a replacement.' : 'Choose a player. The next empty position opens automatically.'}</p>
       <p role="alert" data-lineup-save-status></p><input type="search" value="${esc(query)}" data-lineup-search placeholder="Search players" aria-label="Search lineup players">
       <div class="presentation-lineup-picker-list">${(model.presentationPlayers || []).map(p => {
         const used = slots.find(s => assignments[s.id] === p.id);
@@ -61,7 +94,8 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     root.append(dialog); dialog.show();
     const search = dialog.querySelector('input');
     search.dispatchEvent(new root.ownerDocument.defaultView.Event('input', { bubbles: true }));
-    search.focus();
+    if (selecting) positionButton(box.id, slot.id)?.focus({ preventScroll: true });
+    else search.focus();
   }
   function insert(count) {
     const { model, slide } = context();
@@ -97,7 +131,7 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
       if (status) status.textContent = message;
     };
     if (!sameBoard) {
-      if (replacedPlayer === playerId) return;
+      if (replacedPlayer === playerId) { failure('This player is already in both positions.'); return; }
       if (Object.entries(destination).some(([id, value]) => id !== slot && value === playerId)
           || (replacedPlayer && Object.entries(source).some(([id, value]) => id !== sourceSlot && value === replacedPlayer))) {
         failure('This player already has a position in that lineup. Move them there first.'); return;
@@ -111,22 +145,46 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     catch { failure(); return; }
     const saved = context().slide?.textBoxes || [];
     if ([...changes].some(([id, lineup]) => JSON.stringify(saved.find(b => b.id === id)?.lineup) !== JSON.stringify(lineup))) { failure(); return; }
+    const first = positionButton(box.id, sourceSlot)?.title;
+    const second = positionButton(targetBox.id, slot)?.title;
     close(); select(slide.id, targetBox.id); render();
+    positionButton(targetBox.id, slot)?.focus({ preventScroll: true });
+    announce(replacedPlayer ? `${first} ↔ ${second}` : `${first} → ${lineupBoardColor(targetBox)} · ${second}`);
   }
   function click(event) {
-    if (drag.consumeClick()) { event.preventDefault(); return true; }
-    const el = event.target.closest('[data-lineup-insert],[data-lineup-slot],[data-lineup-player],[data-lineup-clear],[data-lineup-done]');
-    if (!el) return false;
+    if (drag.consumeClick(event)) { event.preventDefault(); return true; }
+    const el = event.target.closest('[data-lineup-insert],[data-lineup-slot],[data-lineup-player],[data-lineup-clear],[data-lineup-done],[data-lineup-expand]');
+    if (!el) {
+      if (target && !event.target.closest('[data-lineup-picker]')) close(false);
+      return false;
+    }
     const { model, slide, box } = context();
     if (model.presenting || slide?.readOnly) return false;
     if (el.hasAttribute('data-lineup-insert')) { insert(el.dataset.lineupInsert === '2' ? 2 : 1); return true; }
     if (el.hasAttribute('data-lineup-done')) { close(); return true; }
+    if (el.hasAttribute('data-lineup-expand') && target) { target.expand = true; sync(); return true; }
     if (el.hasAttribute('data-lineup-slot')) {
       query = '';
-      target = { date: model.dateValue, meetingType: model.meetingType, slide: slide.id, box: el.dataset.lineupBoard, slot: el.dataset.lineupSlot };
+      const destination = slide.textBoxes.find(b => b.kind === 'lineup' && b.id === el.dataset.lineupBoard);
+      const slot = el.dataset.lineupSlot;
+      if (!destination) return true;
+      if (box && target.picked) {
+        if (box.id === destination.id && slot === target.slot) { close(); return true; }
+        if (!matchesSnapshot(target.snapshot, box) || !matchesSnapshot(target.snapshot, destination)) {
+          close(); render(); announce('Lineup changed. Select a player again.'); return true;
+        }
+        movePlayer(slide, box, slot, target.picked, destination, target.slot);
+        return true;
+      }
+      const picked = destination.lineup[slot];
+      target = { date: model.dateValue, meetingType: model.meetingType, slide: slide.id, box: destination.id, slot, picked,
+        snapshot: picked ? snapshotLineups(slide) : null };
       select(slide.id, target.box); sync(); return true;
     }
     if (!box) { close(); return true; }
+    if (target.picked && !matchesSnapshot(target.snapshot, box)) {
+      close(); render(); announce('Lineup changed. Select a player again.'); return true;
+    }
     const playerId = el.dataset.lineupPlayer || '';
     if (playerId && !model.presentationPlayers.some(p => p.id === playerId)) return true;
     const next = assignLineupBoardPlayer(box.lineup, target.slot, playerId, box.formation);
@@ -136,6 +194,7 @@ export function createLineupBoardEditor({ getRoot, getModel, updateBoxes, select
     const saved = context().box;
     if (JSON.stringify(normalizeLineupBoard(saved?.lineup, box.formation)) !== JSON.stringify(next)) { report('This selection could not be saved. Keep the picker open and try again.'); return true; }
     query = '';
+    target.picked = null; target.snapshot = null;
     if (playerId) {
       const empty = getLineupBoardFormation(box.formation).slots.find(s => !next[s.id]);
       if (empty) target.slot = empty.id;

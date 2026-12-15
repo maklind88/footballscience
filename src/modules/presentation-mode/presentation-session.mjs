@@ -1,0 +1,183 @@
+import { bindBuildUpDrag, buildUpLabels, updateBuildUp } from "./presentation-build-up.mjs";
+import { createCoachNotes } from "./presentation-coach-notes.mjs";
+import { openSessionCheck, sessionCheck, skipVideo } from "./presentation-session-check.mjs";
+
+const last = buildUpLabels.length - 1;
+const defaults = { pitch: "#174940", paths: true, names: true };
+
+export function createPresentationSession({ win, documentRef, getScope, read, render, motion, go, start, saveBuildUp }) {
+  const notes = createCoachNotes({ win, getScope });
+  let model, root, review, detach;
+  let presenter = false, step = 0, key = "", missing = new Set(), settings = defaults;
+  const slide = () => model?.slides[model.slideIndex];
+  const tactical = () => slide()?.infoSlide?.layout === "build-up";
+
+  function reset() {
+    detach?.();
+    detach = null;
+    review?.close();
+    review = null;
+    notes.beforeRender(root);
+    root = model = null;
+    presenter = false;
+    missing = new Set();
+    settings = defaults;
+    key = "";
+  }
+
+  function beforeRender(currentRoot, next) {
+    detach?.();
+    detach = null;
+    notes.beforeRender(currentRoot);
+    if (!next.presenting) {
+      presenter = false;
+      missing.clear();
+    }
+    const current = next.slides[next.slideIndex];
+    const id = JSON.stringify([next.dateValue, next.meetingType, current?.id, next.presenting]);
+    if (key !== id) step = 0;
+    key = id;
+    next.presenter = presenter;
+    next.buildStep = step;
+    if (missing.size && current?.textBoxes) {
+      current.textBoxes = current.textBoxes.filter(box => box.kind !== "video" || box.mediaSrc || !missing.has(box.mediaId));
+    }
+  }
+
+  function findSlide(direction, index = model.slideIndex + direction) {
+    while (index >= 0 && index < model.slides.length) {
+      if (!skipVideo(model.slides[index], missing)) return index;
+      index += direction;
+    }
+    return -1;
+  }
+
+  // Reordering only replaces the footer. Keep the mounted pitch and its edit baseline.
+  function syncOrder(next) {
+    const current = slide();
+    model = { ...next, slides: next.slides.map(item => item.id === current.id ? current : item) };
+  }
+
+  function boundary(direction) {
+    const index = findSlide(direction, direction === 1 ? 0 : model.slides.length - 1);
+    if (index >= 0) go(index);
+  }
+
+  function sync() {
+    if (!model.presenting) return;
+    const { cursor, total } = motion.status();
+    const build = tactical();
+    const more = build && step < last;
+    const next = model.slides[findSlide(1)];
+    const nextTitle = next?.infoSlide?.layout === "build-up" ? "Build-up · " + buildUpLabels[0] : next?.infoSlide?.title || next?.label;
+    const nextLabel = more ? buildUpLabels[step + 1] : cursor < total ? "Click " + (cursor + 1) : nextTitle;
+    const progress = root.querySelector("[data-session-progress]");
+    if (progress) progress.textContent = build ? `${buildUpLabels[step]} · ${step + 1}/${last + 1}` : "";
+    const replay = root.querySelector("[data-session-replay]");
+    if (replay) replay.hidden = !build || step === 0;
+    const prev = root.querySelector("[data-presentation-prev]");
+    const forward = root.querySelector("[data-presentation-next]");
+    if (prev) prev.disabled = !cursor && !step && findSlide(-1) < 0;
+    if (forward) forward.disabled = !more && cursor === total && !next;
+    if (build && forward) forward.title = more ? "Next click · " + nextLabel : "Next slide";
+    if (build && prev) prev.title = step > 0 ? "Previous step" : "Previous slide";
+    if (presenter) notes.mount(root, {
+      dateValue: model.dateValue, meetingType: model.meetingType, slideId: slide()?.id,
+      step: cursor ? `${step}.click-${cursor}` : step, next: nextLabel,
+    });
+  }
+
+  function mount(currentRoot, currentModel) {
+    root = currentRoot;
+    model = currentModel;
+    if (review?.dialog.isConnected) review.refresh();
+    const current = slide();
+    if (model.presenting && (tactical() || current?.textBoxes?.some(box => box.kind === "lineup"))) {
+      const shell = root.querySelector("[data-presentation-mode-shell]");
+      shell.style.setProperty("--session-pitch", settings.pitch);
+      shell.classList.toggle("is-names-hidden", !settings.names);
+      shell.classList.toggle("is-paths-hidden", !settings.paths);
+    }
+    if (tactical() && !model.presenting && !current.readOnly && !model.shapeDrawTool) {
+      detach = bindBuildUpDrag({
+        root, step, data: current.infoSlide.buildUp,
+        onChange(data) {
+          try {
+            if (saveBuildUp(current.id, current.infoSlide.buildUp, data)) {
+              current.infoSlide.buildUp = data;
+              return true;
+            }
+          } catch { /* The pitch restores its previous coordinates on failure. */ }
+          const warning = documentRef.createElement("div");
+          warning.className = "presentation-lineup-notice";
+          warning.setAttribute("role", "alert");
+          warning.textContent = "Move not saved. Check this slide and try again.";
+          root.append(warning);
+          win.setTimeout(() => warning.remove(), 5000);
+          return false;
+        },
+      });
+    }
+    sync();
+  }
+
+  function setStep(index) {
+    if (!tactical() || !Number.isInteger(index) || index < 0 || index > last) return false;
+    const from = step;
+    model.buildStep = step = index;
+    updateBuildUp(root, { step, from, presenting: model.presenting, data: slide().infoSlide.buildUp });
+    sync();
+    return true;
+  }
+
+  function advance(direction, keyboard = false) {
+    if (model.presenting && direction < 0 && motion.step(-1)) return sync();
+    if ((model.presenting || keyboard) && setStep(step + direction)) return;
+    if (model.presenting && direction > 0 && motion.step()) return sync();
+    const next = findSlide(direction);
+    if (next >= 0) {
+      go(next);
+      if (direction < 0 && model.presenting && tactical()) setStep(last);
+    }
+  }
+
+  function click(event) {
+    const target = event.target;
+    if (target.closest("[data-coach-notes]")) return true;
+    if (model.presenting && target.closest("[data-session-switch]")) {
+      presenter = !presenter;
+      render();
+      return true;
+    }
+    if (model.presenting && target.closest("[data-session-replay]")) {
+      motion.stop();
+      motion.mount(root, model);
+      return setStep(0);
+    }
+    const action = target.closest("[data-build-step]")?.dataset.buildStep;
+    if (!action || model.presenting) return false;
+    return setStep(action === "back" ? step - 1 : action === "next" ? step + 1 : action === "replay" ? 0 : Number(action));
+  }
+
+  function begin() {
+    const report = sessionCheck(read());
+    if (!report.special && !report.missing.size && !report.pending.size) return start();
+    review = openSessionCheck({
+      documentRef, read, settings,
+      onStart(showNotes, skipped, options) {
+        review = null;
+        if (skipVideo(slide(), skipped)) {
+          const index = model.slides.findIndex(item => !skipVideo(item, skipped));
+          if (index < 0) return;
+          go(index);
+        }
+        presenter = showNotes;
+        missing = skipped;
+        settings = options;
+        start();
+      },
+    });
+  }
+
+  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary };
+}

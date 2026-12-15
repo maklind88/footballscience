@@ -14,6 +14,7 @@ const modularStorageSourcePaths = Object.freeze([
   "src/core/platform-navigation-bindings.mjs",
   "src/modules/home/dashboard-runtime-controller.mjs",
   "src/modules/presentation-mode/presentation-mode-controller.mjs",
+  "src/modules/presentation-mode/presentation-coach-notes.mjs",
   "src/modules/exercise-library/exercise-library-state.mjs",
   "src/modules/session-planner/session-planner-autosave.mjs",
   "src/modules/session-planner/session-planner-text-drafts.mjs",
@@ -43,6 +44,7 @@ const approvedLocalOnlyStorageKeys = Object.freeze({
   "football-periodization-text-drafts-v1": "per-tab, user-scoped Periodization text recovery draft; never shared or central-synced",
   "football-player-profile-text-drafts-v1": "per-tab, user-scoped Player Profiles text recovery draft; never shared or central-synced",
   "football-presentation-text-drafts-v1": "per-tab, user-scoped Presentation text recovery draft; never shared or central-synced",
+  "football-presentation-coach-notes-v1": "private presenter notes scoped to a user and tab, excluded from shared decks and central sync",
 });
 
 const failures = [];

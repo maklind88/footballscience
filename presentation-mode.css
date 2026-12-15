@@ -18,6 +18,9 @@
 @import url("./src/modules/presentation-mode/presentation-object-tools.css");
 @import url("./src/modules/presentation-mode/presentation-text-editing.css");
 @import url("./src/modules/presentation-mode/presentation-inline-text.css");
+@import url("./src/modules/presentation-mode/presentation-build-up.css");
+@import url("./src/modules/presentation-mode/presentation-coach-notes.css");
+@import url("./src/modules/presentation-mode/presentation-session.css");
 
 .dashboard-presentation-band {
   grid-column: 1 / -1;

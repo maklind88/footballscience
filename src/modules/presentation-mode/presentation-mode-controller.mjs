@@ -9,7 +9,9 @@ import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./prese
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { availableSlideTemplates, getSlideTemplateDefaults, slideTemplateOptions } from "./presentation-slide-templates.mjs";
 import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
-import { normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
+import { createLineupBoardPair, normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
+import { normalizeBuildUp } from "./presentation-build-up.mjs";
+import { createPresentationSession } from "./presentation-session.mjs";
 import { createLineupBoardEditor } from "./presentation-lineup-board-editor.mjs";
 import { selectedDeletionTarget, syncObjectDeleteControl } from "./presentation-object-deletion.mjs";
 import { normalizeMotion, createMotionPlayback } from "./presentation-motion.mjs";
@@ -78,6 +80,7 @@ const infoSlideMergeFields = [
   "matchSquadPlayerIds",
   "formation",
   "lineup",
+  "buildUp",
   "setPiecePlayId",
   "setPieceVariantId",
   "mediaKind",
@@ -545,6 +548,7 @@ function normalizeInfoSlide(slide = {}, index = 0, dateValue = "", meetingType =
         : [],
     formation: layout === "starting-xi" ? normalizeLineupFormation(slide.formation) : "",
     lineup: layout === "starting-xi" ? normalizeLineupAssignments(slide.lineup) : {},
+    ...(layout === "build-up" ? { buildUp: normalizeBuildUp(slide.buildUp) } : {}),
     setPiecePlayId: layout === "set-piece" ? String(slide.setPiecePlayId || slide.playId || "").trim().slice(0, 120) : "",
     setPieceVariantId: layout === "set-piece" ? String(slide.setPieceVariantId || slide.variantId || "").trim().slice(0, 120) : "",
     mediaKind,
@@ -1066,6 +1070,24 @@ export function createPresentationModeController(dependencies = {}) {
     },
   });
   let renderedModel = null;
+  const playbackSession = createPresentationSession({
+    win, documentRef, getScope: dependencies.getDraftScope, read: buildModel, render,
+    motion: motionPlayback, go: goToSlide, start: startFullscreen, saveBuildUp,
+  });
+
+  function saveBuildUp(id, previous, data) {
+    const slide = buildModel().slides[state.slideIndex];
+    if (state.presenting || slide?.id !== id || slide.readOnly || slide.infoSlide?.layout !== "build-up") return false;
+    const next = normalizeBuildUp(data);
+    writeDeckForDate(state.dateValue, deck => ({
+      ...deck,
+      infoSlides: deck.infoSlides.map(item => item.id === id && JSON.stringify(item.buildUp) === JSON.stringify(previous)
+        ? markInfoSlideFieldsUpdatedAt({ ...item, buildUp: next }, ["buildUp"])
+        : item),
+    }));
+    syncHistoryControls();
+    return JSON.stringify(getDeckForDate().infoSlides.find(item => item.id === id)?.buildUp) === JSON.stringify(next);
+  }
   let pendingDragRender = false;
   let stageResizeObserver = null;
   let stageMetricsFrame = 0;
@@ -1876,7 +1898,8 @@ export function createPresentationModeController(dependencies = {}) {
           {
             id: infoSlide.id,
             type: slideType,
-            label: getSlideLabel(infoSlide.title, index ? `Slide ${index + 1}` : fallbackLabel),
+            label: infoSlide.layout === "build-up" && infoSlide.title === getSlideTemplateDefaults("build-up").title
+              ? "Build-up" : getSlideLabel(infoSlide.title, index ? `Slide ${index + 1}` : fallbackLabel),
             infoSlide,
           },
           { accentColor: infoSlide.accentColor, textColor: infoSlide.textColor }
@@ -2222,6 +2245,7 @@ export function createPresentationModeController(dependencies = {}) {
     const copyKey = slideActionKey(model.slides[model.slideIndex]?.id);
     if (slideCopyDates.has(copyKey)) model.sendDateValue = slideCopyDates.get(copyKey);
     const retainedText = textEditing.beforeRender();
+    playbackSession.beforeRender(currentRoot, model);
     const slide = model.slides[model.slideIndex];
     const retainedExercise = exercisePlayback.retain(
       slide?.type === "block" ? slide.block : null,
@@ -2246,6 +2270,7 @@ export function createPresentationModeController(dependencies = {}) {
     schedulePresentingTextFit();
     scheduleLeaderboardRefresh(model);
     motionPlayback.mount(currentRoot, model);
+    playbackSession.mount(currentRoot, model);
   }
 
   let activeSetPieceRouteIds = new Set();
@@ -2479,6 +2504,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function open(dateValue = "", meetingType = "team", options = {}) {
+    playbackSession.reset();
     cancelSlideDialog?.();
     cancelSlideDialog = null;
     objectTools.cancel(); motionPlayback.stop();
@@ -2520,6 +2546,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function close() {
+    playbackSession.reset();
     inlineText.clear();
     cancelSlideDialog?.();
     cancelSlideDialog = null;
@@ -3952,7 +3979,8 @@ export function createPresentationModeController(dependencies = {}) {
         const infoSlide = normalizeInfoSlide({ ...getSlideTemplateDefaults(layout), id, title,
           setPiecePlayId: playId, setPieceVariantId: variantId }, 0, dateValue, meetingType);
         const previewDeck = { ...getDeckForDate(), infoSlides: [infoSlide], slideOrder: [],
-          slideStyles: { [id]: inheritedStyle }, shapes: {}, textBoxes: {}, textFieldStyles: {}, textOverrides: {} };
+          slideStyles: { [id]: inheritedStyle }, shapes: {}, textFieldStyles: {}, textOverrides: {},
+          textBoxes: layout === "lineups" ? { [id]: createLineupBoardPair(id) } : {} };
         const slide = buildSlides(previewDeck, {}, dateValue, model.matchContext).find(item => item.id === id);
         return renderer.renderActiveSlide({ ...model, presenting: true, activeTextTarget: null,
           slides: [slide], slideIndex: 0 });
@@ -4016,6 +4044,7 @@ export function createPresentationModeController(dependencies = {}) {
       return {
         ...deck,
         infoSlides: [...deck.infoSlides, nextSlide],
+        ...(nextSlide.layout === "lineups" ? { textBoxes: { ...deck.textBoxes, [nextId]: createLineupBoardPair(nextId) } } : {}),
         slideStyles: options.style ? { ...deck.slideStyles, [nextId]: options.style } : deck.slideStyles,
         slideOrder: normalizeSlideOrder(nextSlideOrder),
       };
@@ -4031,7 +4060,8 @@ export function createPresentationModeController(dependencies = {}) {
           : nextSlide?.type === "leaderboard"
             ? "leaderboard.title"
             : "info.title";
-    state.activeTextTarget = nextId ? { field: activeField, infoId: nextId, slideId: nextId } : null;
+    state.activeTextTarget = nextId && !["lineups", "build-up"].includes(templateDefaults.layout)
+      ? { field: activeField, infoId: nextId, slideId: nextId } : null;
     state.editorOpen = false;
     render();
     focusActiveTextElement();
@@ -4177,6 +4207,7 @@ export function createPresentationModeController(dependencies = {}) {
       // Keep the active canvas (including video/playback) mounted during an order-only edit.
       footer.outerHTML = renderer.renderFooter(nextModel);
       renderedModel = nextModel;
+      playbackSession.syncOrder(nextModel);
       const nav = root.querySelector(".presentation-slide-tabs");
       if (nav) nav.scrollLeft = scrollLeft;
       const focusIndex = nextModel.slides.findIndex((slide) => slide.id === focusedId);
@@ -5138,6 +5169,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
+    if (playbackSession.click(event)) return;
     if (stylePanel.handle(event)) return;
     if (themePanel.handle(event)) return;
     if (colorPanel.handle(event)) return;
@@ -5145,7 +5177,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (lineupEditor.click(event)) return;
     if (objectTools.click(event)) return;
     if (state.presenting && event.target.closest('.presentation-slide') && !event.target.closest('button,video,a,input:not([readonly]),select,[data-session-readonly-playback]')) {
-      if (!motionPlayback.step()) goToSlide(state.slideIndex + 1);
+      playbackSession.advance(1);
       return;
     }
     const setPiecePhaseButton = event.target.closest("[data-presentation-set-piece-phase]");
@@ -5182,11 +5214,11 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (event.target.closest("[data-presentation-next]")) {
-      if (!state.presenting || !motionPlayback.step()) goToSlide(state.slideIndex + 1);
+      playbackSession.advance(1);
       return;
     }
     if (event.target.closest("[data-presentation-prev]")) {
-      if (!state.presenting || !motionPlayback.step(-1)) goToSlide(state.slideIndex - 1);
+      playbackSession.advance(-1);
       return;
     }
     if (event.target.closest("[data-presentation-close]")) {
@@ -5194,7 +5226,8 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     if (event.target.closest("[data-presentation-start]")) {
-      startFullscreen();
+      textEditing.leave();
+      playbackSession.begin();
       return;
     }
     if (event.target.closest("[data-presentation-print-match-squad]")) {
@@ -5340,6 +5373,8 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function handleTextActivation(event) {
+    if (event.target.closest?.("[data-coach-notes], [data-session-switch], [data-session-replay], [data-build-step]")) return;
+    if (!state.shapeDrawTool && event.target.closest?.("[data-build-up]")) return;
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
     }
@@ -5672,6 +5707,12 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function handleKeydown(event) {
+    if (event.target.closest?.(".presentation-session-check, [data-coach-notes]")) {
+      if (event.key === "Escape" && state.presenting) exitFullscreen();
+      return;
+    }
+    if (event.target.closest?.("[data-build-token]") && !state.presenting && event.key.startsWith("Arrow")) return;
+    if ([" ", "Enter"].includes(event.key) && event.target.closest?.("[data-lineup-slot], [data-build-step], .presentation-footer-nav button")) return;
     if (state.isOpen && inlineText.handle(event)) return;
     if (event.target.closest?.("[data-presentation-draft-recovery], [data-presentation-undo-choice]")) return;
     if (event.key === "Escape" && lineupEditor.escape()) { event.preventDefault(); return; }
@@ -5759,22 +5800,22 @@ export function createPresentationModeController(dependencies = {}) {
     }
     if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
       event.preventDefault();
-      if (!state.presenting || !motionPlayback.step()) goToSlide(state.slideIndex + 1);
+      playbackSession.advance(1, true);
       return;
     }
     if (event.key === "ArrowLeft" || event.key === "PageUp") {
       event.preventDefault();
-      if (!state.presenting || !motionPlayback.step(-1)) goToSlide(state.slideIndex - 1);
+      playbackSession.advance(-1, true);
       return;
     }
     if (event.key === "Home") {
       event.preventDefault();
-      goToSlide(0);
+      playbackSession.boundary(1);
       return;
     }
     if (event.key === "End") {
       event.preventDefault();
-      goToSlide(buildModel().slides.length - 1);
+      playbackSession.boundary(-1);
     }
   }
 

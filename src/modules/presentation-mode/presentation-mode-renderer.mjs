@@ -8,6 +8,7 @@ import { createPresentationOverviewRenderer } from "./presentation-overview-rend
 import { renderPresentationToolIcon } from "./presentation-toolbar-icons.mjs";
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
+import { renderBuildUp } from "./presentation-build-up.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
 import {
   periodizationPhaseLibrary,
@@ -534,7 +535,10 @@ export function createPresentationModeRenderer(options = {}) {
   function renderFooter(model = {}) {
     return `
       <footer class="presentation-footer-nav">
-        ${model.presenting ? "" : renderSlideNav(model.slides, model.slideIndex)}
+        ${model.presenting ? `
+          <button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>
+          <span data-session-progress></span>
+          <button type="button" data-session-replay hidden>Replay</button>` : renderSlideNav(model.slides, model.slideIndex)}
         <div class="presentation-footer-pager">
           <button type="button" class="presentation-nav-button" data-presentation-prev ${model.slideIndex <= 0 ? "disabled" : ""} aria-label="Previous slide" title="Previous slide">&larr;</button>
           <div class="presentation-progress">
@@ -919,6 +923,9 @@ export function createPresentationModeRenderer(options = {}) {
 
   function renderInfoSlide(model = {}, slide = {}) {
     const infoSlide = slide.infoSlide || {};
+    if (infoSlide.layout === "lineups") return renderSlideFrame(model, { ...slide, type: "lineups" });
+    if (infoSlide.layout === "build-up") return renderSlideFrame(model, { ...slide, type: "build-up" },
+      renderBuildUp({ step: model.buildStep, data: infoSlide.buildUp, presenting: model.presenting, title: infoSlide.title }));
     const slideStyle = normalizePresentationSlideStyle(slide.style, {
       accentColor: infoSlide.accentColor,
       textColor: infoSlide.textColor,
@@ -1468,11 +1475,12 @@ export function createPresentationModeRenderer(options = {}) {
 
   function render(model = {}) {
     return `
-      <section class="presentation-mode-shell${model.presenting ? " is-presenting" : ""}${model.textToolbarOpen ? " is-text-toolbar-open" : ""}${model.shapeDrawTool ? " is-shape-tool-active" : ""}" data-presentation-mode-shell>
+      <section class="presentation-mode-shell${model.presenting ? " is-presenting" : ""}${model.presenter ? " is-presenter" : ""}${model.textToolbarOpen ? " is-text-toolbar-open" : ""}${model.shapeDrawTool ? " is-shape-tool-active" : ""}" data-presentation-mode-shell>
         ${renderControlBar(model)}
         <div class="presentation-stage" data-presentation-stage>
           ${renderActiveSlide(model)}
         </div>
+        ${model.presenter ? '<aside class="presentation-coach-notes" data-coach-notes></aside>' : ""}
         ${renderContextMenu(model)}
         ${renderFooter(model)}
       </section>

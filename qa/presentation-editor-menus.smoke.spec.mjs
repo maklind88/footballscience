@@ -20,7 +20,7 @@ async function open(page, viewport = { width: 1414, height: 763 }) {
 }
 async function choose(page, layout) {
   await page.getByLabel('Choose new slide layout', { exact: true }).click();
-  await page.locator(`[data-category="${["match-squad","starting-xi","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
+  await page.locator(`[data-category="${["match-squad","starting-xi","lineups","build-up","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
   await page.locator(`[data-presentation-add-info="${layout}"]`).click();
 }
 const name = page => page.getByRole('textbox', { name: 'Slide name', exact: true });
@@ -138,7 +138,7 @@ for (const width of [1414, 1024, 390]) {
     expect(bounds.x+bounds.width).toBeLessThanOrEqual(width); expect(bounds.y+bounds.height).toBeLessThanOrEqual(754);
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     for (const layout of ['title', 'blank', 'set-piece', 'split']) {
-      await page.locator(`[data-category="${["match-squad","starting-xi","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
+      await page.locator(`[data-category="${["match-squad","starting-xi","lineups","build-up","set-piece","leaderboard"].includes(layout) ? "football" : "content"}"]`).click();
       await page.locator(`[data-presentation-add-info="${layout}"]`).click();
       await expect(page.locator(`[data-presentation-add-info="${layout}"]`)).toHaveAttribute('aria-pressed','true');
     }

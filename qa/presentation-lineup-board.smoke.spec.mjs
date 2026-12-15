@@ -390,6 +390,56 @@ test('cross-lineup drops retain both teams when duplicates or a concurrent desti
   expect(await assignments(page)).toEqual([{gk:'p1'},{gk:'p3',lb:'p2'}]);
 });
 
+test('selecting a player supports keyboard swaps and touch-friendly two-click moves on either pitch', async ({page}) => {
+  await open(page); await insert(page);
+  const slot = (index, id) => board(page).nth(index).locator(`[data-lineup-slot="${id}"]`);
+  const count = index => board(page).nth(index).locator('.presentation-lineup-count');
+  await expect(count(0)).toHaveText('0/11');
+  await slot(0, 'gk').click(); await choose(page, 'p1'); await choose(page, 'p2'); await page.keyboard.press('Escape');
+  await slot(1, 'gk').click(); await choose(page, 'p3'); await page.keyboard.press('Escape');
+  await expect(count(0)).toHaveText('2/11');
+  await slot(0, 'gk').press('Enter');
+  await expect(slot(0, 'gk')).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('Tab');
+  await expect(slot(0, 'lb')).toBeFocused();
+  await page.keyboard.press('Space');
+  expect(await assignments(page)).toEqual([{gk:'p2',lb:'p1'},{gk:'p3'}]);
+  await expect(slot(0, 'lb')).toBeFocused();
+  await slot(0, 'lb').click(); await slot(1, 'gk').click();
+  expect(await assignments(page)).toEqual([{gk:'p2',lb:'p3'},{gk:'p1'}]);
+  await expect(page.locator('.presentation-lineup-notice')).toContainText('↔');
+  await page.setViewportSize({width:390,height:844});
+  await slot(0, 'lb').click(); await slot(1, 'rb').click();
+  await expect(count(0)).toHaveText('1/11'); await expect(count(1)).toHaveText('2/11');
+  await slot(1,'rb').click(); await page.locator('[data-lineup-expand]').click();
+  await expect(page.locator('[data-lineup-search]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await open(page);
+  expect(await assignments(page)).toEqual([{gk:'p2'},{gk:'p1',rb:'p3'}]);
+});
+
+test('two-click transfers can be cancelled and cannot overwrite a concurrent destination edit', async ({page}) => {
+  await open(page); await insert(page);
+  const source = board(page).first().locator('[data-lineup-slot="gk"]');
+  const destination = board(page).last().locator('[data-lineup-slot="rb"]');
+  await source.click(); await choose(page, 'p1'); await page.keyboard.press('Escape');
+  await source.click(); await page.keyboard.press('Escape');
+  await expect(source).toHaveAttribute('aria-pressed','false');
+  await source.click();
+  await page.evaluate(() => window.controller.writeDeckForDate('2026-11-06', deck => ({
+    ...deck, textBoxes: { ...deck.textBoxes, 'teams-test': deck.textBoxes['teams-test'].map((box,i) => i ? {...box,lineup:{rb:'p2'}} : box) }
+  })));
+  await destination.click();
+  await expect(page.locator('.presentation-lineup-notice')).toContainText('Lineup changed');
+  expect(await assignments(page)).toEqual([{gk:'p1'},{rb:'p2'}]);
+  await source.click(); await page.evaluate(() => window.failWrite=true);
+  await destination.click();
+  await expect(board(page).first().locator('[data-lineup-color-status]')).toContainText('could not be saved');
+  expect(await assignments(page)).toEqual([{gk:'p1'},{rb:'p2'}]);
+  await page.evaluate(() => window.failWrite=false); await destination.click();
+  expect(await assignments(page)).toEqual([{gk:'p2'},{rb:'p1'}]);
+});
+
 test('visible players swap and move with three overlapping boards and repeated bib colors', async ({page}) => {
   await open(page); await insert(page);
   await page.evaluate(() => {

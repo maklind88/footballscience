@@ -1,6 +1,6 @@
 import { renderLayoutPreview } from './presentation-layout-gallery.mjs';
 
-const footballLayouts = new Set(['match-squad', 'starting-xi', 'set-piece', 'leaderboard']);
+const footballLayouts = new Set(['match-squad', 'starting-xi', 'lineups', 'build-up', 'set-piece', 'leaderboard']);
 const guidance = {
   title: 'One headline, centre stage.',
   'title-subtitle': 'A headline with a supporting line.',
@@ -12,6 +12,8 @@ const guidance = {
   blank: 'An empty canvas for your own composition.',
   'match-squad': 'Select players from your squad after adding the slide.',
   'starting-xi': 'Assign players to the eleven positions. Change formation on the slide.',
+  lineups: 'Two teams with independent formations. Drag or select two positions to swap.',
+  'build-up': 'Move players and the ball in each step. Advance one click at a time.',
   'set-piece': 'A live link to your saved routine and variant.',
   leaderboard: 'Current standings for the presentation month.',
 };

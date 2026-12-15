@@ -54,6 +54,18 @@ export const slideTemplateOptions = [
     preview: ["pitch", "cards"],
   },
   {
+    value: "lineups",
+    label: "Lineups",
+    description: "Two teams side by side",
+    preview: ["pitch", "pitch"],
+  },
+  {
+    value: "build-up",
+    label: "Build-up",
+    description: "Three editable tactical steps",
+    preview: ["pitch"],
+  },
+  {
     value: "set-piece",
     label: "Set Piece",
     description: "Linked tactical routine",
@@ -86,6 +98,8 @@ export function getSlideTemplateDefaults(template = "bullets") {
     video: { title: "Video Analysis", body: "- Clip focus\n- Player cues\n- Team principles", fontSize: "44", accentColor: "#facc15", mediaKind: "video" },
     "match-squad": { title: "Match Squad", body: "", fontSize: "48", accentColor: "#22c55e" },
     "starting-xi": { title: "Starting XI", body: "", fontSize: "56", accentColor: "#22c55e" },
+    lineups: { title: "Lineups", body: "", fontSize: "48", accentColor: "#22c55e" },
+    "build-up": { title: "Play through the press", body: "", fontSize: "48", accentColor: "#22c55e" },
     "set-piece": { title: "Set Piece", body: "", fontSize: "56", accentColor: "#22c55e" },
     leaderboard: { title: "Leaderboard", body: "", fontSize: "56", accentColor: "#22c55e" },
     blank: { title: "Blank", body: "", fontSize: "56", accentColor: "#38bdf8" },

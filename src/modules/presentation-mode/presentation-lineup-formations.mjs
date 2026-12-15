@@ -11,12 +11,26 @@ export const lineupBoardSlots = Object.freeze([
   { id: 'lcm', label: '8', x: 29, y: 34 },
   { id: 'rcm', label: '8', x: 71, y: 34 },
   { id: 'lw', label: 'LW', x: 17, y: 13 },
-  { id: 'st', label: '9', x: 50, y: 10 },
+  { id: 'st', label: '9', x: 50, y: 11 },
   { id: 'rw', label: 'RW', x: 83, y: 13 },
 ]);
 
+// Stagger the central midfield three so the five players never share one row of tags.
+function boardSlots(option) {
+  if (option.id === '4-3-3') return lineupBoardSlots;
+  if (option.id !== '3-5-2') return option.slots;
+  const positions = {
+    lcb: [22, 69], cb: [50, 69], rcb: [78, 69], lwb: [12, 48], rwb: [88, 48],
+    lcm: [32, 32], cm: [50, 49], rcm: [68, 32], lst: [31, 12], rst: [69, 12],
+  };
+  return option.slots.map(slot => {
+    const point = positions[slot.id];
+    return point ? { ...slot, x: point[0], y: point[1] } : slot;
+  });
+}
+
 export const lineupBoardFormations = Object.freeze(presentationLineupFormationOptions.map(option => ({
-  ...option, slots: option.id === '4-3-3' ? lineupBoardSlots : option.slots,
+  ...option, slots: boardSlots(option),
 })));
 export function getLineupBoardFormation(id = '4-3-3') {
   return lineupBoardFormations.find(option => option.id === id) || lineupBoardFormations[0];

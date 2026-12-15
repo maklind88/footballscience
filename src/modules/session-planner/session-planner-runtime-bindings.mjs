@@ -5,6 +5,7 @@ import { bindSessionPlannerWorkspaceFormController } from "./session-planner-wor
 import { bindSessionPlannerWorkspaceInputChangeController } from "./session-planner-workspace-input-change-controller.mjs";
 import { createSessionPlannerTextDraftStore } from "./session-planner-text-drafts.mjs";
 import { refreshSessionPlannerWarmUpOverview } from "./session-planner-workspace-renderer.mjs";
+import { shareTacticalBoardFrame } from "./session-planner-chat-share.mjs";
 
 function getLocalState(localUiState = {}) {
   return localUiState.state && typeof localUiState.state === "object" ? localUiState.state : localUiState;
@@ -68,6 +69,7 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     openLeaderboardAward,
     printCurrentSession: runtimeDelegates.printSessionPlannerCurrentSession,
     setTacticalboardOpen: runtimeDelegates.setSessionPlannerTacticalboardOpen,
+    shareTacticalBoard: (button) => shareTacticalBoardFrame(button, getDraftScope),
     updateTacticalPlayerNumber: runtimeDelegates.updateSessionPlannerTacticalPlayerNumber,
     closePlayerBoardProfile: runtimeDelegates.closeSessionPlannerPlayerBoardProfile,
     setPlayerBoardAssistantOpen: (open) => setLocalStateValue(localUiState, "sessionPlannerPlayerBoardAssistantOpen", open),

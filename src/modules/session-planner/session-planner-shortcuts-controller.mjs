@@ -30,7 +30,7 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
     if (!isTacticalboardOpen() || event[SESSION_TACTICALBOARD_KEY_HANDLED]) {
       return false;
     }
-    if (isShortcutTextEditingTarget(event.target)) {
+    if (isShortcutTextEditingTarget(event.target) || event.target?.closest?.("#dashboardChatWidgetRoot")) {
       return false;
     }
     if (options.skipWhenTextSelected && hasActiveTextSelection()) {

@@ -4,6 +4,7 @@ import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs"
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 import { renderDashboardChatConversationMenuItem } from "./chat-conversation-menu.mjs";
+import { renderChatBoardPreview } from "./chat-board-share.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
@@ -1417,11 +1418,15 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const newMessageButtonMarkup = directCreateUsers.length
       ? `
           <button type="button" class="dashboard-chat-new-message" data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
-            <span aria-hidden="true">+</span> New message
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M9 15l1-4L19 2l3 3-9 9-4 1ZM17 4l3 3"/></svg> New message
           </button>
         `
       : "";
-    const attachmentDraftMarkup = attachmentDraft
+    const attachmentReady = attachmentDraft?.status === "uploaded" ||
+      (attachmentDraft?.board && ["review", "failed"].includes(attachmentDraft.status));
+    const attachmentDraftMarkup = attachmentDraft?.board
+      ? renderChatBoardPreview(attachmentDraft, activeThreadLabel, escapeHtml)
+      : attachmentDraft
       ? `
           <div class="dashboard-chat-attachment-draft is-${escapeHtml(attachmentDraft.status || "pending")}">
             <span class="dashboard-chat-attachment-draft-icon" aria-hidden="true">${escapeHtml(attachmentDraft.status === "uploading" ? "..." : attachmentDraft.status === "failed" ? "!" : getAttachmentDraftIcon(attachmentDraft))}</span>
@@ -1515,11 +1520,14 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       activeThreadId,
       replyDraft: replyState.replyDraft,
       html: `
-    <aside${widgetDialogAttributes} class="dashboard-chat-widget${isOpen ? " is-open" : ""}${mobileConversationOpen ? " is-mobile-conversation" : " is-mobile-inbox"}">
+    <aside${widgetDialogAttributes} class="dashboard-chat-widget${isOpen ? " is-open" : ""}${mobileConversationOpen ? " is-mobile-conversation" : " is-mobile-inbox"}${state.compact ? " is-chat-compact" : ""}">
       ${
         isOpen
           ? `
             <header class="dashboard-chat-widget-header">
+              <button type="button" class="dashboard-chat-compact-back" data-dashboard-chat-compact-back aria-label="Return to inbox">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+              </button>
               <div class="dashboard-chat-widget-title">
                 ${renderThreadAvatarStack(activeThread, headerParticipants, headerClubLogoUrl)}
                 <span class="dashboard-chat-widget-title-copy dashboard-chat-header-desktop-label">
@@ -1536,6 +1544,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 </span>
               </div>
               <div class="dashboard-chat-widget-actions">
+                <button type="button" data-dashboard-chat-resize aria-label="${state.compact ? "Expand chat" : "Compact chat"}" title="${state.compact ? "Expand chat" : "Compact chat"}">
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    ${state.compact ? '<path d="M4 10V4h6M20 14v6h-6M4 4l6 6m10 10-6-6"/>' : '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/>'}
+                  </svg>
+                </button>
                 <details class="dashboard-chat-more-menu">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
@@ -1659,8 +1672,11 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
           ${isOpen ? renderConversationSearch(headerSearchQuery, searchMatchCount, searchActiveMatchIndex, messageSearchOpen) : ""}
           ${chatStatusOverlayMarkup}
           ${renderPinnedMessages(pinnedMessages, users, currentUser)}
-          ${visibleFirstUnreadMessageId ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}">Jump to unread</button>` : ""}
-          <div class="dashboard-chat-list" id="dashboardChatMessageList" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" aria-live="polite"${historyLoading ? ' aria-busy="true"' : ""}>
+          ${isOpen ? `<button type="button" class="dashboard-chat-unread-jump" data-dashboard-chat-jump-unread="${escapeHtml(activeThreadId)}" hidden>
+            <span data-dashboard-chat-new-count></span>
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v17m-6-6 6 6 6-6"/></svg>
+          </button>` : ""}
+          <div class="dashboard-chat-list" id="dashboardChatMessageList" data-dashboard-chat-list data-dashboard-chat-active-thread="${escapeHtml(activeThreadId)}" data-dashboard-chat-direct="${isDirectConversation(activeThread) ? 'true' : 'false'}" aria-live="polite"${historyLoading ? ' aria-busy="true"' : ""}>
             ${hasOlderMessages && !historyLoading && !normalizedMessageSearch ? `<button type="button" class="dashboard-chat-load-more" data-dashboard-chat-load-earlier="${escapeHtml(activeThreadId)}">Load earlier</button>` : ""}
             ${historyLoading
               ? '<div class="dashboard-chat-history-loading" data-dashboard-chat-history-loading role="status">Loading messages…</div>'
@@ -1676,7 +1692,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <small data-dashboard-chat-typing-text></small>
             </div>
           ` : ""}
-          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentDraft?.status === "uploaded" ? " data-dashboard-chat-attachment-ready" : ""}>
+          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
             <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
               <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
                 <span aria-hidden="true">+</span>
@@ -1696,10 +1712,10 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             <input type="file" data-dashboard-chat-attachment-input hidden />
             <div class="dashboard-chat-input-shell">
               ${
-                replyState.activeReplyMessage || attachmentDraft || priorityDraft !== "normal"
+                replyState.activeReplyMessage || (attachmentDraft && !attachmentDraft.board) || priorityDraft !== "normal"
                   ? `<div class="dashboard-chat-compose-status" aria-live="polite">
                       ${replyState.activeReplyMessage ? `<span>Reply</span>` : ""}
-                      ${attachmentDraft ? `<span>${escapeHtml(attachmentDraft.status === "failed" ? "Attachment failed" : attachmentDraft.status === "uploading" ? "Uploading file" : "File ready")}</span>` : ""}
+                      ${attachmentDraft && !attachmentDraft.board ? `<span>${escapeHtml(attachmentDraft.status === "failed" ? "Attachment failed" : attachmentDraft.status === "uploading" ? "Uploading file" : "File ready")}</span>` : ""}
                       ${priorityDraft !== "normal" ? `<span>${escapeHtml((priorityOptions.find((option) => option.key === priorityDraft)?.label || priorityDraft))}</span>` : ""}
                     </div>`
                   : ""
@@ -1722,7 +1738,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                 <path d="M5.5 11.5v.5a6.5 6.5 0 0 0 13 0v-.5M12 18.5V22" />
               </svg>
             </button>` : ""}
-            <button type="submit" aria-label="Send message" title="Send message"${showVoiceRecording && !attachmentDraft ? " hidden" : ""}${attachmentDraft?.status !== "uploaded" ? " disabled" : ""}>
+            <button type="submit" aria-label="Send message" title="Send message"${showVoiceRecording && !attachmentDraft ? " hidden" : ""}${!attachmentReady ? " disabled" : ""}>
               <span class="dashboard-chat-send-icon" aria-hidden="true">&#8593;</span>
               <span class="dashboard-chat-send-label">Send</span>
             </button>

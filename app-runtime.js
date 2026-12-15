@@ -28,6 +28,7 @@ import { createDashboardChatNotificationLinkRuntime } from "./src/modules/chat/c
 import { createChatPushClient } from "./src/modules/chat/chat-push-client.mjs";
 import { bindStaffDesktopNotifications } from "./src/core/staff-desktop-notifications.mjs";
 import { uploadDashboardChatAttachmentFile as uploadDashboardChatAttachmentFileWithClient } from "./src/modules/chat/chat-attachment-storage.mjs";
+import { bindChatBoardSharing } from "./src/modules/chat/chat-board-share.mjs";
 import {
   createDashboardHomeCardsRenderer,
   createDashboardHomeContextSelectors,
@@ -1284,6 +1285,7 @@ const dashboardChatPushDiagnosticsAutoCooldownMs = 60 * 1000;
 let dashboardChatThreadSummarySyncTimer = 0;
 let dashboardChatThreadSummaryLastRequestedAt = 0;
 const dashboardChatComposerAttachmentDrafts = new Map();
+const sendingChatBoards = new WeakSet();
 let dashboardChatGroupCreatorOpen = false;
 let dashboardChatCreatorMode = "group";
 let dashboardChatGroupCreatorPendingRender = false;
@@ -1442,22 +1444,28 @@ async function refreshDashboardChatPushDiagnostics({ render = false, showToast =
 }
 
 function getDashboardChatAttachmentContext(threadId = readDashboardChatWidgetState().selectedThreadId) {
+  const user = getCurrentPlatformUser();
   return {
     threadId: normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId),
-    userId: getCurrentPlatformUser()?.id || "",
+    userId: user?.id || "",
+    organizationId: user?.organizationId || "",
+    teamId: user?.teamId || "",
   };
 }
 const getDashboardChatComposerAttachmentDraft = (threadId) =>
   dashboardChatComposerAttachmentDrafts.get(JSON.stringify(getDashboardChatAttachmentContext(threadId))) || null;
 function setDashboardChatComposerAttachmentDraft(next, threadId) {
   const key = JSON.stringify(getDashboardChatAttachmentContext(threadId));
+  const previous = dashboardChatComposerAttachmentDrafts.get(key)?.board;
+  if (previous && previous !== next?.board) URL.revokeObjectURL(previous.preview);
   if (next) dashboardChatComposerAttachmentDrafts.set(key, next);
   else dashboardChatComposerAttachmentDrafts.delete(key);
 }
 function isCurrentDashboardChatAttachmentContext(context) {
   const state = readDashboardChatWidgetState();
   const current = getDashboardChatAttachmentContext(state.selectedThreadId);
-  return Boolean(state.isOpen && context.userId && current.userId === context.userId && current.threadId === context.threadId);
+  return Boolean(state.isOpen && context.userId && current.userId === context.userId && current.threadId === context.threadId &&
+    current.organizationId === context.organizationId && current.teamId === context.teamId);
 }
 const setDashboardChatMessageSearchQuery = (next = "") => {
   win.clearTimeout(dashboardChatMessageSearchTimer);
@@ -2913,6 +2921,14 @@ setDashboardChatGroupCreateError,
 openDashboardChatDirectThread,
 createDashboardCustomGroupThreadFromForm,
 } = dashboardChatComposerRuntime;
+const uploadReviewedBoard = bindChatBoardSharing({
+  documentRef: document, root: ui.dashboardChatWidgetRoot,
+  getUser: getCurrentPlatformUser, isStaff: isPlatformStaffUser,
+  readState: readDashboardChatWidgetState, render: renderDashboardChatWidget,
+  getDraft: getDashboardChatComposerAttachmentDraft, setDraft: setDashboardChatComposerAttachmentDraft,
+  notify: showDashboardChatWidgetToast, upload: createDashboardChatAttachmentIntent,
+  openInbox: () => openDashboardChatPanel(true),
+});
 dashboardChatCamera = createDashboardChatCamera({
   isCurrent: isCurrentDashboardChatAttachmentContext,
   attach: (file, context) => void createDashboardChatAttachmentIntent(file, context.threadId),
@@ -3806,6 +3822,26 @@ dashboardChatPushActionObserver = new MutationObserver(() => bindDashboardChatPu
 dashboardChatPushActionObserver.observe(root, { childList: true, subtree: true });
 }
 startDashboardChatPushActionObserver();
+function openDashboardChatPanel(compact = false) {
+  const nextState = { ...readDashboardChatWidgetState(), isOpen: true, compact };
+  writeDashboardChatWidgetState(nextState);
+  dashboardChatMobileConversationOpen = false;
+  hideDashboardChatWidgetToast();
+  requestDashboardChatScrollToLatest(nextState.selectedThreadId || dashboardChatTeamThreadId);
+  queueDashboardChatThreadSummaryRefresh({ delayMs: 0, immediate: true, forceNetwork: true });
+  void refreshDashboardChatFromApi({
+    threadId: normalizeDashboardChatThreadId(nextState.selectedThreadId, dashboardChatTeamThreadId),
+    forceNetwork: true,
+  });
+  void refreshDashboardChatPushDiagnostics({ render: false });
+  renderDashboardChatWidget();
+  if (compact) {
+    ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-filter]")?.focus({ preventScroll: true });
+    return;
+  }
+  scrollDashboardChatActiveThreadToLatest(nextState.selectedThreadId || dashboardChatTeamThreadId);
+  focusDashboardChatWidgetComposer();
+}
 function focusDashboardChatWidgetLauncher() {
 requestAnimationFrame(() => {
 ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-widget-toggle]")?.focus?.();
@@ -4181,7 +4217,16 @@ event.preventDefault();
 closeDashboardChatThreadSettingsDialog();
 return;
 }
-const mobileBackButton = event.target.closest("[data-dashboard-chat-mobile-back]");
+if (event.target.closest("[data-dashboard-chat-resize]")) {
+  const state = readDashboardChatWidgetState();
+  dashboardChatMobileConversationOpen = true;
+  dashboardChatDetailsOpen = false;
+  writeDashboardChatWidgetState({ ...state, compact: !state.compact });
+  renderDashboardChatWidget();
+  ui.dashboardChatWidgetRoot?.querySelector("[data-dashboard-chat-resize]")?.focus({ preventScroll: true });
+  return;
+}
+const mobileBackButton = event.target.closest("[data-dashboard-chat-mobile-back], [data-dashboard-chat-compact-back]");
 if (mobileBackButton) {
 resetDashboardChatMessageSearch();
 dashboardChatMobileConversationOpen = false;
@@ -4614,29 +4659,7 @@ renderDashboardChatWidget();
 focusDashboardChatWidgetLauncher();
 return;
 }
-const nextState = {
-...currentState,
-isOpen: true,
-};
-writeDashboardChatWidgetState(nextState);
-if (nextState.isOpen) {
-dashboardChatMobileConversationOpen = false;
-hideDashboardChatWidgetToast();
-requestDashboardChatScrollToLatest(nextState.selectedThreadId || dashboardChatTeamThreadId);
-queueDashboardChatThreadSummaryRefresh({ delayMs: 0, immediate: true, forceNetwork: true });
-void refreshDashboardChatFromApi({
-threadId: normalizeDashboardChatThreadId(nextState.selectedThreadId, dashboardChatTeamThreadId),
-forceNetwork: true,
-});
-void refreshDashboardChatPushDiagnostics({ render: false });
-}
-renderDashboardChatWidget();
-if (nextState.isOpen) {
-scrollDashboardChatActiveThreadToLatest(nextState.selectedThreadId || dashboardChatTeamThreadId);
-}
-if (nextState.isOpen) {
-focusDashboardChatWidgetComposer();
-}
+openDashboardChatPanel();
 return;
 }
 const toggleNotifications = event.target.closest("[data-dashboard-chat-widget-toggle-notifications]");
@@ -4990,6 +5013,18 @@ event.preventDefault();
 const input = chatForm.querySelector("[data-dashboard-chat-input]");
 const rawMessageText = (input?.value || "").trim();
 const attachmentDraft = getDashboardChatComposerAttachmentDraft();
+const board = attachmentDraft?.board;
+if (board) {
+  const user = getCurrentPlatformUser();
+  const list = chatForm.closest(".dashboard-chat-conversation")?.querySelector("[data-dashboard-chat-list]");
+  if (sendingChatBoards.has(board) || !user || user.id !== board.userId || !isPlatformStaffUser(user) ||
+      user.playerOnly || user.staffIdentityUnknown || list?.dataset.dashboardChatActiveThread !== board.threadId ||
+      !list.getClientRects().length) return;
+}
+if (attachmentDraft?.board && ["review", "failed"].includes(attachmentDraft.status)) {
+  await uploadReviewedBoard(attachmentDraft, rawMessageText);
+  return;
+}
 if (attachmentDraft && attachmentDraft.status !== "uploaded") {
 return;
 }
@@ -5015,9 +5050,11 @@ chatForm.setAttribute("data-dashboard-chat-sending", "");
 syncDashboardChatComposerAction(input);
 dashboardChatTypingRuntime.stopTyping();
 let message = null;
+if (board) sendingChatBoards.add(board);
 try {
 message = await createDashboardMessageWithApi(messageText, threadId);
 } finally {
+if (board) sendingChatBoards.delete(board);
 chatForm.removeAttribute("data-dashboard-chat-sending");
 syncDashboardChatComposerAction(input);
 }

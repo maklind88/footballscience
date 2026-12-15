@@ -155,7 +155,8 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     });
 
     if (
-      attachmentDraft && attachmentDraft.id === getDashboardComposerAttachmentDraft(normalizedThreadId)?.id &&
+      attachmentDraft && (!attachmentDraft.board || result.ok) &&
+      attachmentDraft.id === getDashboardComposerAttachmentDraft(normalizedThreadId)?.id &&
       getCurrentPlatformUser()?.id === currentUser.id
     ) {
       setDashboardChatComposerAttachmentDraft(null, normalizedThreadId);

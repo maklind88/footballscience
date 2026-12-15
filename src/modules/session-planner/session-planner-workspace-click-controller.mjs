@@ -12,6 +12,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     openLeaderboardAward = () => false,
     printCurrentSession = () => {},
     setTacticalboardOpen = () => {},
+    shareTacticalBoard = () => {},
     updateTacticalPlayerNumber = () => {},
     closePlayerBoardProfile = () => {},
     setPlayerBoardAssistantOpen = () => {},
@@ -161,6 +162,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-print-now]", () => printCurrentSession())) return;
     if (matches(event, "[data-session-tacticalboard-overlay]")) { setTacticalboardOpen(false); return; }
     if (callIfClosest(event, "[data-session-close-tacticalboard]", () => setTacticalboardOpen(false))) return;
+    if (callIfClosest(event, "[data-session-open-board-chat], [data-session-share-in-chat]", shareTacticalBoard)) return;
     if (callIfClosest(event, "[data-session-tactical-number]", (el) => updateTacticalPlayerNumber(el.dataset.sessionTacticalNumberElement, el.dataset.sessionTacticalNumber))) return;
     if (matches(event, "[data-session-player-board-profile-overlay]")) { closePlayerBoardProfile(); return; }
     if (callIfClosest(event, "[data-session-close-player-board-profile]", () => closePlayerBoardProfile())) return;

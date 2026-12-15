@@ -1,0 +1,231 @@
+/* Desktop only. Reuse the chat palette and the same DOM in both themes. */
+@media (min-width: 821px) {
+  .dashboard-chat-widget.is-open .dashboard-chat-new-message svg {
+    width: .95rem;
+    height: .95rem;
+    flex: none;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 2rem !important;
+    align-items: center !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-filters > button > span {
+    font-size: .74rem !important;
+    font-weight: 590 !important;
+  }
+
+  /* Give the last message the whole second line when there are no badges. */
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-item {
+    grid-template-areas: "avatar name clock" "avatar excerpt signals" !important;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto !important;
+    grid-template-rows: 1.18rem 1.125rem !important;
+    align-content: center !important;
+    gap: .16rem .45rem !important;
+    height: 3.95rem !important;
+    min-height: 3.95rem !important;
+    max-height: 3.95rem !important;
+    border-radius: 12px !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-item > :first-child {
+    grid-area: avatar !important;
+    place-self: center !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-avatar:not(.has-photo) {
+    font-size: .73rem !important;
+    font-weight: 620 !important;
+    background: color-mix(in srgb, var(--desktop-chat-control), var(--desktop-chat-accent) 6%) !important;
+  }
+
+  .dashboard-chat-widget.is-open :is(.dashboard-chat-thread-copy, .dashboard-chat-thread-preview-line) {
+    display: contents !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-row {
+    grid-area: name !important;
+    display: block !important;
+    min-width: 0 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-row strong {
+    overflow: hidden !important;
+    font-size: .84rem !important;
+    font-weight: 620 !important;
+    letter-spacing: -.02em !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-time {
+    grid-area: clock !important;
+    justify-self: end !important;
+    min-width: 0 !important;
+    font-size: .68rem !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-item.is-unread .dashboard-chat-thread-time {
+    color: var(--desktop-chat-accent) !important;
+    font-weight: 640 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-preview {
+    grid-area: excerpt !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: .74rem !important;
+    font-weight: 440 !important;
+    opacity: 1 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-item:has(> .dashboard-chat-thread-signals:empty) .dashboard-chat-thread-preview {
+    grid-column: 2 / -1 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-signals:not(:empty) {
+    grid-area: signals !important;
+    justify-self: end !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-flow: row nowrap !important;
+    gap: .125rem !important;
+    width: max-content !important;
+    max-width: none !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-signal {
+    width: .94rem !important;
+    height: 1rem !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-thread-unread {
+    width: auto !important;
+    min-width: 1.125rem !important;
+    max-width: none !important;
+    height: 1.125rem !important;
+    padding: 0 .28rem !important;
+    margin: 0 !important;
+    font-size: .66rem !important;
+    font-weight: 650 !important;
+    line-height: 1 !important;
+    border: 0 !important;
+    border-radius: 1rem !important;
+  }
+
+  /* Keep authors on incoming group messages only. */
+  .dashboard-chat-widget.is-open .dashboard-chat-message.is-own > .dashboard-chat-meta,
+  .dashboard-chat-widget.is-open [data-dashboard-chat-direct="true"] .dashboard-chat-meta {
+    display: none !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-conversation .dashboard-chat-list {
+    row-gap: .9rem !important;
+    padding-block: .75rem !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-message {
+    flex: none;
+    gap: .32rem !important;
+    margin-top: 0 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-message.is-grouped-with-previous {
+    margin-top: -.5rem !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-date-separator {
+    margin: .15rem 0 0 !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-meta {
+    margin-block-end: 0 !important;
+    min-height: 1.32rem !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-bubble {
+    max-width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-message-content {
+    padding: .55rem .8rem .5rem;
+    max-width: min(86%, 68ch, 100% - 1.8rem);
+  }
+
+  /* Short plain messages fit their time and checks on the same line. Flex
+     wraps the footer as a unit, leaving replies and media in their own rows. */
+  .dashboard-chat-widget.is-open :is([data-dashboard-chat-direct="true"], .dashboard-chat-message.is-own)
+    .dashboard-chat-message-content:has(> .dashboard-chat-message-menu + p + .dashboard-chat-message-footer) {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    column-gap: .68rem;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-message-footer {
+    margin: .12rem 0 .12rem auto;
+    flex: none;
+    max-width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-bubble-footer {
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  /* Keep the hover target clear of the message body and its receipts. */
+  .dashboard-chat-widget.is-open .dashboard-chat-message-content > .dashboard-chat-message-menu {
+    top: .5rem !important;
+    left: calc(100% + .2rem) !important;
+    right: auto !important;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-message.is-own .dashboard-chat-message-menu {
+    left: auto !important;
+    right: calc(100% + .2rem) !important;
+  }
+
+  /* Float at the list edge without measuring the draft, reply or attachments. */
+  .dashboard-chat-widget.is-open .dashboard-chat-conversation > .dashboard-chat-list ~ * {
+    order: 2;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-unread-jump:not([hidden]) {
+    order: 1;
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-self: center;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: .37rem;
+    box-sizing: border-box;
+    width: max-content;
+    min-height: 0;
+    height: 2.1rem;
+    margin: -2.8rem 0 .7rem;
+    padding: 0 .82rem;
+    border: 1px solid color-mix(in srgb, var(--desktop-chat-accent) 22%, var(--desktop-chat-paper));
+    border-radius: 2rem;
+    color: var(--desktop-chat-accent);
+    background: var(--desktop-chat-paper);
+    box-shadow: 0 2px 10px rgb(26 40 49 / 12%);
+    font-size: .75rem;
+    font-weight: 610;
+    cursor: pointer;
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-unread-jump:hover {
+    background: var(--desktop-chat-accent-soft);
+  }
+
+  .dashboard-chat-widget.is-open .dashboard-chat-unread-jump svg {
+    width: .93rem;
+    height: .93rem;
+  }
+}

@@ -30,9 +30,11 @@ export function createChatWidgetState({ getCurrentUser, readJson, writeJson, sto
     state = {
       isOpen: Boolean(nextState?.isOpen),
       selectedThreadId: normalizeThreadId(nextState?.selectedThreadId, teamThreadId),
+      // Keep the side panel through thread changes, never through close or logout.
+      ...(nextState?.isOpen && (nextState.compact ?? state.compact) ? { compact: true } : {}),
     };
     try {
-      writeJson(storageKey, { ...state, isOpen: false });
+      writeJson(storageKey, { selectedThreadId: state.selectedThreadId, isOpen: false });
     } catch {
       // Keep navigation usable if a storage adapter throws instead of logging.
     }

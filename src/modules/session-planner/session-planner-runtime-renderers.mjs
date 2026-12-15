@@ -248,6 +248,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
   });
 
   const sessionPlannerVisualRenderer = createSessionPlannerVisualRenderer({
+    allowChatShare: true,
     showPitchDimensionsInSelect: true,
     showEditorStatusBesideGoal: true,
     escapeHtml: deps.escapeHtml,

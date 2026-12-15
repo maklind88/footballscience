@@ -927,6 +927,22 @@ return `
               pitchLabel: options.showPitchDimensionsInSelect ? "" : pitchMeasurementLabel,
             })}
           </div>
+          ${options.allowChatShare ? `
+            <div class="session-board-chat-share">
+              <button type="button" data-session-open-board-chat title="Open Chat beside the board">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 5h8m-8 4h5"/>
+                </svg>
+                Chat
+              </button>
+              <button type="button" data-session-share-in-chat title="Preview the current frame in Chat">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2M12 14V3m-4 4 4-4 4 4"/>
+                </svg>
+                Share in Chat
+              </button>
+              <span role="status"></span>
+            </div>` : ""}
           <button type="button" class="session-library-close-button" data-session-close-tacticalboard aria-label="Close tacticalboard">Close</button>
         </header>
         ${renderTacticalPlaybackControls(tacticalFrames, activeFrameId, escapeHtml)}

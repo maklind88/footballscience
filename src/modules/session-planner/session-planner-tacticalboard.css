@@ -2,6 +2,7 @@
 @import url("./session-planner-tactical-roster.css");
 @import url("./session-planner-tactical-inspector.css");
 @import url("./session-planner-tactical-toolbox.css");
+@import url("./session-planner-chat-share.css");
 
 .session-tacticalboard-overlay {
   padding: clamp(.5rem, 1.25vw, 1rem);

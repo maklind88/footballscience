@@ -1,3 +1,4 @@
+import { atChatBottom, captureChatAnchor, createChatViewport, getChatUnreadByThread, resolveChatAnchor } from "./chat-viewport.mjs";
 import { filterDashboardChatDirectCreateUsers } from "./chat-direct-create.mjs";
 import { syncDashboardChatComposerAction } from "./chat-composer-actions.mjs";
 import { syncDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
@@ -91,6 +92,24 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   const dashboardChatHydrationAttemptAtByThread = new Map();
   const dashboardChatComposerDraftsByThread = new Map();
   const dashboardChatHydrationRetryWindowMs = 10 * 1000;
+
+  const viewport = createChatViewport({
+    win,
+    documentRef,
+    isActive: (threadId, userId) =>
+      getCurrentPlatformUser()?.id === userId &&
+      isDashboardChatThreadActivelyViewed(threadId) && !isDashboardChatHistoryLoading(threadId) &&
+      (getDashboardChatMobileConversationOpen() || (!readDashboardChatWidgetState().compact && win.innerWidth > 820)) &&
+      !getDashboardChatGroupCreatorOpen() && !getDashboardChatConfirmAction() &&
+      !getDashboardChatThreadSettingsDialog() && !documentRef?.querySelector?.(".dashboard-chat-attachment-preview"),
+    onRead: (threadId, latestId, firstUnreadId) => {
+      // Re-read the store after layout so a late receipt never overwrites another draft.
+      const current = readDashboardMessages();
+      if (lastReceivedMessageId(current, threadId) !== latestId) return;
+      const marked = markDashboardMessagesReadForCurrentUser(current, threadId);
+      if (marked !== current) renderDashboardChatView(marked, firstUnreadId);
+    },
+  });
 
   const runtimeDashboardChatAttachmentRenderer = dashboardChatAttachmentRenderer || { queueSignedUrls: () => {} };
 
@@ -381,7 +400,12 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       return;
     }
     const expectedThreadId = String(threadId || chatList.dataset?.dashboardChatActiveThread || "").trim();
+    const startingTarget = chatList.querySelector?.(".is-deep-link-target");
+    let previousTop;
     const apply = () => {
+      // A manual scroll or a notification target takes precedence over a deferred layout retry.
+      if (previousTop !== undefined && !startingTarget &&
+        (Math.abs(chatList.scrollTop - previousTop) > 2 || chatList.querySelector?.(".is-deep-link-target"))) return;
       if (expectedThreadId && String(chatList.dataset?.dashboardChatActiveThread || "").trim() !== expectedThreadId) {
         return;
       }
@@ -393,6 +417,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       } else {
         chatList.scrollTop = nextScrollTop;
       }
+      previousTop = chatList.scrollTop;
     };
     apply();
     const raf = typeof win.requestAnimationFrame === "function"
@@ -441,6 +466,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
 
   function scrollDashboardChatFirstUnread(options = {}) {
     const root = ui.dashboardChatWidgetRoot;
+    const jump = root?.querySelector("[data-dashboard-chat-jump-unread]");
+    if (jump && !jump.hidden) return scrollDashboardChatActiveThreadToLatest(jump.dataset.dashboardChatJumpUnread);
     const target =
       root?.querySelector("[data-dashboard-chat-first-unread]") ||
       root?.querySelector("[data-dashboard-chat-first-unread-message='true']");
@@ -455,30 +482,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     return true;
   }
 
-  function getDashboardChatFirstUnreadMessageId(messages = [], threadId = "", currentUser = null) {
-    const currentUserId = String(currentUser?.id || "").trim();
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    if (!currentUserId || !normalizedThreadId) {
-      return "";
-    }
-    return String(
-      (Array.isArray(messages) ? messages : []).find((message) => {
-        const messageThreadId = normalizeDashboardChatThreadId(message?.threadId, "");
-        const messageUserId = String(message?.userId || "").trim();
-        const status = String(message?.status || "sent").trim().toLowerCase();
-        if (
-          !message?.id ||
-          messageThreadId !== normalizedThreadId ||
-          messageUserId === currentUserId ||
-          message?.isDeleted ||
-          ["deleted", "failed", "pending", "preview"].includes(status)
-        ) {
-          return false;
-        }
-        const readBy = Array.isArray(message.readBy) ? message.readBy.map((userId) => String(userId || "")) : [];
-        return !readBy.includes(currentUserId);
-      })?.id || ""
-    );
+  function lastReceivedMessageId(messages, threadId) {
+    return messages.findLast((message) => message.threadId === threadId &&
+      !isDashboardChatPreviewMessage(message) && !message.isDeleted &&
+      !["pending", "failed", "deleted"].includes(message.status))?.id;
   }
 
   function isDashboardChatNotificationCursorCurrentForMessage(cursor = {}, message = {}) {
@@ -631,6 +638,11 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
 
   function getComparableDashboardChatMessageHtml(element = null) {
     const clone = element?.cloneNode?.(true);
+    // The notification's temporary highlight belongs to the live node. A
+    // background refresh of identical content should not interrupt its scroll.
+    if (clone?.classList?.contains("is-deep-link-target")) {
+      clone.classList.remove("is-deep-link-target", "is-search-match", "is-active-search-match");
+    }
     clone
       ?.querySelectorAll?.(".dashboard-chat-message-menu[open], .dashboard-chat-message-reaction-menu[open], .dashboard-chat-message-menu-delete[open]")
       .forEach((menu) => menu.removeAttribute("open"));
@@ -758,6 +770,9 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
           liveChild = nextChild.cloneNode(true);
           currentChild.replaceWith(liveChild);
         }
+      } else if (key === "dashboard-chat-unread-jump") {
+        // Visibility and count are controlled by the viewport. Keep the focus target stable.
+        currentChild.dataset.dashboardChatJumpUnread = nextChild.dataset.dashboardChatJumpUnread;
       } else if (key !== "dashboard-chat-typing" && currentChild.outerHTML !== nextChild.outerHTML) {
         liveChild = nextChild.cloneNode(true);
         currentChild.replaceWith(liveChild);
@@ -799,6 +814,11 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   }
 
   function renderDashboardChatWidget() {
+    renderDashboardChatView();
+  }
+
+  function renderDashboardChatView(markedMessages, readBoundary) {
+    viewport.clear();
     const root = ui.dashboardChatWidgetRoot;
     if (!root) {
       return;
@@ -868,23 +888,22 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const previousActiveChatThreadId = String(existingChatList?.dataset?.dashboardChatActiveThread || previousComposerThreadId || "");
     const previousChatListScrollTop = existingChatList?.scrollTop ?? null;
     const previousChatListScrollHeight = existingChatList?.scrollHeight ?? 0;
-    const previousChatListClientHeight = existingChatList?.clientHeight ?? 0;
-    const previousChatListWasAtBottom =
-      existingChatList && previousChatListScrollHeight - previousChatListScrollTop - previousChatListClientHeight < 96;
-
+    const previousChatListWasAtBottom = atChatBottom(existingChatList);
     const preserveChatScroll = isDashboardChatPageScrollActive();
-    const messages = readDashboardMessages();
-    const resolvedMessages = isDashboardChatThreadActivelyViewed(state.selectedThreadId)
-      ? markDashboardMessagesReadForCurrentUser(messages, state.selectedThreadId)
-      : messages;
+    const resolvedMessages = markedMessages || readDashboardMessages();
+    const unreadByThread = getChatUnreadByThread(resolvedMessages, currentUser.id);
 
     runtimeDashboardChatAttachmentRenderer.queueSignedUrls(resolvedMessages);
 
-    const threads = getDashboardChatThreadList(currentUser, users, resolvedMessages);
+    const threads = getDashboardChatThreadList(currentUser, users, resolvedMessages).map((thread) => {
+      const count = unreadByThread.get(thread.threadId)?.count || 0;
+      return count > (thread.unreadCount || 0) ? { ...thread, unreadCount: count } : thread;
+    });
     const activeThreadId = threads.some((thread) => thread.threadId === state.selectedThreadId)
       ? state.selectedThreadId
       : threads[0]?.threadId || dashboardChatTeamThreadId;
-    const firstUnreadMessageId = getDashboardChatFirstUnreadMessageId(messages, activeThreadId, currentUser);
+    const incoming = unreadByThread.get(activeThreadId);
+    const firstUnreadMessageId = incoming?.firstId || readBoundary || "";
 
     const hydratedThreadIds = getDashboardHydratedThreadIds();
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId) || null;
@@ -960,6 +979,19 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     const messageSearchOpen = state.isOpen &&
       messageSearchScope?.threadId === activeThreadId &&
       messageSearchScope?.userId === currentUser.id;
+    const latestId = lastReceivedMessageId(activeThreadMessages, activeThreadId);
+    const summaryId = activeThread?.apiThread?.lastMessageId;
+    const observeIncoming = () => viewport.observe({
+      root,
+      threadId: activeThreadId,
+      userId: currentUser.id,
+      count: incoming?.count,
+      firstUnreadId: firstUnreadMessageId,
+      latestId,
+      ready: state.isOpen && !markedMessages && !messageSearchOpen && !historyLoading &&
+        !activeThreadHasPartialHistory && (!activeThread?.apiThread || activeThreadIsHydrated) &&
+        latestId && (!summaryId || activeThreadMessages.some((message) => message.id === summaryId && !isDashboardChatPreviewMessage(message))),
+    });
     const renderedWidget = dashboardChatWidgetRenderer.render({
       currentUser,
       users,
@@ -987,7 +1019,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       advancedThreadTemplates: dashboardChatAdvancedThreadTemplates,
       moderationOpen: getDashboardChatModerationOpen(),
       moderationState: dashboardChatModerationState,
-      attachmentDraft: getDashboardChatComposerAttachmentDraft(),
+      attachmentDraft: getDashboardChatComposerAttachmentDraft(activeThreadId),
       teamChatTitle: getDashboardChatTeamChatTitle(),
       teamChatLogoUrl: state.isOpen ? getDashboardChatTeamLogoUrl(currentUser) : "",
       groupCreatorOpen: getDashboardChatGroupCreatorOpen(),
@@ -1018,10 +1050,12 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         dashboardChatSubmittedComposerDrafts.delete(previousComposerThreadId);
       }
       setDashboardChatPageScroll(false);
+      observeIncoming();
       platformNavigationController.renderTopIconMenu?.();
       return;
     }
 
+    const previousAnchor = previousChatListWasAtBottom ? null : captureChatAnchor(existingChatList);
     const previousMessageSearchInput = root.querySelector("[data-dashboard-chat-message-search]");
     const wasMessageSearchFocused = Boolean(
       previousMessageSearchInput && documentRef?.activeElement === previousMessageSearchInput
@@ -1107,9 +1141,10 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       clearDashboardChatScrollToLatestRequest(renderedWidget.activeThreadId);
     } else if (nextChatList && previousChatListScrollTop !== null && previousChatListThreadMatches) {
       const nextMaxScrollTop = Math.max(0, nextChatList.scrollHeight - nextChatList.clientHeight);
-      const nextScrollTop = preserveChatScroll
+      const fallbackTop = preserveChatScroll
         ? previousChatListScrollTop + Math.max(0, nextChatList.scrollHeight - previousChatListScrollHeight)
         : previousChatListScrollTop;
+      const nextScrollTop = resolveChatAnchor(nextChatList, previousAnchor, fallbackTop);
       if (previousChatListWasAtBottom) {
         scrollDashboardChatListToLatest(nextChatList, renderedWidget.activeThreadId);
       } else {
@@ -1143,6 +1178,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     }
 
     syncDashboardChatTypingConversation(typingConversation);
+    observeIncoming();
     platformNavigationController.renderTopIconMenu?.();
   }
 

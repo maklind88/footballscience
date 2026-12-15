@@ -1,0 +1,108 @@
+#sessionPlannerWorkspace .session-board-chat-share {
+  display: none;
+  position: relative;
+  margin-inline-start: auto;
+}
+
+#sessionPlannerWorkspace .session-board-chat-share button {
+  display: none;
+  align-items: center;
+  gap: .4rem;
+  padding: .5rem .75rem;
+  border: 0;
+  border-radius: .6rem;
+  background: var(--fs-control-selection, #e6f0fd);
+  color: var(--fs-control-selection-text, #094487);
+  font-size: .8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#sessionPlannerWorkspace .session-board-chat-share button:hover { filter: brightness(.96); }
+#sessionPlannerWorkspace [data-session-share-in-chat]:disabled { cursor: wait; opacity: .65; }
+#sessionPlannerWorkspace .session-board-chat-share [role="status"]:not(:empty) {
+  position: absolute;
+  top: calc(100% + .35rem);
+  right: 0;
+  z-index: 2;
+  width: 14rem;
+  padding: .6rem;
+  background: var(--fs-panel-bg-strong, white);
+  color: var(--fs-text, #20242a);
+  font-size: .8125rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  border: 1px solid var(--fs-border, #d2d8de);
+  border-radius: .6rem;
+}
+
+@media (min-width: 821px) {
+  body:has(.dashboard-chat-widget.is-open.is-chat-compact) #sessionPlannerWorkspace .session-tacticalboard-overlay {
+    padding-right: var(--chat-compact-clearance, calc(clamp(350px, 32vw, 440px) + 24px));
+    grid-template-columns: minmax(0, 1fr);
+    container: session-with-chat / inline-size;
+  }
+  body:has(#dashboardChatWidgetRoot .dashboard-chat-widget:not(.is-open) .dashboard-chat-launcher)
+    #sessionPlannerWorkspace .session-tacticalboard-modal:not(.is-previewing-animation) .session-board-chat-share {
+    display: flex;
+    --session-board-open-chat: flex;
+  }
+  body:has(.dashboard-chat-widget.is-open.is-chat-compact.is-mobile-conversation):not(:has(.dashboard-chat-details-panel))
+    #sessionPlannerWorkspace .session-tacticalboard-modal:not(.is-previewing-animation) .session-board-chat-share {
+    display: flex;
+    --session-board-share: flex;
+  }
+  #sessionPlannerWorkspace .session-board-chat-share [data-session-open-board-chat] { display: var(--session-board-open-chat, none); }
+  #sessionPlannerWorkspace .session-board-chat-share [data-session-share-in-chat] { display: var(--session-board-share, none); }
+}
+
+@container session-with-chat (min-width: 1px) {
+  #sessionPlannerWorkspace .session-tacticalboard-modal {
+    width: min(100%, 1680px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-modal .session-library-modal-head { gap: .625rem; padding-bottom: .25rem; }
+  #sessionPlannerWorkspace .session-tacticalboard-modal .session-library-modal-head > div:first-child { min-width: 0; }
+  #sessionPlannerWorkspace .session-tacticalboard-modal .session-library-modal-head h2 {
+    margin: .15rem 0 0;
+    font-size: 1.25rem;
+    letter-spacing: -.025em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+    width: min(100%, 48rem);
+    min-width: 0;
+    justify-self: center;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-canvas-wrap { place-items: safe center; }
+  #sessionPlannerWorkspace .session-tacticalboard-modal:not(.is-previewing-animation) .session-tacticalboard-layout {
+    grid-template-columns: clamp(11rem, 19%, 16rem) minmax(0, 1fr) clamp(13rem, 21%, 16rem);
+    grid-template-rows: minmax(0, 1fr);
+    gap: .5rem;
+  }
+}
+
+@container session-with-chat (max-width: 56rem) {
+  #sessionPlannerWorkspace .session-tacticalboard-modal:not(.is-previewing-animation) .session-tacticalboard-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: max-content max-content;
+    align-content: start;
+    overflow: auto;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-modal:not(.is-previewing-animation) .session-tacticalboard-canvas-wrap {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: max-content;
+    display: block;
+    overflow: hidden;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+    width: min(100%, 39rem);
+    margin-inline: auto;
+  }
+  #sessionPlannerWorkspace .session-tacticalboard-side { height: max-content; }
+}

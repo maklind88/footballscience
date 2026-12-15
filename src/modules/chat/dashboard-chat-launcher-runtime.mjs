@@ -40,8 +40,14 @@ export function isDashboardChatImmersiveSurfaceActive(documentRef, root) {
   ) {
     return true;
   }
+  const alongsideBoard = documentRef.defaultView?.innerWidth > 820 && root?.querySelector?.(".dashboard-chat-widget.is-open");
   return Array.from(documentRef.querySelectorAll?.('[role="dialog"][aria-modal="true"]') || [])
-    .some((dialog) => isVisibleExternalDialog(dialog, root));
+    .some((dialog) => {
+      // The board provides its own Chat entry point. Other modals still take precedence.
+      if (alongsideBoard && dialog.matches?.("#sessionPlannerWorkspace [data-session-tacticalboard-overlay] .session-tacticalboard-modal") &&
+          dialog.querySelector("[data-session-share-in-chat]")) return false;
+      return isVisibleExternalDialog(dialog, root);
+    });
 }
 
 export function createDashboardChatLauncherRuntime({

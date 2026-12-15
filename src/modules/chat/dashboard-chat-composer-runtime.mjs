@@ -67,7 +67,12 @@ export function createDashboardChatComposerRuntime({
 
     const userId = getCurrentPlatformUser()?.id;
     if (!userId) return null;
-    const draft = { id: createDashboardId("attachment"), status: "uploading", metadata: fileMetadata };
+    const board = getDashboardChatComposerAttachmentDraft(normalizedThreadId)?.board;
+    if (board && board.file !== file) {
+      showDashboardChatWidgetToast("Send or remove the tactical board first.", normalizedThreadId);
+      return null;
+    }
+    const draft = { id: createDashboardId("attachment"), status: "uploading", metadata: fileMetadata, ...(board && { board }) };
     setDashboardChatAttachmentDraft(draft, normalizedThreadId);
 
     const isCurrentDraft = () => getCurrentPlatformUser()?.id === userId &&
@@ -102,6 +107,7 @@ export function createDashboardChatComposerRuntime({
 
       const uploadedDraft = {
         ...attachment,
+        ...(board && { board }),
         status: "uploaded",
         metadata: { ...fileMetadata, ...attachment.metadata, uploadReady: true },
       };

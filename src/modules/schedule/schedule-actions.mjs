@@ -152,7 +152,7 @@ export function pasteScheduleClipboard(state, clipboard, options = {}) {
   clipboard.events.forEach((event) => {
     const copiedEvent = cloneScheduleEvent({
       ...event,
-      id: "",
+      id: options.move ? event.id : "",
       date,
       plannerOrder: clipboard.kind === "day" && !existing.length ? event.plannerOrder : undefined,
     });

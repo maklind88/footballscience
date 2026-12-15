@@ -232,7 +232,7 @@ ${escapeHtml(eventType.label)}
     return getPlannerMonthCountForWidth(gridWidth || boardWidth || workspaceWidth);
   }
 
-  function renderPlannerEventChip(event, canEdit, isPlannerEditing = false, selectedPlannerEventIds = [], canReorder = false) {
+  function renderPlannerEventChip(event, canEdit, isPlannerEditing = false, selectedPlannerEventIds = [], canReorder = false, isCut = false) {
     const tone = getSchedulePlannerTone(event);
     const colorStyle = event.type === "other"
       ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(event.color)]}"`
@@ -249,7 +249,7 @@ ${escapeHtml(eventType.label)}
       `;
     }
     return `
-      <button type="button" class="schedule-planner-event-chip is-${escapeHtml(tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}"${canReorder ? ' aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"' : ""}${colorStyle}>
+      <button type="button" class="schedule-planner-event-chip${isCut ? " is-cut" : ""} is-${escapeHtml(tone)}${canEdit ? " can-drag" : ""}${isSelected ? " is-selected" : ""}" data-planner-event-id="${escapeHtml(event.id)}" aria-pressed="${isSelected ? "true" : "false"}" draggable="false" title="${escapeHtml(event.title)}"${canReorder ? ' aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"' : ""}${colorStyle}>
         <span>
           <strong>${escapeHtml(event.title)}</strong>
           ${eventMeta ? `<small>${escapeHtml(eventMeta)}</small>` : ""}
@@ -280,7 +280,8 @@ ${escapeHtml(eventType.label)}
     const eventMarkup = events.length
       ? events
           .map((event) =>
-            renderPlannerEventChip(event, canEdit, event.id === plannerEditingEventId, selectedPlannerEventIds, canEdit && events.length > 1)
+            renderPlannerEventChip(event, canEdit, event.id === plannerEditingEventId, selectedPlannerEventIds,
+              canEdit && events.length > 1, context.cutEventIds?.has(event.id))
           )
           .join("")
       : "";
@@ -303,7 +304,7 @@ ${escapeHtml(eventType.label)}
       `
       : "";
     return `
-      <article class="schedule-planner-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${dayNote ? " has-note" : ""}${events.length ? ` has-events${eventToneClass}` : ""}" data-schedule-date="${escapeHtml(dateValue)}" data-weekday="${weekday}" title="${escapeHtml(canEdit ? "Click to select. Double-click to add/edit. Right-click for quick actions." : getScheduleDateLabel(dateValue))}">
+      <article class="schedule-planner-day${context.cutDates?.has(dateValue) ? " is-cut" : ""}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${dayNote ? " has-note" : ""}${events.length ? ` has-events${eventToneClass}` : ""}" data-schedule-date="${escapeHtml(dateValue)}" data-weekday="${weekday}" title="${escapeHtml(canEdit ? "Click to select. Double-click to add/edit. Right-click for quick actions." : getScheduleDateLabel(dateValue))}">
         <button type="button" class="schedule-planner-date" data-schedule-date="${escapeHtml(dateValue)}" aria-label="${escapeHtml(getScheduleDateLabel(dateValue))}"${canEdit ? ` aria-pressed="${isMarked}"` : ""}>
           <span>${escapeHtml(weekdayLabel)}</span>
           <strong>${date.getDate()}</strong>

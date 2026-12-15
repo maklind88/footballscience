@@ -852,6 +852,11 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
 
 .schedule-planner-grid.is-date-drag-armed { user-select: none; }
 
+.platform-schedule-view .schedule-planner-grid :is(.schedule-planner-day, .schedule-planner-event-chip).is-cut {
+  outline: 1px dashed var(--fs-control-action);
+  outline-offset: -1px;
+}
+
 .platform-schedule-view .schedule-planner-day.is-today:not(.is-selected, .is-drop-target) {
   box-shadow: none;
 }

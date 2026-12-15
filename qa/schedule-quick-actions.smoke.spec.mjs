@@ -483,6 +483,60 @@ test("Planner pairs marked dates chronologically through Paste here, including n
   await expect(day(page, "2027-02-12")).toContainText("Training/IDP");
 });
 
+test("Planner cuts overlapping days only on paste, preserves IDs and notes and undoes the full move", async ({ page }) => {
+  await openSchedule(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  const first = dateButton(page, "2027-01-06");
+  const second = dateButton(page, "2027-01-07");
+  const original = day(page, "2027-01-06");
+  const target = day(page, "2027-01-07");
+  const next = day(page, "2027-01-08");
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-schedule-v1")));
+  await first.click();
+  await second.click({ modifiers: [modifier] });
+  const before = await stored();
+  await page.keyboard.press(modifier + "+x");
+  await expect(page.locator(".schedule-planner-day.is-cut")).toHaveCount(2);
+  await expect(original).toHaveCSS("outline-style", "dashed");
+  expect((await stored()).events).toEqual(before.events);
+  expect((await stored()).dayNotes).toEqual(before.dayNotes);
+  await second.click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(page.locator(".schedule-planner-day.is-cut")).toHaveCount(0);
+  await expect(original.locator("[data-planner-event-id], [data-note-preview]")).toHaveCount(0);
+  await expect(target.locator('[data-planner-event-id="existing"]')).toHaveCount(1);
+  await expect(target.locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Staff note");
+  await expect(next.locator('[data-planner-event-id="recovery"]')).toHaveCount(1);
+  await dateButton(page, "2027-01-15").click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(day(page, "2027-01-15").locator("[data-planner-event-id]")).toHaveCount(0);
+  await page.keyboard.press(modifier + "+z");
+  await expect(original.locator('[data-planner-event-id="existing"]')).toHaveCount(1);
+  expect((await stored()).events).toEqual(before.events);
+  expect((await stored()).dayNotes).toEqual(before.dayNotes);
+});
+
+test("Planner can cancel a cut, cut just a chip and paste via the menu without moving its day note", async ({ page }) => {
+  await openSchedule(page);
+  const source = day(page, "2027-01-06");
+  const plan = source.locator('[data-planner-event-id="existing"]');
+  await dateButton(page, "2027-01-06").click();
+  await page.keyboard.press("Control+x");
+  await expect(source).toHaveClass(/is-cut/);
+  await page.keyboard.press("Escape");
+  await expect(source).not.toHaveClass(/is-cut/);
+  await expect(plan).toBeVisible();
+  await plan.click();
+  await page.keyboard.press("Control+x");
+  await expect(plan).toHaveClass(/is-cut/);
+  await dateButton(page, "2027-02-12").press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Paste here" }).click();
+  await page.reload();
+  await expect(day(page, "2027-02-12").locator('[data-planner-event-id="existing"]')).toHaveCount(1);
+  await expect(source.locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Staff note");
+  await expect(plan).toHaveCount(0);
+});
+
 test("Planner pastes to Ctrl-marked dates and confirms one batch deletion without removing notes", async ({ page }) => {
   await openSchedule(page);
   const source = dateButton(page, "2027-01-07");

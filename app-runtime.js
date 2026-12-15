@@ -3325,6 +3325,7 @@ dashboardChatWidgetRuntimeFunctions = {
   scrollDashboardChatActiveThreadToLatest: dashboardChatWidgetRuntime.scrollDashboardChatActiveThreadToLatest || (() => false),
 };
 const workspaceRuntimeComposition = createWorkspaceRuntimeComposition({
+getPeriodizationSaveState: () => readDataSafetyManifest()?.entries?.[periodizationStorageKey],
 periodizationReview: {
   getScope: () => {
     const user = getCurrentPlatformUser();

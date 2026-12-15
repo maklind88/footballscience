@@ -906,11 +906,14 @@ ${renderActionIcon("pencil")}
         </div>
         <div class="periodization-overlay-actions">
           ${board ? renderDayNavigation(date, addCalendarDays, formatDateValue, escapeHtml) : ""}
+          ${board ? `<button type="button" class="periodization-overlay-icon-action" data-periodization-history="${escapeHtml(dateValue)}"
+            aria-label="Change History" aria-expanded="false" aria-controls="periodizationHistory" title="Change History">${renderActionIcon("clock")}</button>` : ""}
           ${canEdit() ? `<button type="button" class="periodization-overlay-icon-action" data-periodization-edit-selected aria-label="Edit training day" title="Edit training day">${renderActionIcon("pencil")}</button>` : ""}
           ${isOverlay ? `<button type="button" class="periodization-overlay-close" data-periodization-close aria-label="Close training day">&times;</button>` : ""}
         </div>
       </header>
       ${board && canEdit() ? renderFeedback() : ""}
+      ${board ? '<section id="periodizationHistory" aria-label="Change History" hidden></section>' : ""}
       <div class="periodization-day-view-hero">
         <div>
           <span>Day schedule</span>

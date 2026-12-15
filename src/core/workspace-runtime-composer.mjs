@@ -8,6 +8,15 @@ import { createSetPiecesRoomController } from "../modules/set-pieces-room/index.
 
 export function createWorkspaceRuntimeComposition(deps = {}) {
   const periodizationRuntimeBindings = createPeriodizationRuntimeBindings({
+    history: {
+      getScope: () => deps.getHubState()?.activeWorkspaceId === "periodization"
+        ? deps.win?.footballScienceCentralState?.getReadScope?.() : "",
+      getSaveState: deps.getPeriodizationSaveState,
+      getToken: deps.getPlatformApiAccessToken,
+      readState: deps.readPeriodizationState,
+      setState: deps.setPeriodizationState,
+      escape: deps.escapeHtml,
+    },
     review: deps.periodizationReview,
     ui: deps.ui,
     renderer: deps.periodizationRenderer,

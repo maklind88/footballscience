@@ -8,6 +8,7 @@ const {
   parseJsonBody,
 } = require("./_lib/supabase-admin.js");
 const { appendAuditLog, normalizeAuditEntry } = require("./_lib/audit-log.js");
+const periodHistory = require("./_lib/periodization-history.js");
 const { appendSessionPlannerHistory, createSessionHistoryEntry } = require("./_lib/session-history.js");
 const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js");
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
@@ -598,7 +599,7 @@ function validateCentralStateContent(key, value, contract = {}) {
   return { ok: true };
 }
 
-function normalizeStateEntry(key, value, actor, removed = false, previousEntry = null) {
+function normalizeStateEntry(key, value, actor, removed = false, previousEntry = null, restoredFrom = null) {
   const normalizedKey = sanitizeStateKey(key);
   if (!normalizedKey) {
     return null;
@@ -610,7 +611,7 @@ function normalizeStateEntry(key, value, actor, removed = false, previousEntry =
     throw new Error(`${normalizedKey} is too large to sync centrally.`);
   }
 
-  return {
+  const entry = {
     schema: "footballscience-app-state-v1",
     key: normalizedKey,
     moduleId: contract.moduleId,
@@ -626,6 +627,11 @@ function normalizeStateEntry(key, value, actor, removed = false, previousEntry =
     updatedBy: actor?.id || "",
     hash: hashStateValue(normalizedValue),
   };
+  if (normalizedKey === PERIODIZATION_KEY && !removed && isAppStateDatabaseEnabled()) {
+    entry.metadata = periodHistory.recordChanges({ entry, previous: previousEntry, actor,
+      normalize: normalizePeriodizationDay, fields: PERIODIZATION_FIELD_SET, restoredFrom });
+  }
+  return entry;
 }
 
 function parseClientRevision(value) {
@@ -3663,6 +3669,44 @@ async function sendSessionsOfflineGrant(req, res) {
   }
 }
 
+async function servePeriodizationHistory(req, res, actor, date, measure) {
+  const error = (status, reason) => sendJson(res, status, { ok: false, reason });
+  if (!periodHistory.validDate(date)) return error(400, "Invalid training date.");
+  if (!["GET", "POST"].includes(req.method)) return error(405, "Method not allowed.");
+  if (!isAppStateDatabaseEnabled()) return error(503, "Versioned history is unavailable.");
+  try {
+    const access = await periodHistory.resolveAccess(actor, {
+      canEdit: canActorEditWorkspace, canView: canActorViewWorkspace,
+      readAccess: async () => {
+        const hub = await readAppStateRecord(WORKSPACE_HUB_KEY);
+        if (!hub.ok || !hub.entry?.value || hub.entry.removed) throw new Error();
+        return normalizeWorkspaceAccessConfig(JSON.parse(hub.entry.value).workspaceAccess || {});
+      },
+    });
+    if (!access.ok) return error(access.status, access.reason);
+    if (req.method === "POST" && !access.canRestore) return error(403, "Restore access required.");
+    const read = await readAppStateRecord(PERIODIZATION_KEY);
+    if (!read.ok) return error(503, "History is unavailable.");
+    const previous = read.entry?.removed ? null : read.entry;
+    const view = entry => periodHistory.historyView(entry, date, normalizePeriodizationDay, access.canRestore);
+    if (req.method === "GET") return sendJson(res, 200, view(previous));
+
+    const command = await parseJsonBody(req, { maxBytes: 1024 });
+    const restore = periodHistory.restoreValue(previous, date, command, normalizePeriodizationDay, PERIODIZATION_FIELD_SET);
+    if (!restore.ok) return error(restore.status, restore.reason);
+    const validation = validateCentralStateContent(PERIODIZATION_KEY, restore.value, dataSafetyRegistry.requireByKey(PERIODIZATION_KEY));
+    if (!validation.ok) return error(400, "The plan could not be validated.");
+    const entry = normalizeStateEntry(PERIODIZATION_KEY, restore.value, actor, false, previous, restore.restoredFrom);
+    const result = await writeStateObject(entry, measure);
+    if (!result.ok) return error(result.conflict ? 409 : 503, "Refresh history and review the current value.");
+    await appendDataSafetyWriteAudit(actor, previous, result.entry);
+    return sendJson(res, 200, { ...view(result.entry), savedRevision: result.entry.revision });
+  } catch (err) {
+    if (err?.code === "BODY_TOO_LARGE") return error(413, "Restore request too large.");
+    return error(503, "History unavailable. Refresh to check the saved plan.");
+  }
+}
+
 module.exports = async (req, res) => {
   sendCorsHeaders(res);
   res.setHeader("Cache-Control", "private, no-store");
@@ -3692,6 +3736,11 @@ module.exports = async (req, res) => {
   });
   if (!security.ok) {
     return;
+  }
+
+  const historyDates = new URL(req.url || "/", "http://localhost").searchParams.getAll("periodizationHistory");
+  if (historyDates.length) {
+    return servePeriodizationHistory(req, res, actor, historyDates.length === 1 ? historyDates[0] : "", measure);
   }
 
   const bucket = await measure("bucket", () => ensureStateBucket());

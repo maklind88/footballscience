@@ -692,3 +692,105 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
     min-height: 44px;
   }
 }
+
+/* Day history stays in the same overlay and uses the same scroll container. */
+#periodizationHistory:not([hidden]) ~ :is(.periodization-day-view-grid, .periodization-day-view-hero) {
+  display: none !important;
+}
+body .platform-periodization-view .periodization-shell [data-periodization-history][aria-expanded="true"] {
+  color: var(--fs-control-action) !important;
+  background: var(--fs-control-muted) !important;
+}
+#periodizationHistory {
+  color: var(--fs-text-strong);
+  font-size: .9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#periodizationHistory :is(.ph-heading, .ph-byline, .ph-diff, .ph-actions) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+#periodizationHistory .ph-heading {
+  justify-content: space-between;
+  padding-block: .5rem;
+  border-block: 1px solid var(--fs-border);
+}
+#periodizationHistory :is(h3, h4) { font-size: 1.08rem; margin: 0; }
+#periodizationHistory button {
+  color: var(--fs-control-action);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: .83rem;
+  font-weight: 650;
+  border-radius: 8px;
+  padding: .5rem .75rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+#periodizationHistory button:hover { background: var(--fs-button-bg-hover); }
+#periodizationHistory ol { list-style: none; margin: 1rem 0 0; padding: 0; }
+#periodizationHistory li {
+  display: grid;
+  position: relative;
+  grid-template-columns: 2.15rem minmax(0, 1fr);
+  gap: .8rem;
+}
+#periodizationHistory li:not(:last-child) { padding-bottom: 1.25rem; }
+#periodizationHistory li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 1.07rem;
+  top: 2.4rem;
+  bottom: .25rem;
+  border-left: 1px solid var(--fs-border);
+}
+#periodizationHistory .ph-avatar {
+  display: grid;
+  place-items: center;
+  height: 2.15rem;
+  border-radius: 50%;
+  font-size: .79rem;
+  font-weight: 750;
+  background: color-mix(in srgb, var(--fs-control-action) 14%, var(--fs-panel-bg-strong));
+}
+#periodizationHistory .is-performance {
+  background: color-mix(in srgb, #2eaf84 22%, var(--fs-panel-bg-strong));
+}
+#periodizationHistory .ph-byline { min-height: 2rem; margin-bottom: .3rem; row-gap: .1rem; }
+#periodizationHistory .ph-byline span { text-transform: capitalize; }
+#periodizationHistory :is(.ph-byline span, time, p, dt, .ph-diff span) { color: var(--fs-text-muted); }
+#periodizationHistory :is(.ph-byline span, time, dt) { font-size: .8rem; }
+#periodizationHistory time { margin-left: auto; }
+#periodizationHistory :is(.ph-changes, dl div) { background: var(--fs-control-muted); border-radius: 8px; padding-inline: .75rem; }
+#periodizationHistory .ph-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 24%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding-block: .32rem;
+  min-height: 46px;
+}
+#periodizationHistory .ph-row + .ph-row { border-top: 1px solid var(--fs-border); }
+#periodizationHistory .ph-preview { max-width: 34rem; margin: 1.6rem auto; }
+#periodizationHistory dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+#periodizationHistory dl div { padding-block: .8rem; }
+#periodizationHistory dd { font-weight: 700; margin: .2rem 0 0; }
+#periodizationHistory :is(dd, .ph-diff span, .ph-diff b) { white-space: pre-wrap; min-width: 0; }
+#periodizationHistory .ph-actions { justify-content: end; }
+#periodizationHistory [data-ph-confirm] {
+  color: var(--fs-control-action-text);
+  background: var(--fs-control-action);
+}
+@media (max-width: 760px) {
+  #periodizationHistory button { min-height: 44px; }
+  #periodizationHistory .ph-row { grid-template-columns: minmax(0, 1fr) auto; }
+  #periodizationHistory .ph-diff { grid-column: 1 / -1; grid-row: 2; }
+  #periodizationHistory .ph-row button { padding-inline: .25rem; }
+  #periodizationHistory time { width: 100%; }
+  #periodizationHistory li { gap: .45rem; }
+  #periodizationHistory dl { grid-template-columns: minmax(0, 1fr); }
+}

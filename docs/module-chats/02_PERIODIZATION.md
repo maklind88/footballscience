@@ -35,3 +35,10 @@ Fokus:
 
 Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen och vanta pa min konkreta instruktion.
 ```
+
+## Change History
+
+- Only the day view on the Periodization board opens the timeline. The server derives changes from the previous and accepted plan using explicit field timestamps. Schedule defaults, imported seed values and Session Planner content are not history sources.
+- Recent changes are private record metadata in database mode, written atomically with the plan. There is no backfill. Retention is up to 50 saves per date within 256 KiB total, newest first. An oversized event cannot displace the entire history. This is operational history, not a permanent audit archive.
+- GET /api/app-state?periodizationHistory=YYYY-MM-DD is scoped to the mapped team and current workspace access. POST to the same URL requires edit and restore rights, and accepts only the source revision, field and expected field version. The server owns the old value. A conflicting version or failed database compare-and-set requires a new preview.
+- The client refreshes only the Periodization key after a confirmed restore. It never queues an offline restore. Test with qa/periodization-history.api.spec.mjs and qa/periodization-history.smoke.spec.mjs using synthetic data only.

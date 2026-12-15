@@ -1,6 +1,7 @@
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
 import { createPeriodizationDayClearAction } from "./periodization-clear-day.mjs";
 import { bindPeriodizationReview } from "./periodization-review.mjs";
+import { bindPeriodizationHistory } from "./periodization-history.mjs";
 
 function getClosest(target, selector) {
   return target?.closest?.(selector) || null;
@@ -27,6 +28,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
     clearTimeout: options.win?.clearTimeout?.bind(options.win),
   });
   let isBound = false;
+  let handleHistoryClick;
   let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
@@ -181,6 +183,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    if (getClosest(event.target, "[data-periodization-history], #periodizationHistory")) {
+      return handleHistoryClick?.(event);
+    }
     const weekToggle = getClosest(event.target, ".periodization-week-range button[aria-controls]");
     if (weekToggle) {
       const week = weekToggle.closest("[data-periodization-week-start]");
@@ -358,6 +363,11 @@ export function createPeriodizationWorkspaceController(options = {}) {
       return;
     }
     isBound = true;
+    handleHistoryClick = bindPeriodizationHistory(ui.periodizationBoard, {
+      ...options.history, win: options.win, canEdit, selectedDate, textDraftStore,
+      onRestored() { clearDay.discard(); syncStatus = null; },
+      render,
+    });
     bindPeriodizationReview(ui.periodizationBoard, options.review);
 
     ui.periodizationTodayButton?.addEventListener?.("click", handleTodayClick);

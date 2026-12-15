@@ -852,6 +852,22 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
 
 .schedule-planner-grid.is-date-drag-armed { user-select: none; }
 
+.platform-schedule-view .schedule-planner-grid[data-multi-day="true"] .schedule-planner-day.is-selected,
+.platform-schedule-view .schedule-planner-grid[data-multi-day="true"] .schedule-planner-day.is-selected .schedule-planner-date {
+  cursor: var(--schedule-drag-cursor, grab);
+}
+
+.platform-schedule-view .schedule-planner-grid.is-moving-days {
+  --schedule-drag-cursor: grabbing;
+  cursor: grabbing;
+}
+
+.platform-schedule-view .schedule-planner-grid .schedule-planner-day.is-date-move-target {
+  outline: 1px solid var(--fs-control-action);
+  outline-offset: -1px;
+  background: var(--fs-button-selected-bg) !important;
+}
+
 .platform-schedule-view .schedule-planner-grid :is(.schedule-planner-day, .schedule-planner-event-chip).is-cut {
   outline: 1px dashed var(--fs-control-action);
   outline-offset: -1px;

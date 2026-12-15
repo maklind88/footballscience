@@ -619,6 +619,7 @@ ${escapeHtml(eventType.label)}
     ui.scheduleMonthTitle.hidden = false;
     ui.schedulePlannerGrid.hidden = false;
     ui.schedulePlannerGrid.dataset.months = String(plannerMonthCount);
+    ui.schedulePlannerGrid.dataset.multiDay = String(canEdit && context.selectedPlannerDates?.size > 1);
     ui.schedulePlannerGrid.style?.setProperty?.("--schedule-planner-months", String(plannerMonthCount));
 
     if (ui.scheduleEventDate) {

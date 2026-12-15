@@ -102,14 +102,14 @@ export function createScheduleDaysClipboard(dates, getEventsForDate, dayNotes = 
   return days.some((day) => day.content) ? { kind: "days", days } : null;
 }
 
-export function getSchedulePasteTargets(clipboard, dates) {
+export function getSchedulePasteTargets(clipboard, dates, anchorDate) {
   if (clipboard.kind !== "days") return dates.map((date) => ({ date, content: clipboard }));
   const targets = [...dates].sort();
   const { days } = clipboard;
   if (targets.length !== 1 && targets.length !== days.length) return [];
 
   // ISO date-only strings are UTC midnights, so offsets survive daylight saving changes.
-  const offset = Date.parse(targets[0]) - Date.parse(days[0].date);
+  const offset = Date.parse(targets[0]) - Date.parse(anchorDate ?? days[0].date);
   return days.map(({ date, content }, index) => ({
     date: targets.length === 1 ? new Date(Date.parse(date) + offset).toISOString().slice(0, 10) : targets[index],
     content,

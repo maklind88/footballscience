@@ -1,0 +1,106 @@
+import { expect, test } from "@playwright/test";
+import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+
+const modifier = process.platform === "darwin" ? "Meta" : "Control";
+const day = (page, date) => page.locator(`.schedule-planner-day[data-schedule-date="2027-${date}"]`);
+const button = (page, date) => day(page, date).locator(".schedule-planner-date");
+const selected = page => page.locator('.schedule-planner-date[aria-pressed="true"]');
+const preview = page => page.locator(".schedule-planner-day.is-date-move-target");
+const dates = rows => rows.evaluateAll(nodes => nodes.map(node => node.dataset.scheduleDate));
+const saved = page => page.evaluate(() => {
+  const { events, dayNotes } = JSON.parse(localStorage.getItem("football-schedule-v1"));
+  return { events, dayNotes };
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1418, height: 754 });
+  await enableSelectablePlatformTheme(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("football-schedule-v1")) return;
+    localStorage.setItem("football-schedule-v1", JSON.stringify({
+      selectedYear: 2027, selectedMonthIndex: 0, selectedDate: "2027-01-01", viewMode: "planner",
+      importVersion: "ncc-2026-numbers-v1",
+      dayNotes: { "2027-01-06": "Kickoff: 19:00 ET", "2027-01-07": "Bus", "2027-02-03": "Staff" },
+      events: [
+        { id: "match", date: "2027-01-06", type: "match", title: "NCC - Denver", time: "19:00", note: "Home", plannerOrder: 2 },
+        { id: "photos", date: "2027-01-06", type: "other", title: "Photos", color: "rose", plannerOrder: 1 },
+        { id: "gym", date: "2027-01-09", type: "training", title: "Lift" },
+        { id: "other", date: "2027-02-03", type: "training", title: "Training" },
+        { id: "duplicate", date: "2027-01-14", type: "training", title: "Lift" },
+      ],
+    }));
+  });
+  await page.goto("/?workspace=schedule");
+  await expect(button(page, "01-06")).toBeVisible();
+});
+
+async function mark(page, ...values) {
+  await button(page, values[0]).click();
+  for (const date of values.slice(1)) await button(page, date).click({ modifiers: [modifier] });
+  await expect(selected(page)).toHaveCount(values.length);
+}
+
+async function dragTo(page, from, to) {
+  const source = await from.boundingBox();
+  const target = await to.boundingBox();
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
+}
+
+test("Grabbing a chip in the last marked row moves the entire selection across months and keeps the copy buffer", async ({ page }) => {
+  await button(page, "01-14").click();
+  await page.keyboard.press(modifier + "+c");
+  await mark(page, "01-09", "01-06");
+  const before = await saved(page);
+  await dragTo(page, day(page, "01-09").locator("[data-planner-event-id]"), button(page, "02-03"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toContainText("3 Feb");
+  expect(await dates(preview(page))).toEqual(["2027-01-31", "2027-02-03"]);
+  expect(await saved(page)).toEqual(before);
+  await page.mouse.up();
+  await expect(preview(page)).toHaveCount(0);
+  expect(await dates(selected(page))).toEqual(["2027-01-31", "2027-02-03"]);
+  const { events, dayNotes } = await saved(page);
+  expect(events).toHaveLength(before.events.length);
+  expect(events).toEqual(expect.arrayContaining([
+    { ...before.events.find(event => event.id === "match"), date: "2027-01-31" },
+    { ...before.events.find(event => event.id === "photos"), date: "2027-01-31" },
+    expect.objectContaining({ id: "gym", date: "2027-02-03" }),
+  ]));
+  expect(dayNotes).toEqual({ "2027-01-31": "Kickoff: 19:00 ET", "2027-01-07": "Bus", "2027-02-03": "Staff" });
+  await expect(day(page, "02-03").locator("[data-planner-event-id] strong")).toHaveText(["Training", "Lift"]);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+  expect(await dates(selected(page))).toEqual(["2027-01-06", "2027-01-09"]);
+  await button(page, "01-18").click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(day(page, "01-18")).toContainText("Lift");
+});
+
+test("Moving an overlapping selection shifts a note-only day and survives reload", async ({ page }) => {
+  await mark(page, "01-06", "01-07");
+  await dragTo(page, button(page, "01-06"), button(page, "01-07"));
+  await page.mouse.up();
+  await expect(day(page, "01-08").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus");
+  await page.reload();
+  await expect(day(page, "01-07").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Kickoff: 19:00 ET");
+  await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  await expect(day(page, "01-06").locator("[data-note-preview], [data-planner-event-id]")).toHaveCount(0);
+});
+
+test("Escape, outside drop and a duplicate in the last destination never move a partial selection", async ({ page }) => {
+  await mark(page, "01-06", "01-09");
+  const before = await saved(page);
+  for (const action of ["escape", "outside", "duplicate"]) {
+    await dragTo(page, button(page, "01-06"), button(page, "01-11"));
+    await expect(preview(page)).toHaveCount(2);
+    if (action === "escape") await page.keyboard.press("Escape");
+    if (action === "outside") await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await expect(preview(page)).toHaveCount(0);
+    await expect(page.locator(".schedule-planner-drag-ghost")).toHaveCount(0);
+    expect(await saved(page)).toEqual(before);
+    await expect(selected(page)).toHaveCount(2);
+  }
+  await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Nothing moved");
+});

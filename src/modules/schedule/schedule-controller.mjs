@@ -551,8 +551,26 @@ export function createScheduleWorkspaceController(options = {}) {
     focusPlannerDate(dateValue);
   }
 
-  function finishPlannerDateDrag(dates, anchorDate) {
+  function isPlannerGroupDrag(event) {
+    if (event.pointerType === "touch" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        plannerDateSelection.size() < 2) return false;
+    const day = getClosest(event.target, ".schedule-planner-day[data-schedule-date]");
+    return day && plannerDateSelection.has(day.dataset.scheduleDate);
+  }
+
+  function startPlannerGroupDrag(anchorDate) {
+    clearPlannerClickTimer();
+    if (plannerDateSelection.size() < 2 || !plannerDateSelection.has(anchorDate)) return null;
+    const days = createScheduleDaysClipboard(plannerDateSelection.values(), getEventsForDate, getState()?.dayNotes);
+    return asScheduleCut(days);
+  }
+
+  function finishPlannerDateDrag(dates, anchorDate, move) {
     suppressNextPlannerClick();
+    if (move) {
+      if (move.date && move.date !== anchorDate) void pasteClipboardToDate(move.date, move);
+      return;
+    }
     if (!dates.length) return;
     plannerDateSelection.restore([...plannerDateSelection.values(), ...dates]);
     const dateValue = dates.includes(anchorDate) ? anchorDate : dates[0];
@@ -685,12 +703,16 @@ export function createScheduleWorkspaceController(options = {}) {
     return pasteClipboardToDate(getState()?.selectedDate);
   }
 
-  function commitPlannerPaste(state, draft, dateValue, changedDays, total, move) {
+  function commitPlannerPaste(state, draft, dateValue, changedDays, total, move, dragTargets) {
     const fromMenu = Boolean(plannerMenu);
     captureScheduleUndo(move ? "Move plans" : "Paste plans");
     state.events = draft.events;
     state.dayNotes = draft.dayNotes;
-    if (move) clipboard = null;
+    if (dragTargets) {
+      plannerDateSelection.restore(dragTargets.map(({ date }) => date));
+      state.selectedDate = dateValue;
+    }
+    if (move && (!dragTargets || clipboard?.cut)) clipboard = null;
     plannerMenu = null;
     if (move || fromMenu) plannerSelection.clear();
     const destination = total > 1 ? formatBatchDayCount(changedDays, total) : formatNoticeDate(dateValue);
@@ -701,20 +723,20 @@ export function createScheduleWorkspaceController(options = {}) {
     return true;
   }
 
-  async function pasteClipboardToDate(dateValue) {
+  async function pasteClipboardToDate(dateValue, drag = null) {
     const state = getState();
-    const copied = clipboard;
+    const copied = drag?.source ?? clipboard;
     if (!state || !canEdit() || !copied || !dateValue) {
       return false;
     }
-    const targets = getSchedulePasteTargets(copied, getPlannerTargetDates(dateValue));
+    const targets = drag?.targets ?? getSchedulePasteTargets(copied, getPlannerTargetDates(dateValue));
     if (!targets.length || copied.cut) {
       const result = copied.cut ? prepareScheduleMove(state, copied, targets)
         : { error: `Select a start date or ${copied.days.length} days to paste` };
       if (result.changedDays) {
-        return commitPlannerPaste(state, result.draft, dateValue, result.changedDays, targets.length, true);
+        return commitPlannerPaste(state, result.draft, dateValue, result.changedDays, targets.length, true, drag?.targets);
       }
-      if (result.stale || !result.error) clipboard = null;
+      if (!drag && (result.stale || !result.error)) clipboard = null;
       setScheduleNotice(result.error || "Nothing moved", { tone: "neutral" });
       plannerMenu = null;
       render();
@@ -1537,6 +1559,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handlePlannerPointerDown(event) {
+    if (isPlannerGroupDrag(event)) return;
     const chip = getClosest(event.target, "[data-planner-event-id]");
     if (!chip || !canEdit() || event.button !== 0 || getClosest(event.target, ".schedule-planner-edit, .schedule-planner-add")) {
       return;
@@ -2178,6 +2201,8 @@ export function createScheduleWorkspaceController(options = {}) {
     bindSchedulePlannerDateDrag(ui.schedulePlannerGrid, {
       doc, win,
       canSelect: () => isActive() && canEdit() && !plannerMenu && !plannerNoteDate,
+      isMoveStart: isPlannerGroupDrag,
+      onMoveStart: startPlannerGroupDrag,
       onStart: flushPlannerSingleClick,
       onFinish: finishPlannerDateDrag,
     });

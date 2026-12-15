@@ -13,7 +13,7 @@ export const periodizationMonthNames = Object.freeze([
   "December",
 ]);
 
-export const periodizationYear = 2026;
+export const periodizationYear = new Date().getFullYear();
 export const periodizationFieldUpdatedAtKey = "fieldUpdatedAt";
 export const periodizationScalarFields = Object.freeze(
   "seasonPhase|daySchedule|matchDay|sessionType|nutritionPlan|physicalLoad|pitchSize|preTrainingVideo|preTrainingNotes|psychologicalFocus|psychologicalNotes|mainFocus|gkFocus|warmUp|block1|block2|block3|block4|sessionNotes|sessionPlanLink|sessionVideoLink|sessionGpsReportLink".split(
@@ -393,9 +393,9 @@ export function createDefaultPeriodizationState(options = {}) {
   const importedDays =
     options.importedDays && typeof options.importedDays === "object" ? options.importedDays : {};
   return {
-    selectedYear: periodizationYear,
+    selectedYear: today.getFullYear(),
     selectedMonthIndex: today.getMonth(),
-    selectedDate: formatDateValue(new Date(periodizationYear, today.getMonth(), 1)),
+    selectedDate: formatDateValue(new Date(today.getFullYear(), today.getMonth(), 1)),
     importVersion: importedVersion,
     days: importedDays,
   };
@@ -413,7 +413,8 @@ export function createPeriodizationStateAdapter(options = {}) {
     today: options.today,
   });
 
-  function isDateValueInYear(dateValue, year = periodizationYear) {
+  function isDateValueInYear(dateValue, year = Number(String(dateValue).slice(0, 4))) {
+    if (year < 1000 || year > 9999) return false;
     return isPeriodizationDateValueInYear(dateValue, year, { formatDateValue, parseDateValue });
   }
 
@@ -518,13 +519,18 @@ export function createPeriodizationStateAdapter(options = {}) {
     const mergedDays = {};
     const dateValues = new Set([...Object.keys(importedDays), ...Object.keys(days || {})]);
     dateValues.forEach((dateValue) => {
-      if (!isDateValueInYear(dateValue, periodizationYear)) {
+      if (!isDateValueInYear(dateValue)) {
         return;
       }
       const importedDay = normalizePeriodizationDay(importedDays[dateValue] || {});
       const savedDay = normalizePeriodizationDay(days?.[dateValue] || {});
       const mergedDay = { ...importedDay };
       Object.entries(savedDay).forEach(([key, value]) => {
+        // Timestamped empty fields are intentional clears, not missing imported values.
+        if (getPeriodizationFieldUpdatedAtMs(savedDay, key)) {
+          mergedDay[key] = value;
+          return;
+        }
         if (Array.isArray(value)) {
           if (value.length) {
             mergedDay[key] = value;
@@ -545,21 +551,23 @@ export function createPeriodizationStateAdapter(options = {}) {
     const selectedMonthIndex = Number.isFinite(rawMonthIndex)
       ? Math.min(11, Math.max(0, rawMonthIndex))
       : defaultPeriodizationState.selectedMonthIndex;
-    const fallbackDate = formatDateValue(new Date(periodizationYear, selectedMonthIndex, 1));
-    const selectedDate = isDateValueInYear(source.selectedDate, periodizationYear) ? source.selectedDate : fallbackDate;
+    const year = Number(source.selectedYear);
+    const fallbackYear = Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : defaultPeriodizationState.selectedYear;
+    const fallbackDate = formatDateValue(new Date(fallbackYear, selectedMonthIndex, 1));
+    const selectedDate = isDateValueInYear(source.selectedDate) ? source.selectedDate : fallbackDate;
     const importVersion = String(source.importVersion || "");
     const days = {};
     if (source.days && typeof source.days === "object") {
       Object.entries(source.days).forEach(([dateValue, day]) => {
-        if (isDateValueInYear(dateValue, periodizationYear) && day && typeof day === "object") {
+        if (isDateValueInYear(dateValue) && day && typeof day === "object") {
           days[dateValue] = normalizePeriodizationDay(day);
         }
       });
     }
     const mergedDays = importVersion === importedVersion ? days : mergePeriodizationImportedDays(days);
     return {
-      selectedYear: periodizationYear,
-      selectedMonthIndex,
+      selectedYear: parseDateValue(selectedDate).getFullYear(),
+      selectedMonthIndex: parseDateValue(selectedDate).getMonth(),
       selectedDate,
       importVersion: importVersion === importedVersion ? importVersion : importedVersion,
       days: mergedDays,

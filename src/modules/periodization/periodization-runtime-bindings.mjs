@@ -75,6 +75,7 @@ export function createPeriodizationRuntimeBindings(options = {}) {
     getState: options.getPeriodizationState,
     canEdit,
     beforeRender: options.beforeRender,
+    afterRender: () => periodizationWorkspaceController.refreshFeedback(),
     getOverlayState: options.getOverlayState,
     setOverlayMode: options.setOverlayMode,
   });
@@ -85,6 +86,7 @@ export function createPeriodizationRuntimeBindings(options = {}) {
   } = periodizationWorkspaceShell;
 
   const periodizationWorkspaceController = createPeriodizationWorkspaceController({
+    review: options.review,
     ui,
     getState: options.getPeriodizationState,
     canEdit,
@@ -104,6 +106,9 @@ export function createPeriodizationRuntimeBindings(options = {}) {
     refreshDependentFields: refreshPeriodizationBoardDependentFields,
     textDraftStore,
     win: options.win,
+    getDraftScope: options.getDraftScope,
+    getDay: options.getPeriodizationDay,
+    getOverlayState: options.getOverlayState,
   });
 
   return Object.freeze({

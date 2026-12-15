@@ -1,3 +1,5 @@
+import { periodizationMonthNames } from "./periodization-state.mjs";
+
 export function createPeriodizationWorkspaceShell(options = {}) {
   const ui = options.ui || {};
   const renderer = options.renderer || {};
@@ -51,11 +53,25 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     if (!rendered) return;
     ui.periodizationShell.classList.add("is-coach-board");
     ui.periodizationHeading.textContent = `${rendered.selectedMonthName} ${rendered.selectedYear}`;
-    if (ui.periodizationMonthSelect) ui.periodizationMonthSelect.value = String(rendered.selectedMonthIndex);
+    if (ui.periodizationMonthSelect) {
+      for (const option of ui.periodizationMonthSelect.options || []) {
+        option.textContent = `${periodizationMonthNames[option.value]} ${rendered.selectedYear}`;
+      }
+      ui.periodizationMonthSelect.value = String(rendered.selectedMonthIndex);
+    }
     if (ui.periodizationWindowLabel) ui.periodizationWindowLabel.textContent = `${rendered.selectedMonthName} ${rendered.selectedYear}`;
     if (ui.periodizationPrevMonthButton) ui.periodizationPrevMonthButton.disabled = rendered.prevDisabled;
     if (ui.periodizationNextMonthButton) ui.periodizationNextMonthButton.disabled = rendered.nextDisabled;
+    const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.("[data-periodization-focus][aria-expanded=true]") || [],
+      button => button.getAttribute("aria-controls"));
     ui.periodizationBoard.innerHTML = rendered.bodyHtml;
+    for (const id of expanded) {
+      const focus = ui.periodizationBoard.querySelector(`[data-periodization-focus][aria-controls="${id}"]`);
+      if (!focus) continue;
+      focus.setAttribute("aria-expanded", "true");
+      focus.closest("[data-periodization-week-start]").querySelector(".periodization-week-focus").hidden = false;
+    }
+    options.afterRender?.();
     if (previousOverlay.open && getOverlayState().open) {
       const overlayPanel = ui.periodizationBoard.querySelector(".periodization-day-overlay .periodization-day-panel");
       if (overlayPanel && Number.isFinite(previousScrollTop)) {

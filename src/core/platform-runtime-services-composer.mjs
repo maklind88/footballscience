@@ -228,7 +228,7 @@ export function createPlatformRuntimeServices(deps = {}) {
     getScoutingState: deps.getScoutingState,
     getTransferRoomRuntime: () => transferRoomRuntime,
     getTransferRoomState,
-    isDateValueInYear: (dateValue) => isDateValueInYear(dateValue, periodizationYear),
+    isDateValueInYear,
     logEvent,
     mergeImportedScheduleEvents,
     normalizePeriodizationDay,

@@ -1,0 +1,87 @@
+import { normalizePeriodizationMultiValue } from "./periodization-state.mjs";
+
+export function renderWeeklyFocus(model, escape) {
+  const entries = [
+    ["Match phases", model.focusLabel],
+    ["Sub phases", model.subFocusLabel],
+    ["Peak training load", model.activeDays.filter(item => !item.isMatchDay && item.loadScore)
+      .sort((a, b) => b.loadScore - a.loadScore)[0]?.day.physicalLoad],
+  ].filter(([, value]) => value);
+  if (!entries.length) return "";
+  return `<dl class="periodization-week-focus" id="periodization-focus-${escape(model.days[0].dateValue)}" hidden>
+    ${entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}
+  </dl>`;
+}
+
+export function tacticalHistory(dateValue, days) {
+  const start = new Date(dateValue + "T00:00:00Z");
+  start.setUTCDate(start.getUTCDate() - 27);
+  const first = start.toISOString().slice(0, 10);
+  const phases = new Map();
+  let count = 0;
+  for (let offset = 0; offset < 28; offset++) {
+    const cursor = start.toISOString().slice(0, 10);
+    const values = normalizePeriodizationMultiValue(days?.[cursor]?.matchPhases);
+    if (values.length) count++;
+    for (const phase of values) {
+      if (!phases.has(phase)) phases.set(phase, []);
+      phases.get(phase).push(cursor);
+    }
+    start.setUTCDate(start.getUTCDate() + 1);
+  }
+  return { first, count, phases };
+}
+
+export function renderDayReview({ dateValue, days, escape, planned, physicalLoad }) {
+  const { first, count, phases } = tacticalHistory(dateValue, days);
+  const format = value => new Date(value + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const history = [...phases].sort((a, b) => b[1].length - a[1].length).map(([name, dates]) =>
+    `<tr><th scope="row">${escape(name)}</th><td>${dates.length}</td><td>${format(dates.at(-1))}</td></tr>`
+  ).join("");
+  return `<details class="periodization-disclosure" data-periodization-review="${escape(dateValue)}">
+    <summary>Review</summary>
+    <div class="periodization-review-tabs" role="group" aria-label="Review type">
+      <button type="button" data-periodization-review-tab="session" aria-pressed="true">Session</button>
+      <button type="button" data-periodization-review-tab="tactics" aria-pressed="false">Tactical focus</button>
+    </div>
+    <div data-periodization-review-panel="session">
+      <p>${escape([planned, physicalLoad && "Load: " + physicalLoad].filter(Boolean).join(" · ") || "No session planned")}</p>
+      <div data-periodization-comparison aria-live="polite"></div>
+    </div>
+    <div data-periodization-review-panel="tactics" hidden>
+      <p>Last 4 weeks · ${format(first)} - ${format(dateValue)} · ${count} planned ${count === 1 ? "day" : "days"} with a focus</p>
+      ${history ? `<table><thead><tr><th>Match phase</th><th>Days</th><th>Last planned</th></tr></thead><tbody>${history}</tbody></table>` : ""}
+    </div>
+  </details>`;
+}
+
+export function bindPeriodizationReview(board, options) {
+  let current;
+  board?.addEventListener?.("toggle", async ({ target }) => {
+    if (!target.matches?.("[data-periodization-review]")) return;
+    const panel = target.querySelector("[data-periodization-comparison]");
+    panel.replaceChildren();
+    current = null;
+    if (!target.open) return;
+    const date = target.dataset.periodizationReview;
+    const scope = options?.getScope?.();
+    if (!scope) return;
+    const ticket = current = {};
+    const valid = () => ticket === current && target.isConnected && target.open && options.getScope() === scope;
+    const events = options.getEvents(date).filter(event => event?.date === date && event.id &&
+      ["training", "recovery", "match"].includes(event.type));
+    if (!events.length) {
+      panel.textContent = "No linked Schedule activity.";
+      return;
+    }
+    panel.textContent = "Loading comparison…";
+    try {
+      const { loadComparison } = await import("./periodization-comparison.mjs");
+      if (!valid()) return;
+      const html = await loadComparison(date, events, options);
+      if (valid()) panel.innerHTML = html;
+    } catch {
+      if (valid()) panel.textContent = "Performance data is unavailable.";
+    }
+  }, true);
+}

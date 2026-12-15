@@ -8,6 +8,7 @@ import { createSetPiecesRoomController } from "../modules/set-pieces-room/index.
 
 export function createWorkspaceRuntimeComposition(deps = {}) {
   const periodizationRuntimeBindings = createPeriodizationRuntimeBindings({
+    review: deps.periodizationReview,
     ui: deps.ui,
     renderer: deps.periodizationRenderer,
     parseDateValue: deps.parseScheduleDateValue,

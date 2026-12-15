@@ -497,6 +497,7 @@ platformUserRuntimeService.configureAccountMenu({
 installAppController.initialize();
 let updateSetPiecesRoomSyncStatus = () => {};
 let updateScheduleSyncStatus = () => {};
+let updatePeriodizationSyncStatus = () => {};
 const centralRuntimeFacade = createCentralRuntimeFacade({
 win,
 documentRef: document,
@@ -541,6 +542,7 @@ handleSyncedStateValue: handleCentralSyncedStateValue,
 handleSyncStatus: (key, status, message) => {
 if (key === setPiecesRoomStorageKey) updateSetPiecesRoomSyncStatus(status, message);
 if (key === scheduleStorageKey) updateScheduleSyncStatus(status, message);
+if (key === periodizationStorageKey) updatePeriodizationSyncStatus(status, message);
 if (key === gameplanStorageKey) workspaceModuleRuntimeController?.updateGameplanSyncStatus(status, message);
 },
 isSessionPlannerAutosaveKey,
@@ -3314,6 +3316,20 @@ dashboardChatWidgetRuntimeFunctions = {
   scrollDashboardChatActiveThreadToLatest: dashboardChatWidgetRuntime.scrollDashboardChatActiveThreadToLatest || (() => false),
 };
 const workspaceRuntimeComposition = createWorkspaceRuntimeComposition({
+periodizationReview: {
+  getScope: () => {
+    const user = getCurrentPlatformUser();
+    const scope = win.footballScienceCentralState?.getReadScope?.();
+    const team = user?.teamId || user?.team_id || getPlatformTeamDisplayTeam()?.id;
+    if (!user?.id || !scope || hubState?.activeWorkspaceId !== "periodization" ||
+      ![platformDefaultTeamId, "team-ncc-first"].includes(team) ||
+      !["performance-room", "schedule", "player-profiles"].every(id => getWorkspaceById(id))) return "";
+    return JSON.stringify([scope, user.id, user.role, team]);
+  },
+  getEvents: getScheduleEventsForDate,
+  getToken: getPlatformApiAccessToken,
+  escape: escapeHtml,
+},
 applyUserAvatar,
 buildPlayerProfileImportFeedbackMessage,
 buildPlayerProfileImportPlan,
@@ -3439,7 +3455,7 @@ getWorkspaceViewId,
 hasPendingCentralStateWrites,
 hydrateWorkspaceModuleState,
 isCurrentPlatformUserAdmin,
-isDateValueInYear: (dateValue) => isDateValueInYear(dateValue, periodizationYear),
+isDateValueInYear,
 isEditableKeyboardTarget,
 isMedicalItemArchived,
 isMedicalPlayerBlockedBySquadAvailability,
@@ -3638,6 +3654,7 @@ syncSessionPlannerBoardHistoryBaselines,
 undoSessionPlannerBoardHistory,
 workspaceShellController,
 } = workspaceRuntimeComposition;
+updatePeriodizationSyncStatus = workspaceRuntimeComposition.periodizationWorkspaceController.updateSyncStatus;
 reloadSetPiecesRoomFromStorage = () => setPiecesRoomController.reloadFromStorage();
 updateSetPiecesRoomSyncStatus = (status, message) => setPiecesRoomController.setSyncStatus(status, message);
 centralAppStateReloadService = composedCentralAppStateReloadService;

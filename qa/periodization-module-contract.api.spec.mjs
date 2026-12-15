@@ -298,6 +298,7 @@ test("Periodization controller delegates board clicks and field changes through 
 
   controller.bind();
   expect(registered).toEqual([
+    "board:toggle",
     "today:click",
     "prev:click",
     "next:click",
@@ -411,7 +412,7 @@ test("Periodization state keeps the current default calendar and option contract
     today: new Date(2026, 4, 12),
   });
 
-  expect(periodizationYear).toBe(2026);
+  expect(periodizationYear).toBe(new Date().getFullYear());
   expect(adapter.defaultPeriodizationState).toMatchObject({
     selectedYear: 2026,
     selectedMonthIndex: 4,

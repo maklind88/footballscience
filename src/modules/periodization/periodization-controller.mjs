@@ -1,4 +1,6 @@
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
+import { createPeriodizationDayClearAction } from "./periodization-clear-day.mjs";
+import { bindPeriodizationReview } from "./periodization-review.mjs";
 
 function getClosest(target, selector) {
   return target?.closest?.(selector) || null;
@@ -25,6 +27,38 @@ export function createPeriodizationWorkspaceController(options = {}) {
     clearTimeout: options.win?.clearTimeout?.bind(options.win),
   });
   let isBound = false;
+  const clearDay = createPeriodizationDayClearAction({
+    ...options,
+    board: ui.periodizationBoard,
+    getScope: options.getDraftScope,
+    textDraftStore,
+    onFailure: () => updateSyncStatus("issue", "Could not save changes on this device"),
+  });
+  let syncStatus;
+
+  function updateSyncStatus(status, message) {
+    const scope = options.getDraftScope?.();
+    if (status === "saving" || (status === "issue" && syncStatus?.scope !== scope)) {
+      syncStatus = { scope, date: selectedDate() };
+    }
+    if (!syncStatus || syncStatus.scope !== scope) return;
+    Object.assign(syncStatus, { status, message });
+    refreshFeedback();
+  }
+
+  function refreshFeedback() {
+    const board = ui.periodizationBoard;
+    const notice = board?.querySelector?.("[data-periodization-cleared]");
+    if (notice) {
+      notice.hidden = !clearDay.canUndo();
+      const clear = board.querySelector("[data-periodization-clear-date]");
+      if (clear) clear.disabled = !notice.hidden;
+    }
+    const status = board?.querySelector?.("[data-periodization-save-status]");
+    if (!status || !syncStatus || syncStatus.scope !== options.getDraftScope?.() || syncStatus.date !== selectedDate()) return;
+    status.textContent = syncStatus.message || "";
+    status.dataset.state = syncStatus.status;
+  }
 
   function canEdit() {
     return Boolean(options.canEdit?.());
@@ -45,6 +79,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function closeOverlay() {
+    clearDay.discard();
     setOverlayState(false, "view");
     options.setMultiSelectOpenField?.("");
     render();
@@ -77,7 +112,14 @@ export function createPeriodizationWorkspaceController(options = {}) {
     if (!dateValue || !canEdit()) {
       return;
     }
-    options.writeDay?.(dateValue, patch, shouldRender);
+    if (options.writeDay?.(dateValue, patch, shouldRender) === false) {
+      syncStatus = null;
+      updateSyncStatus("issue", "Could not save changes on this device");
+      return false;
+    }
+    clearDay.discard();
+    refreshFeedback();
+    return true;
   }
 
   function getTextDraftContext(field) {
@@ -133,6 +175,42 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    const focus = getClosest(event.target, "[data-periodization-focus]");
+    if (focus) {
+      const list = focus.closest("[data-periodization-week-start]").querySelector(".periodization-week-focus");
+      list.hidden = !list.hidden;
+      focus.setAttribute("aria-expanded", String(!list.hidden));
+      return;
+    }
+    const tab = getClosest(event.target, "[data-periodization-review-tab]");
+    if (tab) {
+      const review = tab.closest("[data-periodization-review]");
+      for (const button of review.querySelectorAll("[data-periodization-review-tab]")) {
+        button.setAttribute("aria-pressed", String(button === tab));
+      }
+      for (const panel of review.querySelectorAll("[data-periodization-review-panel]")) {
+        panel.hidden = panel.dataset.periodizationReviewPanel !== tab.dataset.periodizationReviewTab;
+      }
+      return;
+    }
+    if (getClosest(event.target, "[data-periodization-undo]")) {
+      return clearDay.undo();
+    }
+    const adjacent = getClosest(event.target, "[data-periodization-adjacent]");
+    if (adjacent) {
+      clearDay.discard();
+      options.selectDate?.(adjacent.dataset.periodizationAdjacent, true, "view");
+      const panel = ui.periodizationBoard.querySelector(".periodization-day-view-panel");
+      if (panel) {
+        panel.scrollTop = 0;
+        panel.querySelector(`[data-direction="${adjacent.dataset.direction}"]`)?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const clearTrigger = getClosest(event.target, "[data-periodization-clear-date]");
+    if (clearTrigger) {
+      return clearDay(clearTrigger.dataset.periodizationClearDate);
+    }
     if (getClosest(event.target, "[data-periodization-close]") || event.target?.matches?.("[data-periodization-overlay]")) {
       closeOverlay();
       return;
@@ -240,8 +318,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
     }
     const fieldKey = field.dataset.periodizationField;
     const value = options.isMultiField?.(fieldKey) ? options.getMultiFieldValue?.(field, dateValue) : field.value;
-    writeSelectedDay({ [fieldKey]: value }, false);
-    if (isTextEditingField(field)) clearTextDraft(field);
+    const written = writeSelectedDay({ [fieldKey]: value }, false);
+    if (isTextEditingField(field) && written) clearTextDraft(field);
     if (options.isMultiField?.(fieldKey)) {
       options.refreshDependentFields?.(fieldKey);
     }
@@ -262,6 +340,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
       return;
     }
     isBound = true;
+    bindPeriodizationReview(ui.periodizationBoard, options.review);
 
     ui.periodizationTodayButton?.addEventListener?.("click", handleTodayClick);
     ui.periodizationPrevMonthButton?.addEventListener?.("click", handlePreviousMonthClick);
@@ -279,6 +358,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
 
   return Object.freeze({
     bind,
+    refreshFeedback,
+    updateSyncStatus,
     closeOverlay,
     handleBoardChange,
     handleBoardClick,

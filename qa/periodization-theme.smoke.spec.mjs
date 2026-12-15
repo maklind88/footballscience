@@ -50,6 +50,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       }, { mode, days });
 
       await page.goto("/?workspace=periodization");
+      await page.locator('body[data-app-ready="true"]').waitFor({ state: "attached" });
       const period = page.locator(".platform-periodization-view.is-active");
       const week = period.locator('[data-periodization-week-start="2026-05-04"]');
       const training = week.locator('[data-periodization-date="2026-05-04"]');

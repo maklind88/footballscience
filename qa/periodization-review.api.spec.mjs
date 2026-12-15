@@ -1,0 +1,105 @@
+import { test, expect } from "@playwright/test";
+import { createPeriodizationStateAdapter } from "../src/modules/periodization/periodization-state.mjs";
+import { renderComparison } from "../src/modules/periodization/periodization-comparison.mjs";
+import { tacticalHistory, bindPeriodizationReview } from "../src/modules/periodization/periodization-review.mjs";
+import { createPeriodizationRenderer } from "../src/modules/periodization/periodization-renderer.mjs";
+import { createWorkspaceDataRuntimeService } from "../src/core/workspace-data-runtime-service.mjs";
+
+test("Date keys survive year boundaries, imports and leap years without accepting invalid dates", () => {
+  const adapter = createPeriodizationStateAdapter({
+    today: new Date(2027, 0, 2),
+    importedDays: { "2026-12-31": { nutritionPlan: "Import" } },
+    importedVersion: "new",
+  });
+  expect(adapter.defaultPeriodizationState.selectedYear).toBe(2027);
+  const state = adapter.clonePeriodizationState({
+    selectedYear: 2026, selectedDate: "2027-01-01", selectedMonthIndex: 11,
+    days: {
+      "2026-12-31": { nutritionPlan: "Staff" },
+      "2027-01-01": { sessionNotes: "New year" },
+      "2027-02-29": {}, "2028-02-29": {}, bad: {},
+    },
+  });
+  expect(state).toMatchObject({ selectedYear: 2027, selectedMonthIndex: 0 });
+  expect(Object.keys(state.days).sort()).toEqual(["2026-12-31", "2027-01-01", "2028-02-29"]);
+  expect(state.days["2026-12-31"].nutritionPlan).toBe("Staff");
+  expect(adapter.clonePeriodizationState(state)).toEqual(state);
+  expect(adapter.isDateValueInYear("2027-01-01", 2026)).toBe(false);
+});
+
+test("Failed local day writes preserve the previous stored day", () => {
+  const state = { days: { "2026-12-31": { nutritionPlan: "Current" } } };
+  const adapter = createPeriodizationStateAdapter();
+  const service = createWorkspaceDataRuntimeService({
+    ...adapter, getPeriodizationState: () => state, canEditPeriodizationWorkspace: () => true,
+    getPeriodizationDayFromState: adapter.getPeriodizationDay,
+    win: { localStorage: { setItem: () => { throw new Error("quota"); } } },
+  });
+  expect(service.writePeriodizationDay("2026-12-31", { nutritionPlan: "" })).toBe(false);
+  expect(state.days["2026-12-31"]).toEqual({ nutritionPlan: "Current" });
+});
+
+test("Tactical history counts distinct planned days within the inclusive four weeks", () => {
+  const history = tacticalHistory("2027-01-01", {
+    "2026-12-04": { matchPhases: ["Earlier"] },
+    "2026-12-05": { matchPhases: ["In Possession", "In Possession", "Set Pieces"] },
+    "2027-01-01": { matchPhases: ["In Possession"] },
+    "2027-01-02": { matchPhases: ["Future"] },
+  });
+  expect(history.count).toBe(2);
+  expect([...history.phases.keys()]).toEqual(["In Possession", "Set Pieces"]);
+  expect(history.phases.get("In Possession")).toEqual(["2026-12-05", "2027-01-01"]);
+});
+
+test("Review escapes content and only compares verified paired GPS rows for the authorized activity", () => {
+  const events = [{ id: "a", title: "<img>" }, { id: "b", title: "Other activity" }];
+  const records = ["p1", "p2", "p3"].map(id => ({
+    kind: "plan", subjectKey: "player:" + id, activityId: "a", targets: { distance: 5500, hsr: 250 },
+  }));
+  const data = {
+    planningSources: { activityIds: ["a"], playerIds: ["p1", "p2"] },
+    records, gpsActuals: { status: "ready", rows: [
+      { playerId: "p1", activityId: "a", metrics: { distance: 5820, hsr: 151 }, comparable: ["distance"] },
+      { playerId: "p2", activityId: "a", metrics: { distance: 9999 }, comparable: [] },
+      { playerId: "p3", activityId: "a", metrics: { distance: 2500 }, comparable: ["distance"] },
+    ] },
+  };
+  const show = () => renderComparison(data, events, s => s.replaceAll("<", "&lt;"));
+  expect(show()).toContain("5.82 km");
+  expect(show()).toContain("5.5 km");
+  expect(show()).toContain("+0.32 km");
+  expect(show()).toContain("1 player");
+  expect(show()).not.toMatch(/Other activity|<img>|High-speed running/);
+  data.gpsActuals.sample = true;
+  expect(show()).not.toContain("<table>");
+});
+
+test("Review never starts a request without scope or while collapsed", async () => {
+  let listener;
+  let calls = 0;
+  const target = {
+    open: false, matches: () => true, dataset: { periodizationReview: "2026-12-31" },
+    querySelector: () => ({ replaceChildren() {} }),
+  };
+  bindPeriodizationReview({ addEventListener: (_, handler) => { listener = handler; } }, {
+    getScope: () => target.open ? "" : "team", getEvents: () => { calls++; return []; },
+  });
+  await listener({ target });
+  target.open = true;
+  await listener({ target });
+  expect(calls).toBe(0);
+});
+
+test("Read-only Periodization hides empty fields and all destructive actions without affecting Sessions", () => {
+  const renderer = createPeriodizationRenderer({
+    parseDateValue: date => new Date(date + "T12:00:00"),
+    formatDateValue: d => d.toISOString().slice(0, 10),
+    getDay: () => ({ daySchedule: "Training", nutritionPlan: "<input>" }),
+    canEdit: () => false,
+  });
+  const view = renderer.renderDayOverlay("2026-12-31", "edit");
+  expect(view).toContain("&lt;input&gt;");
+  expect(view).not.toMatch(/data-periodization-clear-date|data-periodization-undo|data-periodization-edit-selected|Not set/);
+  expect(view).toContain('data-periodization-adjacent="2027-01-01"');
+  expect(renderer.renderDayPanel("2026-12-31", { mode: "view", isOverlay: true })).not.toMatch(/data-periodization-adjacent|data-periodization-review/);
+});

@@ -35,7 +35,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   function writePeriodizationDay(dateValue, patch = {}, shouldRender = true) {
     const state = getPeriodizationState();
     if (!state || !call("isDateValueInYear", dateValue) || !call("canEditPeriodizationWorkspace")) {
-      return;
+      return false;
     }
     const previousDay = getPeriodizationDay(dateValue);
     const nextDay = call("normalizePeriodizationDay", {
@@ -56,11 +56,17 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     if (Object.keys(fieldUpdatedAt).length) {
       nextDay[fieldUpdatedAtKey] = fieldUpdatedAt;
     }
+    const previous = state.days[dateValue];
     state.days[dateValue] = nextDay;
-    writePeriodizationState();
+    if (!writePeriodizationState()) {
+      if (previous) state.days[dateValue] = previous;
+      else delete state.days[dateValue];
+      return false;
+    }
     if (shouldRender) {
       call("renderPeriodizationWorkspace");
     }
+    return true;
   }
 
   function selectPeriodizationDate(dateValue, shouldOpenOverlay = true, overlayMode = "view") {
@@ -71,6 +77,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     const date = call("parseScheduleDateValue", dateValue);
     const safeOverlayMode = overlayMode === "edit" && !call("canEditPeriodizationWorkspace") ? "view" : overlayMode;
     state.selectedDate = dateValue;
+    state.selectedYear = date.getFullYear();
     state.selectedMonthIndex = date.getMonth();
     periodizationDayOverlayOpen = shouldOpenOverlay;
     periodizationDayOverlayMode = safeOverlayMode;
@@ -84,6 +91,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       const state = getPeriodizationState();
       const date = call("parseScheduleDateValue", dateValue);
       state.selectedDate = dateValue;
+      state.selectedYear = date.getFullYear();
       state.selectedMonthIndex = date.getMonth();
       periodizationDayOverlayOpen = true;
       periodizationDayOverlayMode = "view";
@@ -128,22 +136,26 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     }
     try {
       setPeriodizationStateStorageValue(state, options);
+      return true;
     } catch {
       call("logEvent", "Periodization settings could not be written to local storage.");
+      return false;
     }
   }
 
-  function setPeriodizationMonth(monthIndex) {
+  function setPeriodizationMonth(monthIndex, year) {
     const state = getPeriodizationState();
-    if (!state || monthIndex < 0 || monthIndex > 11) {
+    if (!state || !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
       return;
     }
+    const monthStart = new Date(year ?? state.selectedYear ?? deps.periodizationYear, monthIndex, 1);
+    if (!call("isDateValueInYear", call("formatScheduleDateValue", monthStart))) return;
     periodizationDayOverlayOpen = false;
     periodizationDayOverlayMode = "view";
+    state.selectedYear = monthStart.getFullYear();
     state.selectedMonthIndex = monthIndex;
-    const monthStart = new Date(deps.periodizationYear, monthIndex, 1);
     const selectedDate = call("parseScheduleDateValue", state.selectedDate);
-    if (selectedDate.getFullYear() !== deps.periodizationYear || selectedDate.getMonth() !== monthIndex) {
+    if (selectedDate.getFullYear() !== state.selectedYear || selectedDate.getMonth() !== monthIndex) {
       state.selectedDate = call("formatScheduleDateValue", monthStart);
     }
     writePeriodizationState({ syncCentral: false });
@@ -157,7 +169,8 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     if (!state) {
       return;
     }
-    setPeriodizationMonth(state.selectedMonthIndex + delta);
+    const next = new Date(state.selectedYear ?? deps.periodizationYear, state.selectedMonthIndex + delta, 1);
+    setPeriodizationMonth(next.getMonth(), next.getFullYear());
   }
 
   function scrollPeriodizationDateIntoView(dateValue, options = {}) {
@@ -205,11 +218,12 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       return;
     }
     const today = new Date();
-    const todayDateValue = call("formatScheduleDateValue", new Date(deps.periodizationYear, today.getMonth(), today.getDate()));
+    const todayDateValue = call("formatScheduleDateValue", today);
     periodizationDayOverlayOpen = false;
     periodizationDayOverlayMode = "view";
     const nextState = call("clonePeriodizationState", {
       ...state,
+      selectedYear: today.getFullYear(),
       selectedMonthIndex: today.getMonth(),
       selectedDate: todayDateValue,
       days: state?.days ?? {},
@@ -408,10 +422,11 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     },
     setPeriodizationSelection: (dateValue, monthIndex) => {
       const state = getPeriodizationState();
-      if (!state) {
+      if (!state || !call("isDateValueInYear", dateValue)) {
         return;
       }
       state.selectedDate = dateValue;
+      state.selectedYear = call("parseScheduleDateValue", dateValue).getFullYear();
       state.selectedMonthIndex = Number.isInteger(monthIndex)
         ? monthIndex
         : call("parseScheduleDateValue", dateValue).getMonth();

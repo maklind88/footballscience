@@ -77,7 +77,10 @@ Important behavior:
 
 - State normalization, stale-tab merge helpers, rendering, workspace controller bindings, and Session Planner overlay bridge live in `src/modules/periodization`.
 - `app.js` remains the integration shell until the module moves to database-primary storage.
-- Month view starts from first Monday in the month and ends on final Sunday of the last week.
+- Month view includes whole Monday-Sunday weeks across month and year boundaries. Today selects and scrolls without opening the day.
+- Weekly Focus summarizes existing plans. Day arrows, collapsed blocks and notes, and Review are read-only. Tactical history counts days with a planned phase over the 28 days ending on the selected date.
+- Review loads Performance only on demand for authorized users. Each metric compares paired player targets and verified GPS results for the same scheduled activity. Missing data is not zero.
+- In the board editor, Clear training day confirms the date and clears only Periodization fields. Undo is available until the day is edited, closed, changed or reloaded. No Schedule events or Session Planner records are cleared.
 - Week view should be visually clean and symmetrical.
 - Day card priority order:
   - Day schedule

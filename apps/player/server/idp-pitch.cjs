@@ -19,8 +19,8 @@ function pitchQuery(playerId, viewerUserId, linksOnly, includeReceipts = true) {
   query.set("viewer_user_id", `eq.${viewerUserId}`);
   query.set("status", "eq.active");
   query.set("deleted_at", "is.null");
-  const assignmentFields = "id,focus_id,organization_id,team_id,player_id,viewer_user_id,status,deleted_at";
-  const boardFields = `${assignmentFields},title,objective,coaching_cue,success_criteria,pitch_mode,board_state`;
+  const assignmentFields = "id,focus_id,organization_id,team_id,player_id,viewer_user_id,status,deleted_at,title";
+  const boardFields = `${assignmentFields},objective,coaching_cue,success_criteria,pitch_mode,board_state`;
   query.set("select", linksOnly ? assignmentFields : `${boardFields}${includeReceipts ? ",revision,player_seen_at" : ""}`);
   query.set("order", "updated_at.desc,id.desc");
   query.set("limit", String(exerciseLimit));
@@ -40,13 +40,12 @@ function activeAssignment(row, playerId, viewerUserId) {
 const asText = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 function projectExerciseLink(row) {
-  return { id: row.id, focusId: isUuid(row.focus_id) ? row.focus_id : null };
+  return { id: row.id, focusId: isUuid(row.focus_id) ? row.focus_id : null, title: asText(row.title, 180) || "Individual exercise" };
 }
 
 function projectExercise(row) {
   return {
     ...projectExerciseLink(row),
-    title: asText(row.title, 180) || "Individual exercise",
     objective: asText(row.objective, 1200),
     coachingCue: asText(row.coaching_cue, 800),
     successCriteria: Array.isArray(row.success_criteria)

@@ -88,11 +88,12 @@ test("lists only scoped exercise links without loading boards or accepting playe
   const linksRoute = `${route}-links`;
   const handler = testHandler({ linksOnly: true, queryRows: async (table, query) => {
     assert.equal(table, "idp_player_shared_exercise_boards");
-    assert.equal(query.get("select"), "id,focus_id,organization_id,team_id,player_id,viewer_user_id,status,deleted_at");
-    return { ok: true, payload: [makeRow(), makeRow({ status: "archived" }), makeRow({ player_id: "different-player" })] };
+    assert.equal(query.get("select"), "id,focus_id,organization_id,team_id,player_id,viewer_user_id,status,deleted_at,title");
+    return { ok: true, payload: [makeRow({ title: "  1v1 – Drive diagonally  " }), makeRow({ status: "archived" }),
+      makeRow({ viewer_user_id: "other-viewer" }), makeRow({ player_id: "different-player" })] };
   } });
   const links = await invoke(handler, { url: linksRoute });
-  assert.deepEqual(links.payload, { ok: true, exercises: [{ id: exerciseId, focusId }] });
+  assert.deepEqual(links.payload, { ok: true, exercises: [{ id: exerciseId, focusId, title: "1v1 – Drive diagonally" }] });
   assert.equal((await invoke(handler, { url: linksRoute, token: false })).status, 401);
   assert.equal((await invoke(playerApp, { url: `${linksRoute}&focusId=${focusId}` })).status, 400);
   assert.equal((await invoke(playerApp, { url: linksRoute, method: "POST" })).status, 405);

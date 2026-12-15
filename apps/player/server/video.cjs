@@ -19,7 +19,7 @@ const clipBankMetadataWaitMs = 2_000;
 function videoParams(playerId, id, publicationWindow) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
   const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level";
-  const columns = ["id", "organization_id", "team_id", "clip_id", "export_manifest_id", "title", "published_at",
+  const columns = ["id", "organization_id", "team_id", "clip_id", "match_id", "export_manifest_id", "title", "published_at",
     "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
   if (publicationWindow) columns.push("owner_id");
@@ -56,6 +56,17 @@ function isPlayerClip(row, playerId) {
       target.target_id === playerId && target.status === "active" && target.access_level === "view");
 }
 
+// Use the tagged moment, not the padded start of the exported video.
+function focusMatchForClip(clip, clipId) {
+  const active = (row) => row?.organization_id === PLAYER_CLIP_SCOPE.organizationId &&
+    row.team_id === PLAYER_CLIP_SCOPE.teamId && row.status === "active" && row.archived_at === null;
+  if (!active(clip) || clip.id !== clipId || !Number.isSafeInteger(clip.start_ms) || clip.start_ms < 0 ||
+    !active(clip.match) || !isUuid(clip.match_id) || clip.match_id !== clip.match.id) return null;
+  const title = typeof clip.match.title === "string" ? clip.match.title.trim() : "";
+  if (!title || title.length > 180 || /[\\/\x00-\x1f]|\.(?:mp4|m4v|mov|mkv|avi|webm|m3u8)\b/i.test(title)) return null;
+  return { id: clip.match_id, title, startMs: clip.start_ms };
+}
+
 async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
   const metadata = new Map();
   if (!assets.length) return metadata;
@@ -65,14 +76,24 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
     const { canEditIdpClipPrinciples, IDP_CLIP_PRINCIPLE_IDS_KEY, idpClipPrincipleActiveStatuses, idpClipPrincipleTitles } =
       await import("../../../src/modules/idp/idp-clip-principles.mjs");
     const query = buildTeamParams(PLAYER_CLIP_SCOPE);
-    query.set("select", `clip_instance_id,organization_id,team_id,player_id,status,deleted_at,linked_focus_id,principle_ids:metadata->${IDP_CLIP_PRINCIPLE_IDS_KEY}`);
+    const fields = `clip_instance_id,organization_id,team_id,player_id,status,deleted_at,linked_focus_id,principle_ids:metadata->${IDP_CLIP_PRINCIPLE_IDS_KEY}`;
+    const sourceColumns = "id,organization_id,team_id,status,archived_at";
+    const withMatch = assets.some((asset) => asset.title.trim() === "Match clip");
+    query.set("select", withMatch
+      ? `${fields},clip:video_clip_instances(${sourceColumns},start_ms,match_id,match:video_matches(${sourceColumns},title))`
+      : fields);
     query.set("clip_instance_id", `in.(${[...clipIds].join(",")})`);
     query.set("player_id", `eq.${playerId}`);
     query.set("status", `in.(${idpClipPrincipleActiveStatuses.map((status) => JSON.stringify(status)).join(",")})`);
     query.set("deleted_at", "is.null");
     query.set("limit", String(clipIds.size));
     const deadline = new Promise((resolve) => { timeout = setTimeout(resolve, clipBankMetadataWaitMs); });
-    const result = await Promise.race([queryRows("idp_clip_bank_items", query), deadline]);
+    let result = await Promise.race([queryRows("idp_clip_bank_items", query), deadline]);
+    if (withMatch && result && !result.ok) {
+      // Keep focus links and principles available if embedded relationships are unavailable.
+      query.set("select", fields);
+      result = await Promise.race([queryRows("idp_clip_bank_items", query), deadline]);
+    }
     if (!result?.ok || !Array.isArray(result.payload)) return metadata;
     const linkedFocuses = new Map();
     for (const row of result.payload) {
@@ -81,7 +102,7 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
         || !canEditIdpClipPrinciples(row.status)) continue;
       const titles = idpClipPrincipleTitles(row.principle_ids);
       if (titles.length) metadata.set(row.clip_instance_id, { principles: titles });
-      if (isUuid(row.linked_focus_id)) linkedFocuses.set(row.clip_instance_id, row.linked_focus_id);
+      if (isUuid(row.linked_focus_id)) linkedFocuses.set(row.clip_instance_id, row);
     }
     if (linkedFocuses.size) {
       // A clip assignment alone does not grant access to its focus. Reuse the player's visible publications.
@@ -91,8 +112,11 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
       const modules = projectPlayerModules(source, playerId, new Map());
       const visible = new Set((modules?.developmentSharing?.focuses || [])
         .filter((focus) => Number.isFinite(Date.parse(focus.publishedAt))).map((focus) => focus.id));
-      for (const [clipId, focusId] of linkedFocuses) {
-        if (visible.has(focusId)) metadata.set(clipId, { ...metadata.get(clipId), focusId });
+      for (const [clipId, row] of linkedFocuses) {
+        const focusId = row.linked_focus_id;
+        if (visible.has(focusId)) {
+          metadata.set(clipId, { ...metadata.get(clipId), focusId, match: focusMatchForClip(row.clip, clipId) });
+        }
       }
     }
   } catch {
@@ -103,7 +127,7 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
   return metadata;
 }
 
-function playerVideoMetadata(row, { principles, focusId } = {}) {
+function playerVideoMetadata(row, { principles, focusId, match } = {}) {
   const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
   return {
     id: row.id,
@@ -113,6 +137,8 @@ function playerVideoMetadata(row, { principles, focusId } = {}) {
     ...(coachMessage ? { coachMessage } : {}),
     ...(principles?.length ? { principles } : {}),
     ...(focusId ? { focusId } : {}),
+    ...(match && row.title.trim() === "Match clip" && row.match_id === match.id
+      ? { focusMatch: { title: match.title, startMs: match.startMs } } : {}),
   };
 }
 

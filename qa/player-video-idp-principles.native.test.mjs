@@ -137,6 +137,45 @@ test("video focus IDs come only from the recipient's visible published focus car
   ]);
 });
 
+test("the weekly link uses the visible match's tagged moment without publishing source details", async () => {
+  const clipId = uuid("1");
+  const matchId = uuid("2");
+  const focusId = uuid("3");
+  const active = { ...scope, status: "active", archived_at: null };
+  const match = { ...active, id: matchId, title: "NCC - Denver", private: "hidden" };
+  const clip = { ...active, id: clipId, match_id: matchId, start_ms: 366123, match };
+  const item = { ...asset(uuid("4"), clipId), title: "Match clip", match_id: matchId };
+  item.manifest.range = { startMs: 361123, endMs: 386123 };
+  const card = { id: focusId, title: "Main", publishedAt: sharedAt };
+  async function list(source, { published = true, assetRow = item, missingRelation = false } = {}) {
+    const [video] = await listVideos(async (table, query) => {
+      if (table === "video_portable_media_assets") {
+        assert.match(query.get("select"), /,match_id,/);
+        return { ok: true, payload: [assetRow] };
+      }
+      const joined = query.get("select").includes("clip:video_clip_instances(");
+      if (missingRelation && joined) return { ok: false };
+      if (joined) assert.match(query.get("select"), /start_ms,match_id,match:video_matches\(.*?,title\)/);
+      return { ok: true, payload: [link(clipId, ["early-crosses"], {
+        linked_focus_id: focusId, clip: joined ? source : undefined,
+      })] };
+    }, playerId, async () => ({ playerId, gps: [], developmentSharing: { focuses: published ? [card] : [] } }));
+    return video;
+  }
+  const expected = { id: item.id, title: item.title, sharedAt, durationSeconds: 25, focusId, principles: ["Early crosses"] };
+  assert.deepEqual(await list(clip), { ...expected, focusMatch: { title: "NCC - Denver", startMs: 366123 } });
+  assert.deepEqual(await list(clip, { missingRelation: true }), expected);
+  assert.deepEqual(await list(clip, { assetRow: { ...item, match_id: uuid("5") } }), expected);
+  assert.deepEqual(await list(clip, { published: false }), {
+    id: item.id, title: item.title, sharedAt, durationSeconds: 25, principles: ["Early crosses"],
+  });
+  for (const patch of [
+    { team_id: "other" }, { id: uuid("7") }, { start_ms: null }, { start_ms: -1 }, { status: "archived" },
+    ...[{ archived_at: sharedAt }, { id: uuid("6") }, { organization_id: "other" }, { title: "training.mp4" },
+      { title: "https://example.invalid/match" }].map((change) => ({ match: { ...match, ...change } })),
+  ]) assert.deepEqual(await list({ ...clip, ...patch }), expected);
+});
+
 test("a missing, withdrawn or mismatched focus never hides a playable clip or leaks its ID", async () => {
   const clip = uuid("2");
   const card = { id: uuid("d"), title: "Private", publishedAt: sharedAt };

@@ -104,3 +104,79 @@ test("Escape, outside drop and a duplicate in the last destination never move a 
   }
   await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Nothing moved");
 });
+
+test("Alt-dragging a chip copies all marked days across months, preserves the clipboard and undoes once", async ({ page }) => {
+  await button(page, "01-14").click();
+  await page.keyboard.press(modifier + "+c");
+  await mark(page, "01-09", "01-06", "01-07");
+  const before = await saved(page);
+  await page.keyboard.down("Alt");
+  await dragTo(page, day(page, "01-09").locator("[data-planner-event-id]"), button(page, "02-03"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toContainText("Copy 3 days");
+  await expect(page.locator("#schedulePlannerGrid")).toHaveCSS("cursor", "copy");
+  const targets = ["2027-01-31", "2027-02-01", "2027-02-03"];
+  expect(await dates(preview(page))).toEqual(targets);
+  expect(await saved(page)).toEqual(before);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  expect(await dates(selected(page))).toEqual(targets);
+  const { events, dayNotes } = await saved(page);
+  expect(events).toHaveLength(before.events.length + 3);
+  expect(new Set(events.map(event => event.id)).size).toBe(events.length);
+  for (const id of ["match", "photos", "gym"]) {
+    const original = before.events.find(event => event.id === id);
+    expect(events).toContainEqual(original);
+    const destination = id === "gym" ? { date: targets[2], plannerOrder: 2 } : { date: targets[0] };
+    expect(events).toContainEqual({ ...original, ...destination, id: expect.any(String) });
+  }
+  expect(dayNotes).toEqual({ ...before.dayNotes, "2027-01-31": "Kickoff: 19:00 ET", "2027-02-01": "Bus" });
+  await expect(day(page, "01-31").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  await expect(day(page, "02-03").locator("[data-planner-event-id] strong")).toHaveText(["Training", "Lift"]);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+  expect(await dates(selected(page))).toEqual(["2027-01-06", "2027-01-07", "2027-01-09"]);
+  await button(page, "01-18").click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(day(page, "01-18")).toContainText("Lift");
+});
+
+test("Alt pressed mid-drag copies overlapping days from the original snapshot and merges notes", async ({ page }) => {
+  await mark(page, "01-06", "01-07");
+  await dragTo(page, button(page, "01-06"), button(page, "01-07"));
+  const ghost = page.locator(".schedule-planner-drag-ghost");
+  await expect(ghost).toContainText("Move 2 days");
+  await page.keyboard.down("Alt");
+  await expect(ghost).toContainText("Copy 2 days");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await page.reload();
+  await expect(day(page, "01-07").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus Kickoff: 19:00 ET");
+  expect((await saved(page)).dayNotes["2027-01-07"]).toBe("Bus\nKickoff: 19:00 ET");
+  await expect(day(page, "01-08").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus");
+  await expect(day(page, "01-08").locator("[data-planner-event-id]")).toHaveCount(0);
+  for (const date of ["01-06", "01-07"]) {
+    await expect(day(page, date).locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  }
+});
+
+test("Alt-drag cancels with Escape, skips duplicates and switches back to move on Alt release", async ({ page }) => {
+  await mark(page, "01-06", "01-09");
+  const before = await saved(page);
+  await page.keyboard.down("Alt");
+  await dragTo(page, button(page, "01-06"), button(page, "01-11"));
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(preview(page)).toHaveCount(0);
+  expect(await saved(page)).toEqual(before);
+  await dragTo(page, button(page, "01-06"), button(page, "01-11"));
+  await page.mouse.up();
+  await expect(day(page, "01-14").locator("[data-planner-event-id]")).toHaveCount(1);
+  await expect(day(page, "01-11").locator("[data-planner-event-id]")).toHaveCount(2);
+  await dragTo(page, button(page, "01-11"), button(page, "01-15"));
+  await page.keyboard.up("Alt");
+  await expect(page.locator(".schedule-planner-drag-ghost")).toContainText("Move 2 days");
+  await page.mouse.up();
+  await expect(day(page, "01-11").locator("[data-planner-event-id], [data-note-preview]")).toHaveCount(0);
+  await expect(day(page, "01-15").locator("[data-planner-event-id]")).toHaveCount(2);
+  await expect(day(page, "01-18")).toContainText("Lift");
+});

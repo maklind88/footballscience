@@ -859,7 +859,11 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
 
 .platform-schedule-view .schedule-planner-grid.is-moving-days {
   --schedule-drag-cursor: grabbing;
-  cursor: grabbing;
+  cursor: var(--schedule-drag-cursor);
+}
+
+.platform-schedule-view .schedule-planner-grid.is-copying-days {
+  --schedule-drag-cursor: copy;
 }
 
 .platform-schedule-view .schedule-planner-grid .schedule-planner-day.is-date-move-target {

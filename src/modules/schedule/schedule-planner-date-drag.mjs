@@ -16,7 +16,7 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
     for (const row of preview) row.classList.remove(previewClass);
     preview.clear();
     gesture?.ghost?.remove();
-    grid.classList.remove("is-moving-days");
+    grid.classList.remove("is-moving-days", "is-copying-days");
   }
 
   function reset() {
@@ -46,6 +46,13 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
     }));
   }
 
+  function updateDragMode(copy) {
+    const { move, ghost } = gesture;
+    move.copy = copy;
+    grid.classList.toggle("is-copying-days", copy);
+    ghost.textContent = `${copy ? "Copy" : "Move"} ${move.label}`;
+  }
+
   function movePreview(event) {
     const { anchorDate, move, ghost } = gesture;
     const row = doc.elementFromPoint(event.clientX, event.clientY)?.closest(daySelector);
@@ -55,7 +62,7 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
     ghost.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(${
       leftSide ? "calc(-100% - 12px)" : "12px"
     }, ${above ? "calc(-100% - 12px)" : "12px"})`;
-    if (date === move.date) return preview;
+    if (date === move.date && move.copy === event.altKey) return preview;
     move.date = date;
     move.targets = date ? getSchedulePasteTargets(move.source, [date], anchorDate) : [];
     ghost.hidden = !date;
@@ -63,7 +70,8 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
     const dates = move.targets.map((target) => target.date);
     const start = shortDate.format(parseScheduleDateValue(dates[0]));
     const end = shortDate.format(parseScheduleDateValue(dates.at(-1)));
-    ghost.textContent = `${dates.length} days · ${start} - ${end}`;
+    move.label = `${dates.length} days · ${start} - ${end}`;
+    updateDragMode(event.altKey);
     const selected = new Set(dates);
     return new Set(Array.from(grid.querySelectorAll(daySelector)).filter((day) => selected.has(day.dataset.scheduleDate)));
   }
@@ -149,6 +157,13 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
   doc.addEventListener("pointercancel", cancelPointer);
   grid.addEventListener("lostpointercapture", cancelPointer);
   win?.addEventListener?.("blur", reset);
+  function handleAlt(event) {
+    if (event.key !== "Alt" || !gesture?.move?.date || gesture.cancelled) return;
+    event.preventDefault();
+    updateDragMode(event.type === "keydown");
+  }
+  doc.addEventListener("keydown", handleAlt, true);
+  doc.addEventListener("keyup", handleAlt, true);
   doc.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !gesture?.dragging) return;
     gesture.cancelled = true;

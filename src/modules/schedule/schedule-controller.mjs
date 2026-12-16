@@ -552,7 +552,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function isPlannerGroupDrag(event) {
-    if (event.pointerType === "touch" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+    if (event.pointerType === "touch" || event.metaKey || event.ctrlKey || event.shiftKey ||
         plannerDateSelection.size() < 2) return false;
     const day = getClosest(event.target, ".schedule-planner-day[data-schedule-date]");
     return day && plannerDateSelection.has(day.dataset.scheduleDate);
@@ -561,8 +561,7 @@ export function createScheduleWorkspaceController(options = {}) {
   function startPlannerGroupDrag(anchorDate) {
     clearPlannerClickTimer();
     if (plannerDateSelection.size() < 2 || !plannerDateSelection.has(anchorDate)) return null;
-    const days = createScheduleDaysClipboard(plannerDateSelection.values(), getEventsForDate, getState()?.dayNotes);
-    return asScheduleCut(days);
+    return createScheduleDaysClipboard(plannerDateSelection.values(), getEventsForDate, getState()?.dayNotes);
   }
 
   function finishPlannerDateDrag(dates, anchorDate, move) {
@@ -714,9 +713,10 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     if (move && (!dragTargets || clipboard?.cut)) clipboard = null;
     plannerMenu = null;
-    if (move || fromMenu) plannerSelection.clear();
+    if (move || dragTargets || fromMenu) plannerSelection.clear();
     const destination = total > 1 ? formatBatchDayCount(changedDays, total) : formatNoticeDate(dateValue);
-    setScheduleNotice(`${move ? "Moved" : "Pasted"} to ${destination}`, { canUndo: true });
+    const action = move ? "Moved" : dragTargets ? "Copied" : "Pasted";
+    setScheduleNotice(`${action} to ${destination}`, { canUndo: true });
     writeState();
     render();
     if (move || fromMenu || total > 1) focusPlannerDate(dateValue);
@@ -725,7 +725,8 @@ export function createScheduleWorkspaceController(options = {}) {
 
   async function pasteClipboardToDate(dateValue, drag = null) {
     const state = getState();
-    const copied = drag?.source ?? clipboard;
+    // Alt can change during the drag. Only turn the snapshot into a cut at drop.
+    const copied = drag ? (drag.copy ? drag.source : asScheduleCut(drag.source)) : clipboard;
     if (!state || !canEdit() || !copied || !dateValue) {
       return false;
     }
@@ -770,7 +771,7 @@ export function createScheduleWorkspaceController(options = {}) {
       closePlannerMenu({ restoreFocus: true });
       return false;
     }
-    return commitPlannerPaste(state, draft, dateValue, changedDays, targets.length, false);
+    return commitPlannerPaste(state, draft, dateValue, changedDays, targets.length, false, drag?.targets);
   }
 
   function startEditingEvent(eventId) {

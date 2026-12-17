@@ -106,15 +106,19 @@ export function formContents(model, row, type, ref) {
       select("areaId", "Development area", [["", "Choose a focus"], ...row.areas.map(a => [a.id, a.name])], "", "required"), "Link to focus"];
     case "retention": return retentionEditor(row, ref, model.today);
     case "experiment": case "reviewExperiment": return experimentEditor(row, type, ref, model.today);
-    case "observation": return ["Add observation",
-      area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Capture one moment in their own words or actions."') +
-      `<div class="sd-tools"><button type="button" data-dictate hidden>Dictate</button>
-      <small data-speech-status role="status">Type or use your keyboard’s dictation.</small></div>` +
-      observationContext(row, ref, model.today) +
-      `<small>This observation is part of the formal record.</small>
-      <details><summary>Reflection, question or evidence</summary>${area("reflection", "Observer’s reflection · formal record")}
-        ${field("question", "Follow-up question")}${field("attachment", "Video, image or document · up to 50 MB", "", "file",
-          'accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm"')}</details>`, "Save observation"];
+    case "observation": {
+      const { label, context } = observationContext(row, ref, model.today);
+      return ["Add observation",
+        `<strong data-observation-focus ${label ? "" : "hidden"}>${e(label)}</strong>` +
+        area("observation", "What did you see or hear?", "", 'required maxlength="4000" placeholder="Describe one moment…"') +
+        `<div class="sd-tools sd-speech"><button type="button" data-dictate hidden>Dictate</button>
+          <small data-speech-status role="status">Type or use your keyboard’s dictation.</small></div>
+        <small><span data-observed>Today</span> · Formal record</small>
+        <details data-observation-details><summary>More details</summary>${context}
+          ${area("reflection", "Observer’s reflection · formal record")}
+          ${field("question", "Follow-up question")}${field("attachment", "Video, image or document · up to 50 MB", "", "file",
+            'accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm"')}</details>`, "Save observation"];
+    }
     case "reflection": return ["Leadership reflection", reflectionForm(), "Save privately"];
   }
 }

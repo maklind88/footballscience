@@ -43,6 +43,7 @@ test("Monthly leadership focus is private to the current manager and stays off p
     await root.getByRole("button", { name }).click();
     await expect(root.getByRole("heading", { name })).toBeVisible();
     for (const text of [body, review]) await expect(root).not.toContainText(text);
+    await root.getByText(/^Development Passport & history/).first().click();
     await click("Season summary");
     await expect(dialog).toHaveAccessibleName("Season summary");
     for (const text of [body, review]) await expect(dialog).not.toContainText(text);
@@ -89,6 +90,7 @@ test("A due experiment opens from Overview and compares the first example with t
   expect(plan.areas[0].status).toBe("Working on it");
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
+  await root.getByText(/^Development Passport & history/).first().click();
   const comparison = root.locator(".sd-comparison");
   await expect(comparison.getByRole("heading", { name: "Has it lasted? · Allow thinking time" })).toBeVisible();
   await expect(comparison.getByText(first, { exact: true })).toBeVisible();

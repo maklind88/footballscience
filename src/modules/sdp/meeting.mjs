@@ -130,7 +130,7 @@ export function meetingContents(model, row, ref, getSchedule) {
       ${grid(field("theirStep", "Their next step", "", "text", 'maxlength="1000" placeholder="Optional"') +
         field("myStep", "My next step", "", "text", 'maxlength="1000" placeholder="Optional"'))}
       ${field("nextDate", "Next conversation", meeting.nextDate || suggestFollowUp(model, row, meeting), "date")}
-      <small data-booking>Completion books this date and makes any steps due then. Clear it to skip booking.</small>
+      <small data-booking>Clear the date to skip booking.</small>
       <div hidden data-step-due>${field("stepDue", "Steps due", later(model.today, 7), "date", "disabled required")}</div>
       <details data-more-outcome><summary>More details</summary>
         ${voiceForm(meeting)}

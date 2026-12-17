@@ -26,6 +26,7 @@ test("Season Story prints only reviewed entries from the chosen person and perio
   await expect(root.getByText("Communication",{ exact:false }).first()).toBeVisible();
   await click("Staff");
   await root.getByRole("button",{ name:/QA Assistant/ }).click();
+  await root.getByText(/^Development Passport & history/).first().click();
   await click("Season summary");
   await click("Review PDF", dialog);
   const picks = dialog.locator("[data-entry]");

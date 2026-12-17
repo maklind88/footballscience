@@ -10,7 +10,7 @@ export function renderPage(model, state) {
     : ({ overview, staff: directory, meetings, library })[page](model, filters);
   return `<header class="sd-header">
       <div><span class="sd-eyebrow">SDP</span><h1>Staff Development</h1></div>
-      <div class="sd-tools">${model.managed.length ? button("observation", "Add observation", "", "primary") : ""}
+      <div class="sd-tools">${model.managed.length ? button("observation", "Add observation", "", selected ? "" : "primary") : ""}
         ${button("refresh", "Refresh")}</div></header>
     <nav aria-label="Staff Development">${Object.entries(tabs).map(([id, label]) =>
       `<button type="button" data-action="page" data-ref="${id}" ${page === id ? 'aria-current="page"' : ""}>${label}</button>`

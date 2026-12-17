@@ -98,7 +98,8 @@ test("Losing delegation clears an open profile and its confidential draft immedi
   const { root, dialog, revokeSecond } = await open(page);
   await root.getByRole("button", { name: "Staff", exact: true }).click();
   await root.getByRole("button", { name: /QA Second/ }).click();
-  await root.getByRole("button", { name: "Prepare Conversation" }).click();
+  await root.getByLabel("More options", { exact: true }).click();
+  await root.getByRole("button", { name: "Prepare conversation" }).click();
   await expect(dialog.locator("[name=preparation]")).toHaveValue(new RegExp(privateDetail));
   await dialog.getByText("Private guide & notes", { exact: true }).click();
   await dialog.locator("[name=preparation]").fill("Unsaved confidential draft");

@@ -30,6 +30,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   if (choose && quick) choices.unshift(["", "Choose a staff member"]);
   const el = document.createElement("dialog");
   el.setAttribute("aria-labelledby", "sd-editor-title");
+  if (quick) el.classList.add("sd-quick");
   root.append(el);
   const editor = { el, type, ref, row: choose && quick ? null : row, dirty: false };
   function draw() {
@@ -94,6 +95,14 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       if (name === "staffSelector") event.target.value = editor.row?.staff.id || "";
       return;
     }
+    if (quick && name === "areaId") {
+      const label = el.querySelector("[data-observation-focus]");
+      label.hidden = !value;
+      label.textContent = value ? event.target.selectedOptions[0].textContent : "";
+    }
+    if (quick && name === "date") {
+      el.querySelector("[data-observed]").textContent = value === model.today ? "Today" : displayDate(value);
+    }
     if (name === "passportSeason") {
       el.querySelector(".sd-fields").innerHTML = seasonSummary(model, editor.row, value);
       el.querySelector("[name=passportSeason]").focus();
@@ -115,6 +124,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       editor.otherEdits = false;
       editor.ai = null;
       draw();
+      editor.syncDeadline?.();
       if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
     }
     if (name === "checkAction") {

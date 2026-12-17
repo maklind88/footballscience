@@ -16,6 +16,7 @@ async function startExperiment(page) {
   await field("name").fill("Coach interventions");
   await field("status").selectOption("Working on it");
   await save();
+  await root.getByText("Focus & experiments", { exact: true }).click();
   await expect(root.getByRole("button", { name: "Edit focus" })).toBeVisible();
   const [focus] = plan().areas;
   const review = parseScheduleDateValue(focus.startDate);
@@ -57,6 +58,7 @@ test("A manager observes an experiment from Overview and completes it without ch
   expect(plan().observations[0]).toMatchObject({ observation, areaId: focus.id, experimentId: saved.id });
 
   await openProfile();
+  await root.getByText("Focus & experiments", { exact: true }).click();
   await click("Review experiment");
   await expect(dialog).toContainText(observation);
   const findings = {
@@ -72,6 +74,7 @@ test("A manager observes an experiment from Overview and completes it without ch
   expect(plan().history).toContainEqual(expect.objectContaining({
     type: "Experiment review", reference: saved.id, areaId: focus.id, details: expect.stringContaining(findings.learned),
   }));
+  await root.getByText(/^Development Passport & history/).first().click();
   const passport = root.locator(".sd-passport");
   await expect(passport).toContainText(saved.title);
   await expect(passport).toContainText(findings.learned);

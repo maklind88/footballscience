@@ -22,15 +22,15 @@ export function selectStaff(data, today) {
     const open = plan.commitments.filter(c => c.status === "open");
     const suggestion = nextMeeting(plan, library.templates, today);
     const attention = [];
-    function add(kind, action, label, date = "", ref = "", mine = false) {
-      attention.push({ kind, action, staff, ref, label, date, mine, overdue: Boolean(date && date < today) });
+    function add(kind, action, label, date = "", ref = "", mine = false, time = "") {
+      attention.push({ kind, action, staff, ref, label, date, time, mine, overdue: Boolean(date && date < today) });
     }
     if (staff.canManage) {
       if (!areas.length) add("plan", "person", "No active development plan");
       if (!scheduled.length) add("meeting", "meeting", "Arrange " +
         library.templates.find(t => t.id === suggestion.templateId).name, last ? suggestion.date : "");
       for (const meeting of scheduled.filter(m => m.date <= horizon)) {
-        add("meeting", "meeting", library.templates.find(t => t.id === meeting.templateId).name + " · " + meeting.time, meeting.date, meeting.id);
+        add("meeting", "meeting", library.templates.find(t => t.id === meeting.templateId).name + " · " + meeting.time, meeting.date, meeting.id, false, meeting.time);
       }
       for (const area of areas.filter(a => a.reviewDate <= horizon)) {
         add("review", "area", "Review " + area.name, area.reviewDate, area.id);

@@ -1,0 +1,123 @@
+import { expect, test } from "@playwright/test";
+import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
+import { formatScheduleDateValue, parseScheduleDateValue } from "../src/modules/schedule/events.mjs";
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+async function checkMobile(page, dialog, name) {
+  await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  if (process.env.SDP_VISUAL_CHECK === "1") {
+    await page.screenshot({ path: "/private/tmp/fs-sdp-five-" + name + ".png" });
+  }
+}
+
+test("A one-line observation defaults to today and can be linked later without retyping", async ({ page }) => {
+  const { root, click, dialog, field, save, data, errors } = await setup(page);
+  const today = formatScheduleDateValue(new Date());
+  const observation = "He let the players find the solution before stepping in.";
+  await click("Add observation");
+  await field("staffSelector").selectOption(staffId);
+  await expect(field("observation")).toBeFocused();
+  await expect(dialog.locator("textarea:visible")).toHaveCount(1);
+  await expect(field("date")).toHaveValue(today);
+  for (const key of ["date", "areaId", "reflection", "question", "attachment"]) await expect(field(key)).toBeHidden();
+  await field("observation").fill(observation);
+  await checkMobile(page, dialog, "quick");
+
+  const details = dialog.getByText("More details", { exact: true });
+  await details.click();
+  for (const key of ["date", "areaId", "reflection", "question", "attachment"]) await expect(field(key)).toBeVisible();
+  await details.click();
+  await expect(field("observation")).toHaveValue(observation);
+  expect(data.plans[staffId].version).toBe(0);
+  await save("Save observation");
+  const [saved] = data.plans[staffId].observations;
+  expect(saved).toMatchObject({ observation, date: today, areaId: "", reflection: "", question: "" });
+  expect(data.plans[data.actorId].version).toBe(0);
+
+  await root.getByLabel("Open a profile").selectOption(staffId);
+  await click("Add focus");
+  await field("name").fill("Player ownership");
+  await save();
+  const areaId = data.plans[staffId].areas[0].id;
+  await root.getByText(/^Development Passport & history/).first().click();
+  await click("Link to focus");
+  await expect(dialog).toContainText(observation);
+  await field("areaId").selectOption(areaId);
+  await save("Link to focus");
+  expect(data.plans[staffId].observations).toEqual([{ ...saved, areaId }]);
+  expect(errors).toEqual([]);
+});
+
+test("The close button reflects the chosen date and clearing it saves a step without booking", async ({ page }) => {
+  const { root, click, dialog, field, data, errors } = await setup(page);
+  await root.getByLabel("Open a profile").selectOption(staffId);
+  await click("Start conversation");
+  await click("Finish conversation", dialog);
+
+  const meeting = parseScheduleDateValue(await field("date").inputValue());
+  const nextYear = meeting.getFullYear() + 1;
+  const next = nextYear + "-01-15";
+  const step = "Show one example at training.";
+  await field("myStep").fill(step);
+  await field("nextDate").fill(next);
+  const booked = dialog.getByRole("button", { name: new RegExp("^Complete & book next meeting · 15 Jan(?: " + nextYear + ")?$") });
+  await expect(booked).toBeVisible();
+  await expect(field("stepDue")).toBeHidden();
+  await checkMobile(page, dialog, "finish");
+
+  await field("nextDate").fill("");
+  await expect(booked).toHaveCount(0);
+  const finish = dialog.getByRole("button", { name: "Complete without booking", exact: true });
+  await expect(finish).toBeVisible();
+  await expect(field("stepDue")).toBeVisible();
+  await field("stepDue").fill(next);
+  expect(data.plans[staffId].version).toBe(0);
+  await finish.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(root.locator(".sd-message")).toContainText("Meeting completed.");
+  const plan = data.plans[staffId];
+  expect(plan.version).toBe(1);
+  expect(plan.meetings).toHaveLength(1);
+  expect(plan.meetings[0]).toMatchObject({ status: "completed", nextDate: "" });
+  expect(plan.commitments).toHaveLength(1);
+  expect(plan.commitments[0]).toMatchObject({ action: step, owner: "manager", dueDate: next, meetingId: plan.meetings[0].id });
+  expect(errors).toEqual([]);
+});
+
+test("A busy Today keeps the booking visible and reuses the next appointment", async ({ page }) => {
+  const { root, click, dialog, field, data, save, errors } = await setup(page);
+  const now = new Date();
+  const day = offset => {
+    const date = new Date(now);
+    date.setDate(date.getDate() + offset);
+    return formatScheduleDateValue(date);
+  };
+  const booking = (id, offset) => ({ id, date: day(offset), templateId: "monthly", status: "scheduled",
+    time: "10:00", duration: 15, areaId: "" });
+  data.plans[staffId] = { version: 1, meetings: [booking("today", 0), booking("later", 7)],
+    commitments: Array.from({ length: 4 }, (_, i) => ({ id: "step" + i, status: "open", owner: "staff",
+      dueDate: day(-i - 1), action: "Watch clip " + i })) };
+  await click("Refresh");
+  await expect(root.getByRole("button", { name: "Start conversation" })).toBeVisible();
+  await expect(root.getByText("Show 2 more", { exact: true })).toBeVisible();
+  await root.getByLabel("Open a profile").selectOption(staffId);
+  await expect(root.locator(".sd-portrait dt")).toHaveText(["Ambition", "Super Strength", "Current Focus", "Next Step"]);
+  const more = root.getByLabel("More options", { exact: true });
+  await more.click();
+  await expect(root.getByRole("button", { name: "Open meeting" })).toBeVisible();
+  await checkMobile(page, root, "options");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(root.getByRole("button", { name: "Open meeting" })).toBeHidden();
+  await click("Start conversation");
+  await click("Finish conversation", dialog);
+  await expect(field("nextDate")).toHaveValue(day(7));
+  await expect(dialog.getByText(/Already scheduled/)).toBeVisible();
+  await save(/^Complete · next meeting /);
+  expect(data.plans[staffId].meetings).toHaveLength(2);
+  expect(data.plans[staffId].meetings.find(m => m.id === "later")).toEqual(booking("later", 7));
+  await click("Follow up");
+  await expect(dialog).toContainText("Watch clip 3");
+  expect(errors).toEqual([]);
+});

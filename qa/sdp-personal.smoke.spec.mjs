@@ -9,7 +9,8 @@ test("Private question order carries into Conversation Mode and the close record
     await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   };
   await root.getByLabel("Open a profile").selectOption(staffId);
-  await click("Prepare Conversation");
+  await root.getByLabel("More options", { exact: true }).click();
+  await click("Prepare conversation");
 
   const questions = [
     "How did the winger respond to the pause?",
@@ -40,7 +41,7 @@ test("Private question order carries into Conversation Mode and the close record
   for (const question of questions) expect(JSON.stringify(data.privateNotes[staffId])).toContain(question);
   expect(data.plans[staffId].version).toBe(0);
 
-  await click("Conversation Mode");
+  await click("Start conversation");
   await expect(dialog.locator(".sd-live-questions li:visible")).toHaveText(ordered);
   await fitsMobile();
   await click("Finish conversation", dialog);
@@ -72,7 +73,7 @@ test("Private question order carries into Conversation Mode and the close record
   for (const [name, text] of Object.entries(voice)) await field(name).fill(text);
   await fitsMobile();
   expect(data.plans[staffId].version).toBe(0);
-  await save("Complete meeting");
+  await save(/^Complete & book next meeting · /);
 
   const plan = data.plans[staffId];
   const completed = plan.meetings.filter(m => m.status === "completed");
@@ -85,6 +86,7 @@ test("Private question order carries into Conversation Mode and the close record
     expect(open).toContainEqual(expect.objectContaining({ owner, action, meetingId: completed[0].id }));
   }
   for (const question of questions) expect(JSON.stringify(data.plans)).not.toContain(question);
+  await root.getByText(/^Development Passport & history/).first().click();
   await click("Season summary");
   await expect(dialog).toContainText(voice.voiceLearning);
   for (const question of questions) await expect(dialog).not.toContainText(question);
@@ -96,12 +98,14 @@ test("Questions prepared before booking follow only that appointment through the
   const { root, dialog, click, field, save, data, errors } = await setup(page);
   await root.getByLabel("Open a profile").selectOption(staffId);
   for (const name of ["Communication", "Review"]) {
+    if (name === "Review") await root.getByText("Focus & experiments", { exact: true }).click();
     await root.getByRole("button", { name: "Add focus" }).first().click();
     await field("name").fill(name);
     await save();
   }
   const area = data.plans[staffId].areas[1];
   const question = "Which review would you run again?";
+  await root.getByLabel("More options", { exact: true }).click();
   await click("Schedule meeting");
   await field("areaId").selectOption(area.id);
   await dialog.getByText("Prepare Conversation", { exact: true }).click();

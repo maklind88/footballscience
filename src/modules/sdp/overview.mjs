@@ -41,6 +41,28 @@ function startingPoints({ plans, initial }, group) {
     section("First conversations", initial.filter(i => !planIds.has(i.staff.id)));
 }
 
+function agenda(items, today, group) {
+  // Keep direct starts visible ahead of the backlog, in appointment order.
+  const booked = item => item.kind === "meeting" && item.date === today && Boolean(item.ref);
+  const now = [...items.today].sort((a,b) => {
+    if (booked(a) && booked(b)) return (a.time || "").localeCompare(b.time || "");
+    return Number(booked(b)) - Number(booked(a));
+  });
+  const rows = entries => entries.map(item => row(item, today)).join("");
+  const section = (title, entries, placeholder = "") => {
+    if (!entries.length && !placeholder) return "";
+    const extra = entries.length - 3;
+    return `<section class="sd-agenda"><h3>${title}${entries.length ? `<span>${entries.length}</span>` : ""}</h3>
+      ${rows(entries.slice(0, 3)) || empty(placeholder)}
+      ${extra > 0 ? `<details><summary>Show ${extra} more</summary>${rows(entries.slice(3))}</details>` : ""}</section>`;
+  };
+  const later = (label, entries) => entries.length ?
+    `<details ${group ? "open" : ""}><summary>${label} · ${entries.length}</summary>${rows(entries)}</details>` : "";
+  return section("Today", now, group ? "" : "No meetings or follow-ups due today.") +
+    section("My commitments", items.mine, group ? "" : "No open commitments.") +
+    later("Next 7 days", items.week) + later("Later", items.later);
+}
+
 export function overview(model, filters) {
   const { counts, today, managed, rows } = model;
   const own = rows.find(r => !r.staff.canManage);
@@ -49,42 +71,31 @@ export function overview(model, filters) {
   if (!managed.length) return feedback || empty("No active staff memberships were found.");
   const group = filters.attention || "";
   const items = groupAttention(model, group);
-  const list = (title, entries, none) => {
-    if (!entries.length && (group || !none)) return "";
-    return `<section class="sd-agenda"><h4>${title}<span>${entries.length}</span></h4>
-      ${entries.map(item => row(item, today)).join("") || empty(none)}</section>`;
-  };
   const controls = filter("attention", "Show", [["due", "Due now"], ["mine", "My commitments"],
-    ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"], ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
-  const pending = Object.values(items).some(entries => entries.length);
-  const now = [...items.today, ...items.mine.filter(i => i.date <= today)].sort((a,b) => a.date.localeCompare(b.date));
-  const later = items.mine.filter(i => i.date > today);
+    ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"],
+    ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
   const jump = select("staffJump", "Open a profile", [["", "Choose a staff member…"],
     ...managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")])], "", "data-jump");
+  const pending = agenda(items, today, group) + (group ? startingPoints(items, group) : "");
   return `<div class="sd-split sd-dashboard">
     <section class="sd-panel sd-day">
-      ${header("Requires Attention", controls)}
-      ${list("Today", now)}
-      ${!group && !now.length ? empty("Nothing due today.") : ""}
+      <div class="sd-line"><h2>Requires Attention</h2>${controls}</div>
+      ${pending || empty("Nothing matches this filter.")}
       ${!group ? watchPanel(model) : ""}
-      ${list("This week", items.week)}
-      ${items.later.length ? `<details><summary>Later · ${items.later.length}</summary>${items.later.map(i => row(i, today)).join("")}</details>` : ""}
-      ${startingPoints(items, group)}
-      ${group && !pending ? empty("Nothing matches this filter.") : ""}
     </section>
     <aside class="sd-stack">
-      <section class="sd-panel sd-promises">
+      <section class="sd-panel sd-staff-quick">
+        ${header("Staff", button("meeting", "Schedule meeting", "", "quiet"))}
         ${jump}
-        ${later.length ? `<details><summary>My upcoming commitments · ${later.length}</summary>${later.map(item => row(item, today)).join("")}</details>` : ""}
-        <div class="sd-tools">${button("meeting", "Schedule meeting")}${button("page", "All meetings", "meetings", "quiet")}</div>
+        ${!group ? startingPoints(items, group) : ""}
       </section>
       ${feedback}
-      <button type="button" data-action="leadership" class="sd-panel sd-leadership">
-        <span class="sd-eyebrow">Private · Only you</span><strong>My leadership ›</strong>
-        <small>See who needs a check-in and what to try next month</small></button>
-      <details class="sd-panel sd-numbers"><summary>Team summary · ${rows.length} staff</summary>
-        <dl class="sd-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
-      </details>
+      <div class="sd-secondary">
+        <details class="sd-numbers"><summary>Team summary · ${rows.length} staff</summary>
+          <dl class="sd-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+        </details>
+        ${button("leadership", "My leadership · Private", "", "quiet")}
+      </div>
     </aside>
   </div>`;
 }

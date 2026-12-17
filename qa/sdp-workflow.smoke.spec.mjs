@@ -21,22 +21,26 @@ test("Manager completes the whole development cycle using the platform shell", a
   await field("desired").fill("Give players space to speak");
   await field("strength").check();
   await save();
+  await root.getByText("Focus & experiments", { exact: true }).click();
   await click("Add focus");
   await field("name").fill("Practice review");
   await save();
   await expect(root.getByRole("button", { name: "Edit focus" })).toHaveCount(2);
   if (process.env.SDP_VISUAL_CHECK) {
+    await root.getByText("Focus & experiments", { exact: true }).click();
     await root.locator(".sd-identity").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "/private/tmp/fs-sdp-profile.png" });
   }
-  await click("Prepare Conversation");
+  await root.getByLabel("More options", { exact: true }).click();
+  await click("Prepare conversation");
   await expect(field("preparation")).toHaveValue(/Lead a video review/);
   await dialog.getByText("Private guide & notes", { exact: true }).click();
   await field("preparation").fill("Private working draft");
   await click("Save privately", dialog);
   await expect(dialog).toContainText("Private guide saved");
   await click("Close", dialog);
-  await click("Prepare Conversation");
+  await root.getByLabel("More options", { exact: true }).click();
+  await click("Prepare conversation");
   await dialog.getByText("Private guide & notes", { exact: true }).click();
   await dialog.getByText(/Saved private guide ·/).click();
   await click("Replace draft with saved guide", dialog);
@@ -53,7 +57,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await dialog.locator('[name$=".owner"]').selectOption("manager");
   await field("areaStatus").selectOption("Working on it");
   await field("approveUpdate").check();
-  await save("Complete meeting");
+  await save(/^Complete & book next meeting · /);
   expect(data.plans[staffId].meetings).toHaveLength(2);
   expect(JSON.stringify(data.plans[staffId])).not.toContain("Private working draft");
   expect(data.privateNotes[staffId].notes[0].body).toBe("Private working draft");
@@ -62,11 +66,14 @@ test("Manager completes the whole development cycle using the platform shell", a
   await field("body").fill("Listen longer");
   await save("Save privately");
   await click("Add observation");
+  await dialog.getByText("More details", { exact: true }).click();
   await field("areaId").selectOption(data.plans[staffId].areas.find(a => a.slot === "primary").id);
   await field("observation").fill("Two players led the review");
   await save("Save observation");
+  await root.getByText(/^Development Passport & history/).first().click();
   await expect(root.locator(".sd-progress")).toContainText("Two players led the review");
   await expect(root.locator(".sd-portrait")).toContainText("Observe on Friday");
+  await root.getByLabel("More options", { exact: true }).click();
   await click("Open meeting");
   await expect(dialog).toContainText("Wait before answering");
   await expect(dialog).toContainText("Observe on Friday");
@@ -90,10 +97,12 @@ test("Manager completes the whole development cycle using the platform shell", a
   expect(data.plans[staffId].commitments[0].completedDate).toBeTruthy();
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
+  await root.getByText("Focus & experiments", { exact: true }).click();
   await root.getByText("Plan & evidence", { exact: true }).first().click();
   await root.getByRole("button", { name: "Complete & archive" }).first().click();
   await field("details").fill("Review now led by players");
   await save("Complete & archive");
+  await root.getByText(/^Development Passport & history/).first().click();
   await root.getByText("Filter development journey", { exact: true }).click();
   await root.locator("select[name=season]").selectOption("season");
   await root.locator("select[name=event]").selectOption("Completed");
@@ -162,16 +171,19 @@ test("A general observation can be linked later and switching focus refreshes co
   await save("Save observation");
   await root.getByRole("button", { name: "QA Assistant Coach" }).click();
   for (const name of ["Listening", "Review"]) {
+    if (name === "Review") await root.getByText("Focus & experiments", { exact: true }).click();
     await root.getByRole("button", { name: "Add focus" }).first().click();
     await field("name").fill(name);
     await save();
   }
   const [first, second] = data.plans[staffId].areas;
+  await root.getByText(/^Development Passport & history/).first().click();
   await click("Link to focus");
   await field("areaId").selectOption(first.id);
   await save("Link to focus");
   await expect(root.locator(".sd-progress")).toContainText("Waited for a second reply");
-  await click("Prepare Conversation");
+  await root.getByLabel("More options", { exact: true }).click();
+  await click("Prepare conversation");
   await field("areaId").selectOption(first.id);
   await expect(dialog.locator("[data-context]")).toContainText("Waited for a second reply");
   await dialog.getByText("Private guide & notes", { exact: true }).click();

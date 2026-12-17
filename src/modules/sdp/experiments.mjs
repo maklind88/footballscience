@@ -58,7 +58,9 @@ export function observationContext(row, ref, today) {
   const trial = row.plan.experiments.find(x => x.id === ref && x.status === "active");
   const focus = row.areas.find(a => a.id === (trial?.areaId || ref));
   const date = field("date", "Date", today, "date", `required max="${e(today)}"${trial ? ` min="${e(trial.startDate)}"` : ""}`);
-  return trial ? `<div><strong>${e(focus.name)} · ${e(trial.title)}</strong><p>${e(trial.behaviour)}</p>
-    <small>Look for · ${e(trial.evidence)}</small></div>${date}` :
-    grid(focusSelect(row.plan, focus?.id) + date) + "<small>Save as General to link a focus later.</small>";
+  const label = trial ? focus.name + " · " + trial.title : focus?.name;
+  const context = trial
+    ? `<p>${e(trial.behaviour)}</p><small>Look for · ${e(trial.evidence)}</small>${date}`
+    : grid(focusSelect(row.plan, focus?.id) + date) + "<small>Save as General to link a focus later.</small>";
+  return { label, context };
 }

@@ -1,3 +1,4 @@
+import { bindProfileOptions } from "./profile.mjs";
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { matchingGuide } from "./priorities.mjs";
 import { preparationAction } from "./preparation-actions.mjs";
@@ -39,7 +40,13 @@ export function mount(root, context) {
   }
   function paint(notice = "") {
     if (!current() || !model) return;
+    const profile = root.querySelector("[data-profile]");
+    const opened = profile?.dataset.profile === state.person
+      ? [...profile.querySelectorAll("[data-section][open]")].map(d => d.dataset.section) : [];
     root.innerHTML = renderPage(model, state);
+    for (const section of root.querySelectorAll("[data-section]")) {
+      if (opened.includes(section.dataset.section)) section.open = true;
+    }
     message(notice);
   }
   function failure(error) {
@@ -198,6 +205,7 @@ export function mount(root, context) {
     field?.focus({ preventScroll: true });
     if (pos != null) field?.setSelectionRange(pos, pos);
   }
+  bindProfileOptions(root, signal);
   root.addEventListener("click", event => {
     const target = event.target.closest("[data-action]");
     if (!target) return;

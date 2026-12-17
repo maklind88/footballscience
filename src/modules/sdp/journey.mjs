@@ -58,8 +58,10 @@ export function journey(model, row, f) {
     (!f.focus || item.areaId === f.focus) && (!f.event || item.type === f.event))
     .reverse().sort((a, b) => b.date.localeCompare(a.date));
   const filtered = f.event || f.focus || f.season;
-  const unlinked = row.areas.length && plan.observations.some(o => !o.areaId);
-  return `<section class="sd-panel sd-journey">
+  const unlinked = row.areas.length ? plan.observations.filter(o => !o.areaId).length : 0;
+  return `<details data-section="journey" ${filtered ? "open" : ""}>
+    <summary>Development Passport & history${unlinked ? ` · ${unlinked} to link` : ""}</summary>
+    <section class="sd-journey">
     <details ${filtered ? "open" : ""}><summary>Filter development journey</summary>
     <div class="sd-tools sd-filters">
       ${filter("season", "Season", periodOptions(model, plan), f)}
@@ -82,5 +84,5 @@ export function journey(model, row, f) {
         ${observation?.attachment && (item.type === "Observation" || f.event === "Evidence") ? button("download", observation.attachment.name, observation.attachment.id, "quiet", staff.id) : ""}
         ${item.type === "Meeting" && item.reference ? button("meeting", "View meeting", item.reference, "quiet", staff.id) : ""}
       </li>`;
-    }).join("")}</ol>${events.length ? "" : empty("Your development history will appear here.")}</details></section>`;
+    }).join("")}</ol>${events.length ? "" : empty("Your development history will appear here.")}</details></section></details>`;
 }

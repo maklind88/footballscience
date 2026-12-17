@@ -6,7 +6,8 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
   const privateGuide = "Private reminder to listen before offering an example.";
-  await click("Prepare Conversation");
+  await root.getByLabel("More options", { exact: true }).click();
+  await click("Prepare conversation");
   await dialog.getByText("Private guide & notes", { exact: true }).click();
   await field("preparation").fill(privateGuide);
   await click("Save privately", dialog);
@@ -24,11 +25,11 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
     await expect(dialog.locator(".sd-live-questions li:visible")).toHaveCount(3);
     await expect(dialog.locator("textarea:visible, input:visible, select:visible")).toHaveCount(1);
     await expect(dialog.locator("textarea[name=notes]")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Complete meeting" })).toBeHidden();
+    await expect(dialog.locator("button[name=finish]")).toBeHidden();
     await expect(dialog).not.toContainText(privateGuide, { useInnerText: true });
   };
 
-  await click("Conversation Mode");
+  await click("Start conversation");
   await checkMode();
   const notes = "Let the players lead the next review.";
   await field("notes").fill(notes);
@@ -51,7 +52,7 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   expect(commands).toEqual([]);
   expect(data.plans).toEqual(before);
 
-  await save("Complete meeting");
+  await save(/^Complete & book next meeting · /);
   expect(commands).toEqual(["meeting"]);
   const completed = data.plans[staffId].meetings.filter(m => m.status === "completed");
   expect(completed).toHaveLength(1);

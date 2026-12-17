@@ -1,3 +1,4 @@
+import { sameFocus } from "./process.mjs";
 import { readPriorities } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
 import { avatar, displayDate, e, unique } from "./ui.mjs";
@@ -25,15 +26,28 @@ export function bindConversation(editor, model, launch) {
     const target = el.querySelector("[data-step-due]");
     if (!target) return;
     const f = target.closest("form").elements;
-    const booked = Boolean(f.nextDate.value);
-    target.hidden = f.stepDue.disabled = booked || !(f.theirStep.value.trim() || f.myStep.value.trim());
-    el.querySelector("[data-booking]").textContent = booked
-      ? "Completion books this date and makes any steps due then. Clear it to skip booking."
-      : "No follow-up will be booked.";
+    const next = f.nextDate.value;
+    const steps = f.theirStep.value.trim() || f.myStep.value.trim();
+    target.hidden = f.stepDue.disabled = Boolean(next || !steps);
+    const finish = el.querySelector("[name=finish]");
+    const hint = el.querySelector("[data-booking]");
+    if (!next) {
+      finish.textContent = "Complete without booking";
+      hint.textContent = steps ? "Choose a due date for the steps." : "No follow-up will be booked.";
+      return;
+    }
+    const date = displayDate(next);
+    const existing = editor.row.scheduled.some(m => m.id !== ref && m.date === next && sameFocus(m, { areaId: f.areaId.value }));
+    finish.textContent = existing ? "Complete · next meeting " + date : "Complete & book next meeting · " + date;
+    hint.textContent = (existing ? "Already scheduled. " : "") +
+      (steps ? "Steps are due on this date. " : "") + "Clear the date to skip booking.";
   }
   editor.syncDeadline = syncDeadline;
-  el.addEventListener("input", syncDeadline);
-  el.addEventListener("change", syncDeadline);
+  const syncChanged = ({ target }) => {
+    if (["theirStep", "myStep", "nextDate", "areaId"].includes(target.name)) syncDeadline();
+  };
+  el.addEventListener("input", syncChanged);
+  el.addEventListener("change", syncChanged);
   syncDeadline();
   function toggle(mode) {
     const live = el.querySelector("[data-live-view]");

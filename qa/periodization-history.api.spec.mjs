@@ -12,7 +12,9 @@ const team = "b89249b0-0b64-4c41-a22e-10d38fa89e60";
 const org = "c89249b0-0b64-4c41-a22e-10d38fa89e60";
 const endpoint = "/api/app-state?periodizationHistory=" + date;
 
+let fixtureNumber = 0;
 async function withServer(run) {
+  const actorId = user.slice(0, -4) + String(++fixtureNumber).padStart(4, "0");
   const priorEnv = process.env, priorFetch = global.fetch;
   process.env = { ...process.env, SUPABASE_URL: "https://example.supabase.co", APP_STATE_DATABASE_MODE: "database",
     SUPABASE_ANON_KEY: "local-anon", SUPABASE_SERVICE_ROLE_KEY: "local-server" };
@@ -25,17 +27,17 @@ async function withServer(run) {
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
   global.fetch = async (input, init = {}) => {
     const { pathname, searchParams } = new URL(input);
-    if (pathname.startsWith("/auth/v1/")) return json({ id: user, email: "hidden@example.org",
+    if (pathname.startsWith("/auth/v1/")) return json({ id: actorId, email: "hidden@example.org",
       app_metadata: { role: context.role, status: "active" },
       user_metadata: { firstName: "Sam", lastName: "Lee", role: "admin", teamId: team } });
     if (pathname.endsWith("/platform_memberships")) return json(context.member ? [{ scope: "team", status: "active",
-      role: context.role, user_id: user, team_id: team, organization_id: org }] : []);
+      role: context.role, user_id: actorId, team_id: team, organization_id: org }] : []);
     if (pathname.endsWith("/platform_teams")) return json([{ id: team, organization_id: org, status: "active" }]);
     if (pathname.endsWith("/platform_organizations")) return json([{ id: org, status: "active" }]);
     if (pathname.endsWith("/platform_app_state_records")) {
       const filter = searchParams.get("state_key");
       if (filter === "eq.football-schedule-v1") return json([{ organization_id: "global",
-        state_key: "football-schedule-v1", value: JSON.stringify({ events: context.events || [] }) }]);
+        state_key: "football-schedule-v1", revision: context.scheduleRevision || 5, value: JSON.stringify({ events: context.events || [] }) }]);
       if (filter === "eq.football-workspace-hub-v3") return json([{ organization_id: "global",
         state_key: "football-workspace-hub-v3", value: JSON.stringify(context.allowed ? {} : {
           workspaceAccess: { periodization: { view: ["admin"], edit: ["admin"] } },
@@ -55,7 +57,7 @@ async function withServer(run) {
   };
   async function call(path, body) {
     const req = { method: body ? "POST" : "GET", url: path,
-      headers: { authorization: "Bearer periodization-history-test-" + context.role },
+      headers: { authorization: "Bearer periodization-history-test-" + actorId + context.role },
       async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(JSON.stringify(body)); } };
     const res = { setHeader() {}, end(payload) { this.payload = JSON.parse(payload); } };
     await handler(req, res);
@@ -72,7 +74,7 @@ async function withServer(run) {
     expect(result, JSON.stringify(result)).toMatchObject({ ok: true, status: 200 });
     expect(JSON.stringify(result)).not.toContain("periodizationHistoryV1");
   }
-  try { await run({ call, save, context, row: () => row }); }
+  try { await run({ call, save, context, actorId, row: () => row }); }
   finally { process.env = priorEnv; global.fetch = priorFetch; }
 }
 
@@ -180,7 +182,7 @@ test("Reuse plan ranks the same MD first across years and protects existing tact
 });
 
 test("Reuse plan writes only selected empty fields once, with atomic history and own-action undo", () =>
-  withServer(async ({ call, context, row }) => {
+  withServer(async ({ call, context, row, actorId }) => {
     seed(row);
     const response = await call(reusePath, command);
     expect(response, JSON.stringify(response)).toEqual({ status: 200, ok: true, date, savedRevision: 11,
@@ -198,7 +200,7 @@ test("Reuse plan writes only selected empty fields once, with atomic history and
     const undo = { undo: true, revision: 11 };
     row().metadata.periodizationHistoryV1[0].actorId = "different";
     expect((await call(reusePath, undo)).status).toBe(409);
-    row().metadata.periodizationHistoryV1[0].actorId = user;
+    row().metadata.periodizationHistoryV1[0].actorId = actorId;
     expect(await call(reusePath, undo)).toMatchObject({ status: 200, savedRevision: 12 });
     expect(JSON.parse(row().value).days[date]).toMatchObject({ ...target, matchPhases: [], subPhases: [],
       teamPrinciples: [], miniGamePrinciples: [], pitchSize: "" });
@@ -242,4 +244,103 @@ test("Reuse on an unsaved scheduled day preserves schedule defaults; later edits
     await save({ nutritionPlan: "Late entry" });
     expect((await call(reusePath, { revision: 11, undo: true })).status).toBe(409);
     expect(JSON.parse(row().value).days[date].nutritionPlan).toBe("Late entry");
+  }));
+
+const templatesPath = "/api/app-state?periodizationTemplates=";
+const originalWeek = templatesPath + "2026-12-28", newWeek = templatesPath + "2027-01-04";
+const saveWeek = { revision: 10, scheduleRevision: 5, action: "save", name: "Saturday press" };
+function seedWeek(row, context) {
+  context.events = [{ type: "match", date: "2027-01-02" }, { type: "match", date: "2027-01-10" },
+    { type: "training", date: "2027-01-08" }, { type: "travel", date: "2027-01-09" }];
+  row().value = JSON.stringify({ days: {
+    [earlier]: source, "2026-12-31": source, "2027-01-01": source, [date]: target,
+    "2027-01-07": { ...target, physicalLoad: "", pitchSize: "SSG" }, "2027-01-09": target,
+  } });
+}
+
+test("Week templates: freeze private slots, shift Sat to Sun, skip travel, undo a single atomic revision", () =>
+  withServer(async ({ call, context, row }) => {
+    seedWeek(row, context);
+    const saved = await call(originalWeek, saveWeek);
+    expect(saved).toMatchObject({ status: 200, savedRevision: 11, id: expect.any(String) });
+    const plan = JSON.parse(row().value);
+    plan.days[earlier].pitchSize = "BSG";
+    row().value = JSON.stringify(plan);
+    const view = await call(newWeek);
+    expect(view.templates).toHaveLength(1);
+    expect(view.templates[0].slots[-3]).toEqual({ ...tactical, pitchSize: "MSG", physicalLoad: "Hard" });
+    expect(JSON.stringify(view)).not.toMatch(/Pasta|Private|Other exercise|a89249b0|Lunch|Distribution/);
+    const apply = { revision: 11, scheduleRevision: 5, action: "apply", id: saved.id, groups: ["focus", "pitchSize", "physicalLoad"] };
+    const result = await call(newWeek, apply);
+    expect(result).toMatchObject({ status: 200, savedRevision: 12 });
+    expect(result.patches).toEqual({ "2027-01-07": { ...tactical, physicalLoad: "Hard" },
+      "2027-01-08": { ...tactical, pitchSize: "MSG" } });
+    const after = JSON.parse(row().value).days;
+    expect(after[date]).toEqual(target);
+    expect(after["2027-01-07"]).toMatchObject({ nutritionPlan: "Pasta", pitchSize: "SSG", sessionNotes: "Stay" });
+    expect(after["2027-01-08"].physicalLoad).toBe("Moderate");
+    expect(after["2027-01-09"]).toEqual(target);
+    const history = await call(endpoint.replace(date, "2027-01-07"));
+    expect(history.items[0].weekAction).toBe("apply");
+    expect(JSON.stringify(history)).not.toContain(saveWeek.name);
+    const undo = { action: "undo", revision: 12, scheduleRevision: 5 };
+    expect((await call(originalWeek, undo)).status).toBe(409);
+    expect((await call(newWeek, undo)).status).toBe(200);
+    expect(JSON.parse(row().value).days["2027-01-07"]).toMatchObject({ matchPhases: [], physicalLoad: "", pitchSize: "SSG" });
+    expect(JSON.parse(row().value).days["2027-01-08"]).toMatchObject({ subPhases: [], pitchSize: "" });
+    expect((await call(newWeek, undo)).status).toBe(409);
+    expect(context.writes).toBe(3);
+  }));
+
+test("Week templates: no private sync data, client overwrite, cross-owner access or stale undo", () =>
+  withServer(async ({ call, row, context, save }) => {
+    seedWeek(row, context);
+    const { id } = await call(originalWeek, saveWeek);
+    const plan = JSON.parse(row().value);
+    plan.microcycleTemplatesV1.push({ owner: "other", id: "other", name: "Secret", slots: {} });
+    row().value = JSON.stringify(plan);
+    expect((await call(newWeek)).templates.map(t => t.id)).toEqual([id]);
+    const read = await call("/api/app-state?keys=" + key + "&fresh=1");
+    expect(read.entries[key]).toContain("Pasta");
+    expect(JSON.stringify(read)).not.toContain("microcycleTemplatesV1");
+    const write = await call("/api/app-state", { key, metadata: { revision: 11 },
+      value: JSON.stringify({ ...plan, microcycleTemplatesV1: [] }) });
+    expect(write.status).toBe(200);
+    expect(JSON.stringify(write)).not.toContain("microcycleTemplatesV1");
+    expect(JSON.parse(row().value).microcycleTemplatesV1).toEqual(plan.microcycleTemplatesV1);
+    const apply = { action: "apply", revision: 12, scheduleRevision: 5, id, groups: ["focus"] };
+    expect((await call(newWeek, { ...apply, id: "other" })).status).toBe(409);
+    expect((await call(newWeek, { ...apply, groups: ["nutritionPlan"] })).status).toBe(400);
+    expect((await call(newWeek, apply)).status).toBe(200);
+    await save({ nutritionPlan: "Keep this" }, true);
+    expect((await call(newWeek, { action: "undo", revision: 13, scheduleRevision: 5 })).status).toBe(409);
+    expect((await call(newWeek, { action: "delete", id, revision: 14, scheduleRevision: 5 })).status).toBe(200);
+    expect(JSON.parse(row().value).microcycleTemplatesV1.map(t => t.id)).toEqual(["other"]);
+    expect(JSON.parse(row().value).days[date].nutritionPlan).toBe("Keep this");
+  }));
+
+test("Week templates: reject ambiguous calendars, MD conflicts, denied access and concurrent edits", () =>
+  withServer(async ({ call, context, row }) => {
+    seedWeek(row, context);
+    expect((await call(templatesPath + date)).status).toBe(400);
+    expect((await call(templatesPath + "2027-01-18")).days).toEqual([]);
+    context.events.push(context.events[0]);
+    expect((await call(originalWeek, saveWeek)).status).toBe(400);
+    context.events.pop();
+    const { id } = await call(originalWeek, saveWeek);
+    const plan = JSON.parse(row().value);
+    plan.days["2027-01-07"].fieldUpdatedAt = { matchDay: new Date().toISOString() };
+    plan.days["2027-01-07"].matchDay = "Match Day -1";
+    row().value = JSON.stringify(plan);
+    expect((await call(newWeek)).days[3].eligible).toBe(false);
+    const apply = { revision: 11, scheduleRevision: 5, action: "apply", id, groups: ["focus"] };
+    context.race = true;
+    expect((await call(newWeek, apply)).status).toBe(409);
+    context.race = false;
+    context.scheduleRevision = 6;
+    expect((await call(newWeek, apply)).status).toBe(409);
+    context.role = "analyst";
+    expect((await call(newWeek)).status).toBe(403);
+    expect((await call(newWeek, apply)).status).toBe(403);
+    expect(context.writes).toBe(1);
   }));

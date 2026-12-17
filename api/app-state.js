@@ -10,6 +10,7 @@ const {
 const { appendAuditLog, normalizeAuditEntry } = require("./_lib/audit-log.js");
 const periodHistory = require("./_lib/periodization-history.js");
 const { reuseValue } = require("./_lib/periodization-reuse.js");
+const weekTemplates = require("./_lib/periodization-templates.js");
 const { appendSessionPlannerHistory, createSessionHistoryEntry } = require("./_lib/session-history.js");
 const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js");
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
@@ -600,7 +601,7 @@ function validateCentralStateContent(key, value, contract = {}) {
   return { ok: true };
 }
 
-function normalizeStateEntry(key, value, actor, removed = false, previousEntry = null, restoredFrom = null, reuse = null) {
+function normalizeStateEntry(key, value, actor, removed = false, previousEntry = null, restoredFrom = null, reuse = null, week = null) {
   const normalizedKey = sanitizeStateKey(key);
   if (!normalizedKey) {
     return null;
@@ -630,7 +631,7 @@ function normalizeStateEntry(key, value, actor, removed = false, previousEntry =
   };
   if (normalizedKey === PERIODIZATION_KEY && !removed && isAppStateDatabaseEnabled()) {
     entry.metadata = periodHistory.recordChanges({ entry, previous: previousEntry, actor,
-      normalize: normalizePeriodizationDay, fields: PERIODIZATION_FIELD_SET, restoredFrom, reuse });
+      normalize: normalizePeriodizationDay, fields: PERIODIZATION_FIELD_SET, restoredFrom, reuse, week });
   }
   return entry;
 }
@@ -870,6 +871,7 @@ async function protectPeriodizationStateValue(rawValue, context = {}) {
     return { ok: false, reason: "Periodization data is invalid and was not saved." };
   }
 
+  delete incomingState[weekTemplates.key];
   const incomingDays = getPeriodizationDays(incomingState);
   const existingEntry = context.previousEntry || await readStateObject(PERIODIZATION_KEY, { fresh: true });
   const existingState = parsePeriodizationStateValue(existingEntry?.value);
@@ -911,7 +913,7 @@ async function protectPeriodizationStateValue(rawValue, context = {}) {
   });
 
   const mergedValue = JSON.stringify(mergedState);
-  return { ok: true, value: mergedValue, merged: mergedValue !== rawValue };
+  return { ok: true, value: mergedValue, merged: weekTemplates.sharedPlan(mergedValue) !== rawValue };
 }
 
 function parseSessionPlannerStateValue(rawValue) {
@@ -3122,6 +3124,7 @@ async function filterStateEntriesForActor(actor, entries = {}) {
     ? await projectHomeTaskEntry(actor, { key: homeTasksStorageKey, value: entries[homeTasksStorageKey] })
     : null;
   return Object.entries(entries).reduce((filtered, [key, value]) => {
+    if (key === PERIODIZATION_KEY) value = weekTemplates.sharedPlan(value);
     if (key === homeTasksStorageKey) {
       if (homeEntry) filtered[key] = homeEntry.value;
       return filtered;
@@ -3166,6 +3169,12 @@ async function filterStateEntriesForActor(actor, entries = {}) {
     filtered[key] = value;
     return filtered;
   }, {});
+}
+
+function projectWriteEntry(actor, entry) {
+  if (entry.key !== PERIODIZATION_KEY) return projectHomeTaskEntry(actor, entry);
+  const value = weekTemplates.sharedPlan(entry.value);
+  return { ...entry, value, hash: hashStateValue(value) };
 }
 
 function filterStateMetadataForEntries(metadata = {}, entries = {}) {
@@ -3623,7 +3632,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
     }
     results.push({
       key: persistedEntry.key,
-      metadata: getStateEntryMetadata(await projectHomeTaskEntry(actor, persistedEntry)),
+      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry)),
       merged: Boolean(authorization.merged),
       revision: persistedEntry.revision,
     });
@@ -3670,7 +3679,8 @@ async function sendSessionsOfflineGrant(req, res) {
   }
 }
 
-async function servePeriodizationHistory(req, res, actor, date, measure, reuse = false) {
+async function servePeriodizationHistory(req, res, actor, date, measure, mode = "history") {
+  const reuse = mode === "reuse", templates = mode === "templates";
   const error = (status, reason) => sendJson(res, status, { ok: false, reason });
   if (!periodHistory.validDate(date)) return error(400, "Invalid training date.");
   if (req.method !== "POST" && (reuse || req.method !== "GET")) return error(405, "Method not allowed.");
@@ -3685,24 +3695,30 @@ async function servePeriodizationHistory(req, res, actor, date, measure, reuse =
       },
     });
     if (!access.ok) return error(access.status, access.reason);
-    if (reuse && !access.canReuse) return error(403, "Plan reuse access required.");
-    if (!reuse && req.method === "POST" && !access.canRestore) return error(403, "Restore access required.");
+    if ((reuse || templates) && !access.canReuse) return error(403, "Plan reuse access required.");
+    if (mode === "history" && req.method === "POST" && !access.canRestore) return error(403, "Restore access required.");
     const read = await readAppStateRecord(PERIODIZATION_KEY);
     if (!read.ok) return error(503, "History is unavailable.");
     const previous = read.entry?.removed ? null : read.entry;
     const view = entry => periodHistory.historyView(entry, date, normalizePeriodizationDay, access.canRestore);
-    if (req.method === "GET") return sendJson(res, 200, view(previous));
+    if (req.method === "GET") {
+      const data = templates ? await weekTemplates.weekOperation(previous, date, actor, undefined, readAppStateRecord) : view(previous);
+      return sendJson(res, data.status || 200, data);
+    }
 
     const command = await parseJsonBody(req, { maxBytes: reuse ? 32768 : 1024 });
-    const change = reuse ? await reuseValue(previous, date, actor, command, readAppStateRecord)
+    const change = templates ? await weekTemplates.weekOperation(previous, date, actor, command ?? null, readAppStateRecord)
+      : reuse ? await reuseValue(previous, date, actor, command, readAppStateRecord)
       : periodHistory.restoreValue(previous, date, command, normalizePeriodizationDay, PERIODIZATION_FIELD_SET);
     if (!change.ok) return error(change.status, change.reason);
     const validation = validateCentralStateContent(PERIODIZATION_KEY, change.value, dataSafetyRegistry.requireByKey(PERIODIZATION_KEY));
     if (!validation.ok) return error(400, "The plan could not be validated.");
-    const entry = normalizeStateEntry(PERIODIZATION_KEY, change.value, actor, false, previous, change.restoredFrom, change.reuse);
+    const entry = normalizeStateEntry(PERIODIZATION_KEY, change.value, actor, false, previous, change.restoredFrom, change.reuse, change.week);
     const result = await writeStateObject(entry, measure);
     if (!result.ok) return error(result.conflict ? 409 : 503, "Refresh history and review the current value.");
     await appendDataSafetyWriteAudit(actor, previous, result.entry);
+    if (templates) return sendJson(res, 200, { ok: true, start: date, savedRevision: result.entry.revision,
+      id: change.id, patches: change.week?.patches });
     if (reuse) return sendJson(res, 200, { ok: true, date, savedRevision: result.entry.revision, fields: change.reuse.fields });
     return sendJson(res, 200, { ...view(result.entry), savedRevision: result.entry.revision });
   } catch (err) {
@@ -3745,8 +3761,13 @@ module.exports = async (req, res) => {
   const params = new URL(req.url || "/", "http://localhost").searchParams;
   const historyDates = params.getAll("periodizationHistory");
   const reuseDates = params.getAll("periodizationReuse");
+  const weekStarts = params.getAll("periodizationTemplates");
+  if (weekStarts.length) {
+    const start = weekStarts.length === 1 && !reuseDates.length && !historyDates.length ? weekStarts[0] : "";
+    return servePeriodizationHistory(req, res, actor, start, measure, "templates");
+  }
   if (reuseDates.length) {
-    return servePeriodizationHistory(req, res, actor, reuseDates.length === 1 && !historyDates.length ? reuseDates[0] : "", measure, true);
+    return servePeriodizationHistory(req, res, actor, reuseDates.length === 1 && !historyDates.length ? reuseDates[0] : "", measure, "reuse");
   }
   if (historyDates.length) {
     return servePeriodizationHistory(req, res, actor, historyDates.length === 1 ? historyDates[0] : "", measure);
@@ -4046,7 +4067,7 @@ module.exports = async (req, res) => {
     }
 
     const entry = normalizeStateEntry(key, authorization.value, actor, false, previousEntry);
-    const visibleEntry = await projectHomeTaskEntry(actor, entry);
+    const visibleEntry = await projectWriteEntry(actor, entry);
     if (!visibleEntry) return sendJson(res, 503, { ok: false, reason: homeTaskPolicyUnavailable });
     // Verify the reply fits before committing, not after a durable write has succeeded.
     const responseValue = sessionChange || setPieceChange
@@ -4148,7 +4169,7 @@ module.exports = async (req, res) => {
       ...(libraryChange ? { libraryChange: { id: libraryChange.id } } : {}),
       ...(dateReceipt ? { sessionChange: encodedReceipt } : {}),
       ...(setPieceReceipt ? { setPieceChange: setPieceReceipt } : {}),
-      metadata: getStateEntryMetadata(await projectHomeTaskEntry(actor, persistedEntry)),
+      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry)),
       merged: Boolean(authorization.merged),
     });
   } catch (error) {

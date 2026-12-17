@@ -39,7 +39,7 @@ function limitEvents(events) {
   return kept;
 }
 
-function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom, reuse }) {
+function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom, reuse, week }) {
   let before = {};
   if (previous?.value && !previous.removed) {
     try { before = JSON.parse(previous.value)?.days || {}; } catch { /* No usable baseline. */ }
@@ -61,6 +61,7 @@ function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom
       actorId: actor.id, name: [actor.firstName, actor.lastName].filter(Boolean).join(" ").slice(0, 100) || "Staff",
       role: actor.appMetadataRole || "staff", changes,
       ...(restoredFrom ? { restoredFrom } : {}),
+      ...(week ? { weekStart: week.start, weekAction: week.action } : {}),
       ...(reuse ? { [reuse.undo ? "undidReuse" : "reusedFrom"]: reuse.from } : {}),
     });
   }
@@ -74,6 +75,11 @@ function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom
     additions[0].changes.some(change => !same(change.after, reuse.fields[change.field])))) {
     throw new Error("Unable to record plan reuse.");
   }
+  if (week && (additions.length !== Object.keys(week.patches).length || additions.some(event => {
+    const patch = week.patches[event.date];
+    return !patch || !retained.includes(event) || event.changes.length !== Object.keys(patch).length ||
+      event.changes.some(change => !same(change.after, patch[change.field]));
+  }))) throw new Error("Unable to record the complete week.");
   return { ...previous?.metadata, [historyKey]: retained };
 }
 
@@ -113,12 +119,13 @@ function historyView(entry, date, normalize, canRestore) {
   const events = recent(entry).filter(event => event.date === date);
   const day = normalize(entry?.value ? JSON.parse(entry.value).days?.[date] : {});
   const current = {};
-  const items = events.map(({ revision, at, name, role, restoredFrom, reusedFrom, undidReuse, changes }) => {
+  const items = events.map(({ revision, at, name, role, restoredFrom, reusedFrom, undidReuse, weekAction, changes }) => {
     for (const { field } of changes) {
       if (!Object.hasOwn(day, field) || Object.hasOwn(current, field)) continue;
       current[field] = { value: day[field], version: version(entry, date, day, field) };
     }
     return { revision, at, name, role, restored: Boolean(restoredFrom), changes,
+      ...(weekAction ? { weekAction } : {}),
       ...(reusedFrom ? { reusedFrom } : {}), ...(undidReuse ? { undidReuse } : {}) };
   });
   return { ok: true, date, canRestore, current, items };

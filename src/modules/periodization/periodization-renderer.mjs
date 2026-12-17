@@ -733,6 +733,7 @@ ${renderActionIcon("pencil")}
     const days = model.days.map(item => ({ ...item, events: getScheduleEventsForDate(item.dateValue) }));
     const check = renderPlanCheck(days, sessions, escapeHtml, options.getPlanCheckIcon);
     const focus = renderWeeklyFocus(model, escapeHtml);
+    const templates = canEdit() ? "periodization-templates-" + escapeHtml(model.days[0].dateValue) : "";
     return `
     <section class="periodization-microcycle-card" data-periodization-week-start="${escapeHtml(formatDateValue(weekDates[0]))}">
       <header class="periodization-microcycle-head">
@@ -744,11 +745,14 @@ ${renderActionIcon("pencil")}
           <p>${escapeHtml(model.rangeLabel)}</p>
           ${focus ? `<button type="button" data-periodization-focus aria-controls="periodization-focus-${escapeHtml(model.days[0].dateValue)}" aria-expanded="false">Weekly Focus</button>` : ""}
           ${check?.button || ""}
+          ${templates ? `<button type="button" data-week-templates aria-controls="${templates}" aria-expanded="false"
+            aria-label="Microcycle templates" title="Microcycle templates">${renderActionIcon("paste")}</button>` : ""}
         </div>
         ${renderMicrocycleLoadRail(model)}
       </header>
       ${focus}
       ${check?.panel || ""}
+      ${templates ? `<section id="${templates}" class="periodization-templates" aria-label="Microcycle templates" hidden></section>` : ""}
       <div class="periodization-week-grid">
         ${days.map(item => renderDayCard(item.date, monthIndex, item)).join("")}
       </div>

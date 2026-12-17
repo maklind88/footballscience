@@ -3,14 +3,8 @@ const invalid = () => ({ ok: false, status: 400, reason: "Select a previous trai
 const conflict = () => ({ ok: false, status: 409, reason: "Plan changed. Refresh and check the selection." });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The browser sends the exact preview for comparison, never the values to save.
-async function previewFields(state, date, command, readRecord) {
-  const { from, choices } = command;
-  if (Object.keys(command).length !== 3 || !validDate(from) || from >= date || !Array.isArray(choices) ||
-    !choices.length || choices.length > 4 || new Set(choices.map(item => item?.id)).size !== choices.length) return invalid();
-  if (!state.days[from]) return conflict();
+async function trainingCalendar(readRecord) {
   const { createPeriodizationStateAdapter } = await import("../../src/modules/periodization/periodization-state.mjs");
-  const { reuseOptions } = await import("../../src/modules/periodization/periodization-reuse.mjs");
   const { scheduleStorageKey, scheduleEventTypes, selectScheduleEventsForDate } = await import("../../src/modules/schedule/events.mjs");
   const schedule = await readRecord(scheduleStorageKey);
   const events = schedule.ok && !schedule.entry?.removed && JSON.parse(schedule.entry?.value || "{}").events;
@@ -19,6 +13,19 @@ async function previewFields(state, date, command, readRecord) {
     getAllScheduleEvents: () => events, getScheduleEventsForDate: d => selectScheduleEventsForDate(events, d),
     getScheduleEventLabel: type => scheduleEventTypes[type]?.label || "",
   });
+  return { ok: true, adapter, events, revision: schedule.entry.revision };
+}
+
+// The browser sends the exact preview for comparison, never the values to save.
+async function previewFields(state, date, command, readRecord) {
+  const { from, choices } = command;
+  if (Object.keys(command).length !== 3 || !validDate(from) || from >= date || !Array.isArray(choices) ||
+    !choices.length || choices.length > 4 || new Set(choices.map(item => item?.id)).size !== choices.length) return invalid();
+  if (!state.days[from]) return conflict();
+  const { reuseOptions } = await import("../../src/modules/periodization/periodization-reuse.mjs");
+  const calendar = await trainingCalendar(readRecord);
+  if (!calendar.ok) return calendar;
+  const { adapter } = calendar;
   const target = adapter.getPeriodizationDay(date, state);
   const available = reuseOptions(adapter.getPeriodizationDay(from, state), target);
   const fields = {};
@@ -49,16 +56,20 @@ async function reuseValue(entry, date, actor, command, readRecord) {
   const reuse = command.undo ? undoFields(entry, date, actor, command, state.days[date])
     : await previewFields(state, date, command, readRecord);
   if (!reuse.ok) return reuse;
-  const day = state.days[date];
+  if (!writeFields(state.days[date], reuse.fields)) return conflict();
+  return { ok: true, value: JSON.stringify(state), reuse };
+}
+
+function writeFields(day, fields) {
   const times = { ...day.fieldUpdatedAt };
-  for (const [field, value] of Object.entries(reuse.fields)) {
+  for (const [field, value] of Object.entries(fields)) {
     const stamp = Math.max(Date.now(), (new Date(times[field]).getTime() || 0) + 1);
-    if (!Number.isFinite(new Date(stamp).getTime())) return conflict();
+    if (!Number.isFinite(new Date(stamp).getTime())) return false;
     times[field] = new Date(stamp).toISOString();
     day[field] = value;
   }
   day.fieldUpdatedAt = times;
-  return { ok: true, value: JSON.stringify(state), reuse };
+  return true;
 }
 
-module.exports = { reuseValue };
+module.exports = { reuseValue, trainingCalendar, writeFields };

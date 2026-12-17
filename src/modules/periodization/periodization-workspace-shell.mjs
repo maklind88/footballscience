@@ -62,7 +62,7 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     if (ui.periodizationWindowLabel) ui.periodizationWindowLabel.textContent = `${rendered.selectedMonthName} ${rendered.selectedYear}`;
     if (ui.periodizationPrevMonthButton) ui.periodizationPrevMonthButton.disabled = rendered.prevDisabled;
     if (ui.periodizationNextMonthButton) ui.periodizationNextMonthButton.disabled = rendered.nextDisabled;
-    const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.(".periodization-week-range button[aria-expanded=true]") || [],
+    const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.(".periodization-week-range button[aria-expanded=true]:not([data-week-templates])") || [],
       button => button.getAttribute("aria-controls"));
     ui.periodizationBoard.innerHTML = rendered.bodyHtml;
     for (const id of expanded) {

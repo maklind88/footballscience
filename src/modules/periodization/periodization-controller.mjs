@@ -3,6 +3,7 @@ import { createPeriodizationDayClearAction } from "./periodization-clear-day.mjs
 import { bindPeriodizationReview } from "./periodization-review.mjs";
 import { bindPeriodizationHistory } from "./periodization-history.mjs";
 import { bindPlanReuse } from "./periodization-reuse-panel.mjs";
+import { bindWeekTemplates } from "./periodization-template-panel.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 
 function getClosest(target, selector) {
@@ -32,6 +33,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   let isBound = false;
   let handleHistoryClick;
   let reuse;
+  let templates;
   let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
@@ -189,6 +191,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    if (getClosest(event.target, ".periodization-templates")) return templates?.click(event.target);
     if (getClosest(event.target, "[data-periodization-reuse], #periodizationReuse")) {
       return reuse?.click(event);
     }
@@ -197,6 +200,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
     }
     const weekToggle = getClosest(event.target, ".periodization-week-range button[aria-controls]");
     if (weekToggle) {
+      if (templates?.isBusy()) return;
       const week = weekToggle.closest("[data-periodization-week-start]");
       const open = weekToggle.getAttribute("aria-expanded") !== "true";
       for (const button of week.querySelectorAll(".periodization-week-range button[aria-controls]")) {
@@ -204,6 +208,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
         button.setAttribute("aria-expanded", String(active));
         week.querySelector("#" + button.getAttribute("aria-controls")).hidden = !active;
       }
+      templates?.toggle(weekToggle, week, open);
       return;
     }
     const issue = getClosest(event.target, "[data-periodization-check-date]");
@@ -283,6 +288,10 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardKeydown(event) {
+    if (event.key === "Escape" && getClosest(event.target, ".periodization-templates, [data-week-templates]")) {
+      event.stopPropagation?.();
+      return templates?.cancel();
+    }
     if (event.key === "Escape" && reuse?.cancel()) {
       event.stopPropagation?.();
       return;
@@ -299,6 +308,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardInput(event) {
+    if (getClosest(event.target, '.periodization-templates input[type="text"]')) return templates?.change(event.target);
     const customField = getClosest(event.target, "[data-periodization-custom-field]");
     if (customField) {
       const dateValue = selectedDate();
@@ -330,6 +340,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardChange(event) {
+    if (getClosest(event.target, ".periodization-templates select, .periodization-templates input[type=checkbox]")) {
+      return templates?.change(event.target);
+    }
     if (getClosest(event.target, "#periodizationReuse")) return reuse?.change(event);
     const customField = getClosest(event.target, "[data-periodization-custom-field]");
     if (customField) {
@@ -377,10 +390,12 @@ export function createPeriodizationWorkspaceController(options = {}) {
       return;
     }
     isBound = true;
-    reuse = bindPlanReuse(ui.periodizationBoard, {
+    const planOptions = {
       ...options.history, win: options.win, canEdit, getState, getDay: options.getDay, textDraftStore, render,
       onSaved() { clearDay.discard(); syncStatus = null; options.setMultiSelectOpenField?.(""); },
-    });
+    };
+    reuse = bindPlanReuse(ui.periodizationBoard, planOptions);
+    templates = bindWeekTemplates(ui.periodizationBoard, planOptions);
     handleHistoryClick = bindPeriodizationHistory(ui.periodizationBoard, {
       ...options.history, win: options.win, canEdit, selectedDate, textDraftStore,
       onRestored() { clearDay.discard(); syncStatus = null; },

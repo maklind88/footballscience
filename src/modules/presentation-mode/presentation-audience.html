@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <title>Audience · Football Science</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/session-planner-overrides.css">
+  <link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css">
+  <link rel="stylesheet" href="/presentation-mode.css">
+  <link rel="stylesheet" href="/src/modules/set-pieces-room/set-pieces-board.css">
+  <link rel="stylesheet" href="/src/modules/presentation-mode/presentation-mode-set-pieces.css">
+  <link rel="stylesheet" href="/src/modules/presentation-mode/presentation-mode-leaderboard.css">
+  <link rel="stylesheet" href="/src/modules/presentation-mode/presentation-birthday-slide.css">
+  <link rel="stylesheet" href="/platform-team-logo.css">
+  <link rel="stylesheet" href="./presentation-audience.css">
+  <script type="module" src="./presentation-audience.mjs"></script>
+</head>
+<body class="is-presentation-mode-open">
+  <div class="presentation-mode-root" id="presentationModeRoot">
+    <section class="presentation-mode-shell is-presenting" data-presentation-mode-shell>
+      <div class="presentation-stage" data-presentation-stage inert></div>
+    </section>
+    <nav class="audience-controls" aria-label="Audience screen">
+      <span role="status" data-audience-hint>Connecting to presenter…</span>
+      <button type="button" data-audience-external hidden>Use second screen</button>
+      <button type="button" data-audience-fullscreen hidden>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M2 7V2h5m6 0h5v5M2 13v5h5m6 0h5v-5"/>
+        </svg> Full screen
+      </button>
+    </nav>
+  </div>
+</body>
+</html>

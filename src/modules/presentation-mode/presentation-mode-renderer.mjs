@@ -9,6 +9,7 @@ import { renderPresentationToolIcon } from "./presentation-toolbar-icons.mjs";
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
+import { renderDesk } from "./presentation-display-desk.mjs";
 import { renderObjectTools } from "./presentation-object-tools.mjs";
 import {
   periodizationPhaseLibrary,
@@ -349,7 +350,14 @@ export function createPresentationModeRenderer(options = {}) {
             <input type="date" value="${escapeHtml(model.dateValue)}" data-presentation-date-input aria-label="Presentation date" />
             <button type="button" class="presentation-date-picker-button" data-presentation-date-picker aria-label="Open calendar"></button>
           </div>
-          <button type="button" class="presentation-tool-button is-primary" data-presentation-start title="Start fullscreen" aria-label="Start fullscreen"><span aria-hidden="true">▶</span> Present</button>
+          <div class="presentation-start-group" role="group" aria-label="Presentation options">
+            <button type="button" class="presentation-tool-button is-primary" data-presentation-start title="Start fullscreen" aria-label="Start fullscreen"><span aria-hidden="true">▶</span> Present</button>
+            <button type="button" class="presentation-tool-button is-primary" data-presentation-display aria-label="Presenter Display" title="Presenter Display · Two screens">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 10V5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7m2 0v4m-2 0h5" /><rect x="2" y="10" width="10" height="10" rx="1.5"/>
+              </svg>
+            </button>
+          </div>
           <button type="button" class="presentation-icon-button" data-presentation-close title="Close" aria-label="Close presentation">×</button>
         </div>
       </header>
@@ -536,7 +544,7 @@ export function createPresentationModeRenderer(options = {}) {
     return `
       <footer class="presentation-footer-nav">
         ${model.presenting ? `
-          <button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>
+          ${model.dualDisplay ? '<strong class="presentation-desk-title">Presenter Display</strong>' : `<button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>`}
           <span data-session-progress></span>
           <button type="button" data-session-replay hidden>Replay</button>` : renderSlideNav(model.slides, model.slideIndex)}
         <div class="presentation-footer-pager">
@@ -546,7 +554,7 @@ export function createPresentationModeRenderer(options = {}) {
             <span>/ ${escapeHtml(String(model.slides.length))}</span>
           </div>
           <button type="button" class="presentation-nav-button" data-presentation-next ${model.slideIndex >= model.slides.length - 1 ? "disabled" : ""} aria-label="Next slide" title="Next slide">&rarr;</button>
-          ${model.presenting ? `<button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="Exit fullscreen" title="Exit fullscreen">x</button>` : ""}
+          ${model.presenting ? `<button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}" title="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}">×</button>` : ""}
         </div>
       </footer>
     `;
@@ -1475,12 +1483,12 @@ export function createPresentationModeRenderer(options = {}) {
 
   function render(model = {}) {
     return `
-      <section class="presentation-mode-shell${model.presenting ? " is-presenting" : ""}${model.presenter ? " is-presenter" : ""}${model.textToolbarOpen ? " is-text-toolbar-open" : ""}${model.shapeDrawTool ? " is-shape-tool-active" : ""}" data-presentation-mode-shell>
+      <section class="presentation-mode-shell${model.presenting ? " is-presenting" : ""}${model.presenter ? " is-presenter" : ""}${model.dualDisplay ? " is-dual-display" : ""}${model.textToolbarOpen ? " is-text-toolbar-open" : ""}${model.shapeDrawTool ? " is-shape-tool-active" : ""}" data-presentation-mode-shell>
         ${renderControlBar(model)}
         <div class="presentation-stage" data-presentation-stage>
           ${renderActiveSlide(model)}
         </div>
-        ${model.presenter ? '<aside class="presentation-coach-notes" data-coach-notes></aside>' : ""}
+        ${model.dualDisplay ? renderDesk() : model.presenter ? '<aside class="presentation-coach-notes" data-coach-notes></aside>' : ""}
         ${renderContextMenu(model)}
         ${renderFooter(model)}
       </section>

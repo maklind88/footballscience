@@ -1,18 +1,22 @@
 import { bindBuildUpDrag, buildUpLabels, updateBuildUp } from "./presentation-build-up.mjs";
 import { createCoachNotes } from "./presentation-coach-notes.mjs";
+import { createPresenterDisplay } from "./presentation-display.mjs";
 import { openSessionCheck, sessionCheck, skipVideo } from "./presentation-session-check.mjs";
 
 const last = buildUpLabels.length - 1;
 const defaults = { pitch: "#174940", paths: true, names: true };
 
-export function createPresentationSession({ win, documentRef, getScope, read, render, motion, go, start, saveBuildUp }) {
+export function createPresentationSession({ win, documentRef, getScope, read, render, renderSlide, motion, go, start, saveBuildUp }) {
   const notes = createCoachNotes({ win, getScope });
+  let display;
   let model, root, review, detach;
   let presenter = false, step = 0, key = "", missing = new Set(), settings = defaults;
   const slide = () => model?.slides[model.slideIndex];
   const tactical = () => slide()?.infoSlide?.layout === "build-up";
 
   function reset() {
+    display?.reset();
+    display = null;
     detach?.();
     detach = null;
     review?.close();
@@ -30,6 +34,8 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     detach = null;
     notes.beforeRender(currentRoot);
     if (!next.presenting) {
+      display?.reset();
+      display = null;
       presenter = false;
       missing.clear();
     }
@@ -38,6 +44,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     if (key !== id) step = 0;
     key = id;
     next.presenter = presenter;
+    next.dualDisplay = Boolean(display);
     next.buildStep = step;
     if (missing.size && current?.textBoxes) {
       current.textBoxes = current.textBoxes.filter(box => box.kind !== "video" || box.mediaSrc || !missing.has(box.mediaId));
@@ -66,6 +73,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
   function sync() {
     if (!model.presenting) return;
     const { cursor, total } = motion.status();
+    display?.sync(step, cursor);
     const build = tactical();
     const more = build && step < last;
     const next = model.slides[findSlide(1)];
@@ -118,6 +126,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
         },
       });
     }
+    display?.mount(root, model, settings, findSlide(1), step, motion.status().cursor);
     sync();
   }
 
@@ -143,6 +152,8 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
 
   function click(event) {
     const target = event.target;
+    if (display && target.closest("[data-display-reconnect]")) { display.connect(); return true; }
+    if (target.closest("[data-display-desk]")) return true;
     if (target.closest("[data-coach-notes]")) return true;
     if (model.presenting && target.closest("[data-session-switch]")) {
       presenter = !presenter;
@@ -159,11 +170,11 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     return setStep(action === "back" ? step - 1 : action === "next" ? step + 1 : action === "replay" ? 0 : Number(action));
   }
 
-  function begin() {
+  function begin(dualDisplay = false) {
     const report = sessionCheck(read());
-    if (!report.special && !report.missing.size && !report.pending.size) return start();
+    if (!dualDisplay && !report.special && !report.missing.size && !report.pending.size) return start();
     review = openSessionCheck({
-      documentRef, read, settings,
+      documentRef, read, settings, dualDisplay,
       onStart(showNotes, skipped, options) {
         review = null;
         if (skipVideo(slide(), skipped)) {
@@ -171,10 +182,14 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
           if (index < 0) return;
           go(index);
         }
-        presenter = showNotes;
+        presenter = dualDisplay || showNotes;
         missing = skipped;
         settings = options;
-        start();
+        if (dualDisplay) {
+          display = createPresenterDisplay({ win, renderSlide, onAdvance: advance });
+          display.connect();
+        }
+        start(dualDisplay);
       },
     });
   }

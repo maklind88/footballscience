@@ -1,0 +1,39 @@
+html, body { padding: 0; margin: 0; overflow: hidden; background: #000; }
+#presentationModeRoot { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#presentationModeRoot .presentation-mode-shell.is-presenting { background: #000; min-height: 0; gap: 0; }
+.presentation-stage { user-select: none; }
+.audience-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px;
+  color: #c3d6e3;
+  background: #111d26;
+  border-top: 1px solid #2c414c;
+  font: 500 14px/1.4 var(--font-ui, system-ui, sans-serif);
+}
+.audience-controls button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  background: #95efc0;
+  color: #08261d;
+  border: none;
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 6px 14px;
+  font: 650 14px/1.4 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.audience-controls [data-audience-external] { color: #d5f6e4; background: #25453d; }
+.audience-controls [hidden], .audience-controls[hidden], :fullscreen .audience-controls { display: none; }
+:fullscreen #presentationModeRoot { cursor: none; }
+#presentationModeRoot .presentation-set-piece-layout { grid-template-rows: auto minmax(0, 1fr); }
+#presentationModeRoot .presentation-slide :is(video, .presentation-local-media-box) { pointer-events: none; }
+#presentationModeRoot .presentation-slide video::-webkit-media-controls { display: none; }
+@media (max-width: 680px) {
+  .audience-controls { font-size: 12px; gap: 7px; }
+  .audience-controls span { width: 100%; text-align: center; }
+}

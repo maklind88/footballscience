@@ -55,6 +55,10 @@ export function createMotionPlayback(win = {}) {
   }
   return {
     status() { return { preview, cursor, total: timeline.length }; },
+    seek(index) {
+      cursor = Math.min(timeline.length, Math.max(0, Math.trunc(index) || 0));
+      apply();
+    },
     mount(nextRoot, model) {
       root = nextRoot;
       lastSlide = model.slideIndex >= model.slides.length - 1; firstSlide = model.slideIndex === 0;

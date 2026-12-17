@@ -21,6 +21,8 @@
 @import url("./src/modules/presentation-mode/presentation-build-up.css");
 @import url("./src/modules/presentation-mode/presentation-coach-notes.css");
 @import url("./src/modules/presentation-mode/presentation-session.css");
+@import url("./src/modules/presentation-mode/presentation-display.css");
+@import url("./src/modules/presentation-mode/presentation-display-desk.css");
 
 .dashboard-presentation-band {
   grid-column: 1 / -1;

@@ -1,0 +1,74 @@
+.is-organized .presentation-start-group {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  gap: 1px;
+}
+.presentation-control-bar.is-organized .presentation-start-group [data-presentation-start] {
+  min-width: 76px;
+  padding-inline: 10px;
+  border-radius: 8px 0 0 8px;
+}
+.presentation-control-bar.is-organized .presentation-start-group [data-presentation-display] {
+  min-width: 37px;
+  padding: 0 8px;
+  border-radius: 0 8px 8px 0;
+}
+.presentation-start-group button:focus-visible { z-index: 1; }
+.presentation-mode-shell.is-dual-display .presentation-desk-title {
+  padding-inline: 9px;
+  color: #95efc0;
+  font-size: 14px;
+  letter-spacing: -.025em;
+}
+.presentation-display-plan {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+  align-items: baseline;
+  padding: 16px 10px;
+  margin-bottom: 16px;
+  background: #0b1720;
+  border-radius: 10px;
+  color: #c6d6e2;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.presentation-display-plan :is(.display-preview-trainer,.display-preview-viewer) {
+  width: clamp(91px, 27vw, 144px);
+  aspect-ratio: 16/10;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 10px;
+  border: 2px solid #8ca2b0;
+  border-radius: 6px;
+}
+.presentation-display-plan .display-preview-viewer { border-color: #95efc0; }
+.presentation-display-plan i {
+  display: block;
+  flex: 1;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 28% 31%, #81aaff 0 4%, transparent 5%),
+    radial-gradient(circle at 34% 73%, #81aaff 0 4%, transparent 5%),
+    radial-gradient(circle at 70% 39%, #fc8490 0 4%, transparent 5%),
+    radial-gradient(circle at 74% 67%, #fc8490 0 4%, transparent 5%),
+    radial-gradient(circle, transparent 0 13%, #95efc077 14% 15%, transparent 16%),
+    linear-gradient(90deg, #174940 49%, #95efc077 49% 51%, #174940 51%);
+}
+.display-preview-trainer span {
+  width: 30%;
+  border-radius: 2px;
+  background: linear-gradient(#8fa5b5 32%, transparent 32% 46%, #597484 46% 52%, transparent 52% 63%, #597484 63% 69%, transparent 69% 80%, #597484 80% 86%, transparent 86%);
+}
+@media (max-width: 600px) {
+  .presentation-mode-shell.is-dual-display .presentation-desk-title { display:none; }
+  .presentation-control-bar.is-organized .presentation-start-group [data-presentation-start] { min-width: 66px; padding-inline: 6px; }
+  .presentation-control-bar.is-organized .presentation-start-group [data-presentation-display] { min-width: 33px; padding-inline: 5px; }
+}
+@media (max-width: 370px) {
+  .presentation-control-bar.is-organized .presentation-control-brand { display:none; }
+  .presentation-control-bar.is-organized .presentation-control-actions { gap: 3px; }
+}

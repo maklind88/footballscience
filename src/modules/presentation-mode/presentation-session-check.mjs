@@ -44,21 +44,26 @@ export function skipVideo(slide, ids) {
   return ids.has(slide?.infoSlide?.mediaId) && slide.infoSlide.layout === "video" && !slide.infoSlide.mediaSrc;
 }
 
-export function openSessionCheck({ documentRef, read, settings, onStart }) {
+export function openSessionCheck({ documentRef, read, settings, onStart, dualDisplay = false }) {
   const dialog = documentRef.createElement("dialog");
   dialog.className = "presentation-session-check";
-  dialog.setAttribute("aria-label", "Presentation check");
-  dialog.innerHTML = `<header><h2>Presentation check</h2><button type="button" aria-label="Close check" data-cancel>×</button></header>
+  const title = dualDisplay ? "Presenter Display" : "Presentation check";
+  dialog.setAttribute("aria-label", title);
+  dialog.innerHTML = `<header><h2>${title}</h2><button type="button" aria-label="Close check" data-cancel>×</button></header>
+    ${dualDisplay ? `<div class="presentation-display-plan" aria-hidden="true">
+      <div><div class="display-preview-trainer"><i></i><span></span></div>This screen</div>
+      <div><div class="display-preview-viewer"><i></i></div>Audience</div>
+    </div>` : ""}
     <div data-check-list aria-live="polite"></div>
     <fieldset><legend>Pitch</legend>
       <select aria-label="Pitch color"><option value="#174940">Grass</option><option value="#173855">Navy</option><option value="#303d44">Slate</option></select>
       <label><input type="checkbox" name="names"> Player names</label>
       <label><input type="checkbox" name="paths"> Movement paths</label>
     </fieldset>
-    <p>Presenter shows coach notes on this screen. Choose Audience when sharing your screen.<span hidden data-skip-warning> Unavailable clips will be skipped in both views.</span></p>
+    <p>${dualDisplay ? "Use an extended desktop. Keep your notes here and move the audience window to the other screen, then select Full screen." : "Presenter shows coach notes on this screen. Choose Audience when sharing your screen."}<span hidden data-skip-warning> Unavailable clips will be skipped.</span></p>
     <footer><button type="button" data-cancel>Back to slides</button>
-      <button type="button" data-mode="presenter">Presenter</button>
-      <button type="button" class="session-primary" data-mode="audience">Audience</button></footer>`;
+      ${dualDisplay ? '<button type="button" class="session-primary" data-mode="display">Open audience window</button>' :
+        '<button type="button" data-mode="presenter">Presenter</button><button type="button" class="session-primary" data-mode="audience">Audience</button>'}</footer>`;
   const pitch = dialog.querySelector("select");
   const names = dialog.querySelector('[name="names"]'), paths = dialog.querySelector('[name="paths"]');
   pitch.value = settings.pitch;
@@ -79,11 +84,10 @@ export function openSessionCheck({ documentRef, read, settings, onStart }) {
       names.closest("label").hidden = !report.lineups;
       paths.closest("label").hidden = !report.build;
       const audience = dialog.querySelector('[data-mode="audience"]');
-      const presenter = dialog.querySelector('[data-mode="presenter"]');
       const skip = report.missing.size > 0;
-      audience.textContent = skip ? "Skip video & present" : "Audience";
+      if (audience) audience.textContent = skip ? "Skip video & present" : "Audience";
       dialog.querySelector("[data-skip-warning]").hidden = !skip;
-      presenter.disabled = audience.disabled = Boolean(report.pending.size);
+      dialog.querySelectorAll("[data-mode]").forEach(button => { button.disabled = Boolean(report.pending.size); });
     }
     return { ...report, changed };
   }

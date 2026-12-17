@@ -23,6 +23,7 @@ import { asScheduleCut, prepareScheduleMove } from "./schedule-cut.mjs";
 import { bindScheduleDateJump } from "./schedule-date-jump.mjs";
 import { bindPlannerDragKeys, bindSchedulePlannerDateDrag, positionPlannerDragGhost } from "./schedule-planner-date-drag.mjs";
 import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
+import { shiftScheduleWeek } from "./schedule-week.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
 import { cloneScheduleState, formatScheduleDateValue, parseScheduleDateValue } from "./schedule-state.mjs";
 
@@ -100,6 +101,10 @@ export function createScheduleWorkspaceController(options = {}) {
   const win = options.window || globalThis.window || {};
   const doc = options.document || globalThis.document || null;
   ui.schedulePlannerGrid = ui.schedulePlannerGrid || doc?.getElementById?.("schedulePlannerGrid") || null;
+  ui.scheduleWeek = ui.scheduleWorkspace?.querySelector?.("#scheduleWeek");
+  ui.scheduleModes = ui.scheduleWorkspace?.querySelectorAll?.("[data-schedule-mode]") || [];
+  // View choice is local to the workspace. Synced planning data always uses planner mode.
+  let weekOpen = false;
   const renderer = options.renderer || createScheduleWorkspaceRenderer(options.rendererOptions);
   const confirmAction =
     typeof options.confirmAction === "function"
@@ -182,8 +187,8 @@ export function createScheduleWorkspaceController(options = {}) {
     return Boolean(options.canEdit?.());
   }
 
-  function isActive() {
-    return Boolean(options.isActive?.());
+  function isPlannerActive() {
+    return !weekOpen && Boolean(options.isActive?.());
   }
 
   function getEventsForDate(dateValue) {
@@ -250,7 +255,7 @@ export function createScheduleWorkspaceController(options = {}) {
       status,
       message: status === "saved" ? "Saved to team" : (message || "Not saved to team"),
     };
-    if (isActive()) renderScheduleNoticePortal();
+    if (options.isActive?.()) renderScheduleNoticePortal();
   }
 
   function dismissScheduleNotice({ shouldRender = true } = {}) {
@@ -316,7 +321,7 @@ export function createScheduleWorkspaceController(options = {}) {
       portal.append?.(message);
     }
 
-    if (notice.canUndo) {
+    if (notice.canUndo && !weekOpen) {
       const undoButton = doc.createElement?.("button");
       if (undoButton) {
         undoButton.type = "button";
@@ -392,7 +397,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerLayoutSyncFrame = 0;
     plannerLayoutSyncTimer = 0;
     const state = getState();
-    if (!isActive() || state?.viewMode !== "planner" || plannerNoteDate || plannerMenu?.other) {
+    if (!isPlannerActive() || state?.viewMode !== "planner" || plannerNoteDate || plannerMenu?.other) {
       return;
     }
     if (getExpectedPlannerVisibleMonthCount() !== getPlannerVisibleMonthCount()) {
@@ -403,7 +408,7 @@ export function createScheduleWorkspaceController(options = {}) {
   function schedulePlannerLayoutSync() {
     clearPlannerLayoutSync();
     const state = getState();
-    if (!isActive() || state?.viewMode !== "planner") {
+    if (!isPlannerActive() || state?.viewMode !== "planner") {
       return;
     }
     if (typeof win.requestAnimationFrame === "function") {
@@ -444,6 +449,8 @@ export function createScheduleWorkspaceController(options = {}) {
     renderer.renderWorkspace({
       ui,
       state,
+      weekOpen,
+      weekSources: weekOpen ? options.getWeekSources?.() : null,
       teamIdentity: options.getTeamIdentity?.(),
       clipboard,
       editingEventId,
@@ -476,7 +483,7 @@ export function createScheduleWorkspaceController(options = {}) {
   function scrollDateIntoView(dateValue) {
     const state = getState();
     const root = ui.schedulePlannerGrid;
-    if (!root || !dateValue) {
+    if (weekOpen || !root || !dateValue) {
       return;
     }
     const prefersReducedMotion = win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -498,6 +505,10 @@ export function createScheduleWorkspaceController(options = {}) {
   function shiftWindow(delta) {
     const state = ensureState();
     if (!state) {
+      return;
+    }
+    if (weekOpen) {
+      selectDate(shiftScheduleWeek(state.selectedDate, delta), { plannerWindowMonths: getPlannerVisibleMonthCount() });
       return;
     }
     clearPlannerClickTimer();
@@ -1370,7 +1381,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
   async function dropPlannerEventOnDate(eventId, dateValue, copy) {
     const state = getState();
-    if (!state || !isActive() || !canEdit() || !eventId || !dateValue) {
+    if (!state || !isPlannerActive() || !canEdit() || !eventId || !dateValue) {
       return false;
     }
     if (copy) {
@@ -1523,7 +1534,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function handlePlannerContextMenu(event) {
     if (
-      !isActive() ||
+      !isPlannerActive() ||
       !canEdit() ||
       getClosest(
         event.target,
@@ -1647,7 +1658,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function handleScheduleResize() {
     const state = getState();
-    if (!isActive() || state?.viewMode !== "planner") {
+    if (!isPlannerActive() || state?.viewMode !== "planner") {
       return;
     }
     if (plannerResizeTimer) {
@@ -2087,12 +2098,12 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handleDocumentClick(event) {
-    if (!isActive() || !getClosest(event.target, ".schedule-planner-feedback[data-schedule-feedback-portal='true']")) {
+    if (!options.isActive?.() || !getClosest(event.target, ".schedule-planner-feedback[data-schedule-feedback-portal='true']")) {
       return;
     }
 
     const undoTrigger = getClosest(event.target, "[data-schedule-undo]");
-    if (undoTrigger) {
+    if (undoTrigger && !weekOpen) {
       event.preventDefault?.();
       undoLastScheduleChange();
       return;
@@ -2117,7 +2128,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const isPlannerDelete = (key === "delete" || key === "backspace") && !event.metaKey && !event.ctrlKey && !event.altKey;
 
     if (
-      !isActive() ||
+      !isPlannerActive() ||
       !canEdit() ||
       plannerMenu?.other ||
       getClosest(event.target, "[data-platform-confirm-layer]") ||
@@ -2165,7 +2176,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handleDocumentCopy(event) {
-    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) ||
+    if (!isPlannerActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) ||
         getClosest(event.target, "[data-platform-confirm-layer]")) {
       return;
     }
@@ -2177,7 +2188,7 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function handleDocumentPaste(event) {
-    if (!isActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) || !clipboard ||
+    if (!isPlannerActive() || !canEdit() || plannerMenu?.other || isEditableKeyboardTarget(event.target) || !clipboard ||
         getClosest(event.target, "[data-platform-confirm-layer]")) {
       return;
     }
@@ -2186,12 +2197,46 @@ export function createScheduleWorkspaceController(options = {}) {
     void pasteClipboardToSelectedDay();
   }
 
+  function toggleWeek(next) {
+    if (!ui.scheduleWeek || next === weekOpen) return;
+    flushPlannerSingleClick();
+    if (plannerNoteDate || plannerEditingDate || plannerEditingEventId || plannerMenu?.other) return;
+    clearPlannerLayoutSync();
+    plannerMenu = null;
+    plannerSelection.clear();
+    plannerDateSelection.clear();
+    weekOpen = next;
+    if (!weekOpen) {
+      const state = getState();
+      selectScheduleStateDate(state, state.selectedDate, { plannerWindowMonths: getExpectedPlannerVisibleMonthCount() });
+    }
+    render();
+  }
+
+  function handleWeekClick(event) {
+    if (!weekOpen || !options.isActive?.()) return;
+    const button = getClosest(event.target, "[data-schedule-week-date]");
+    if (button) {
+      selectDate(button.dataset.scheduleWeekDate, { plannerWindowMonths: getPlannerVisibleMonthCount() });
+      ui.scheduleWeek.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      return;
+    }
+    const session = getClosest(event.target, "[data-schedule-open-session-date]");
+    if (session && session.dataset.scheduleOpenSessionDate === getState()?.selectedDate) {
+      options.onOpenWeekSession?.(session.dataset.scheduleOpenSessionDate);
+    }
+  }
+
   function bind() {
     if (isBound) {
       return;
     }
     isBound = true;
 
+    for (const button of ui.scheduleModes) {
+      button.addEventListener("click", () => toggleWeek(button.dataset.scheduleMode === "week"));
+    }
+    ui.scheduleWeek?.addEventListener("click", handleWeekClick);
     ui.schedulePrevMonthButton?.addEventListener?.("click", () => {
       shiftWindow(-getScheduleNavigationStepForState(getState()));
     });
@@ -2206,7 +2251,8 @@ export function createScheduleWorkspaceController(options = {}) {
           plannerWindowMonths: getPlannerVisibleMonthCount(),
           scrollIntoView: true,
         });
-        focusPlannerDate(dateValue);
+        if (weekOpen) ui.scheduleWeek.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        else focusPlannerDate(dateValue);
       },
     });
     ui.schedulePlannerGrid?.addEventListener?.("click", handlePlannerClick);
@@ -2231,7 +2277,7 @@ export function createScheduleWorkspaceController(options = {}) {
     win.addEventListener?.("blur", handlePlannerPointerCancel);
     bindSchedulePlannerDateDrag(ui.schedulePlannerGrid, {
       doc, win,
-      canSelect: () => isActive() && canEdit() && !plannerMenu && !plannerNoteDate,
+      canSelect: () => isPlannerActive() && canEdit() && !plannerMenu && !plannerNoteDate,
       isMoveStart: isPlannerGroupDrag,
       onMoveStart: startPlannerGroupDrag,
       onStart: flushPlannerSingleClick,

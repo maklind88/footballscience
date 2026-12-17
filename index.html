@@ -529,7 +529,12 @@
                     <p id="scheduleTeamName" class="schedule-team-name workspace-top-card__club">Football Science</p>
                   </div>
                 </div>
-                <div class="schedule-toolbar workspace-top-card__actions" role="group" aria-label="Calendar navigation">
+                <div class="workspace-top-card__actions schedule-actions">
+                  <div class="schedule-modes" role="group" aria-label="Schedule view">
+                    <button type="button" data-schedule-mode="week" aria-pressed="false" aria-controls="scheduleWeek">Week</button>
+                    <button type="button" data-schedule-mode="month" aria-pressed="true" aria-controls="schedulePlannerGrid">Month</button>
+                  </div>
+                  <div class="schedule-toolbar" role="group" aria-label="Calendar navigation">
                   <button id="schedulePrevMonthButton" type="button" class="schedule-nav-button" aria-label="Previous month">←</button>
                   <button id="scheduleTodayButton" type="button" class="schedule-today-button">Today</button>
                   <button id="scheduleNextMonthButton" type="button" class="schedule-nav-button" aria-label="Next month">→</button>
@@ -562,8 +567,10 @@
                     </div>
                   </div>
                   <p id="scheduleMonthTitle" class="workspace-top-card__status" aria-live="polite">Season Calendar</p>
+                  </div>
                 </div>
               </header>
+              <section id="scheduleWeek" class="schedule-week" aria-label="Match week" hidden></section>
               <section class="schedule-layout">
                 <article class="schedule-board-card">
                   <div id="schedulePlannerGrid" class="schedule-planner-grid"></div>

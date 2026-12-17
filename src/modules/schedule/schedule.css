@@ -1,3 +1,5 @@
+@import "./schedule-week.css";
+
 /* Schedule Overview polish */
 .schedule-workspace.is-overview-view {
   --schedule-overview-card-bg: linear-gradient(180deg, #fffffff2, #f8f9fbd4), #ffffffd6;

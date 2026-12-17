@@ -12,6 +12,8 @@ import {
   sortSchedulePlannerEvents,
 } from "./events.mjs";
 
+import { renderScheduleWeek } from "./schedule-week.mjs";
+
 function defaultEscapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -614,6 +616,32 @@ ${escapeHtml(eventType.label)}
     ui.scheduleWorkspace?.classList.remove("is-overview-view");
     ui.scheduleWorkspace?.classList.add("is-planner-view");
     renderTeamIdentity(ui, context.teamIdentity);
+    if (ui.scheduleWeek) {
+      const week = Boolean(context.weekOpen);
+      const layout = ui.schedulePlannerGrid.closest(".schedule-layout");
+      layout.hidden = week;
+      ui.scheduleWeek.hidden = !week;
+      for (const button of ui.scheduleModes) {
+        button.setAttribute("aria-pressed", String(button.dataset.scheduleMode === (week ? "week" : "month")));
+        button.disabled = Boolean(context.plannerNoteDate || context.plannerEditingDate ||
+          context.plannerEditingEventId || context.plannerMenu?.other);
+      }
+      ui.schedulePrevMonthButton?.setAttribute("aria-label", week ? "Previous week" : "Previous month");
+      ui.scheduleNextMonthButton?.setAttribute("aria-label", week ? "Next week" : "Next month");
+      if (week) {
+        const result = renderScheduleWeek(state, { ...context.weekSources, getEventsForDate: context.getEventsForDate }, escapeHtml);
+        ui.scheduleMonthTitle.textContent = result.range;
+        ui.scheduleWeek.innerHTML = result.html;
+        // Read-only thumbnails must not pick up the theme or focus behavior of editor buttons.
+        for (const marker of ui.scheduleWeek.querySelectorAll('.schedule-week-picture [role="button"]')) {
+          marker.removeAttribute("role");
+          marker.removeAttribute("aria-pressed");
+          marker.removeAttribute("tabindex");
+        }
+        return;
+      }
+      ui.scheduleWeek.replaceChildren();
+    }
     const monthLabel = getPlannerLabel(state, plannerMonthCount);
     if (ui.scheduleMonthTitle.textContent !== monthLabel) ui.scheduleMonthTitle.textContent = monthLabel;
     ui.scheduleMonthTitle.hidden = false;

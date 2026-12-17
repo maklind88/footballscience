@@ -3,6 +3,7 @@ import { createWorkspaceDataRuntimeService } from "./workspace-data-runtime-serv
 import { createWorkspaceModuleRuntimeController } from "./workspace-module-runtime-controller.mjs";
 import { createScheduleWorkspaceController } from "../modules/schedule/schedule-controller.mjs";
 import { createScheduleRuntimeSelectors } from "../modules/schedule/schedule-runtime-selectors.mjs";
+import { renderSessionPlannerExerciseVisual } from "../modules/session-planner/session-planner-runtime-accessors.mjs";
 import { configurePlatformConfirmIdentity } from "./platform-confirm-dialog.mjs";
 import { createPlatformStructureRuntimeService } from "../modules/platform/platform-structure-runtime-service.mjs";
 import { createPerformanceSurfaceRuntime } from "../modules/performance/performance-surface-runtime.mjs";
@@ -478,6 +479,18 @@ export function createPlatformRuntimeServices(deps = {}) {
     },
     formatBlockSummary: formatScheduleBlockSummary,
     getEventsForDate: scheduleRuntimeSelectors.getEventsForDate,
+    getWeekSources: () => ({
+      getSessionSnapshot: workspaceAccessRuntimeService.getWorkspaceById("session-planner")
+        ? scheduleRuntimeSelectors.getSessionSnapshot : null,
+      getMatchDay: workspaceAccessRuntimeService.getWorkspaceById("periodization")
+        ? date => getPeriodizationMatchDayLabel(getPeriodizationDay(date)?.matchDay) : null,
+      renderVisual: renderSessionPlannerExerciseVisual,
+    }),
+    onOpenWeekSession: date => {
+      if (!workspaceAccessRuntimeService.getWorkspaceById("session-planner")) return;
+      deps.selectSessionPlannerDate(date);
+      setActiveWorkspace("session-planner");
+    },
     getSelectedDayContext: scheduleRuntimeSelectors.getSelectedDayContext,
     getSessionForDate: (dateValue) => getSessionPlannerState()?.sessions?.[dateValue] || null,
     getVisibleEvents: scheduleRuntimeSelectors.getVisibleEvents,

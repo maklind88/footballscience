@@ -308,6 +308,7 @@ for (const width of [1450, 390]) {
     expect(focuses.find((focus) => focus.id === "secondary-focus").status).toBe("Reviewed");
     if (width === 390) await page.setViewportSize({ width, height: 850 });
 
+    await page.locator(".idp-profile-all-goals > summary").click();
     await page.getByRole("button", { name: "Add goal (Supporting goal)", exact: true }).click();
     const goalForm = page.locator("[data-idp-save-goal]");
     await expect(goalForm.getByLabel("Goal type")).toHaveValue("supporting");

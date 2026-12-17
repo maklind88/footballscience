@@ -1,5 +1,5 @@
 import { formatClipTime, sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
-import { previewHandleState } from "./idp-clip-preview-controller.mjs";
+import { previewHandleState, selectedClipIds } from "./idp-clip-preview-controller.mjs";
 import { noteIdpClipDelivery, idpClipDelivery, syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
 import { formatPlayerReceiptTime, idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { createMediaProductionRepository } from "../video-analysis/repositories/mediaProductionRepository.js";
@@ -412,8 +412,8 @@ export function handleIdpClipSharingClick(event, runtime) {
   if (!trigger) return false;
   event.preventDefault();
   if (trigger.hasAttribute("data-idp-clip-share-selected")) {
-    const { ui, playerDetail } = runtime.store.getState();
-    const selected = new Set(ui.selectedClipBankIds);
+    const { playerDetail } = runtime.store.getState();
+    const selected = new Set(selectedClipIds(runtime));
     const ids = sortClipBankItems(playerDetail?.clipBank || [])
       .filter((clip) => clip.clipInstanceId && selected.has(clip.id)).map((clip) => clip.id);
     openQueuedClip(trigger, runtime, { ids }, 0);

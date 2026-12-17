@@ -27,7 +27,7 @@ const migrations = [
   "20261201192931_idp_player_goal_attempts.sql",
   "20261203045817_idp_player_observation_receipts.sql",
   "20261204202946_idp_goal_seen_receipts.sql",
-  "20261204223919_idp_exercise_seen_receipts.sql",
+  "20261204224449_idp_exercise_seen_receipts.sql",
 ];
 const pitchModesMigration = new URL("20261201190634_idp_supported_pitch_modes.sql", migrationDirectory);
 

@@ -318,6 +318,7 @@ for (const width of [1450, 390]) {
     await board.screenshot({ path: goalsScreenshot });
     await testInfo.attach(`goals-multiple-${width}.png`, { path: goalsScreenshot, contentType: "image/png" });
     await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await page.locator(".idp-profile-all-goals > summary").click();
     await expect(statusBadges).toHaveText(["paused"]);
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     const preview = page.getByRole("article", { name: "Development goals" }).getByRole("region", { name: "Supporting goal" });

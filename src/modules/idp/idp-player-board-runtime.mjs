@@ -486,12 +486,14 @@ function selectExercise(activeRuntime = {}, interventionId = "", navigation = {}
   });
 }
 
-export function openIdpPlayerBoardExercise(activeRuntime, interventionId) {
+export function openIdpPlayerBoardExercise(activeRuntime, interventionId, navigation = {}) {
   const { playerDetail, ui } = activeRuntime.store.getState();
   const detail = getDraftDetailForCurrentPlayer(activeRuntime, playerDetail) || playerDetail;
   const index = listIdpPlayerBoardInterventions(detail).findIndex((item) => item.id === interventionId);
   if (index < 0) return;
   selectExercise(activeRuntime, interventionId, {
+    linkedFocusId: "",
+    ...navigation,
     profileView: "player-board",
     idpPlayerBoardExerciseSearchOpen: false,
     idpPlayerBoardExerciseSearchQuery: "",
@@ -511,6 +513,7 @@ function startNewExercise(activeRuntime = {}) {
   activeRuntime.idpPlayerBoardActivePlayerId = `${storeDetail.profile?.playerId || ""}:${IDP_PLAYER_BOARD_NEW_EXERCISE_ID}`;
   activeRuntime.store?.setState?.({
     ui: {
+      linkedFocusId: "",
       idpPlayerBoardSelectedInterventionId: IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
       idpPlayerBoardPreviewOpen: false,
       idpPlayerBoardOpen: true,
@@ -645,6 +648,12 @@ export function handleIdpPlayerBoardChange(event, activeRuntime = {}) {
   const focusField = target?.closest?.("[data-idp-board-focus]");
   if (focusField) {
     updateExerciseField(activeRuntime, "focusId", focusField.value);
+    // Keep the draft and retry controls visible when the exercise leaves the filtered list.
+    const ui = activeRuntime.store?.getState?.()?.ui;
+    if (ui?.linkedFocusId && ui.linkedFocusId !== focusField.value) {
+      activeRuntime.store.setState({ ui: { linkedFocusId: "" } });
+      getRoot(activeRuntime)?.querySelector("[data-idp-board-focus]")?.focus({ preventScroll: true });
+    }
     return true;
   }
   const controller = getController(activeRuntime);

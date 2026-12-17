@@ -288,6 +288,9 @@ export function createIdpActions({ store, api, context = {} }) {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
         ...(safePlayerId !== currentUi.selectedPlayerId ? {
+          linkedFocusId: "",
+          observationType: "",
+          expandedFocusId: "",
           clipBankVisibleCount: idpClipBankPageSize,
           idpPlayerBoardExerciseSearchOpen: false,
           idpPlayerBoardExerciseSearchQuery: "",

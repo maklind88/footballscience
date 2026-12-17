@@ -1,4 +1,5 @@
 import { sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
+import { linkedFocusItems } from "./idp-focus-overview.mjs";
 import { createLocalVideoReference, revokeLocalVideoReference } from "../video-analysis/services/localVideoBridgeService.js";
 import {
   persistLocalVideoHandle,
@@ -217,9 +218,12 @@ export function ensureClipBankStyles(activeRuntime = {}) {
 }
 
 export function selectedClipIds(activeRuntime = {}) {
-  const available = new Set(currentClipBank(activeRuntime).map(clipId));
+  const { ui, playerDetail } = activeRuntime.store?.getState?.() || {};
+  const clips = ui?.linkedFocusId && ui.profileView === "clip-bank"
+    ? linkedFocusItems(playerDetail || {}, ui.linkedFocusId).clip : currentClipBank(activeRuntime);
+  const available = new Set(clips.map(clipId));
   const seen = new Set();
-  return (activeRuntime?.store?.getState?.()?.ui?.selectedClipBankIds || [])
+  return (ui?.selectedClipBankIds || [])
     .map((id) => String(id || ""))
     .filter((id) => {
       if (!id || !available.has(id) || seen.has(id)) return false;

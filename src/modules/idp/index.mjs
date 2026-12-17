@@ -2,7 +2,7 @@ import { openIdpClipPrinciples } from "./idp-clip-principles-dialog.mjs";
 import { openIdpClipFocus } from "./idp-clip-focus-dialog.mjs";
 import { openIdpClipEditor } from "./idp-clip-edit-dialog.mjs";
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
-import { handleIdpFocusLinkClick } from "./idp-focus-navigation.mjs";
+import { handleIdpFocusLinkClick, handleProfileShortcut } from "./idp-focus-navigation.mjs";
 import { archiveIdpFocusFromEditor, mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
@@ -232,7 +232,7 @@ function paint(activeRuntime = runtime) {
   const searchFocus = captureSearchFocus(activeRuntime);
   const state = activeRuntime.store.getState();
   const draftDetail = activeRuntime.idpPlayerBoardDraftDetail;
-  const playerDetail = draftDetail?.profile?.playerId
+  const playerDetail = state.ui.profileView === "player-board" && draftDetail?.profile?.playerId
     && draftDetail.profile.playerId === state.playerDetail?.profile?.playerId
     ? draftDetail
     : state.playerDetail;
@@ -265,10 +265,13 @@ function paint(activeRuntime = runtime) {
   }
   const previousFocusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   const previousClipPreview = root.querySelector?.(".idp-clip-preview-panel");
+  const goalsOpen = root.querySelector?.(".idp-profile-all-goals")?.open;
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  const goals = root.querySelector?.(".idp-profile-all-goals");
+  if (goals && goalsOpen) goals.open = true;
   mountIdpFormDialog(root);
   const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);
@@ -439,6 +442,11 @@ export function handleChange(event) {
   if (handleGameModelChange(event, runtime?.context.getGameModelCatalog?.())) return;
   if (handleIdpPlayerBoardChange(event, runtime)) return;
   const target = event?.target;
+  if (target?.matches?.("[data-idp-note-filter]")) {
+    runtime?.store.setState({ ui: { observationType: target.value || "" } });
+    getRoot(runtime?.context)?.querySelector("[data-idp-note-filter]")?.focus({ preventScroll: true });
+    return;
+  }
   if (target?.matches?.("[data-idp-clip-preview-speed]")) {
     setClipPreviewSpeed(runtime, target.value);
     return;
@@ -474,6 +482,10 @@ export function handleClick(event) {
     return;
   }
   if (handleGameModelClick(event, runtime?.context.getGameModelCatalog?.())) return;
+  if (handleProfileShortcut(event, runtime)) {
+    scrollWorkspaceTop(runtime);
+    return;
+  }
   if (handleIdpFocusLinkClick(event, runtime)) return;
   if (handleIdpPlayerBoardClick(event, runtime)) return;
   const deletePlayerBoardTrigger = event?.target?.closest?.("[data-idp-board-delete]");
@@ -542,9 +554,14 @@ export function handleClick(event) {
     const requestedProfileView = profileViewTrigger.dataset.idpProfileView || "";
     const profileView = ["clip-bank", "player-board", "goals", "history"].includes(requestedProfileView) ? requestedProfileView : "development";
     const fromClipStatus = profileViewTrigger.hasAttribute("data-idp-clip-status");
+    const currentUi = runtime?.store.getState().ui;
+    const fromLinked = currentUi?.linkedFocusId && currentUi.profileView;
     runtime?.store.setState({
       ui: {
         profileView,
+        linkedFocusId: "",
+        ...(fromLinked === "clip-bank" ? { selectedClipBankIds: [], clipBankSearchQuery: "" } : {}),
+        ...(fromLinked === "player-board" ? { idpPlayerBoardExerciseSearchQuery: "" } : {}),
         ...(fromClipStatus ? { clipBankSearchQuery: "", clipBankVisibleCount: idpClipBankPageSize } : {}),
         actionMode: "",
         editEvidenceId: "",
@@ -562,6 +579,7 @@ export function handleClick(event) {
       },
     });
     if (fromClipStatus) focusClipBankTab();
+    else if (fromLinked) getRoot(runtime?.context)?.querySelector('.idp-profile-menu [aria-pressed="true"]')?.focus({ preventScroll: true });
     scrollWorkspaceTop(runtime);
     return;
   }
@@ -764,6 +782,9 @@ export function handleClick(event) {
   }
   const actionTrigger = event?.target?.closest?.("[data-idp-action]");
   if (actionTrigger) {
+    const focusId = actionTrigger.dataset.focusId;
+    if (focusId && !runtime?.store.getState().playerDetail?.focuses?.some((item) =>
+      item.id === focusId && activeFocusStatuses.includes(item.status))) return;
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
@@ -773,6 +794,7 @@ export function handleClick(event) {
     runtime?.store.setState({
       ui: {
         actionMode: actionTrigger.dataset.idpAction || "",
+        ...(focusId ? { selectedFocusId: focusId } : {}),
         actionDefault: actionTrigger.dataset.idpActionDefault || "",
         editEvidenceId: "",
         editGoalId: "",

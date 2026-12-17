@@ -6,11 +6,12 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, playerGoalAttempts = [], goalCheckins = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
     focuses: structuredClone(rows),
+    playerGoalAttempts, goalCheckins,
     goals: goals ?? [{ id: "g1", focusId: "support-focus", title: "Three controlled receptions", status: "active" }],
     evidence: evidence ?? [{ id: "e1", focusId: "support-focus", note: "Opened the passing lane", evidenceType: "Coach Note", createdAt: "2026-09-08T18:00:00Z" }],
     clipBank,
@@ -30,7 +31,7 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
     if (query.get("action") === "player-sharing" && !query.has("kind")) {
       return route.fulfill({ json: { sharing: { items: await readSharing() } } });
     }
-    return route.fulfill({ json: query.get("action") === "dashboard" ? { players: [{ profile: detail.profile }] } : detail });
+    return route.fulfill({ json: query.get("action") === "dashboard" ? { players: [{ profile: detail.profile, overallStatus: rows.some((row) => row.status === "Active") ? "On Track" : "No Active Focus" }] } : detail });
   });
   await page.goto("/__idp-overview-test");
   await page.evaluate(async ({ editable, courage }) => {
@@ -46,6 +47,86 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
   await page.locator('[data-idp-player="p1"]').click();
   await expect(page.locator(".idp-focus-overview")).toBeVisible();
   return { writes, detail, initial };
+}
+
+for (const width of [1280, 390]) {
+  test(`main focus shortcuts keep linked content isolated at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    const main = { ...focuses[0], id: "4765b949-4f59-4303-9d91-1515353b0101", title: "Dribble 1v1",
+      category: "Technical", description: "Drive diagonally and beat your opponent 1v1.", reviewDate: "2026-12-21" };
+    const record = { focusId: main.id, playerId: "p1" };
+    const goalId = "4765b949-4f59-4303-9d91-1515353b0111";
+    const { writes } = await mount(page, {
+      rows: [main], courageCoach: true,
+      goals: [{ ...record, id: goalId, title: "Dribble 1v1 10 times in a week", playerTracksAttempts: true,
+        metricType: "count", targetValue: 10, unit: "attempts" }, { id: "other", title: "Other goal" }],
+      goalCheckins: [{ goalId, value: 2, checkinOn: "2026-12-06" }],
+      playerGoalAttempts: [{ goalId, weekStart: "2026-12-14", weekEnd: "2026-12-20", total: 6, target: 10 }],
+      clipBank: [{ id: "one", linkedFocusId: main.id }, { id: "two" }, { id: "other" }],
+      evidence: [
+        { ...record, id: "note", evidenceType: "Coach Note", note: "Strong change of pace.", createdAt: "2026-12-15" },
+        { ...record, id: "clip", evidenceType: "Video Clip", note: "Beat the defender.", clipBankItemId: "two", createdAt: "2026-12-13" },
+      ],
+      interventions: [
+        { id: "recent", title: "Unlinked exercise", updatedAt: "2026-12-17" },
+        { ...record, id: "drive", title: "1v1 – Drive diagonally", objective: "Attack the defender, then accelerate into space.", updatedAt: "2026-12-15",
+          boardState: { tacticalPitchMode: "full-wide", tacticalElements: [
+            { id: "a", type: "blue-player", x: 35, y: 64 }, { id: "b", type: "red-player", x: 60, y: 49 },
+          ] } },
+        { ...record, id: "turn", title: "1v1 – Turn", updatedAt: "2026-12-10" },
+      ],
+    });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const back = button("Player Profile");
+    const weekly = page.locator(".idp-focus-week");
+    await expect(weekly.getByRole("meter")).toHaveAttribute("aria-valuenow", "6");
+    await expect(weekly.locator(".idp-week-checkin")).toContainText("2 attempts");
+    await expect(page.locator(".idp-plan-exercise")).toContainText("Drive diagonally");
+    await expect(page.locator(".idp-plan-pitch")).toBeVisible();
+    expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath(`staff-profile-${width}.png`), fullPage: true });
+    await weekly.locator(".idp-week-checkin").click();
+    await expect(page.locator("[data-idp-add-goal-checkin]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(weekly.locator(".idp-week-checkin")).toBeFocused();
+    await button("1 Goal").press("Enter");
+    await expect(page.locator(".idp-goal-card")).toHaveCount(1);
+    await expect(page.locator(".idp-goal-card")).toContainText("Dribble 1v1");
+    await expect(page.locator(".idp-development-slot-empty")).toHaveCount(0);
+    await button("Show all goals").click();
+    await expect(page.locator(".idp-goal-card")).toHaveCount(2);
+    await button("Clip Bank").click();
+    await page.locator('[data-idp-clip-select="other"]').check();
+    await back.click();
+    await button("2 Videos").click();
+    await expect(page.locator(".idp-clip-bank-row")).toHaveCount(2);
+    await expect(page.locator('[data-idp-clip-select="other"]')).toHaveCount(0);
+    await page.locator('[data-idp-clip-select="one"]').check();
+    await expect(button("Open selected (1)")).toBeVisible();
+    await button("Show all clips").click();
+    await expect(page.locator(".idp-clip-bank-row")).toHaveCount(3);
+    await expect(page.locator("[data-idp-clip-play-selected]")).toHaveCount(0);
+    await back.click();
+    await button("2 Exercises").click();
+    await expect(page.locator("[data-idp-board-select]")).toHaveCount(2);
+    await expect(page.locator('[data-idp-board-select="drive"]')).toHaveAttribute("aria-pressed", "true");
+    await button("Show all exercises").click();
+    await expect(page.locator("[data-idp-board-select]")).toHaveCount(3);
+    await back.click();
+    await page.locator("[data-idp-profile-exercise]").click();
+    await expect(page.locator('[data-idp-board-select="drive"]')).toBeFocused();
+    await back.click();
+    await page.getByLabel("Filter observations").selectOption("Coach Note");
+    await expect(page.locator(".idp-stream-item")).toHaveCount(1);
+    await expect(page.locator(".idp-stream-item")).toContainText("Strong change of pace");
+    await page.locator(".idp-observations-head [data-idp-action]").click();
+    await expect(page.locator("[data-idp-add-evidence] [name=focusId]")).toHaveValue(main.id);
+    await page.keyboard.press("Escape");
+    await button("Review").click();
+    await expect(page.locator("[data-idp-complete-review] [name=focusId]")).toHaveValue(main.id);
+    await page.keyboard.press("Escape");
+    expect(writes).toEqual([]);
+  });
 }
 
 for (const [width, canEdit] of [[1450, true], [390, false]]) {
@@ -212,11 +293,13 @@ for (const width of [1450, 768, 390]) {
     }
     const boxes = await cards.evaluateAll((items) => items.map((item) => { const { x, y, width, height } = item.getBoundingClientRect(); return { x, y, width, height }; }));
     expect(boxes.every((box) => box.x >= 0 && box.x + box.width <= width)).toBe(true);
+    expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
     if (width === 1450) {
-      expect(new Set(boxes.map((box) => box.y)).size).toBe(1);
-      expect(Math.max(...boxes.map((box) => box.height)) - Math.min(...boxes.map((box) => box.height))).toBeLessThan(2);
+      expect(boxes[0].width).toBeGreaterThan(boxes[1].width * 2);
+      expect(boxes[1].y).toEqual(boxes[2].y);
+      expect(boxes[1].height).toEqual(boxes[2].height);
     }
-    if (width === 390) expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+    if (width === 390) expect(boxes[2].y).toBeGreaterThan(boxes[1].y + boxes[1].height);
     const observation = page.locator(".idp-stream-item");
     const heading = observation.locator(".idp-stream-heading");
     const date = heading.locator("time");
@@ -255,27 +338,29 @@ for (const width of [1450, 768, 390]) {
     await page.locator("[data-idp-close-action]").first().click();
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
+    await page.locator(".idp-profile-all-goals > summary").click();
     const goalsPanel = page.getByRole("article", { name: "Development goals" });
     const slots = goalsPanel.locator("[data-idp-goal-slot]");
     await expect(slots).toHaveCount(3);
     await expect(goalsPanel.locator(".idp-development-slot-empty h3")).toHaveText(["Primary goal", "Leadership goal"]);
     await expect(goalsPanel.getByRole("region", { name: "Supporting goal" })).toContainText("Three controlled receptions");
     const observationsBox = await page.locator(".idp-signal-stream-panel").boundingBox();
+    const planBox = await page.getByRole("article", { name: "Next session" }).boundingBox();
     const slotBoxes = await slots.evaluateAll((items) => items.map((item) => {
       const card = item.querySelector(".idp-development-slot-empty, .idp-goal-card");
       const { x, y, width, height } = card.getBoundingClientRect();
       return { x, y, width, height };
     }));
-    for (const [index, slot] of slotBoxes.entries()) {
-      expect(Math.abs(slot.width - observationsBox.width)).toBeLessThan(1);
-      expect(slot.x).toBeCloseTo(slotBoxes[0].x);
-      if (index) expect(slot.y).toBeGreaterThan(slotBoxes[index - 1].y + slotBoxes[index - 1].height);
+    for (const slot of slotBoxes) {
+      expect(slot.width).toBeCloseTo(slotBoxes[0].width, 1);
+      expect(slot.y).toBeGreaterThan(planBox.y + planBox.height);
+      expect(slot.x + slot.width).toBeLessThanOrEqual(width);
     }
     if (width === 1450) {
-      expect(slotBoxes[0].x).toBeGreaterThan(observationsBox.x + observationsBox.width);
-      expect(slotBoxes[0].y).toBeCloseTo(observationsBox.y);
+      expect(planBox.x).toBeGreaterThan(observationsBox.x + observationsBox.width);
+      expect(planBox.y).toBeCloseTo(observationsBox.y);
     } else {
-      expect(slotBoxes[0].y).toBeGreaterThan(observationsBox.y + observationsBox.height);
+      expect(planBox.y).toBeGreaterThan(observationsBox.y + observationsBox.height);
     }
     const toolbar = page.locator(".idp-profile-toolbar");
     const menu = toolbar.getByRole("navigation", { name: "Player profile navigation" });
@@ -349,7 +434,8 @@ test("a draft stays in its slot alongside an active focus of the same type", asy
   const main = page.locator('[data-idp-focus-slot="main"]');
   await expect(main.locator('[data-idp-select-focus="main-focus"]')).toBeVisible();
   await expect(main.locator('[data-idp-select-focus="draft-focus"]')).toBeVisible();
-  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-focus-add-secondary")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add focus", exact: true })).toBeVisible();
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);
 });
@@ -402,6 +488,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   const observationDelete = actions.getByRole("button", { name: "Delete observation", exact: true });
   await expect(focusShare.locator("svg")).toBeVisible();
   await expect(observationShare.locator("svg")).toBeVisible();
+  await page.locator(".idp-profile-all-goals > summary").click();
   await expect(page.getByRole("button", { name: "Share goal with player", exact: true }).locator("svg")).toBeVisible();
 
   const focusTip = focusShare.locator(".idp-share-tooltip");
@@ -543,6 +630,7 @@ for (const kind of ["goal", "focus"]) {
       }
       return route.fulfill({ json: { sharing: { item } } });
     });
+    if (kind === "goal") await page.locator(".idp-profile-all-goals > summary").click();
     const trigger = page.getByRole("button", { name: `Share ${kind} with player`, exact: true });
     await expect(trigger).toHaveAttribute("data-idp-share-status", "unshared");
     await expect(trigger.locator(".idp-share-slash")).toBeVisible();
@@ -613,6 +701,7 @@ test("sharing confirms a goal view only for the current published revision", asy
     }
     return route.fulfill({ json: { sharing: { item } } });
   });
+  await page.locator(".idp-profile-all-goals > summary").click();
   const trigger = page.getByRole("button", { name: "Share goal with player", exact: true });
   const checkMark = trigger.locator("[data-idp-share-seen-mark]");
   const tooltip = trigger.locator(".idp-share-tooltip");

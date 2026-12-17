@@ -1,6 +1,7 @@
 import { availableBodyFilters, bodyLabel, dailyIntensity, filterMedicalReports } from "./medical-wellness-body-report-model.mjs";
 
 import { createMedicalWellnessPlayerMap } from "./medical-wellness-heatmap.mjs";
+import { createMedicalDayMap } from "./medical-wellness-day-map.mjs";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
@@ -71,38 +72,22 @@ function filterPanel(doc, reports) {
   return { filterBar, fields, reset };
 }
 
-function intensityTrend(doc, reports) {
-  const peak = dailyIntensity(reports);
-  const section = node(doc, "section", "medical-wellness-trend");
-  section.append(node(doc, "h3", "", "Highest reported intensity by day"));
-  if (!peak.length) {
-    section.append(node(doc, "p", "", "No intensity ratings in this selection."));
-    return section;
-  }
-  const list = node(doc, "ol", "medical-wellness-trend-list");
-  for (const { date, intensity } of peak) {
-    const item = node(doc, "li", "medical-wellness-trend-day");
-    const meter = node(doc, "meter");
-    meter.min = 0;
-    meter.max = 10;
-    meter.value = intensity;
-    meter.setAttribute("aria-hidden", "true");
-    item.append(dayLabel(doc, date, shortDateFormat), meter, node(doc, "span", "", `${intensity} / 10`));
-    list.append(item);
-  }
-  section.append(list);
-  return section;
+function button(doc, name, label) {
+  const control = node(doc, "button", name, label);
+  control.type = "button";
+  return control;
 }
 
-function sensationDetails(doc, sensation) {
+function sensationDetails(doc, sensation, index, locate) {
   const item = node(doc, "li", "medical-wellness-sensation");
-  const head = node(doc, "div", "medical-wellness-sensation-head");
-  const title = node(doc, "div");
-  const scale = node(doc, "p", "medical-wellness-intensity", `${sensation.intensity} / 10`);
+  const head = button(doc, "medical-wellness-sensation-head");
+  const title = node(doc, "span");
+  const scale = node(doc, "span", "medical-wellness-intensity", `${sensation.intensity} / 10`);
   scale.setAttribute("aria-label", `Reported intensity ${sensation.intensity} out of 10`);
-  title.append(node(doc, "h4", "", bodyLabel(sensation.region)), node(doc, "p", "",
+  title.append(node(doc, "strong", "", bodyLabel(sensation.region)), node(doc, "span", "",
     `${bodyLabel(sensation.type)} · ${bodyLabel(sensation.view)} view`));
-  head.append(title, scale);
+  head.append(node(doc, "span", "medical-day-number", String(index + 1)), title, scale);
+  head.addEventListener("click", () => locate(index));
   item.append(head);
   const details = node(doc, "dl", "medical-wellness-details");
   for (const [key, title] of [
@@ -127,23 +112,7 @@ function sensationDetails(doc, sensation) {
     note.append(node(doc, "strong", "", "Player note"), node(doc, "span", "", sensation.note));
     item.append(note);
   }
-  return item;
-}
-
-function daySummary(doc, report) {
-  const { date, sensations } = report;
-  const summary = node(doc, "summary", "medical-wellness-day-summary");
-  const captions = node(doc, "span", "medical-wellness-day-labels");
-  const count = sensations.length;
-  const newCount = sensations.filter(({ status }) => status === "new").length;
-  const worseCount = sensations.filter(({ development }) => development === "worse").length;
-  captions.append(node(doc, "span", "", count === 1 ? "1 sensation" : `${count} sensations`));
-  if (newCount) captions.append(node(doc, "span", "medical-wellness-reported-change", `${newCount} new`));
-  if (worseCount) captions.append(node(doc, "span", "medical-wellness-reported-change", `${worseCount} worse`));
-  const alerts = sensations.filter(sensation => sensation.reviewReasons?.length).length;
-  if (alerts) captions.append(node(doc, "span", "medical-wellness-review-flag", alerts === 1 ? "1 review alert" : `${alerts} review alerts`));
-  summary.append(dayLabel(doc, date), captions);
-  return summary;
+  return { item, head };
 }
 
 function dayActivities(doc, activities) {
@@ -157,73 +126,165 @@ function dayActivities(doc, activities) {
   return list;
 }
 
-function reportTimeline(doc, reports, getReview) {
+function reportHistory(doc, reports, selectedDate, choose) {
   const section = node(doc, "section", "medical-wellness-timeline");
-  section.append(node(doc, "h3", "", "Report history"));
+  const heading = node(doc, "div", "medical-wellness-history-head");
+  heading.append(node(doc, "h3", "", "Report history"), node(doc, "span", "", "Highest reported intensity by day"));
+  const peak = new Map(dailyIntensity(reports).map(({ date, intensity }) => [date, intensity]));
   const list = node(doc, "ol", "medical-wellness-days");
-  reports.forEach((report, index) => {
-    const row = node(doc, "li", "medical-wellness-day");
-    if (!report.sensations.length) {
-      const quietDay = node(doc, "div", "medical-wellness-day-summary");
-      quietDay.append(dayLabel(doc, report.date), node(doc, "span", "", "No symptoms reported"));
-      row.append(quietDay);
-    } else {
-      const disclosure = node(doc, "details");
-      disclosure.open = index === 0;
-      const locations = node(doc, "ul", "medical-wellness-sensation-list");
-      locations.append(...report.sensations.map((sensation) => sensationDetails(doc, sensation)));
-      disclosure.append(daySummary(doc, report), locations);
-      row.append(disclosure);
+  for (const { date, sensations } of reports) {
+    const row = node(doc, "li");
+    const select = button(doc, "medical-wellness-history-row");
+    select.setAttribute("aria-pressed", String(date === selectedDate));
+    select.setAttribute("aria-label", `Open report for ${dateFormat.format(asUtcDate(date))}`);
+    select.addEventListener("click", () => choose(date));
+    const regions = [...new Set(sensations.map(s => bodyLabel(s.region)))];
+    const info = node(doc, "span", "medical-wellness-history-info");
+    info.append(node(doc, "span", "", regions.join(", ") || "No symptoms reported"));
+    const newCount = sensations.filter(s => s.status === "new").length;
+    const worseCount = sensations.filter(s => s.development === "worse").length;
+    const changes = [newCount && `${newCount} new`, worseCount && `${worseCount} worse`].filter(Boolean);
+    if (changes.length) info.append(node(doc, "small", "", changes.join(" ")));
+    if (sensations.some(s => s.reviewReasons?.length)) info.append(node(doc, "small", "medical-wellness-review-flag", "Review alert"));
+    select.append(dayLabel(doc, date, shortDateFormat), info);
+    if (peak.has(date)) {
+      const meter = node(doc, "meter");
+      meter.min = 0;
+      meter.max = 10;
+      meter.value = peak.get(date);
+      meter.setAttribute("aria-hidden", "true");
+      select.append(meter, node(doc, "strong", "", `${peak.get(date)} / 10`));
     }
-    if (report.activityContext?.length) row.append(dayActivities(doc, report.activityContext));
-    const reviewPanel = getReview?.(report.date);
-    if (reviewPanel) row.append(reviewPanel);
+    select.setAttribute("aria-description", [info.textContent, peak.has(date) ? `Peak intensity ${peak.get(date)} out of 10` : ""].join(" "));
+    row.append(select);
     list.append(row);
-  });
-  section.append(list);
+  }
+  section.append(heading, list);
   return section;
+}
+
+function selectedReport(doc, report, getReview, fullCount, showFull) {
+  const { date, sensations } = report;
+  const section = node(doc, "section", "medical-wellness-selected");
+  const heading = node(doc, "h3", "medical-wellness-selected-title");
+  heading.append(dayLabel(doc, date));
+  section.append(heading);
+  if (sensations.length < fullCount) {
+    const expand = button(doc, "medical-wellness-expand", `Showing ${sensations.length} of ${fullCount} symptoms · Show full report`);
+    expand.addEventListener("click", showFull);
+    section.append(expand);
+  }
+  const list = node(doc, "ul", "medical-wellness-sensation-list");
+  const items = sensations.map((s, i) => sensationDetails(doc, s, i, index => {
+    map.locate(index);
+    map.panel.scrollIntoView({ block: "nearest" });
+  }));
+  const map = createMedicalDayMap(doc, sensations, (index, fromPin) => {
+    items.forEach(({ head }, i) => head.setAttribute("aria-pressed", String(i === index)));
+    if (fromPin) items[index].item.scrollIntoView({ block: "nearest" });
+  });
+  if (items.length) {
+    list.append(...items.map(({ item }) => item));
+    section.append(list);
+  } else {
+    section.append(node(doc, "p", "medical-wellness-quiet", "No symptoms reported"));
+  }
+  if (report.activityContext?.length) section.append(dayActivities(doc, report.activityContext));
+  const review = getReview?.(date);
+  if (review) section.append(review);
+  return { map: map.panel, section };
 }
 
 export function buildMedicalWellnessView(doc, reports, { createReview } = {}) {
   const wrapper = node(doc, "div", "medical-wellness-body");
   const header = node(doc, "header", "medical-wellness-heading");
-  header.append(node(doc, "h3", "", "Body reports"), node(doc, "p", "", "Player-reported symptoms from the last 30 days."));
+  const title = node(doc, "div", "medical-wellness-title");
+  title.append(node(doc, "h3", "", "Body reports"), node(doc, "p", "", "Player-reported symptoms · Last 30 days"));
+  header.append(title);
   wrapper.append(header);
   if (!reports.length) {
-    wrapper.append(node(doc, "p", "", "This player hasn’t submitted a body report in the last 30 days."));
+    wrapper.append(node(doc, "p", "medical-wellness-empty", "This player hasn’t submitted a body report in the last 30 days."));
     return wrapper;
   }
 
   const { filterBar, fields, reset } = filterPanel(doc, reports);
+  const mobileDate = node(doc, "time", "medical-wellness-mobile-date");
+  title.append(mobileDate);
+  const toggle = button(doc, "medical-wellness-filter-toggle", "Filters");
+  filterBar.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.addEventListener("click", () => {
+    filterBar.hidden = !filterBar.hidden;
+    toggle.setAttribute("aria-expanded", String(!filterBar.hidden));
+  });
+  const modes = node(doc, "div", "medical-wellness-modes");
+  const day = button(doc, "", "Report");
+  const period = button(doc, "", "All areas");
+  modes.append(day, period);
+  header.append(modes, toggle);
   const feedback = node(doc, "p", "medical-wellness-filter-status");
   feedback.setAttribute("role", "status");
   const results = node(doc, "div", "medical-wellness-results");
   const reviewPanels = new Map();
+  // Keep the existing review form, pending request and unsaved note tied to their date.
   const getReview = createReview && ((date) => {
     if (!reviewPanels.has(date)) reviewPanels.set(date, createReview(date));
     return reviewPanels.get(date);
   });
   wrapper.append(filterBar, feedback, results);
-  const update = () => {
+  let selectedDate = reports[0].date;
+  let overview = false;
+  function clearFilters() {
+    for (const control of Object.values(fields)) control.value = "";
+    update();
+  }
+  function update() {
     const filters = Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value]));
-    reset.hidden = Object.values(filters).every((value) => !value);
-    if (filters.from && filters.through && filters.from > filters.through) {
-      feedback.textContent = "Choose an end date on or after the start date.";
+    const count = Object.values(filters).filter(Boolean).length;
+    reset.hidden = !count;
+    toggle.textContent = count ? `Filters (${count})` : "Filters";
+    day.setAttribute("aria-pressed", String(!overview));
+    period.setAttribute("aria-pressed", String(overview));
+    const invalid = filters.from && filters.through && filters.from > filters.through;
+    const filtered = invalid ? [] : filterMedicalReports(reports, filters);
+    modes.hidden = !filtered.length;
+    mobileDate.hidden = overview || !filtered.length;
+    if (!filtered.length) {
+      feedback.textContent = invalid ? "Choose an end date on or after the start date." : "No reports match these filters.";
       results.replaceChildren();
       return;
     }
-    const filtered = filterMedicalReports(reports, filters);
-    feedback.textContent = filtered.length ? `${filtered.length} ${filtered.length === 1 ? "day" : "days"} of reports`
-      : "No reports match these filters.";
-    const panels = filtered.some(report => report.sensations.length)
-      ? [createMedicalWellnessPlayerMap({ reports: filtered, document: doc })] : [];
-    if (filtered.length) panels.push(intensityTrend(doc, filtered), reportTimeline(doc, filtered, getReview));
-    results.replaceChildren(...panels);
-  };
+    const report = filtered.find(row => row.date === selectedDate) || filtered[0];
+    selectedDate = report.date;
+    mobileDate.dateTime = selectedDate;
+    mobileDate.textContent = dateFormat.format(asUtcDate(selectedDate));
+    feedback.textContent = count ? `${filtered.length} matching ${filtered.length === 1 ? "day" : "days"}` : "";
+    const history = reportHistory(doc, filtered, overview ? null : selectedDate, date => {
+      selectedDate = date;
+      overview = false;
+      update();
+      day.focus({ preventScroll: true });
+      header.scrollIntoView({ block: "start" });
+    });
+    const right = node(doc, "div", "medical-wellness-record");
+    if (overview) {
+      right.append(history);
+      results.replaceChildren(createMedicalWellnessPlayerMap({ reports: filtered, document: doc }), right);
+    } else {
+      const fullCount = reports.find(row => row.date === selectedDate).sensations.length;
+      const { map, section } = selectedReport(doc, report, getReview, fullCount, () => {
+        clearFilters();
+        day.focus();
+      });
+      right.append(section, history);
+      results.replaceChildren(map, right);
+    }
+  }
+  day.addEventListener("click", () => { overview = false; update(); });
+  period.addEventListener("click", () => { overview = true; update(); });
   filterBar.addEventListener("change", update);
   reset.addEventListener("click", () => {
-    for (const control of Object.values(fields)) control.value = "";
-    update();
+    clearFilters();
     fields.region.focus();
   });
   update();

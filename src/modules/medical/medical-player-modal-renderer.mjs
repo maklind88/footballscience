@@ -246,9 +246,9 @@ ${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
     if (activeTab === "profile") {
       return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-profile" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
+${options.showBodyReports ? `<section class="medical-wellness-profile" data-medical-wellness-player="${escapeHtml(player.id)}" aria-label="Body reports" hidden></section>` : ""}
 <div class="medical-modal-main">
 ${renderMedicalPlayerProfileSummary(player)}
-${options.showBodyReports ? `<section class="medical-side-card medical-wellness-profile" data-medical-wellness-player="${escapeHtml(player.id)}" aria-label="Body reports" hidden></section>` : ""}
 ${renderMedicalRtpProgramCard(player)}
 </div>
 <aside class="medical-modal-side">

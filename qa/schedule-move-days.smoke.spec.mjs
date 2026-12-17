@@ -54,25 +54,83 @@ async function mark(page, ...values) {
 }
 
 async function dragTo(page, from, to) {
-  const source = await from.boundingBox();
+  await from.hover();
   const target = await to.boundingBox();
-  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
   await page.mouse.down();
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
 }
 
+async function toggleSelection(locator, key) {
+  if (key === "Control" && process.platform === "darwin") {
+    // Native Ctrl-click opens a context menu on macOS. Deliver the Windows/Linux click.
+    await locator.dispatchEvent("click", { ctrlKey: true });
+  } else {
+    await locator.click({ modifiers: [key] });
+  }
+}
+
 async function markChips(page, key, ...ids) {
   await chip(page, ids[0]).click();
-  for (const id of ids.slice(1)) {
-    if (key === "Control" && process.platform === "darwin") {
-      // Native Ctrl-click opens a context menu on macOS. Deliver the Windows/Linux click.
-      await chip(page, id).dispatchEvent("click", { ctrlKey: true });
-    } else {
-      await chip(page, id).click({ modifiers: [key] });
-    }
-  }
+  for (const id of ids.slice(1)) await toggleSelection(chip(page, id), key);
   await expect(selectedChips(page)).toHaveCount(ids.length);
 }
+
+test("Cmd+C and Cmd+V append the entire activity group to each marked date and undo once", async ({ page }) => {
+  await markChips(page, "Meta", "gym", "match");
+  await page.keyboard.press("Meta+c");
+  for (const date of ["02-03", "01-07", "01-14"]) await toggleSelection(button(page, date), "Meta");
+  await expect(selected(page)).toHaveCount(3);
+  const before = await saved(page);
+  await page.keyboard.press("Meta+v");
+  const titles = date => day(page, date).locator("[data-planner-event-id] strong");
+  await expect(titles("02-03")).toHaveText(["Training", "NCC - Denver", "Lift"]);
+  await expect(titles("01-07")).toHaveText(["NCC - Denver", "Lift"]);
+  await expect(titles("01-14")).toHaveText(["Lift", "NCC - Denver"]);
+  const after = await saved(page);
+  expect(after.dayNotes).toEqual(before.dayNotes);
+  expect(after.events).toHaveLength(before.events.length + 5);
+  expect(new Set(after.events.map(event => event.id)).size).toBe(after.events.length);
+  expect(after.events.filter(event => event.title === "Photos")).toHaveLength(1);
+  expect(after.events.filter(event => event.time === "19:00" && event.note === "Home")).toHaveLength(4);
+  const feedback = page.locator("#schedulePlannerFeedbackPortal");
+  await expect(feedback).toContainText("Pasted 5 plans to 3 days (1 skipped)");
+  await page.keyboard.press("Meta+v");
+  await expect(feedback).toContainText("Already planned on all 3 days");
+  await expect(feedback.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect(await saved(page)).toEqual(after);
+  await page.keyboard.press("Meta+z");
+  expect(await saved(page)).toEqual(before);
+  await expect(selected(page)).toHaveCount(3);
+});
+
+test("Ctrl copies only selected activities to multiple dates by keyboard or menu, including after undo", async ({ page }) => {
+  await markChips(page, "Control", "match", "photos");
+  await page.keyboard.press("Control+c");
+  await button(page, "01-07").click();
+  await toggleSelection(button(page, "02-03"), "Control");
+  await page.keyboard.press("Control+v");
+  const checkTargets = async () => {
+    await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+    await expect(day(page, "02-03").locator("[data-planner-event-id] strong")).toHaveText(["Training", "Photos", "NCC - Denver"]);
+  };
+  await checkTargets();
+  await page.keyboard.press("Control+z");
+  await expect(day(page, "01-07").locator("[data-planner-event-id]")).toHaveCount(0);
+  await button(page, "01-07").press("Shift+F10");
+  const paste = page.getByRole("menuitem", { name: "Paste 2 plans per day" });
+  await paste.focus();
+  await page.clock.install();
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  await page.clock.fastForward(250);
+  await expect(paste).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Pasted 4 plans to 2 days");
+  await reloadPlanner(page);
+  await checkTargets();
+  const { events, dayNotes } = await saved(page);
+  expect(events.filter(event => event.color === "rose")).toHaveLength(3);
+  expect(dayNotes).toEqual({ "2027-01-06": "Kickoff: 19:00 ET", "2027-01-07": "Bus", "2027-02-03": "Staff" });
+});
 
 test("Cmd-drag gathers only marked activities onto one day, keeps IDs and notes and undoes together", async ({ page }) => {
   await button(page, "01-14").click();

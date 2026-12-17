@@ -397,7 +397,7 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerLayoutSyncFrame = 0;
     plannerLayoutSyncTimer = 0;
     const state = getState();
-    if (!isPlannerActive() || state?.viewMode !== "planner" || plannerNoteDate || plannerMenu?.other) {
+    if (!isPlannerActive() || state?.viewMode !== "planner" || plannerNoteDate || plannerMenu) {
       return;
     }
     if (getExpectedPlannerVisibleMonthCount() !== getPlannerVisibleMonthCount()) {
@@ -719,6 +719,9 @@ export function createScheduleWorkspaceController(options = {}) {
     const activityDrag = content?.kind === "event" || content?.kind === "events";
     // A move keeps the original IDs; a copy appends only newly created activities.
     const dropped = activityDrag ? (move ? content.events : draft.events.slice(state.events.length)) : null;
+    const batch = !move && !dragTargets && total > 1 && clipboard?.kind === "events";
+    const added = batch ? draft.events.length - state.events.length : 0;
+    const skipped = batch ? clipboard.events.length * total - added : 0;
     captureScheduleUndo(move ? "Move plans" : "Paste plans");
     state.events = draft.events;
     state.dayNotes = draft.dayNotes;
@@ -736,8 +739,10 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerMenu = null;
     const destination = total > 1 ? formatBatchDayCount(changedDays, total) : formatNoticeDate(dateValue);
     const action = move ? "Moved" : dragTargets ? "Copied" : "Pasted";
-    const count = content?.kind === "events" ? ` ${formatPlanCount(dropped.length)}` : "";
-    setScheduleNotice(`${action}${count} to ${destination}`, { canUndo: true });
+    const count = content?.kind === "events" ? dropped.length : added;
+    const plans = count ? ` ${formatPlanCount(count)}` : "";
+    const suffix = skipped ? ` (${skipped} skipped)` : "";
+    setScheduleNotice(`${action}${plans} to ${destination}${suffix}`, { canUndo: true });
     writeState();
     render();
     if (dropped) focusPlannerChip(plannerSelection.primary());
@@ -790,8 +795,11 @@ export function createScheduleWorkspaceController(options = {}) {
       if (replacementCount || draft.events.length !== before || draft.dayNotes?.[date] !== state.dayNotes?.[date]) changedDays++;
     }
     if (!changedDays) {
-      if (drag && (copied.kind === "event" || copied.kind === "events")) {
-        setScheduleNotice(`Already planned for ${formatNoticeDate(dateValue)}`, { tone: "neutral" });
+      const batch = copied.kind === "events" && targets.length > 1;
+      if (batch || (drag && (copied.kind === "event" || copied.kind === "events"))) {
+        const where = batch ? `on all ${targets.length} days` : `for ${formatNoticeDate(dateValue)}`;
+        const canUndo = batch && scheduleNotice?.canUndo && undoSnapshot?.label === "Paste plans";
+        setScheduleNotice(`Already planned ${where}`, { tone: "neutral", canUndo });
         renderScheduleNoticePortal(state);
       }
       closePlannerMenu({ restoreFocus: true });
@@ -1683,12 +1691,12 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     plannerResizeTimer = win.setTimeout?.(() => {
       plannerResizeTimer = 0;
-      // Closing an editor renders the latest layout without replacing its draft.
-      if (!plannerNoteDate && !plannerMenu?.other) {
+      // Closing the overlay refreshes the layout without losing focus or a draft.
+      if (!plannerNoteDate && !plannerMenu) {
         render();
       }
     }, 120) || 0;
-    if (!plannerResizeTimer && !plannerNoteDate && !plannerMenu?.other) {
+    if (!plannerResizeTimer && !plannerNoteDate && !plannerMenu) {
       render();
     }
   }

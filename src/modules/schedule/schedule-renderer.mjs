@@ -463,6 +463,9 @@ ${escapeHtml(eventType.label)}
     }
     const quickActions = Array.isArray(context.plannerQuickActions) ? context.plannerQuickActions : [];
     const pasteDisabled = clipboard ? "" : "disabled";
+    const pasteLabel = isBatch && clipboard?.kind === "events" && !clipboard.cut
+      ? `Paste ${clipboard.events.length} plans per day`
+      : isBatch ? `Paste to ${dates.size} days` : "Paste here";
     const noteLabel = context.state?.dayNotes?.[dateValue] ? "Edit note" : "Add note";
     const hasSelectedPlans = isBatch && context.state?.events?.some((event) => dates.has(event.date));
     return `
@@ -488,7 +491,7 @@ ${escapeHtml(eventType.label)}
           </button>
           <button type="button" data-schedule-paste-to-date="${escapeHtml(dateValue)}" ${pasteDisabled} role="menuitem" tabindex="-1">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 12h6m-6 4h6"/></svg>
-            ${isBatch ? `Paste to ${dates.size} days` : "Paste here"}
+            ${pasteLabel}
           </button>
           ${isBatch ? `
             <button type="button" data-schedule-delete-selected-days ${hasSelectedPlans ? "" : "disabled"} role="menuitem" tabindex="-1">

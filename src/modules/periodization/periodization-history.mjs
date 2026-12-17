@@ -16,7 +16,7 @@ const stamp = new Intl.DateTimeFormat("en-US", {
 
 function timeline(data, editable, escape) {
   if (!data.items.length) return '<p role="status">No recent changes recorded for this day.</p>';
-  return '<ol>' + data.items.map(({ name, role, at, changes, restored }, index) => {
+  return '<ol>' + data.items.map(({ name, role, at, changes, restored, reusedFrom, undidReuse }, index) => {
     const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
     const rows = changes.filter(c => periodizationTrackedFields.has(c.field)).map(({ field, before, after }) => {
       const enabled = editable && data.canRestore && data.current[field]?.version && !equal(before, data.current[field].value);
@@ -29,7 +29,9 @@ function timeline(data, editable, escape) {
     }).join("");
     return `<li><span class="ph-avatar${role === "performance" ? " is-performance" : ""}" aria-hidden="true">${escape(initials)}</span>
       <div><div class="ph-byline"><strong>${escape(name)}</strong><span>${escape(role)}</span>
-        ${restored ? "<b>Restored field</b>" : ""}<time datetime="${escape(at)}">${stamp.format(new Date(at))}</time></div>
+        ${restored ? "<b>Restored field</b>" : ""}
+        ${reusedFrom ? "<b>Reused from " + escape(reusedFrom) + "</b>" : undidReuse ? "<b>Undid reuse</b>" : ""}
+        <time datetime="${escape(at)}">${stamp.format(new Date(at))}</time></div>
         <div class="ph-changes">${rows}</div></div></li>`;
   }).join("") + "</ol>";
 }

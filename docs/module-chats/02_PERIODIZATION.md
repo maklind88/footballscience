@@ -42,3 +42,9 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 - Recent changes are private record metadata in database mode, written atomically with the plan. There is no backfill. Retention is up to 50 saves per date within 256 KiB total, newest first. An oversized event cannot displace the entire history. This is operational history, not a permanent audit archive.
 - GET /api/app-state?periodizationHistory=YYYY-MM-DD is scoped to the mapped team and current workspace access. POST to the same URL requires edit and restore rights, and accepts only the source revision, field and expected field version. The server owns the old value. A conflicting version or failed database compare-and-set requires a new preview.
 - The client refreshes only the Periodization key after a confirmed restore. It never queues an offline restore. Test with qa/periodization-history.api.spec.mjs and qa/periodization-history.smoke.spec.mjs using synthetic data only.
+
+## Reuse plan
+
+- The copy icon is in the Periodization training day editor only. Up to 12 earlier saved training plans with compatible empty fields are offered, same match offset first. Only tactical focus starts checked. GK focus, pitch and load require opt-in. Nutrition, video, blocks, notes and schedule are never reusable.
+- POST /api/app-state?periodizationReuse=YYYY-MM-DD requires mapped team membership, Periodization edit/write and Schedule read. The server rebuilds the choices from saved data and checks the preview, plan revision and empty fields before the ordinary version-checked write. There is no offline queue. An unconfirmed save needs a history check.
+- Immediate Undo is restricted to the author and exact latest reuse revision. Both operations are recorded in Change History. Exercise the API and browser paths using qa/periodization-history.api.spec.mjs and qa/periodization-reuse.smoke.spec.mjs with synthetic data only.

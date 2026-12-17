@@ -39,7 +39,7 @@ function limitEvents(events) {
   return kept;
 }
 
-function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom }) {
+function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom, reuse }) {
   let before = {};
   if (previous?.value && !previous.removed) {
     try { before = JSON.parse(previous.value)?.days || {}; } catch { /* No usable baseline. */ }
@@ -61,12 +61,18 @@ function recordChanges({ entry, previous, actor, normalize, fields, restoredFrom
       actorId: actor.id, name: [actor.firstName, actor.lastName].filter(Boolean).join(" ").slice(0, 100) || "Staff",
       role: actor.appMetadataRole || "staff", changes,
       ...(restoredFrom ? { restoredFrom } : {}),
+      ...(reuse ? { [reuse.undo ? "undidReuse" : "reusedFrom"]: reuse.from } : {}),
     });
   }
   const events = previous?.removed ? [] : recent(previous);
   const retained = additions.length ? limitEvents([...additions, ...events]) : events;
   if (restoredFrom && (additions.length !== 1 || additions[0].changes.length !== 1 || retained[0] !== additions[0])) {
     throw new Error("Unable to record this field restoration.");
+  }
+  if (reuse && (additions.length !== 1 || retained[0] !== additions[0] ||
+    additions[0].changes.length !== Object.keys(reuse.fields).length ||
+    additions[0].changes.some(change => !same(change.after, reuse.fields[change.field])))) {
+    throw new Error("Unable to record plan reuse.");
   }
   return { ...previous?.metadata, [historyKey]: retained };
 }
@@ -91,7 +97,10 @@ async function resolveAccess(actor, { readAccess, canView, canEdit,
   const canRestore = canEdit(actor, "periodization", config) && hasModulePermission(actor, "periodization", "restore") &&
     roles.some(m => canEdit(m, "periodization", config) && hasModulePermission(m, "periodization", "restore") &&
       hasModulePermission(m, "periodization", "write"));
-  return { ok: true, canRestore };
+  const mayReuse = m => canEdit(m, "periodization", config) && hasModulePermission(m, "periodization", "write") &&
+    canView(m, "schedule", config) && hasModulePermission(m, "schedule", "read");
+  const canReuse = mayReuse(actor) && roles.some(mayReuse);
+  return { ok: true, canRestore, canReuse };
 }
 
 function version(entry, date, day, field) {
@@ -104,12 +113,13 @@ function historyView(entry, date, normalize, canRestore) {
   const events = recent(entry).filter(event => event.date === date);
   const day = normalize(entry?.value ? JSON.parse(entry.value).days?.[date] : {});
   const current = {};
-  const items = events.map(({ revision, at, name, role, restoredFrom, changes }) => {
+  const items = events.map(({ revision, at, name, role, restoredFrom, reusedFrom, undidReuse, changes }) => {
     for (const { field } of changes) {
       if (!Object.hasOwn(day, field) || Object.hasOwn(current, field)) continue;
       current[field] = { value: day[field], version: version(entry, date, day, field) };
     }
-    return { revision, at, name, role, restored: Boolean(restoredFrom), changes };
+    return { revision, at, name, role, restored: Boolean(restoredFrom), changes,
+      ...(reusedFrom ? { reusedFrom } : {}), ...(undidReuse ? { undidReuse } : {}) };
   });
   return { ok: true, date, canRestore, current, items };
 }
@@ -137,4 +147,4 @@ function restoreValue(entry, date, command, normalize, fields) {
   return { ok: true, value: JSON.stringify(state), restoredFrom: revision };
 }
 
-module.exports = { recordChanges, validDate, resolveAccess, historyView, restoreValue };
+module.exports = { recordChanges, validDate, resolveAccess, historyView, restoreValue, recent };

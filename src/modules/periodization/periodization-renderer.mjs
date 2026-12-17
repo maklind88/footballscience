@@ -9,6 +9,7 @@ import {
 import { gameModelSubPhases } from "../game-model/catalog.mjs";
 import { renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
 import { renderPlanCheck } from "./periodization-plan-check.mjs";
+import { isTrainingDay } from "./periodization-reuse.mjs";
 import { renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
 
 const subPhaseIdByLabel = new Map(gameModelSubPhases.map(({ id, label }) => [label, id]));
@@ -981,12 +982,15 @@ ${renderActionIcon("pencil")}
           <h2>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</h2>
         </div>
         <div class="periodization-overlay-actions">
-          ${board ? `<button type="button" class="periodization-day-clear" data-periodization-clear-date="${escapeHtml(dateValue)}" aria-label="Clear training day" title="Clear training day">${renderActionIcon("clearBoard")}</button>` : ""}
+          ${board ? `<button type="button" class="periodization-overlay-icon-action" data-periodization-reuse="${escapeHtml(dateValue)}"
+            aria-label="Reuse plan" title="Reuse plan" aria-controls="periodizationReuse" aria-expanded="false"${isTrainingDay(day) ? "" : " hidden"}>${renderActionIcon("copy")}</button>
+            <button type="button" class="periodization-day-clear" data-periodization-clear-date="${escapeHtml(dateValue)}" aria-label="Clear training day" title="Clear training day">${renderActionIcon("clearBoard")}</button>` : ""}
           <button type="button" class="periodization-overlay-action" data-periodization-view-selected aria-label="View training day">View</button>
           ${isOverlay ? `<button type="button" class="periodization-overlay-close" data-periodization-close aria-label="Close training day">&times;</button>` : ""}
         </div>
       </header>
       ${board ? renderFeedback() : ""}
+      ${board ? '<section id="periodizationReuse" aria-label="Reuse plan" hidden></section>' : ""}
       <div class="periodization-edit-context">
         ${renderMicrocycleMetric("Week", microcycleModel.rangeLabel)}
         ${renderMicrocycleMetric("Load", microcycleModel.activeDays.length ? `${microcycleModel.totalLoad} load` : "Recovery")}

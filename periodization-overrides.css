@@ -794,3 +794,77 @@ body .platform-periodization-view .periodization-shell [data-periodization-histo
   #periodizationHistory li { gap: .45rem; }
   #periodizationHistory dl { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The picker temporarily occupies the day editor, not the read-only day view. */
+#periodizationReuse[hidden],
+#periodizationBoard [data-periodization-reuse][hidden],
+#periodizationReuse:not([hidden], .pr-receipt) ~ :is(.periodization-edit-context, .periodization-form-grid),
+#periodizationBoard .periodization-day-panel:has(#periodizationReuse:not([hidden], .pr-receipt)) [data-periodization-clear-date] {
+  display: none !important;
+}
+#periodizationReuse {
+  width: min(100%, 38rem);
+  margin: .5rem auto;
+  color: var(--fs-text-strong);
+  font-size: .9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#periodizationReuse h3 { margin: 0 0 1rem; font-size: 1.1rem; }
+#periodizationReuse label { display: block; font-weight: 650; }
+#periodizationReuse select {
+  appearance: auto;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: .35rem 0 1rem;
+  padding: .5rem;
+  border-radius: 8px;
+  border: 1px solid var(--fs-border);
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+  font: inherit;
+}
+#periodizationReuse :is(.pr-actions, .pr-choice), #periodizationReuse.pr-receipt {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+#periodizationReuse .pr-choice {
+  border-top: 1px solid var(--fs-border);
+  padding: .75rem .2rem;
+  cursor: pointer;
+}
+#periodizationReuse .pr-choice:hover { background: var(--fs-control-muted); }
+#periodizationReuse input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--fs-control-action);
+}
+#periodizationReuse small { display: block; font-size: .81rem; color: var(--fs-text-muted); font-weight: 500; }
+#periodizationReuse .pr-keep { padding: .65rem .8rem; background: var(--fs-control-muted); border-radius: 8px; }
+#periodizationReuse .pr-actions { justify-content: end; flex-wrap: wrap; margin-top: .8rem; }
+#periodizationReuse .pr-actions small { margin-right: auto; }
+#periodizationReuse.pr-receipt { width: 100%; font-weight: 650; flex-wrap: wrap; }
+#periodizationReuse button {
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  color: var(--fs-text-strong);
+  font: inherit;
+  font-weight: 650;
+  padding: .45rem .75rem;
+  background: var(--fs-panel-bg-strong);
+  min-height: 40px;
+  cursor: pointer;
+}
+#periodizationReuse [data-reuse-apply]:enabled { background: var(--fs-control-action); color: var(--fs-control-action-text); }
+#periodizationReuse button:disabled { color: var(--fs-text-muted); background: var(--fs-control-muted); cursor: not-allowed; }
+#periodizationReuse button:hover:enabled { border-color: var(--fs-control-action); }
+@media (max-width: 600px) {
+  #periodizationReuse select { font-size: 1rem; }
+  #periodizationReuse .pr-actions small { flex-basis: 100%; }
+  #periodizationReuse button { min-height: 44px; }
+}

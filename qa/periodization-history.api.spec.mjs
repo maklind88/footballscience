@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { normalizePeriodizationDay, periodizationTrackedFields } from "../src/modules/periodization/periodization-state.mjs";
+import { previousPlans, reuseOptions } from "../src/modules/periodization/periodization-reuse.mjs";
 
 const require = createRequire(import.meta.url);
 const handler = require("../api/app-state.js");
@@ -33,6 +34,8 @@ async function withServer(run) {
     if (pathname.endsWith("/platform_organizations")) return json([{ id: org, status: "active" }]);
     if (pathname.endsWith("/platform_app_state_records")) {
       const filter = searchParams.get("state_key");
+      if (filter === "eq.football-schedule-v1") return json([{ organization_id: "global",
+        state_key: "football-schedule-v1", value: JSON.stringify({ events: context.events || [] }) }]);
       if (filter === "eq.football-workspace-hub-v3") return json([{ organization_id: "global",
         state_key: "football-workspace-hub-v3", value: JSON.stringify(context.allowed ? {} : {
           workspaceAccess: { periodization: { view: ["admin"], edit: ["admin"] } },
@@ -148,3 +151,95 @@ test("Periodization: ignore default values, bound recent history, retain a clear
   expect(view.items).toHaveLength(50);
   expect(view.items[0].changes).toEqual([{ field: "nutritionPlan", before: "54", after: "" }]);
 });
+
+const earlier = "2026-12-30";
+const reusePath = "/api/app-state?periodizationReuse=" + date;
+const training = { daySchedule: "Training", sessionType: "Training", matchDay: "Match Day -3" };
+const tactical = { matchPhases: ["In Possession"], subPhases: ["Build Up"],
+  teamPrinciples: ["Find space"], miniGamePrinciples: ["Drive past press"] };
+const source = { ...training, ...tactical, pitchSize: "MSG", physicalLoad: "Hard", gkFocus: "Distribution",
+  nutritionPlan: "Lunch", sessionNotes: "Private", block1: "Other exercise", preTrainingVideo: "Review" };
+const target = { ...training, nutritionPlan: "Pasta", physicalLoad: "Moderate", block1: "Keep", sessionNotes: "Stay" };
+const command = { revision: 10, from: earlier, choices: [{ id: "focus", fields: tactical }, { id: "pitchSize", fields: { pitchSize: "MSG" } }] };
+function seed(row, current = target) {
+  row().value = JSON.stringify({ days: { [earlier]: source, [date]: current }, importVersion: "seed" });
+}
+
+test("Reuse plan ranks the same MD first across years and protects existing tactical parents", () => {
+  const days = { [date]: target, [earlier]: source, "2027-01-03": { ...source, matchDay: "Match Day +1" },
+    "2027-01-04": { ...source, sessionType: "Off" }, "2027-01-05": { ...source, matchDay: "Match Day" },
+    "2027-01-07": source, "2026-11-31": source };
+  const plans = previousPlans({ selectedDate: date, days }, d => days[d]);
+  expect(plans.map(p => p.from)).toEqual([earlier, "2027-01-03"]);
+  expect(plans[0].options.map(o => o.id)).toEqual(["focus", "gkFocus", "pitchSize"]);
+  expect(reuseOptions(source, { ...target, matchPhases: ["Set Pieces"] }).map(o => o.id)).toEqual(["gkFocus", "pitchSize"]);
+  const options = reuseOptions(source, { ...target, matchPhases: tactical.matchPhases, physicalLoad: "" });
+  expect(options[0].fields).not.toHaveProperty("matchPhases");
+  expect(options.at(-1).fields).toEqual({ physicalLoad: "Hard" });
+  expect(reuseOptions(source, { ...target, daySchedule: "Off" })).toEqual([]);
+});
+
+test("Reuse plan writes only selected empty fields once, with atomic history and own-action undo", () =>
+  withServer(async ({ call, context, row }) => {
+    seed(row);
+    const response = await call(reusePath, command);
+    expect(response, JSON.stringify(response)).toEqual({ status: 200, ok: true, date, savedRevision: 11,
+      fields: { ...tactical, pitchSize: "MSG" } });
+    const after = JSON.parse(row().value);
+    expect(after.days[earlier]).toEqual(source);
+    expect(after.days[date]).toEqual({ ...target, ...response.fields, fieldUpdatedAt: expect.any(Object) });
+    expect(Object.keys(after.days[date].fieldUpdatedAt).sort()).toEqual(Object.keys(response.fields).sort());
+    const history = await call(endpoint);
+    expect(history.items).toHaveLength(1);
+    expect(history.items[0].reusedFrom).toBe(earlier);
+    expect(history.items[0].changes).toHaveLength(5);
+    expect((await call(reusePath, command)).status).toBe(409);
+    expect((await call(reusePath, { ...command, revision: 11 })).status).toBe(409);
+    const undo = { undo: true, revision: 11 };
+    row().metadata.periodizationHistoryV1[0].actorId = "different";
+    expect((await call(reusePath, undo)).status).toBe(409);
+    row().metadata.periodizationHistoryV1[0].actorId = user;
+    expect(await call(reusePath, undo)).toMatchObject({ status: 200, savedRevision: 12 });
+    expect(JSON.parse(row().value).days[date]).toMatchObject({ ...target, matchPhases: [], subPhases: [],
+      teamPrinciples: [], miniGamePrinciples: [], pitchSize: "" });
+    expect((await call(endpoint)).items[0].undidReuse).toBe(earlier);
+    expect((await call(reusePath, undo)).status).toBe(409);
+    expect(context.writes).toBe(2);
+  }));
+
+test("Reuse rejects stale, forged, unscoped or read-only attempts and preserves concurrent changes", () =>
+  withServer(async ({ call, context, row }) => {
+    seed(row);
+    expect((await call(reusePath)).status).toBe(405);
+    expect((await call(reusePath, { ...command, from: date })).status).toBe(400);
+    for (const fields of [{ nutritionPlan: "Forged" }, { pitchSize: "SSG" }, { physicalLoad: "Hard" }]) {
+      const choices = [{ id: Object.keys(fields)[0], fields }];
+      expect((await call(reusePath, { ...command, choices })).status).toBe(409);
+    }
+    context.race = true;
+    expect((await call(reusePath, command)).status).toBe(409);
+    context.race = false;
+    context.member = false;
+    expect((await call(reusePath, command)).status).toBe(403);
+    context.member = true;
+    context.allowed = false;
+    expect((await call(reusePath, command)).status).toBe(403);
+    context.allowed = true;
+    context.role = "analyst";
+    expect((await call(reusePath, command)).status).toBe(403);
+    expect(context.writes).toBe(0);
+    expect(JSON.parse(row().value).days[date]).toEqual(target);
+  }));
+
+test("Reuse on an unsaved scheduled day preserves schedule defaults; later edits stop undo", () =>
+  withServer(async ({ call, context, row, save }) => {
+    row().value = JSON.stringify({ days: { [earlier]: source } });
+    expect((await call(reusePath, command)).status).toBe(409);
+    context.events = [{ type: "training", date }];
+    expect((await call(reusePath, command)).status).toBe(200);
+    expect(JSON.parse(row().value).days[date]).toMatchObject({ daySchedule: "Training", physicalLoad: "Moderate", ...tactical });
+    expect(JSON.parse(row().value).days[date].matchDay).toBe("");
+    await save({ nutritionPlan: "Late entry" });
+    expect((await call(reusePath, { revision: 11, undo: true })).status).toBe(409);
+    expect(JSON.parse(row().value).days[date].nutritionPlan).toBe("Late entry");
+  }));

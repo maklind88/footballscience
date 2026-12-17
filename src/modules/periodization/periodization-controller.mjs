@@ -2,6 +2,8 @@ import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.m
 import { createPeriodizationDayClearAction } from "./periodization-clear-day.mjs";
 import { bindPeriodizationReview } from "./periodization-review.mjs";
 import { bindPeriodizationHistory } from "./periodization-history.mjs";
+import { bindPlanReuse } from "./periodization-reuse-panel.mjs";
+import { isTrainingDay } from "./periodization-reuse.mjs";
 
 function getClosest(target, selector) {
   return target?.closest?.(selector) || null;
@@ -29,6 +31,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   });
   let isBound = false;
   let handleHistoryClick;
+  let reuse;
   let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
@@ -51,6 +54,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
 
   function refreshFeedback() {
     const board = ui.periodizationBoard;
+    const trigger = board?.querySelector?.("[data-periodization-reuse]");
+    if (trigger && options.getDay) trigger.hidden = !isTrainingDay(options.getDay(selectedDate()));
     const notice = board?.querySelector?.("[data-periodization-cleared]");
     if (notice) {
       notice.hidden = !clearDay.canUndo();
@@ -126,6 +131,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
       return false;
     }
     clearDay.discard();
+    reuse?.dismissReceipt();
     refreshFeedback();
     return true;
   }
@@ -183,6 +189,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    if (getClosest(event.target, "[data-periodization-reuse], #periodizationReuse")) {
+      return reuse?.click(event);
+    }
     if (getClosest(event.target, "[data-periodization-history], #periodizationHistory")) {
       return handleHistoryClick?.(event);
     }
@@ -274,6 +283,10 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardKeydown(event) {
+    if (event.key === "Escape" && reuse?.cancel()) {
+      event.stopPropagation?.();
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") {
       return;
     }
@@ -317,6 +330,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardChange(event) {
+    if (getClosest(event.target, "#periodizationReuse")) return reuse?.change(event);
     const customField = getClosest(event.target, "[data-periodization-custom-field]");
     if (customField) {
       const dateValue = selectedDate();
@@ -363,6 +377,10 @@ export function createPeriodizationWorkspaceController(options = {}) {
       return;
     }
     isBound = true;
+    reuse = bindPlanReuse(ui.periodizationBoard, {
+      ...options.history, win: options.win, canEdit, getState, getDay: options.getDay, textDraftStore, render,
+      onSaved() { clearDay.discard(); syncStatus = null; options.setMultiSelectOpenField?.(""); },
+    });
     handleHistoryClick = bindPeriodizationHistory(ui.periodizationBoard, {
       ...options.history, win: options.win, canEdit, selectedDate, textDraftStore,
       onRestored() { clearDay.discard(); syncStatus = null; },

@@ -4,6 +4,7 @@ import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-the
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 const day = (page, date) => page.locator(`.schedule-planner-day[data-schedule-date="2027-${date}"]`);
 const button = (page, date) => day(page, date).locator(".schedule-planner-date");
+const chip = (page, id) => page.locator(`[data-planner-event-id="${id}"]`);
 const selected = page => page.locator('.schedule-planner-date[aria-pressed="true"]');
 const preview = page => page.locator(".schedule-planner-day.is-date-move-target");
 const dates = rows => rows.evaluateAll(nodes => nodes.map(node => node.dataset.scheduleDate));
@@ -47,6 +48,79 @@ async function dragTo(page, from, to) {
   await page.mouse.down();
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
 }
+
+test("Alt-drag copies just the grabbed event, leaves day notes and clipboard intact and undoes once", async ({ page }) => {
+  await button(page, "01-14").click();
+  await page.keyboard.press(modifier + "+c");
+  const before = await saved(page);
+  await page.keyboard.down("Alt");
+  await dragTo(page, chip(page, "match"), chip(page, "other"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Copy NCC - Denver");
+  await expect(chip(page, "match")).toHaveCSS("cursor", "copy");
+  expect(await saved(page)).toEqual(before);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  const { events, dayNotes } = await saved(page);
+  expect(dayNotes).toEqual(before.dayNotes);
+  expect(events).toHaveLength(before.events.length + 1);
+  expect(events).toEqual(expect.arrayContaining(before.events));
+  const copy = events.find(event => !before.events.some(original => original.id === event.id));
+  expect(copy).toEqual({
+    id: expect.any(String), type: "match", date: "2027-02-03", title: "NCC - Denver", time: "19:00", note: "Home",
+  });
+  await expect(chip(page, copy.id)).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, copy.id)).toBeFocused();
+  await expect(day(page, "02-03").locator("[data-planner-event-id]")).toHaveCount(2);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+  await button(page, "01-18").click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(day(page, "01-18")).toContainText("Lift");
+});
+
+test("Switching on Alt mid-drag copies only the custom event and preserves its color after reload", async ({ page }) => {
+  await dragTo(page, chip(page, "photos"), button(page, "01-07"));
+  const ghost = page.locator(".schedule-planner-drag-ghost");
+  await expect(ghost).toHaveText("Move Photos");
+  await page.keyboard.down("Alt");
+  await expect(ghost).toHaveText("Copy Photos");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await page.reload();
+  await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos"]);
+  await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  const { events, dayNotes } = await saved(page);
+  expect(events.find(event => event.date === "2027-01-07")).toMatchObject({ type: "other", color: "rose" });
+  expect(dayNotes["2027-01-07"]).toBe("Bus");
+  expect(dayNotes["2027-01-06"]).toBe("Kickoff: 19:00 ET");
+});
+
+test("Single-event Alt drag skips duplicates, same-day drops and Escape, and releasing Alt restores move", async ({ page }) => {
+  await button(page, "01-06").click();
+  const before = await saved(page);
+  await page.keyboard.down("Alt");
+  await dragTo(page, chip(page, "gym"), button(page, "01-14"));
+  await page.mouse.up();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Already planned");
+  await dragTo(page, chip(page, "photos"), chip(page, "match"));
+  await expect(page.locator("[data-planner-insert]")).toHaveCount(0);
+  await page.mouse.up();
+  await dragTo(page, chip(page, "match"), button(page, "01-08"));
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await saved(page)).toEqual(before);
+  await dragTo(page, chip(page, "match"), button(page, "01-08"));
+  await page.keyboard.up("Alt");
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Move NCC - Denver");
+  await page.mouse.up();
+  await expect(day(page, "01-08").locator('[data-planner-event-id="match"]')).toHaveCount(1);
+  await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["Photos"]);
+  const after = await saved(page);
+  expect(after.events).toHaveLength(before.events.length);
+  expect(after.dayNotes).toEqual(before.dayNotes);
+});
 
 test("Grabbing a chip in the last marked row moves the entire selection across months and keeps the copy buffer", async ({ page }) => {
   await button(page, "01-14").click();

@@ -5,6 +5,30 @@ const daySelector = ".schedule-planner-day[data-schedule-date]";
 const blockedStart = "button:not(.schedule-planner-date, [data-planner-event-id]), input, textarea, select, [contenteditable]";
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
+export function positionPlannerDragGhost(ghost, event, doc) {
+  const leftSide = event.clientX > doc.documentElement.clientWidth / 2;
+  const above = event.clientY > doc.documentElement.clientHeight - 48;
+  ghost.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(${
+    leftSide ? "calc(-100% - 12px)" : "12px"
+  }, ${above ? "calc(-100% - 12px)" : "12px"})`;
+}
+
+export function bindPlannerDragKeys(doc, { active, changeMode, cancel }) {
+  function handleKey(event) {
+    if (!active()) return;
+    if (event.key === "Alt") {
+      event.preventDefault();
+      changeMode(event.type === "keydown");
+    } else if (event.key === "Escape" && event.type === "keydown") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancel();
+    }
+  }
+  doc?.addEventListener?.("keydown", handleKey, true);
+  doc?.addEventListener?.("keyup", handleKey, true);
+}
+
 export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveStart, onMoveStart, onStart, onFinish }) {
   if (!grid?.addEventListener || !doc?.addEventListener) return;
 
@@ -57,11 +81,7 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
     const { anchorDate, move, ghost } = gesture;
     const row = doc.elementFromPoint(event.clientX, event.clientY)?.closest(daySelector);
     const date = row && grid.contains(row) ? row.dataset.scheduleDate : "";
-    const leftSide = event.clientX > doc.documentElement.clientWidth / 2;
-    const above = event.clientY > doc.documentElement.clientHeight - 48;
-    ghost.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(${
-      leftSide ? "calc(-100% - 12px)" : "12px"
-    }, ${above ? "calc(-100% - 12px)" : "12px"})`;
+    positionPlannerDragGhost(ghost, event, doc);
     if (date === move.date && move.copy === event.altKey) return preview;
     move.date = date;
     move.targets = date ? getSchedulePasteTargets(move.source, [date], anchorDate) : [];
@@ -157,18 +177,12 @@ export function bindSchedulePlannerDateDrag(grid, { doc, win, canSelect, isMoveS
   doc.addEventListener("pointercancel", cancelPointer);
   grid.addEventListener("lostpointercapture", cancelPointer);
   win?.addEventListener?.("blur", reset);
-  function handleAlt(event) {
-    if (event.key !== "Alt" || !gesture?.move?.date || gesture.cancelled) return;
-    event.preventDefault();
-    updateDragMode(event.type === "keydown");
-  }
-  doc.addEventListener("keydown", handleAlt, true);
-  doc.addEventListener("keyup", handleAlt, true);
-  doc.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !gesture?.dragging) return;
-    gesture.cancelled = true;
-    clearPreview();
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
+  bindPlannerDragKeys(doc, {
+    active: () => gesture?.dragging && !gesture.cancelled,
+    changeMode: (copy) => { if (gesture.move?.date) updateDragMode(copy); },
+    cancel() {
+      gesture.cancelled = true;
+      clearPreview();
+    },
+  });
 }

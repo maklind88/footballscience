@@ -41,7 +41,7 @@ async function open(page) {
   await waitForStorageHealthApp(page);
   const root = page.locator("#sdpWorkspace");
   const dialog = root.locator("dialog");
-  await expect(root.getByRole("heading", { name: "Requires Attention" })).toBeVisible();
+  await expect(root.getByRole("heading", { name: "You're all caught up" })).toBeVisible();
   const schedule = async () => {
     await root.getByRole("button", { name: "Schedule meeting", exact: true }).click();
     await expect(dialog.locator("[name=staffSelector]")).toHaveValue(first);
@@ -107,6 +107,7 @@ test("Losing delegation clears an open profile and its confidential draft immedi
   await expect(dialog).toHaveCount(0);
   await expect(root).not.toContainText("QA Second");
   await expect(root).not.toContainText(privateDetail);
+  await root.getByText(/^Staff without a plan/).click();
   await expect(root.getByRole("button", { name: /QA First/ }).first()).toBeVisible();
   expect(await page.evaluate(() => [localStorage, sessionStorage].some(storage =>
     Object.values(storage).some(value => value.includes("Unsaved confidential draft"))))).toBe(false);

@@ -27,7 +27,7 @@ async function openShell(page, workspace, role = "admin", canPreviewWorkspaces =
         [actorId]: { sharedFeedback: "" },
         [staffId]: {
           version: 1, managerId: actorId, profile: {}, history: [], observations: [], meetings: [], commitments: [],
-          areas: [{ id: "area-1", slot: "primary", name: focus, status: "Identified", reviewDate: "2026-09-12" }],
+          areas: [{ id: "area-1", slot: "primary", name: focus, status: "Identified", reviewDate: "2020-09-12" }],
         },
       },
       privateNotes: { [staffId]: { version: 0, notes: [] } },
@@ -59,7 +59,7 @@ test("The platform owner opens SDP only through More, reads Staff on mobile and 
   await expect(more).toBeHidden();
   await expect(trigger).toHaveClass(/is-active/);
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "sdp");
-  await expect(root.getByRole("heading", { name: "Requires Attention" })).toBeVisible();
+  await expect(root.getByRole("heading", { name: "Today 1" })).toBeVisible();
   const sections = root.getByRole("navigation", { name: "Staff Development" });
   await expect(sections.getByRole("button")).toHaveText([
     "Overview", "Staff", "Development Meetings", "Competency Library",
@@ -94,7 +94,7 @@ test("Home shows a private reminder once and dismisses it on opening Staff Devel
   await expect(page.locator("#sdpWorkspace")).toBeEmpty();
   await expect(page.locator("body")).not.toContainText(focus);
   await sdp.click();
-  await expect(page.locator("#sdpWorkspace")).toContainText("Requires Attention");
+  await expect(page.locator("#sdpWorkspace")).toContainText("Review " + focus);
   await expect(sdp).not.toHaveClass(/has-notification/);
 });
 

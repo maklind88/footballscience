@@ -57,6 +57,6 @@ export async function setup(page) {
     await previousView.waitForElementState("hidden");
     await expect(root.locator(".sd-message")).toContainText(/Saved\.|Meeting completed\./);
   };
-  await expect(root.getByRole("heading", { name: "Requires Attention" })).toBeVisible();
+  await expect(root.getByRole("heading", { name: "You're all caught up" })).toBeVisible();
   return { root, click, dialog, field, save, data, errors };
 }

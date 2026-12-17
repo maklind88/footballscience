@@ -109,7 +109,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await expect(root.locator(".sd-timeline")).toContainText("Review now led by players");
   await page.reload();
   await waitForStorageHealthApp(page);
-  await expect(root).toContainText("Requires Attention");
+  await expect(root).toContainText("You're all caught up");
   expect(errors).toEqual([]);
 });
 
@@ -169,6 +169,7 @@ test("A general observation can be linked later and switching focus refreshes co
   await field("staffSelector").selectOption(staffId);
   await field("observation").fill("Waited for a second reply");
   await save("Save observation");
+  await root.getByText(/^Staff without a plan/).click();
   await root.getByRole("button", { name: "QA Assistant Coach" }).click();
   for (const name of ["Listening", "Review"]) {
     if (name === "Review") await root.getByText("Focus & experiments", { exact: true }).click();

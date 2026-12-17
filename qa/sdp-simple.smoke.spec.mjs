@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../src/modules/schedule/events.mjs";
+import { later } from "../src/modules/sdp/retention.mjs";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -119,5 +120,52 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
   expect(data.plans[staffId].meetings.find(m => m.id === "later")).toEqual(booking("later", 7));
   await click("Follow up");
   await expect(dialog).toContainText("Watch clip 3");
+  expect(errors).toEqual([]);
+});
+
+test("Today shows my work once and becomes quiet after the last follow-up", async ({ page }) => {
+  const { root, click, data, dialog, save, errors } = await setup(page);
+  const agenda = root.locator(".sd-day");
+  const caughtUp = agenda.getByRole("heading", { name: "You're all caught up" });
+  const filter = agenda.getByRole("combobox", { name: "Filter agenda" });
+  await expect(caughtUp).toBeVisible();
+  await expect(agenda.locator(".sd-empty, details, .sd-row")).toHaveCount(0);
+  await expect(root.getByText(/^Staff without a plan/)).toBeVisible();
+  await expect(root.locator(".sd-start[open]")).toHaveCount(0);
+
+  const today = formatScheduleDateValue(new Date());
+  const task = (id, offset, owner = "manager") => ({ id, status: "open", owner, managerId: data.actorId,
+    action: id, dueDate: later(today, offset) });
+  data.plans[staffId] = { version: 1, commitments: [
+    task("Bring video", 0), task("Review notes", -1, "shared"), task("Watch training", 1), task("Meet again", 12),
+  ] };
+  await click("Refresh");
+  await expect(agenda.getByRole("heading", { name: "Today 2" })).toBeVisible();
+  await expect(agenda.locator(".sd-row:visible")).toHaveCount(2);
+  await expect(agenda.locator(".sd-row").first()).toContainText("Overdue");
+  await expect(agenda.getByText("My commitment · Review notes", { exact: true })).toHaveCount(1);
+  await expect(agenda.getByText("My commitment · Bring video", { exact: true })).toHaveCount(1);
+  await checkMobile(page, root, "today");
+  await filter.selectOption("review");
+  await expect(agenda).toContainText("Nothing matches this filter.");
+  await expect(caughtUp).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await filter.selectOption("mine");
+  await expect(agenda.locator(".sd-row:visible")).toHaveCount(4);
+  await filter.selectOption({ label: "All" });
+  for (const action of ["Review notes", "Bring video"]) {
+    await expect(caughtUp).toHaveCount(0);
+    await agenda.getByText("My commitment · " + action, { exact: true }).click();
+    await expect(dialog).toHaveAccessibleName("Follow up");
+    await expect(dialog).toContainText(action);
+    await save();
+  }
+  await expect(caughtUp).toBeVisible();
+  await expect(agenda.locator(".sd-row:visible")).toHaveCount(0);
+  await expect(agenda.locator("summary")).toHaveText(["Next 7 days · 1", "Later · 1"]);
+  await checkMobile(page, root, "clear");
+  await agenda.getByText("Next 7 days · 1").click();
+  await expect(agenda.getByText("My commitment · Watch training")).toBeVisible();
+  expect(data.plans[staffId].commitments.map(c => c.status)).toEqual(["completed", "completed", "open", "open"]);
   expect(errors).toEqual([]);
 });

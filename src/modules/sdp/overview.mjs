@@ -1,16 +1,15 @@
 import { watchPanel } from "./observation-plan.mjs";
-import { avatar, button, displayDate, e, empty, filter, header, select } from "./ui.mjs";
+import { avatar, button, displayDate, e, empty, header, options, select } from "./ui.mjs";
 
 export function groupAttention(model, filterBy = "") {
   const { today, horizon, attention } = model;
-  const result = { today: [], week: [], mine: [], later: [], plans: [], initial: [] };
+  const result = { today: [], week: [], later: [], plans: [], initial: [] };
   for (const item of attention) {
     if (filterBy === "mine" && !item.mine) continue;
     if (filterBy === "due" && (!item.date || item.date > today)) continue;
     if (filterBy && !["mine", "due", item.kind].includes(filterBy)) continue;
     if (item.kind === "plan") result.plans.push(item);
     else if (!item.date) result.initial.push(item);
-    else if (item.mine && !filterBy) result.mine.push(item);
     else if (item.date <= today) result.today.push(item);
     else if (item.date <= horizon) result.week.push(item);
     else result.later.push(item);
@@ -31,7 +30,7 @@ function row(item, today) {
 function startingPoints({ plans, initial }, group) {
   const planIds = new Set(plans.map(i => i.staff.id));
   const firstIds = new Set(initial.map(i => i.staff.id));
-  const section = (title, people) => !people.length ? "" : `<details class="sd-start" ${group || people.length <= 3 ? "open" : ""}><summary>${title} · ${people.length}</summary>
+  const section = (title, people) => !people.length ? "" : `<details class="sd-start" ${group ? "open" : ""}><summary>${title} · ${people.length}</summary>
     ${people.map(({ staff }) => `<div class="sd-line">
       <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}">${avatar(staff)}
         <span><strong>${e(staff.name)}</strong><small>${e(staff.role)}</small></span></button>
@@ -39,6 +38,14 @@ function startingPoints({ plans, initial }, group) {
         : button("person", "Open profile", staff.id, "quiet")}</div>`).join("")}</details>`;
   return section("Staff without a plan", plans) +
     section("First conversations", initial.filter(i => !planIds.has(i.staff.id)));
+}
+
+function agendaFilter(group) {
+  const choices = [["", group ? "All" : "Filter"], ["due", "Due now"], ["mine", "My commitments"],
+    ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"],
+    ["commitment", "Commitments"], ["plan", "Missing plans"]];
+  return `<select class="sd-agenda-filter" aria-label="Filter agenda" name="attention" data-filter>
+    ${options(choices, group)}</select>`;
 }
 
 function agenda(items, today, group) {
@@ -49,18 +56,18 @@ function agenda(items, today, group) {
     return Number(booked(b)) - Number(booked(a));
   });
   const rows = entries => entries.map(item => row(item, today)).join("");
-  const section = (title, entries, placeholder = "") => {
-    if (!entries.length && !placeholder) return "";
-    const extra = entries.length - 3;
-    return `<section class="sd-agenda"><h3>${title}${entries.length ? `<span>${entries.length}</span>` : ""}</h3>
-      ${rows(entries.slice(0, 3)) || empty(placeholder)}
-      ${extra > 0 ? `<details><summary>Show ${extra} more</summary>${rows(entries.slice(3))}</details>` : ""}</section>`;
-  };
+  const extra = now.length - 3;
+  const title = now.length ? `Today <span>${now.length}</span>` : group ? "Agenda" :
+    `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></svg>You're all caught up`;
   const later = (label, entries) => entries.length ?
     `<details ${group ? "open" : ""}><summary>${label} · ${entries.length}</summary>${rows(entries)}</details>` : "";
-  return section("Today", now, group ? "" : "No meetings or follow-ups due today.") +
-    section("My commitments", items.mine, group ? "" : "No open commitments.") +
-    later("Next 7 days", items.week) + later("Later", items.later);
+  const content = rows(now.slice(0, 3)) +
+    (extra > 0 ? `<details><summary>Show ${extra} more</summary>${rows(now.slice(3))}</details>` : "") +
+    later("Next 7 days", items.week) + later("Later", items.later) +
+    (group ? startingPoints(items, group) : "");
+  return `<div class="sd-line"><h2>${title}</h2>${agendaFilter(group)}</div>
+    ${group && !content ? empty("Nothing matches this filter.") : content}`;
 }
 
 export function overview(model, filters) {
@@ -71,16 +78,11 @@ export function overview(model, filters) {
   if (!managed.length) return feedback || empty("No active staff memberships were found.");
   const group = filters.attention || "";
   const items = groupAttention(model, group);
-  const controls = filter("attention", "Show", [["due", "Due now"], ["mine", "My commitments"],
-    ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"],
-    ["commitment", "Commitments"], ["plan", "Missing plans"]], filters);
   const jump = select("staffJump", "Open a profile", [["", "Choose a staff member…"],
     ...managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")])], "", "data-jump");
-  const pending = agenda(items, today, group) + (group ? startingPoints(items, group) : "");
   return `<div class="sd-split sd-dashboard">
     <section class="sd-panel sd-day">
-      <div class="sd-line"><h2>Requires Attention</h2>${controls}</div>
-      ${pending || empty("Nothing matches this filter.")}
+      ${agenda(items, today, group)}
       ${!group ? watchPanel(model) : ""}
     </section>
     <aside class="sd-stack">

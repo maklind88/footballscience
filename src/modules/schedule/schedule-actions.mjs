@@ -83,7 +83,8 @@ export function createScheduleEventsClipboard(events = []) {
   return copiedEvents.length
     ? {
         kind: "events",
-        events: copiedEvents,
+        // A stable date sort keeps the visible order within each source day.
+        events: sortSchedulePlannerEvents(copiedEvents).sort((a, b) => a.date.localeCompare(b.date)),
       }
     : null;
 }
@@ -163,7 +164,7 @@ export function pasteScheduleClipboard(state, clipboard, options = {}) {
     }
   });
   state.events.push(...added);
-  if (clipboard.kind === "day" && existing.length && added.length) {
+  if (added.length && (clipboard.kind === "events" || (clipboard.kind === "day" && existing.length))) {
     const intended = [...sortSchedulePlannerEvents(existing), ...added];
     if (sortSchedulePlannerEvents(intended).some((event, index) => event !== intended[index])) {
       state.events = withPlannerDayOrder(state.events, intended);

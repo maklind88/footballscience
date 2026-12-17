@@ -5,6 +5,7 @@ const modifier = process.platform === "darwin" ? "Meta" : "Control";
 const day = (page, date) => page.locator(`.schedule-planner-day[data-schedule-date="2027-${date}"]`);
 const button = (page, date) => day(page, date).locator(".schedule-planner-date");
 const chip = (page, id) => page.locator(`[data-planner-event-id="${id}"]`);
+const selectedChips = page => page.locator('[data-planner-event-id][aria-pressed="true"]');
 const selected = page => page.locator('.schedule-planner-date[aria-pressed="true"]');
 const preview = page => page.locator(".schedule-planner-day.is-date-move-target");
 const dates = rows => rows.evaluateAll(nodes => nodes.map(node => node.dataset.scheduleDate));
@@ -12,6 +13,16 @@ const saved = page => page.evaluate(() => {
   const { events, dayNotes } = JSON.parse(localStorage.getItem("football-schedule-v1"));
   return { events, dayNotes };
 });
+
+// Navigation finishes before the workspace loader has mounted the platform.
+async function waitForAppReady(page) {
+  await page.waitForFunction(() => window.__footballScienceAppReady === true && document.querySelector("#loginScreen")?.hidden);
+}
+
+async function reloadPlanner(page) {
+  await page.reload();
+  await waitForAppReady(page);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -32,6 +43,7 @@ test.beforeEach(async ({ page }) => {
     }));
   });
   await page.goto("/?workspace=schedule");
+  await waitForAppReady(page);
   await expect(button(page, "01-06")).toBeVisible();
 });
 
@@ -48,6 +60,129 @@ async function dragTo(page, from, to) {
   await page.mouse.down();
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
 }
+
+async function markChips(page, key, ...ids) {
+  await chip(page, ids[0]).click();
+  for (const id of ids.slice(1)) {
+    if (key === "Control" && process.platform === "darwin") {
+      // Native Ctrl-click opens a context menu on macOS. Deliver the Windows/Linux click.
+      await chip(page, id).dispatchEvent("click", { ctrlKey: true });
+    } else {
+      await chip(page, id).click({ modifiers: [key] });
+    }
+  }
+  await expect(selectedChips(page)).toHaveCount(ids.length);
+}
+
+test("Cmd-drag gathers only marked activities onto one day, keeps IDs and notes and undoes together", async ({ page }) => {
+  await button(page, "01-14").click();
+  await page.keyboard.press(modifier + "+c");
+  await markChips(page, "Meta", "gym", "match");
+  const before = await saved(page);
+  await dragTo(page, chip(page, "gym"), chip(page, "other"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Move 2 activities");
+  await expect(page.locator(".schedule-planner-event-chip.is-dragging")).toHaveCount(2);
+  expect(await saved(page)).toEqual(before);
+  await page.mouse.up();
+  const after = await saved(page);
+  expect(after.dayNotes).toEqual(before.dayNotes);
+  expect(after.events).toHaveLength(before.events.length);
+  expect(after.events.filter(event => ["gym", "match"].includes(event.id))).toMatchObject([
+    { id: "match", date: "2027-02-03", time: "19:00", note: "Home" },
+    { id: "gym", date: "2027-02-03" },
+  ]);
+  await expect(day(page, "02-03").locator("[data-planner-event-id] strong")).toHaveText(["Training", "NCC - Denver", "Lift"]);
+  await expect(selectedChips(page).locator("strong")).toHaveText(["NCC - Denver", "Lift"]);
+  await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["Photos"]);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+  await expect(selectedChips(page)).toHaveCount(2);
+  await button(page, "01-18").click();
+  await page.keyboard.press(modifier + "+v");
+  await expect(day(page, "01-18").locator("[data-planner-event-id] strong")).toHaveText(["Lift"]);
+});
+
+test("Ctrl selection with Alt mid-drag copies the marked activities in Planner order and survives reload", async ({ page }) => {
+  await markChips(page, "Control", "match", "photos");
+  const before = await saved(page);
+  await dragTo(page, chip(page, "match"), button(page, "01-07"));
+  await page.keyboard.down("Alt");
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Copy 2 activities");
+  await expect(page.locator(".schedule-planner-event-chip.is-copying")).toHaveCount(2);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(day(page, "01-07").locator('[data-planner-event-id][aria-pressed="true"] strong')).toHaveText(["Photos", "NCC - Denver"]);
+  await expect(selectedChips(page)).toHaveCount(2);
+  await reloadPlanner(page);
+  await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  const after = await saved(page);
+  expect(after.dayNotes).toEqual(before.dayNotes);
+  expect(after.events).toEqual(expect.arrayContaining(before.events));
+  expect(after.events).toHaveLength(before.events.length + 2);
+  expect(new Set(after.events.map(event => event.id)).size).toBe(after.events.length);
+  expect(after.events.filter(event => event.date === "2027-01-07")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ title: "Photos", type: "other", color: "rose" }),
+    expect.objectContaining({ title: "NCC - Denver", time: "19:00", note: "Home" }),
+  ]));
+});
+
+test("A blocked group move never drops part of the selection; Alt skips existing plans and undo removes only copies", async ({ page }) => {
+  await markChips(page, modifier, "photos", "gym");
+  const before = await saved(page);
+  await dragTo(page, chip(page, "photos"), button(page, "01-14"));
+  await page.mouse.up();
+  await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Nothing moved");
+  await expect(selectedChips(page)).toHaveCount(2);
+  expect(await saved(page)).toEqual(before);
+  await page.keyboard.down("Alt");
+  await dragTo(page, chip(page, "gym"), button(page, "01-14"));
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(day(page, "01-14").locator("[data-planner-event-id] strong")).toHaveText(["Lift", "Photos"]);
+  await expect(selectedChips(page).locator("strong")).toHaveText(["Photos"]);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+});
+
+test("Alt held from the start copies a non-contiguous selection without the unmarked sibling", async ({ page }) => {
+  await markChips(page, modifier, "gym", "photos");
+  const before = await saved(page);
+  await page.keyboard.down("Alt");
+  await dragTo(page, chip(page, "photos"), button(page, "02-03"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Copy 2 activities");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(day(page, "02-03").locator("[data-planner-event-id] strong")).toHaveText(["Training", "Photos", "Lift"]);
+  await expect(selectedChips(page).locator("strong")).toHaveText(["Photos", "Lift"]);
+  await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
+  await expect(chip(page, "gym")).toBeVisible();
+  expect((await saved(page)).dayNotes).toEqual(before.dayNotes);
+  await page.keyboard.press(modifier + "+z");
+  expect(await saved(page)).toEqual(before);
+});
+
+test("Escape and same-day drops cancel group drags; an unmarked chip still moves independently", async ({ page }) => {
+  await markChips(page, modifier, "match", "gym");
+  const before = await saved(page);
+  await dragTo(page, chip(page, "match"), chip(page, "photos"));
+  await expect(page.locator("[data-planner-insert]")).toHaveCount(0);
+  await page.mouse.up();
+  await dragTo(page, chip(page, "gym"), button(page, "01-08"));
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".schedule-planner-event-chip.is-dragging")).toHaveCount(0);
+  // Copy flushes any pending click from releasing the pointer after Escape.
+  await page.keyboard.press(modifier + "+c");
+  await expect(page.locator("#schedulePlannerFeedbackPortal")).toContainText("Copied 2 plans");
+  await expect(selectedChips(page)).toHaveCount(2);
+  expect(await saved(page)).toEqual(before);
+  await dragTo(page, chip(page, "photos"), button(page, "01-08"));
+  await expect(page.locator(".schedule-planner-drag-ghost")).toHaveText("Move Photos");
+  await page.mouse.up();
+  await expect(day(page, "01-08").locator("[data-planner-event-id] strong")).toHaveText(["Photos"]);
+  await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["NCC - Denver"]);
+  await expect(day(page, "01-09").locator("[data-planner-event-id] strong")).toHaveText(["Lift"]);
+});
 
 test("Alt-drag copies just the grabbed event, leaves day notes and clipboard intact and undoes once", async ({ page }) => {
   await button(page, "01-14").click();
@@ -86,7 +221,7 @@ test("Switching on Alt mid-drag copies only the custom event and preserves its c
   await expect(ghost).toHaveText("Copy Photos");
   await page.mouse.up();
   await page.keyboard.up("Alt");
-  await page.reload();
+  await reloadPlanner(page);
   await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos"]);
   await expect(day(page, "01-06").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
   const { events, dayNotes } = await saved(page);
@@ -156,7 +291,7 @@ test("Moving an overlapping selection shifts a note-only day and survives reload
   await dragTo(page, button(page, "01-06"), button(page, "01-07"));
   await page.mouse.up();
   await expect(day(page, "01-08").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus");
-  await page.reload();
+  await reloadPlanner(page);
   await expect(day(page, "01-07").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Kickoff: 19:00 ET");
   await expect(day(page, "01-07").locator("[data-planner-event-id] strong")).toHaveText(["Photos", "NCC - Denver"]);
   await expect(day(page, "01-06").locator("[data-note-preview], [data-planner-event-id]")).toHaveCount(0);
@@ -223,7 +358,7 @@ test("Alt pressed mid-drag copies overlapping days from the original snapshot an
   await expect(ghost).toContainText("Copy 2 days");
   await page.mouse.up();
   await page.keyboard.up("Alt");
-  await page.reload();
+  await reloadPlanner(page);
   await expect(day(page, "01-07").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus Kickoff: 19:00 ET");
   expect((await saved(page)).dayNotes["2027-01-07"]).toBe("Bus\nKickoff: 19:00 ET");
   await expect(day(page, "01-08").locator("[data-note-preview]")).toHaveAttribute("data-note-preview", "Bus");

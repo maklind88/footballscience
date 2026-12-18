@@ -109,12 +109,15 @@ test("IDP History mixes saved Player App feedback into the timeline and refreshe
   });
   await page.locator('[data-idp-player="history-test"]').click();
   await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
-  expect(feedbackReads).toEqual([]);
+  const reflections = page.getByRole("article", { name: "Player reflections" });
+  await expect(reflections.locator(".idp-player-reflection")).toHaveCount(2);
+  expect(feedbackReads).toEqual([profile.playerId]);
   await page.getByRole("button", { name: "History", exact: true }).click();
   const history = page.locator(".idp-river-panel");
   const items = history.getByRole("listitem");
   const earlier = history.locator("[data-idp-timeline-more]");
   await expect(history.getByText("8 updates", { exact: true })).toBeVisible();
+  expect(feedbackReads).toEqual([profile.playerId]);
   await expect(items.first()).toContainText("Coach update 6");
   const feedback = items.nth(1);
   await expect(feedback.getByRole("heading", { name: "Player feedback" })).toBeVisible();

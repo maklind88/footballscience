@@ -6,7 +6,7 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, playerGoalAttempts = [], goalCheckins = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, playerGoalAttempts = [], goalCheckins = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false, readFeedback = () => [] } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
@@ -27,6 +27,10 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
     if (route.request().method() !== "GET") {
       writes.push(route.request().postDataJSON());
       return route.fulfill({ status: 500, json: { error: "No writes expected" } });
+    }
+    if (query.get("action") === "player-feedback") {
+      const feedback = await readFeedback(route.request());
+      return feedback ? route.fulfill({ json: { feedback } }) : route.fulfill({ status: 503, json: {} });
     }
     if (query.get("action") === "player-sharing" && !query.has("kind")) {
       return route.fulfill({ json: { sharing: { items: await readSharing() } } });
@@ -65,7 +69,7 @@ async function expectEqualFocusColumns(overview) {
   return boxes;
 }
 
-async function expectFullWidthObservations(page) {
+async function expectProfileObservations(page, { reflections = true } = {}) {
   await expect(page.getByRole("article", { name: "Next session" })).toHaveCount(0);
   const board = page.locator(".idp-workflow-board");
   const panel = board.locator(".idp-signal-stream-panel");
@@ -75,7 +79,24 @@ async function expectFullWidthObservations(page) {
   const bounds = await board.boundingBox();
   const observations = await panel.boundingBox();
   expect(observations.x).toBeCloseTo(bounds.x, 1);
-  expect(observations.width).toBeCloseTo(bounds.width, 1);
+  const right = board.getByRole("article", { name: "Player reflections" });
+  if (!reflections) {
+    await expect(right).toHaveCount(0);
+    expect(observations.width).toBeCloseTo(bounds.width, 1);
+    return;
+  }
+  await expect(right).toBeVisible();
+  const player = await right.boundingBox();
+  expect(player.width).toBeCloseTo(observations.width, 1);
+  expect(player.x + player.width).toBeCloseTo(bounds.x + bounds.width, 1);
+  if (page.viewportSize().width > 900) {
+    expect(player.y).toBeCloseTo(observations.y, 1);
+    expect(player.height).toBeCloseTo(observations.height, 1);
+    expect(player.x).toBeGreaterThan(observations.x + observations.width);
+  } else {
+    expect(player.y).toBeGreaterThan(observations.y + observations.height);
+    expect(player.width).toBeCloseTo(bounds.width, 1);
+  }
 }
 
 test("long main focus, supporting focus and empty personal slot share one row at 1180px", async ({ page }, testInfo) => {
@@ -91,7 +112,8 @@ test("long main focus, supporting focus and empty personal slot share one row at
   await expect(page.locator(".idp-profile-all-goals")).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toHaveCount(2);
   await expect(overview.locator('[data-idp-focus-slot="main"]').getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
-  await expectFullWidthObservations(page);
+  await expectProfileObservations(page);
+  await expect(page.getByText("No reflections from FS Player yet.")).toBeVisible();
   await expect(page.getByText("No observations yet.", { exact: true })).toBeVisible();
   await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   expect(await overview.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -151,10 +173,10 @@ test("Editing an observation preserves the full multiline note and its type", as
 
 test("Observations shows the list directly and adds a Coach Note through the Add dialog", async ({ page }) => {
   const { detail, writes } = await mount(page, { courageCoach: true });
-  await expectFullWidthObservations(page);
+  await expectProfileObservations(page);
   const panel = page.locator(".idp-signal-stream-panel");
   await expect(panel.locator(".idp-stream-item")).toContainText("Opened the passing lane");
-  await expect(panel.getByRole("button", { name: "Player feedback" })).toBeVisible();
+  await expect(page.locator(".idp-player-reflections").getByRole("button", { name: "Player feedback" })).toBeVisible();
   const add = panel.getByRole("button", { name: "Add observation" });
   await add.click();
   const dialog = page.getByRole("dialog", { name: "Add observation", exact: true });
@@ -222,7 +244,7 @@ for (const width of [1280, 390]) {
       expect(week.y).toBeGreaterThan(boxes[0].bottom);
       expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
     }
-    await expectFullWidthObservations(page);
+    await expectProfileObservations(page);
     await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
     expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath(`staff-profile-${width}.png`), fullPage: true });
@@ -487,7 +509,7 @@ for (const width of [1450, 768, 390]) {
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
     await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
-    await expectFullWidthObservations(page);
+    await expectProfileObservations(page, { reflections: false });
     const toolbar = page.locator(".idp-profile-toolbar");
     const menu = toolbar.getByRole("navigation", { name: "Player profile navigation" });
     const selectedTab = menu.locator('button[aria-pressed="true"]');
@@ -884,6 +906,89 @@ test("sharing confirms a goal view only for the current published revision", asy
   await expect(checkMark).toBeHidden();
   await expect(trigger.locator(".idp-share-slash")).toBeHidden();
   await expect(trigger).toHaveAccessibleDescription("Sharing status could not be confirmed. Open sharing options.");
+});
+
+test("submitted FS Player reflections stay separate from staff notes without triggering receipts", async ({ page }, testInfo) => {
+  const feedback = [
+    { id: "r1", createdAt: "2026-12-01T17:00:00Z", message: "Can we practise turning under pressure?" },
+    { id: "r2", createdAt: "2026-12-02T00:19:00Z", message: "I checked my shoulder before receiving.\nI had time to turn." },
+  ];
+  const receipts = [];
+  const { writes } = await mount(page, {
+    courageCoach: true,
+    evidence: [{ id: "e1", focusId: "main-focus", evidenceType: "Player Reflection", note: "Staff recorded this during training.", createdAt: "2026-12-01T17:00:00Z" }],
+    readFeedback: (request) => {
+      expect(new URL(request.url()).searchParams.get("playerId")).toBe("p1");
+      return [...feedback, feedback[0]];
+    },
+    feedbackStatus: (request) => {
+      if (request.method() === "POST") receipts.push(request.postDataJSON());
+      return true;
+    },
+  });
+  const board = page.locator(".idp-workflow-board");
+  const left = board.locator(".idp-signal-stream-panel");
+  const right = board.getByRole("article", { name: "Player reflections" });
+  await expect(left).toContainText("Staff recorded this during training.");
+  await expect(left).not.toContainText(feedback[0].message);
+  await expect(right).not.toContainText("Staff recorded");
+  await expect(right.locator("h3")).toHaveText("Player reflections 2");
+  await expect(right.locator("p")).toHaveText([feedback[1].message, feedback[0].message]);
+  await expect(right.locator("time").first()).toHaveText("1 Dec (19:19)");
+  await expect(right.locator("p").first()).toHaveCSS("white-space", "pre-wrap");
+  await expect(right.getByRole("button")).toHaveCount(1);
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await expectProfileObservations(page);
+    expect(await board.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await board.screenshot({ path: testInfo.outputPath(`reflections-${width}.png`) });
+  }
+  await expect(right.getByRole("button")).toHaveAttribute("data-idp-feedback-unread", "true");
+  expect(receipts).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test("a delayed player reflection leaves an open observation draft untouched", async ({ page }) => {
+  let resolveFeedback;
+  const pending = new Promise((resolve) => { resolveFeedback = resolve; });
+  const { writes } = await mount(page, { courageCoach: true, readFeedback: () => pending });
+  const right = page.locator(".idp-player-reflections");
+  await expect(right.getByRole("status")).toHaveText("Loading reflections…");
+  await page.getByRole("button", { name: "Add observation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add observation" });
+  const note = dialog.locator("textarea[name=note]");
+  await dialog.getByRole("combobox", { name: "Change focus" }).selectOption("personal-focus");
+  await note.fill("Keep this unsaved note.");
+  resolveFeedback([{ id: "r1", createdAt: "2026-12-02T00:19:00Z", message: "New player reflection" }]);
+  await expect(right).toContainText("New player reflection");
+  await expect(note).toHaveValue("Keep this unsaved note.");
+  await expect(note).toBeFocused();
+  await expect(dialog.locator("[name=focusId]")).toHaveValue("personal-focus");
+  expect(writes).toEqual([]);
+});
+
+test("reflections can retry independently and show earlier messages without a main focus", async ({ page }) => {
+  let reads = 0;
+  const entries = Array.from({ length: 6 }, (_, i) => ({
+    id: `r${i}`, message: `<em>Day ${i + 1}</em> ${"x".repeat(120)}`, createdAt: `2026-12-0${i + 1}T14:00:00Z`,
+  }));
+  const { writes } = await mount(page, { courageCoach: true, rows: [], readFeedback: () => ++reads === 1 ? null : entries });
+  const right = page.getByRole("article", { name: "Player reflections" });
+  await expect(right.getByRole("status")).toContainText("Could not load reflections.");
+  await right.getByRole("button", { name: "Try again" }).click();
+  await expect(right.locator(".idp-player-reflection:visible")).toHaveCount(5);
+  await expect(right.locator("em")).toHaveCount(0);
+  await right.getByText("Show more").click();
+  await expect(right.locator("p").last()).toHaveText(entries[0].message);
+  await expect(right.locator("p").last()).toBeVisible();
+  await expectProfileObservations(page);
+  const goals = await page.getByRole("article", { name: "Development goals" }).boundingBox();
+  const player = await right.boundingBox();
+  expect(goals.y).toBeGreaterThanOrEqual(player.y + player.height);
+  expect(goals.width).toBeGreaterThan(player.width);
+  expect(await right.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(reads).toBe(2);
+  expect(writes).toEqual([]);
 });
 
 test("a Courage coach reads only the selected player’s submitted feedback and can retry", async ({ page }) => {

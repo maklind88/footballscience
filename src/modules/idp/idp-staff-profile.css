@@ -62,18 +62,37 @@
 }
 .idp-focus-shortcuts svg { color: var(--focus-muted); }
 .idp-focus-shortcuts button:hover svg { color: inherit; }
-.idp-player-profile .idp-workflow-board > .idp-signal-stream-panel:only-child {
+.idp-player-profile .idp-workflow-board > .idp-signal-stream-panel:only-child,
+.idp-player-profile .idp-workflow-board > .idp-player-reflections + .idp-profile-goal-panel {
   grid-column: 1 / -1;
+}
+.idp-player-profile .idp-workflow-board > :is(.idp-signal-stream-panel, .idp-player-reflections) {
   height: auto;
   min-height: 0;
   border-radius: 10px;
   box-shadow: none;
-}
-.idp-player-profile .idp-workflow-board > .idp-signal-stream-panel {
   grid-template-rows: auto 1fr;
   grid-template-columns: minmax(0, 1fr);
   padding: 14px 16px 16px;
 }
+.idp-player-reflections {
+  background: var(--idp-profile-card);
+  border: 1px solid var(--idp-profile-line);
+}
+.idp-player-reflections .idp-empty-signal { flex-wrap: wrap; gap: 8px; }
+.idp-player-reflections [data-idp-retry-reflections] {
+  background: transparent;
+  border: none;
+  color: var(--idp-teal);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.idp-player-reflection { min-width: 0; font-size: .9rem; }
+.idp-player-reflection:not(:last-child) { border-bottom: 1px solid var(--idp-profile-line); padding-bottom: 10px; }
+.idp-player-reflection .idp-stream-heading { flex-wrap: wrap; }
+.idp-player-reflection p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; margin: 6px 0 0; }
+.idp-observations-head { min-height: 34px; }
 .idp-observations-head,
 .idp-observations-head > div,
 .idp-observations-head h3,

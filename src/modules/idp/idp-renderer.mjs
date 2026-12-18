@@ -22,6 +22,7 @@ import { renderGoalLogging } from "./idp-goal-logging.mjs";
 import { linkedFocusItems, renderFocusOverview, mainProfileFocus } from "./idp-focus-overview.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
+import { formatPlayerReceiptTime } from "./idp-player-share-status.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
 import { renderReviewForm, reviewContext, reviewHistoryRows, reviewMilestones } from "./idp-review.mjs";
 
@@ -1538,7 +1539,6 @@ function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId) {
       <header class="idp-observations-head">
         <h3>Observations <span aria-live="polite" aria-label="${evidence.length} captured signals">${evidence.length}</span></h3>
         <div>
-          ${canShare ? renderStaffPlayerFeedbackButton() : ""}
           ${types.length ? `<label class="idp-note-filter" title="Filter observations">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M6 12h12m-9 6h6"/></svg>
             ${selected ? `<span>${escapeHtml(coachLabel(selected))}</span>` : ""}
@@ -1559,6 +1559,36 @@ function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId) {
       </div>
     </article>
   `;
+}
+
+function renderPlayerReflection({ feedback: { createdAt, message } }) {
+  return `<div class="idp-player-reflection">
+    <div class="idp-stream-heading">
+      <strong>FS Player</strong>
+      <time datetime="${escapeHtml(createdAt)}" title="${formatPlayerReceiptTime(createdAt)}">${formatPlayerReceiptTime(createdAt, { compact: true })}</time>
+    </div>
+    <p>${escapeHtml(message)}</p>
+  </div>`;
+}
+
+function renderPlayerReflections(feedback) {
+  const rows = newestFirst(historyFeedbackRows(feedback.entries), "sortDate");
+  const count = rows.length === 50 ? "50+" : rows.length;
+  let notice = "";
+  if (feedback.status === "loading") notice = "Loading reflections…";
+  else if (feedback.status === "unavailable") notice = `Could not load reflections. <button type="button" data-idp-retry-reflections>Try again</button>`;
+  else if (!rows.length) notice = "No reflections from FS Player yet.";
+  return `<article class="idp-player-reflections" aria-label="Player reflections">
+    <header class="idp-observations-head">
+      <h3>Player reflections ${feedback.status === "ready" ? `<span>${count}</span>` : ""}</h3>
+      ${renderStaffPlayerFeedbackButton()}
+    </header>
+    <div class="idp-signal-stream">
+      ${notice ? `<div class="idp-empty-signal" role="status">${notice}</div>` : ""}
+      ${rows.slice(0, profileWorkflowPreviewLimit).map(renderPlayerReflection).join("")}
+      ${renderWorkflowMore(rows.slice(profileWorkflowPreviewLimit), renderPlayerReflection)}
+    </div>
+  </article>`;
 }
 
 const historyDateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -1620,7 +1650,7 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
   const focuses = detail.focuses || [];
   const focusById = new Map(focuses.map((item) => [item.id, item]).filter(([id]) => id));
   const lookups = { evidenceById, focusById, observations };
-  const feedback = options.historyFeedback;
+  const feedback = options.playerFeedback;
   const entries = newestFirst([
     ...reviewMilestones(detail.milestones, detail.reviews).map((milestone) => ({
       milestone, sortDate: milestone.occurredOn || milestone.createdAt || "",
@@ -1703,6 +1733,7 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
     </section>
     <section class="idp-workflow-board">
       ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
+      ${canShare && options.playerFeedback ? renderPlayerReflections(options.playerFeedback) : ""}
       ${main ? "" : renderProfileGoalPanel(detail, canEdit, options)}
     </section>`;
 }

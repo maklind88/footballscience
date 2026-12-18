@@ -41,7 +41,7 @@ import { createIdpApiService } from "./services/idp-api-service.mjs";
 import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
-import { getIdpHistoryFeedback, syncIdpHistoryFeedback } from "./idp-history-feedback.mjs";
+import { getIdpPlayerFeedback, syncIdpPlayerFeedback } from "./idp-history-feedback.mjs";
 import { getIdpPlayerRoute } from "./idp-player-route.mjs";
 import { activeFocusStatuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 
@@ -165,7 +165,7 @@ function queueSyncCheck(activeRuntime = runtime) {
       syncIdpShareStatus(activeRuntime, { refresh: true }),
       syncIdpClipDeliveries(activeRuntime, { refresh: true }),
       syncStaffPlayerFeedbackStatus(activeRuntime, { refresh: true }),
-      syncIdpHistoryFeedback(activeRuntime, canEdit, { refresh: true }),
+      syncIdpPlayerFeedback(activeRuntime, canEdit, { refresh: true }),
     ]))
     .catch(() => {})
     .finally(() => {
@@ -252,13 +252,13 @@ function paint(activeRuntime = runtime) {
     team: activeRuntime.context.team,
     teamLogoUrl: activeRuntime.context.teamLogoUrl,
     teamName: activeRuntime.context.teamName,
-    historyFeedback: getIdpHistoryFeedback(activeRuntime, canEdit),
+    playerFeedback: getIdpPlayerFeedback(activeRuntime, canEdit),
     exerciseLibraryTemplates: activeRuntime.context.getExerciseLibrary?.() || [],
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
   const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
-  void syncIdpHistoryFeedback(activeRuntime, canEdit);
+  void syncIdpPlayerFeedback(activeRuntime, canEdit);
   if (previous?.root === root && previous.markup === markup) {
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
@@ -465,6 +465,10 @@ export function handleChange(event) {
 
 export function handleClick(event) {
   if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context)) {
+    if (event?.target?.closest?.("[data-idp-retry-reflections]")) {
+      void syncIdpPlayerFeedback(runtime, canEdit, { refresh: true });
+      return;
+    }
     if (handleIdpStaffPlayerFeedbackClick(event, runtime) || handleIdpPlayerSharingClick(event, runtime)
       || handleIdpClipSharingClick(event, runtime)) return;
   }

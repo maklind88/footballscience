@@ -6,25 +6,28 @@ const playerFeedbackDay = new Intl.DateTimeFormat("en-CA", {
 });
 
 function feedbackScope(runtime, canEdit) {
-  if (runtime.store.getState().ui.profileView !== "history"
+  const { ui, playerDetail } = runtime.store.getState();
+  const activeProfile = ui.profileView === "development"
+    && String(playerDetail?.profile?.status || "").trim().toLowerCase() !== "none";
+  if ((!activeProfile && ui.profileView !== "history")
     || !canEdit(runtime.context) || !canSharePlayerDevelopment(runtime.context)) return "";
   return idpShareStatusScope(runtime);
 }
 
-export function getIdpHistoryFeedback(runtime, canEdit) {
+export function getIdpPlayerFeedback(runtime, canEdit) {
   const scope = feedbackScope(runtime, canEdit);
   if (!scope) return null;
-  return runtime.historyFeedback?.scope === scope
-    ? runtime.historyFeedback
+  return runtime.playerFeedback?.scope === scope
+    ? runtime.playerFeedback
     : { entries: [], status: "loading" };
 }
 
-export async function syncIdpHistoryFeedback(runtime, canEdit, { refresh = false } = {}) {
+export async function syncIdpPlayerFeedback(runtime, canEdit, { refresh = false } = {}) {
   const scope = feedbackScope(runtime, canEdit);
-  const previous = runtime.historyFeedback;
+  const previous = runtime.playerFeedback;
   if (!scope) {
     previous?.request?.abort();
-    runtime.historyFeedback = null;
+    runtime.playerFeedback = null;
     return;
   }
   const cached = previous?.scope === scope ? previous : null;
@@ -34,9 +37,9 @@ export async function syncIdpHistoryFeedback(runtime, canEdit, { refresh = false
   const snapshot = {
     scope, request, entries: cached?.entries || [], status: cached?.status || "loading",
   };
-  runtime.historyFeedback = snapshot;
+  runtime.playerFeedback = snapshot;
   const playerId = runtime.store.getState().ui.selectedPlayerId;
-  const isCurrent = () => runtime.historyFeedback === snapshot && feedbackScope(runtime, canEdit) === scope;
+  const isCurrent = () => runtime.playerFeedback === snapshot && feedbackScope(runtime, canEdit) === scope;
   try {
     const { feedback } = await runtime.api.loadStaffPlayerFeedback(playerId, request.signal);
     if (!Array.isArray(feedback)) throw new Error("Player feedback is unavailable.");

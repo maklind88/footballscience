@@ -15,7 +15,6 @@ import {
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { activeFocusStatuses, activeProfileFocuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
-import { renderQuickNote } from "./idp-quick-note.mjs";
 import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
@@ -1548,7 +1547,7 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
   `;
 }
 
-function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId, noteFocuses) {
+function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId) {
   const all = newestFirst(detail.evidence || []);
   const types = [...new Set(all.map((item) => item.evidenceType).filter(Boolean))];
   const selected = types.includes(filter) ? filter : "";
@@ -1571,7 +1570,6 @@ function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId, n
           ${canEdit && focusId ? `<button type="button" data-idp-action="evidence" data-focus-id="${escapeHtml(focusId)}" aria-label="Add observation" aria-haspopup="dialog"><span aria-hidden="true">+</span> Add</button>` : ""}
         </div>
       </header>
-      ${canEdit && focusId ? renderQuickNote(detail.profile, noteFocuses, focusId) : ""}
       <div class="idp-signal-stream">
         ${evidence.length
           ? `
@@ -1725,7 +1723,7 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
       ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
     </section>
     <section class="idp-workflow-board">
-      ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id, noteFocuses)}
+      ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
       ${main ? "" : renderProfileGoalPanel(detail, canEdit, options)}
     </section>`;
 }

@@ -438,35 +438,17 @@ export function createIdpActions({ store, api, context = {} }) {
     throw new Error("Choose a focus before adding observations.");
   }
 
-  async function addEvidence(formData, { inlineFor } = {}) {
+  async function addEvidence(formData) {
     const playerId = selectedPlayerIdFromState(store.getState());
     const detail = store.getState().playerDetail;
     const focusId = await ensureObservationFocus(playerId, detail, formData);
-    const result = await api.addEvidence({
+    await api.addEvidence({
       playerId,
       focusId,
       evidenceType: formData.get("evidenceType"),
       note: formData.get("note"),
       sourceModule: "idp",
     });
-    if (inlineFor) {
-      // The insert is committed even if the following dashboard read fails.
-      if (!inlineFor()) return false;
-      const latest = store.getState();
-      if (latest.playerDetail?.profile?.playerId !== playerId || hasActiveEditingSurface(latest.ui)) return false;
-      const saved = result?.evidence && normalizeIdpEvidence(result.evidence);
-      const evidence = latest.playerDetail.evidence || [];
-      const confirmed = saved?.id && saved.playerId === playerId && saved.focusId === focusId;
-      store.setState({
-        ...(confirmed ? { playerDetail: { ...latest.playerDetail, evidence: [saved, ...evidence.filter((row) => row.id !== saved.id)] } } : {}),
-        ui: { observationType: "" },
-      });
-      try {
-        return await refreshSelectedPlayer({ background: true });
-      } catch {
-        return false;
-      }
-    }
     store.setState({ ui: { actionMode: "", message: "Observation added." } });
     await refreshSelectedPlayer();
   }

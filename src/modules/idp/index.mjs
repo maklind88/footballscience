@@ -9,7 +9,6 @@ import { createIdpActions } from "./idp-actions.mjs";
 import { createIdpStore } from "./idp-state.mjs";
 import { renderIdpWorkspace as renderMarkup } from "./idp-renderer.mjs";
 import { updateIdpWorkspaceMarkup } from "./idp-workspace-paint.mjs";
-import { mountQuickNote } from "./idp-quick-note.mjs";
 import { mountIdpBoardPreview, retainIdpBoardPreview } from "./idp-board-preview.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import {
@@ -260,7 +259,6 @@ function paint(activeRuntime = runtime) {
   const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
   void syncIdpHistoryFeedback(activeRuntime, canEdit);
   if (previous?.root === root && previous.markup === markup) {
-    mountQuickNote(activeRuntime, root, canEdit);
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
     void syncIdpClipDeliveries(activeRuntime);
@@ -273,7 +271,6 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
-  mountQuickNote(activeRuntime, root, canEdit);
   mountIdpFormDialog(root);
   const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);

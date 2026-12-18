@@ -50,7 +50,6 @@
 .idp-focus-shortcuts button { min-width: 0; padding: 6px 3px; min-height: 36px; border-color: transparent; font-variant-numeric: tabular-nums; }
 .idp-focus-shortcuts svg,
 .idp-focus-priority svg,
-.idp-quick-note svg,
 .idp-note-filter svg {
   width: 17px;
   height: 17px;
@@ -71,8 +70,7 @@
   box-shadow: none;
 }
 .idp-player-profile .idp-workflow-board > .idp-signal-stream-panel {
-  grid-template-rows: none;
-  align-content: start;
+  grid-template-rows: auto 1fr;
   grid-template-columns: minmax(0, 1fr);
   padding: 14px 16px 16px;
 }
@@ -115,110 +113,6 @@ body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-linked-filt
   --idp-muted: #acb9b6;
   --idp-teal: #61ccba;
 }
-.idp-quick-note {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  border: 1px solid var(--idp-line);
-  border-radius: 9px;
-  background: var(--idp-panel);
-  color: var(--idp-ink);
-  overflow: hidden;
-  container: idp-quick-note / inline-size;
-}
-.idp-quick-note:focus-within { border-color: var(--idp-teal); }
-.idp-quick-note textarea {
-  display: block;
-  padding: 11px 13px;
-  width: 100%;
-  min-height: 64px;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.idp-quick-note textarea::placeholder { color: var(--idp-muted); }
-.idp-quick-note-tools,
-.idp-quick-note-tools label,
-.idp-quick-note-actions,
-.idp-quick-note-actions span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--idp-muted);
-  font-size: 12px;
-}
-.idp-quick-note-tools {
-  flex-wrap: wrap;
-  background: var(--idp-subtle);
-  border-top: 1px solid var(--idp-line);
-  padding: 7px 10px;
-}
-.idp-quick-note-tools label { position: relative; flex: 1 1 200px; max-width: 385px; margin: 0; }
-.idp-quick-note-tools .idp-note-chevron { position: absolute; right: 9px; pointer-events: none; }
-.idp-quick-note-tools select:has(option:only-child) + .idp-note-chevron { display: none; }
-.idp-quick-note-tools select {
-  min-width: 0;
-  width: 100%;
-  min-height: 34px;
-  appearance: none;
-  padding: 5px 26px 5px 9px;
-  color: var(--idp-ink);
-  background: var(--idp-panel);
-  border: 1px solid var(--idp-line);
-  border-radius: 6px;
-  font: inherit;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.idp-quick-note-tools select:has(option:only-child) {
-  opacity: 1;
-  border-color: transparent;
-  background: transparent;
-  padding-inline: 0;
-  cursor: default;
-}
-.idp-quick-note-actions { margin-left: auto; gap: 14px; }
-.idp-quick-note-actions span { gap: 5px; }
-.idp-quick-note-actions button {
-  min-height: 36px;
-  padding: 7px 14px;
-  border: 0;
-  border-radius: 7px;
-  color: #fff;
-  background: #0f766e;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.idp-quick-note-actions button:enabled:hover { background: #0a605a; }
-.idp-quick-note-actions button:disabled { background: var(--idp-line); color: var(--idp-muted); cursor: default; }
-.idp-quick-note :focus-visible { outline: 2px solid var(--idp-teal); outline-offset: -2px; }
-.idp-quick-note [role="status"] { margin: 0; padding: 6px 12px; color: var(--idp-teal); font-size: 13px; }
-.idp-quick-note [role="status"].is-error { color: var(--idp-red); }
-body.is-dark-mode .idp-quick-note { --idp-red: #ffa89d; color-scheme: dark; }
-.idp-player-profile .idp-workflow-board .idp-quick-note + .idp-signal-stream .idp-empty-signal {
-  padding: 0;
-  min-height: 0;
-  background: none;
-  border: none;
-  font-size: 12px;
-  font-weight: 500;
-}
-@container idp-quick-note (width < 465px) {
-  .idp-quick-note-tools label { flex-basis: 100%; max-width: none; }
-  .idp-quick-note-actions { width: 100%; justify-content: space-between; gap: 5px; }
-  .idp-quick-note-actions button { padding-inline: 9px; }
-}
 @container idp-focus (min-width: 704px) and (max-width: 850px) {
   .idp-focus-priority svg { display: none; }
   .idp-focus-card-head { gap: 4px; padding-inline: 12px 8px; }
@@ -230,6 +124,5 @@ body.is-dark-mode .idp-quick-note { --idp-red: #ffa89d; color-scheme: dark; }
   .idp-focus-overview > .idp-focus-card-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .idp-focus-shortcuts button, .idp-quick-note-tools :is(select, button) { min-height: 44px; }
-  .idp-quick-note textarea { font-size: 16px; }
+  .idp-focus-shortcuts button { min-height: 44px; }
 }

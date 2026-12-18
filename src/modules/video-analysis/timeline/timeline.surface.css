@@ -49,6 +49,10 @@
   gap: 4px;
 }
 
+#analysisRoomWorkspace .fs-staff-line > span {
+  color: var(--fs-timeline-muted);
+}
+
 #analysisRoomWorkspace .fs-staff-line button {
   display: flex;
   align-items: center;

@@ -1,5 +1,6 @@
 import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
+import { navigateEditingTools } from "./presentation-toolbar-navigation.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
@@ -5582,6 +5583,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (!state.isOpen) {
       return;
     }
+    if (navigateEditingTools(event)) return;
     // Native controls own activation/navigation keys; Space must not change the
     // slide instead of opening a menu or activating its focused button.
     if (event.target.closest?.(".presentation-control-bar") && [" ", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(event.key)) {

@@ -211,6 +211,64 @@ for (const width of [1414, 1024, 390]) {
   });
 }
 
+test('editing tools keep readable labels and full hit areas across layout boundaries', async ({ page }) => {
+  await open(page);
+  const bar = page.locator('.presentation-control-bar');
+  for (const width of [1470, 1320, 1201, 1200, 857, 761, 760, 501, 500, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    const metrics = await bar.evaluate(el => {
+      const buttons = [...el.querySelectorAll('[data-presentation-text-toolbar] .presentation-keynote-tool')];
+      const bounds = el.getBoundingClientRect();
+      const pass = el.querySelector('.presentation-pass-controls').getBoundingClientRect();
+      const invalid = buttons.filter(button => {
+        const rect = button.getBoundingClientRect();
+        const text = button.lastElementChild.getBoundingClientRect();
+        const overlaps = other => other.left < rect.right - 1 && other.right > rect.left + 1
+          && other.top < rect.bottom - 1 && other.bottom > rect.top + 1;
+        return rect.width < 43.9 || rect.height < 43.9 || text.height < 11
+          || text.left < rect.left || text.right > rect.right || text.bottom > rect.bottom
+          || rect.left < bounds.left || rect.right > bounds.right || overlaps(pass)
+          || buttons.some(item => item !== button && overlaps(item.getBoundingClientRect()));
+      });
+      return { invalid: invalid.map(b => b.textContent.trim()), count: buttons.length, height: bounds.height };
+    });
+    expect(metrics.invalid, String(width)).toEqual([]);
+    expect(metrics.count).toBe(9);
+    if (width === 1470) expect(metrics.height).toBeLessThanOrEqual(68);
+  }
+});
+
+test('editing keys skip disabled history, respect search input and keep the active tool distinct', async ({ page }) => {
+  await open(page);
+  const toolbar = page.locator('[data-presentation-text-toolbar]');
+  const tool = label => toolbar.getByLabel(label, { exact: true });
+  const shape = tool('Shape');
+  const color = () => shape.evaluate(el => getComputedStyle(el).backgroundColor);
+  const original = await color();
+  await tool('Add text box').press('ArrowLeft');
+  await expect(tool('Style')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(tool('Add text box')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(shape).toBeFocused();
+  await shape.hover();
+  await page.keyboard.press('ArrowDown');
+  const search = toolbar.locator('[data-presentation-shape-menu] [data-presentation-asset-search]');
+  await expect(search).toBeFocused();
+  await expect.poll(color).toBe('rgb(28, 60, 52)');
+  await search.fill('rect');
+  await search.press('ArrowLeft');
+  await expect(search).toBeFocused();
+  await search.press('Escape');
+  await expect(shape).toBeFocused();
+  await shape.press('Enter');
+  await toolbar.locator('[data-presentation-shape-menu] [data-presentation-add-shape]').first().click();
+  await expect.poll(color).toBe('rgb(28, 60, 52)');
+  await page.keyboard.press('Escape');
+  await expect.poll(color).toBe(original);
+  await expect(page.locator('.presentation-slide-cover')).toBeVisible();
+});
+
 test('slide actions duplicate the current slide without requiring a text selection; visible history restores deletion', async ({page}) => {
   await open(page);
   await page.locator('[data-presentation-goto="1"]').click();

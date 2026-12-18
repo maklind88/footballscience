@@ -429,7 +429,7 @@ export function createPresentationModeRenderer(options = {}) {
     }
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor || model.accentColor });
     return `
-      <section class="presentation-editor-strip presentation-text-toolbar" data-presentation-text-toolbar aria-label="Text tools">
+      <section class="presentation-editor-strip presentation-text-toolbar" data-presentation-text-toolbar aria-label="Slide editing tools">
         ${renderToolbarButton("Text", "text", "data-presentation-add-text-box title=\"Add text box\" aria-label=\"Add text box\"", { iconLabel: "A" })}
         ${renderShapeMenu(model)}
         ${renderSymbolMenu()}
@@ -437,8 +437,8 @@ export function createPresentationModeRenderer(options = {}) {
         ${renderColorMenu(style)}
         ${renderStyleMenu(style)}
         <div class="presentation-history-controls" role="group" aria-label="Edit history">
-          ${renderToolbarButton("Undo", "undo", `data-presentation-undo aria-label="Undo" title="Undo" ${model.canUndo ? "" : "disabled"}`)}
-          ${renderToolbarButton("Redo", "redo", `data-presentation-redo aria-label="Redo" title="Redo" ${model.canRedo ? "" : "disabled"}`)}
+          ${renderToolbarButton("Undo", "undo", `data-presentation-undo aria-label="Undo" aria-keyshortcuts="Meta+Z Control+Z" title="Undo (⌘Z / Ctrl+Z)" ${model.canUndo ? "" : "disabled"}`)}
+          ${renderToolbarButton("Redo", "redo", `data-presentation-redo aria-label="Redo" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y" title="Redo (⇧⌘Z / Ctrl+Shift+Z)" ${model.canRedo ? "" : "disabled"}`)}
         </div>
 
       </section>

@@ -11,31 +11,119 @@
 .is-organized .presentation-control-brand strong { font: 600 12px/1.2 system-ui; letter-spacing: -.15px; white-space: nowrap; }
 .is-organized .presentation-control-brand small { color: #8c9fa9; font: 400 10px/1.2 system-ui; }
 .is-organized .presentation-control-brand .presentation-logo-corner { width: 26px; height: 32px; padding: 0; box-shadow: none; }
-.is-organized .presentation-control-edit-slot { grid-area: edit; min-width: 0; min-height: 44px; justify-content: flex-start; }
-.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
-  position: static; top: auto; left: auto; transform: none; width: auto; max-width: 100%;
-  flex-wrap: nowrap; justify-content: flex-start; align-items: center;
-  overflow: visible; gap: 0; padding: 0; border: 0; border-radius: 0;
-  background: transparent; box-shadow: none; backdrop-filter: none;
+/* Use the actual space between the meeting title and slide commands.
+   Keep popovers positioned against the bar, outside the grid's sizing. */
+.is-organized .presentation-control-edit-slot {
+  grid-area: edit;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
 }
-.presentation-control-bar.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-tool {
-  display: grid; place-items: center; grid-template-rows: 21px auto;
-  width: 44px; min-width: 44px; min-height: 44px; gap: 3px; padding: 4px;
-  border: 1px solid transparent; border-radius: 7px; background: transparent;
-  color: #bccbd4; box-shadow: none; cursor: pointer;
+.presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
+  --tool-divider: 18px;
+  --tool-size: 23px;
+  --tool-label: 12px;
+  position: static;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) var(--tool-divider) repeat(3, minmax(0, 1fr)) var(--tool-divider) minmax(88px, 1.65fr);
+  grid-auto-rows: 48px;
+  align-items: center;
+  width: min(100%, 664px);
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
-.presentation-control-bar.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-tool:hover { color: #fff; background: #ffffff0b; }
-.is-organized details[open] > .presentation-keynote-tool { color: #a8efc6; border-color: #8bedb52e; background: #8bedb512; }
-.presentation-control-bar.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-tool > span:not(.presentation-keynote-icon) {
-  position: static; width: auto; height: auto; margin: 0; overflow: visible;
-  clip: auto; color: inherit; font: 500 10px/1.2 system-ui;
+.presentation-control-bar.is-organized .presentation-text-toolbar > * { min-width: 0; }
+.presentation-control-bar.is-organized .presentation-text-toolbar::before,
+.presentation-control-bar.is-organized .presentation-text-toolbar::after {
+  content: "";
+  width: 1px;
+  height: 28px;
+  background: #b4d5e433;
+  justify-self: center;
+  grid-row: 1;
+  grid-column: 5;
+}
+.presentation-control-bar.is-organized .presentation-text-toolbar::after { grid-column: 9; }
+.is-organized .presentation-history-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 100%;
+}
+
+.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  grid-template-rows: var(--tool-size) 14px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  gap: 3px;
+  color: #dfebf1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+.is-organized .presentation-text-toolbar > .presentation-tool-popover { height: 100%; }
+.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool > span:last-child {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+  color: inherit;
+  font: 550 var(--tool-label)/14px system-ui;
+  text-transform: none;
+  letter-spacing: -.1px;
+}
+.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:is(:hover, :focus-visible):where(:not(:disabled)) {
+  color: #fff;
+  background: #ffffff10;
+}
+.presentation-control-bar.is-organized .presentation-text-toolbar details[open] > .presentation-keynote-tool,
+.is-shape-tool-active .presentation-control-bar.is-organized .presentation-text-toolbar [data-presentation-shape-menu] > .presentation-keynote-tool {
+  color: #b4fbd5;
+  border-color: #83eeb866;
+  background: #1c3c34;
+}
+.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:focus-visible {
+  outline: 2px solid #91edb6;
+  outline-offset: -2px;
+}
+.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:disabled {
+  color: #80939f;
+  background: transparent;
+  opacity: 1;
+  cursor: default;
 }
 .presentation-keynote-icon.has-svg { position: static; display: inline-flex; flex: 0 0 20px; width: 20px; height: 20px; align-items: center; justify-content: center; color: inherit; }
 .presentation-keynote-icon.has-svg svg { display: block; width: 20px; height: 20px; }
 .presentation-keynote-icon.has-svg::before, .presentation-keynote-icon.has-svg::after { content: none; }
-.is-organized .presentation-history-controls { display: flex; align-items: center; padding-left: 8px; margin-left: 8px; border-left: 1px solid #ffffff16; }
-.presentation-control-bar.is-organized .presentation-history-controls .presentation-keynote-tool { width: 28px; min-width: 28px; }
-.presentation-control-bar.is-organized .presentation-history-controls .presentation-keynote-tool > span:last-child { font-size: 9px; }
+.is-organized .presentation-text-toolbar .presentation-keynote-icon.has-svg,
+.is-organized .presentation-text-toolbar .presentation-keynote-icon.has-svg svg {
+  width: var(--tool-size);
+  height: var(--tool-size);
+}
+.is-organized .presentation-history-controls { --tool-size: 20px; }
+.is-organized .presentation-text-toolbar > button .has-svg { color: #8ed3ff; }
+.is-organized [data-presentation-shape-menu] > summary .has-svg { color: #81cdfc; }
+.is-organized [data-presentation-symbol-menu] > summary .has-svg { color: #ffd584; }
+.is-organized [data-presentation-players-menu] > summary .has-svg { color: #85e7b5; }
+.is-organized [data-presentation-motion-menu] > summary .has-svg { color: #c2abff; }
+.is-organized [data-presentation-style-menu] > summary .has-svg { color: #9cdeec; }
 .is-organized .presentation-pass-controls { grid-area: pass; justify-content: flex-end; align-items: center; flex-wrap: nowrap; overflow: visible; gap: 6px; padding: 0; border: 0; }
 .presentation-control-bar.is-organized .presentation-tool-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 10px; border: 1px solid #ffffff15; border-radius: 7px; background: #ffffff04; color: #d3dfe6; font: 550 11px/1.2 system-ui; white-space: nowrap; }
 .presentation-control-bar.is-organized .presentation-tool-button:hover { background: #ffffff0e; }
@@ -54,7 +142,6 @@
 .is-organized .presentation-date-picker-button { width: 22px; height: 24px; border: 0; outline: none; box-shadow: none; background: transparent; color: #a5b8c2; }
 .is-organized :is(button,summary,input):focus-visible { outline: 2px solid #91edb6; outline-offset: 3px; }
 .is-organized button:disabled { opacity: .32; cursor: default; }
-.is-organized .presentation-tool-popover-panel { left: 0; transform: none; }
 @media (max-width: 1200px) {
   .presentation-control-bar.is-organized { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "brand actions" "edit pass"; gap: 6px 16px; }
   .is-organized .presentation-control-actions { padding-left: 0; border-left: 0; }
@@ -66,19 +153,43 @@
   .is-organized .presentation-control-actions .is-primary { min-width: 78px; }
   .is-organized .presentation-pass-controls { justify-content: flex-start; gap: 6px; }
   .is-organized .presentation-control-edit-slot { border-top: 1px solid #ffffff12; padding-top: 6px; }
-  .is-organized .presentation-control-edit-slot .presentation-text-toolbar { position: static; width: 100%; flex-wrap: wrap; gap: 0; }
-  .presentation-control-bar.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-tool { width: 38px; min-width: 38px; padding: 3px 1px; }
-  .is-organized .presentation-history-controls { padding-left: 3px; margin-left: 3px; }
   .is-organized .presentation-tool-popover { position: static; }
   .is-organized .presentation-tool-popover .presentation-tool-popover-panel { max-width: 100%; }
 }
 .presentation-control-bar.is-organized :is(.presentation-insert-button,.presentation-theme-button) { min-width: 72px; box-shadow: none; }
 .presentation-control-bar.is-organized .presentation-theme-button strong { font: inherit; }
-@media (max-width: 600px) {
-  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
-  .is-organized .presentation-history-controls { grid-column: span 2; justify-content: center; gap: 4px; padding: 0; margin: 0; border: 0; }
-  .presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool { width: 100%; min-width: 0; min-height: 44px; }
-  .presentation-control-bar.is-organized .presentation-history-controls .presentation-keynote-tool { width: 44px; }
+/* Compact rows retain their labels and don't borrow height from the slide. */
+@media (min-width: 761px) and (max-width: 1200px) {
+  .is-organized .presentation-control-edit-slot { justify-content: flex-start; }
+}
+@media (max-width: 1200px) {
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
+    grid-auto-rows: 44px;
+    --tool-size: 21px;
+  }
+}
+@media (max-width: 910px), (min-width: 1201px) and (max-width: 1300px) {
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
+    --tool-divider: 8px;
+    --tool-label: 11px;
+  }
+}
+@media (min-width: 761px) and (max-width: 818px) {
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
+    --tool-divider: 2px;
+    --tool-label: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    row-gap: 4px;
+  }
+  .is-organized .presentation-text-toolbar > * { grid-column: span 5; }
+  .is-organized .presentation-text-toolbar > :is([data-presentation-motion-menu],[data-presentation-color-menu],[data-presentation-style-menu]) { grid-column: span 4; }
+  .is-organized .presentation-text-toolbar > .presentation-history-controls { grid-column: span 8; }
+  .presentation-control-bar.is-organized .presentation-text-toolbar::before,
+  .presentation-control-bar.is-organized .presentation-text-toolbar::after { content: none; }
 }
 
 /* Slide commands use distinct silhouettes, equal hit targets and accessible names. */

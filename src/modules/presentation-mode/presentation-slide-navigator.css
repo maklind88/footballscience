@@ -58,6 +58,24 @@
   pointer-events: none;
 }
 .presentation-slide-tabs button > * { pointer-events: none; }
+.presentation-slide-hover {
+  position: fixed;
+  z-index: 20;
+  width: calc(var(--mini-width) * 1px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  border-radius: 7px;
+  background: #111a21;
+  box-shadow: 0 0 0 4px #14212b, 0 0 0 5px #a4bfce52, 0 14px 38px #0007;
+  opacity: 0;
+}
+.presentation-slide-hover[data-ready] { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .presentation-slide-hover[data-ready] { animation: slide-hover-in .12s ease-out; }
+  @keyframes slide-hover-in { from { opacity: 0; } }
+}
 .presentation-slide-tabs span, .presentation-slide-results span {
   color: #91a7b5;
   font: 600 10px/1.2 system-ui;

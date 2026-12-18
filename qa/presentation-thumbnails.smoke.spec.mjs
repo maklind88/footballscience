@@ -61,6 +61,7 @@ async function open(page, useVideo = false) {
     window.controller = createPresentationModeController({
       documentRef: document, win: window, renderer: createPresentationModeRenderer(),
       getTodayValue: () => date, getDraftScope: () => "preview",
+      isEditableTarget: target => Boolean(target.closest("input, textarea, select, [contenteditable=true]")),
       readJson: (key, fallback) => JSON.parse(localStorage.getItem(key)) ?? fallback,
       writeJson: (key, value) => { window.writes++; localStorage.setItem(key, JSON.stringify(value)); },
       localMediaStore: { resolve: async () => ({ status: "ready", file }) },
@@ -124,4 +125,96 @@ test("thumbnails reflect live drafts, deliberate clearing and redraws without co
   await page.locator("[data-presentation-next]").click();
   await expect.poll(() => content(tile(page, "a"), ".presentation-info-body")).toBe("");
   await expect(body).toHaveValue("Close the centre");
+});
+
+test("hover shows the actual slide without navigating, blurring or saving a draft", async ({ page }) => {
+  await open(page);
+  const a = tile(page, "a").locator("..");
+  const b = tile(page, "b").locator("..");
+  const preview = page.locator(".presentation-slide-hover");
+  await a.click();
+  const body = page.locator("[data-presentation-stage] .presentation-info-body");
+  await body.fill("Still editing");
+  const writes = await page.evaluate(() => window.writes);
+  await a.hover();
+  await expect(preview).toHaveAttribute("data-ready", "true");
+  await expect.poll(() => content(preview, ".presentation-info-body")).toBe("Still editing");
+  await body.press("End");
+  await page.keyboard.type(" here");
+  await expect.poll(() => content(preview, ".presentation-info-body")).toBe("Still editing here");
+  await b.hover();
+  await expect.poll(() => content(preview, ".presentation-info-body")).toBe("Close the centre");
+  const box = await preview.boundingBox();
+  expect(box.width).toBeGreaterThan(350);
+  expect(box.y + box.height).toBeLessThan((await b.boundingBox()).y);
+  await expect(body).toBeFocused();
+  await expect(a).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await expect(body).toHaveValue("Still editing here");
+  expect(await page.evaluate(() => window.writes)).toBe(writes);
+  await a.hover();
+  await expect(preview).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(preview).toHaveCount(0);
+  await b.hover();
+  await expect(preview).toBeVisible();
+  await b.click();
+  await expect(preview).toHaveCount(0);
+  await expect(body).toHaveValue("Close the centre");
+});
+
+test("hover stays in the viewport and respects finder filtering, clicks and close", async ({ page }) => {
+  await open(page);
+  await page.locator("[data-slide-jump]").click();
+  const search = page.getByRole("searchbox");
+  const preview = page.locator(".presentation-slide-hover");
+  for (const width of [1470, 890, 390]) {
+    await page.setViewportSize({ width, height: 690 });
+    const row = page.locator('.presentation-slide-results [data-slide-key="a"]');
+    await row.hover();
+    await expect(preview).toBeInViewport({ ratio: 0.99 });
+    const rect = await preview.boundingBox();
+    const anchor = await row.boundingBox();
+    expect(rect.x + rect.width <= anchor.x || rect.x >= anchor.x + anchor.width ||
+      rect.y + rect.height <= anchor.y || rect.y >= anchor.y + anchor.height).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+    await expect(search).toBeFocused();
+    await page.mouse.move(0, 0);
+  }
+  await page.locator('.presentation-slide-results [data-slide-key="b"]').hover();
+  await expect(preview).toBeVisible();
+  await search.fill("Point 34");
+  await expect(preview).toHaveCount(0);
+  const result = page.locator(".presentation-slide-results button:visible");
+  await result.hover();
+  await expect.poll(() => content(preview, ".presentation-info-title")).toBe("Point 34");
+  await result.click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toContainText("Point 34");
+});
+
+test("hover cancels on drag, redraw, scroll and touch", async ({ page }) => {
+  await open(page);
+  const tab = tile(page, "a").locator("..");
+  const preview = page.locator(".presentation-slide-hover");
+  await tab.hover();
+  await expect(preview).toBeVisible();
+  await page.mouse.down();
+  await expect(preview).toHaveCount(0);
+  await page.mouse.move(10, 10);
+  await page.mouse.up();
+  await tab.hover();
+  await expect(preview).toBeVisible();
+  await page.evaluate(() => window.controller.render());
+  await expect(preview).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await tab.hover();
+  await expect(preview).toBeVisible();
+  await page.locator(".presentation-slide-tabs").evaluate(el => { el.scrollLeft += 50; });
+  await expect(preview).toHaveCount(0);
+  await tab.dispatchEvent("pointermove", { pointerType: "touch" });
+  await page.waitForTimeout(350);
+  await expect(preview).toHaveCount(0);
 });

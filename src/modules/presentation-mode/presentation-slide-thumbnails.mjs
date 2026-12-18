@@ -2,6 +2,7 @@ import { displayFragment } from "./presentation-display-fragment.mjs";
 import { fitAudienceTactics } from "./presentation-display-tactics.mjs";
 import { fitPresentationText, sizePresentationStage } from "./presentation-stage-layout.mjs";
 import { textValue } from "./presentation-text-editing.mjs";
+import { bindSlideHover } from "./presentation-slide-hover.mjs";
 
 // Constructed sheets cannot contain @import. Flatten the already-loaded, same-origin
 // rules once per source sheet and share that copy across slides and redraws.
@@ -167,14 +168,12 @@ function withDrafts(root, slide) {
 
 export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
   let root, model, strip, finder, timer, editedDeck;
-  const visible = new Map();
+  const visible = new Set();
   const indices = new Map();
   const markup = new Map();
   const frames = new Map();
 
-  function paint(tile, view) {
-    const index = indices.get(tile.parentElement.dataset.slideKey);
-    if (index == null) return;
+  function paint(index, view) {
     if (!markup.has(index)) {
       const active = index === model.slideIndex;
       const slide = active && editedDeck ? refreshSlide(model.slides[index], editedDeck) : model.slides[index];
@@ -187,12 +186,26 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     view.paint(markup.get(index));
   }
 
+  function mountTile(tile, key) {
+    const index = indices.get(key);
+    const slide = model?.slides[index];
+    if (!slide) return;
+    const view = createTile(tile, slide.systemKind || slide.type, frames);
+    const item = { index, view };
+    visible.add(item);
+    paint(index, view);
+    return () => {
+      view.remove();
+      visible.delete(item);
+    };
+  }
+
   function observe(container) {
     if (!container || !win?.IntersectionObserver) return;
-    const mounted = new Set();
+    const stopHover = bindSlideHover(container, root, mountTile);
+    const mounted = new Map();
     function unmount(tile) {
-      visible.get(tile)?.remove();
-      visible.delete(tile);
+      mounted.get(tile)?.();
       mounted.delete(tile);
     }
     const observer = new win.IntersectionObserver(entries => {
@@ -201,16 +214,15 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
         if (!container.contains(tile)) continue;
         if (!isIntersecting) { unmount(tile); continue; }
         if (mounted.has(tile)) continue;
-        const slide = model?.slides[indices.get(tile.parentElement.dataset.slideKey)];
-        if (!slide) continue;
-        const view = createTile(tile, slide.systemKind || slide.type, frames);
-        mounted.add(tile);
-        visible.set(tile, view);
-        paint(tile, view);
+        mounted.set(tile, mountTile(tile, tile.parentElement.dataset.slideKey));
       }
     }, { root: container, rootMargin: "60px" });
     container.querySelectorAll(".presentation-slide-mini").forEach(tile => observer.observe(tile));
-    return () => { observer.disconnect(); mounted.forEach(unmount); };
+    return () => {
+      stopHover();
+      observer.disconnect();
+      mounted.forEach(dispose => dispose?.());
+    };
   }
 
   function observeList(list) {
@@ -248,8 +260,8 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     if (timer) win.clearTimeout(timer);
     timer = win.setTimeout(() => {
       timer = null;
-      for (const [tile, view] of visible) {
-        if (indices.get(tile.parentElement.dataset.slideKey) === index) paint(tile, view);
+      for (const item of visible) {
+        if (item.index === index) paint(index, item.view);
       }
     }, 140);
   }

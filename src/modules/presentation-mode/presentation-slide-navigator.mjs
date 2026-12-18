@@ -8,7 +8,7 @@ function renderTab(slide, index, active, escape) {
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
     data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
     data-presentation-slide-read-only="${Boolean(slide.readOnly)}" draggable="${!slide.readOnly}"
-    aria-label="${escape(`Go to ${slide.label}`)}" title="${escape(hint)}">
+    aria-label="${escape(`Go to ${slide.label}`)}" aria-description="${escape(hint)}">
     <i class="presentation-slide-mini" aria-hidden="true" inert style="--mini-bg:${escape(slide.style?.backgroundColor || "#27333b")}"></i>
     <span>${String(index + 1).padStart(2, "0")}</span>
     <strong>${escape(slide.label)}</strong>
@@ -41,7 +41,7 @@ export function updateSlideTabTitle(root, input, label) {
   tab.dataset.slideTitle = title;
   tab.querySelector("strong").textContent = label;
   tab.setAttribute("aria-label", `Go to ${label}`);
-  tab.title = `Drag to reorder ${title}`;
+  tab.setAttribute("aria-description", `Drag to reorder ${title}`);
 }
 
 export function revealActiveSlide(root) {

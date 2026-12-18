@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "providerId": "sam2.1-hiera-tiny",
-  "providerVersion": "1.3.2",
+  "providerVersion": "1.3.3",
   "displayName": "Football Science SAM 2.1 Object Tracker",
   "protocol": "football-science-tracking-v1",
   "approval": {
@@ -49,7 +49,7 @@
       "darwin": 8,
       "linux": 0
     },
-    "providerSha256": "a38184e0289fec9f09c36c6a29525d1fca3b71575b018608749ccf7fbaf1a404",
-    "dependencyPolicySha256": "a6e613f90095d066f7bbb7bf7edf8f55a2dda2a37c0d63d74a2fbc3e5b75e057"
+    "providerSha256": "871a2d8ac63fb112542153dd489cc47d34a8c34f4811605dfd28a7259fcb61db",
+    "dependencyPolicySha256": "bb6dd9bb9ec0aeea6930ca1b92fb69f7a6e352107d2118e40483eb76c2edaba1"
   }
 }

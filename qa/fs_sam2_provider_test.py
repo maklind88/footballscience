@@ -3,11 +3,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVIDER = ROOT / "desktop/local-video-app/tracking-providers/sam2/provider"
 sys.path.insert(0, str(PROVIDER))
 
+from football_science_sam2.cli import _approved_hydra_version
 from football_science_sam2.media import prompt_frame_index
 from football_science_sam2.protocol import ProviderError, normalize_batch_request, normalize_request, read_request
 from football_science_sam2.resident_worker import WORKER_PROTOCOL, parse_worker_job
@@ -39,6 +42,15 @@ def observation(frame_index, x=0.4, confidence=0.95):
         "groundY": 0.56,
         "confidence": confidence,
     }
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_hydra_must_match_the_approved_policy(self):
+        with patch.dict(sys.modules, {"hydra": SimpleNamespace(__version__="1.3.8")}):
+            self.assertEqual(_approved_hydra_version(), "1.3.8")
+        with patch.dict(sys.modules, {"hydra": SimpleNamespace(__version__="1.3.4")}):
+            with self.assertRaisesRegex(ProviderError, "Hydra Core"):
+                _approved_hydra_version()
 
 
 class ProtocolTests(unittest.TestCase):

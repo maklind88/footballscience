@@ -21,7 +21,7 @@ test("approved SAM 2 provider assets and install plan are immutable", async () =
   ), "utf8"));
   expect(manifest).toMatchObject({
     providerId: "sam2.1-hiera-tiny",
-    providerVersion: "1.3.2",
+    providerVersion: "1.3.3",
     protocol: "football-science-tracking-v1",
     approval: { status: "approved-local-optional", networkAtInference: false, redistributeUpstreamAssets: false },
     upstream: {
@@ -41,7 +41,7 @@ test("approved SAM 2 provider assets and install plan are immutable", async () =
       executionMode: "resident-worker-v1",
       deviceDefaults: { darwin: "cpu", linux: "auto" },
       cpuThreadDefaults: { darwin: 8, linux: 0 },
-      providerSha256: "a38184e0289fec9f09c36c6a29525d1fca3b71575b018608749ccf7fbaf1a404",
+      providerSha256: "871a2d8ac63fb112542153dd489cc47d34a8c34f4811605dfd28a7259fcb61db",
       dependencyPolicySha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     },
   });
@@ -62,7 +62,7 @@ test("approved SAM 2 provider assets and install plan are immutable", async () =
     deviceDefaults: { darwin: "cpu", linux: "auto" },
     cpuThreadDefaults: { darwin: 8, linux: 0 },
   });
-  expect(plan.installDir).toContain(".football-science/tracking-providers/sam2.1-hiera-tiny-1.3.2");
+  expect(plan.installDir).toContain(".football-science/tracking-providers/sam2.1-hiera-tiny-1.3.3");
   expect(plan.runtime.dependencyPolicySha256).toBe(manifest.runtime.dependencyPolicySha256);
 });
 
@@ -83,7 +83,7 @@ test("approved SAM 2 dependency policy is complete and manifest-bound", async ()
   const torchRequirements = await fs.readFile(path.join(moduleDir, "torch-requirements.txt"), "utf8");
   const constraints = await fs.readFile(path.join(moduleDir, "runtime-constraints.txt"), "utf8");
 
-  expect(runtimeRequirements).toContain("hydra-core==1.3.4");
+  expect(runtimeRequirements.split(/\r?\n/).filter(line => /^hydra[-_]core\b/i.test(line))).toEqual(["hydra-core==1.3.8"]);
   expect(runtimeRequirements.split(/\r?\n/).filter(line => /^pillow\b/i.test(line))).toEqual(["pillow==13.0.0"]);
   expect(torchRequirements).toContain("torch==2.13.0");
   expect(torchRequirements).toContain("torchvision==0.28.0");
@@ -146,7 +146,7 @@ test("packaged provider activates only for an exact verified install marker", as
       command: paths.python,
       engineName: "sam2.1-hiera-tiny",
       displayName: "Football Science SAM 2.1 Object Tracker",
-      engineVersion: "1.3.2",
+      engineVersion: "1.3.3",
       providerExecutionFingerprintSha256: runtime.sam2ProviderExecutionFingerprintSha256(paths.manifest),
     });
     expect(runtime.sam2ProviderExecutionFingerprintSha256(paths.manifest)).toMatch(/^[a-f0-9]{64}$/);

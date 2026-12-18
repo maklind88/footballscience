@@ -101,9 +101,9 @@ Install after reviewing `tracking-providers/sam2/THIRD_PARTY_NOTICES.md`:
 npm --prefix desktop/local-video-app run tracking:install -- --accept-license
 ```
 
-SAM 2 provider 1.3.2 requires Python 3.11 or 3.12 for Pillow 13.0.0. Run the installer once on each tracking device after updating the companion. Its default versioned folder keeps older installations separate. Avoid `--force` when upgrading. If you use `FS_SAM2_INSTALL_DIR`, choose a new directory for this version and configure the companion to use it.
+SAM 2 provider 1.3.3 requires Python 3.11 or 3.12 and pins Hydra Core 1.3.8 and Pillow 13.0.0. Publishing the web app does not update tracking devices. Run the installer once on each tracking device after updating the companion. Its default versioned folder keeps older installations separate. Avoid `--force` when upgrading. If you use `FS_SAM2_INSTALL_DIR`, choose a new directory for this version and configure the companion to use it.
 
-Verify that preflight reports provider 1.3.2 and Pillow 13.0.0, then run the synthetic video test.
+Verify that preflight reports provider 1.3.3, `hydraCore` 1.3.8 and Pillow 13.0.0, then run the synthetic video test.
 
 ```bash
 npm --prefix desktop/local-video-app run tracking:preflight

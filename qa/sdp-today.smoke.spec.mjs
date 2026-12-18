@@ -78,10 +78,11 @@ test("First conversation, personal brief and recap use only the selected person'
     document.body.classList.add("is-dark-mode");
     document.body.dataset.themeMode = "dark";
   });
-  await root.evaluate(async el => {
-    const changes = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
-    await Promise.allSettled(changes.map(a => a.finished));
-  });
+  // A theme switch can replace transitions. Observe the currently rendered subtree.
+  await expect(root).toHaveCSS("--sd-paper", "#1a2a3b");
+  await expect.poll(() => root.evaluate(el =>
+    el.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition).length
+  )).toBe(0);
   await shot(page, root, "dark");
   await page.evaluate(() => {
     document.body.classList.remove("is-dark-mode");

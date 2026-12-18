@@ -1077,7 +1077,8 @@ export function createSetPiecesRoomController(options = {}) {
         }
         if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
           event.preventDefault();
-          const choices = [...presentationVariantMenu.querySelectorAll?.(".spr-present-variant-option")];
+          const choices = Array.from(presentationVariantMenu.querySelectorAll?.(".spr-present-variant-option") || []);
+          if (!choices.length) return;
           const activeIndex = Math.max(0, choices.findIndex((choice) => choice.classList.contains("is-active")));
           const focusedIndex = choices.indexOf(documentRef.activeElement);
           let nextIndex = focusedIndex < 0 ? activeIndex : focusedIndex;

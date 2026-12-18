@@ -230,7 +230,9 @@ test("Set Pieces editor gives the pitch the viewport and anchors compact playbac
   await expect(page.getByRole("checkbox", { name: "Previous phase" })).toBeVisible();
   await expect(page.locator(".spr-board-toggle span")).toHaveText("Previous phase");
   await expect(page.locator(".spr-board-toggle span")).toBeVisible();
-  await page.setViewportSize({ width: 1470, height: 772 });
+  // Here opening details takes the available pitch from wide to natural aspect.
+  // At 772px the open layout is within a pixel of the wide-projection threshold.
+  await page.setViewportSize({ width: 1470, height: 820 });
 
   await page.locator("[data-set-piece-player-picker] summary").click();
   await expect(page.getByRole("menuitemcheckbox", { name: /QA Training Guest/ })).toHaveCount(0);
@@ -298,11 +300,13 @@ test("Set Pieces editor gives the pitch the viewport and anchors compact playbac
   await page.getByRole("button", { name: "Close details" }).click();
   await expect(page.locator(".spr-inspector")).toBeHidden();
   await expect(page.getByRole("button", { name: "Toggle details" })).toBeFocused();
+  await expect(page.locator(".spr-board-row")).toHaveClass(/is-wide-projection-active/);
   const restoredLayout = await readEditorLayout();
   expect(Math.abs(restoredLayout.editor.width - collapsedLayout.editor.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(restoredLayout.stage.top - collapsedLayout.stage.top)).toBeLessThanOrEqual(1);
   expect(Math.abs(restoredLayout.stage.width - collapsedLayout.stage.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(restoredLayout.stage.width - restoredLayout.slot.width)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1470, height: 772 });
 
   await page.locator('[data-set-piece-action="toggle-library"]').click();
   const library = page.getByRole("complementary", { name: "Set piece library" });

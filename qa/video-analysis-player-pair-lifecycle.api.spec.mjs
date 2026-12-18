@@ -69,7 +69,7 @@ test("Body Motion selects one player and reopens its own transient result withou
   const h = await harness({ inspect: async () => ({ bodyMotionAvailable: true }), analyzeBody: async request => {
     calls++;
     expect(request.prompt).toMatchObject({ startMs: 0, endMs: 15000, angleId: "video" });
-    return [{ atMs: 0, joints: [[11, .2, .3], [13, .3, .4], [15, .4, .5]] }];
+    return { track:results("video")[0], frames:[{ atMs: 0, joints: [[11, .2, .3], [13, .3, .4], [15, .4, .5]] }] };
   } });
   const before = JSON.stringify(h.state);
   h.click(h.bodyToggle); await settle();
@@ -82,6 +82,17 @@ test("Body Motion selects one player and reopens its own transient result withou
   h.click(h.bodyToggle); h.click(h.bodyToggle); await settle();
   expect(calls).toBe(1);
   expect(JSON.stringify(h.state)).toBe(before);
+  h.close();
+});
+
+test("Body Motion rejects an old camera track and never reuses it for replay", async () => {
+  const h = await harness({ inspect:async () => ({ bodyMotionAvailable:true }),
+    analyzeBody:async () => ({ track:results("wrong")[0],frames:[] }) });
+  h.click(h.bodyToggle); await settle();
+  h.point(500,280); await settle();
+  expect(h.output.textContent).toContain("different video or camera");
+  h.click(h.bodyToggle); h.click(h.bodyToggle); await settle();
+  expect(h.output.textContent).toBe("Select a player");
   h.close();
 });
 

@@ -19,7 +19,7 @@ export function validBodyMotionFrames(frames, startMs, endMs) {
 }
 
 export function bodyMotionAt(frames, atMs) {
-  if (!frames.length || atMs < frames[0].atMs - 90 || atMs > frames.at(-1).atMs + 90) return null;
+  if (!Number.isFinite(atMs) || !frames.length || atMs < frames[0].atMs - 90 || atMs > frames.at(-1).atMs + 90) return null;
   let low = 0, high = frames.length - 1;
   while (low < high) {
     const mid = (low + high) >>> 1;
@@ -27,6 +27,16 @@ export function bodyMotionAt(frames, atMs) {
     else high = mid;
   }
   const next = frames[low], previous = frames[low - 1];
+  // SAM samples at 6.25 Hz. Only blend joints supported on both sides of a short interval.
+  if (previous && previous.atMs < atMs && atMs < next.atMs && next.atMs - previous.atMs <= 180) {
+    const ratio = (atMs - previous.atMs) / (next.atMs - previous.atMs);
+    const joints = [];
+    for (const [id,x,y] of previous.joints) {
+      const point = next.joints.find(p => p[0] === id);
+      if (point) joints.push([id, x + (point[1]-x)*ratio, y + (point[2]-y)*ratio]);
+    }
+    return joints.length >= 3 ? joints : null;
+  }
   const nearest = previous && atMs - previous.atMs < next.atMs - atMs ? previous : next;
   return Math.abs(nearest.atMs - atMs) <= 90 ? nearest.joints : null;
 }

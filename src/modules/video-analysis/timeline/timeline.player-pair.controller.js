@@ -1,6 +1,6 @@
-import { inspectLocalTrackingProvider, trackLocalBodyMotion, trackLocalObjects } from "../services/localTrackingService.js";
+import { inspectLocalTrackingProvider, trackLocalBodyReplay, trackLocalObjects } from "../services/localTrackingService.js";
 import { BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
-import { bodyOverlay, pairReplayFrame } from "../services/replayFrames.js";
+import { bodyOverlay, bodyReplayFrame, pairReplayFrame } from "../services/replayFrames.js";
 import { openPitchReplay } from "./timeline.pitch-replay.js";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { activeMediaAngle, activeMediaReference, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
@@ -28,7 +28,8 @@ export function playerPairContext(state, clipId, range, context = {}) {
 export function createPlayerPairCache() {
   const entries = new Map();
   return {
-    get(context) { const entry = entries.get(context?.key); return entry?.file === context?.file ? entry.tracks : null; },
+    get(context) { const entry = entries.get(context?.key); return entry && entry.file === context?.file ? entry.tracks : null; },
+    remove(context) { entries.delete(context?.key); },
     set(context, tracks) {
       entries.delete(context.key);
       entries.set(context.key, { file: context.file, tracks });
@@ -38,7 +39,7 @@ export function createPlayerPairCache() {
 }
 
 export function createPlayerPairController({ dialog, clipId, getState, getRange, getContext = () => ({}), cache, bodyCache,
-  inspect = inspectLocalTrackingProvider, track = trackLocalObjects, analyzeBody = trackLocalBodyMotion, loadCalibration = loadPairCalibration }) {
+  inspect = inspectLocalTrackingProvider, track = trackLocalObjects, analyzeBody = trackLocalBodyReplay, loadCalibration = loadPairCalibration }) {
   const win = dialog.ownerDocument.defaultView;
   const video = dialog.querySelector("[data-video-analysis-clip-preview]");
   const root = dialog.querySelector("[data-player-pair]");
@@ -47,7 +48,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   const bodyToggle = dialog.querySelector("[data-body-motion-toggle]");
   const options = root.querySelector("[data-fs-body-options]");
   const replay = dialog.querySelector("[data-fs-replay]");
-  let pitchDialog;
+  let pitchDialog, replayAfterSelection = false;
   const output = root.querySelector("[data-player-pair-status]");
   const retry = root.querySelector("[data-player-pair-retry]");
   const events = new win.AbortController();
@@ -77,6 +78,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
 
   function hide() {
     clearWork();
+    replayAfterSelection = false;
     enabled = false;
     root.hidden = true;
     toggle.setAttribute("aria-pressed", "false");
@@ -106,7 +108,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     const visibleBoxes = job && Math.abs(atMs - promptAtMs) > 50 ? [] : boxes;
     if (options) options.hidden = !motion || selecting || !!job;
     const { joints, trail } = motion && !selecting && !job
-      ? bodyOverlay(motion, atMs, options?.querySelector("select").value, options?.querySelector("input").checked)
+      ? bodyOverlay(motion.frames, atMs, options?.querySelector("select").value, options?.querySelector("input").checked)
       : { joints:null };
     drawPlayerPair(canvas, video, { points, joints, trail, boxes: visibleBoxes, distanceLabel: label });
     if (motion && !selecting && !job) status(joints ? "Body Motion" : "No reliable joints here");
@@ -134,6 +136,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     clearWork(); tracks = null; motion = null;
     video.pause();
     activeContext = context();
+    (body ? bodyCache : cache)?.remove?.(activeContext);
     if (!activeContext || video.readyState < 2) { status("Reconnect the original video"); paint(); return; }
     if (getRange().endMs - getRange().startMs > BODY_MOTION_MAX_MS
       || (body && activeContext.sourceRange.end - activeContext.sourceRange.start > BODY_MOTION_MAX_MS)) {
@@ -153,7 +156,12 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       paint(); return;
     }
     if (video.currentTime * 1000 >= activeContext.sourceRange.end - 160) video.currentTime = activeContext.sourceRange.start / 1000;
-    setSelecting(true); status(body ? "Select a player" : "Player 1 / 2"); paint();
+    setSelecting(true); status(selectionLabel()); paint();
+  }
+
+  function selectionLabel() {
+    if (!body) return "Player 1 / 2";
+    return replayAfterSelection ? "3D replay: select a player" : "Select a player";
   }
 
   async function run() {
@@ -177,16 +185,25 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     try {
       const request = { clipId, videoId: state.video?.id, videoRef: activeContext.reference, win, signal: controller.signal,
         onProgress(progress) {
-          if (!disposed && current === epoch) status(body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player")
-            : `Tracking ${Math.round(progress.ratio * 100)}%`);
+          if (disposed || current !== epoch) return;
+          const stage = body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player") : "Tracking";
+          status(`${stage} ${Math.round(progress.ratio * 100)}%`);
         },
       };
       const result = body ? await analyzeBody({ ...request, prompt: prompts[0] }) : await track({ ...request, prompts });
       if (disposed || current !== epoch || !sameContext(context())) return;
       if (body) {
+        const target = result?.track;
+        if (!target || target.clipId !== clipId || target.videoId !== state.video?.id
+          || target.metadata?.angleId !== (activeContext.angle?.id || "")
+          || !/^[a-f0-9]{64}$/.test(target.metadata?.localSourceSha256 || "")) {
+          throw new Error("Body Motion returned a different video or camera");
+        }
+        if (!result.frames?.length) throw new Error("No reliable joints. Select a clearer player.");
         motion = result; boxes = [];
         bodyCache?.set(activeContext, result);
         video.currentTime = sourcePromptAtMs / 1000;
+        if (replayAfterSelection) showReplay(activeContext, null, motion);
         return;
       }
       const sourceSha256 = result?.[0]?.metadata?.localSourceSha256;
@@ -200,6 +217,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       cache?.set(activeContext, tracks);
       void prepareCalibration(tracks, current);
       video.currentTime = sourcePromptAtMs / 1000;
+      if (replayAfterSelection) showReplay(activeContext, tracks, null);
     } catch (error) {
       if (!disposed && current === epoch && error.name !== "AbortError") status(error.message || "Tracking failed. Retry.");
     } finally {
@@ -254,27 +272,46 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   }
   listen(toggle, "click", () => activate(false));
   if (options) listen(options, "change", paint);
-  if (replay) listen(replay, "click", () => {
+  function showReplay(source, pair, single) {
+    replayAfterSelection = false;
     video.pause();
-    const source = context();
-    const pair = source && cache?.get(source);
     const range = getRange();
     const at = matchTimeFromActiveVideoMs(getState(), video.currentTime * 1000);
+    const track = single ? single.track : pair[0];
+    const isCurrent = () => {
+      const now = !disposed && context();
+      return now?.key === source.key && now?.file === source.file;
+    };
     pitchDialog = openPitchReplay(dialog.ownerDocument, {
-      range, at, hasTracks:!!pair, profile:pair && loadCalibration(pair[0]?.metadata?.localSourceSha256, win),
-      frame: (ms, profile) => {
-        const now = context();
-        return now?.key === source?.key && now?.file === source?.file && pair
-          ? pairReplayFrame(getState(), pair, profile, source.angle?.id || "", video, ms) : null;
-      },
+      range, at, isCurrent, file:source.file, sourceRange:source.sourceRange, single:!!single,
+      profile:loadCalibration(track.metadata.localSourceSha256, win),
+      frame: (ms, profile) => (single ? bodyReplayFrame : pairReplayFrame)(
+        getState(), single || pair, profile, source.angle?.id || "", video, ms),
+      onClose: seconds => { if (isCurrent()) video.currentTime = seconds; },
     });
+  }
+  if (replay) listen(replay, "click", () => {
+    if (pitchDialog?.open) return;
+    if (enabled && (job || checking || selecting)) {
+      replayAfterSelection = true;
+      if (selecting && body) status(selectionLabel());
+      return;
+    }
+    const source = context();
+    const pair = source && cache?.get(source);
+    const single = source && bodyCache?.get(source);
+    if (single && (body || !pair)) return showReplay(source, null, single);
+    if (pair) return showReplay(source, pair, null);
+    if (enabled) hide();
+    replayAfterSelection = true;
+    activate(true);
   });
   if (bodyToggle) listen(bodyToggle, "click", () => activate(true));
   listen(retry, "click", () => { void beginSelection(); });
   listen(root.querySelector("[data-player-pair-hide]"), "click", hide);
   listen(video, "play", () => { if (selecting || job) video.pause(); else if (animation === null) tick(); });
   listen(video, "pause", paint);
-  listen(video, "seeking", () => { if (selecting) { boxes = []; pointer = null; status(body ? "Select a player" : "Player 1 / 2"); } paint(); });
+  listen(video, "seeking", () => { if (selecting) { boxes = []; pointer = null; status(selectionLabel()); } paint(); });
   listen(video, "seeked", paint);
   listen(video, "timeupdate", paint);
   listen(video, "emptied", () => { if (enabled) { hide(); tracks = null; } });

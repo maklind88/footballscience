@@ -462,16 +462,27 @@ export async function trackLocalObject(options = {}) {
   return normalizedLocalTrack(local.artifact, prompt, local.result, options, local.requestedSourceId);
 }
 
-export async function trackLocalBodyMotion(options = {}) {
+export async function trackLocalBodyReplay(options = {}) {
   const prompt = { ...options.prompt, clipId: options.clipId, videoId: options.videoId, bodyMotion: true };
-  const { artifact, result } = await runLocalTrackingJob(options, { capability: BODY_MOTION_CAPABILITY, prompt });
+  const { artifact, result, requestedSourceId } = await runLocalTrackingJob(options, { capability: BODY_MOTION_CAPABILITY, prompt });
   const motion = artifact.bodyMotion;
   if (!motion || motion.promptId !== prompt.id || motion.angleId !== prompt.angleId
+    || artifact.metadata?.promptId !== prompt.id || artifact.metadata?.angleId !== prompt.angleId
+    || artifact.clipId !== prompt.clipId || artifact.videoId !== prompt.videoId
+    || artifact.startMs !== Math.round(prompt.startMs) || artifact.endMs !== Math.round(prompt.endMs)
+    || artifact.metadata.sourceStartMs !== Math.round(prompt.sourceStartMs ?? prompt.startMs)
+    || artifact.metadata.sourceEndMs !== Math.round(prompt.sourceEndMs ?? prompt.endMs)
     || motion.sourceSha256 !== result.sourceSha256 || !/^[a-f0-9]{64}$/.test(result.sourceSha256 || "")
     || !validBodyMotionFrames(motion.frames, prompt.startMs, prompt.endMs)) {
     throw new Error("Body Motion returned a different video, camera or clip.");
   }
-  return motion.frames;
+  // Keep the SAM ground track from this exact pose job. Joints are image coordinates, not pitch coordinates.
+  const { bodyMotion, ...tracking } = artifact;
+  return { frames: bodyMotion.frames, track: normalizedLocalTrack(tracking, prompt, result, options, requestedSourceId) };
+}
+
+export async function trackLocalBodyMotion(options = {}) {
+  return (await trackLocalBodyReplay(options)).frames;
 }
 
 export async function trackLocalObjects(options = {}) {

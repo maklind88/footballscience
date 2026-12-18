@@ -25,7 +25,7 @@ export function renderPlayerPairOverlay() {
 
 const bodyLinks = [[11,12], [11,13], [13,15], [12,14], [14,16], [11,23], [12,24], [23,24], [23,25], [25,27], [24,26], [26,28]];
 
-function drawBodyMotion(ctx, joints, x, y) {
+export function drawBodyMotion(ctx, joints, x, y) {
   const points = new Map(joints.map(([id, nx, ny]) => [id, [x(nx), y(ny)]]));
   const ys = [...points.values()].map(([, py]) => py);
   const stroke = Math.max(.6, Math.min(2, (Math.max(...ys) - Math.min(...ys)) / 28));

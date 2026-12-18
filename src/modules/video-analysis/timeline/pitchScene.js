@@ -85,7 +85,8 @@ export function createPitchScene(host, length, width) {
       trail.visible = !!pos && history.length > 1;
       if (!pos) return;
       group.position.set(pos[0],0,pos[1]);
-      group.scale.setScalar(Math.max(.8,Math.min(1.8,halfH*10/h)));
+      const solo = positions.length === 1;
+      group.scale.setScalar(solo ? Math.max(1.1,Math.min(3,halfH*18/h)) : Math.max(.8,Math.min(1.8,halfH*10/h)));
       if (trail.visible) {
         const attr = trail.geometry.attributes.position;
         history.forEach((sample,j) => attr.setXYZ(j,sample[i][0],.11,sample[i][1]));

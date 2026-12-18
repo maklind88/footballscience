@@ -60,8 +60,8 @@ function calibrationSupport(frame) {
 }
 
 // A fit at one instant must never masquerade as a camera-aware metre measurement.
-export function verifiedPairPositions(points, calibration, { atMs, sourceSha256, videoId, angleId } = {}) {
-  if (points?.length !== 2 || calibration?.status !== "verified" || !calibration.verifiedBy || !calibration.verifiedAt
+export function verifiedTrackPositions(points, calibration, { atMs, sourceSha256, videoId, angleId } = {}) {
+  if (![1, 2].includes(points?.length) || calibration?.status !== "verified" || !calibration.verifiedBy || !calibration.verifiedAt
     || !/^[a-f0-9]{64}$/.test(sourceSha256 || "") || calibration.metadata?.sourceSha256 !== sourceSha256
     || calibration.videoId !== videoId || calibration.metadata?.angleId !== angleId) return null;
   const frame = calibration.frames?.find(item => atMs >= item.validFromMs && atMs <= item.validToMs
@@ -75,6 +75,10 @@ export function verifiedPairPositions(points, calibration, { atMs, sourceSha256,
   if (!projected.every(point => point && point.xM >= 0 && point.yM >= 0
     && point.xM <= calibration.pitchLengthM && point.yM <= calibration.pitchWidthM)) return null;
   return projected;
+}
+
+export function verifiedPairPositions(points, calibration, options) {
+  return points?.length === 2 ? verifiedTrackPositions(points, calibration, options) : null;
 }
 
 export function verifiedPairDistance(points, calibration, options) {

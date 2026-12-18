@@ -54,9 +54,22 @@ async function setup(page, { media = false, canEdit = true } = {}) {
   }
 }
 
+test("3D never substitutes simulated players for a missing original video", async ({ page }) => {
+  await setup(page);
+  await row(page,"High Press").dblclick();
+  await page.getByTitle("3D replay").click();
+  await expect(page.locator("[data-player-pair-status]")).toHaveText("Reconnect the original video");
+  await expect(page.locator("dialog.fs-pitch-replay")).toHaveCount(0);
+});
+
 for (const width of [1418,390]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
   await page.setViewportSize({width,height:758});
-  await setup(page);
+  await page.addInitScript(() => {
+    document.addEventListener("change", event => {
+      if (event.target.matches("[data-video-analysis-file]")) window.replayFile = event.target.files[0];
+    }, true);
+  });
+  await setup(page, {media:true});
   await row(page,"High Press").dblclick();
   if (width > 1000) {
     await page.getByTitle("Playlist sidebar").click();
@@ -65,6 +78,16 @@ for (const width of [1418,390]) test("FS replay camera, rendered pixels and cont
     await expect(queue(page).nth(1)).toHaveAttribute("aria-pressed","true");
   }
   await page.getByTitle("3D replay").click();
+  await expect(page.locator("[data-player-pair-status]")).toHaveText("Body Motion is not installed in FS Companion");
+  await expect(page.locator("dialog.fs-pitch-replay")).toHaveCount(0);
+  await page.evaluate(async () => {
+    const {openPitchReplay} = await import("/src/modules/video-analysis/timeline/timeline.pitch-replay.js");
+    openPitchReplay(document,{
+      range:{startMs:500,endMs:5000}, at:500, sourceRange:{start:500,end:5000},
+      file:window.replayFile, isCurrent:()=>true,
+      frame:ms=>({length:105,width:68,estimated:true,positions:[[ms/140,5],[0,-5]]}),
+    });
+  });
   const panel = page.locator("dialog.fs-pitch-replay");
   const canvas = panel.locator("canvas");
   await expect(canvas).toBeVisible();
@@ -82,7 +105,8 @@ for (const width of [1418,390]) test("FS replay camera, rendered pixels and cont
   expect((await sample())[1]).not.toBe(before[1]);
   await panel.getByText("Overhead").click();
   await panel.getByText("Distance").click();
-  await expect(panel.locator("output")).toContainText("Demo");
+  await expect(panel.locator("output")).toContainText("m");
+  await expect(panel.locator("header small")).toHaveText("Estimated pitch position");
   await panel.getByTitle("Play",{exact:true}).click();
   const moving = (await sample())[1];
   await expect.poll(async () => (await sample())[1]).not.toBe(moving);

@@ -1,0 +1,98 @@
+import { drawBodyMotion } from "./timeline.player-pair.view.js";
+
+// Separate decoder: reaching the end of the replay must not advance the playlist.
+export function createReplayVideo(panel, source, controls) {
+  const doc = panel.ownerDocument, win = doc.defaultView;
+  const video = doc.createElement("video");
+  const { start, end } = source.sourceRange;
+  const { startMs, endMs } = source.range;
+  const speed = (end - start) / (endMs - startMs);
+  const url = win.URL.createObjectURL(source.file);
+  const events = new win.AbortController();
+  const listen = (event, fn) => video.addEventListener(event, fn, {signal:events.signal});
+  let animation;
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  function pause() {
+    video.pause();
+    win.cancelAnimationFrame(animation);
+    controls.playing(false);
+  }
+  function seek(ms) {
+    pause();
+    video.currentTime = Math.max(start, Math.min(end, start + (ms - startMs)*speed)) / 1000;
+    controls.draw(ms, null);
+  }
+  function update() {
+    if (!panel.open) return;
+    if (!source.isCurrent()) return panel.close();
+    if (video.seeking || video.readyState < 2) return;
+    const time = video.currentTime * 1000;
+    if (time >= end) {
+      pause();
+      if (time > end + 2) return seek(endMs);
+    }
+    controls.draw(Math.max(startMs,Math.min(endMs,startMs+(time-start)/speed)), video);
+  }
+  function tick() {
+    update();
+    if (panel.open && !video.paused) animation = win.requestAnimationFrame(tick);
+  }
+  function fail() {
+    pause();
+    controls.error("Original video unavailable. Reconnect the file.");
+  }
+  listen("loadedmetadata", () => seek(source.at));
+  listen("loadeddata", update);
+  listen("seeked", update);
+  listen("error", fail);
+  listen("ended", pause);
+  listen("play", () => {
+    controls.playing(true);
+    win.cancelAnimationFrame(animation);
+    tick();
+  });
+  video.src = url;
+  return {
+    seek, update,
+    toggle() {
+      if (!video.paused) return pause();
+      if (video.currentTime*1000 >= end-2) seek(startMs);
+      video.play().catch(error => {
+        if (error.name !== "AbortError" && panel.open) fail();
+      });
+    },
+    dispose() {
+      events.abort();
+      pause();
+      if (video.readyState >= 1) source.onClose?.(Math.min(end, Math.max(start, video.currentTime*1000))/1000);
+      video.removeAttribute("src");
+      video.load();
+      win.URL.revokeObjectURL(url);
+    },
+  };
+}
+
+export function drawReplayCrop(host, video, sample) {
+  const canvas = host.querySelector("canvas");
+  const caption = host.querySelector("small");
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const ratio = Math.min(2, host.ownerDocument.defaultView.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w*ratio) || canvas.height !== Math.round(h*ratio)) {
+    canvas.width = Math.round(w*ratio);
+    canvas.height = Math.round(h*ratio);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  const point = sample?.point;
+  caption.textContent = !video ? "Seeking..." : !point ? "Player out of view"
+    : sample.joints ? "Body Motion · 2D" : "No reliable joints here";
+  if (!point || !video || !w || !h) return;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const scale = Math.min(.6*w/(point.width*vw),.58*h/(point.height*vh));
+  const left = w/2 - point.x*vw*scale, top = h/2 - point.y*vh*scale;
+  ctx.drawImage(video,left,top,vw*scale,vh*scale);
+  if (sample.joints) drawBodyMotion(ctx, sample.joints, x => left+x*vw*scale, y => top+y*vh*scale);
+}

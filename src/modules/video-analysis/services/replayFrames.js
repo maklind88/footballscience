@@ -1,7 +1,8 @@
 import { bodyMotionAt } from "./bodyMotionContract.mjs";
 import { activeVideoTimeFromMatchMs } from "./mediaProductionService.js";
-import { estimatedPairPositions } from "./playerPairCalibrationService.js";
-import { playerPairAt, verifiedPairPositions } from "../timeline/timeline.player-pair.geometry.js";
+import { estimatedTrackPositions } from "./playerPairCalibrationService.js";
+import { trackingPointAt } from "./trackingGeometryService.js";
+import { playerPairAt, verifiedTrackPositions } from "../timeline/timeline.player-pair.geometry.js";
 
 export function bodyOverlay(frames, atMs, part, showTrail) {
   const current = bodyMotionAt(frames, atMs);
@@ -22,18 +23,31 @@ export function bodyOverlay(frames, atMs, part, showTrail) {
 }
 
 // Never map pixels to a pitch without a valid, source-matched calibration.
-export function pairReplayFrame(state, tracks, profile, angleId, video, atMs) {
-  const pair = playerPairAt(tracks, atMs);
-  if (!pair) return null;
-  const sourceSha256 = tracks[0]?.metadata?.localSourceSha256;
+function project(state, points, sourceSha256, profile, angleId, video, atMs) {
   const verified = state.presentation?.spatial?.calibration;
-  const exact = verifiedPairPositions(pair, verified, { atMs, sourceSha256, videoId:state.video?.id, angleId });
-  const points = exact || estimatedPairPositions(pair, profile, { sourceSha256,
+  const exact = verifiedTrackPositions(points, verified, { atMs, sourceSha256, videoId:state.video?.id, angleId });
+  const projected = exact || estimatedTrackPositions(points, profile, { sourceSha256,
     sourceAtMs:activeVideoTimeFromMatchMs(state, atMs), width:video.videoWidth, height:video.videoHeight });
-  if (!points) return null;
+  if (!projected) return null;
   const { pitchLengthM:length, pitchWidthM:width } = exact ? verified : profile;
   if (![length,width].every(n => Number.isFinite(n) && n > 0)) return null;
   return { length, width, estimated:!exact, positions:exact
-    ? points.map(({ xM,yM }) => [xM-length/2, yM-width/2])
-    : points.map(({ x,y }) => [x,y]) };
+    ? projected.map(({ xM,yM }) => [xM-length/2, yM-width/2])
+    : projected.map(({ x,y }) => [x,y]) };
+}
+
+export function pairReplayFrame(state, tracks, profile, angleId, video, atMs) {
+  const pair = playerPairAt(tracks, atMs);
+  return pair && project(state, pair, tracks[0]?.metadata?.localSourceSha256, profile, angleId, video, atMs);
+}
+
+export function bodyReplayFrame(state, motion, profile, angleId, video, atMs) {
+  const track = motion?.track;
+  if (!track || track.videoId !== state.video?.id || track.metadata?.angleId !== angleId
+    || !Number.isFinite(atMs)) return null;
+  const point = trackingPointAt(track, atMs, { minimumConfidence:.65, maxInterpolationGapMs:180 });
+  if (!point || point.occluded || point.identityConfidence < .35 || !point.width || !point.height) return null;
+  // A valid image-space crop can survive a gap in pitch calibration, never the reverse.
+  const pitch = project(state, [point], track.metadata.localSourceSha256, profile, angleId, video, atMs);
+  return { ...pitch, point, joints:bodyMotionAt(motion.frames, atMs) };
 }

@@ -46,8 +46,8 @@ function inside(point, polygon) {
   return result;
 }
 
-export function estimatedPairPositions(points, profile, { sourceSha256, sourceAtMs, width, height } = {}) {
-  if (points?.length !== 2 || profile?.sourceSha256 !== sourceSha256
+export function estimatedTrackPositions(points, profile, { sourceSha256, sourceAtMs, width, height } = {}) {
+  if (![1, 2].includes(points?.length) || profile?.sourceSha256 !== sourceSha256
     || profile?.status !== "image-checked-estimate" || !Number.isFinite(sourceAtMs)
     || sourceAtMs < profile.validFromMs || sourceAtMs > profile.validToMs
     || width !== profile.imageWidth || height !== profile.imageHeight) return null;
@@ -64,6 +64,10 @@ export function estimatedPairPositions(points, profile, { sourceSha256, sourceAt
   if (!pitch.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)
     && Math.abs(point.x) <= profile.pitchLengthM / 2 && Math.abs(point.y) <= profile.pitchWidthM / 2)) return null;
   return pitch;
+}
+
+export function estimatedPairPositions(points, profile, options) {
+  return points?.length === 2 ? estimatedTrackPositions(points, profile, options) : null;
 }
 
 export function estimatedPairDistance(points, profile, options) {

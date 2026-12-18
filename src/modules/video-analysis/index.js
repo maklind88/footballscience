@@ -44,6 +44,10 @@ import { createCodingTemplateRepository } from "./repositories/codingTemplateRep
 import { createTagPanelCatalogController } from "./controllers/tagPanelCatalogController.js";
 import { tagPanelId } from "./services/tagPanelCatalogService.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
+import { handleSelection } from "./components/PlayerSelection.js";
+import { exerciseAt, isTraining, playerSelection, selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
+import { handlePlan } from "./components/TrainingPlan.js";
+import { handleObservations } from "./components/MomentObservations.js";
 import { createClipIntelligenceRepository } from "./repositories/clipIntelligenceRepository.js";
 import { createPlaylistRepository } from "./repositories/playlistRepository.js";
 import { createPresentationRepository } from "./repositories/presentationRepository.js";
@@ -246,7 +250,10 @@ function createRuntime(context = {}) {
     getCurrentMatchMs: () => currentPlayheadMs(runtime?.context || context, runtime?.store.getState() || {}),
     seekToMatchMs: (matchMs) => timelineController(runtime?.context || context).seekToMs(matchMs, { commit: true }),
   });
-  const clips = createClipRepository({ ...context, getCollaborationContext: collaborationRuntime.operationContext });
+  const clips = createClipRepository({
+    ...context, getCollaborationContext: collaborationRuntime.operationContext,
+    prepareNewTag: clip => withSessionContext(store.getState(), clip),
+  });
   return {
     context,
     store,
@@ -674,7 +681,8 @@ function codeModeDefaultLayout(context = {}) {
   const gutter = Math.round(clampNumber(viewportWidth * 0.003, 2, 6));
   const codeRatio = viewportWidth >= 1800 ? 0.18 : viewportWidth >= 1280 ? 0.21 : 0.27;
   const codeWidth = Math.round(clampNumber(viewportWidth * codeRatio, 260, 390));
-  const timelineHeight = Math.round(clampNumber(viewportHeight * 0.16, 104, 168));
+  const pitches = new Set(setupFor(runtime?.store.getState() || {}).exercises.map(ex => ex.pitch.toLowerCase()));
+  const timelineHeight = Math.round(clampNumber(viewportHeight * 0.16, 104, 168)) + Math.min(2, pitches.size) * 32;
   const upperHeight = Math.max(CODE_PIP_MIN_HEIGHT, viewportHeight - timelineHeight - edge);
   const deckX = edge + codeWidth + gutter;
   const deckWidth = Math.max(CODE_PIP_MIN_WIDTH, viewportWidth - deckX - edge);
@@ -1678,6 +1686,7 @@ function paint(root, state) {
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = runtime?.timelineRowOrder.prepare(state) || state;
   const previousFsPlayerVideo = root.querySelector(".video-analysis-fs-player-deck [data-video-analysis-video]");
+  const secondaryFeeds = [...root.querySelectorAll("[data-video-analysis-media-secondary]")];
   const previousVideo = previousFsPlayerVideo || root.querySelector("[data-video-analysis-video]");
   const previousSrc = previousVideo?.currentSrc || previousVideo?.src || "";
   const previousTime = Number(previousVideo?.currentTime || 0);
@@ -1823,6 +1832,16 @@ function paint(root, state) {
       }
     }
     bindVideoRuntimeHandlers(video, runtime?.context || context);
+    // Keep decoded frames through tag and staff refreshes, including while paused.
+    for (const feed of root.querySelectorAll("[data-video-analysis-media-secondary]")) {
+      const previous = secondaryFeeds.find(old => old.readyState >= 2 && !old.seeking && !old.error && old.src === feed.src &&
+        old.dataset.videoAnalysisMediaSecondary === feed.dataset.videoAnalysisMediaSecondary);
+      if (previous) feed.replaceWith(previous);
+      else feed.onloadedmetadata = () => {
+        if (feed.isConnected) runtime?.mediaRuntime?.controller.syncSecondaryVideos(videoElement(runtime.context));
+      };
+    }
+    runtime?.mediaRuntime?.controller.syncSecondaryVideos(video);
     syncPlaybackControls(runtime?.context || context, video);
     if (video.readyState >= 1) markNativePlaybackReady(video);
   }
@@ -1871,8 +1890,10 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
       search: filters.search, phase: filters.phase, subPhase: filters.subPhase, outcome: filters.outcome,
       miniGamePrincipleId: filters.miniGamePrincipleId, unit: filters.unit, descriptorValue: filters.descriptorValue,
       matchId: state.match?.id || "", videoId: state.video?.id || "",
+      ...(isTraining(state) ? { training: "1" } : {}),
     };
     const versions = [];
+    let trainingSetup;
     let viewerId = "";
     let clips = [];
     for (let offset = 0; offset < timelineClipLimit; offset += CLIP_PAGE_LIMIT) {
@@ -1883,6 +1904,7 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
         offset,
       });
       if (payload.viewerId && Array.isArray(payload.versions)) {
+        if (!offset) trainingSetup = payload.trainingSetup;
         if (viewerId && viewerId !== payload.viewerId) throw new Error("Staff account changed. Reopen the video.");
         viewerId = payload.viewerId;
         versions.push(...payload.versions);
@@ -1910,7 +1932,7 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
         ? clips.filter((clip) => !pendingArchiveIds.has(String(clip.id || "")))
         : clips;
       return {
-        ...current,
+        ...updateSetup(current, query.videoId, trainingSetup),
         staff: viewerId ? { ...current.staff, viewerId } : current.staff,
         status: preservePlaybackPreparation ? current.status : "ready",
         clipLoadStatus: "ready",
@@ -2832,7 +2854,7 @@ function selectTimelineClip(context = {}, clip = {}, laneMode = "", label = "") 
   if (!clip?.id) return false;
   const run = ensureRuntime(context);
   const startMs = clipStartMs(clip);
-  seekVideoToMs(videoElement(context), startMs);
+  seekVideoToMs(videoElement(context), activeVideoTimeFromMatchMs(run.store.getState(), startMs));
   run.store.update((current) => ({
     ...current,
     selectedClipId: clip.id,
@@ -2863,7 +2885,7 @@ function selectTimelineCategoryClip(context = {}, laneMode = "", label = "", dir
   const nextIndex = Math.max(0, Math.min(clips.length - 1, selectedIndex + Number(direction || 0)));
   const clip = clips[nextIndex] || clips[0];
   const startMs = clip.startMs ?? clip.start_ms ?? 0;
-  seekVideoToMs(videoElement(context), startMs);
+  seekVideoToMs(videoElement(context), activeVideoTimeFromMatchMs(state, startMs));
   run.store.update((current) => ({
     ...current,
     selectedClipId: clip.id,
@@ -3531,7 +3553,7 @@ function clipMomentKey(clip = {}) {
 function buildMomentKey(state = {}, startMs = 0) {
   const videoId = state.video?.id || state.videoId || "video";
   const bucketMs = Math.round(Math.max(0, Number(startMs || 0)) / 2000) * 2000;
-  return [videoId, state.staff?.viewerId, String(bucketMs)].filter(Boolean).join(":");
+  return [videoId, state.staff?.viewerId, exerciseAt(state, startMs)?.id, String(bucketMs)].filter(Boolean).join(":");
 }
 
 function momentKeyForTagAction(state = {}, playheadMs = 0) {
@@ -3570,6 +3592,7 @@ function pendingSubPhaseTagForMoment(state = {}, subPhase = "", startMs = 0) {
   return [...pendingSubPhaseTagSaves.values()].find((entry) => (
     entry
     && entry.subPhase === label
+    && entry.exerciseId === selectedExercise(state)?.id
     && (!matchId || !entry.matchId || entry.matchId === matchId)
     && (!videoId || !entry.videoId || entry.videoId === videoId)
     && Math.abs(entry.startMs - targetStartMs) <= sameMomentTagWindowMs
@@ -3588,6 +3611,7 @@ function registerPendingSubPhaseTagSave(key = "", state = {}, subPhase = "", sta
     matchId: String(state.match?.id || state.matchId || state.match_id || "").trim(),
     videoId: String(state.video?.id || state.videoId || state.video_id || "").trim(),
     subPhase: String(subPhase || "").trim(),
+    exerciseId: selectedExercise(state)?.id,
     startMs: Math.max(0, Math.round(Number(startMs || 0))),
     endMs: Math.max(0, Math.round(Number(endMs || 0))),
   };
@@ -4326,7 +4350,7 @@ async function applyCodeButton(buttonId = "", context = {}) {
     if (targetField === "subPhase") {
       const startMs = Math.max(0, Math.round(Number(action.nextDraft?.startMs ?? currentMs)));
       const endMs = Math.max(startMs + 1000, Math.round(Number(action.nextDraft?.endMs ?? startMs + 15000)));
-      const momentKey = momentKeyForTagAction(state, startMs);
+      const momentKey = momentKeyForTagAction(state, exerciseAt(state, currentMs) ? currentMs : startMs);
       const subPhaseActionKey = subPhaseTagActionKey(state, button, startMs, endMs, momentKey);
       const reusableSubPhaseClip = reusableSubPhaseClipForTag(state, action.nextDraft?.subPhase, startMs, endMs);
       if (reusableSubPhaseClip?.id) {
@@ -4366,6 +4390,7 @@ async function applyCodeButton(buttonId = "", context = {}) {
           metadata: {
             ...(nextState.draft?.metadata && typeof nextState.draft.metadata === "object" ? nextState.draft.metadata : {}),
             clipKind: "subPhase",
+            taggedAtMs: currentMs,
             momentKey,
             source: "sub-phase-button",
           },
@@ -4403,12 +4428,14 @@ function playerLabel(player = {}) {
 async function applyPlayerQuickTag(playerId = "", context = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
-  const id = String(playerId || "").trim();
-  const player = (state.players || []).find((item) => item.id === id || item.playerId === id || item.player_id === id);
-  if (!player) {
+  const ids = Array.isArray(playerId) ? playerId : [String(playerId || "").trim()];
+  const players = (state.players || []).filter(item => ids.includes(item.id || item.playerId || item.player_id));
+  if (!players.length || players.length !== ids.length) {
     run.store.setState({ status: "error", message: "", error: "Player is not available in the current squad." });
     return false;
   }
+  const id = players.length === 1 ? ids[0] : "";
+  const label = id ? playerLabel(players[0]) : players.length + " players";
   if (!state.match?.id || !state.video?.id) {
     run.store.setState({ status: "error", message: "", error: "Link a local match or training video before tagging players." });
     return false;
@@ -4419,7 +4446,7 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
   const momentKey = momentKeyForTagAction(state, currentMs);
   let playerClip = null;
   try {
-    playerClip = buildPlayerOnlyClipPayload(state, player, currentMs, durationMs, {
+    playerClip = buildPlayerOnlyClipPayload(state, players, currentMs, durationMs, {
       momentKey,
       metadata: { source: "player-button" },
     });
@@ -4434,35 +4461,39 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
     codingSession: {
       ...(current.codingSession || {}),
       mode: "instant",
-      activePlayerId: player.id || id,
-      lastPlayerTagId: player.id || id,
+      activePlayerId: id,
+      lastPlayerTagId: id,
     },
     timeline: {
       ...(current.timeline || {}),
       playheadMs: currentMs,
     },
-    message: `${playerLabel(player)} tagged.`,
+    message: `${label} tagged.`,
     error: "",
   }));
   try {
     const payload = await run.clips.save(toApiClipPayload(playerClip));
+    if (run.store.getState().video?.id !== state.video.id) return true;
     const savedClip = normalizeClipInstance(payload?.clip || playerClip);
     run.store.update((current) => ({
       ...replaceClipInState(current, savedClip),
+      playerSelection: { ...playerSelection(current), ids: [] },
       status: "ready",
       selectedClipId: savedClip.id || current.selectedClipId,
       codingSession: {
         ...(current.codingSession || {}),
         mode: "instant",
-        activePlayerId: player.id || id,
-        lastPlayerTagId: player.id || id,
+        activePlayerId: id,
+        lastPlayerTagId: id,
         lastClipId: savedClip.id || current.codingSession?.lastClipId || "",
       },
       timeline: {
         ...(current.timeline || {}),
         playheadMs: currentMs,
       },
-      message: `${playerLabel(player)} player tag created.`,
+      message: payload.idpClipBank?.failed || payload.idpClipBank?.ok === false
+        ? "Tag saved. Some player clip banks could not be updated."
+        : id ? `${label} player tag created.` : `Tagged ${label}.`,
       error: "",
     }));
     await loadClips();
@@ -4516,6 +4547,10 @@ export function handleClick(event, context = {}) {
   const target = eventElement(event);
   if (!target?.closest) return false;
   if (handleStaffPicker(target, run.store)) return true;
+  if (handleObservations(target, run, loadClips)) return true;
+  if (handleSelection(target, run, ids => applyPlayerQuickTag(ids, context))) return true;
+  if (handlePlan(target, run, () => currentPlayheadMs(context, run.store.getState()),
+    ms => timelineController(context).seekToMs(ms, { commit: true }))) return true;
   closeClipLibraryFacet(getRoot(context), target);
   if (target.closest("[data-clip-facet-clear]")) {
     const patch = clipLibraryFacetPatch(target);
@@ -5156,7 +5191,7 @@ export function handleClick(event, context = {}) {
     if (seekButton.matches(".video-analysis-clip-block") && timelineClipEditor(context).handleClipClick(event, clip, seekButton)) return true;
     const restoreViewport = seekButton.matches(".video-analysis-clip-block") ? preserveTimelineViewport(getRoot(context)) : null;
     const startMs = clip?.startMs ?? clip?.start_ms ?? 0;
-    if (clip?.id) seekVideoToMs(videoElement(context), startMs);
+    if (clip?.id) seekVideoToMs(videoElement(context), activeVideoTimeFromMatchMs(state, startMs));
     const toggleSelection = Boolean(event.shiftKey || event.metaKey || event.ctrlKey);
     run.store.update((current) => {
       const selectedState = clip?.id
@@ -6287,6 +6322,7 @@ export function handleKeydown(event, context = {}) {
   // A native modal owns its keys, including Escape, Space, Enter and Tab.
   if (run.timelineClipEditor?.isOpen()) return false;
   const root = getRoot(context);
+  if (root.ownerDocument.querySelector(".fs-training-editor[open]")) return false;
   if (eventElement(event)?.closest?.("#fs-timeline-staff") || root.querySelector("#fs-timeline-staff:popover-open")) return false;
   const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
   if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);

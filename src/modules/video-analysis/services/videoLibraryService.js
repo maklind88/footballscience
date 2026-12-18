@@ -49,7 +49,7 @@ function eventType(value = "") {
   return type === "match" ? "match" : "training";
 }
 
-function inferEventType(value = "", context = {}) {
+export function inferEventType(value = "", context = {}) {
   const type = text(value).toLowerCase();
   if (type === "match" || type === "training") return type;
   const title = text(context.title).toLowerCase();

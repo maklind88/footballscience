@@ -22,7 +22,7 @@ import {
   normalizedReplayRange,
   primaryMediaAngleForState,
 } from "../services/mediaProductionService.js";
-import { matchTimeToAngleTime } from "../services/multiAngleSyncService.js";
+import { angleCoversMatchTime, matchTimeToAngleTime } from "../services/multiAngleSyncService.js";
 import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
 import { createMediaCameraController } from "./mediaCameraController.js";
@@ -266,7 +266,13 @@ export function createMediaProductionController(options = {}) {
       const angle = mediaAnglesForState(state).find((entry) => entry.id === video.dataset.videoAnalysisMediaSecondary);
       if (!angle) return;
       const targetSeconds = matchTimeToAngleTime(matchMs, angle) / 1000;
-      if (Math.abs(Number(video.currentTime || 0) - targetSeconds) > 0.18) {
+      const missing = !angleCoversMatchTime(matchMs, angle) || targetSeconds > video.duration;
+      video.parentElement?.classList.toggle("is-out-of-range", missing);
+      if (missing) {
+        video.pause?.();
+        return;
+      }
+      if (Math.abs(Number(video.currentTime || 0) - targetSeconds) > (playing ? 0.12 : 0.015)) {
         try { video.currentTime = targetSeconds; } catch { /* Metadata may still be loading. */ }
       }
       video.muted = true;
@@ -401,9 +407,9 @@ export function createMediaProductionController(options = {}) {
       return pickAngleFile(actionNode.dataset.videoAnalysisMediaAngle);
     }
     if (action === "select-angle") return camera.selectAngle(actionNode.dataset.videoAnalysisMediaAngle);
-    if (action === "view-single" || action === "view-compare") {
+    if (["view-single", "view-split", "view-compare"].includes(action)) {
       const matchMs = options.getCurrentMatchMs?.() ?? getState().timeline?.playheadMs ?? 0;
-      updateState((state) => mediaPatch(state, { viewMode: action === "view-compare" ? "compare" : "single" }));
+      updateState((state) => mediaPatch(state, { viewMode: action.slice(5) }));
       seekAfterPaint(matchMs);
       return true;
     }

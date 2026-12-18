@@ -1,0 +1,59 @@
+import { escapeHtml } from "./renderHelpers.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { bibs, groupFor, isTraining, playerSelection, setupFor } from "../services/trainingSession.js";
+
+export function selectionControls(state) {
+  const { multi, ids, bib } = playerSelection(state);
+  const eligible = state.players.filter(p => !bib || groupFor(state, p.id) === bib);
+  const full = eligible.length && eligible.every(p => ids.includes(p.id));
+  const groups = setupFor(state).groups;
+  return `<div class="fs-player-select">
+    <div><strong>Players <small>${state.players.length}</small></strong>
+    ${isTraining(state) ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
+    <button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button></div>
+    ${isTraining(state) && groups.length ? `<div class="fs-bibs">${["", ...bibs].map(value => `<button type="button"
+      data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${value || "All"}</button>`).join("")}</div>` : ""}
+    ${multi ? `<div><button type="button" data-fs-session="all" ${eligible.length ? "" : "disabled"}>${full ? "Deselect" : "Select"} ${bib || "all"}</button>
+    <button type="button" data-fs-session="tag" class="fs-primary" ${ids.length && !state.savingPlayers ? "" : "disabled"}>${state.savingPlayers ? "Saving..." : "Tag " + ids.length + (ids.length === 1 ? " player" : " players")}</button></div>` : ""}
+  </div>`;
+}
+
+export function playerChoice(state, id, name) {
+  const selection = playerSelection(state);
+  const bib = groupFor(state, id);
+  const filtered = selection.bib && selection.bib !== bib;
+  const selected = selection.multi && selection.ids.includes(id);
+  const status = selection.multi ? `aria-pressed="${selected}"` : "";
+  return `data-bib="${escapeHtml(bib)}" ${status} ${filtered || (selection.multi && state.savingPlayers) ? "disabled" : ""}
+    aria-label="${escapeHtml((selection.multi ? 'Select ' : 'Tag ') + name + (bib ? ', ' + bib : ''))}"`;
+}
+
+export function handleSelection(target, run, save) {
+  const state = run.store.getState();
+  const { multi, ids, bib } = playerSelection(state);
+  const node = target.closest("[data-fs-session]");
+  const playerId = target.closest("[data-video-analysis-player-tag]")?.dataset.videoAnalysisPlayerTag;
+  const change = patch => run.store.setState({ playerSelection: { ...playerSelection(state), videoId: state.video?.id, ...patch } });
+  if (multi && playerId) {
+    if (!state.savingPlayers) change({ ids: ids.includes(playerId) ? ids.filter(id => id !== playerId) : [...ids, playerId] });
+    return true;
+  }
+  if (!node || !["multi","bib","all","tag"].includes(node.dataset.fsSession)) return false;
+  if (state.savingPlayers) return true;
+  switch (node.dataset.fsSession) {
+    case "multi": change({ multi: !multi, ids: [] }); break;
+    case "bib": change({ bib: node.dataset.bib }); break;
+    case "all": {
+      const members = state.players.filter(p => !bib || groupFor(state, p.id) === bib).map(p => p.id);
+      change({ ids: members.every(id => ids.includes(id)) ? ids.filter(id => !members.includes(id)) : [...new Set([...ids, ...members])] });
+      break;
+    }
+    case "tag":
+      if (multi && ids.length) {
+        run.store.setState({ savingPlayers: true });
+        save(ids).finally(() => run.store.setState({ savingPlayers: false }));
+      }
+      break;
+  }
+  return true;
+}

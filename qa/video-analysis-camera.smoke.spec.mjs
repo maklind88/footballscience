@@ -22,8 +22,8 @@ test.beforeAll(() => {
 });
 test.afterAll(() => { if (mediaDirectory) rmSync(mediaDirectory, { recursive: true, force: true }); });
 
-async function open(page) {
-  await page.addInitScript(base64 => {
+async function open(page, four = false) {
+  await page.addInitScript(({ base64, four }) => {
     const reference = (name, index) => ({
       objectUrl: URL.createObjectURL(new Blob([Uint8Array.from(atob(base64[index]), char => char.charCodeAt(0))], { type: "video/mp4" })),
       displayName: name, localVideoIdentifier: name, durationMs: 16000,
@@ -32,6 +32,13 @@ async function open(page) {
     const angles = [{ id: "primary", label: "Broadcast", role: "primary", primary: true, localVideoIdentifier: "Broadcast" },
       { id: "unavailable", label: "Not connected", role: "bench" },
       { id: "tactical", label: "Tactical", role: "tactical", syncOffsetMs: 2000, driftPpm: 200, durationMs: 16000 }];
+    const angleRefs = { tactical: reference("Tactical", 1) };
+    if (four) {
+      angles.push({ id: "wide", label: "Wide", durationMs: 16000 },
+        { id: "goal", label: "Goal", syncOffsetMs: -5000, durationMs: 16000 });
+      angleRefs.wide = reference("Wide", 0);
+      angleRefs.goal = reference("Goal", 1);
+    }
     window.__videoAnalysisSmokeMediaAngles = angles;
     window.__videoAnalysisInitialState = {
       view: "workspace", status: "ready", activeAnalysisRoomTab: "fs-player",
@@ -40,9 +47,9 @@ async function open(page) {
       source: { id: "primary", video_id: "camera-video", match_id: "camera-match", local_video_identifier: "Broadcast" },
       videoRef: reference("Broadcast", 0),
       mediaProduction: { loadedMatchId: "camera-match", primaryAngleId: "primary", activeAngleId: "primary", angles,
-        angleRefs: { tactical: reference("Tactical", 1) }, viewMode: "single" },
+        angleRefs, viewMode: "single" },
     };
-  }, cameraFiles.map(file => readFileSync(file).toString("base64")));
+  }, { base64: cameraFiles.map(file => readFileSync(file).toString("base64")), four });
   await page.goto("/qa/video-analysis-browser-smoke.html?camera-popup=1");
   await expect.poll(() => page.locator(videoSelector).evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
   await page.locator(videoSelector).evaluate(el => { el.pause(); el.currentTime = 4; });
@@ -114,6 +121,33 @@ test("link a primary video from the popup, reject the same file, then add and co
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(entry => /save-clip|archive-clip|save-tag/.test(entry.action)))).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("four views share the clock and record the chosen angle on a tag", async ({ page }, info) => {
+  await open(page, true);
+  const layouts = page.locator(".fs-layouts");
+  await layouts.getByText("Split").click();
+  const feeds = page.locator("[data-video-analysis-media-secondary]");
+  await expect(feeds).toHaveCount(1);
+  await layouts.getByText("Multi").click();
+  await expect(feeds).toHaveCount(3);
+  await expect(page.locator(".is-out-of-range")).toContainText("Goal");
+  await expect.poll(() => feeds.first().evaluate(v => v.currentTime)).toBeCloseTo(6, 1);
+  await page.locator(".video-analysis-media-secondary-feed button").getByText("Tactical").click();
+  await expect(page.locator(".video-analysis-player h2")).toHaveText("Tactical");
+  await expect.poll(() => page.locator(videoSelector).evaluate(v => v.currentTime)).toBeCloseTo(6, 1);
+  await page.locator('[data-video-analysis-player-tag="p1"]').click();
+  const clip = await page.evaluate(() => window.__videoAnalysisRequests.find(entry => entry.action === "save-clip").body.clip);
+  expect(clip.metadata.cameraAngleId).toBe("tactical");
+  expect(clip.startMs).toBeCloseTo(4000, -1);
+  for (const id of ["primary", "wide"]) {
+    const feed = page.locator('[data-video-analysis-media-secondary="' + id + '"]');
+    await expect.poll(() => feed.evaluate(v => v.currentTime)).toBeCloseTo(4, 1);
+    expect((await decodedFrame(feed)).filter(v => v > 40).length).toBeGreaterThan(650);
+  }
+  await page.screenshot({ path: info.outputPath("multi.png") });
+  await layouts.getByText("Single").click();
+  await expect(feeds).toHaveCount(0);
 });
 
 test("camera popup and shortcut preserve paused match time with offset and drift", async ({ page }, testInfo) => {

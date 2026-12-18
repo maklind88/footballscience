@@ -99,6 +99,7 @@ function prefixedLaneLabels(prefix = "", labels = []) {
 }
 
 export function getAllTimelineLaneValues(clip = {}) {
+  if (clip.metadata?.clipKind === "observation") return ["Observations"];
   const lanes = [
     ...getTimelineLaneValues(clip, "phase").map((label) => `Phase / ${label}`),
     ...getTimelineLaneValues(clip, "subPhase").map((label) => `Sub-phase / ${label}`),
@@ -141,6 +142,7 @@ export function getTimelineLaneValues(clip = {}, laneMode = "phase") {
 }
 
 export function getClipPrimaryLabel(clip = {}, laneMode = "phase") {
+  if (clip.metadata?.clipKind === "observation") return "Observation";
   if (isPhaseOnlyClip(clip)) return clipValue(clip, "phase", "phase") || "Phase";
   if (isSubPhaseOnlyClip(clip)) return clipValue(clip, "subPhase", "sub_phase") || "Sub-phase";
   if (isMiniGamePrincipleOnlyClip(clip)) return getClipMiniGamePrincipleLabel(clip);

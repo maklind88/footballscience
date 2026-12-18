@@ -219,7 +219,7 @@ export function createTimelineScrubController(options = {}) {
   function handlePointerDown(event = {}) {
     const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
     if (!target?.closest || (event.button && event.button !== 0)) return false;
-    if (target.closest("[data-video-analysis-seek]")) return false;
+    if (target.closest("[data-video-analysis-seek], [data-fs-session]")) return false;
 
     const scrubHandle = target.closest("[data-video-analysis-timeline-scrub]");
     const track = target.closest("[data-video-analysis-timeline-track]");

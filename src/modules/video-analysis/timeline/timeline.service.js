@@ -304,7 +304,7 @@ export function getTimelineDurationMs(state = {}) {
       ? state.clips
       : [];
   const inferredClipEndMs = clips.reduce((maxEndMs, clip) => Math.max(maxEndMs, getClipEndMs(clip)), 0);
-  return Math.max(1, Number(state.videoRef?.durationMs || 0), inferredClipEndMs);
+  return Math.max(1, Number(state.videoRef?.durationMs || state.video?.duration_ms || 0), inferredClipEndMs);
 }
 
 export function timelineMsFromClientX(clientX = 0, rect = {}, durationMs = 1, startMs = 0) {

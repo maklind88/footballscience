@@ -1,5 +1,6 @@
 import { canonicalCodingTargetField, groupCodingTemplateButtons } from "../services/codingTemplateService.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
+import { playerChoice, selectionControls } from "./PlayerSelection.js";
 import { renderMiniGamePrincipleLauncher, renderMiniGamePrinciplePicker } from "./MiniGamePrinciplePicker.js";
 import { renderPanelBuilderOverlay } from "./PanelBuilderOverlay.js";
 import { renderTagPanelSelect } from "./TagPanelPicker.js";
@@ -81,7 +82,7 @@ function renderPlayerButton(player = {}, state = {}) {
     <button type="button" class="video-analysis-player-tag-button${number ? " has-number" : ""}"
       data-video-analysis-player-tag="${escapeHtml(id)}"
       title="${escapeHtml(`${name}${position ? ` - ${position}` : ""}`)}"
-      aria-label="${escapeHtml(`Tag ${number ? `number ${number}, ` : ""}${name} and send to IDP`)}">
+      ${playerChoice(state, id, (number ? "number " + number + ", " : "") + name)}>
       ${numberText}
       <span class="video-analysis-player-tag-button__initials">${escapeHtml(playerInitials(player))}</span>
       ${renderTagButtonFeedback(state, `player:${id}`)}
@@ -93,10 +94,7 @@ function renderPlayersPanel(state = {}) {
   const players = Array.isArray(state.players) ? state.players : [];
   return `
     <section class="video-analysis-player-tag-panel" aria-label="Players">
-      <div class="video-analysis-code-group__header">
-        <span>Players</span>
-        ${players.length ? `<small>${players.length}</small>` : ""}
-      </div>
+      ${players.length ? selectionControls(state) : ""}
       ${players.length ? `
         <div class="video-analysis-player-tag-grid">
           ${players.map((player) => renderPlayerButton(player, state)).join("")}

@@ -297,15 +297,28 @@ function renderPanelBody(state = {}) {
   return renderCameraAnglePicker(state);
 }
 
+export function renderCameraLayouts(state) {
+  const count = connectedAngles(state).length;
+  if (count < 2 || state.mediaProduction?.portable?.playback?.active) return "";
+  const current = state.mediaProduction?.viewMode || "single";
+  const modes = [["single", "Single"], ["split", "Split"]];
+  if (count > 2) modes.push(["compare", "Multi"]);
+  return `<span class="fs-layouts" role="group" aria-label="Video layout">${modes.map(([mode, title]) =>
+    `<button type="button" data-video-analysis-media-action="view-${mode}"
+      aria-pressed="${current === mode || (count === 2 && current === "compare" && mode === "split")}">${title}</button>`).join("")}</span>`;
+}
+
 export function renderMediaSecondaryFeeds(state = {}) {
-  if (state.mediaProduction?.viewMode !== "compare" || state.mediaProduction?.portable?.playback?.active) return "";
+  const mode = state.mediaProduction?.viewMode;
+  if (!["compare", "split"].includes(mode) || state.mediaProduction?.portable?.playback?.active) return "";
   const active = activeMediaAngle(state);
-  return connectedAngles(state).filter((angle) => angle.id !== active?.id).slice(0, 3).map((angle) => {
+  return connectedAngles(state).filter((angle) => angle.id !== active?.id).slice(0, mode === "split" ? 1 : 3).map((angle) => {
     const reference = mediaReferenceForAngle(state, angle);
     return `
       <div class="video-analysis-media-secondary-feed">
-        <video src="${escapeHtml(reference.objectUrl)}" muted playsinline preload="metadata" tabindex="-1" data-video-analysis-media-secondary="${escapeHtml(angle.id)}"></video>
-        <span>${escapeHtml(angle.label)}</span>
+        <video src="${escapeHtml(reference.objectUrl)}" muted playsinline preload="auto" tabindex="-1" data-video-analysis-media-secondary="${escapeHtml(angle.id)}"></video>
+        <button type="button" data-video-analysis-media-action="select-angle" data-video-analysis-media-angle="${escapeHtml(angle.id)}"
+          title="Use as main camera">${escapeHtml(angle.label)}</button>
       </div>
     `;
   }).join("");

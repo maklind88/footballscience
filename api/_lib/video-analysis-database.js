@@ -36,6 +36,7 @@ const {
   saveSmartCollectionShareTargets,
 } = require("./video-analysis-presentation-database.js");
 const { upsertClipBankItem } = require("./idp-database.js");
+const { readTrainingSetup, saveTrainingSetup } = require("./video-analysis-training.js");
 const { saveReviewSession } = require("./video-analysis-review-database.js");
 const {
   getCollaborationState,
@@ -168,7 +169,7 @@ function normalizeDescriptors(payload = {}) {
       label: normalizeText(entry.label || entry.descriptorLabel || entry.descriptor_label, 180) || null,
     }))
     .filter((entry) => entry.value)
-    .slice(0, 30);
+    .slice(0, 80);
 }
 
 function clipKindValue(clip = {}) {
@@ -219,7 +220,7 @@ function normalizeLabels(payload = {}, clip = {}) {
       seen.add(key);
       return true;
     })
-    .slice(0, 40);
+    .slice(0, 80);
 }
 
 function normalizeClipPayload(payload = {}, actor = {}) {
@@ -240,6 +241,9 @@ function normalizeClipPayload(payload = {}, actor = {}) {
     throw error;
   }
   const players = Array.isArray(payload.players) ? payload.players : [];
+  if (players.length > 64) {
+    throw Object.assign(new Error("Select at most 64 players per clip."), { status: 400 });
+  }
   const tags = Array.isArray(payload.tags) ? payload.tags : [];
   const metadata = normalizeMetadata(payload.metadata);
   const clip = {
@@ -276,8 +280,7 @@ function normalizeClipPayload(payload = {}, actor = {}) {
         playerLabel: normalizeText(player.playerLabel || player.player_label || player.label || player.name, 180) || null,
         role: normalizePlayerRole(player.role),
       }))
-      .filter((player) => player.playerId)
-      .slice(0, 20),
+      .filter((player) => player.playerId),
   };
   return {
     ...clip,
@@ -451,12 +454,26 @@ async function attachClipRelations(clips, scope) {
     params.set("archived_at", "is.null");
     return params;
   };
+  // A page of clips with full-squad tags can exceed the REST row limit.
+  async function readRelations(table) {
+    const params = childParams("*");
+    params.set("order", "created_at.asc,id.asc");
+    params.set("limit", "1000");
+    const payload = [];
+    for (;;) {
+      params.set("offset", String(payload.length));
+      const result = await selectRows(table, params);
+      if (!result.ok) throw Object.assign(new Error("Could not load all clip details."), { status: result.status });
+      payload.push(...result.payload);
+      if (result.payload.length < 1000) return { ok: true, payload };
+    }
+  }
   const [players, tags, notes, labels, descriptors, matches, videos] = await Promise.all([
-    selectRows("video_clip_players", childParams("*")),
+    readRelations("video_clip_players"),
     selectRows("video_clip_tags", childParams("*")),
     selectRows("video_clip_notes", childParams("*")),
-    selectRows("video_clip_labels", childParams("*")),
-    selectRows("video_clip_descriptors", childParams("*")),
+    readRelations("video_clip_labels"),
+    readRelations("video_clip_descriptors"),
     selectSourceRows("video_matches", scope, clips.map((clip) => clip.match_id), "id,title,match_date,opponent,metadata"),
     selectSourceRows("video_videos", scope, clips.map((clip) => clip.video_id), "id,title,match_id,duration_ms,local_video_identifier"),
   ]);
@@ -572,6 +589,13 @@ async function listClips(query, actor) {
   if (!result.ok) return result;
   const pageSize = rowList(result).length;
   const stamp = timeline ? { viewerId: scope.actorId, versions: timelineVersions(rowList(result), actor) } : {};
+  if (timeline && query.training === "1" && !Number(query.offset)) {
+    const setup = await readTrainingSetup(query, scope);
+    if (setup) {
+      stamp.versions.push("training:" + setup.revision);
+      if (query.timeline === "load") stamp.trainingSetup = setup;
+    }
+  }
   if (query.timeline === "check") return { ok: true, payload: { ...stamp, pageSize } };
   let clips = await attachClipRelations(result.payload, scope);
   const search = normalizeText(query.search || query.q, 120).toLowerCase();
@@ -587,15 +611,16 @@ async function syncClipPlayersToIdp(clip = {}, saved = {}, actor = {}) {
   if (!playerIds.length || !saved.id) {
     return { attempted: false, synced: 0, failed: 0 };
   }
-  const results = await Promise.all(
-    playerIds.map((playerId) =>
+  const results = [];
+  for (let offset = 0; offset < playerIds.length; offset += 8) {
+    results.push(...await Promise.all(playerIds.slice(offset, offset + 8).map((playerId) =>
       upsertClipBankItem({
         playerId,
         clipInstanceId: saved.id,
         sourceModule: "video-analysis",
       }, actor).catch((error) => ({ ok: false, reason: error?.message || "IDP clip bank sync failed." }))
-    )
-  );
+    )));
+  }
   return {
     attempted: true,
     synced: results.filter((result) => result.ok).length,
@@ -1009,6 +1034,11 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 60);
+  if (action === "save-training-setup") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await saveTrainingSetup(body, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (action === "disconnect-video-link" || action === "archive-coding-template") {
     if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const result = action === "disconnect-video-link" ? await disconnectVideoLink(body, actor) : await archiveCodingTemplate(body, actor);

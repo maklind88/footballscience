@@ -1,5 +1,6 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { inExercise, selectedExercise, setupFor } from "../services/trainingSession.js";
 
 export function tagOwner(clip = {}) {
   return String(clip.ownerId || clip.owner_id || clip.metadata?.ownerId || clip.metadata?.owner_id
@@ -23,7 +24,8 @@ export function staffIdentity(context = {}) {
 
 // Only the timeline is projected. Library, playlists and the original clips stay intact.
 export function staffTimelineClips(state) {
-  const clips = state.clips || [];
+  const exercise = selectedExercise(state);
+  const clips = exercise ? (state.clips || []).filter(clip => inExercise(clip, exercise, state)) : state.clips || [];
   const viewer = state.staff?.viewerId;
   const ids = state.timeline?.staffIds ?? (viewer ? [viewer] : []);
   if (!ids.length) return clips;
@@ -31,7 +33,7 @@ export function staffTimelineClips(state) {
   return clips.filter(clip => selected.has(tagOwner(clip)));
 }
 
-function ownerLabel(state, clip) {
+export function ownerLabel(state, clip) {
   const owner = tagOwner(clip);
   if (!owner) return "Unassigned";
   if (owner === state.staff?.viewerId) return "My tags";
@@ -41,16 +43,21 @@ function ownerLabel(state, clip) {
 
 // Separate simultaneous tags on the same lane so neither block covers the other.
 export function staffLanes(state, lanes) {
-  if (!state.timeline?.staffIds || state.timeline.staffIds.length === 1) return lanes;
+  const showOwners = state.timeline?.staffIds && state.timeline.staffIds.length !== 1;
+  const pitches = new Map(setupFor(state).exercises.map(ex => [ex.id, ex.pitch]));
+  const showPitches = !selectedExercise(state) && new Set(pitches.values()).size > 1;
+  if (!showOwners && !showPitches) return lanes;
+  const pitch = clip => showPitches ? pitches.get(clip.metadata?.trainingExercise?.id) || "" : "";
+  const suffixFor = clip => [pitch(clip), showOwners && ownerLabel(state, clip)].filter(Boolean).join(" / ");
   return lanes.flatMap(lane => {
     const groups = new Map();
     for (const clip of lane.clips) {
-      const id = tagOwner(clip);
+      const id = showPitches ? JSON.stringify([tagOwner(clip), pitch(clip)]) : tagOwner(clip);
       if (!groups.has(id)) groups.set(id, []);
       groups.get(id).push(clip);
     }
-    if (groups.size < 2) return lane.clips.length ? { ...lane, taggedBy: ownerLabel(state, lane.clips[0]) } : lane;
-    const names = [...groups.values()].map(group => ownerLabel(state, group[0]));
+    if (groups.size < 2) return lane.clips.length ? { ...lane, taggedBy: suffixFor(lane.clips[0]) } : lane;
+    const names = [...groups.values()].map(group => suffixFor(group[0]) || "Unassigned");
     return [...groups].map(([id, clips], index) => {
       const name = names[index];
       const suffix = names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${index + 1})`;
@@ -80,7 +87,9 @@ export function renderStaffPicker(state) {
   if (!viewer) return "<span>Timeline</span>";
   const selected = state.timeline?.staffIds ?? [viewer];
   const owners = new Map([[viewer, { label: "My tags", count: 0 }]]);
-  for (const clip of state.clips || []) {
+  const exercise = selectedExercise(state);
+  const visible = exercise ? state.clips.filter(clip => inExercise(clip, exercise, state)) : state.clips || [];
+  for (const clip of visible) {
     const id = tagOwner(clip);
     if (!owners.has(id)) owners.set(id, { label: ownerLabel(state, clip), count: 0 });
     owners.get(id).count++;
@@ -99,7 +108,7 @@ export function renderStaffPicker(state) {
     </div>
     <div popover id="fs-timeline-staff" role="dialog" aria-label="Timeline staff">
       <button type="button" data-staff-scope="mine" aria-pressed="${mine}">My tags <small>${owners.get(viewer).count}</small></button>
-      <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${state.clips.length}</small></button>
+      <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${visible.length}</small></button>
       ${owners.size > 1 ? `
         <fieldset><legend>Tagged by</legend>
           ${rows.map(([id, item]) => `

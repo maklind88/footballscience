@@ -1,0 +1,118 @@
+import { expect, test } from "@playwright/test";
+
+async function open(page, width = 1418) {
+  await page.setViewportSize({ width, height: 758 });
+  await page.addInitScript(() => {
+    const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
+    const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
+    const clips = [{ id: "other", matchId, videoId, phase: "Out of Possession", subPhase: "High Press",
+      startMs: 10000, endMs: 25000, metadata: { clipKind: "subPhase" }, ownerId: "b", ownerName: "Ben", visibility: "team" }];
+    let trainingSetup = { revision: 0, groups: [], exercises: [] };
+    window.__videoAnalysisInitialState = {
+      view: "workspace", match: { id: matchId, event_type: "training" }, video: { id: videoId, match_id: matchId, duration_ms: 600000 },
+      videoRef: { durationMs: 600000, displayName: "Training" },
+      players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
+    };
+    window.__videoAnalysisSmokeRequest = (url, options) => {
+      const action = url.searchParams.get("action");
+      if (action === "clips") return Response.json({ clips, trainingSetup, viewerId: "a", pageSize: clips.length,
+        versions: [String(clips.length), String(trainingSetup.revision)] });
+      if (action === "save-training-setup") {
+        const body = JSON.parse(options.body);
+        if (body.expectedRevision !== trainingSetup.revision) return Response.json({ ok: false }, { status: 409 });
+        trainingSetup = { ...body.setup, revision: trainingSetup.revision + 1 };
+        return Response.json({ setup: trainingSetup });
+      }
+      if (action === "save-clip") {
+        const input = JSON.parse(options.body).clip;
+        const clip = { ...input, id: "mine" + clips.length, ownerId: "a", notes: input.note ? [{ note: input.note }] : [] };
+        clips.push(clip);
+        return Response.json({ clip });
+      }
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+}
+
+const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+
+test("select all 28, then a bib group, with one save per selection", async ({ page }, info) => {
+  await open(page);
+  await expect(page.locator("[data-video-analysis-player-tag]")).toHaveCount(28);
+  await page.screenshot({ path: info.outputPath("training.png") });
+  await page.getByRole("button", { name: "Multi-select" }).click();
+  await page.locator('[data-fs-session="all"]').click();
+  await page.getByRole("button", { name: "Tag 28 players" }).click();
+  await expect.poll(() => saves(page)).toHaveLength(1);
+  expect(new Set((await saves(page))[0].players.map(p => p.playerId)).size).toBe(28);
+  await page.locator('[data-fs-session="groups"]').click();
+  const editor = page.getByRole("dialog", { name: "Training groups" });
+  await editor.locator("select").first().selectOption("Blue");
+  await editor.locator("select").last().selectOption("Blue");
+  await editor.getByText("Save groups").click();
+  await page.locator('.fs-bibs [data-bib="Blue"]').click();
+  await page.getByText("Select Blue", { exact: true }).click();
+  await page.getByText("Tag 2 players", { exact: true }).click();
+  await expect.poll(() => saves(page)).toHaveLength(2);
+  expect((await saves(page))[1].players.map(p => p.playerId)).toEqual(["p0","p27"]);
+});
+
+test("parallel drills keep tags on the selected pitch, clearing shows both", async ({ page }) => {
+  await open(page);
+  await page.locator('[data-fs-session="exercises"]').click();
+  const editor = page.getByRole("dialog", { name: "Exercises & pitches" });
+  await editor.locator('[name="name"]').fill("Rondo");
+  await editor.locator("[data-add]").click();
+  await editor.locator('[name="name"]').last().fill("Press");
+  await editor.locator('[name="pitch"]').last().fill("Pitch 2");
+  await editor.locator('[name="start"]').last().fill("0");
+  await editor.getByText("Save exercises").click();
+  for (const name of ["Rondo","Press"]) {
+    await page.locator(".fs-drill-row").getByText(name, { exact: true }).click();
+    await page.locator('[data-video-analysis-player-tag="p0"]').click();
+    await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
+  }
+  await page.locator('[data-fs-session="clear"]').click();
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(2);
+  await expect(page.locator(".video-analysis-lane:has(.video-analysis-clip-block)")).toHaveCount(2);
+  await expect(page.locator(".video-analysis-lane__name")).toHaveText([/Pitch 1/, /Pitch 2/]);
+  expect((await saves(page)).map(c => c.metadata.trainingExercise.pitch)).toEqual(["Pitch 1", "Pitch 2"]);
+});
+
+test("add an observation on a colleague's tag without editing or sharing their original", async ({ page }) => {
+  await open(page);
+  await page.locator("[data-staff-picker]").click();
+  await page.locator('[data-staff-scope="all"]').click();
+  await page.locator(".video-analysis-clip-block").click();
+  await page.locator('[data-fs-session="observations"]').click();
+  const form = page.getByRole("dialog", { name: "Observations" });
+  await expect(form).toContainText("Ben");
+  await form.locator("textarea").fill("Look at the second defender.");
+  await form.getByText("Add observation").click();
+  await expect(form).toBeHidden();
+  const requests = await saves(page);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ startMs: 10000, endMs: 25000, visibility: "team",
+    metadata: { clipKind: "observation", observationOf: "other" } });
+  expect(requests[0].id).toBeFalsy();
+  expect(requests[0].players).toBeFalsy();
+  await page.locator("[data-staff-picker]").click();
+  await page.locator('[data-staff-scope="mine"]').click();
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
+  await page.locator(".video-analysis-clip-block").click();
+  await page.locator('[data-fs-session="observations"]').click();
+  await expect(form).toContainText("Look at the second defender.");
+});
+
+test("training editors fit a phone", async ({ page }) => {
+  await open(page, 390);
+  for (const action of ["groups", "exercises"]) {
+    await page.locator('[data-fs-session="' + action + '"]').click();
+    const editor = page.locator(".fs-training-editor");
+    await expect(editor).toBeVisible();
+    expect(await editor.locator("section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+  }
+});

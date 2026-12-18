@@ -62,7 +62,7 @@ export function renderCameraAnglePicker(state = {}) {
   const primaryLinked = Boolean(angles.find(({ angle }) => angle.primary)?.angle.localVideoIdentifier || state.source?.id);
   const canAdd = Boolean(state.match?.id && state.video?.id && primaryLinked);
   const canCompare = !sharedReview && connected.length >= 2;
-  const comparing = canCompare && media.viewMode === "compare";
+  const comparing = canCompare && ["compare", "split"].includes(media.viewMode);
   const status = sharedReview ? "Shared review playing" : media.angleFileBusy ? "Connecting file..." : `${connected.length} of ${angles.length} connected`;
   return `
     <section class="video-analysis-media-angles-panel" aria-labelledby="video-analysis-angle-list-title">

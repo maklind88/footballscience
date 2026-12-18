@@ -1,0 +1,242 @@
+#analysisRoomWorkspace .fs-player-select,
+#analysisRoomWorkspace .fs-player-select > div,
+#analysisRoomWorkspace .fs-layouts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#analysisRoomWorkspace .fs-player-select {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#analysisRoomWorkspace .fs-player-select strong {
+  margin-right: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+#analysisRoomWorkspace .fs-player-select small { color: #626b75; }
+#analysisRoomWorkspace .fs-player-select > div { flex-wrap: wrap; }
+#analysisRoomWorkspace .fs-player-select > div + div button { flex: 1; }
+
+#analysisRoomWorkspace button[data-fs-session],
+#analysisRoomWorkspace .fs-layouts button,
+dialog.fs-training-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  min-height: 28px;
+  padding: 4px 8px;
+  background: #fff;
+  color: #17263a;
+  border: 1px solid #d9dfe5;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#analysisRoomWorkspace button[data-fs-session] svg,
+dialog.fs-training-editor button svg { width: 14px; height: 14px; flex: none; }
+
+#analysisRoomWorkspace .fs-player-select button[data-fs-session] {
+  font-size: 11px;
+  min-height: 25px;
+  padding: 3px 6px;
+}
+
+#analysisRoomWorkspace [data-bib="Blue"] { --bib: #2666d9; }
+#analysisRoomWorkspace [data-bib="Red"] { --bib: #d13850; }
+#analysisRoomWorkspace [data-bib="Green"] { --bib: #068256; }
+
+#analysisRoomWorkspace .fs-bibs button:not([data-bib=""])::before,
+#analysisRoomWorkspace .video-analysis-player-tag-button:not([data-bib=""])::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bib);
+}
+
+#analysisRoomWorkspace .video-analysis-player-tag-button[data-bib]::after {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+
+#analysisRoomWorkspace .video-analysis-code-window-dock .video-analysis-player-tag-grid .video-analysis-player-tag-button[aria-pressed="true"],
+#analysisRoomWorkspace button[data-fs-session][aria-pressed="true"],
+#analysisRoomWorkspace .fs-layouts button[aria-pressed="true"] {
+  border-color: #1561c5;
+  color: #0d4ca3;
+  background: #e9f2ff;
+  box-shadow: inset 0 0 0 1px #1561c5;
+}
+
+#analysisRoomWorkspace button[data-fs-session].fs-primary,
+dialog.fs-training-editor button.fs-primary { color: white; background: #0066cc; border-color: transparent; }
+
+#analysisRoomWorkspace :is([data-fs-session], .fs-layouts button):hover,
+dialog.fs-training-editor button:hover { border-color: #1561c5; }
+
+#analysisRoomWorkspace :is(button[data-fs-session], button[data-bib]):disabled,
+dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
+
+@media (min-width: 1181px) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation]:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-player-tag-grid:not(:has(> :nth-child(29))) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: 36px;
+    gap: 3px;
+  }
+}
+
+#analysisRoomWorkspace .fs-drill-row {
+  display: grid;
+  grid-template-columns: var(--video-analysis-timeline-label-width) minmax(600px, 1fr);
+  gap: var(--video-analysis-timeline-lane-gap);
+  border-bottom: 1px solid #dce1e6;
+  min-height: 32px;
+}
+
+#analysisRoomWorkspace .fs-drill-row > div:first-child {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #fff;
+  border-right: 1px solid #dce1e6;
+}
+
+#analysisRoomWorkspace .fs-drill-row button[data-fs-session] {
+  border: none;
+  min-width: 0;
+  min-height: 26px;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#analysisRoomWorkspace .fs-drill-row > div:nth-child(2) { position: relative; background: #f8fafc; }
+#analysisRoomWorkspace .fs-drill-row button[data-fs-session="focus"] {
+  position: absolute;
+  top: 2px;
+  display: block;
+  border-radius: 4px;
+  box-sizing: border-box;
+  padding: 1px 0;
+  background: var(--drill, #dceeff);
+  border-inline: 1px solid white;
+}
+
+#analysisRoomWorkspace .fs-drill-color-1 { --drill: #d4f1e4; }
+#analysisRoomWorkspace .fs-drill-color-2 { --drill: #fff0d3; }
+#analysisRoomWorkspace .fs-drill-color-3 { --drill: #fbe3eb; }
+
+#analysisRoomWorkspace .is-code-mode :is(.fs-drill-row > div, .fs-layouts button, button[data-fs-session]:not(.fs-primary, [data-fs-session="focus"])) {
+  background: #252d33;
+  border-color: #42505b;
+  color: #f3f7fb;
+}
+#analysisRoomWorkspace .is-code-mode :is(.fs-layouts button, button[data-fs-session])[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #68aaff;
+}
+
+#analysisRoomWorkspace .video-analysis-video-frame.is-media-compare > div { overflow: hidden; }
+#analysisRoomWorkspace .video-analysis-media-secondary-feed > button {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: white;
+  background: #08121bd9;
+  border: 1px solid #ffffff66;
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+#analysisRoomWorkspace .video-analysis-media-secondary-feed.is-out-of-range video { visibility: hidden; }
+#analysisRoomWorkspace .video-analysis-media-secondary-feed.is-out-of-range::after {
+  content: "Outside recording";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ced6da;
+  pointer-events: none;
+  font-size: 12px;
+}
+
+dialog.fs-training-editor {
+  margin: auto;
+  padding: 0;
+  width: min(740px, 94vw);
+  max-height: 90dvh;
+  background: white;
+  border: 1px solid #d9dfe5;
+  color: #142033;
+  border-radius: 8px;
+  box-shadow: 0 12px 48px #07132133;
+}
+dialog.fs-training-editor::backdrop { background: #08162399; }
+dialog.fs-training-editor form { display: grid; grid-template-rows: auto minmax(0,1fr) auto; max-height: 89dvh; margin: 0; }
+dialog.fs-training-editor :is(header,footer) { display: flex; align-items: center; padding: 14px 16px; gap: 8px; }
+dialog.fs-training-editor h2 { font-size: 18px; margin: 0 auto 0 0; }
+dialog.fs-training-editor small { color: #a8192a; margin-right: auto; }
+dialog.fs-training-editor button { min-height: 34px; flex: none; }
+dialog.fs-training-editor section {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-block: 1px solid #d9dfe5;
+  overflow: auto;
+  font-size: 13px;
+}
+dialog.fs-training-editor fieldset {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+  grid-template-columns: 2fr 1.5fr 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+dialog.fs-training-editor label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; min-width: 0; }
+dialog.fs-training-editor :is(input,select,textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  min-height: 34px;
+  border: 1px solid #cdd5de;
+  border-radius: 5px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.fs-bib-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 20px; }
+.fs-assignment { grid-template-columns: 1fr 96px; align-items: center; }
+.fs-observations article { padding: 10px 0; border-bottom: 1px solid #d9dfe5; }
+.fs-observations p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+
+@media (max-width: 760px) {
+  .fs-bib-list { grid-template-columns: 1fr; }
+  dialog.fs-training-editor fieldset { grid-template-columns: 1fr 1fr auto; }
+  dialog.fs-training-editor fieldset label:first-child { grid-column: span 2; }
+  dialog.fs-training-editor fieldset label:nth-child(3) { grid-column: 1; }
+  #analysisRoomWorkspace .video-analysis-player__bar .video-analysis-player__actions:has(.fs-layouts, [data-fs-session]) {
+    flex-wrap: wrap;
+    max-width: 100%;
+    flex-shrink: 1;
+  }
+}

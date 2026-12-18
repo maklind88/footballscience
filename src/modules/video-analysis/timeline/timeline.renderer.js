@@ -26,6 +26,7 @@ import { formatClipEditorTime } from "./timeline.clip-editor.renderer.js";
 import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
 import { renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
+import { trainingRows } from "../components/TrainingPlan.js";
 import { selectedTimelineRowKeys } from "./timeline.selection.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
@@ -220,7 +221,7 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
           title="${escapeHtml(`${laneDisplayLabel(lane.label, laneMode)}: drag to reorder`)}"
         >
           <span class="video-analysis-row-grip" data-video-analysis-row-grip aria-hidden="true">${playerHeaderIcon("gripVertical")}</span>
-          <strong><span class="video-analysis-lane__name">${escapeHtml(laneDisplayLabel(lane.label, laneMode))}</span> <span class="video-analysis-lane__count">(${escapeHtml(countLabel)})</span></strong>
+          <strong><span class="video-analysis-lane__name">${escapeHtml([laneDisplayLabel(lane.label, laneMode), lane.taggedBy].filter(Boolean).join(" / "))}</span> <span class="video-analysis-lane__count">(${escapeHtml(countLabel)})</span></strong>
           ${density.isDense && lane.clipCount ? `<span>${escapeHtml(`${formatVideoTime(lane.firstStartMs)} - ${formatVideoTime(lane.lastEndMs)}`)}</span>` : ""}
         </button>
         <div
@@ -354,6 +355,7 @@ export function renderTimeline(state = {}) {
             ${renderTimelinePlayhead(timeline.playheadMs, timelineWindow)}
           </div>
           <div class="video-analysis-lane-stack">
+            ${trainingRows(state, totalMs)}
             ${renderTimelineLanes(lanes, timelineWindow, laneMode, selectedClipIds, timeline, buttonLookup, density)}
           </div>
         </div>

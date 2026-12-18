@@ -1,6 +1,7 @@
 import { getTimelineLaneValues } from "../timeline/timeline.selectors.js";
 import { isOutcomeOnlyClip } from "./clipInstanceService.js";
 import { tagOwner } from "../timeline/timeline.staff.js";
+import { inExercise, selectedExercise } from "./trainingSession.js";
 
 const defaultTargetToleranceMs = 250;
 export const sameMomentTagWindowMs = 2000;
@@ -39,8 +40,10 @@ export function codingClipsFromState(state = {}) {
     ...(Array.isArray(state.allClips) ? state.allClips : []),
   ];
   const seen = new Set();
+  const exercise = selectedExercise(state);
   return clips.filter((clip) => {
     const id = clipId(clip);
+    if (clip.metadata?.clipKind === "observation" || !inExercise(clip, exercise, state)) return false;
     if (state.staff?.viewerId && tagOwner(clip) !== state.staff.viewerId) return false;
     if (!id || seen.has(id)) return false;
     seen.add(id);

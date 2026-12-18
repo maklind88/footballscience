@@ -25,6 +25,12 @@ export function createClipRepository(context = {}) {
     listSavedSearches(limit = 40) {
       return requestJson(buildVideoAnalysisApiUrl("saved-searches", { limit }), { method: "GET" }, getAuthToken);
     },
+    saveTrainingSetup(payload) {
+      const action = "save-training-setup";
+      return requestJson(buildVideoAnalysisApiUrl(action), {
+        method: "POST", body: JSON.stringify({ ...payload, action }),
+      }, getAuthToken);
+    },
     saveSearch(search = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-search"),
@@ -34,6 +40,7 @@ export function createClipRepository(context = {}) {
     },
     save(clip = {}, { autoPhase = false } = {}) {
       const action = autoPhase ? "save-tag" : "save-clip";
+      if (!clip.id && context.prepareNewTag) clip = context.prepareNewTag(clip);
       return requestJson(
         buildVideoAnalysisApiUrl(action),
         { method: "POST", body: JSON.stringify({ action, clip: withCollaboration(clip) }) },

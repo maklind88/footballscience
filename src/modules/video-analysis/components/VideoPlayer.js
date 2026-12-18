@@ -82,6 +82,7 @@ export function renderVideoPlayer(state = {}) {
   const codeModeActive = state.fsPlayer?.mode === "code";
   const fullscreenActive = state.fsPlayer?.fullscreen === true;
   const playbackRate = normalizePlaybackRate(state.fsPlayer?.playbackRate || 1);
+  const feeds = hasVideo ? renderMediaSecondaryFeeds(state) : "";
   return `
     <section class="video-analysis-player" data-video-analysis-player>
       <div class="video-analysis-player__bar">
@@ -91,10 +92,10 @@ export function renderVideoPlayer(state = {}) {
         </div>
         ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
       </div>
-      <div class="video-analysis-video-frame${state.mediaProduction?.viewMode === "compare" && !portablePlayback ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>
+      <div class="video-analysis-video-frame${feeds ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>
         ${
           hasVideo
-            ? `<div class="video-analysis-media-primary-feed"><video class="video-analysis-video" data-video-analysis-video src="${escapeHtml(ref.objectUrl)}" playsinline preload="metadata" tabindex="-1"></video><span>${escapeHtml(portablePlayback ? "Shared review" : activeAngle?.label || "Primary")}</span></div>${renderMediaSecondaryFeeds(state)}`
+            ? `<div class="video-analysis-media-primary-feed"><video class="video-analysis-video" data-video-analysis-video src="${escapeHtml(ref.objectUrl)}" playsinline preload="metadata" tabindex="-1"></video><span>${escapeHtml(portablePlayback ? "Shared review" : activeAngle?.label || "Primary")}</span></div>${feeds}`
             : `<div class="video-analysis-empty-video">
                 <button type="button" class="video-analysis-empty-video__button" ${emptyActionAttribute}>
                   ${playerHeaderIcon("camera")}

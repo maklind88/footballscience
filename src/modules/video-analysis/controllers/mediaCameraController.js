@@ -1,4 +1,5 @@
 import { shouldIgnoreShortcutTarget } from "../services/codingTemplateService.js";
+import { angleCoversMatchTime } from "../services/multiAngleSyncService.js";
 import { activeMediaAngle, mediaAnglesForState, mediaReferenceForAngle } from "../services/mediaProductionService.js";
 
 const PANEL = "[data-video-analysis-media-production]";
@@ -65,6 +66,12 @@ export function createMediaCameraController(options = {}) {
       matchMs: pendingSwitch?.matchMs ?? anchor.matchMs ?? options.getCurrentMatchMs?.() ?? current.timeline?.playheadMs ?? 0,
       playing: pendingSwitch?.playing ?? anchor.playing ?? Boolean(previousVideo && !previousVideo.paused && !previousVideo.ended),
     };
+    if (!anchor.refresh && !angleCoversMatchTime(selection.matchMs, angle)) {
+      options.updateState?.(value => ({
+        ...value, mediaProduction: { ...value.mediaProduction, error: "No recording at this time for that camera." },
+      }));
+      return true;
+    }
     cancelMetadata();
     pendingSwitch = selection;
     previousVideo?.pause?.();

@@ -178,20 +178,23 @@ export function buildPlayerOnlyClipPayload(state = {}, player = {}, startMs = 0,
   if (!state.match?.id || !state.video?.id) {
     throw new Error("Load a local video before tagging a player.");
   }
-  const playerId = playerIdValue(player);
-  if (!playerId) {
+  const selected = Array.isArray(player) ? player : [player];
+  const roster = new Map(selected.map(entry => [playerIdValue(entry), playerNameValue(entry)]));
+  if (!roster.size || roster.has("")) {
     throw new Error("Player is not available in the current squad.");
   }
   const start = normalizeMs(startMs);
   const duration = Math.max(1000, normalizeMs(durationMs, 15000));
-  const label = playerNameValue(player);
+  const players = [...roster].map(([playerId, playerLabel]) => ({
+    playerId, player_id: playerId, playerLabel, player_label: playerLabel, role: "primary",
+  }));
   return normalizeClipInstance({
     matchId: state.match.id,
     videoId: state.video.id,
     startMs: start,
     endMs: start + duration,
     period: state.draft?.period || "1",
-    phase: "In Possession",
+    phase: "Player",
     subPhase: "Player",
     outcome: state.draft?.outcome || "Neutral",
     codingMode: "instant",
@@ -199,9 +202,13 @@ export function buildPlayerOnlyClipPayload(state = {}, player = {}, startMs = 0,
     preRollMs: 0,
     postRollMs: duration,
     visibility: "idp",
-    descriptors: [{ type: "player", value: playerId, label, descriptor_type: "player", descriptor_value: playerId, descriptor_label: label }],
-    labels: [{ type: "player", value: playerId, label, label_type: "player", label_value: playerId, label_text: label }],
-    players: [{ playerId, player_id: playerId, playerLabel: label, player_label: label, role: "primary" }],
+    descriptors: players.map(({ playerId, playerLabel: label }) => ({
+      type: "player", value: playerId, label, descriptor_type: "player", descriptor_value: playerId, descriptor_label: label,
+    })),
+    labels: players.map(({ playerId, playerLabel: label }) => ({
+      type: "player", value: playerId, label, label_type: "player", label_value: playerId, label_text: label,
+    })),
+    players,
     metadata: tagMomentMetadata({
       source: "player-quick-tag",
       ...(options.metadata && typeof options.metadata === "object" ? options.metadata : {}),

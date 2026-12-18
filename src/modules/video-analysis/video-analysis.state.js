@@ -52,7 +52,7 @@ function normalizePlayer(player = {}, eligibleForUnit = false) {
   return {
     id,
     name,
-    number: String(player.number || player.shirtNumber || player.shirt_number || ""),
+    number: String(player.number === 0 ? 0 : player.number || player.shirtNumber || player.shirt_number || ""),
     position: String(player.position || player.primaryRole || player.role || ""),
     roleGroup: String(player.roleGroup || "").toLowerCase(),
     eligibleForUnit,

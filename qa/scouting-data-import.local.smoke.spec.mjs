@@ -51,27 +51,11 @@ test("Scouting parses and previews a production-shaped workbook without freezing
   await expect(page.locator("#hubShell")).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(() => Boolean(window.footballScienceDataSafety), null, { timeout: 15_000 });
   await dismissDashboardModal(page);
-  await page.evaluate(() => {
-    const user = {
-      id: "qa-admin",
-      email: "admin@footballscience.test",
-      firstName: "QA",
-      lastName: "Admin",
-      username: "qa-admin",
-      role: "admin",
-      title: "QA",
-      department: "Football",
-      clubId: "club-ncc",
-      clubName: "North Carolina Courage",
-      teamId: "team-ncc-first",
-      teamName: "North Carolina Courage",
-      team: "North Carolina Courage",
-      status: "active",
-    };
-    window.platformAuthStore?.writeUsers?.([user]);
-    window.platformAuthStore?.setCurrentUser?.(user.id);
-  });
-  await expect.poll(() => page.evaluate(() => document.body.dataset.userRole || ""), { timeout: 10_000 }).toBe("admin");
+  await expect(page.locator("body")).toHaveAttribute("data-user-role", "admin");
+  await expect.poll(() => page.evaluate(() => {
+    const auth = window.platformAuthStore;
+    return auth?.canPreviewWorkspaces?.(auth.getCurrentUser());
+  }), { message: "The local import test requires the Scouting preview owner" }).toBe(true);
 
   await clickScoutingWorkspace(page);
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { constants as fsConstants, promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {
   createTrackingCandidateProviderRegistry,

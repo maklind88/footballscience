@@ -184,7 +184,6 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     sessionPlannerMedicalAvailabilitySelectors,
     sessionPlannerPlayerBoardAutoModeOptions,
     sessionPlannerPlayerBoardColorOptions,
-    sessionPlannerPlayerBoardMaxTeamCount,
     sessionPlannerPrintPaperOptions,
     sessionPlannerPrintRenderer,
     sessionPlannerPrintSectionOptions,

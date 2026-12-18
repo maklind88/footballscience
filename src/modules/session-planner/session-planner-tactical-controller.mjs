@@ -26,7 +26,6 @@ export function createSessionPlannerTacticalController(deps = {}) {
     getSessionPlannerTacticalEndpointCoordinates,
     isSessionPlannerTacticalGoalType,
     isSessionPlannerTacticalPlayerType,
-    markSessionPlannerBlockFieldsUpdated,
     normalizeSessionPlannerTacticalPitchMode,
     normalizeSessionPlannerTacticalPlayerBadge,
     normalizeTacticalColor,
@@ -41,7 +40,6 @@ export function createSessionPlannerTacticalController(deps = {}) {
     ui,
     undoSessionPlannerBoardHistory,
     win,
-    writeSessionPlannerState,
     getLocalState,
     setLocalState,
   } = deps;

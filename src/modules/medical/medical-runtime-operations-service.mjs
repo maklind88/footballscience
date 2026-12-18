@@ -10,7 +10,6 @@ export function createMedicalRuntimeOperationsService(deps = {}) {
     formatDateValue = (date) => new Date(date).toISOString().slice(0, 10),
     getActiveMedicalPlayers = () => [],
     getActiveMedicalPlayersForDate = () => [],
-    getBulkRecommendationOpen = () => false,
     getBulkSelectedPlayerIds = () => new Set(),
     getCurrentPlatformUser = () => null,
     getLatestMedicalRecord = () => null,

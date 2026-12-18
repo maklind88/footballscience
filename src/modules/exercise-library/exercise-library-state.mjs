@@ -115,10 +115,6 @@ export function createExerciseLibraryStateAdapter(options = {}) {
     typeof options.cloneTacticalElement === "function" ? options.cloneTacticalElement : (element) => ({ ...element });
   const normalizeTacticalFrames =
     typeof options.normalizeTacticalFrames === "function" ? options.normalizeTacticalFrames : () => [];
-  const normalizeTacticalActiveFrameId =
-    typeof options.normalizeTacticalActiveFrameId === "function"
-      ? options.normalizeTacticalActiveFrameId
-      : () => "";
   const normalizePlayerBoardPositions =
     typeof options.normalizePlayerBoardPositions === "function" ? options.normalizePlayerBoardPositions : () => ({});
   const normalizePlayerBoardColors =

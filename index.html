@@ -202,6 +202,7 @@
     <link rel="stylesheet" href="src/modules/platform/workspace-top-card.css">
     <link rel="stylesheet" href="src/modules/platform/sidebar-favorites.css">
     <link rel="stylesheet" href="src/modules/platform/coach-tools.css">
+    <link rel="stylesheet" href="src/modules/platform/home-search.css">
     <link rel="stylesheet" href="src/modules/platform/platform-masthead.css">
     <link rel="stylesheet" href="src/modules/platform/floating-shortcuts.css">
     <link id=mc rel=stylesheet>
@@ -325,10 +326,6 @@
     </section>
     <div id="hubShell" class="coach-platform" hidden>
       <div class="platform-masthead">
-        <button id="coachSearch" class="coach-search" type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" title="Search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <span>Search<span class="coach-search-hint"> players, sessions, matches…</span></span><kbd></kbd>
-        </button>
         <div class="platform-masthead-actions">
           <button type="button" class="coach-bell" id="homeNotifications" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20a2.3 2.3 0 0 0 4 0"/></svg>
@@ -417,6 +414,23 @@
                   <div class="workspace-top-card__copy">
                     <h1 class="workspace-heading workspace-top-card__title">Home</h1>
                     <p id="dashboardClubName" class="workspace-top-card__club">Football Science</p>
+                  </div>
+                </div>
+                <div class="home-search" role="search">
+                  <div class="home-search-surface">
+                    <div class="home-search-field">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+                      <input id="coachSearch" type="search" role="combobox" aria-label="Search Football Science"
+                        aria-keyshortcuts="Meta+K Control+K" aria-controls="coachSearchResults" aria-expanded="false"
+                        aria-autocomplete="list" placeholder="Search players, sessions, matches…" autocomplete="off"
+                        enterkeyhint="search" maxlength="96" spellcheck="false">
+                      <kbd aria-hidden="true"></kbd>
+                      <button type="button" class="home-search-clear" aria-label="Clear search" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                      </button>
+                    </div>
+                    <div class="home-search-feedback" role="status" aria-live="polite"></div>
+                    <div id="coachSearchResults" role="listbox" aria-label="Search results" hidden></div>
                   </div>
                 </div>
                 <div class="platform-home-hero-actions workspace-top-card__actions">

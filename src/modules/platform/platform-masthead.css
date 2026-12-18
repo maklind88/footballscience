@@ -84,68 +84,9 @@
   flex-shrink: 0;
   margin-inline-start: 0;
 }
-#hubShell .platform-masthead .coach-search {
-  flex: 1 1 12rem;
-  width: auto;
-  max-width: 25rem;
-  margin-inline: auto;
-  border-radius: 2rem;
-  background: var(--fs-panel-bg-strong);
-  container-type: inline-size;
-  color: var(--fs-text-muted);
-}
-@container (max-width: 20.5rem) {
-  .coach-search .coach-search-hint { display: none; }
-}
-@container (max-width: 9rem) {
-  .coach-search kbd { display: none; }
-}
-/* Keep the search trigger in reach without competing with a second search
-   or a full week of date buttons. The existing keyboard shortcut still works. */
-#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) > .platform-masthead {
-  display: flex;
-  order: 2;
-  align-items: center;
-  flex: none;
-  gap: .125rem;
-}
-#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) > .workspace-top-card__identity {
+/* Without a search field, the identity takes the space before the actions. */
+#hubShell .workspace-top-card:not(.platform-home-hero) > .workspace-top-card__identity {
   flex-grow: 1;
-}
-#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) .platform-masthead .coach-search {
-  flex: 0 0 var(--masthead-target);
-  width: var(--masthead-target);
-  padding: 0;
-  justify-content: center;
-  cursor: pointer;
-}
-@container (max-width: 6rem) {
-  .coach-search > span { display: none; }
-}
-/* Reserve both sides of the centered search for the widest controls.
-   At smaller card widths let the search flex into the remaining space. */
-@container (min-width: 62rem) {
-  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) .coach-search {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(32%, 25rem);
-  }
-  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) > .workspace-top-card__identity {
-    flex-grow: 1;
-    max-width: 33%;
-  }
-  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) > .workspace-top-card__actions,
-  #hubShell .idp-header .platform-masthead-actions { margin-inline-start: auto; }
-}
-@container (min-width: 72rem) {
-  #hubShell .schedule-hero-card .coach-search {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(100% - 60rem, 25rem);
-  }
-  #hubShell .schedule-hero-card > .schedule-actions { margin-inline-start: auto; }
 }
 /* Scouting keeps its own player search. The global tools follow settings. */
 #hubShell #scoutingWorkspace .scouting-workbench .scouting-hero.workspace-top-card {
@@ -185,14 +126,6 @@
   #hubShell .workspace-view .workspace-top-card > .workspace-top-card__identity {
     flex: 1 1 0;
   }
-  #hubShell .workspace-view .platform-masthead .coach-search {
-    flex: none;
-    width: var(--masthead-target);
-    height: var(--masthead-target);
-    padding: 0;
-    justify-content: center;
-    cursor: pointer;
-  }
   #hubShell .workspace-top-card > .workspace-top-card__actions {
     order: 3;
     flex: 0 1 auto;
@@ -218,7 +151,6 @@
 }
 @media (max-width: 540px) {
   #hubShell .workspace-view .workspace-top-card__club { font-size: .75rem; }
-  #hubShell .workspace-top-card > .platform-home-hero-actions { flex-basis: 100%; }
 }
 @media (max-width: 370px) {
   #hubShell .workspace-view .workspace-top-card:not(.platform-home-hero, .schedule-hero-card, .scouting-hero) > .workspace-top-card__identity {

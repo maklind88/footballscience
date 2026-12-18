@@ -33,13 +33,56 @@ function setup(ids) {
 test("Search limits fixtures to the selected season, including both endpoints", () => {
   const { api, active } = setup(["home","schedule","session-planner","player-profiles"]);
   expect(getCoachResults(api, "cup").map(r => r.title)).toEqual(["Summer Cup", "Final Cup"]);
+  expect(getCoachResults(api, "Schedule").map(row => row.type)).toEqual(["workspace"]);
+  expect(getCoachResults(api, "schedule summer").map(row => row.title)).toEqual(["Summer Cup"]);
   expect(getCoachResults(api, "solvi")[0].id).toBe("p");
   expect(getCoachResults(api, "3 January")[0].type).toBe("session");
+  expect(getCoachResults(api, "2027-01 training")[0].id).toBe("2027-01-03");
+  expect(getCoachResults(api, "2027-03 training")).toEqual([]);
   expect(getCoachResults(api, "2027-03-12")[0].id).toBe("2027-03-12");
   expect(getCoachResults(api, "2027-02-30")).toEqual([]);
   expect(getCoachResults(api, "2027-07-02")).toEqual([]);
   active.season = null;
   expect(getCoachResults(api, "cup")).toHaveLength(3);
+});
+
+test("Home search matches names across accents, punctuation and term order, and supports exact shirt numbers", () => {
+  const { api } = setup(["home", "player-profiles", "schedule"]);
+  api.getPlayers = () => [
+    { id: "wide", name: "Søl Madsen", number: 71 },
+    { id: "target", name: "Inès-Marie O’Neil", position: "CB", number: "7" },
+    { id: "keeper", name: "Eli Becker", number: 0 },
+    { id: "former", name: "Marie Oneil", number: "7", archivedAt: "2025-10-15" },
+    { id: "removed", name: "Marie Oneil", number: "7", deletedAt: "2026-01-01" },
+  ];
+  for (const term of ["ines marie o'neil", "oneil, ines", "cb marie #7", "# 7"]) {
+    expect(getCoachResults(api, term).map(row => row.id)).toEqual(["target"]);
+  }
+  expect(getCoachResults(api, "7")[0].id).toBe("target");
+  expect(getCoachResults(api, "#0")[0].id).toBe("keeper");
+  expect(getCoachResults(api, "#70")).toEqual([]);
+});
+
+test("A full Home calendar cannot crowd direct name and workspace shortcuts out of the first results", () => {
+  const { api } = setup(["home", "player-profiles", "schedule", "session-planner"]);
+  api.getSchedule = () => ({ events: Array.from({ length: 40 }, (_, i) => ({
+    date: "2026-08-15", title: `Day ${i}`, type: "training",
+  })) });
+  const rows = getCoachResults(api, "day");
+  expect(rows).toHaveLength(30);
+  expect(rows[0].id).toBe("p");
+  expect(getCoachResults(api, "schedule")[0].type).toBe("workspace");
+  expect(getCoachResults(api)).toHaveLength(9);
+});
+
+test("Search outside Home never reads schedule or roster data", () => {
+  const { api, active } = setup(["home", "schedule", "player-profiles"]);
+  api.getPlayers = api.getSchedule = () => { throw Error("Unexpected read"); };
+  api.getActive = () => "schedule";
+  expect(getCoachResults(api, "training")).toEqual([]);
+  api.getActive = () => "home";
+  active.workspaces = active.workspaces.filter(item => item.id !== "home");
+  expect(getCoachResults(api, "#7")).toEqual([]);
 });
 
 test("Search and notifications recheck permissions before accessing source data", () => {

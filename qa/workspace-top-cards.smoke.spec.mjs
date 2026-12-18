@@ -56,10 +56,11 @@ async function measureHeader(page) {
       });
     const actions = card.querySelector(":scope > .workspace-top-card__actions");
     const actionsBox = actions?.getBoundingClientRect();
-    const tools = ["#coachSearch", "#homeNotifications", "#platformChatDock"].map(selector => card.querySelector(selector));
+    const tools = ["#homeNotifications", "#platformChatDock"].map(selector => card.querySelector(selector));
+    const search = card.querySelector("#coachSearch");
+    if (search) tools.push(search.parentElement);
     if (!tools.every(Boolean)) return null;
     const toolBoxes = tools.map(tool => tool.getBoundingClientRect());
-    // With an icon-only search, the whole tools group follows the module actions.
     const toolsStart = card.querySelector(".platform-masthead");
     const rightBoundary = (getComputedStyle(toolsStart).display === "contents"
       ? toolsStart.querySelector(".platform-masthead-actions") : toolsStart).getBoundingClientRect().left;
@@ -207,6 +208,8 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
         }
         await expect(header.locator(":scope > .platform-masthead")).toHaveCount(1);
+        await expect(header.locator("#coachSearch")).toHaveCount(id === "home" ? 1 : 0);
+        await expect(page.locator("#coachSearch:visible")).toHaveCount(id === "home" ? 1 : 0);
         await expect.poll(() => measureHeader(page)).toMatchObject({
           identityInside: true, controlsInside: true, toolsInside: true, toolsClear: true,
         });

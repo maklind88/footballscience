@@ -1,0 +1,170 @@
+/* A single search surface grows down from the Home heading. Its slot
+   stays the same height so results never move the dashboard. */
+.home-search {
+  --field-height: 2.625rem;
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  height: var(--field-height);
+  flex: 1 1 16rem;
+  max-width: 25rem;
+  margin-inline: auto;
+}
+.home-search-surface {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: 1.4rem;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
+  box-shadow: inset 0 0 0 1px var(--fs-border);
+  overflow: hidden;
+  transition: border-radius .14s ease;
+}
+.home-search-field {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  height: var(--field-height);
+  padding-inline: .9rem .625rem;
+  color: var(--fs-text-muted);
+  cursor: text;
+}
+.home-search svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+#coachSearch {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--fs-text-strong);
+  font: inherit;
+  font-size: .9rem;
+  text-overflow: ellipsis;
+}
+#coachSearch::placeholder { color: var(--fs-text-muted); opacity: 1; }
+#coachSearch::-webkit-search-cancel-button { display: none; }
+.home-search-field kbd {
+  flex: none;
+  border: 1px solid var(--fs-border);
+  padding: .17rem .38rem;
+  border-radius: .37rem;
+  font: inherit;
+  font-size: .73rem;
+}
+.home-search [hidden], .home-search.is-searching kbd { display: none; }
+.home-search .home-search-clear:not([hidden]) {
+  display: grid;
+  place-items: center;
+  min-width: 2.375rem;
+  min-height: 2.375rem;
+  margin-right: -.4rem;
+  padding: 0;
+  background: transparent !important;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  color: var(--fs-text-muted);
+}
+.home-search .home-search-clear:hover { color: var(--fs-control-action); }
+.home-search-surface:focus-within {
+  box-shadow: 0 0 0 2px var(--fs-control-action);
+}
+.home-search.is-searching .home-search-surface {
+  border-radius: 1.125rem;
+  box-shadow: 0 0 0 1px var(--fs-border-strong), 0 10px 28px rgba(15, 29, 49, .12);
+}
+.home-search.is-searching .home-search-field > svg { color: var(--fs-control-action); }
+.home-search-feedback:not(:empty) {
+  margin: 0 .85rem;
+  border-top: 1px solid var(--fs-border);
+  padding: .65rem .12rem .25rem;
+  color: var(--fs-text-muted);
+  font-size: .74rem;
+  font-weight: 600;
+}
+#coachSearchResults {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(17.5rem, 48dvh);
+  padding: .125rem .4rem .45rem;
+}
+#coachSearchResults [role="option"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .7rem;
+  align-items: center;
+  padding: .55rem .625rem;
+  height: 3.375rem;
+  border-radius: .7rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+#coachSearchResults :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#coachSearchResults strong { font-size: .875rem; font-weight: 620; }
+#coachSearchResults small { font-size: .77rem; margin-top: .08rem; }
+#coachSearchResults :is(svg, small, [aria-hidden="true"]) { color: var(--fs-text-muted); }
+#coachSearchResults [role="option"]:hover { background: var(--fs-control-muted); }
+#coachSearchResults [aria-selected="true"] { background: var(--fs-accent-soft); }
+#coachSearchResults [aria-selected="true"] svg { color: var(--fs-control-action); }
+
+@container (min-width: 62rem) {
+  #hubShell .platform-home-hero .home-search {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(35%, 25rem);
+  }
+  #hubShell .platform-home-hero > .workspace-top-card__identity { max-width: 30%; }
+  #hubShell .platform-home-hero.workspace-top-card > .platform-home-hero-actions {
+    margin-inline-start: auto;
+    max-width: calc(32.5% - 7.25rem);
+  }
+}
+@media (max-width: 1023px) {
+  #hubShell .workspace-view .platform-home-hero.workspace-top-card > .workspace-top-card__identity {
+    flex-basis: calc(100% - 7rem);
+  }
+  #hubShell .platform-home-hero .home-search {
+    order: 1;
+    align-self: flex-start;
+    flex: 1 1 40%;
+    max-width: none;
+    margin: 0;
+  }
+  #hubShell .platform-home-hero.workspace-top-card > .platform-home-hero-actions {
+    align-self: flex-start;
+    max-width: 47%;
+    margin-left: .5rem;
+  }
+  .platform-home-hero-actions .home-season-options {
+    inset-inline: auto 0;
+  }
+  .home-search.is-searching .home-search-surface { width: 100cqi; }
+  .home-search-field kbd { display: none; }
+  #coachSearch { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-search-surface { transition: none; }
+}

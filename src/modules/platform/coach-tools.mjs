@@ -1,4 +1,5 @@
-import { getCoachResults, getHomeReminders } from "./coach-search.mjs";
+import { bindHomeSearch } from "./home-search.mjs";
+import { getHomeReminders } from "./coach-search.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 
 const symbols = {
@@ -14,10 +15,9 @@ const symbols = {
 
 export function bindCoachTools(options) {
   const { doc } = options;
-  const search = doc.getElementById("coachSearch");
   const bell = doc.getElementById("homeNotifications");
   const hub = doc.getElementById("hubShell");
-  if (!search || !bell || !hub) return;
+  if (!bell || !hub) return;
   dockWorkspaceTools(hub);
   const launcher = () => doc.querySelector("#dashboardChatWidgetRoot .dashboard-chat-launcher[data-dashboard-chat-widget-toggle]");
   const api = {
@@ -32,20 +32,16 @@ export function bindCoachTools(options) {
     return user?.id ? JSON.stringify([user.id, api.getTeam(user)?.id || user.teamId || ""]) : "";
   };
   const dialog = doc.createElement("dialog");
-  dialog.className = "coach-tools-dialog";
+  dialog.className = "coach-tools-dialog is-reminders";
   dialog.setAttribute("aria-labelledby", "coachToolsTitle");
   dialog.innerHTML = `
-    <header><h2 id="coachToolsTitle"></h2><button type="button" aria-label="Close" data-close>×</button></header>
-    <input type="search" autocomplete="off" aria-label="Search Football Science" placeholder="Player, match, date or workspace" maxlength="96">
+    <header><h2 id="coachToolsTitle">Notifications</h2><button type="button" aria-label="Close" data-close>×</button></header>
     <div class="coach-tool-results"></div>
     <footer><button type="button" data-ack>Mark reminders as read</button></footer>`;
   doc.body.append(dialog);
-  search.querySelector("kbd").textContent = /Mac|iPad|iPhone/.test(doc.defaultView?.navigator?.platform || "") ? "⌘ K" : "Ctrl K";
-  const input = dialog.querySelector("input");
   const results = dialog.querySelector(".coach-tool-results");
   const footer = dialog.querySelector("footer");
   let openedFor = "";
-  let notifications = false;
   let items = [];
   // Acknowledgement only affects this device's Home reminders, never Chat receipts.
   const storageKey = () => "fs-home-reminders-v1:" + scope();
@@ -72,19 +68,22 @@ export function bindCoachTools(options) {
     pendingReminders = getHomeReminders(api).some(row => row.type !== "chat" && !known.has(key(row)));
     showUnread();
   }
-  function readItems() {
-    return notifications ? getHomeReminders(api) : getCoachResults(api, input.value);
+  function resultContent(el, row) {
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
+      <span><strong></strong><small></small></span>${row.type === "task" ? "" : '<span aria-hidden="true">›</span>'}`;
+    el.querySelector("strong").textContent = row.title;
+    el.querySelector("small").textContent = row.detail;
   }
   function render() {
     if (!openedFor || openedFor !== scope()) return dialog.close();
-    items = readItems();
-    const known = notifications ? seen() : new Set();
+    items = getHomeReminders(api);
+    const known = seen();
     results.replaceChildren();
-    footer.hidden = !notifications || !items.some(row => row.type !== "chat" && !known.has(key(row)));
+    footer.hidden = !items.some(row => row.type !== "chat" && !known.has(key(row)));
     if (!items.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
-      empty.textContent = notifications ? "No new notifications" : "No results";
+      empty.textContent = "No new notifications";
       results.append(empty);
     }
     items.forEach((row, index) => {
@@ -95,34 +94,30 @@ export function bindCoachTools(options) {
         el.type = "button";
         el.dataset.choice = String(index);
       }
-      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
-        <span><strong></strong><small></small></span>${passive ? "" : '<span aria-hidden="true">›</span>'}`;
-      el.querySelector("strong").textContent = row.title;
-      el.querySelector("small").textContent = row.detail;
-      el.toggleAttribute("data-unread", notifications && (row.type === "chat" || !known.has(key(row))));
+      resultContent(el, row);
+      el.toggleAttribute("data-unread", row.type === "chat" || !known.has(key(row)));
       results.append(el);
     });
     results.scrollTop = 0;
   }
-  function open(asNotifications) {
+  function openNotifications() {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
     openedFor = scope();
-    notifications = asNotifications;
-    input.value = "";
-    input.hidden = notifications;
-    dialog.classList.toggle("is-reminders", notifications);
-    dialog.querySelector("h2").textContent = notifications ? "Notifications" : "Search Football Science";
+    homeSearch.close();
     doc.querySelectorAll(".platform-nav-more[open], .home-season-disclosure[open]").forEach(el => el.open = false);
     render();
     dialog.showModal();
-    (notifications ? dialog.querySelector("[data-close]") : input).focus();
+    dialog.querySelector("[data-close]").focus();
   }
   function choose(index) {
     const row = items[index];
     if (!row || !openedFor || scope() !== openedFor) return dialog.close();
     // Check current permissions and record visibility again, even for an already open dialog.
-    if (!readItems().some(item => item.type === row.type && item.id === row.id && item.title === row.title)) return render();
+    if (!getHomeReminders(api).some(item => item.type === row.type && item.id === row.id && item.title === row.title)) return render();
     dialog.close();
+    activate(row);
+  }
+  function activate(row) {
     const go = id => api.setActive(id) !== false && api.getActive() === id;
     switch (row.type) {
       case "date": if (go("schedule")) api.openDate(row.id); break;
@@ -135,9 +130,8 @@ export function bindCoachTools(options) {
     }
   }
 
-  search.addEventListener("click", () => open(false));
-  bell.addEventListener("click", () => open(true));
-  input.addEventListener("input", render);
+  const homeSearch = bindHomeSearch({ api, scope, activate, resultContent });
+  bell.addEventListener("click", openNotifications);
   dialog.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) {
@@ -163,40 +157,26 @@ export function bindCoachTools(options) {
     items = [];
     openedFor = "";
     results.replaceChildren();
-    input.value = "";
   });
   dialog.addEventListener("keydown", event => {
     event.stopPropagation();
     if (event.isComposing) return;
     if (event.key === "Escape") {
-      // Escape normally only clears a non-empty search input in Chromium.
       event.preventDefault();
       dialog.close();
       return;
-    }
-    if (event.key === "Enter" && event.target === input && items.length) {
-      event.preventDefault();
-      choose(0);
     }
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     const buttons = [...results.querySelectorAll("button")];
     if (!buttons.length) return;
     event.preventDefault();
     const index = buttons.indexOf(doc.activeElement);
-    if (index === 0 && event.key === "ArrowUp" && !notifications) return input.focus();
     const next = event.key === "ArrowDown" ? index + 1 : index <= 0 ? buttons.length - 1 : index - 1;
     buttons[next % buttons.length].focus();
   });
-  doc.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey) return;
-    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
-    if (event.target?.closest?.("input, textarea, select, [contenteditable], [role=dialog]") || !scope()) return;
-    if (doc.querySelector("dialog[open], [role=dialog][aria-modal=true]:not([hidden])") || !search.getClientRects().length) return;
-    event.preventDefault();
-    open(false);
-  });
   const observer = new MutationObserver(() => {
     if (dialog.open && scope() !== openedFor) dialog.close();
+    homeSearch.refresh();
     updateBell();
   });
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });

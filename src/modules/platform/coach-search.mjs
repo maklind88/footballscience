@@ -3,7 +3,11 @@ import { platformSidebarPrimaryOrder, platformSidebarMoreOrder } from "../../cor
 
 // Keep the owner's SDP entry exclusively in More.
 const destinations = new Set(["home", ...platformSidebarPrimaryOrder, ...platformSidebarMoreOrder.filter(id => id !== "sdp")]);
-const clean = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+// Split punctuation in names while keeping date and time fragments like 2027-03 and 10:30 intact.
+function clean(value) {
+  const folded = String(value ?? "").normalize("NFKD").replace(/[\p{M}'’]/gu, "").toLowerCase();
+  return folded.match(/\d+(?:[-:]\d+)+|[\p{L}\p{N}#]+/gu)?.join(" ") || "";
+}
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
 
@@ -29,23 +33,60 @@ function makeRow(type, id, title, detail, keywords = "") {
   return { type, id, title, detail, keywords };
 }
 
+function rankMatches(rows, needle, parts) {
+  const matches = [];
+  const workspaceQuery = rows.some(row => row.type === "workspace" && clean(row.title) === needle);
+  for (const row of rows) {
+    const title = clean(row.title);
+    // "Schedule" should not match every fixture just because its source is Schedule.
+    const detail = workspaceQuery && ["date", "session", "player"].includes(row.type)
+      ? row.detail.split(" · ").slice(1).join(" ") : row.detail;
+    const content = `${title} ${clean(detail)} ${clean(row.keywords)}`;
+    if (!parts.every(part => content.includes(part))) continue;
+    // Favor names and destinations over a long run of similarly named fixtures.
+    const shortcut = row.type === "player" || row.type === "workspace";
+    const words = title.split(" ");
+    const wordStarts = parts.every(part => words.some(word => word.startsWith(part)));
+    let score = 0;
+    if (title === needle || (row.type === "player" && row.keywords === `#${needle}`)) score = 6;
+    else if (shortcut && wordStarts) score = 5;
+    else if (title.startsWith(needle)) score = 4;
+    else if (wordStarts) score = 3;
+    else if (parts.every(part => title.includes(part))) score = 2;
+    else if (parts.some(part => title.includes(part))) score = 1;
+    matches.push({ row, score });
+  }
+  return matches.sort((a, b) => b.score - a.score).slice(0, 30).map(match => match.row);
+}
+
 export function getCoachResults(api, query = "") {
-  if (!api.getUser()?.id) return [];
+  if (!api.getUser()?.id || api.getActive() !== "home") return [];
   const workspaces = visibleWorkspaces(api);
   const allowed = id => workspaces.some(item => item.id === id);
-  const inHome = api.getActive() === "home" && allowed("home");
-  const parts = clean(query).split(/\s+/).filter(Boolean);
-  const date = inHome ? api.dashboard.getHomeDate() : api.dashboard.getTodayValue();
-  const season = inHome ? api.dashboard.getHomeSeason() : null;
+  if (!allowed("home")) return [];
+  const entered = String(query ?? "").trim();
+  const needle = clean(entered).replace(/# (\d)/g, "#$1");
+  if (entered && !needle) return [];
+  const parts = needle.split(" ").filter(Boolean);
+  const shirt = parts.find(part => /^#\d+$/.test(part));
   const rows = [];
-  if (inHome) {
-    for (const [type, name] of [["team", "Team Meeting"], ["technical", "Technical Staff Meeting"]]) {
-      if (api.meetingButton(type)) rows.push(makeRow("meeting", type, name, `Presentation · ${formatHomeDate(date)}`, dateTerms(date)));
+  if (parts.length && allowed("player-profiles")) {
+    for (const player of api.getPlayers()) {
+      if (!player?.name || !player.id || player.archived || player.archivedAt || player.deletedAt) continue;
+      const number = String(player.number ?? "").trim().replace(/^#\s*/, "");
+      const tag = number ? `#${number}` : "";
+      if (shirt && tag !== shirt) continue;
+      rows.push(makeRow("player", player.id, player.name, ["Squad Room", player.position, tag].filter(Boolean).join(" · "), tag));
     }
-    if (api.leaderboardButton()) rows.push(makeRow("leaderboard", "current", "Leaderboard", "Current month"));
   }
+  if (shirt) return rankMatches(rows, needle, parts);
+  const date = api.dashboard.getHomeDate();
+  const season = api.dashboard.getHomeSeason();
+  for (const [type, name] of [["team", "Team Meeting"], ["technical", "Technical Staff Meeting"]]) {
+    if (api.meetingButton(type)) rows.push(makeRow("meeting", type, name, `Presentation · ${formatHomeDate(date)}`, dateTerms(date)));
+  }
+  if (api.leaderboardButton()) rows.push(makeRow("leaderboard", "current", "Leaderboard", "Current month"));
   if (allowed("schedule")) {
-    const entered = clean(query);
     const selected = validDate(entered) ? entered : date;
     if (validDate(selected) && isDateInHomeSeason(selected, season)) {
       rows.push(makeRow("date", selected, formatHomeDate(selected), "Schedule", dateTerms(selected)));
@@ -62,23 +103,11 @@ export function getCoachResults(api, query = "") {
       rows.push(makeRow(isSession ? "session" : "date", event.date, title, detail, `${event.type} ${dateTerms(event.date)}`));
     }
   }
-  if (parts.length && allowed("player-profiles")) {
-    for (const player of api.getPlayers()) {
-      if (!player?.name || !player.id || player.archived || player.archivedAt) continue;
-      const number = player.number ? `#${player.number}` : "";
-      rows.push(makeRow("player", player.id, player.name, ["Squad Room", player.position, number].filter(Boolean).join(" · ")));
-    }
-  }
   for (const item of workspaces) {
+    if (!parts.length && item.id === "home") continue;
     rows.push(makeRow("workspace", item.id, api.getLabel(item), "Workspace", item.title));
   }
-  if (!parts.length) return rows.slice(0, 9);
-  const matching = rows.filter(row => {
-    const content = clean(`${row.title} ${row.detail} ${row.keywords}`);
-    return parts.every(part => content.includes(part));
-  });
-  const rank = row => clean(row.title) === clean(query) ? 2 : clean(row.title).startsWith(parts[0]) ? 1 : 0;
-  return matching.sort((a, b) => rank(b) - rank(a)).slice(0, 30);
+  return parts.length ? rankMatches(rows, needle, parts) : rows.slice(0, 9);
 }
 
 export function getHomeReminders(api) {

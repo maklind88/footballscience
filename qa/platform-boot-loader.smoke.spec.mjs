@@ -65,21 +65,28 @@ for (const { label, width, height = 840, theme, motion } of [
         expect(await screen.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
       } else {
         await expect(orbit).toHaveCSS("animation-name", "platform-boot-turn");
+        const looping = await screen.evaluate(el => el.getAnimations({ subtree: true })
+          .filter(animation => animation.playState === "running" && animation.effect.getTiming().iterations === Infinity)
+          .map(animation => animation.animationName).sort());
+        expect(looping).toEqual(["platform-boot-pulse", "platform-boot-trail", "platform-boot-trail", "platform-boot-turn"]);
         const turns = await orbit.evaluate(el => {
           const [animation] = el.getAnimations();
           animation.pause();
           const duration = animation.effect.getTiming().duration;
-          return [0, .25, .5].map(fraction => {
+          // A slow sign-in should still show the same motion on the fourth lap.
+          const points = [0, .25, .5, 3.25, 3.5].map(fraction => {
             animation.currentTime = duration * fraction;
             const dot = el.querySelector("circle[cx='100']").getBoundingClientRect();
             return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 };
           });
+          animation.play();
+          return points;
         });
         expect(turns[0].x).toBeCloseTo(box.x + box.width, 0);
         expect(turns[1].y).toBeCloseTo(box.y + box.height, 0);
         expect(turns[2].x).toBeCloseTo(box.x, 0);
-        expect(await screen.evaluate(el => el.getAnimations({ subtree: true })
-          .every(animation => Number.isFinite(animation.effect.getTiming().iterations)))).toBe(true);
+        expect(turns[3].y).toBeCloseTo(turns[1].y, 0);
+        expect(turns[4].x).toBeCloseTo(turns[2].x, 0);
       }
 
       const color = await screen.evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -95,5 +102,6 @@ for (const { label, width, height = 840, theme, motion } of [
     await expect(login).toBeVisible();
     await expect(login.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await expect(screen).toBeHidden();
+    expect(await screen.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 }

@@ -80,22 +80,20 @@
       .platform-boot-science { color: var(--boot-green); }
       /* The inline SVG is centred on (0, 0). Keep its native transform origin. */
       .platform-boot-orbit {
-        animation: platform-boot-turn 3.45s cubic-bezier(.33,.05,.67,.95) both;
+        animation: platform-boot-turn 3.45s linear infinite;
       }
       .platform-boot-trail {
         /* One dash and its gap cover the 100-unit circle, ending at the dot. */
         stroke-dasharray: 11.5 88.5;
         stroke-dashoffset: 11.5;
-        animation: platform-boot-trail 1.725s ease-in-out 2;
+        animation: platform-boot-trail 1.725s ease-in-out infinite;
       }
       .platform-boot-pulse {
         opacity: 0;
-        animation: platform-boot-pulse 1.725s ease-out 2;
+        animation: platform-boot-pulse 1.725s ease-out infinite;
       }
       @keyframes platform-boot-turn {
-        0% { transform: rotate(0deg); }
-        50% { transform: rotate(180deg); }
-        100% { transform: rotate(360deg); }
+        to { transform: rotate(360deg); }
       }
       @keyframes platform-boot-trail {
         50% { stroke-dasharray: 36.5 63.5; stroke-dashoffset: 36.5; }

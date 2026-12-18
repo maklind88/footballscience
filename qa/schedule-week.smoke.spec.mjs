@@ -10,12 +10,12 @@ const savedPlans = (page) => page.evaluate(() => {
   return { events, dayNotes, viewMode, planner: localStorage.getItem("football-session-planner-v3") };
 });
 
-async function boot(page, width = 1418, theme = "light") {
+async function boot(page, width = 1418, theme = "light", extraEvents = []) {
   await page.setViewportSize({ width, height: width > 600 ? 754 : 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2027-01-11T12:00:00"));
   await enableSelectablePlatformTheme(page);
-  await page.addInitScript(({ theme, date }) => {
+  await page.addInitScript(({ theme, date, extraEvents }) => {
     if (localStorage.getItem("football-schedule-v1")) return;
     localStorage.setItem("football-platform-theme-mode-v1", theme);
     localStorage.setItem("football-schedule-v1", JSON.stringify({
@@ -32,6 +32,7 @@ async function boot(page, width = 1418, theme = "light") {
         { id: "f", date: "2027-01-16", type: "travel", title: "Team bus", time: "13:30" },
         { id: "g", date: "2027-01-16", type: "match", title: "Orlando", time: "16:00" },
         { id: "h", date: "2027-01-17", type: "off", title: "Day off" },
+        ...extraEvents,
       ],
     }));
     const players = [[15, 50], [32, 26], [32, 72], [47, 47], [67, 32], [74, 70]].map(([x, y], i) =>
@@ -46,7 +47,7 @@ async function boot(page, width = 1418, theme = "light") {
         { id: "third", label: "Block 3", title: "8v8 plus goalkeepers", minutes: 30 },
       ] } },
     }));
-  }, { theme, date: training });
+  }, { theme, date: training, extraEvents });
   await page.goto("/?workspace=schedule");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await expect(page.locator("body")).toHaveAttribute("data-theme-mode", theme);
@@ -93,6 +94,41 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     expect(await savedPlans(page)).toEqual(before);
     await week.locator(`[data-schedule-open-session-date="${training}"]`).click();
     await expect(page.locator(`.session-date-strip .is-active[data-session-date="${training}"]`)).toBeVisible();
+  });
+}
+
+const activityColors = locator => locator.evaluateAll(chips => chips.map(chip => ({
+  title: (chip.querySelector("strong") || chip).textContent.trim(),
+  text: getComputedStyle(chip).color,
+  background: getComputedStyle(chip).backgroundColor,
+  marker: getComputedStyle(chip, "::before").backgroundColor,
+})));
+
+for (const theme of ["light", "dark"]) {
+  test(`Week rows and details use Month colors for each activity in ${theme} mode`, async ({ page }) => {
+    await boot(page, 1418, theme, [
+      { id: "idp", date: "2027-01-13", type: "training", title: "IDP" },
+      { id: "meeting", date: "2027-01-15", type: "meeting", title: "Meeting" },
+      { id: "other", date: "2027-01-15", type: "other", title: "Photos", color: "rose" },
+    ]);
+    await page.locator("#schedulePlannerGrid").evaluate(grid => Promise.allSettled(
+      grid.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition).map(a => a.finished)
+    ));
+    const month = new Map();
+    for (let i = 11; i <= 17; i++) {
+      const date = "2027-01-" + i;
+      month.set(date, await activityColors(monthDay(page, date).locator("[data-planner-event-id]")));
+    }
+    const colors = [...month.values()].flat();
+    expect(new Set(colors.map(activity => activity.marker)).size).toBe(9);
+    expect(colors.find(activity => activity.title === "Photos").marker).toBe("rgb(194, 84, 119)");
+    await showWeek(page);
+    for (const [date, expected] of month) {
+      const row = weekDay(page, date);
+      await row.click();
+      expect(await activityColors(row.locator(".schedule-week-activity"))).toEqual(expected);
+      expect(await activityColors(page.locator("#scheduleWeekDetail .schedule-week-activity"))).toEqual(expected);
+    }
   });
 }
 

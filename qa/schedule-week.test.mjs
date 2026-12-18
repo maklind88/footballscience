@@ -39,7 +39,7 @@ test("Week omits redundant category badges even when the matching activity comes
   for (const events of [[plan], [lift, plan], [{ ...plan, title: "  TRAINING  " }]]) {
     const html = render(events);
     assert.doesNotMatch(html, /class="schedule-week-tag/);
-    assert.equal(html.match(/\bTraining\b/gi).length, 2);
+    assert.equal(html.replace(/<[^>]+>/g, "").match(/\bTraining\b/gi).length, 2);
   }
   assert.match(render([training]), /class="schedule-week-tag is-training">Training<\/span>/);
 });
@@ -62,7 +62,8 @@ test("Week honours the Planner order ahead of time, title and activity priority"
     { type: "training", title: "Lift", time: "08:00", plannerOrder: 2 },
     { ...training, title: "Training", note: "Pitch 2", plannerOrder: 1 },
   ], { getMatchDay: () => "Match Day +2" });
-  assert.match(html, /<strong>Training<\/strong>\s*<small>09:00 · Lift 08:00 · Home game 16:00 · Note<\/small>/);
+  const row = html.split('data-schedule-week-date="2027-01-16"')[1].split("</button>")[0];
+  assert.match(row.replace(/<[^>]+>/g, ""), /Training\s+09:00 · Lift 08:00 · Home game 16:00 · Note/);
   const detail = html.split('<article id="scheduleWeekDetail"')[1];
   assert.match(detail, /MD\+2/);
   assert.match(detail, /Training.*Pitch 2.*09:00.*Lift.*08:00.*Home game.*16:00/s);
@@ -81,7 +82,8 @@ test("Week keeps distinct sessions with the same title and different times", () 
 
 test("A match with a morning practice follows time order and shows duration only on its session", () => {
   const html = render([training, match], { getSessionSnapshot: session });
-  assert.match(html, /<ol>\s*<li>\s*<div><strong>Activation<\/strong>.*<strong>Home game<\/strong>/s);
+  const agenda = html.split("<ol>")[1].split("</ol>")[0];
+  assert.match(agenda.replace(/<[^>]+>/g, ""), /Activation.*Home game/s);
   assert.doesNotMatch(html, /16:00 · 15 min/);
   assert.match(html, /Session plan · 15 min/);
   assert.match(html, /Rondo &lt;4v2&gt;/);

@@ -2,8 +2,8 @@ import { addCalendarDays } from "../../core/runtime-ui-helpers.mjs";
 import { getSessionPlannerWeekDates } from "../session-planner/session-planner-date-navigation.mjs";
 import { formatSessionPlannerMatchDayLabel } from "../session-planner/session-planner-matchday-label.mjs";
 import { getReadonlyTacticalView } from "../session-planner/session-planner-readonly-playback-renderer.mjs";
-import { formatScheduleDateValue, getSchedulePlannerTone, isScheduleTrainingEvent,
-  parseScheduleDateValue, scheduleEventTypes, sortSchedulePlannerEvents } from "./events.mjs";
+import { formatScheduleDateValue, getSchedulePlannerTone, isScheduleTrainingEvent, normalizeScheduleOtherColor,
+  parseScheduleDateValue, scheduleEventTypes, scheduleOtherColors, sortSchedulePlannerEvents } from "./events.mjs";
 
 const weekFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -37,16 +37,24 @@ function readDay(date, state, sources) {
   return { date, value, events, main, note, title, tone, label, badge, meta, sessionMinutes, scheduled, blocks, canOpen };
 }
 
+function renderActivity(event, escape) {
+  const colorStyle = event.type === "other"
+    ? ` style="--schedule-other-color:${scheduleOtherColors[normalizeScheduleOtherColor(event.color)]}"`
+    : "";
+  return `<span class="schedule-week-activity is-${escape(getSchedulePlannerTone(event))}"${colorStyle}>${escape(event.title)}</span>`;
+}
+
 function renderDay(day, selected, today, escape) {
-  const { date, value, title, tone, badge, events, meta, note } = day;
-  const remaining = events.slice(1).map(event => [event.title, event.time].filter(Boolean).join(" "));
-  const summary = [meta, ...remaining, title && note && "Note"].filter(Boolean);
+  const { date, value, title, tone, badge, events, main, meta, note } = day;
+  const remaining = events.slice(1).map(event =>
+    [renderActivity(event, escape), event.time && escape(event.time)].filter(Boolean).join(" "));
+  const summary = [escape(meta), ...remaining, title && note && "Note"].filter(Boolean);
   return `<button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
     aria-pressed="${selected}" ${today ? 'aria-current="date"' : ""} aria-controls="scheduleWeekDetail">
     <span class="schedule-week-date">${weekdayFormat.format(date)}<b>${date.getDate()}</b></span>
     <span class="schedule-week-summary">
-      ${title || note ? `<strong>${escape(title || "Day note")}</strong>` : ""}
-      ${summary.length ? `<small>${escape(summary.join(" · "))}</small>` : ""}
+      ${title || note ? `<strong>${main ? renderActivity(main, escape) : escape(title || "Day note")}</strong>` : ""}
+      ${summary.length ? `<small>${summary.join(" · ")}</small>` : ""}
     </span>
     ${badge ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(badge)}</span>` : ""}
   </button>`;
@@ -83,14 +91,14 @@ function renderSession(day, sources, escape) {
 function renderActivities({ events, title, note, main, meta }, escape) {
   if (events.length > 1) {
     const rows = events.map(event => `<li>
-      <div><strong>${escape(event.title)}</strong>${event.note ? `<p>${escape(event.note)}</p>` : ""}</div>
+      <div><strong>${renderActivity(event, escape)}</strong>${event.note ? `<p>${escape(event.note)}</p>` : ""}</div>
       <small>${escape(event.time || "")}</small>
     </li>`).join("");
     return `<div><h3>Day schedule</h3><ol>${rows}</ol></div>`;
   }
   if (!title && !note && !main) return "";
   return `<div>
-    ${title || note ? `<h3>${escape(title || "Day note")}</h3>` : ""}
+    ${title || note ? `<h3>${main ? renderActivity(main, escape) : escape(title || "Day note")}</h3>` : ""}
     ${meta ? `<small>${escape(meta)}</small>` : ""}
     ${main?.note ? `<p>${escape(main.note)}</p>` : ""}
   </div>`;

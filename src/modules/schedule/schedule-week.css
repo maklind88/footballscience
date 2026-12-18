@@ -169,6 +169,19 @@
   color: var(--fs-text-muted);
 }
 
+.schedule-week-activity {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-width: 100%;
+  gap: .32rem;
+  padding: .14rem .42rem;
+  border-radius: 4px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  font-weight: 680;
+}
+
 .schedule-week-tag {
   --tone: #3286d5;
   display: inline-flex;

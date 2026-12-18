@@ -194,7 +194,7 @@ for (const [width, expectedColumns, overallStatus] of [
     else if (width === 390) await playerButton.press("Enter");
     else await playerButton.click();
     await expect(page.locator(".idp-profile-menu")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Player Profile", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "IDP", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".idp-notice.is-loading")).toHaveCount(0);
     const header = page.locator(".idp-header.is-player-context");
     await expect(header.getByRole("heading", { name: "Test Player" })).toBeVisible();
@@ -205,7 +205,7 @@ for (const [width, expectedColumns, overallStatus] of [
       await expect(clipBankTab).toHaveAttribute("aria-pressed", "true");
       await expect(clipBankTab).toBeFocused();
       await expect(clip).toBeVisible();
-      await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+      await page.getByRole("button", { name: "IDP", exact: true }).click();
     }
     await expect(header.locator(".idp-profile-header-meta > span").first()).toHaveText("Goalkeeper");
     await expect(header.locator(".idp-profile-header-coach")).toHaveText("IDP Coach Test Coach");

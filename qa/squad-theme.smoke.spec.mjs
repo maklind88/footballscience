@@ -510,14 +510,14 @@ test("Squad IDP attention links open the matching player's form without saving",
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(idp.getByRole("heading", { name, exact: true })).toBeVisible();
-    await expect(idp.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+    await expect(idp.getByRole("button", { name: "IDP", exact: true })).toBeFocused();
   }
 
   const formerReview = fixtures.get(available);
   formerReview.dashboard.overallStatus = "On Track";
   await page.goto(`/?workspace=idp&idpPlayer=${available}&idpAttention=Review+Due`);
   await expect(idp.getByRole("heading", { name: formerReview.detail.profile.player_name, exact: true })).toBeVisible();
-  await expect(idp.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+  await expect(idp.getByRole("button", { name: "IDP", exact: true })).toBeFocused();
   await expect(idp.getByRole("dialog")).toHaveCount(0);
 
   await page.route("**/__idp-attention-viewer?*", (route) => route.fulfill({
@@ -529,7 +529,7 @@ test("Squad IDP attention links open the matching player's form without saving",
     const { render } = await import("/src/modules/idp/index.mjs");
     render({ ui: { idpWorkspace: document.getElementById("idpWorkspace") }, win: window, canEdit: () => false });
   });
-  await expect(page.getByRole("button", { name: "Player Profile", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "IDP", exact: true })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual([]);
 });

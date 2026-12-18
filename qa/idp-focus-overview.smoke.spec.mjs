@@ -133,7 +133,7 @@ test("supporting and personal shortcuts open only that card's goals, videos and 
   });
   const supporting = page.locator('[data-idp-focus-slot="secondary"]');
   const personal = page.locator('[data-idp-focus-slot="personal"]');
-  const back = page.getByRole("button", { name: "Player Profile", exact: true });
+  const back = page.getByRole("button", { name: "IDP", exact: true });
   await supporting.getByRole("button", { name: "1 Goal" }).click();
   await expect(page.locator(".idp-goal-card")).toHaveCount(1);
   await expect(page.locator(".idp-goal-card")).toContainText("Support target");
@@ -234,7 +234,7 @@ for (const width of [1280, 390]) {
       ],
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
-    const back = button("Player Profile");
+    const back = button("IDP");
     const weekly = page.locator(".idp-focus-week");
     await expect(weekly.getByRole("meter")).toHaveAttribute("aria-valuenow", "6");
     await expect(weekly.locator(".idp-week-checkin")).toContainText("2 attempts");
@@ -324,7 +324,7 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
     const clipSearch = page.getByRole("searchbox", { name: "Search clips" });
     await clipSearch.fill("No matching clip");
     await expect(reviewedClip).toHaveCount(0);
-    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await page.getByRole("button", { name: "IDP", exact: true }).click();
     await assist.click();
     await reviewClips.click();
     await expect(clipSearch).toHaveValue("");
@@ -377,7 +377,7 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
     await page.locator('[data-idp-board-select="other-1"]').click();
     await page.getByRole("button", { name: "Search exercises" }).click();
     await page.getByRole("searchbox", { name: "Search exercises" }).fill("unrelated");
-    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+    await page.getByRole("button", { name: "IDP", exact: true }).click();
     await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
     const links = page.locator("#idp-focus-detail-support-focus");
     await expect(links.getByRole("button")).toHaveCount(3);
@@ -393,7 +393,7 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
       await expect(target).toBeInViewport();
       if (key === "goal:linked") {
         await expect(page.getByRole("button", { name: "Goals", exact: true })).toHaveAttribute("aria-pressed", "true");
-        await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+        await page.getByRole("button", { name: "IDP", exact: true }).click();
       }
     }
     await links.getByRole("button", { name: "Receive and turn", exact: true }).click();
@@ -431,7 +431,7 @@ test("focus clips use direct and observation links once each, independent of the
   await bank.click();
   const preselected = page.locator('[data-idp-clip-select="other"]');
   await preselected.check();
-  await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+  await page.getByRole("button", { name: "IDP", exact: true }).click();
   await page.locator('[data-idp-select-focus="support-focus"]').click();
   const links = page.locator('#idp-focus-detail-support-focus [data-idp-focus-link="clip"]');
   await expect(links).toHaveText(["Home · 2026-12-12 · 1:15", "Away · 2026-12-12 · 1:30"]);
@@ -520,7 +520,7 @@ for (const width of [1450, 768, 390]) {
     const squad = toolbar.getByRole("button", { name: "Squad", exact: true });
     const goalsTab = menu.getByRole("button", { name: "Goals", exact: true });
     await page.mouse.move(0, 0);
-    await expect(selectedTab).toHaveText("Player Profile");
+    await expect(selectedTab).toHaveText("IDP");
     expect(await styleOf(squad)).toEqual(await styleOf(goalsTab));
     const activeStyle = await styleOf(selectedTab);
     expect(activeStyle.borderBottomColor).not.toBe((await styleOf(goalsTab)).borderBottomColor);
@@ -649,7 +649,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   await expect(observationShare.locator("svg")).toBeVisible();
   await page.getByRole("button", { name: "Goals", exact: true }).click();
   await expect(page.getByRole("button", { name: "Share goal with player", exact: true }).locator("svg")).toBeVisible();
-  await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+  await page.getByRole("button", { name: "IDP", exact: true }).click();
 
   const focusTip = focusShare.locator(".idp-share-tooltip");
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");

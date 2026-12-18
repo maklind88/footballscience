@@ -19,6 +19,7 @@ const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
+const { handleIdpProfileConversation } = require("./idp-profile-conversation.js");
 const { readStaffPlayerGoalAttempts, validateGoalAttemptTracking } = require("./idp-goal-attempts.js");
 
 const IDP_SCHEMA = "footballscience-idp-v1";
@@ -494,6 +495,13 @@ async function buildSyncMeta(scope, playerId = "") {
   };
 }
 
+// Conversation notes have stricter access rules than the general IDP workspace.
+function workspaceProfile(row) {
+  if (!row) return null;
+  const { learning_notes, learningNotes, ...profile } = row;
+  return profile;
+}
+
 async function listDashboard(query, actor) {
   const scope = actorScope(actor);
   const sync = await buildSyncMeta(scope);
@@ -542,7 +550,7 @@ async function listDashboard(query, actor) {
     const focus = activeFocusByPlayer.get(profile.player_id) || null;
     const newClipCount = clipCounts.get(profile.player_id) || 0;
     return {
-      profile,
+      profile: workspaceProfile(profile),
       focus,
       evidenceCount: evidenceCounts.get(profile.player_id) || 0,
       newClipCount,
@@ -582,7 +590,7 @@ async function getPlayerDevelopment(query, actor) {
     ok: true,
     payload: {
       schema: IDP_SCHEMA,
-      profile: profiles.payload[0] || null,
+      profile: workspaceProfile(profiles.payload[0]),
       focuses: focuses.payload,
       clipBank: enrichedClipBank,
       evidence: evidence.payload,
@@ -1168,7 +1176,7 @@ async function assignOwner(payload, actor) {
       schema: IDP_SCHEMA,
       focus,
       ownerId: ownerId || "",
-      profile: profilePatch.payload?.[0] || null,
+      profile: workspaceProfile(profilePatch.payload?.[0]),
       sync: sync.ok ? sync.payload : null,
     },
   };
@@ -1786,6 +1794,17 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
+  if (url.searchParams.get("action") === "profile-conversation") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const contentType = String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (req.method === "POST" && contentType !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send the conversation as JSON." });
+    }
+    const body = req.method === "POST" ? await parseJsonBody(req, { maxBytes: 8192 }) : undefined;
+    const result = await handleIdpProfileConversation({ actor, query: url.searchParams, body });
+    return sendJson(res, result.status, result.payload);
+  }
   if (url.searchParams.get("action") === "player-history") {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

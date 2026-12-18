@@ -1,0 +1,192 @@
+import { expect, test } from "@playwright/test";
+import { Readable } from "node:stream";
+import database from "../api/_lib/idp-database.js";
+import conversation from "../api/_lib/idp-profile-conversation.js";
+
+const uuid = (n) => `ab0a0001-2222-4333-a444-${String(n).padStart(12, "0")}`;
+const actor = { id: uuid(1), role: "coach", status: "active" };
+const team = { actor, organizationId: uuid(2), teamId: uuid(3) };
+const platform = { ok: true, actor, scope: { primary: team } };
+const playerId = "qa-player";
+const query = new URLSearchParams({ action: "profile-conversation", playerId });
+const scope = { organization_id: "club-ncc", team_id: "team-ncc-first", player_id: playerId };
+const row = {
+  ...scope, id: uuid(4), status: "active", deleted_at: null, row_version: 3,
+  learning_notes: "Staff only\nAgreed on weekly feedback.", primary_owner_id: uuid(5), metadata: { extra: "private" },
+};
+const edit = { profileId: row.id, rowVersion: 3, notes: "New notes" };
+const rows = (...payload) => ({ ok: true, payload });
+
+function run(body, deps = {}, input = {}) {
+  return conversation.handleIdpProfileConversation({ actor, query, body, ...input }, {
+    readScope: async () => platform,
+    resolveTeam: async () => team,
+    readRoster: async () => [{ id: playerId }],
+    readRows: async () => rows(row),
+    patch: async () => ({ ok: false }),
+    insert: async () => ({ ok: false }),
+    ...deps,
+  });
+}
+
+test("conversation reads are scoped to one active profile and project only the note and version", async () => {
+  let read;
+  const result = await run(undefined, { readRows: async (table, params) => {
+    read = { table, params: Object.fromEntries(params) };
+    return rows(row);
+  } });
+  expect(read.table).toBe("idp_profiles");
+  expect(read.params).toMatchObject({
+    organization_id: "eq.club-ncc", team_id: "eq.team-ncc-first", player_id: "eq.qa-player",
+    status: "neq.archived", deleted_at: "is.null",
+  });
+  expect(read.params.select).not.toMatch(/\*|metadata|owner/);
+  expect(result).toEqual({ status: 200, payload: {
+    ok: true, playerId, notes: row.learning_notes, rowVersion: 3, profileId: row.id,
+  } });
+  expect((await run(undefined, { readRows: async () => rows() })).payload).toEqual({
+    ok: true, playerId, notes: "", rowVersion: 0, profileId: "",
+  });
+});
+
+test("coaches can save and clear multiline notes without updating unrelated fields", async () => {
+  for (const notes of ["  Hello\r\n\r\nCoach  ", "", "a".repeat(1200)]) {
+    let write;
+    const result = await run({ ...edit, notes }, { patch: async (table, params, fields) => {
+      write = { table, params: Object.fromEntries(params), fields };
+      return rows({ ...row, ...fields, row_version: 4 });
+    } });
+    const normalized = notes.trim().replaceAll("\r\n", "\n");
+    expect(write.table).toBe("idp_profiles");
+    expect(write.params).toMatchObject({
+      organization_id: "eq.club-ncc", team_id: "eq.team-ncc-first", player_id: "eq.qa-player",
+      id: `eq.${row.id}`, row_version: "eq.3", status: "neq.archived", deleted_at: "is.null",
+    });
+    expect(write.fields).toEqual({ learning_notes: normalized || null, updated_by: actor.id });
+    expect(result).toEqual({ status: 200, payload: { ok: true, playerId, notes: normalized, rowVersion: 4, profileId: row.id } });
+  }
+});
+
+test("a first note creates only the selected profile and never implicitly assigns an IDP coach", async () => {
+  const initial = { profileId: "", rowVersion: 0, notes: edit.notes };
+  const missing = { readRows: async () => rows() };
+  const writes = [];
+  const result = await run(initial, { ...missing, insert: async (table, fields) => {
+    writes.push({ table, fields });
+    return rows({ ...row, ...fields, row_version: 1 });
+  } });
+  expect(writes).toEqual([{ table: "idp_profiles", fields: {
+    ...scope, learning_notes: edit.notes, created_by: actor.id, updated_by: actor.id,
+  } }]);
+  expect(result.payload).toEqual({ ok: true, playerId, notes: edit.notes, rowVersion: 1, profileId: row.id });
+  expect((await run(initial)).status).toBe(409);
+  expect((await run(initial, { ...missing, insert: async () => ({ ok: false, status: 409 }) })).status).toBe(409);
+  expect((await run(edit, missing)).status).toBe(409);
+});
+
+test("missing, stale, cross-team or ambiguous records never leak notes or fall back to an insert", async () => {
+  let writes = 0;
+  const write = async () => { writes++; return rows(); };
+  for (const change of [{ rowVersion: 2 }, { profileId: uuid(8) }]) {
+    expect((await run({ ...edit, ...change }, { patch: write, insert: write })).status).toBe(409);
+  }
+  for (const response of [
+    rows({ ...row, player_id: "someone-else" }), rows({ ...row, team_id: "another-team" }),
+    rows({ ...row, status: "archived" }), rows({ ...row, deleted_at: "yesterday" }),
+    rows(row, row), { ok: false, reason: row.learning_notes },
+  ]) {
+    const result = await run(edit, { readRows: async () => response, patch: write, insert: write });
+    expect(result.status).toBe(503);
+    expect(result.payload).not.toHaveProperty("notes");
+    expect(result.payload.reason).not.toContain(row.learning_notes);
+  }
+  expect(writes).toBe(0);
+  expect((await run(edit, { patch: async () => rows() })).status).toBe(409);
+  expect((await run(edit, { patch: async () => rows({ ...row, row_version: 4, player_id: "other" }) })).status).toBe(503);
+});
+
+test("conversation access checks signed-in staff, verified primary membership and current squad before reads or writes", async () => {
+  let reads = 0;
+  const readRows = async () => { reads++; return rows(row); };
+  for (const body of [undefined, edit]) {
+    for (const identity of [{ role: "analyst" }, { role: "medical" }, { role: "guest" }, { status: "inactive" }, { playerOnly: true }]) {
+      expect((await run(body, { readRows }, { actor: { ...actor, ...identity } })).status).toBe(403);
+    }
+    for (const overrides of [
+      { readScope: async () => ({ ...platform, actor: { ...actor, id: uuid(9) } }) },
+      { resolveTeam: async () => null },
+      { resolveTeam: async () => ({ ...team, actor: { ...actor, role: "analyst" } }) },
+      { resolveTeam: async () => ({ ...team, teamId: uuid(9) }) },
+      { resolveTeam: async () => ({ ...team, organizationId: uuid(9) }) },
+      { readRoster: async () => [{ id: "other" }] },
+      { readRoster: async () => [{ id: playerId, idp: { status: "none" } }] },
+      { readRoster: async () => [{ id: playerId }, { id: playerId }] },
+    ]) {
+      expect((await run(body, { readRows, ...overrides })).status).toBe(403);
+    }
+  }
+  expect(reads).toBe(0);
+});
+
+test("malformed queries and writes are rejected before data access", async () => {
+  let reads = 0;
+  const readScope = async () => { reads++; return platform; };
+  for (const suffix of ["&playerId=other", "&teamId=other", "&action=other"]) {
+    expect((await run(edit, { readScope }, { query: new URLSearchParams(`${query}${suffix}`) })).status).toBe(400);
+  }
+  for (const body of [null, [], {}, { ...edit, notes: "x".repeat(1201) }, { ...edit, notes: "hello\0coach" },
+    { ...edit, notes: [] }, { ...edit, profileId: [row.id] }, { ...edit, rowVersion: 0 },
+    { ...edit, rowVersion: "3" }, { ...edit, playerId }, { profileId: "", rowVersion: 0, notes: "  " }]) {
+    expect((await run(body, { readScope })).status).toBe(400);
+  }
+  expect(reads).toBe(0);
+});
+
+test("conversation route accepts bounded JSON only and is never cacheable", async () => {
+  const url = `/api/idp?${query}`;
+  const headers = {};
+  const res = { setHeader: (key, value) => { headers[key.toLowerCase()] = value; }, end() {} };
+  const post = (text) => Object.assign(Readable.from([text]), {
+    method: "POST", url, headers: { "content-type": "application/json; charset=utf-8" },
+  });
+  await database.handleIdpRequest({ method: "PUT", url }, res, actor);
+  expect(res.statusCode).toBe(405);
+  await database.handleIdpRequest({ method: "POST", url }, res, actor);
+  expect(res.statusCode).toBe(415);
+  await database.handleIdpRequest(post("null"), res, actor);
+  expect(res.statusCode).toBe(400);
+  await expect(database.handleIdpRequest(post(" ".repeat(8193)), res, actor)).rejects.toMatchObject({ code: "BODY_TOO_LARGE" });
+  expect(headers["cache-control"]).toBe("private, no-store");
+});
+
+test("dashboard, player details and assigning an owner never return conversation notes", async () => {
+  const originalFetch = globalThis.fetch;
+  const previous = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY };
+  process.env.SUPABASE_URL = "https://idp-test.invalid";
+  process.env.SUPABASE_SECRET_KEY = "test-only-key";
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    expect(url.hostname).toBe("idp-test.invalid");
+    return Response.json(url.pathname.endsWith("/idp_profiles") ? [row] : []);
+  };
+  try {
+    for (const action of ["dashboard", "player"]) {
+      let data;
+      const res = { setHeader() {}, end(value) { data = JSON.parse(value); } };
+      await database.handleIdpRequest({ method: "GET", url: `/api/idp?action=${action}&playerId=${playerId}` }, res, actor);
+      expect(res.statusCode).toBe(200);
+      const profile = action === "dashboard" ? data.players[0].profile : data.profile;
+      expect(profile.id).toEqual(row.id);
+      expect(profile).not.toHaveProperty("learning_notes");
+    }
+    const updated = await database.assignOwner({ playerId, ownerId: actor.id }, actor);
+    expect(updated.payload.profile.id).toEqual(row.id);
+    expect(updated.payload.profile).not.toHaveProperty("learning_notes");
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

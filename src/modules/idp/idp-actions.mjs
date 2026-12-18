@@ -152,6 +152,12 @@ export function getIdpDashboardStatuses(payload, squadState) {
 function mergePlayerPayloadWithFallback(detail = {}, fallbackDetail = null) {
   if (!fallbackDetail) return detail;
   const profile = mergeProfileWithFallback(detail.profile || {}, fallbackDetail.profile || {});
+  // Squad owns the current playing position and number. IDP may have older labels from the first focus.
+  if (profile.playerId === fallbackDetail.profile?.playerId) {
+    profile.position = fallbackDetail.profile.position || profile.position;
+    profile.role = fallbackDetail.profile.role || profile.role;
+    profile.squadNumber = fallbackDetail.profile.squadNumber || profile.squadNumber;
+  }
   const inactive = isInactiveIdpProfile(profile);
   const fallbackFocus = fallbackDetail.focuses?.[0] || null;
   const focuses = inactive

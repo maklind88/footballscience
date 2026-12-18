@@ -1412,7 +1412,11 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml.indexOf("idp-coach-assist")).toBeLessThan(profileHtml.indexOf("idp-stage-actions"));
   expect(profileHtml.indexOf("idp-stage-actions")).toBeLessThan(profileHtml.indexOf("data-idp-back-overview"));
   const profileMenuIndex = profileHtml.indexOf("idp-profile-menu");
+  const menuBioIndex = profileHtml.indexOf('data-idp-profile-view="player-profile" aria-pressed="false">Player Profile</button>', profileMenuIndex);
+  expect(menuBioIndex).toBeGreaterThan(profileMenuIndex);
+  expect(profileHtml).toContain('data-idp-profile-view="development" aria-pressed="true">IDP</button>');
   const menuDevelopmentIndex = profileHtml.indexOf('data-idp-profile-view="development"', profileMenuIndex);
+  expect(menuBioIndex).toBeLessThan(menuDevelopmentIndex);
   const menuGoalsIndex = profileHtml.indexOf('data-idp-profile-view="goals"', profileMenuIndex);
   const menuClipBankIndex = profileHtml.indexOf('data-idp-profile-view="clip-bank"', profileMenuIndex);
   const menuPlayerBoardIndex = profileHtml.indexOf('data-idp-profile-view="player-board"', profileMenuIndex);

@@ -16,6 +16,7 @@ import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { activeFocusStatuses, activeProfileFocuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
 import { renderObservationForm } from "./idp-observation-form.mjs";
+import { renderPlayerBio, renderConversationForm } from "./idp-player-bio.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
 import { renderGoalLogging } from "./idp-goal-logging.mjs";
@@ -909,6 +910,7 @@ function renderStageQuickActions(canEdit = false, focusId = "", idpInactive = fa
 }
 
 function normalizeProfileView(value = "") {
+  if (value === "player-profile") return value;
   if (value === "clip-bank") return "clip-bank";
   if (value === "player-board") return "player-board";
   if (value === "goals") return "goals";
@@ -929,7 +931,8 @@ function renderProfileMenu(profileView = "development") {
         <span aria-hidden="true">←</span> Squad
       </button>
       <nav class="idp-profile-menu" aria-label="Player profile navigation">
-        <button type="button" data-idp-profile-view="development" aria-pressed="${isDevelopment}">Player Profile</button>
+        <button type="button" data-idp-profile-view="player-profile" aria-pressed="${normalizedView === "player-profile"}">Player Profile</button>
+        <button type="button" data-idp-profile-view="development" aria-pressed="${isDevelopment}">IDP</button>
         <button type="button" data-idp-profile-view="goals" aria-pressed="${isGoals}">Goals</button>
         <button type="button" data-idp-profile-view="clip-bank" aria-pressed="${isClipBank}">Clip Bank</button>
         <button type="button" data-idp-profile-view="player-board" aria-pressed="${isPlayerBoard}">Player Board</button>
@@ -1209,6 +1212,13 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const mode = state.ui?.actionMode || "";
   if (!canEdit || !mode) return "";
   const profile = state.playerDetail?.profile || {};
+  if (mode === "conversation") {
+    if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready") return "";
+    return renderFormDialog({
+      title: "Conversation notes", playerName: profile.playerName, className: "idp-conversation-dialog",
+      focusHeading: false, form: renderConversationForm(options.conversation, renderFormDialogFooter),
+    });
+  }
   const editingEvidence = mode === "edit-evidence"
     ? (state.playerDetail?.evidence || []).find((item) => item.id === state.ui?.editEvidenceId) || null
     : null;
@@ -1753,7 +1763,9 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
     <section class="idp-player-profile idp-profile-experience">
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
       ${renderProfileMenu(profileView)}
-      ${ui.linkedFocusId && ["clip-bank", "goals", "player-board"].includes(profileView)
+      ${profileView === "player-profile"
+        ? renderPlayerBio(profile, options.squadFacts, options.conversation)
+        : ui.linkedFocusId && ["clip-bank", "goals", "player-board"].includes(profileView)
         ? renderLinkedPage(detail, ui, canEdit && !idpInactive, canShare, options)
         : profileView === "clip-bank"
         ? renderProfileClipBankPage(detail, canEdit && !idpInactive, state.ui || {}, canShare)

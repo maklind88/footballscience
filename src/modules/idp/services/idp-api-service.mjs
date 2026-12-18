@@ -35,6 +35,10 @@ export function createIdpApiService(context = {}) {
   }
 
   return {
+    loadProfileConversation: (playerId, signal) =>
+      request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { signal }),
+    saveProfileConversation: (playerId, body) =>
+      request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { method: "POST", body }),
     loadStaffPlayerFeedback: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
     loadStaffPlayerFeedbackStatus: (playerId, signal) =>

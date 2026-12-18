@@ -42,6 +42,8 @@ import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-pl
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { getIdpPlayerFeedback, syncIdpPlayerFeedback } from "./idp-history-feedback.mjs";
+import { getSquadFacts } from "./idp-player-bio.mjs";
+import { getConversation, saveConversation, syncConversation } from "./idp-profile-conversation.mjs";
 import { getIdpPlayerRoute } from "./idp-player-route.mjs";
 import { activeFocusStatuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 
@@ -253,12 +255,15 @@ function paint(activeRuntime = runtime) {
     teamLogoUrl: activeRuntime.context.teamLogoUrl,
     teamName: activeRuntime.context.teamName,
     playerFeedback: getIdpPlayerFeedback(activeRuntime, canEdit),
+    squadFacts: getSquadFacts(renderState, activeRuntime.context),
+    conversation: getConversation(activeRuntime, canEdit),
     exerciseLibraryTemplates: activeRuntime.context.getExerciseLibrary?.() || [],
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
   const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
   void syncIdpPlayerFeedback(activeRuntime, canEdit);
+  void syncConversation(activeRuntime, canEdit);
   if (previous?.root === root && previous.markup === markup) {
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
@@ -464,6 +469,10 @@ export function handleChange(event) {
 }
 
 export function handleClick(event) {
+  if (runtime && event?.target?.closest?.("[data-idp-retry-conversation]")) {
+    void syncConversation(runtime, canEdit, { retry: true });
+    return;
+  }
   if (runtime && canEdit(runtime.context) && canSharePlayerDevelopment(runtime.context)) {
     if (event?.target?.closest?.("[data-idp-retry-reflections]")) {
       void syncIdpPlayerFeedback(runtime, canEdit, { refresh: true });
@@ -556,7 +565,7 @@ export function handleClick(event) {
     activeHeaderDisclosure?.removeAttribute("open");
     revokePreviewUrl(runtime);
     const requestedProfileView = profileViewTrigger.dataset.idpProfileView || "";
-    const profileView = ["clip-bank", "player-board", "goals", "history"].includes(requestedProfileView) ? requestedProfileView : "development";
+    const profileView = ["player-profile", "clip-bank", "player-board", "goals", "history"].includes(requestedProfileView) ? requestedProfileView : "development";
     const fromClipStatus = profileViewTrigger.hasAttribute("data-idp-clip-status");
     const currentUi = runtime?.store.getState().ui;
     const fromLinked = currentUi?.linkedFocusId && currentUi.profileView;
@@ -583,7 +592,9 @@ export function handleClick(event) {
       },
     });
     if (fromClipStatus) focusClipBankTab();
-    else if (fromLinked) getRoot(runtime?.context)?.querySelector('.idp-profile-menu [aria-pressed="true"]')?.focus({ preventScroll: true });
+    else if (fromLinked || profileViewTrigger.closest(".idp-profile-menu")) {
+      getRoot(runtime?.context)?.querySelector('.idp-profile-menu [aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
     scrollWorkspaceTop(runtime);
     return;
   }
@@ -792,7 +803,7 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
-    if (runtime && ["evidence", "ownership", "review"].includes(actionTrigger.dataset.idpAction)) {
+    if (runtime && ["evidence", "ownership", "review", "conversation"].includes(actionTrigger.dataset.idpAction)) {
       runtime.formDialogTrigger = actionTrigger;
     }
     runtime?.store.setState({
@@ -821,6 +832,13 @@ export function handleClick(event) {
 
 export function handleSubmit(event) {
   const form = event?.target;
+  if (form?.matches?.("[data-idp-save-conversation]")) {
+    event.preventDefault();
+    if (runtime && canEdit(runtime.context)) {
+      void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data), "Could not save notes. Try again.").catch(setError);
+    }
+    return;
+  }
   if (!form?.matches?.("[data-idp-create-focus], [data-idp-add-evidence], [data-idp-update-evidence], [data-idp-complete-review], [data-idp-assign-owner], [data-idp-save-goal], [data-idp-add-goal-checkin]")) {
     return;
   }

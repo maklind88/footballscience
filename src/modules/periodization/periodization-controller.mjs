@@ -5,6 +5,7 @@ import { bindPeriodizationHistory } from "./periodization-history.mjs";
 import { bindPlanReuse } from "./periodization-reuse-panel.mjs";
 import { bindWeekTemplates } from "./periodization-template-panel.mjs";
 import { bindWeekReview } from "./periodization-week-review.mjs";
+import { bindFocusPlanner } from "./periodization-focus-panel.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 
 function getClosest(target, selector) {
@@ -36,6 +37,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   let reuse;
   let templates;
   let weekReview;
+  let focusPlanner;
   let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
@@ -193,6 +195,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    if (focusPlanner?.isBusy()) return;
+    if (getClosest(event.target, ".pf-planner")) return focusPlanner?.click(event.target);
     if (getClosest(event.target, "[data-week-focus]")) return weekReview?.click(event.target);
     if (getClosest(event.target, ".periodization-templates")) return templates?.click(event.target);
     if (getClosest(event.target, "[data-periodization-reuse], #periodizationReuse")) {
@@ -292,6 +296,10 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardKeydown(event) {
+    if (event.key === "Escape" && getClosest(event.target, ".pf-planner")) {
+      event.stopPropagation?.();
+      return focusPlanner?.cancel();
+    }
     if (event.key === "Escape" && getClosest(event.target, ".periodization-templates, [data-week-templates]")) {
       event.stopPropagation?.();
       return templates?.cancel();
@@ -386,6 +394,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardFocusout(event) {
+    if (event.target?.dataset?.pfAction) return focusPlanner?.focusout(event);
     const field = getClosest(event.target, "[data-periodization-field]");
     if (isTextEditingField(field)) textDraftStore.flush();
   }
@@ -407,7 +416,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
       render,
     });
     bindPeriodizationReview(ui.periodizationBoard, options.review);
-    weekReview = bindWeekReview(ui.periodizationBoard, { ...options.review, getDay: options.getDay }, options.win);
+    focusPlanner = bindFocusPlanner(ui.periodizationBoard, { ...planOptions, getEvents: options.review?.getEvents });
+    weekReview = bindWeekReview(ui.periodizationBoard, { ...options.review, getDay: options.getDay, focusPlanner }, options.win);
 
     ui.periodizationTodayButton?.addEventListener?.("click", handleTodayClick);
     ui.periodizationPrevMonthButton?.addEventListener?.("click", handlePreviousMonthClick);

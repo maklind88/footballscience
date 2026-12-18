@@ -11,6 +11,7 @@ const { appendAuditLog, normalizeAuditEntry } = require("./_lib/audit-log.js");
 const periodHistory = require("./_lib/periodization-history.js");
 const { reuseValue } = require("./_lib/periodization-reuse.js");
 const weekTemplates = require("./_lib/periodization-templates.js");
+const { focusOperation } = require("./_lib/periodization-focus.js");
 const { appendSessionPlannerHistory, createSessionHistoryEntry } = require("./_lib/session-history.js");
 const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js");
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
@@ -3680,7 +3681,7 @@ async function sendSessionsOfflineGrant(req, res) {
 }
 
 async function servePeriodizationHistory(req, res, actor, date, measure, mode = "history") {
-  const reuse = mode === "reuse", templates = mode === "templates";
+  const reuse = mode === "reuse", focus = mode === "focus", week = mode === "templates" || focus;
   const error = (status, reason) => sendJson(res, status, { ok: false, reason });
   if (!periodHistory.validDate(date)) return error(400, "Invalid training date.");
   if (req.method !== "POST" && (reuse || req.method !== "GET")) return error(405, "Method not allowed.");
@@ -3695,19 +3696,22 @@ async function servePeriodizationHistory(req, res, actor, date, measure, mode = 
       },
     });
     if (!access.ok) return error(access.status, access.reason);
-    if ((reuse || templates) && !access.canReuse) return error(403, "Plan reuse access required.");
+    if ((reuse || week) && !access.canReuse) return error(403, "Plan reuse access required.");
     if (mode === "history" && req.method === "POST" && !access.canRestore) return error(403, "Restore access required.");
     const read = await readAppStateRecord(PERIODIZATION_KEY);
     if (!read.ok) return error(503, "History is unavailable.");
     const previous = read.entry?.removed ? null : read.entry;
+    const weekChange = command => focus
+      ? focusOperation(previous, date, actor, command, readAppStateRecord, access.canRestore)
+      : weekTemplates.weekOperation(previous, date, actor, command, readAppStateRecord);
     const view = entry => periodHistory.historyView(entry, date, normalizePeriodizationDay, access.canRestore);
     if (req.method === "GET") {
-      const data = templates ? await weekTemplates.weekOperation(previous, date, actor, undefined, readAppStateRecord) : view(previous);
+      const data = week ? await weekChange() : view(previous);
       return sendJson(res, data.status || 200, data);
     }
 
     const command = await parseJsonBody(req, { maxBytes: reuse ? 32768 : 1024 });
-    const change = templates ? await weekTemplates.weekOperation(previous, date, actor, command ?? null, readAppStateRecord)
+    const change = week ? await weekChange(command ?? null)
       : reuse ? await reuseValue(previous, date, actor, command, readAppStateRecord)
       : periodHistory.restoreValue(previous, date, command, normalizePeriodizationDay, PERIODIZATION_FIELD_SET);
     if (!change.ok) return error(change.status, change.reason);
@@ -3717,7 +3721,7 @@ async function servePeriodizationHistory(req, res, actor, date, measure, mode = 
     const result = await writeStateObject(entry, measure);
     if (!result.ok) return error(result.conflict ? 409 : 503, "Refresh history and review the current value.");
     await appendDataSafetyWriteAudit(actor, previous, result.entry);
-    if (templates) return sendJson(res, 200, { ok: true, start: date, savedRevision: result.entry.revision,
+    if (week) return sendJson(res, 200, { ok: true, start: date, savedRevision: result.entry.revision,
       id: change.id, patches: change.week?.patches });
     if (reuse) return sendJson(res, 200, { ok: true, date, savedRevision: result.entry.revision, fields: change.reuse.fields });
     return sendJson(res, 200, { ...view(result.entry), savedRevision: result.entry.revision });
@@ -3762,6 +3766,11 @@ module.exports = async (req, res) => {
   const historyDates = params.getAll("periodizationHistory");
   const reuseDates = params.getAll("periodizationReuse");
   const weekStarts = params.getAll("periodizationTemplates");
+  const focusStarts = params.getAll("periodizationFocus");
+  if (focusStarts.length) {
+    const start = focusStarts.length === 1 && !weekStarts.length && !reuseDates.length && !historyDates.length ? focusStarts[0] : "";
+    return servePeriodizationHistory(req, res, actor, start, measure, "focus");
+  }
   if (weekStarts.length) {
     const start = weekStarts.length === 1 && !reuseDates.length && !historyDates.length ? weekStarts[0] : "";
     return servePeriodizationHistory(req, res, actor, start, measure, "templates");

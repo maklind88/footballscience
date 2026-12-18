@@ -32,6 +32,7 @@ function timeline(data, editable, escape) {
         ${restored ? "<b>Restored field</b>" : ""}
         ${reusedFrom ? "<b>Reused from " + escape(reusedFrom) + "</b>" : undidReuse ? "<b>Undid reuse</b>" : ""}
         ${weekAction === "apply" ? "<b>Applied week template</b>" : weekAction === "undo" ? "<b>Undid week template</b>" : ""}
+        ${weekAction === "focus" ? "<b>Added tactical focus</b>" : weekAction === "undoFocus" ? "<b>Undid tactical focus</b>" : ""}
         <time datetime="${escape(at)}">${stamp.format(new Date(at))}</time></div>
         <div class="ph-changes">${rows}</div></div></li>`;
   }).join("") + "</ol>";

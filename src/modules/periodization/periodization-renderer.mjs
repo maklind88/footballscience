@@ -724,7 +724,7 @@ ${renderActionIcon("pencil")}
     const model = getMicrocycleModel(weekDates);
     const days = model.days.map(item => ({ ...item, events: getScheduleEventsForDate(item.dateValue) }));
     const check = renderPlanCheck(days, sessions, escapeHtml, options.getPlanCheckIcon);
-    const focus = renderWeeklyFocus(model, escapeHtml, days.some(item => item.events.some(isTeamTraining)));
+    const focus = renderWeeklyFocus(model, escapeHtml, days.some(item => item.events.some(isTeamTraining)), canEdit());
     const templates = canEdit() ? "periodization-templates-" + escapeHtml(model.days[0].dateValue) : "";
     return `
     <section class="periodization-microcycle-card" data-periodization-week-start="${escapeHtml(formatDateValue(weekDates[0]))}">

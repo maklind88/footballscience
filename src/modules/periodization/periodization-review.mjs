@@ -8,7 +8,7 @@ export function getIsoWeekNumber(date) {
   return Math.ceil(((utcDate - yearStart) / 86400000 + 1) / 7);
 }
 
-export function renderWeeklyFocus(model, escape, hasTraining = false) {
+export function renderWeeklyFocus(model, escape, hasTraining = false, canPlan = false) {
   const entries = [
     ["Match phases", model.focusLabel],
     ["Sub phases", model.subFocusLabel],
@@ -28,7 +28,14 @@ export function renderWeeklyFocus(model, escape, hasTraining = false) {
       </div>
       <label hidden>GPS metric<select data-week-metric></select></label>
     </div>
-    <div data-week-plan>${plan}</div>
+    <div data-week-plan>${plan}
+      ${canPlan ? `<div class="pf-planner">
+        <button type="button" data-focus-toggle aria-controls="pf-${start}" aria-expanded="false">
+          Tactical Focus Planner<i aria-hidden="true"></i>
+        </button>
+        <div id="pf-${start}" data-focus-panel hidden></div>
+      </div>` : ""}
+    </div>
     ${hasTraining ? '<div data-week-review role="region" aria-label="Weekly Review" hidden></div>' : ""}
     <div data-week-coverage role="region" aria-label="Tactical Coverage" hidden></div>
   </section>`;

@@ -67,3 +67,9 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 - Weekly Focus starts collapsed and opens on Plan. Coverage is available even before the selected week is planned. It shows the preceding 4 (default), 6 or 8 complete Monday-Sunday weeks, excluding the selected week.
 - Count each planned team training date once per distinct sub phase or match phase, not once per session or block. Preserve recorded labels. Show untagged dates separately for the selected level. A row expands to dates and match offsets; a zero row can show the previous plan within the eight-week window.
 - Read only the existing Periodization day and Schedule views. No Performance requests, storage, editing, or inferred completion. Closing the view clears filters and details. Exercise qa/periodization-coverage.api.spec.mjs and qa/periodization-coverage.smoke.spec.mjs with synthetic dates.
+
+## Tactical Focus Planner
+
+- Weekly Focus > Plan contains a collapsed planner for editors. The matrix and the narrow day list use the same selection and preview. The frequency column uses Coverage's preceding four full weeks. Counts are planned dates, not sessions.
+- GET /api/app-state?periodizationFocus=YYYY-MM-DD takes a Monday. It requires mapped-team Periodization edit/write and Schedule read. POST accepts one date, one catalog sub phase and both revisions. The server rechecks eligibility, appends a missing parent phase when needed, and records only the changed fields in the same versioned write. No replacement, offline write or Schedule update.
+- Undo is available to the author with restore rights at the exact saved revision; Change History retains per-field changes. Refresh only Periodization after a confirmed save. Test with qa/periodization-history.api.spec.mjs and qa/periodization-focus.smoke.spec.mjs using synthetic data.

@@ -344,3 +344,71 @@ test("Week templates: reject ambiguous calendars, MD conflicts, denied access an
     expect((await call(newWeek, apply)).status).toBe(403);
     expect(context.writes).toBe(1);
   }));
+
+const focusPath = "/api/app-state?periodizationFocus=2027-01-04";
+const addFocus = { date, action: "add", revision: 10, scheduleRevision: 5, label: "High Press" };
+const undoFocus = { date, action: "undo", revision: 11, scheduleRevision: 5 };
+const session = { type: "training", date, title: "Training", time: "10:00" };
+
+test("Focus: one date per double session, append and undo both phases with versioned history", () =>
+  withServer(async ({ call, context, row }) => {
+    context.events = [session, { ...session, time: "16:00" }, { type: "match", date: "2027-01-09" }];
+    const state = JSON.parse(row().value);
+    const original = state.days[date] = { ...state.days[date], matchPhases: ["In Possession"], subPhases: ["Build Up"],
+      teamPrinciples: ["Keep"], miniGamePrinciples: ["Keep too"], sessionNotes: "Private" };
+    row().value = JSON.stringify(state);
+    const view = await call(focusPath);
+    expect(view).toMatchObject({ status: 200, canUndo: true, revision: 10, scheduleRevision: 5 });
+    expect(view.days).toEqual([{ date, md: "MD-3", matchPhases: ["In Possession"], subPhases: ["Build Up"] }]);
+    const patches = { [date]: { matchPhases: ["In Possession", "Out of Possession"], subPhases: ["Build Up", "High Press"] } };
+    expect(await call(focusPath, addFocus)).toMatchObject({ status: 200, savedRevision: 11, patches });
+    const changed = JSON.parse(row().value);
+    expect(changed.days[date]).toMatchObject({ ...original, ...patches[date] });
+    expect(changed.days["2027-01-07"]).toEqual(state.days["2027-01-07"]);
+    expect(Object.keys(changed.days[date].fieldUpdatedAt).sort()).toEqual(["matchPhases", "subPhases"]);
+    expect((await call(endpoint)).items[0].weekAction).toBe("focus");
+    expect((await call(focusPath, { ...addFocus, revision: 11 })).status).toBe(409);
+    const event = row().metadata.periodizationHistoryV1[0];
+    const author = event.actorId;
+    event.actorId = "another";
+    expect((await call(focusPath, undoFocus)).status).toBe(409);
+    event.actorId = author;
+    expect(await call(focusPath, undoFocus)).toMatchObject({ status: 200, savedRevision: 12 });
+    expect(JSON.parse(row().value).days[date]).toMatchObject(original);
+    expect((await call(endpoint)).items[0].weekAction).toBe("undoFocus");
+    expect((await call(focusPath, undoFocus)).status).toBe(409);
+    expect((await call(focusPath, { ...addFocus, label: "Creating Phase", revision: 12 })).patches)
+      .toEqual({ [date]: { subPhases: ["Build Up", "Creating Phase"] } });
+    expect(context.writes).toBe(3);
+  }));
+
+test("Focus: protect non-training, scope, fields, conflicting Schedule and plan revision", () =>
+  withServer(async ({ call, context, row }) => {
+    const before = row().value;
+    for (const event of [null, { ...session, title: "IDP" }, { ...session, title: "Gym" },
+      ...["off", "match", "recovery", "travel"].map(type => ({ ...session, type }))]) {
+      context.events = event ? [event] : [];
+      expect((await call(focusPath)).days).toEqual([]);
+      expect((await call(focusPath, addFocus)).status).toBe(400);
+    }
+    context.events = [session, { ...session, date: "2027-01-13" }];
+    expect((await call(focusPath + "&periodizationHistory=" + date)).status).toBe(400);
+    for (const change of [{ label: "Not in catalog" }, { date: "2027-01-13" }, { nutritionPlan: "Replace" }, { action: "save" }]) {
+      expect((await call(focusPath, { ...addFocus, ...change })).status).toBe(400);
+    }
+    expect((await call(focusPath, { ...addFocus, revision: 9 })).status).toBe(409);
+    context.scheduleRevision = 6;
+    expect((await call(focusPath, addFocus)).status).toBe(409);
+    context.scheduleRevision = 5;
+    context.race = true;
+    expect((await call(focusPath, addFocus)).status).toBe(409);
+    context.race = false;
+    context.member = false;
+    expect((await call(focusPath, addFocus)).status).toBe(403);
+    context.member = true;
+    context.role = "analyst";
+    expect((await call(focusPath)).status).toBe(403);
+    expect((await call(focusPath, addFocus)).status).toBe(403);
+    expect(context.writes).toBe(0);
+    expect(row().value).toBe(before);
+  }));

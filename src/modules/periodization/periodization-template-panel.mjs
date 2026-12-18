@@ -1,4 +1,5 @@
 import { captureSlots, templateGroups, templateFields, weekPatches } from "./periodization-templates.mjs";
+import { requestWeek } from "./periodization-week-request.mjs";
 
 const key = "football-periodization-v2";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -54,19 +55,6 @@ function picker(view, escape) {
     <ol aria-label="Week preview"></ol>
     <div class="wt-actions"><span role="status"></span>${cancel}
       ${saving ? '<button type="button" data-wt="save" disabled>Save template</button>' : applyButton}</div>`;
-}
-
-async function request(start, token, body) {
-  const response = await fetch("/api/app-state?periodizationTemplates=" + start, {
-    method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(18000),
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.ok || data.start !== start || (body && data.savedRevision !== body.revision + 1)) {
-    throw Object.assign(new Error(), { status: response.status, reason: data?.reason });
-  }
-  return data;
 }
 
 export function bindWeekTemplates(board, options) {
@@ -128,7 +116,7 @@ export function bindWeekTemplates(board, options) {
       const token = await getToken();
       if (!current(view)) return;
       if (!token || !view.scope || pending()) return notice(view, "Finish syncing before opening templates.");
-      const data = await request(start, token);
+      const data = await requestWeek("periodizationTemplates", start, token);
       if (!current(view)) return;
       if (data.reason) return notice(view, data.reason);
       if (data.revision !== revision() || pending()) return notice(view, "Refresh to load the current plan.");
@@ -155,7 +143,7 @@ export function bindWeekTemplates(board, options) {
       if (!token || !view.scope || pending() || view.revision !== revision() || localConflict(view, action)) {
         return notice(view, "Refresh and review the week before saving.");
       }
-      const receipt = await request(start, token, body);
+      const receipt = await requestWeek("periodizationTemplates", start, token, body);
       saved = true;
       if (view.scope !== getScope()) return;
       options.onSaved();

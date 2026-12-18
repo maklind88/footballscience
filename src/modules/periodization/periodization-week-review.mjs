@@ -82,6 +82,7 @@ export function bindWeekReview(board, options, win) {
   const views = new WeakMap();
   function reset(section) {
     if (!section) return;
+    options.focusPlanner?.close(section);
     views.delete(section);
     setMode(section, "plan");
   }
@@ -140,6 +141,7 @@ export function bindWeekReview(board, options, win) {
     click(target) {
       const section = target.closest("[data-week-focus]");
       const mode = target.closest("[data-week-mode]")?.dataset.weekMode;
+      if (mode && mode !== "plan") options.focusPlanner?.close(section);
       if (mode === "plan") return reset(section);
       if (mode === "review") return showReview(section);
       if (mode === "coverage") {

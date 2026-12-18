@@ -1,4 +1,5 @@
 @import url("./src/modules/periodization/periodization-coverage.css");
+@import url("./src/modules/periodization/periodization-focus.css");
 
 .periodization-day-view-hero {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

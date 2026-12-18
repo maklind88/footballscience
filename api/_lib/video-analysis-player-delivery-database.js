@@ -97,6 +97,7 @@ function deliveryStatusSelect(alias, withReceipt = false) {
   const deliveryColumns = ["id", "clip_id", "organization_id", "team_id", "owner_id", "status", "published_at", "updated_at",
     "upload_expires_at", "share_mode:manifest->>shareMode", "unit_count:metadata->>playerClipRecipientCount",
     "unit_digest:metadata->>playerClipRecipientSha256",
+    ...(alias === "deliveries" ? ["clip_range:manifest->range"] : []),
     `recipients:video_portable_media_share_targets!inner(${targetColumns})`];
   return `${alias}:video_portable_media_assets(${deliveryColumns.join(",")})`;
 }
@@ -166,6 +167,8 @@ function statusRecord(delivery, clipId, { scope, recipientId, now, unitIds, unit
     ? Date.parse(grant.player_viewed_at) : NaN;
   return {
     clipId, recipientId, status: expired ? "failed" : delivery.status, targetCount,
+    ...(!includeTeamShared && playerClipDurationMs(delivery.clip_range)
+      ? { startMs: delivery.clip_range.startMs, endMs: delivery.clip_range.endMs } : {}),
     ...(!includeTeamShared || canManage ? { assetId: delivery.id } : {}),
     ...(includeTeamShared ? { canManage } : {}),
     ...(Number.isFinite(viewedTime) ? { viewedAt: new Date(viewedTime).toISOString() } : {}),
@@ -252,7 +255,7 @@ async function validatePlayerClipResume({ clipId, recipientId, asset, targets, a
   const { startMs, endMs } = asset.manifest.range;
   const clipStart = Number(currentClip.start_ms);
   const clipEnd = Number(currentClip.end_ms);
-  if (!Number.isFinite(clipStart) || !Number.isFinite(clipEnd) || startMs >= clipEnd || endMs <= clipStart) {
+  if (startMs !== clipStart || endMs !== clipEnd) {
     return { ok: false, status: 409, reason: "This clip changed and needs a new upload." };
   }
   if (players && !players.payload.some((row) => row.player_id === recipientId)) {

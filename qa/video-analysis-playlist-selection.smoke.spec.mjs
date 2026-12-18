@@ -671,7 +671,7 @@ test("Clip Library shares from the row with the tagged player and the matching o
   await share.locator("textarea").fill("Good positioning");
   await expect(share.locator(".fs-delivery-preview")).toContainText("Alex Morgan");
   await expect(share.locator(".fs-delivery-preview")).toContainText("Good positioning");
-  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
+  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeDisabled();
   const choose = async (file) => {
     const chooser = page.waitForEvent("filechooser");
     await share.getByRole("button", { name: "Reconnect original video" }).click();
@@ -679,9 +679,9 @@ test("Clip Library shares from the row with the tagged player and the matching o
   };
   await choose(mediaPath);
   await expect(share.getByText("This file is not the source for this clip.")).toBeVisible();
-  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
+  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeDisabled();
   await choose(original);
-  await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeEnabled();
+  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeEnabled();
   await expect(share.getByRole("button", { name: "Reconnect original video" })).toBeHidden();
   await expect(share.locator("[data-player-clip-delivery-range]")).toHaveText("0:00:05 – 0:00:30 · 25 seconds");
   await share.getByRole("button", { name: "Cancel", exact: true }).click();

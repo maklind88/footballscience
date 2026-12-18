@@ -241,8 +241,11 @@ export async function renderLocalMediaExport(options = {}) {
     signal: options.signal,
   });
   let response;
-  if (clipConnection?.capabilities.includes(reuseLocalPlayerClipSource)) {
-    const identifier = await verifyLocalPlayerClipSource(file, options.videoRef, manifest.source?.localVideoIdentifier || "");
+  const reuse = clipConnection?.capabilities.includes(reuseLocalPlayerClipSource);
+  const duration = specification.endMs - specification.startMs;
+  // Older Companions accept exact cuts only through their original-file export route.
+  const identifier = reuse ? await verifyLocalPlayerClipSource(file, options.videoRef, manifest.source?.localVideoIdentifier || "") : "";
+  if (reuse && (clipConnection.capabilities.includes("exact-player-clip-range") || (duration >= 20_000 && duration <= 30_000))) {
     const sourceOptions = { file, fileName, identifier, signal: options.signal, onProgress: options.onProgress };
     const source = await localPlayerClipSource(clipConnection, sourceOptions);
     options.onProgress?.({ stage: "waiting-to-render", ratio: 0 });

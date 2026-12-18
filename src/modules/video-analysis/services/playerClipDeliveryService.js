@@ -1,18 +1,17 @@
-import { clipEndMs, clipStartMs, playerEntries } from "./clipLibraryService.js";
+import { playerEntries } from "./clipLibraryService.js";
 import { cancelLocalMediaExport, renderLocalMediaExport } from "./localMediaExportService.js";
 import { publishLocalMediaExport } from "./localPortableMediaService.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { manifestSha256 } from "./mediaProductionService.js";
 
-const minimumDuration = 20_000;
-const maximumDuration = 30_000;
-const defaultDuration = 25_000;
+const minimumDuration = 1_000;
+const maximumDuration = 120_000;
 const transferTimeoutMs = 180_000;
 const verificationTimeoutMs = 8_000;
 const verificationRetryDelaysMs = [400, 1200];
 const retryableVerificationStatuses = new Set([425, 502, 503, 504]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const maximumUnitClipPlayers = 11;
+export const maximumUnitClipPlayers = 28;
 export const maximumCoachMessageLength = 1000;
 
 function isSavedPlayerClip(clip) {
@@ -30,20 +29,13 @@ export function playerUnitClipRecipients(clip, roster = []) {
   return (Array.isArray(roster) ? roster : []).filter(({ id, name, eligibleForUnit }) => id && name && eligibleForUnit === true);
 }
 
-export function playerClipDeliveryRange(clip, sourceDurationMs) {
+export function playerClipDeliveryRange(clip = {}, sourceDurationMs) {
   const durationMs = Math.floor(Number(sourceDurationMs));
-  const start = clipStartMs(clip);
-  const end = clipEndMs(clip);
-  if (!Number.isFinite(durationMs) || durationMs < minimumDuration || !Number.isFinite(start)
-    || !Number.isFinite(end) || start >= durationMs) return null;
-  const length = end - start;
-  if (length >= minimumDuration && length <= maximumDuration && end <= durationMs) {
-    return { startMs: start, endMs: end };
-  }
-  const targetLength = Math.min(durationMs, defaultDuration);
-  const center = (start + Math.min(durationMs, end)) / 2;
-  const startMs = Math.min(durationMs - targetLength, Math.max(0, Math.round(center - targetLength / 2)));
-  return { startMs, endMs: startMs + targetLength };
+  const startMs = Number(clip.startMs ?? clip.start_ms ?? NaN);
+  const endMs = Number(clip.endMs ?? clip.end_ms ?? NaN);
+  if (!Number.isSafeInteger(durationMs) || !Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs)
+    || startMs < 0 || endMs > durationMs || endMs - startMs < minimumDuration || endMs - startMs > maximumDuration) return null;
+  return { startMs, endMs };
 }
 
 export function playerClipDeliveryTitle(clip) {
@@ -222,6 +214,10 @@ export async function sharePlayerClip({
   const delivery = attempt.current?.key === key ? attempt.current : { key };
   attempt.current = delivery;
   delivery.rendered ||= await prepareExcerpt({ manifest, videoRef, win, onStage, render });
+  if (delivery.rendered.sizeBytes > 32 * 1024 * 1024) {
+    attempt.current = null;
+    throw new Error("The clip exceeds 32 MB. Choose a shorter interval and try again.");
+  }
   delivery.exportManifestId ||= await registerExcerpt({
     repository, clip, sourceId, manifest, rendered: delivery.rendered, onStage,
   });

@@ -62,15 +62,15 @@ test("dedicated delivery validates physical duration, exact recipient and legacy
   assert.equal(input.manifest.delivery, "player-clip");
   assert.equal(input.targets[0].targetId, recipientId);
   assert.equal(input.visibility, "targets");
-  for (const seconds of [20_000, 30_000]) {
+  for (const seconds of [1_000, 3_000, 15_000, 20_000, 30_000, 45_000, 120_000]) {
     assert.equal(portable.playerClipDurationMs({ startMs: 10, endMs: 10 + seconds }), seconds);
   }
   for (const mutate of [
     (value) => { value.clipId = ""; value.manifest.analysis.clipId = ""; },
     (value) => { value.exportManifestId = ""; },
     (value) => { value.manifest.source.sourceId = ""; },
-    (value) => { value.manifest.range = { startMs: 0, endMs: 19_999 }; },
-    (value) => { value.manifest.range = { startMs: 0, endMs: 30_001 }; },
+    (value) => { value.manifest.range = { startMs: 0, endMs: 999 }; },
+    (value) => { value.manifest.range = { startMs: 0, endMs: 120_001 }; },
     (value) => { value.manifest.range = { startMs: -1, endMs: 26_500 }; },
     (value) => { value.shareTargets = [{ targetType: "team", targetId: "team-ncc-first" }]; },
     (value) => { value.shareTargets[0].accessLevel = "download"; },
@@ -113,7 +113,7 @@ function staffDependencies(overrides = {}) {
     video_matches: { id: matchId },
     video_videos: { id: videoId, match_id: matchId },
     video_sources: { id: sourceId, match_id: matchId, video_id: videoId },
-    video_clip_instances: { id: clipId, match_id: matchId, video_id: videoId, start_ms: 5_000, end_ms: 10_000, status: "active" },
+    video_clip_instances: { id: clipId, match_id: matchId, video_id: videoId, start_ms: range.startMs, end_ms: range.endMs, status: "active" },
     video_clip_players: { id: asId("8"), player_id: recipientId },
     video_export_manifests: { id: exportId, match_id: matchId, source_id: sourceId, clip_id: clipId, video_id: videoId,
       start_ms: range.startMs, end_ms: range.endMs, output_sha256: hash, manifest_sha256: manifestRef,
@@ -141,6 +141,9 @@ test("staff publishing requires active scoped Staff, an exact tagged roster play
   const input = portable.normalizePortableReservation(reservation(), staff);
   const check = (options) => governance.validateReservationReferences(input, staff, options);
   assert.deepEqual(await check(staffDependencies()), { ok: true });
+  assert.equal((await check(staffDependencies({ video_clip_instances: {
+    id: clipId, match_id: matchId, video_id: videoId, status: "active", start_ms: range.startMs + 1, end_ms: range.endMs,
+  } }))).status, 400);
   assert.equal((await check({ ...staffDependencies(), resolveTeam: async () => null })).status, 403);
   assert.equal((await check({ ...staffDependencies(), resolveTeam: async () => ({ actor: { role: "guest" } }) })).status, 403);
   assert.equal((await check({ ...staffDependencies(), readRoster: async () => [] })).status, 400);

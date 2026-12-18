@@ -56,6 +56,7 @@ test("Companion reuses a sealed original over the native routes within its video
     const otherSession = await authenticate();
     const capabilities = await (await fetch(`${base}/capabilities`, { headers })).json();
     expect(capabilities.capabilities).toContain("reuse-clip-export-source");
+    expect(capabilities.capabilities).toContain("exact-player-clip-range");
     const preflight = await fetch(`${base}/sources/clip-export`, { method: "OPTIONS", headers: { origin } });
     expect(preflight.headers.get("access-control-allow-headers").split(",")).toEqual(
       expect.arrayContaining(["x-football-science-source-identifier", "x-football-science-source-id"]),
@@ -99,6 +100,8 @@ test("Companion reuses a sealed original over the native routes within its video
     expect((await render({ specification: { ...spec, sourceIdentifier: `local-video-${"b".repeat(40)}` } })).status).toBe(409);
     expect((await render({ specification: { ...spec, exportId: "presentation-export" } })).status).toBe(400);
     expect((await render({ body: original })).status).toBe(400);
+    expect((await render({ specification: { ...spec, endMs: 600_999 } })).status).toBe(400);
+    expect((await render({ specification: { ...spec, endMs: 720_001 } })).status).toBe(400);
     expect(renders).toEqual([]);
 
     const warm = await render();
@@ -110,12 +113,12 @@ test("Companion reuses a sealed original over the native routes within its video
     expect(await fs.readFile(localSource)).toEqual(original);
     resumeRender();
     expect((await companion.jobs.wait(first.job.id)).status).toBe("succeeded");
-    const next = await render({ specification: { ...spec, startMs: 700_000, endMs: 725_000 } });
+    const next = await render({ specification: { ...spec, startMs: 700_136, endMs: 715_136 } });
     expect(next.status).toBe(202);
     expect((await companion.jobs.wait((await next.json()).job.id)).status).toBe("succeeded");
     expect(renders).toEqual([
       { inputPath: localSource, startMs: 600_000, endMs: 625_000 },
-      { inputPath: localSource, startMs: 700_000, endMs: 725_000 },
+      { inputPath: localSource, startMs: 700_136, endMs: 715_136 },
     ]);
 
     await fs.chmod(localSource, 0o600);

@@ -83,8 +83,8 @@ function validatePreparedClipExport(request, specification) {
   if (!specification.exportId.startsWith("player-clip-") || specification.preset !== "review-720p"
     || specification.overlayAssetId || specification.analysis.compositeMode !== "source-only"
     || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(specification.analysis.clipId)
-    || duration < 20_000 || duration > 30_000) {
-    throw Object.assign(new Error("A prepared original can only render a 20–30 second player clip."), { statusCode: 400 });
+    || duration < 1_000 || duration > 120_000) {
+    throw Object.assign(new Error("A prepared original can only render a player clip of 1 to 120 seconds."), { statusCode: 400 });
   }
   if (Number(request.headers["content-length"] || 0) !== 0 || request.headers["transfer-encoding"]) {
     throw Object.assign(new Error("A prepared player clip render does not accept a file body."), { statusCode: 400 });

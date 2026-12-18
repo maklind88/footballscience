@@ -662,7 +662,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
       expect(request.postDataBuffer()).toEqual(bytes);
       expect(spec.sourceIdentifier).toBe(clip.localVideoIdentifier);
       expect(spec.analysis).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId });
-      expect([spec.startMs, spec.endMs]).toEqual([15_000, 40_000]);
+      expect([spec.startMs, spec.endMs]).toEqual([20_000, 35_000]);
       delivery.push("render");
       return route.fulfill({ json: { statusUrl: "/__test-bridge/render-status" } });
     }
@@ -715,7 +715,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
       return route.fulfill({ json: { asset: readyAsset(pendingAssetId, pendingClip.clipInstanceId) } });
     }
     if (input.action === "save-export-manifest") {
-      expect(input.exportManifest).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId, startMs: 15_000, endMs: 40_000 });
+      expect(input.exportManifest).toMatchObject({ clipId: clipInstanceId, sourceId: clipDeliverySourceId, startMs: 20_000, endMs: 35_000 });
       return route.fulfill({ json: { exportManifest: { id: exportManifestId } } });
     }
     if (input.action === "reserve-portable-media") {
@@ -802,7 +802,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   await expect(message).toHaveValue("");
   await message.fill(`  ${coachMessage}  `);
   await reconnect.click();
-  await expect(dialog.getByText("0:15 – 0:40 · 25 seconds")).toBeVisible();
+  await expect(dialog.getByText("0:20 – 0:35 · 15 seconds")).toBeVisible();
   const confirm = dialog.getByRole("button", { name: "Share with player", exact: true });
   await expect(confirm).toBeInViewport();
   expect(delivery).toEqual([]);

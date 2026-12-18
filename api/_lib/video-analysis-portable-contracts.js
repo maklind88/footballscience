@@ -9,7 +9,7 @@ const {
 const PORTABLE_MEDIA_BUCKET = "football-science-video-reviews";
 const PLAYER_CLIP_DELIVERY = "player-clip";
 const PLAYER_UNIT_SHARE_MODE = "unit";
-const MAX_UNIT_CLIP_RECIPIENTS = 11;
+const MAX_UNIT_CLIP_RECIPIENTS = 28;
 const MAX_PLAYER_CLIP_BYTES = 32 * 1024 * 1024;
 const MAX_PLAYER_CLIP_MESSAGE_LENGTH = 1000;
 // Video Analysis uses legacy keys for the native Courage team verified by the portal.
@@ -107,9 +107,9 @@ function normalizedManifest(value = {}, identifiers = {}) {
 
 function playerClipDurationMs(range) {
   const { startMs, endMs } = range || {};
-  if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0) return 0;
+  if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0 || endMs > 86_400_000) return 0;
   const duration = endMs - startMs;
-  return duration >= 20_000 && duration <= 30_000 ? duration : 0;
+  return duration >= 1_000 && duration <= 120_000 ? duration : 0;
 }
 
 function normalizePlayerClipCoachMessage(value) {
@@ -185,8 +185,8 @@ function normalizePortableReservation(payload = {}, actor = {}) {
       !playerClipDurationMs(payload.manifest?.range) || !playerClipDurationMs(manifest.range) ||
       !validPlayerClipTargets(requestedTargets, uniqueTargets, unit)) {
       const message = unit
-        ? "Choose 1 to 11 different squad players and render a 20–30 second clip before sharing."
-        : "Choose one tagged player and render a 20–30 second clip before sharing.";
+        ? "Choose 1 to 28 different squad players and render a 1 to 120 second clip before sharing."
+        : "Choose one tagged player and render a 1 to 120 second clip before sharing.";
       const error = new Error(message);
       error.status = 400;
       throw error;

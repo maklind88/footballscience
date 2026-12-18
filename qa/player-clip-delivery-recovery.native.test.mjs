@@ -173,7 +173,7 @@ function mockStorageAndLedger(t) {
     if (table === "video_clip_instances") {
       assert.equal(params.get("id"), `eq.${clip}`);
       assert.equal(params.get("status"), "eq.active");
-      return { ok: true, payload: [{ id: clip, match_id: matchId, video_id: videoId, start_ms: 5000, end_ms: 20000 }] };
+      return { ok: true, payload: [{ id: clip, match_id: matchId, video_id: videoId, start_ms: range.startMs, end_ms: range.endMs }] };
     }
     assert.equal(table, "video_clip_players");
     assert.notEqual(state.row.manifest.shareMode, "unit");

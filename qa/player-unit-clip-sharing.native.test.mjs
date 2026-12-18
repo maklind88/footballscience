@@ -34,6 +34,7 @@ test("unit sharing requires explicit mode and a bounded set of distinct view-onl
   assert.throws(() => portable.normalizePortableReservation({ ...value, shareMode: undefined }, staff), { status: 400 });
   assert.throws(() => portable.normalizePortableReservation(individual, { ...staff, teamId: "other-team" }), { status: 403 });
 
+  assert.equal(MAX_UNIT_CLIP_RECIPIENTS, 28);
   const maxTargets = Array.from({ length: MAX_UNIT_CLIP_RECIPIENTS }, (_, index) => target(`player-${index}`));
   assert.equal(portable.normalizePortableReservation({ ...value, shareTargets: maxTargets }, staff).targets.length, MAX_UNIT_CLIP_RECIPIENTS);
   for (const shareTargets of [
@@ -81,7 +82,7 @@ test("untagged unit recipients still require an eligible same-team match, clip a
     video_matches: { id: matchId },
     video_videos: { id: videoId, match_id: matchId },
     video_sources: { id: sourceId, match_id: matchId, video_id: videoId },
-    video_clip_instances: { id: clipId, match_id: matchId, video_id: videoId, start_ms: 5_000, end_ms: 10_000, status: "active" },
+    video_clip_instances: { id: clipId, match_id: matchId, video_id: videoId, start_ms: 2_000, end_ms: 27_000, status: "active" },
     video_export_manifests: { id: exportId, match_id: matchId, source_id: sourceId, clip_id: clipId, video_id: videoId,
       start_ms: 2_000, end_ms: 27_000, output_sha256: input.sha256, manifest_sha256: input.sourceManifestSha256,
       rendered_by: actorId, output_size_bytes: input.sizeBytes, status: "completed" },

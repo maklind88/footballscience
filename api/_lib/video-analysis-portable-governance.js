@@ -88,7 +88,7 @@ function matchesPlayerClipExport(input, clip, exported) {
     exported.clip_id === input.clipId && exported.video_id === source.videoId && exported.source_id === source.sourceId &&
     Number(exported.start_ms) === range.startMs && Number(exported.end_ms) === range.endMs &&
     Number(exported.output_size_bytes) === input.sizeBytes &&
-    range.startMs < Number(clip.end_ms) && range.endMs > Number(clip.start_ms);
+    range.startMs === Number(clip.start_ms) && range.endMs === Number(clip.end_ms);
 }
 
 async function validateReservationReferences(input, actor = {}, {
@@ -163,7 +163,7 @@ async function validateReservationReferences(input, actor = {}, {
       return { ok: false, status: 400, reason: "The central export manifest does not match this rendered review." };
     }
     if (playerClip && !matchesPlayerClipExport(input, clip, exported)) {
-      return { ok: false, status: 400, reason: "Render the selected 20–30 second clip again before sharing." };
+      return { ok: false, status: 400, reason: "Save the clip and render its exact interval again before sharing." };
     }
   }
   return { ok: true };

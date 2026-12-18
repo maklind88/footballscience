@@ -24,7 +24,6 @@ function setup(ids) {
     isTraining: event => event.type === "training",
     meetingButton: () => true,
     leaderboardButton: () => null,
-    chatBadge: () => "",
     getTasks: () => [],
   };
   return { api, active };
@@ -99,14 +98,27 @@ test("Search and notifications recheck permissions before accessing source data"
   expect(getHomeReminders(api)).toEqual([]);
 });
 
-test("The bell reads only assigned open staff tasks, unread chat and upcoming visible events", () => {
+test("Unread chat never creates a reminder, even with access to the shared bell outside Home", () => {
+  const { api } = setup(["home", "schedule"]);
+  api.getSchedule = () => ({ events: [] });
+  for (const count of ["", "1", "99+"]) {
+    api.chatBadge = () => count;
+    for (const workspace of ["home", "schedule"]) {
+      api.getActive = () => workspace;
+      expect(getHomeReminders(api)).toEqual([]);
+    }
+  }
+});
+
+test("The bell reads assigned open staff tasks and upcoming visible events independently of chat", () => {
   const { api, active } = setup(["home", "schedule"]);
   const task = { id: "a", title: "Review clips", status: "open", assignedTo: "coach", createdBy: "staff", scope: "team" };
   api.getTasks = () => [task, { ...task, assignedTo: "other" }, { ...task, status: "done" }, { ...task, scope: "personal" }];
-  api.chatBadge = () => "3";
-  expect(getHomeReminders(api).map(r => r.title)).toEqual(["Team chat", "Review clips", "Summer Cup", "Team training", "Final Cup"]);
+  api.chatBadge = () => { throw Error("The bell must not read chat state"); };
+  const expected = ["Review clips", "Summer Cup", "Team training", "Final Cup"];
+  expect(getHomeReminders(api).map(r => r.title)).toEqual(expected);
   api.getActive = () => "schedule";
-  expect(getHomeReminders(api).map(r => r.title)).toEqual(["Team chat", "Review clips", "Summer Cup", "Team training", "Final Cup"]);
+  expect(getHomeReminders(api).map(r => r.title)).toEqual(expected);
   active.workspaces = [{ id: "schedule" }];
   expect(getHomeReminders(api)).toEqual([]);
 });

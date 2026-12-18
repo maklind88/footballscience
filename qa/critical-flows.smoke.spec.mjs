@@ -861,14 +861,13 @@ async function expectDockedChatLauncher(page) {
   return launcher;
 }
 
-test("Chat launcher shows unread chat until the thread is opened", async ({ page }) => {
-  await page.setViewportSize({ width: 1165, height: 764 });
-  const messageId = `qa-chat-unread-${Date.now()}`;
-  const now = new Date().toISOString();
+async function installUnreadTeamChat(page, { count = 1, withMatch = true } = {}) {
+  const timestamp = Date.now();
   const chatActions = [];
-  const serverMessages = [
-    {
-      id: messageId,
+  const serverMessages = Array.from({ length: count }, (_, index) => {
+    const now = new Date(timestamp - (count - index - 1) * 1000).toISOString();
+    return {
+      id: `qa-chat-unread-${timestamp}-${index}`,
       userId: "qa-colleague",
       threadId: "team",
       text: "QA unread chat notification",
@@ -883,9 +882,19 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
         role: "coach",
         status: "active",
       },
-    },
-  ];
+    };
+  });
 
+  await page.addInitScript(({ key, withMatch }) => {
+    const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    localStorage.setItem(key, JSON.stringify({
+      importVersion: "ncc-2026-numbers-v1",
+      selectedDate: date,
+      selectedYear: Number(date.slice(0, 4)),
+      selectedMonthIndex: Number(date.slice(5, 7)) - 1,
+      events: withMatch ? [{ id: "qa-bell-match", date, type: "match", title: "QA bell match" }] : [],
+    }));
+  }, { key: scheduleKey, withMatch });
   await installQaChatApiAuth(page);
   await installQaChatNativeNotificationProbe(page);
   await page.route("**/api/chat**", async (route) => {
@@ -906,7 +915,13 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
     }
     await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
   });
+  return { serverMessages, chatActions };
+}
 
+test("Chat launcher shows unread chat until the thread is opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1165, height: 764 });
+  const { serverMessages, chatActions } = await installUnreadTeamChat(page);
+  const messageId = serverMessages[0].id;
   await bootApp(page);
 
   const toast = page.locator("[data-dashboard-chat-widget-toast]");
@@ -935,6 +950,23 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(badge).toBeVisible();
   expect(await launcher.boundingBox()).toEqual(initialBox);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
+
+  const bell = page.locator("#homeNotifications");
+  await expect(bell).toHaveAttribute("data-unread");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  await bell.press("Enter");
+  const reminders = page.getByRole("dialog", { name: "Notifications" });
+  await expect(reminders).toBeVisible();
+  await expect(reminders).toContainText("QA bell match");
+  await expect(reminders).not.toContainText("Team chat");
+  await reminders.getByRole("button", { name: "Mark reminders as read" }).click();
+  await page.keyboard.press("Escape");
+  await expect(reminders).toBeHidden();
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText("1");
+  await expect(launcher).toHaveAccessibleName(/, 1 unread chat message$/);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(false);
 
   await launcher.press("Enter");
@@ -958,6 +990,48 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(badge).toHaveCount(0);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
+});
+
+test("Chat launcher alone shows 99+ while the bell stays empty", async ({ page }) => {
+  await installUnreadTeamChat(page, { count: 100, withMatch: false });
+  await bootApp(page);
+  const launcher = await expectDockedChatLauncher(page);
+  await expect(launcher.locator(".dashboard-chat-header-badge")).toHaveText("99+");
+  const bell = page.locator("#homeNotifications");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await bell.press("Enter");
+  const reminders = page.getByRole("dialog", { name: "Notifications" });
+  await expect(reminders.getByRole("status")).toHaveText("No new notifications");
+  await expect(reminders.getByRole("button", { name: "Mark reminders as read" })).toBeHidden();
+});
+
+test("Chat launcher reading 99+ messages leaves the Schedule reminder unread", async ({ page }) => {
+  const { serverMessages } = await installUnreadTeamChat(page, { count: 100 });
+  await bootApp(page);
+  await openWorkspace(page, "schedule");
+  const launcher = await expectDockedChatLauncher(page);
+  const badge = launcher.locator(".dashboard-chat-header-badge");
+  const bell = page.locator("#homeNotifications");
+  await expect(badge).toHaveText("99+");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  await bell.press("Enter");
+  const reminders = page.getByRole("dialog", { name: "Notifications" });
+  await expect(reminders).toContainText("QA bell match");
+  await expect(reminders).not.toContainText("Team chat");
+  await page.keyboard.press("Escape");
+  await launcher.press("Enter");
+  await expect.poll(() => serverMessages.every(message => message.readBy.includes(qaChatCurrentUserId))).toBe(true);
+  await page.locator(".dashboard-chat-widget-close").click();
+  await expect(badge).toHaveCount(0);
+  await expect(bell).toHaveAttribute("data-unread");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  await bell.press("Enter");
+  await expect(reminders).toContainText("QA bell match");
+  await reminders.getByRole("button", { name: "Mark reminders as read" }).click();
+  await page.keyboard.press("Escape");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await expect(bell).toHaveAccessibleName("Notifications");
 });
 
 test("Chat uses a branded native fallback when the browser tab is hidden", async ({ page }) => {

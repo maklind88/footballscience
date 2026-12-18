@@ -5,7 +5,6 @@ import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 const symbols = {
   meeting: "M3 3h18v13H3zM12 16v5M7 21h10M7 8h10M7 11h6",
   workspace: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-  chat: "M3 4h18v13H8l-5 4zM7 9h10M7 12h6",
   task: "M4 4h16v16H4zM8 12l3 3 6-6",
   date: "M3 5h18v16H3zM8 3v5M16 3v5M3 10h18M7 14h3M14 14h3",
   player: "M4 21a8 7 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
@@ -19,10 +18,8 @@ export function bindCoachTools(options) {
   const hub = doc.getElementById("hubShell");
   if (!bell || !hub) return;
   dockWorkspaceTools(hub);
-  const launcher = () => doc.querySelector("#dashboardChatWidgetRoot .dashboard-chat-launcher[data-dashboard-chat-widget-toggle]");
   const api = {
     ...options,
-    chatBadge: () => launcher()?.querySelector(".dashboard-chat-header-badge.is-unread")?.textContent.trim(),
     meetingButton: type => doc.querySelector(`#dashboardGrid [data-dashboard-presentation-type="${type}"] [data-dashboard-open-presentation]`),
     leaderboardButton: () => doc.querySelector("#dashboardGrid [data-leaderboard-home-open]"),
   };
@@ -52,21 +49,13 @@ export function bindCoachTools(options) {
       return new Set(Array.isArray(list) ? list : []);
     } catch { return new Set(); }
   }
-  let pendingReminders = false;
-  function showUnread() {
-    const unread = pendingReminders || Boolean(api.chatBadge());
-    bell.toggleAttribute("data-unread", unread);
-    bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
+  function hasUnread(reminders, known) {
+    return reminders.some(row => !known.has(key(row)));
   }
   function updateBell() {
-    if (!scope()) {
-      pendingReminders = false;
-      bell.removeAttribute("data-unread");
-      return;
-    }
-    const known = seen();
-    pendingReminders = getHomeReminders(api).some(row => row.type !== "chat" && !known.has(key(row)));
-    showUnread();
+    const unread = Boolean(scope()) && hasUnread(getHomeReminders(api), seen());
+    bell.toggleAttribute("data-unread", unread);
+    bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
   }
   function resultContent(el, row) {
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
@@ -79,7 +68,7 @@ export function bindCoachTools(options) {
     items = getHomeReminders(api);
     const known = seen();
     results.replaceChildren();
-    footer.hidden = !items.some(row => row.type !== "chat" && !known.has(key(row)));
+    footer.hidden = !hasUnread(items, known);
     if (!items.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
@@ -95,7 +84,7 @@ export function bindCoachTools(options) {
         el.dataset.choice = String(index);
       }
       resultContent(el, row);
-      el.toggleAttribute("data-unread", row.type === "chat" || !known.has(key(row)));
+      el.toggleAttribute("data-unread", !known.has(key(row)));
       results.append(el);
     });
     results.scrollTop = 0;
@@ -125,7 +114,6 @@ export function bindCoachTools(options) {
       case "player": if (go("player-profiles")) api.openPlayer(row.id); break;
       case "meeting": api.meetingButton(row.id)?.click(); break;
       case "leaderboard": api.leaderboardButton()?.click(); break;
-      case "chat": launcher()?.click(); break;
       case "workspace": go(row.id); break;
     }
   }
@@ -142,7 +130,7 @@ export function bindCoachTools(options) {
     if (button.hasAttribute("data-close")) return dialog.close();
     if (button.hasAttribute("data-ack")) {
       if (!openedFor || openedFor !== scope()) return dialog.close();
-      const keys = [...seen(), ...items.filter(item => item.type !== "chat").map(key)].slice(-100);
+      const keys = [...seen(), ...items.map(key)].slice(-100);
       try { doc.defaultView.localStorage.setItem(storageKey(), JSON.stringify(keys)); }
       catch { return; }
       updateBell();
@@ -182,8 +170,6 @@ export function bindCoachTools(options) {
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });
   const grid = doc.getElementById("dashboardGrid");
   if (grid) observer.observe(grid, { childList: true });
-  const chat = doc.getElementById("dashboardChatWidgetRoot");
-  if (chat) new MutationObserver(showUnread).observe(chat, { childList: true });
   observer.observe(doc.body, { attributes: true, attributeFilter: ["data-active-workspace"] });
   updateBell();
 }

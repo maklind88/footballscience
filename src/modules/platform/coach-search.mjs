@@ -116,8 +116,6 @@ export function getHomeReminders(api) {
   const workspaces = visibleWorkspaces(api);
   if (!workspaces.some(w => w.id === "home")) return [];
   const reminders = [];
-  const chat = api.chatBadge();
-  if (chat) reminders.push(makeRow("chat", "chat", "Team chat", `${chat} unread`));
   for (const task of api.getTasks()) {
     if (task.status !== "open" || task.assignedTo !== user.id || task.createdBy === user.id || task.scope !== "team") continue;
     reminders.push(makeRow("task", task.id, task.title, "Assigned to you"));

@@ -28,6 +28,7 @@ test.beforeEach(async ({ page }) => {
       getDashboardChatThreadSummaryLastRequestedAt: () => Date.now(),
       readDashboardChatWidgetState: () => state,
       writeDashboardChatWidgetState: () => { controls.writes += 1; },
+      getDashboardChatRecentEmojis: () => controls.recent ?? [],
       getDashboardChatGroupCreatorOpen: () => controls.creatorOpen,
       getDashboardChatCreatorMode: () => "dm",
       dashboardChatWidgetRenderer: createDashboardChatWidgetRenderer(),
@@ -110,5 +111,39 @@ test("Conversation menu keeps focus on refresh but closes on permissions or thre
 
   await page.evaluate(() => window.chatPickerQa.refresh("Other chat", { threadId: "dm:qa-coach:qa-austin" }));
   await expect(header).toContainText("Other chat");
+  await expect(menu).not.toHaveAttribute("open", "");
+});
+
+test("An open emoji picker keeps its place when recent emojis update", async ({ page }) => {
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.creatorOpen = false;
+    window.chatPickerQa.refresh("Team Chat");
+  });
+  const menu = page.locator(".dashboard-chat-emoji-menu");
+  const toggle = menu.locator("summary");
+  const picker = menu.getByRole("menu", { name: "Insert emoji" });
+  const stopwatch = picker.locator(".is-football").getByRole("button", { name: "Insert ⏱️" });
+  const recent = picker.locator(".is-recent");
+  await page.addStyleTag({ content: ".dashboard-chat-emoji-picker { height: 100px; width: 180px; overflow: auto; }" });
+  await toggle.click();
+  const offset = await picker.evaluate((panel) => {
+    panel.scrollTop = panel.scrollHeight;
+    return panel.scrollTop;
+  });
+  expect(offset).toBeGreaterThan(0);
+  await stopwatch.focus();
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.recent = ["⏱️"];
+    window.chatPickerQa.refresh("Team Chat", { unreadCount: 1 });
+  });
+  await expect(stopwatch).toBeFocused();
+  await expect(picker).toHaveJSProperty("scrollTop", offset);
+  await expect(recent).toHaveCount(0);
+
+  await toggle.click();
+  await page.evaluate(() => window.chatPickerQa.refresh("Team Chat"));
+  await toggle.click();
+  await expect(recent.getByRole("button", { name: "Insert ⏱️" })).toBeVisible();
+  await page.evaluate(() => window.chatPickerQa.refresh("Team Chat", { threadId: "other" }));
   await expect(menu).not.toHaveAttribute("open", "");
 });

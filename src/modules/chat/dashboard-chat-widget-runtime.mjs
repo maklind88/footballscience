@@ -994,6 +994,11 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         !activeThreadHasPartialHistory && (!activeThread?.apiThread || activeThreadIsHydrated) &&
         latestId && (!summaryId || activeThreadMessages.some((message) => message.id === summaryId && !isDashboardChatPreviewMessage(message))),
     });
+    // Inserting a Recent row while someone scrolls replaces the picker and loses focus.
+    const openPicker = state.isOpen && !isOpeningThread && root.querySelector(".dashboard-chat-emoji-menu[open]");
+    const recentEmojis = openPicker
+      ? Array.from(openPicker.querySelectorAll(".is-recent [data-dashboard-chat-emoji]"), (button) => button.dataset.dashboardChatEmoji)
+      : getDashboardChatRecentEmojis();
     const renderedWidget = dashboardChatWidgetRenderer.render({
       currentUser,
       users,
@@ -1008,7 +1013,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       realtimeStatus: getRealtimeStatus(),
       detailsOpen: getDashboardChatDetailsOpen(),
       detailsTab: getDashboardChatDetailsTab(),
-      recentEmojis: getDashboardChatRecentEmojis(),
+      recentEmojis,
       mobileConversationOpen: getDashboardChatMobileConversationOpen(),
       replyDraft: getDashboardChatReplyDraft(),
       priorityDraft: getDashboardChatPriorityDraft(),

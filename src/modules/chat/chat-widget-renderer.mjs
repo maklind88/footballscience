@@ -1697,7 +1697,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
               <small data-dashboard-chat-typing-text></small>
             </div>
           ` : ""}
-          <form class="dashboard-chat-form" data-dashboard-chat-form${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
+          <form class="dashboard-chat-form" data-dashboard-chat-form data-dashboard-chat-composer-thread="${escapeHtml(activeThreadId)}"${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
             <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
               <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
                 <span aria-hidden="true">+</span>

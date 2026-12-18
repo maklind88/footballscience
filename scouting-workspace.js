@@ -1418,14 +1418,6 @@ function getScoutingLeagueQualityFactorForMetric(record, metricId, benchmarkMode
     : 0.7;
   return Math.max(scoutingLeagueQualityFactorBounds.min, Math.min(scoutingLeagueQualityFactorBounds.max, leagueFactor * sampleFactor));
 }
-function getScoutingLeagueAdjustedPercentile(record, metricId) {
-  const percentile = getScoutingBenchmarkPercentile(record, metricId, "position", "metric");
-  if (!Number.isFinite(percentile)) {
-    return null;
-  }
-  const factor = getScoutingLeagueQualityFactorForMetric(record, metricId, "position");
-  return applyScoutingLeagueQualityDampening(percentile, record, factor);
-}
 function applyScoutingLeagueQualityDampening(percentile, record, factor = null) {
   if (!Number.isFinite(percentile)) {
     return null;
@@ -2383,9 +2375,6 @@ function getFootballScienceDbQueryFromState() {
 async function fetchFootballScienceDbApi(query = {}, options = {}) {
   return footballScienceDbApiClient.fetchApi(query, options);
 }
-function calculateScoutingAgeFromBirthDate(dateOfBirth = "", birthYear = null) {
-  return footballScienceDbScoutingAdapter.calculateAgeFromBirthDate(dateOfBirth, birthYear);
-}
 function getFootballScienceDbReadiness(player = {}) {
   return footballScienceDbScoutingAdapter.getReadiness(player);
 }
@@ -2446,9 +2435,6 @@ function normalizeFootballScienceDbQualityPlayer(player = {}) {
 function normalizeFootballScienceDbQualitySummary(summary = {}) {
   return footballScienceDbScoutingModels.normalizeQualitySummary(summary);
 }
-async function loadFootballScienceDbQuality(options = {}) {
-  return footballScienceDbQualityService.load(options);
-}
 function queueFootballScienceDbQualityLoad(options = {}) {
   return footballScienceDbQualityService.queueLoad(options);
 }
@@ -2458,20 +2444,8 @@ function normalizeFootballScienceDbReview(review = {}) {
 function normalizeFootballScienceDbProfile(result = {}) {
   return footballScienceDbScoutingModels.normalizeProfile(result);
 }
-function getFootballScienceDbProfileCacheKeys(record = {}) {
-  return footballScienceDbProfileService.getCacheKeys(record);
-}
 function getFootballScienceDbProfileCacheEntry(record = {}) {
   return footballScienceDbProfileService.getCacheEntry(record);
-}
-function setFootballScienceDbProfileCacheEntry(record = {}, entry = {}) {
-  return footballScienceDbProfileService.setCacheEntry(record, entry);
-}
-function getFootballScienceDbProfileQueryFromRecord(record = {}) {
-  return footballScienceDbProfileService.getQueryFromRecord(record);
-}
-function registerFootballScienceDbProfileRecord(record, profile = null) {
-  return footballScienceDbProfileService.registerProfileRecord(record, profile);
 }
 function getFootballScienceDbMetricHighlights(profile = {}, limit = 6) {
   const highlights = [];
@@ -2707,19 +2681,6 @@ function applyScoutingWorkerDatabase(result = {}) {
   rememberScoutingDatabaseRecords(database);
   queueScoutingWorkerRecordHydration(getScoutingCompareRecordIds());
   return database;
-}
-function dedupeScoutingRecords(records = [], existingIds = new Set()) {
-  const deduped = [];
-  const seen = new Set(existingIds);
-  for (const record of Array.isArray(records) ? records : []) {
-    const recordId = getScoutingRecordId(record);
-    if (!recordId || seen.has(recordId)) {
-      continue;
-    }
-    seen.add(recordId);
-    deduped.push(record);
-  }
-  return { deduped, seen };
 }
 function getScoutingDatabasePage() {
   const page = getScoutingDatabase()?.page;
@@ -3598,14 +3559,8 @@ function getScoutingRecordKnownFullNameAliases(record) {
     .map((player) => normalizeScoutingText(player.name, 160))
     .filter((name) => name && areScoutingNamesInitialSurnameMatch(name, recordName));
 }
-function getScoutingMyTeamCandidateRecords() {
-  return scoutingMyTeamRecordService.getCandidateRecords();
-}
 function hasScoutingMyTeamCandidateRecordSources(state = null) {
   return scoutingMyTeamRecordService.hasCandidateRecordSources(state);
-}
-function scoreScoutingMyTeamRecordMatch(player = {}, record = null) {
-  return scoutingMyTeamRecordService.scoreRecordMatch(player, record);
 }
 function findScoutingRecordForMyTeamPlayer(player = {}) {
   return scoutingMyTeamRecordService.findRecordForPlayer(player);
@@ -3635,33 +3590,6 @@ function formatScoutingMyTeamAge(value) {
   const raw = normalizeScoutingText(value, 20);
   const number = Number(raw);
   return raw && Number.isFinite(number) && number > 0 ? `${Math.round(number)} yrs` : "";
-}
-function renderScoutingMyTeamInfoPanel(player = {}, slot = null) {
-  const age = formatScoutingMyTeamAge(player.age) || "Age unknown";
-  const status = normalizeScoutingText(player.status, 80) || "Current squad";
-  const role = slot?.position || player.position || "Role";
-  return `
-    <aside class="scouting-my-team-info-panel" role="tooltip">
-      <div>
-        <strong>${escapeHtml(player.name || "Unnamed player")}</strong>
-        <span>${escapeHtml(role)} baseline</span>
-      </div>
-      <div class="scouting-my-team-mini-spider" aria-hidden="true">
-        <svg class="player-profile-scouting-spider" viewBox="0 0 220 220" role="img" aria-label="Player profile spider">
-          <circle class="player-profile-scouting-ring" cx="110" cy="110" r="74" />
-          <circle class="player-profile-scouting-ring" cx="110" cy="110" r="49" />
-          <circle class="player-profile-scouting-ring" cx="110" cy="110" r="25" />
-          <text class="player-profile-scouting-empty-text" x="110" y="108">No data</text>
-          <text class="player-profile-scouting-empty-subtext" x="110" y="126">Profile spider</text>
-        </svg>
-      </div>
-      <dl>
-        <div><dt>Club</dt><dd>${escapeHtml(player.team || "Current squad")}</dd></div>
-        <div><dt>Age</dt><dd>${escapeHtml(age)}</dd></div>
-        <div><dt>Status</dt><dd>${escapeHtml(status)}</dd></div>
-      </dl>
-    </aside>
-  `;
 }
 function renderScoutingMyTeamSpiderButton(player = {}, slot = null, options = {}) {
   const renderPanel = options.renderPanel !== false;
@@ -4441,20 +4369,11 @@ function getScoutingComparablePercentile(record, metricId) {
   const calibratedPercentile = getScoutingCalibratedPercentile(record, metricId, "metric", getScoutingActiveBenchmarkMode());
   return Number.isFinite(calibratedPercentile) ? calibratedPercentile : getScoutingPercentile(record, metricId);
 }
-function getScoutingMiniRadarShortLabel(label = "") {
-  return scoutingMiniRadarService.getShortLabel(label);
-}
 function getScoutingRecordMiniRadarMarkup(record) {
   return scoutingMiniRadarService.getMarkup(record);
 }
-function hydrateScoutingRecordMiniRadarShell(shell = null) {
-  return scoutingMiniRadarService.hydrateShell(shell);
-}
 function bindScoutingRecordMiniRadarShells() {
   return scoutingMiniRadarService.bindShells();
-}
-async function hydrateScoutingMyTeamSpiderShell(shell = null) {
-  return scoutingMyTeamSpiderController.hydrateShell(shell);
 }
 function bindScoutingMyTeamSpiderShells() {
   return scoutingMyTeamSpiderController.bindShells();
@@ -6288,16 +6207,6 @@ function getScoutingListBackedTargets(state = ensureScoutingState()) {
 function getScoutingPipelineTargets(state = ensureScoutingState()) {
   return [...getScoutingTargets(state), ...getScoutingListBackedTargets(state)];
 }
-function getScoutingComparisonCandidatesForSlot(slotId) {
-  const database = getScoutingDatabase();
-  const slot = getScoutingShadowSlot(slotId);
-  if (!slot) {
-    return [];
-  }
-  return (database?.records || [])
-    .filter((record) => getScoutingPositionTokens(record).includes(slot.position) || getScoutingPositionTokens(record).includes(slot.label))
-    .sort((a, b) => (getScoutingRoleFitScore(b) || 0) - (getScoutingRoleFitScore(a) || 0));
-}
 function getScoutingSlotById(slotId) {
   return getScoutingShadowSlot(slotId);
 }
@@ -6998,33 +6907,6 @@ function renderScoutingRoleExplanation(record, template) {
     </section>
   `;
 }
-function renderScoutingRoleFitStack(record) {
-  const scores = getScoutingRoleScores(record, 5);
-  if (!scores.length) {
-    return "";
-  }
-  return `
-    <section class="scouting-role-fit-stack">
-      <header>
-        <span>Multi-role fit</span>
-        <strong>Alternative player types</strong>
-      </header>
-      <div>
-        ${scores
-          .map(
-            (entry, index) => `
-              <article>
-                <span>${escapeHtml(index === 0 ? "Primary archetype" : "Alternative role")}</span>
-                <strong>${escapeHtml(entry.profile.label)}</strong>
-                <em>P${escapeHtml(entry.score)} / ${escapeHtml(Math.round(entry.coverage * 100))}% coverage</em>
-              </article>
-            `
-          )
-          .join("")}
-      </div>
-    </section>
-  `;
-}
 function renderScoutingRadar(record, roleProfileId = "", precomputedTemplate = null, precomputedMetricRows = null) {
   const template = precomputedTemplate || getScoutingRadarTemplate(record, roleProfileId);
   if (!template.length) {
@@ -7216,9 +7098,6 @@ function setScoutingShadowRecordMeta(slotId, recordId, patch = {}) {
 }
 function moveScoutingShadowRecord(slotId, recordId, direction) {
   return getScoutingShadowXiActions().moveRecord(slotId, recordId, direction);
-}
-function reorderScoutingShadowRecord(slotId, recordId, beforeRecordId = "") {
-  return getScoutingShadowXiActions().reorderRecord(slotId, recordId, beforeRecordId);
 }
 function setScoutingTargetStatusByDrag(targetId, status) {
   if (!canEditScoutingWorkspace()) {
@@ -8072,32 +7951,8 @@ function getScoutingSeasonInsights(record, playerRows = []) {
     seasonCount: rows.length,
   };
 }
-function normalizeScoutingProfileSpiderSeasonMode(value) {
-  return scoutingProfileSpiderService.normalizeSeasonMode(value);
-}
-function getScoutingProfileSpiderSeasonSelectValue(context = {}) {
-  return scoutingProfileSpiderService.getSeasonSelectValue(context);
-}
 function getScoutingProfileSpiderSeasonOptions(rows = [], context = {}) {
   return scoutingProfileSpiderService.getSeasonOptions(rows, context);
-}
-function getScoutingProfileSpiderRows(record, playerRows = []) {
-  return scoutingProfileSpiderService.getRows(record, playerRows);
-}
-function getScoutingWeightedAverageValue(rows = [], getter, weightGetter = getScoutingRecordMinutes) {
-  return scoutingProfileSpiderService.getWeightedAverageValue(rows, getter, weightGetter);
-}
-function getScoutingAverageMetricQuality(rows = [], metricId) {
-  return scoutingProfileSpiderService.getAverageMetricQuality(rows, metricId);
-}
-function getScoutingAverageMetricIds(rows = []) {
-  return scoutingProfileSpiderService.getAverageMetricIds(rows);
-}
-function buildScoutingMinutesWeightedAverageRecord(rows = [], fallbackRecord = null) {
-  return scoutingProfileSpiderService.buildMinutesWeightedAverageRecord(rows, fallbackRecord);
-}
-function getScoutingProfileSpiderTrend(rows = [], roleProfileId = "") {
-  return scoutingProfileSpiderService.getTrend(rows, roleProfileId);
 }
 function getScoutingProfileSpiderContext(record, playerRows = [], roleProfileId = "") {
   return scoutingProfileSpiderService.getContext(record, playerRows, roleProfileId);
@@ -8198,63 +8053,6 @@ function renderScoutingTrendPanel(record, template, playerRows = []) {
     </section>
   `;
 }
-function renderScoutingCalibrationPanel(record, state = ensureScoutingState(), roleProfileId = "") {
-  const intelligence = getScoutingIntelligenceProfile(record, state, roleProfileId);
-  const template = getScoutingRadarTemplate(record, roleProfileId);
-  const rows = getScoutingRoleMetricRows(record, template)
-    .filter((row) => Number.isFinite(row.percentile))
-    .sort((a, b) => (b.weightedScore || 0) - (a.weightedScore || 0))
-    .slice(0, 6);
-  return `
-    <section class="scouting-profile-metrics scouting-calibration-panel">
-      <h3>Calibration and benchmark</h3>
-      <div class="scouting-calibration-summary">
-        <article>
-          <span>Calibration read</span>
-          <strong>${escapeHtml(intelligence.calibration.label)}</strong>
-          <em>${escapeHtml(intelligence.calibration.benchmark)}</em>
-        </article>
-        <article>
-          <span>League factor</span>
-          <strong>${escapeHtml(formatScoutingNumber(intelligence.calibration.leagueFactor))}</strong>
-          <em>${escapeHtml(getScoutingRecordLeague(record) || "League unknown")}</em>
-        </article>
-        <article>
-          <span>Role fit movement</span>
-          <strong>${escapeHtml(Number.isFinite(intelligence.calibration.delta) ? `${intelligence.calibration.delta >= 0 ? "+" : ""}${intelligence.calibration.delta}` : "n/a")}</strong>
-          <em>${escapeHtml(`Raw P${intelligence.calibration.rawRoleFitScore || "n/a"} -> calibrated P${intelligence.roleFitScore || "n/a"}`)}</em>
-        </article>
-        <article>
-          <span>Local sample</span>
-          <strong>${escapeHtml(intelligence.calibration.localSampleAverage || "n/a")}</strong>
-          <em>average league/season/position rows</em>
-        </article>
-      </div>
-      <div class="scouting-calibration-rows">
-        ${
-          rows.length
-            ? rows
-                .map((row) => {
-                  const raw = getScoutingBenchmarkPercentile(record, row.metricId, "position", row.direction || row.desiredDirection || "higher");
-                  const local = getScoutingBenchmarkPercentile(record, row.metricId, "league-season-position", row.direction || row.desiredDirection || "higher");
-                  const sample = getScoutingBenchmarkSampleSize(record, row.metricId, "league-season-position");
-                  return `
-                    <p>
-                      <strong>${escapeHtml(row.metric.label)}</strong>
-                      <span>${escapeHtml(`calibrated P${row.percentile} / raw P${Number.isFinite(raw) ? raw : "n/a"} / local P${Number.isFinite(local) ? local : "n/a"} / sample ${sample}`)}</span>
-                    </p>
-                  `;
-                })
-                .join("")
-            : `<p class="scouting-muted">No calibrated role metrics available yet.</p>`
-        }
-      </div>
-    </section>
-  `;
-}
-function getScoutingDataReadinessStatus(score) {
-  return scoutingProfileDecisionService.getDataReadinessStatus(score);
-}
 function getScoutingPlayerDataReadiness(record, state = ensureScoutingState(), roleProfileId = "") {
   return scoutingProfileDecisionService.getPlayerDataReadiness(record, state, roleProfileId);
 }
@@ -8263,34 +8061,6 @@ function getScoutingDecisionGate(record, state = ensureScoutingState(), roleProf
 }
 function renderScoutingDecisionGateCard(record, state = ensureScoutingState(), roleProfileId = "") {
   return scoutingProfileDecisionService.renderDecisionGateCard(record, state, roleProfileId);
-}
-function renderScoutingDataReadinessPanel(record, state = ensureScoutingState(), roleProfileId = "") {
-  const readiness = getScoutingPlayerDataReadiness(record, state, roleProfileId);
-  return `
-    <section class="scouting-profile-metrics scouting-data-readiness">
-      <h3>Data readiness</h3>
-      <div class="scouting-data-readiness-head">
-        <div>
-          <span>Readiness score</span>
-          <strong>${escapeHtml(`${readiness.label} / ${readiness.score}%`)}</strong>
-          <em>${escapeHtml(readiness.weakest ? `Next data need: ${readiness.weakest.label}` : "No major data need")}</em>
-        </div>
-      </div>
-      <div class="scouting-data-readiness-grid">
-        ${readiness.items
-          .map(
-            (item) => `
-              <article class="is-${escapeHtml(item.status)}">
-                <span>${escapeHtml(item.label)}</span>
-                <strong>${escapeHtml(item.status === "ready" ? "OK" : item.status === "partial" ? "Partial" : "Missing")}</strong>
-                <p>${escapeHtml(item.detail)}</p>
-              </article>
-            `
-          )
-          .join("")}
-      </div>
-    </section>
-  `;
 }
 function getScoutingPlayerIdentityAudit(record) {
   const trace = getScoutingRecordSourceTrace(record);
@@ -9337,10 +9107,6 @@ function renderScoutingProfileOverviewPanelShell(record) {
   return scoutingProfileOverviewController.renderShell(record);
 }
 
-function hydrateScoutingProfileOverviewPanel(recordId) {
-  return scoutingProfileOverviewController.hydrateOverview(recordId);
-}
-
 function renderScoutingProfileModalIntoDom(recordId, options = {}) {
   const state = ensureScoutingState();
   const normalizedId = normalizeScoutingText(recordId, 160) || normalizeScoutingText(state.selectedRecordId, 160);
@@ -9515,12 +9281,6 @@ function renderScoutingProfileReportsTab(record, state) {
       </article>
     </section>
   `;
-}
-function getScoutingTimelineForRecord(record, state = ensureScoutingState()) {
-  return scoutingProfileTimelineService.getTimelineForRecord(record, state);
-}
-function renderScoutingTimeline(record, state = ensureScoutingState()) {
-  return scoutingProfileTimelineService.renderTimeline(record, state);
 }
 function renderScoutingContactsTab(record, state = ensureScoutingState()) {
   return scoutingProfileTimelineService.renderContactsTab(record, state);
@@ -10266,9 +10026,6 @@ function clearScoutingShadowSlotSelection() {
 }
 function setScoutingShadowFormation(value) {
   return getScoutingShadowXiActions().setFormation(value);
-}
-function setScoutingShadowSlotPitchPosition(slotId = "", xValue, yValue) {
-  return getScoutingShadowXiActions().setSlotPitchPosition(slotId, xValue, yValue);
 }
 function getScoutingFocusSnapshot() {
   const activeElement = document.activeElement;
@@ -12316,29 +12073,6 @@ function renderScoutingFuturePanel(type) {
     </section>
   `;
 }
-function renderScoutingShadowPlayerProfileButton(record, recordId) {
-  return `
-    <button type="button" class="scouting-shadow-profile-trigger" data-open-scouting-record="${escapeHtml(recordId)}" aria-label="Open profile for ${escapeHtml(getScoutingRecordName(record))}">
-      ${renderScoutingRecordAvatar(record)}
-    </button>
-  `;
-}
-function renderScoutingShadowPlayerMenu(record, slot, recordId) {
-  if (!canEditScoutingWorkspace()) {
-    return "";
-  }
-  return `
-    <details class="scouting-shadow-player-menu">
-      <summary aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}">...</summary>
-      <div>
-        <button type="button" class="is-danger" data-remove-scouting-shadow-slot="${escapeHtml(slot.id)}" data-remove-scouting-shadow-record="${escapeHtml(recordId)}">
-          <span aria-hidden="true">🗑</span>
-          Remove
-        </button>
-      </div>
-    </details>
-  `;
-}
 function renderScoutingProfileModal(options = {}) {
   const state = ensureScoutingState();
   const record = getScoutingStoredPlayerRecord(state.selectedRecordId, state);
@@ -13627,26 +13361,6 @@ function addScoutingRecordToShadow(recordId, slotId) {
 }
 function canSendScoutingRecordToTransferRoom() {
   return typeof activeContext?.sendToTransferRoom === "function" && activeContext.canSendToTransferRoom?.() === true;
-}
-function sendScoutingRecordToTransferRoom(recordId) {
-  if (!canSendScoutingRecordToTransferRoom()) {
-    return;
-  }
-  const state = ensureScoutingState();
-  const id = normalizeScoutingText(recordId, 160);
-  if (!id) {
-    return;
-  }
-  const record = getScoutingStoredPlayerRecord(id, state);
-  const snapshot = record ? rememberScoutingRecordSnapshot(record, state, { includeAnalysis: true }) : getScoutingRecordSnapshot(id, state);
-  if (!snapshot) {
-    return;
-  }
-  activeContext.sendToTransferRoom(snapshot, {
-    source: "scouting",
-    recordId: snapshot.recordId,
-  });
-  writeScoutingState();
 }
 function removeScoutingRecordFromShadow(recordId, slotId) {
   return getScoutingShadowXiActions().removeRecordFromShadow(recordId, slotId);

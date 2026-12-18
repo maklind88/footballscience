@@ -435,21 +435,6 @@ function upcomingReviewLabel(remaining) {
   return `Review in ${remaining} days`;
 }
 
-function overviewStatusFilters(selected = "All") {
-  const filters = [
-    ["All", "All"],
-    ["Needs Evidence", "Attention"],
-    ["Review Due", "Review"],
-    ["No Active IDP", "Paused"],
-    ["New Clips To Review", "Clips"],
-  ];
-  return filters.map(([value, label]) => `
-    <button type="button" class="${value === selected ? "is-active" : ""}" data-idp-status-filter="${escapeHtml(value)}">
-      ${escapeHtml(label)}
-    </button>
-  `).join("");
-}
-
 function buildOverviewInsights(state = {}, options = {}) {
   const players = state.dashboardPlayers || [];
   const needsAttention = players.filter((entry) => statusTone(entry.overallStatus) === "warning").length;
@@ -568,20 +553,6 @@ function renderClipBank(detail = {}, canEdit = false) {
   `).join("");
 }
 
-function renderEvidence(detail = {}) {
-  const evidence = detail.evidence || [];
-  if (!evidence.length) return `<div class="idp-muted">No observations yet.</div>`;
-  return evidence.slice(0, 8).map((item) => `
-    <div class="idp-list-item">
-      <div>
-        <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
-        <small>${escapeHtml(item.note || item.sourceModule)}</small>
-      </div>
-      <time>${escapeHtml(item.createdAt ? item.createdAt.slice(0, 10) : "")}</time>
-    </div>
-  `).join("");
-}
-
 function latestItem(items = [], dateKey = "createdAt") {
   return [...items].filter(Boolean).sort((a, b) => String(b[dateKey] || "").localeCompare(String(a[dateKey] || "")))[0] || null;
 }
@@ -599,31 +570,6 @@ function newestFirst(items = [], dateKeys = "createdAt") {
   return [...(Array.isArray(items) ? items : [])]
     .filter(Boolean)
     .sort((a, b) => String(itemDate(b)).localeCompare(String(itemDate(a))));
-}
-
-function progressPulse(detail = {}, focus = null, idpInactive = false) {
-  const observations = detail.evidence?.length || 0;
-  const clips = detail.clipBank?.filter((clip) => !["Archived", "Hidden"].includes(clip.status))?.length || 0;
-  const reviews = detail.reviews?.length || 0;
-  const status = coachLabel(focus?.status || "");
-  if (idpInactive) return { label: "Paused", tone: "warning", detail: "IDP inactive from Squad Room" };
-  if (String(focus?.status || "").toLowerCase().includes("ready")) {
-    return { label: "Ready for review", tone: "good", detail: `${observations} observations in the loop` };
-  }
-  if (clips > 0) return { label: "Video review needed", tone: "info", detail: `${clips} clips waiting for coach decision` };
-  if (!observations) return { label: "Needs first signal", tone: "warning", detail: "Start with one match or training observation" };
-  if (reviews > 0) return { label: "Review loop active", tone: "good", detail: `${reviews} review${reviews === 1 ? "" : "s"} completed` };
-  if (observations >= 3) return { label: "Pattern emerging", tone: "good", detail: "Enough observations to discuss trend" };
-  return { label: status || "On track", tone: "neutral", detail: `${observations} observations captured` };
-}
-
-function pulseLevel(detail = {}) {
-  const score = (detail.evidence?.length || 0) * 22 + (detail.reviews?.length || 0) * 18;
-  if (score >= 88) return 5;
-  if (score >= 66) return 4;
-  if (score >= 44) return 3;
-  if (score >= 22) return 2;
-  return 1;
 }
 
 function buildFocusAreaSummary(focus = null) {
@@ -850,19 +796,6 @@ function lensCounts(detail = {}, focus = null) {
     value,
     active: label === primary,
   }));
-}
-
-function renderSuccessCriteria(criteria = []) {
-  return `
-    <div class="idp-success-list">
-      ${criteria.map((item) => `
-        <div class="idp-success-item is-${escapeHtml(item.state || "next")}">
-          <span></span>
-          <strong>${escapeHtml(item.label)}</strong>
-        </div>
-      `).join("")}
-    </div>
-  `;
 }
 
 function renderFourCornerLens(detail = {}, focus = null) {

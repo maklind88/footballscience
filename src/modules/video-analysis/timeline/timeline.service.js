@@ -7,7 +7,6 @@ import {
   TIMELINE_TICK_COUNT,
 } from "./timeline.constants.js";
 import {
-  getClipDurationMs,
   getClipEndMs,
   getClipStartMs,
   getTimelineLaneValues,

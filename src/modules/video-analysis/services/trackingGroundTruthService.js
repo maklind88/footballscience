@@ -25,7 +25,6 @@ import {
 import {
   TRACKING_BENCHMARK_TYPE_MULTI_OBJECT,
   TRACKING_BENCHMARK_TYPE_SELECTED_OBJECT,
-  TRACKING_GROUND_TRUTH_PROFILE,
   TRACKING_SELECTED_OBJECT_PROFILE,
   normalizeTrackingGroundTruthBenchmarkType,
   trackingGroundTruthArtifactBenchmarkType,

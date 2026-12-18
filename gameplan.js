@@ -2027,15 +2027,6 @@ function renderBriefingTrigger(item = {}, index = 0) {
   `;
 }
 
-function renderBriefingPhase(key = "", value = "") {
-  return `
-    <article class="gameplan-brief-phase">
-      <span>${escapeHtml(gameplanPhaseLabels[key] || key)}</span>
-      <p>${renderBriefingText(value, "Phase note not set")}</p>
-    </article>
-  `;
-}
-
 function renderPlanList() {
   const state = getState();
   const plans = Array.isArray(state.gameplans) ? state.gameplans.filter((plan) => !plan.archivedAt) : [];

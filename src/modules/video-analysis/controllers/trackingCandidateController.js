@@ -25,7 +25,6 @@ import {
   patchTrackingState,
   replacePresentationItem,
   selectedTrackingItem,
-  trackingItemRange,
 } from "./trackingControllerHelpers.js";
 
 function candidateState(value = {}) {

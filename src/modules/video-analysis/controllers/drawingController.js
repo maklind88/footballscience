@@ -1,7 +1,6 @@
 import {
   addDrawingLayerToItem,
   normalizeDrawingLayer,
-  presentationQueue,
   removeDrawingLayerFromItem,
   selectedPresentationItem,
   updateDrawingLayerInItem,

@@ -251,14 +251,6 @@ function numericFieldValue(value) {
   return text === "" ? "" : text;
 }
 
-function splitTokenList(value = "") {
-  return String(value || "")
-    .split(/[\n,]+/)
-    .map((item) => normalizeText(item, 160))
-    .filter(Boolean)
-    .slice(0, 12);
-}
-
 export function createIdpActions({ store, api, context = {} }) {
   const getSquadState = () => context.getPlayerProfilesState?.() || {};
   let loadGeneration = 0;

@@ -113,6 +113,21 @@
   font-size: .86rem;
 }
 .sdp [data-book-next] { accent-color: var(--sd-accent); }
+.sdp [data-next-slot] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: .65rem;
+}
+.sdp [data-next-slot] input { min-width: 0; padding-inline: .55rem; }
+.sdp [data-next-slot] input:disabled {
+  background: var(--sd-soft);
+  color: var(--sd-ink);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+}
+@media (max-width: 22.5rem) {
+  .sdp [data-next-slot] { grid-template-columns: minmax(0, 1fr); }
+}
 .sdp .sd-closing [data-outcome] label { color: var(--sd-ink); gap: .42rem; }
 .sdp .sd-closing [data-outcome] input:not([type="checkbox"]) {
   font-size: 1rem;

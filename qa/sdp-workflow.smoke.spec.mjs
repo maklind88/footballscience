@@ -57,7 +57,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await dialog.locator('[name$=".owner"]').selectOption("manager");
   await field("areaStatus").selectOption("Working on it");
   await field("approveUpdate").check();
-  await save(/^Complete & book next meeting · /);
+  await save("Complete conversation");
   expect(data.plans[staffId].meetings).toHaveLength(2);
   expect(JSON.stringify(data.plans[staffId])).not.toContain("Private working draft");
   expect(data.privateNotes[staffId].notes[0].body).toBe("Private working draft");

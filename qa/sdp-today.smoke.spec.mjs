@@ -93,12 +93,16 @@ test("First conversation, personal brief and recap use only the selected person'
   await click("Finish conversation", dialog);
   await field("theirStep").fill("Lead the next review.");
   await field("myStep").fill("Bring the match video.");
-  await save(/^Complete & book next meeting/);
+  await expect(field("nextTime")).toHaveValue("10:00");
+  await field("nextTime").fill("14:05");
+  await shot(page, dialog, "slot");
+  await save("Complete conversation");
   await expect(root.locator(".sd-recap-facts")).toContainText("Next conversation");
+  await expect(root.locator(".sd-recap-facts")).toContainText("14:05");
   await expect(root.locator(".sd-recap-facts")).toContainText("Maya’s next step");
   for (const text of [voice, observation, promise, "Jonas Reed", "Elin Berg"]) await expect(root).not.toContainText(text);
   await shot(page, root, "recap");
-  expect(data.plans[staffId].meetings.find(m => m.id === "today").status).toBe("completed");
+  expect(data.plans[staffId].meetings.find(m => m.id === "today")).toMatchObject({ status: "completed", time: "10:00" });
   expect(data.plans["assistant-1"].meetings[0].status).toBe("scheduled");
   expect(errors).toEqual([]);
 });
@@ -114,7 +118,7 @@ test("A paused conversation cannot overwrite a newer plan or survive loss of acc
   await expect(root.locator(".sd-message")).toBeEmpty();
   await click("Resume conversation");
   await click("Finish conversation", dialog);
-  await click(/^Complete & book next meeting/, dialog);
+  await click("Complete conversation", dialog);
   await expect(dialog.getByRole("alert")).toContainText("plan changed while paused");
   expect(data.plans[staffId].version).toBe(1);
   await click("Back to notes", dialog);

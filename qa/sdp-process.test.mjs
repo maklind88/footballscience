@@ -59,6 +59,16 @@ test("automatic quarter and season reviews use the cycle, not the most recent ch
   assert.deepEqual(nextMeeting({ meetings }, templates, today), { date: "2027-01-31", templateId: "annual" });
 });
 
+test("A quarterly follow-up keeps the agreed time of a monthly check-in on the same date", () => {
+  const monthly = meeting("booked", "2026-04-12", "monthly", "scheduled", { time: "15:25" });
+  const plan = save({ meetings: [initial, monthly] }, { ...meeting("march", "2026-03-28"), nextDate: monthly.date },
+    { nextTime: "13:15" });
+  const [review] = plan.meetings.filter(m => m.status === "scheduled");
+  assert.equal(review.templateId, "quarterly");
+  assert.equal(review.time, monthly.time);
+  assert.equal(plan.meetings.find(m => m.id === monthly.id).status, "cancelled");
+});
+
 test("human approval of next date creates one clean appointment and supports rescheduling", () => {
   const before = Object.freeze({ meetings: Object.freeze([]), commitments: Object.freeze([{ action: "Invite peers" }]) });
   const custom = adapt({ monthly: { duration: 25 } });
@@ -101,7 +111,7 @@ test("manual quarterly supersedes monthly in the same month and preserves record
 
 test("existing independent bookings reused, conflict/date errors leave prior plan untouched", () => {
   const existing = meeting("b", "2026-02-15", "monthly", "scheduled", { notes: "Retain this" });
-  const plan = save({ meetings: [existing] }, { ...initial, nextDate: existing.date });
+  const plan = save({ meetings: [existing] }, { ...initial, nextDate: existing.date }, { nextTime: "19:00" });
   assert.equal(plan.meetings.length, 2);
   assert.deepEqual(plan.meetings[0], existing);
   assert.throws(() => save(plan, { ...existing, id: "duplicate" }), { status: 409 });

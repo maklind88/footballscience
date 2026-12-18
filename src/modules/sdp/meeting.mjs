@@ -141,8 +141,10 @@ export function meetingContents(model, row, ref, getSchedule) {
         field("myStep", "My next step", "", "text", 'maxlength="1000" placeholder="Optional"'))}
       <label class="sd-check"><input type="checkbox" data-book-next${nextDate ? " checked" : ""}>
         <span data-book-label>Book the next conversation</span></label>
-      <label data-next-slot><span>Next conversation · <span data-next-time>${e(meeting.time)}</span></span>
-        <input name="nextDate" type="date" value="${e(nextDate)}"></label>
+      <div data-next-slot>
+        <input name="nextDate" type="date" aria-label="Next conversation date" value="${e(nextDate)}">
+        <input name="nextTime" type="time" aria-label="Next conversation time" value="${e(meeting.time)}">
+      </div>
       <small data-booking role="status" hidden></small>
       <div hidden data-step-due>${field("stepDue", "Steps due", later(model.today, 7), "date", "disabled required")}</div>
       <details data-more-outcome><summary>More details</summary>
@@ -158,7 +160,7 @@ export function meetingContents(model, row, ref, getSchedule) {
     <small data-meeting-hint>Save keeps a booking. Open After the meeting to record the outcome.</small>`,
     "Save", button("savePrivate", "Save privately", "", "quiet") +
       '<button type="button" data-mode="start" class="primary">Conversation Mode</button>' +
-      '<button type="submit" name="finish" value="yes" class="primary">Complete meeting</button>'];
+      '<button type="submit" name="finish" value="yes" class="primary">Complete conversation</button>'];
 }
 
 export function calendarFile(meeting) {

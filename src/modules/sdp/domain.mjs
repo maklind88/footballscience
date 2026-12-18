@@ -213,11 +213,16 @@ function recordMeeting(state, input) {
     notes: text(input.notes, 12000), preparation: previous?.preparation || "", ...fields(input, meetingFields), ...fields({ ...previous, ...input }, voiceFields),
     nextDate: input.nextDate ? date(input.nextDate) : "",
   };
-  check(/^([01]\d|2[0-3]):[0-5]\d$/.test(meeting.time), "Choose a valid time.");
+  const clockTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+  check(clockTime.test(meeting.time), "Choose a valid time.");
+  if (input.nextTime !== undefined) {
+    check(meeting.status === "completed" && meeting.nextDate && typeof input.nextTime === "string" &&
+      clockTime.test(input.nextTime), "Choose a valid time for the next conversation.");
+  }
   if (meeting.status === "completed") meeting.completedBy = state.actorId;
   if (input.approvePreparation === true) meeting.preparation = text(input.preparation, 14000, true);
   check(!previous || previous.status === "scheduled", "This meeting is closed.");
-  state.plan = saveMeeting({ plan, meeting, templates: library.templates, today });
+  state.plan = saveMeeting({ plan, meeting, nextTime: input.nextTime, templates: library.templates, today });
   history(state, "Meeting", template.name + " · " + meeting.status,
     [meeting.notes, meeting.discovery, meeting.decisions, meeting.actions].filter(Boolean).join("\n"),
     meeting.areaId, meeting.date, meeting.id);

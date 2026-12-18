@@ -71,15 +71,17 @@ function bindBooking(editor) {
     const hint = el.querySelector("[data-booking]");
     const existing = editor.row.scheduled.find(m => m.id !== ref && m.date === next && sameFocus(m, { areaId: f.areaId.value }));
     el.querySelector("[data-book-label]").textContent = existing ? "Use existing booking" : "Book the next conversation";
-    el.querySelector("[data-next-time]").textContent = existing?.time || f.time.value;
+    const time = f.nextTime;
+    time.disabled = !book.checked || Boolean(existing);
+    // Keep a hand-picked time when toggling booking or passing through an occupied date.
+    if (changed === time) time.dataset.chosen = time.value;
+    else time.value = existing?.time ?? time.dataset.chosen ?? f.time.value;
+    finish.textContent = book.checked ? "Complete conversation" : "Complete without booking";
     if (!book.checked) {
-      finish.textContent = "Complete without booking";
       hint.textContent = editor.row.scheduled.some(m => m.id !== ref) ? "Existing bookings stay unchanged." : "";
     } else if (!next) {
-      finish.textContent = "Complete & book next meeting";
       hint.textContent = "Choose a date for the next conversation.";
     } else {
-      finish.textContent = (existing ? "Complete · next meeting " : "Complete & book next meeting · ") + displayDate(next);
       hint.textContent = [existing && "Already scheduled.", steps && "Steps are due on this date."].filter(Boolean).join(" ");
     }
     hint.hidden = !hint.textContent;
@@ -87,20 +89,22 @@ function bindBooking(editor) {
   }
   editor.syncDeadline = syncDeadline;
   el.addEventListener("input", ({ target }) => {
-    if (target.matches("[data-book-next]") || ["theirStep", "myStep", "nextDate", "areaId", "time"].includes(target.name)) {
+    if (target.matches("[data-book-next]") || ["theirStep", "myStep", "nextDate", "nextTime", "areaId", "time"].includes(target.name)) {
       syncDeadline(target);
     }
   });
   el.addEventListener("submit", event => {
     if (event.submitter?.name !== "finish" || !el.querySelector("[data-book-next]")?.checked) return;
-    const { date, nextDate } = event.target.elements;
-    if (nextDate.value && nextDate.value > date.value) return;
+    const { date, nextDate, nextTime } = event.target.elements;
+    const dateValid = nextDate.value && nextDate.value > date.value;
+    if (dateValid && (nextTime.disabled || nextTime.value)) return;
     event.preventDefault();
     event.stopPropagation();
     const hint = el.querySelector("[data-booking]");
     hint.hidden = false;
-    hint.textContent = nextDate.value ? "Choose a date after this meeting." : "Choose a date or uncheck the booking option.";
-    nextDate.focus();
+    hint.textContent = dateValid ? "Choose a time for the next conversation." :
+      nextDate.value ? "Choose a date after this meeting." : "Choose a date or uncheck the booking option.";
+    (dateValid ? nextTime : nextDate).focus();
   });
   syncDeadline();
 }

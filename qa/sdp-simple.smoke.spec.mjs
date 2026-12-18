@@ -51,7 +51,7 @@ test("A one-line observation defaults to today and can be linked later without r
   expect(errors).toEqual([]);
 });
 
-test("The close button reflects the chosen date and clearing it saves a step without booking", async ({ page }) => {
+test("The follow-up date and time fit on mobile and clearing the date saves a step without booking", async ({ page }) => {
   const { root, click, dialog, field, data, errors } = await setup(page);
   await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
   await click("Open profile for QA Assistant");
@@ -64,12 +64,21 @@ test("The close button reflects the chosen date and clearing it saves a step wit
   const step = "Show one example at training.";
   await field("myStep").fill(step);
   await field("nextDate").fill(next);
-  const booked = dialog.getByRole("button", { name: new RegExp("^Complete & book next meeting · 15 Jan(?: " + nextYear + ")?$") });
+  const date = dialog.getByLabel("Next conversation date");
+  const time = dialog.getByLabel("Next conversation time");
+  await expect(date).toHaveValue(next);
+  await time.fill("14:00");
+  await expect(time).toHaveValue("14:00");
+  expect((await time.boundingBox()).y).toBe((await date.boundingBox()).y);
+  const booked = dialog.getByRole("button", { name: "Complete conversation", exact: true });
   await expect(booked).toBeVisible();
   await expect(field("stepDue")).toBeHidden();
   await checkMobile(page, dialog, "finish");
 
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkMobile(page, dialog, "narrow");
   await field("nextDate").fill("");
+  await expect(time).toBeHidden();
   await expect(booked).toHaveCount(0);
   const finish = dialog.getByRole("button", { name: "Complete without booking", exact: true });
   await expect(finish).toBeVisible();
@@ -98,7 +107,7 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
     return formatScheduleDateValue(date);
   };
   const booking = (id, offset) => ({ id, date: day(offset), templateId: "monthly", status: "scheduled",
-    time: "10:00", duration: 15, areaId: "" });
+    time: offset ? "16:30" : "10:00", duration: 15, areaId: "" });
   data.plans[staffId] = { version: 1, meetings: [booking("today", 0), booking("later", 7)],
     commitments: Array.from({ length: 4 }, (_, i) => ({ id: "step" + i, status: "open", owner: "staff",
       dueDate: day(-i - 1), action: "Watch clip " + i })) };
@@ -120,7 +129,21 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
   await click("Finish conversation", dialog);
   await expect(field("nextDate")).toHaveValue(day(7));
   await expect(dialog.getByText(/Already scheduled/)).toBeVisible();
-  await save(/^Complete · next meeting /);
+  const time = field("nextTime");
+  await expect(time).toHaveValue("16:30");
+  await expect(time).toBeDisabled();
+  await field("nextDate").fill(day(8));
+  await expect(time).toHaveValue("10:00");
+  await time.fill("13:45");
+  await field("nextDate").fill(day(7));
+  await expect(time).toBeDisabled();
+  await expect(time).toHaveValue("16:30");
+  await field("nextDate").fill(day(9));
+  await expect(time).toHaveValue("13:45");
+  await field("nextDate").fill(day(7));
+  await checkMobile(page, dialog, "booked");
+  await save("Complete conversation");
+  await expect(root.locator(".sd-recap-facts")).toContainText("16:30");
   expect(data.plans[staffId].meetings).toHaveLength(2);
   expect(data.plans[staffId].meetings.find(m => m.id === "later")).toEqual(booking("later", 7));
   await click("View profile");

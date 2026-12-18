@@ -80,7 +80,7 @@ function place(meetings, entry) {
   return updated;
 }
 
-function bookFollowUp(meetings, source, templates, newId) {
+function bookFollowUp(meetings, source, templates, newId, nextTime) {
   const date = source.nextDate;
   const previous = meetings.find(m => m.id === source.followUpId && m.status === "scheduled");
   if (!date) {
@@ -107,7 +107,9 @@ function bookFollowUp(meetings, source, templates, newId) {
   const followUp = previous
     ? { ...previous, date, templateId, duration: previous.templateId === templateId ? previous.duration : template.duration }
     : {
-        id: newId(), templateId, date, time: source.time, duration: template.duration, status: "scheduled",
+        id: newId(), templateId, date, duration: template.duration, status: "scheduled",
+        // A quarterly review replacing a check-in on this date keeps the agreed time.
+        time: existing?.time ?? nextTime ?? source.time,
         notes: "", reflections: "", discovery: "", decisions: "", actions: "", nextDate: "",
         areaId: source.areaId || "", preparation: "", managerId: source.managerId,
       };
@@ -115,7 +117,7 @@ function bookFollowUp(meetings, source, templates, newId) {
   return place(meetings, followUp);
 }
 
-export function saveMeeting({ plan, meeting, templates = defaults, today, newId = () => crypto.randomUUID() }) {
+export function saveMeeting({ plan, meeting, nextTime, templates = defaults, today, newId = () => crypto.randomUUID() }) {
   let meetings = plan.meetings || [];
   const existing = meetings.find(m => m.id === meeting.id);
   const entry = { ...existing, ...meeting };
@@ -137,7 +139,7 @@ export function saveMeeting({ plan, meeting, templates = defaults, today, newId 
 
   meetings = place(meetings, entry);
   if (entry.status === "completed" && (existing?.status !== "completed" || existing.nextDate !== entry.nextDate)) {
-    meetings = bookFollowUp(meetings, entry, templates, newId);
+    meetings = bookFollowUp(meetings, entry, templates, newId, nextTime);
   }
   // Keep the source date in sync if its linked appointment is moved or superseded.
   const byId = new Map(meetings.map(m => [m.id, m]));

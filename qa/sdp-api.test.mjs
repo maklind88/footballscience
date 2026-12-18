@@ -140,6 +140,27 @@ test("SDP command saves are server-authored, revision checked and separated by v
   assert.deepEqual(api.writes[3].document.roles, ["Tutor"]);
 });
 
+test("Completing a conversation sets only the new booking time and validates it before writing", async () => {
+  const api = fixture({ admin: true });
+  const cmd = { type: "meeting", templateId: "initial", status: "completed", duration: 45,
+    date: "2025-01-10", time: "10:00", nextDate: "2025-02-10", nextTime: "14:35" };
+  for (const nextTime of ["", "9:00", "24:00", "12:60", "14:35:00", null, ["14:35"]]) {
+    assert.equal((await api.request({ ...cmd, nextTime })).code, 400);
+  }
+  assert.equal((await api.request({ ...cmd, status: "scheduled" })).code, 400);
+  assert.equal((await api.request({ ...cmd, nextDate: "" })).code, 400);
+  assert.equal((await api.request(cmd, { body: { version: 1 } })).code, 409);
+  assert.equal(api.writes.length, 0);
+  assert.equal((await api.request(cmd)).code, 200);
+  assert.equal(api.writes.length, 1);
+  const { meetings } = api.writes[0].document;
+  assert.deepEqual(meetings.map(m => [m.status, m.date, m.time]), [
+    ["completed", cmd.date, cmd.time], ["scheduled", cmd.nextDate, cmd.nextTime],
+  ]);
+  assert.equal(meetings[0].followUpId, meetings[1].id);
+  assert.ok(meetings.every(m => !("nextTime" in m)));
+});
+
 test("SDP observation attachments reject arbitrary object paths, file types and injected fields", async () => {
   const api = fixture();
   const observation = { type: "observation", observation: "Listened first", date: "2026-09-20" };

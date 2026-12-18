@@ -125,12 +125,31 @@
   border-top-color: transparent;
 }
 
-.schedule-week-date,
 .schedule-week-summary {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .25rem .35rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+.schedule-week-date,
+.schedule-week-entry {
   display: grid;
+  justify-items: start;
   min-width: 0;
   gap: .12rem;
   white-space: normal;
+}
+
+.schedule-week-entry:not(:only-child) {
+  min-width: min(5.875em, 100%);
+  justify-items: stretch;
+}
+
+.schedule-week-entry .schedule-week-activity {
+  justify-content: center;
 }
 
 .schedule-week-date,
@@ -311,6 +330,8 @@
 }
 
 @media (max-width: 389px) {
+  .schedule-week .schedule-week-row { column-gap: .25rem; }
+  .schedule-week-summary { font-size: .875rem; column-gap: .25rem; }
   .schedule-workspace .schedule-hero-card {
     --workspace-top-card-title-size: 1.25rem;
     --workspace-top-card-mark-size: 2.5rem;

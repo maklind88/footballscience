@@ -44,18 +44,26 @@ function renderActivity(event, escape) {
   return `<span class="schedule-week-activity is-${escape(getSchedulePlannerTone(event))}"${colorStyle}>${escape(event.title)}</span>`;
 }
 
+function renderDaySummary({ events, title, meta, note }, escape) {
+  if (!events.length) {
+    if (!title && !note) return "";
+    return `<strong>${escape(title || "Day note")}</strong>${title && note ? " <small>Note</small>" : ""}`;
+  }
+  const entries = events.map(event => {
+    const info = events.length === 1 ? [meta, note && "Note"].filter(Boolean).join(" · ") : event.time;
+    return `<span class="schedule-week-entry">${renderActivity(event, escape)}
+      ${info ? `<small>${escape(info)}</small>` : ""}</span>`;
+  });
+  if (note && events.length > 1) entries.push("<small>Note</small>");
+  return entries.join(" ");
+}
+
 function renderDay(day, selected, today, escape) {
-  const { date, value, title, tone, badge, events, main, meta, note } = day;
-  const remaining = events.slice(1).map(event =>
-    [renderActivity(event, escape), event.time && escape(event.time)].filter(Boolean).join(" "));
-  const summary = [escape(meta), ...remaining, title && note && "Note"].filter(Boolean);
+  const { date, value, tone, badge } = day;
   return `<button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
     aria-pressed="${selected}" ${today ? 'aria-current="date"' : ""} aria-controls="scheduleWeekDetail">
     <span class="schedule-week-date">${weekdayFormat.format(date)}<b>${date.getDate()}</b></span>
-    <span class="schedule-week-summary">
-      ${title || note ? `<strong>${main ? renderActivity(main, escape) : escape(title || "Day note")}</strong>` : ""}
-      ${summary.length ? `<small>${summary.join(" · ")}</small>` : ""}
-    </span>
+    <span class="schedule-week-summary">${renderDaySummary(day, escape)}</span>
     ${badge ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(badge)}</span>` : ""}
   </button>`;
 }

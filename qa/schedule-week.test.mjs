@@ -63,7 +63,7 @@ test("Week honours the Planner order ahead of time, title and activity priority"
     { ...training, title: "Training", note: "Pitch 2", plannerOrder: 1 },
   ], { getMatchDay: () => "Match Day +2" });
   const row = html.split('data-schedule-week-date="2027-01-16"')[1].split("</button>")[0];
-  assert.match(row.replace(/<[^>]+>/g, ""), /Training\s+09:00 · Lift 08:00 · Home game 16:00 · Note/);
+  assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training 09:00 Lift 08:00 Home game 16:00 Note/);
   const detail = html.split('<article id="scheduleWeekDetail"')[1];
   assert.match(detail, /MD\+2/);
   assert.match(detail, /Training.*Pitch 2.*09:00.*Lift.*08:00.*Home game.*16:00/s);

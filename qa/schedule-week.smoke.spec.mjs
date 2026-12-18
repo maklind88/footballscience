@@ -54,6 +54,17 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
   await expect(monthDay(page, training)).toBeVisible();
 }
 
+async function expectInlinePair(row, order) {
+  const chips = row.locator(".schedule-week-activity");
+  await expect(chips).toHaveText(order);
+  const [first, second] = await chips.evaluateAll(elements => elements.map(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y, width, height, font: getComputedStyle(el).fontSize };
+  }));
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+  expect(second).toMatchObject({ y: first.y, width: first.width, height: first.height, font: first.font });
+}
+
 for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
   test(`Schedule Week shows real activities and opens the selected training at ${width}px`, async ({ page }, info) => {
     await boot(page, width, theme);
@@ -63,9 +74,10 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
-    const pair = weekDay(page, "2027-01-12").locator(".schedule-week-summary");
-    await expect(pair.locator("strong")).toHaveText("Training");
-    await expect(pair.locator("small")).toHaveText("Lift");
+    await expectInlinePair(weekDay(page, "2027-01-12"), ["Training", "Lift"]);
+    const matchDay = weekDay(page, "2027-01-16");
+    await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30", "Orlando 16:00"]);
+    await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
     await expect(week).toContainText("Passing warm-up");
     await expect(week).toContainText("6v4 through the lines");
     await expect(week).toContainText("8v8 plus goalkeepers");
@@ -142,8 +154,7 @@ test("Reordering in Month updates Week and shows each activity once in the day d
     const before = await savedPlans(page);
     await showWeek(page);
     await row.click();
-    await expect(row.locator(".schedule-week-summary strong")).toHaveText(order[0]);
-    await expect(row.locator(".schedule-week-summary small")).toHaveText(order[1]);
+    await expectInlinePair(row, order);
     const detail = page.locator("#scheduleWeekDetail");
     await expect(detail.locator("ol li strong")).toHaveText(order);
     expect((await detail.innerText()).match(/\b(?:Training|Lift)\b/g)).toEqual(order);

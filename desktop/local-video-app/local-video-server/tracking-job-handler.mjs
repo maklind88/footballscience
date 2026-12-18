@@ -227,7 +227,7 @@ export function createTrackingJobHandler(options = {}) {
           if (bodyMotion) {
             reportProgress({ stage: "body motion", ratio: 0.96 });
             const artifact = JSON.parse(await fs.readFile(outputPath, "utf8"));
-            const frames = await options.bodyMotion.analyze(windowPath || inputPath, outputPath, trackingPrompt, artifact.metadata?.sampleFps, signal);
+            const frames = await options.bodyMotion.analyze(windowPath || inputPath, outputPath, trackingPrompt, artifact.metadata?.sampleFps, signal, artifact);
             if (windowPath) {
               await fs.rm(windowPath);
               // The match clock never changed. Restore the original camera clock

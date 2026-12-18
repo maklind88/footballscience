@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { alignBodySamples } from "../desktop/local-video-app/local-video-server/body-motion-engine.mjs";
 import { videoMotionWindow } from "../src/modules/video-analysis/timeline/videoMotion.js";
 import { clipPreviewRange } from "../src/modules/video-analysis/timeline/timeline.clip-preview.controller.js";
 import { lockMotionPlane, motionLandmarks, solveMotionPlane } from "../src/modules/video-analysis/services/motionCalibration.js";
 import { activeVideoTimeFromMatchMs } from "../src/modules/video-analysis/services/mediaProductionService.js";
+
+test("both tracking and pose use decoded source timestamps, including drift and duplicated frames", () => {
+  const prompt = {startMs:6180000,endMs:6183003,sourceStartMs:0,sourceEndMs:3000};
+  const artifact = {segments:[{points:[0,1,2,3].map(frameIndex=>({frameIndex}))}]};
+  alignBodySamples(artifact,prompt,"0 67 1/1000\n1 234 1/1000\n2 234 1/1000\n3 534 1/1000\n");
+  assert.deepEqual(artifact.segments[0].points.map(p=>p.atMs),[6180067,6180234,6180535]);
+  assert.equal(artifact.segments[0].startMs,6180067);
+  assert.equal(artifact.segments[0].endMs,6180535);
+  assert.throws(()=>alignBodySamples(artifact,prompt,"0 67 1/1000"),/source frame time/);
+});
 
 test("full source clock covers a short training video and late match windows without truncation", () => {
   for (const duration of [1890, 7167228, 10123567]) {

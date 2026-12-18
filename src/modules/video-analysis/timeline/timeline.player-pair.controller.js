@@ -207,7 +207,12 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
         motion = result; boxes = [];
         bodyCache?.set(activeContext, result);
         onResult?.("body");
-        video.currentTime = sourcePromptAtMs / 1000;
+        // If the first sampled frame is later than the requested start, show
+        // that actual frame instead of extrapolating it to the window edge.
+        const first = target.segments?.[0]?.startMs;
+        const source = activeContext.sourceRange;
+        const delta = (first - promptAtMs)*(source.end-source.start)/(range.endMs-range.startMs);
+        video.currentTime = (sourcePromptAtMs + (delta>0 && delta<=100 ? delta : 0)) / 1000;
         if (replayAfterSelection) showReplay(activeContext, null, motion);
         return;
       }

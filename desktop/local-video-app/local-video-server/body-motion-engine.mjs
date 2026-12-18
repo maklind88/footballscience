@@ -8,6 +8,33 @@ import ffmpegStaticPath from "ffmpeg-static";
 const run = promisify(execFile);
 const worker = fileURLToPath(new URL("../body-motion/analyze.py", import.meta.url));
 
+// fps selects a decoded input near each sample. Its real presentation time
+// can differ from frameIndex / fps, particularly for variable-rate recordings.
+export function alignBodySamples(artifact, prompt, timestamps) {
+  const times = new Map();
+  const sourceSpan = prompt.sourceEndMs - prompt.sourceStartMs;
+  const scale = (prompt.endMs - prompt.startMs) / sourceSpan;
+  for (const row of timestamps.trim().split(/\r?\n/)) {
+    const [index, pts, num, den] = row.split(/[ /]/).map(Number);
+    const delta = pts*num*1000/den;
+    if (!Number.isInteger(index) || !Number.isFinite(delta) || delta < 0 || delta > sourceSpan) continue;
+    times.set(index, prompt.startMs + Math.round(delta*scale));
+  }
+  let last = -1;
+  for (const segment of artifact.segments) {
+    segment.points = segment.points.filter(point => {
+      const time = times.get(point.frameIndex);
+      if (!Number.isInteger(time) || time < last || time > prompt.endMs) throw new Error("Invalid source frame time.");
+      if (time === last) return false;
+      point.atMs = last = time;
+      return true;
+    });
+    segment.startMs = segment.points[0]?.atMs;
+    segment.endMs = segment.points.at(-1)?.atMs;
+  }
+  artifact.segments = artifact.segments.filter(segment => segment.points.length);
+}
+
 export function createBodyMotionEngine(env = process.env) {
   const python = env.FOOTBALL_SCIENCE_BODY_MOTION_PYTHON || "";
   const model = env.FOOTBALL_SCIENCE_BODY_MOTION_MODEL || "";
@@ -32,15 +59,19 @@ export function createBodyMotionEngine(env = process.env) {
     return { ...prompt, sourceStartMs:0, sourceEndMs:duration, sourcePromptAtMs:prompt.sourcePromptAtMs - prompt.sourceStartMs };
   }
 
-  async function analyze(input, trackPath, prompt, sampleFps, signal) {
+  async function analyze(input, trackPath, prompt, sampleFps, signal, artifact) {
     if (!Number.isFinite(sampleFps) || sampleFps < 1 || sampleFps > 25) throw new Error("Body Motion requires a timed player track.");
     const frames = await fs.mkdtemp(path.join(path.dirname(trackPath), "body-frames-"));
     try {
-      await run(ffmpeg, ["-nostdin", "-v", "error", "-i", input, "-ss", String(prompt.sourceStartMs / 1000),
+      const { stdout: timestamps } = await run(ffmpeg, ["-nostdin", "-v", "error", "-i", input, "-ss", String(prompt.sourceStartMs / 1000),
         "-t", String((prompt.sourceEndMs - prompt.sourceStartMs) / 1000), "-map", "0:v:0", "-an", "-threads", "2",
         "-vf", `fps=${sampleFps},scale=w='min(1280,iw)':h=-2:flags=lanczos`, "-frames:v", "750", "-q:v", "3",
+        "-stats_mux_pre", "pipe:1", "-stats_mux_pre_fmt", "{n} {ptsi} {tbi}",
         "-start_number", "0", path.join(frames, "%06d.jpg")], { env: childEnv, signal, timeout: 90_000 });
-      const { stdout } = await run(python, [worker, model, trackPath, frames], {
+      alignBodySamples(artifact, prompt, timestamps);
+      const aligned = path.join(frames, "aligned.json");
+      await fs.writeFile(aligned, JSON.stringify(artifact));
+      const { stdout } = await run(python, [worker, model, aligned, frames], {
         env: childEnv, signal, timeout: 120_000, maxBuffer: 1024 * 1024,
       });
       return JSON.parse(stdout);

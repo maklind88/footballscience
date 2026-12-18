@@ -46,6 +46,9 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
   }, { editable: canEdit, courage: courageCoach });
   await page.locator('[data-idp-player="p1"]').click();
   await expect(page.locator(".idp-focus-overview")).toBeVisible();
+  // The profile imports its styles on first paint, after the player data can be visible.
+  await expect(page.locator(".idp-focus-overview")).toHaveCSS("container-name", "idp-focus");
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   return { writes, detail, initial };
 }
 

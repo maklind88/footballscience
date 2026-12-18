@@ -123,6 +123,7 @@ function renderDetail(day, sources, escape) {
       ${tags ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(tags)}</span>` : ""}
     </header>
     ${renderActivities(day, escape)}
+    <section class="schedule-team-agenda" data-schedule-agenda="${day.value}" aria-label="Team agenda" hidden></section>
     ${note ? `<aside>${title ? "<h4>Day note</h4>" : ""}<p>${escape(note)}</p></aside>` : ""}
     ${renderSession(day, sources, escape)}
   </article>`;

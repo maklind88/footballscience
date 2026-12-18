@@ -444,6 +444,7 @@ export function createPlatformRuntimeServices(deps = {}) {
   });
 
   const scheduleWorkspaceController = createScheduleWorkspaceController({
+    getAuthToken: getPlatformApiAccessToken,
     ui,
     window: win,
     document: documentRef,

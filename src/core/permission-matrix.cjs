@@ -116,7 +116,7 @@ const platformPermissionMatrix = Object.freeze([
     observe: ["admin", "coach"],
   }, {
     storageKeys: ["football-schedule-v1"],
-    routes: ["/api/app-state", "/api/team-seasons"],
+    routes: ["/api/app-state", "/api/team-seasons", "/api/schedule-agenda"],
   }),
   moduleContract("leaderboard", "Leaderboard", "team", {
     read: staffRoles,
@@ -507,6 +507,12 @@ const apiRouteSecurity = Object.freeze({
     moduleId: "home",
     actions: Object.freeze({ GET: "read", POST: "write" }),
     rateLimits: Object.freeze({ read: 60, write: 30 }),
+    enforcePermission: true,
+  }),
+  "/api/schedule-agenda": Object.freeze({
+    moduleId: "schedule",
+    actions: Object.freeze({ GET: "read" }),
+    rateLimits: Object.freeze({ read: 45 }),
     enforcePermission: true,
   }),
   "/api/team-seasons": Object.freeze({

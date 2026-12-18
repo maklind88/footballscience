@@ -263,6 +263,34 @@
   max-width: 24ch;
 }
 
+.schedule-team-agenda {
+  color: var(--fs-text-muted);
+  font-size: .85rem;
+}
+
+.schedule-team-agenda li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .6rem;
+  padding: .65rem 0;
+}
+
+.schedule-team-agenda li + li {
+  border-top: 1px solid var(--fs-border);
+}
+
+.schedule-team-agenda strong {
+  font-weight: 620;
+  font-size: .92rem;
+  color: var(--fs-text-strong);
+}
+
+.schedule-team-agenda small {
+  font-size: .75rem;
+  font-weight: 550;
+}
+
 .schedule-week-blocks li {
   padding: .67rem 0;
   font-size: .91rem;

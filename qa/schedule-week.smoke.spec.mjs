@@ -218,3 +218,95 @@ test("Week keeps month edits isolated, handles New Year, Today and date jump, an
   await expect(monthDay(page, "2027-01-16")).toContainText("Orlando");
   expect(await savedPlans(page)).toEqual(before);
 });
+
+for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
+  test("Week team agenda refreshes only the selected detail, never the plan at " + width + "px", async ({ page }, info) => {
+    const calls = [];
+    let entries = [
+      { start: null, end: null, title: "Community day", audience: "ORG" },
+      { start: "08:00", end: "08:30", title: "Morning briefing", audience: "STAFF" },
+      { start: "10:00", end: "10:20", title: "Pre-training video", audience: "TEAM" },
+    ];
+    await page.route("**/api/schedule-agenda**", route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      calls.push([req.method(), url.search, req.headers().authorization]);
+      return route.fulfill({ json: { ok: true, enabled: true, date: url.searchParams.get("date"), entries } });
+    });
+    await boot(page, width, theme);
+    await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
+    const before = await savedPlans(page);
+    expect(calls).toEqual([]);
+    await page.clock.install({ time: new Date("2027-01-11T12:00:00") });
+    await showWeek(page);
+    const agenda = page.locator("#scheduleWeekDetail [data-schedule-agenda]");
+    await expect(agenda.locator("li strong")).toHaveText(["Community day", "Morning briefing", "Pre-training video"]);
+    await expect(agenda.locator("li span")).toHaveText(["All day", "08:00\u201308:30", "10:00\u201310:20"]);
+    await expect(agenda.locator("li small")).toHaveText(["Club", "Staff", "Team"]);
+    await expect(page.locator(".schedule-week-days")).not.toContainText("Morning briefing");
+    expect(calls).toEqual([["GET", "?date=" + training, "Bearer synthetic"]]);
+    expect(await agenda.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await agenda.screenshot({ path: info.outputPath("agenda.png"), animations: "disabled" });
+    entries = [{ ...entries[1], title: "New <b>time</b>" }];
+    await page.clock.fastForward(301000);
+    await expect(agenda.locator("li strong")).toHaveText(["New <b>time</b>"]);
+    await expect(agenda.locator("b")).toHaveCount(0);
+    entries = [];
+    await weekDay(page, "2027-01-16").click();
+    await expect.poll(() => calls.at(-1)[1]).toBe("?date=2027-01-16");
+    await expect(agenda).toBeHidden();
+    await expect(page.locator("#scheduleWeekDetail")).toContainText("Meet at the west entrance");
+    await page.locator('[data-schedule-mode="month"]').click();
+    const count = calls.length;
+    await page.clock.fastForward(301000);
+    expect(calls).toHaveLength(count);
+    expect(await savedPlans(page)).toEqual(before);
+    await expect(page.locator("#schedulePlannerGrid")).not.toContainText("Morning briefing");
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Morning briefing");
+  });
+}
+
+test("Week rejects late agenda results and clears content on loss of access", async ({ page }) => {
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/schedule-agenda**", async route => {
+    const date = new URL(route.request().url()).searchParams.get("date");
+    if (date === training) await wait;
+    if (date === "2027-01-16") return route.fulfill({ status: 403, json: { ok: false } });
+    return route.fulfill({ json: { ok: true, enabled: true, date, entries: [
+      { start: null, end: null, title: "Briefing " + date, audience: "STAFF" },
+    ] } });
+  });
+  await boot(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
+  const started = page.waitForRequest("**/api/schedule-agenda?date=" + training);
+  await showWeek(page);
+  await started;
+  await weekDay(page, "2027-01-15").click();
+  const agenda = page.locator("#scheduleWeekDetail [data-schedule-agenda]");
+  await expect(agenda).toContainText("Briefing 2027-01-15");
+  release();
+  await expect(agenda).not.toContainText(training);
+  const denied = page.waitForResponse(r => r.url().includes("schedule-agenda") && r.status() === 403);
+  await weekDay(page, "2027-01-16").click();
+  await denied;
+  await expect(agenda).toBeHidden();
+  await expect(page.locator("#scheduleWeekDetail")).not.toContainText("Briefing");
+});
+
+test("Without a configured calendar Week stays unchanged and stops polling", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/schedule-agenda**", route => {
+    calls++;
+    return route.fulfill({ json: { ok: true, enabled: false } });
+  });
+  await boot(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
+  const done = page.waitForResponse(r => r.url().includes("schedule-agenda"));
+  await showWeek(page);
+  await done;
+  await weekDay(page, "2027-01-12").click();
+  await expect(page.locator("#scheduleWeekDetail [data-schedule-agenda]")).toBeHidden();
+  await expectInlinePair(page.locator("#scheduleWeekDetail"), ["Training", "Lift"]);
+  expect(calls).toBe(1);
+});

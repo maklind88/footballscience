@@ -24,6 +24,7 @@ import { bindScheduleDateJump } from "./schedule-date-jump.mjs";
 import { bindPlannerDragKeys, bindSchedulePlannerDateDrag, positionPlannerDragGhost } from "./schedule-planner-date-drag.mjs";
 import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
 import { shiftScheduleWeek } from "./schedule-week.mjs";
+import { bindScheduleAgenda } from "./schedule-agenda.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
 import { cloneScheduleState, formatScheduleDateValue, parseScheduleDateValue } from "./schedule-state.mjs";
 
@@ -2262,6 +2263,7 @@ export function createScheduleWorkspaceController(options = {}) {
       button.addEventListener("click", () => toggleWeek(button.dataset.scheduleMode === "week"));
     }
     ui.scheduleWeek?.addEventListener("click", handleWeekClick);
+    bindScheduleAgenda(ui.scheduleWeek, options);
     ui.schedulePrevMonthButton?.addEventListener?.("click", () => {
       shiftWindow(-getScheduleNavigationStepForState(getState()));
     });

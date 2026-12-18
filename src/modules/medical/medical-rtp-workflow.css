@@ -166,22 +166,14 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
 #medicalTeamWorkspace .medical-exercise-caution { padding: 0.75rem 0; border-top: 1px solid var(--medical-line); }
 #medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-exercise-use { width: 100%; background: var(--medical-action, #0066cc); color: #ffffff; margin-top: 1rem; }
 #medicalTeamWorkspace .medical-exercise-use:disabled { opacity: 0.5; cursor: not-allowed; }
-#medicalTeamWorkspace .medical-program-workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
-#medicalTeamWorkspace .medical-program-workflow button { display: flex; align-items: center; gap: 0.6rem; text-align: left; }
-#medicalTeamWorkspace .medical-program-workflow button > span { font-size: 0.8rem; color: var(--medical-muted); }
 #medicalTeamWorkspace .medical-program-exercise-plan > header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
 #medicalTeamWorkspace .medical-program-exercise-visual { width: 100%; min-width: 0; }
 #medicalTeamWorkspace .medical-program-exercise-visual .medical-exercise-media-caption { display: none; }
 #medicalTeamWorkspace .medical-program-exercise-visual .medical-exercise-play { width: 28px; height: 28px; }
 #medicalTeamWorkspace .medical-program-exercise-visual .medical-exercise-play::before { width: 16px; height: 16px; }
 #medicalTeamWorkspace .medical-program-exercise-number { display: grid; place-items: center; width: 2rem; height: 2rem; color: var(--medical-muted); background: var(--medical-surface-muted); border-radius: 50%; }
-#medicalTeamWorkspace .medical-program-exercise-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-#medicalTeamWorkspace .medical-program-exercise-actions button { min-height: 36px; }
 #medicalTeamWorkspace .medical-program-review-date { display: grid; gap: 0.5rem; }
 #medicalTeamWorkspace .medical-program-review-date button { width: fit-content; }
-#medicalTeamWorkspace .medical-program-board-card .medical-program-detail-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; text-align: left; gap: 1rem; }
-#medicalTeamWorkspace .medical-program-detail-head > div { text-align: left; }
-#medicalTeamWorkspace .medical-program-detail-head [data-medical-board-name-option] { font-size: 1.25rem; }
 #medicalTeamWorkspace .medical-program-exercise-plan .medical-rehab-program-row { border: 0; border-bottom: 1px solid var(--medical-line); border-radius: 0; background: transparent; padding: 0.9rem; }
 #medicalTeamWorkspace .medical-rehab-program-row > :is(.medical-rehab-program-exercise, .medical-rehab-program-dose, .medical-rehab-program-note) { background: transparent; border: 0; border-radius: 0; padding: 0; }
 #medicalTeamWorkspace .medical-rehab-program-exercise { display: flex; flex-direction: column; align-items: start; gap: 0.4rem; }
@@ -207,7 +199,6 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
   #medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-rtp-exercise-catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 820px) {
-  #medicalTeamWorkspace .medical-program-workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #medicalTeamWorkspace .medical-exercise-detail-layout { grid-template-columns: minmax(0, 1fr); }
   #medicalTeamWorkspace .medical-exercise-toolbar { grid-template-columns: minmax(0, 1fr); }
   #medicalTeamWorkspace .medical-exercise-filter-bar { flex-wrap: wrap; gap: 0.65rem; }
@@ -215,11 +206,8 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
   #medicalTeamWorkspace .medical-exercise-result-count { padding: 0; }
 }
 @media (max-width: 520px) {
-  #medicalTeamWorkspace .medical-program-board-card .medical-program-detail-head { grid-template-columns: minmax(0, 1fr) auto; }
-  #medicalTeamWorkspace .medical-program-detail-head > div:not(.medical-board-edit-actions) { grid-column: 1 / -1; grid-row: 2; }
   #medicalTeamWorkspace .medical-exercise-filter-bar .medical-rtp-exercise-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #medicalTeamWorkspace .medical-exercise-filter-bar .medical-rtp-exercise-controls label:last-child { grid-column: 1 / -1; }
   #medicalTeamWorkspace .medical-rtp-exercise-catalog :is(input, select) { font-size: 1rem; }
-  #medicalTeamWorkspace .medical-program-workflow button { padding: 0.65rem; font-size: 0.8rem; }
   #medicalTeamWorkspace .medical-program-exercise-visual { max-width: 8rem; }
 }

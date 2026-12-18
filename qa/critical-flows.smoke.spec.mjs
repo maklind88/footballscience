@@ -8235,8 +8235,11 @@ test("Medical operations board separates signals, cases, history and season view
   await expect(operations.locator(".medical-program-board-card")).toBeVisible();
   await expect(operations.locator(".medical-program-board-card")).toContainText("Medical RTP program");
   await expect(operations.locator(".medical-program-board-card")).toContainText("Individual rehab program");
-  await expect(operations.locator(".medical-program-board-card")).toContainText("Next step");
-  await expect(operations.locator(".medical-program-secondary-tool")).toContainText("Field Board");
+  const selectedRehab = operations.locator('[data-medical-rehab-program-panel="qa-long-term-case"]');
+  await expect(selectedRehab).toContainText("Next step");
+  await expect(selectedRehab).toContainText("Set review criteria");
+  await expect(selectedRehab.locator(".medical-program-secondary-tool")).toContainText("Field Board");
+  await expect(operations.locator("[data-medical-board-plan-view]:visible")).toHaveCount(1);
   await operations.locator("[data-medical-programs-back]").click();
   await expect(programsLayout).toHaveAttribute("data-medical-program-view", "list");
 

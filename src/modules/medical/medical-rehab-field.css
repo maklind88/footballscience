@@ -1,0 +1,136 @@
+/* Match IDP's full-wide surface: goals sit in the runoff, drawing points in the playing area. */
+#medicalTeamWorkspace .medical-field {
+  container-type: size;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 105 / 65;
+  border-radius: 6px;
+}
+#medicalTeamWorkspace .medical-field > .session-visual-board-surface {
+  --goal-inset: 8cqh;
+  inset: calc(var(--goal-inset) / (105 / 65)) var(--goal-inset);
+  width: auto;
+  height: auto;
+}
+#medicalTeamWorkspace .medical-field .session-pitch-goal-photo {
+  width: auto;
+  height: calc(var(--session-pitch-goal-width) * 1.34);
+  aspect-ratio: 575 / 960;
+}
+#medicalTeamWorkspace .medical-field [data-medical-board-canvas] { cursor: crosshair; }
+#medicalTeamWorkspace .medical-field :is(.medical-board-editor-pitch, .medical-board-plan-svg, .medical-board-html-markers) {
+  z-index: 5;
+  pointer-events: none;
+}
+#medicalTeamWorkspace .medical-field-player {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  width: clamp(1.15rem, 6cqw, 2.2rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #152438;
+  color: #fff;
+  border: 1px solid white;
+  font-size: clamp(.5rem, 2.5cqw, .85rem);
+  font-weight: 600;
+}
+#medicalTeamWorkspace .rehab-detail .medical-field-preview {
+  position: relative;
+  padding: 0 .85rem .85rem;
+  display: block;
+}
+#medicalTeamWorkspace .medical-programs-workspace .medical-field-preview button[data-medical-board-edit-button] {
+  --rehab-icon: url("./icons/maximize-2.svg");
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: static;
+  padding: .8rem 0;
+  font-size: 1rem;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  color: var(--medical-ink);
+  cursor: pointer;
+}
+#medicalTeamWorkspace .medical-field-preview button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+}
+#medicalTeamWorkspace .medical-field-preview button::after { color: var(--medical-action); }
+#medicalTeamWorkspace .rehab-detail .medical-field-preview:is(:hover, :focus-within) { border-color: var(--medical-action); }
+#medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone b { display: none; }
+#medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone { padding: 0; background: transparent; }
+#medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker b { max-width: 3rem; }
+
+#medicalTeamWorkspace .medical-board-editor-modal .medical-board-editor-layout {
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  align-content: start;
+  gap: 1.25rem;
+  overscroll-behavior: contain;
+}
+#medicalTeamWorkspace .medical-field-workspace {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .85rem;
+  min-width: 0;
+}
+#medicalTeamWorkspace .medical-field-workspace .medical-field {
+  width: min(100%, max(29rem, calc((100dvh - 14rem) * 105 / 65)));
+}
+#medicalTeamWorkspace .medical-field-workspace .medical-board-editor-tools { width: min(100%, 22rem); }
+#medicalTeamWorkspace .medical-field-workspace button[data-medical-board-tool] {
+  min-height: 3.25rem;
+  align-content: center;
+  gap: .2rem;
+  font-size: .75rem;
+  font-weight: 500;
+}
+#medicalTeamWorkspace .medical-field-workspace button[data-medical-board-tool]::after { content: attr(aria-label); }
+#medicalTeamWorkspace .medical-board-editor-layout .medical-board-editor-exercises {
+  grid-column: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  gap: .6rem;
+  padding: 0;
+}
+#medicalTeamWorkspace .medical-board-editor-exercises > div { padding: 0; }
+#medicalTeamWorkspace .medical-board-editor-exercises > header { padding-inline: 0; }
+#medicalTeamWorkspace .medical-board-editor-exercises .medical-board-exercise-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+#medicalTeamWorkspace .medical-board-editor-exercises .medical-board-exercise-item strong {
+  color: var(--medical-ink);
+  font-weight: 600;
+}
+#medicalTeamWorkspace .medical-field-add summary {
+  min-height: 2.75rem;
+  padding: .7rem 0;
+  color: var(--medical-action);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#medicalTeamWorkspace .medical-field-add .medical-board-exercise-form { gap: .6rem; }
+#medicalTeamWorkspace .medical-field-add:not([open]) .medical-board-exercise-form { display: none; }
+
+@media (max-width: 900px) {
+  #medicalTeamWorkspace .medical-board-editor-modal .medical-board-editor-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  #medicalTeamWorkspace .medical-board-editor-modal .medical-board-editor-header { flex-wrap: wrap; }
+  #medicalTeamWorkspace .medical-board-editor-header .medical-board-editor-actions { margin-left: auto; }
+}

@@ -120,8 +120,8 @@ async function openMedical(page, { photoPath = "", emptyProgram = false } = {}) 
         rtpProgramHoldRules: ["Review unexpected pain response"],
         medicalBoard: {
           pitchMode: "full-wide",
-          elements: [{ id: "qa-zone", type: "zone", x: 20, y: 20, x2: 45, y2: 50, color: "#dc2626" }],
-          exercises: emptyProgram ? [] : [{ id: "qa-exercise", title: "Controlled strength exercise", phase: "Rehab", dose: "3 x 8", focusArea: "knee", detail: "Clinical review before progression." }],
+          elements: [{ id: "qa-zone", type: "zone", x: 20, y: 20, x2: 45, y2: 50, color: "#dc2626", label: "Work zone", createdAt: "2026-09-01T08:00:00.000Z" }],
+          exercises: emptyProgram ? [] : [{ id: "qa-exercise", title: "Controlled strength exercise", phase: "Rehab", dose: "3 x 8", focusArea: "knee", detail: "Clinical review before progression.", createdAt: "2026-09-01T08:00:00.000Z" }],
         },
       }],
     }));
@@ -178,6 +178,62 @@ for (const width of [1418, 320]) {
     await picker.locator('[data-medical-create-program="qa-design-10"]').click();
     await expect(page.locator(".medical-modal-header")).toContainText("Design Player 2");
     await expect(page.locator("#medicalInjuryPlanForm")).toBeVisible();
+  });
+}
+
+for (const width of [1180, 820, 390, 320]) {
+  test(`Medical player program and field share one pitch at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page);
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+    const program = page.locator("[data-medical-board-card]");
+    const readPlan = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans[0]);
+    const before = await readPlan();
+    await expect(program.locator("h2")).toContainText("Design Player 1");
+    await expect(program.locator(".rehab-training")).toContainText("0% recommended");
+    const rule = program.locator(".rehab-checks li").filter({ hasText: "Review unexpected pain response" });
+    await expect(rule).toBeVisible();
+    await expect(rule).toContainText("Not started");
+    await expect(program.locator("[data-medical-rtp-exercise-open]")).toHaveCount(1);
+    await expect(program.locator("[data-medical-rtp-focus=review]")).toHaveCount(1);
+    const preview = program.locator(".session-pitch-diagram-landscape");
+    await expect(preview).toBeVisible();
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath("program.png"), fullPage: true });
+    await preview.scrollIntoViewIfNeeded();
+    const rect = await preview.boundingBox();
+    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    const modal = page.locator(".medical-board-editor-modal");
+    const canvas = modal.locator("[data-medical-board-canvas]");
+    await expect(canvas).toBeVisible();
+    await expect(canvas.locator(".session-pitch-goal-photo image")).toHaveCount(2);
+    await expect(canvas.locator(".session-pitch-diagram")).toHaveClass(await preview.getAttribute("class"));
+    for (const field of [preview, canvas]) {
+      const box = await field.boundingBox();
+      expect(box.width / box.height).toBeCloseTo(105 / 65, 1);
+    }
+    expect(await readPlan()).toEqual(before);
+    await page.screenshot({ path: testInfo.outputPath("board.png") });
+    await modal.getByRole("button", { name: "Cone", exact: true }).click();
+    const box = await canvas.boundingBox();
+    await canvas.click({ position: { x: box.width * .65, y: box.height * .3 } });
+    await expect(canvas.locator(".medical-board-editor-marker-cone")).toBeVisible();
+    await modal.locator("[data-medical-close-board-editor]").click();
+    await expect(program.locator(".medical-board-editor-marker-cone")).toBeVisible();
+    const after = await readPlan();
+    expect(after.medicalBoard.elements[0]).toEqual(before.medicalBoard.elements[0]);
+    const cone = after.medicalBoard.elements.at(-1);
+    expect(cone.type).toBe("cone");
+    expect(Math.abs(cone.x - 65)).toBeLessThan(1);
+    expect(Math.abs(cone.y - 30)).toBeLessThan(1);
+    expect(after.medicalBoard.exercises).toEqual(before.medicalBoard.exercises);
+    expect(after.participation).toBe(before.participation);
+    await setMedicalTheme(page, true);
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath("program-dark.png"), fullPage: true });
+    await program.locator("[data-medical-programs-back]").click();
+    await expect(page.locator(".medical-program-list-panel")).toBeVisible();
   });
 }
 

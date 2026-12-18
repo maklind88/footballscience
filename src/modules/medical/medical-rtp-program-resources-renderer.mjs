@@ -2,7 +2,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
 
-function dateLabel(value) {
+export function dateLabel(value) {
   const time = Date.parse(value);
   return Number.isFinite(time) ? dateFormat.format(time) : "";
 }

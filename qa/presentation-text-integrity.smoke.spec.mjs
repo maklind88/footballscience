@@ -530,6 +530,23 @@ for (const type of ['team', 'technical']) {
   });
 }
 
+test('calendar commits to the current toolbar after a background redraw and restores focus', async ({ page }) => {
+  await openHarness(page);
+  const open = page.getByRole('button', { name: 'Open calendar', exact: true });
+  await page.locator('.presentation-info-body').fill('Team note before meeting change');
+  await open.click();
+  await page.evaluate(() => window.textHarness.controller.render());
+  await page.locator('[data-calendar-day="2026-10-22"]').click();
+  await expect(page.locator('[data-presentation-date-input]')).toHaveValue('2026-10-22');
+  await expect(open).toBeFocused();
+  expect(await saved(page)).toBe('Team note before meeting change');
+  await open.click();
+  await page.evaluate(() => window.textHarness.controller.render());
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(page.locator('[data-presentation-date-input]')).toHaveValue('2026-10-22');
+});
+
 test('calendar keyboard, leap year, cancellation and viewport fit', async ({ page }) => {
   await openHarness(page);
   const open = page.getByRole('button', { name: 'Open calendar', exact: true });
@@ -560,6 +577,7 @@ test('calendar keyboard, leap year, cancellation and viewport fit', async ({ pag
   await first.press('ArrowLeft');
   await expect(calendar.getByRole('button', { name: 'Monday, 31 January 2028', exact: true })).toBeFocused();
   await calendar.getByRole('button', { name: 'Monday, 31 January 2028', exact: true }).press('PageDown');
-  await calendar.getByRole('button', { name: 'Tuesday, 29 February 2028', exact: true }).click();
+  await expect(calendar.getByRole('button', { name: 'Tuesday, 29 February 2028', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByLabel('Presentation date', { exact: true })).toHaveValue('2028-02-29');
 });

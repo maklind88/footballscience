@@ -1,5 +1,8 @@
 // One optical size and stroke weight for the editor's controls.
 const paths = {
+  calendar: '<rect x="2.5" y="4.5" width="19" height="17" rx="3" fill="currentColor" fill-opacity=".11"/><path d="M7 2v5M17 2v5M3 10h18"/><path d="M7 14h.3m4.7 0h.3m4.7 0h.3M7 18h.3m4.7 0h.3" stroke-width="2.3"/>',
+  present: '<path d="M5.5 4.3a1.5 1.5 0 0 1 2.27-1.29l12.78 7.7a1.5 1.5 0 0 1 0 2.58L7.77 21a1.5 1.5 0 0 1-2.27-1.3Z" fill="currentColor" stroke="none"/>',
+  screens: '<rect x="5.5" y="3.5" width="17" height="12.5" rx="2" fill="currentColor" fill-opacity=".18"/><path d="M16 16v4m-1.5 0h4"/><rect x="1.5" y="10" width="10.5" height="10" rx="1.5" fill="#15332f"/><path d="M5.5 17.5H8"/>',
   text: '<path d="M4 8V4h16v4M12 4v16M8.5 20h7" stroke-width="2.2"/>',
   shape: '<rect x="2.5" y="3" width="13" height="13" rx="3" fill="currentColor" fill-opacity=".24"/><circle cx="15.5" cy="15" r="6" fill="#9edbff" stroke="#9edbff"/>',
   symbol: '<path d="m10 2 2.2 6.8L19 11l-6.8 2.2L10 20l-2.2-6.8L1 11l6.8-2.2Z" fill="currentColor" fill-opacity=".42"/><path d="M19 2v5m-2.5-2.5h5M18 16v5m-2.5-2.5h5"/>',

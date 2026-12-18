@@ -44,6 +44,20 @@ async function openWindow(page, reconnect = false) {
   return audience;
 }
 
+test("Canceling the display check returns focus to the selected presentation option", async ({ page }) => {
+  await openHarness(page);
+  for (const trigger of ["[data-presentation-display]", "[data-presentation-start]"]) {
+    const option = page.locator(trigger);
+    await option.press("Enter");
+    await expect(page.locator(".presentation-session-check")).toBeVisible();
+    await page.evaluate(() => window.controller.render());
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".presentation-session-check")).toHaveCount(0);
+    await expect(option).toBeFocused();
+    expect(page.context().pages()).toHaveLength(1);
+  }
+});
+
 test("Presenter Display isolates the next slide and notes, syncs playback, rejoins and exits", async ({ page }) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

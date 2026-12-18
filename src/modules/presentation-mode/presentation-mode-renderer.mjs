@@ -6,6 +6,7 @@ import { shapeOptions, symbolOptions, assetByType, hasVectorShape, renderAssetSv
 import { renderAssetLibrary } from "./presentation-asset-library.mjs";
 import { createPresentationOverviewRenderer } from "./presentation-overview-renderer.mjs";
 import { renderPresentationToolIcon } from "./presentation-toolbar-icons.mjs";
+import { formatPresentationDate } from "./presentation-date-picker.mjs";
 import { renderMenuHeader, renderInsertGallery } from "./presentation-menu-components.mjs";
 import { renderLineupBoard } from "./presentation-lineup-board.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
@@ -346,17 +347,19 @@ export function createPresentationModeRenderer(options = {}) {
           ${renderSlideActions(model, slide)}
 
         </div>
-        <div class="presentation-control-actions">
+        <div class="presentation-control-actions" role="group" aria-label="Meeting controls">
           <div class="presentation-date-control">
-            <input type="date" value="${escapeHtml(model.dateValue)}" data-presentation-date-input aria-label="Presentation date" />
-            <button type="button" class="presentation-date-picker-button" data-presentation-date-picker aria-label="Open calendar"></button>
+            <input type="date" hidden value="${escapeHtml(model.dateValue)}" data-presentation-date-input aria-label="Presentation date" />
+            <button type="button" class="presentation-date-picker-button" data-presentation-date-picker aria-label="Open calendar" aria-haspopup="dialog" aria-describedby="presentationDateLabel" title="Choose presentation date">
+              ${renderToolbarIcon("calendar")}<span id="presentationDateLabel">${escapeHtml(formatPresentationDate(model.dateValue))}</span>
+            </button>
           </div>
           <div class="presentation-start-group" role="group" aria-label="Presentation options">
-            <button type="button" class="presentation-tool-button is-primary" data-presentation-start title="Start fullscreen" aria-label="Start fullscreen"><span aria-hidden="true">▶</span> Present</button>
-            <button type="button" class="presentation-tool-button is-primary" data-presentation-display aria-label="Presenter Display" title="Presenter Display · Two screens">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 10V5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7m2 0v4m-2 0h5" /><rect x="2" y="10" width="10" height="10" rx="1.5"/>
-              </svg>
+            <button type="button" data-presentation-start title="Present on this screen" aria-label="Start fullscreen">
+              ${renderToolbarIcon("present")}<span>Present</span>
+            </button>
+            <button type="button" data-presentation-display aria-label="Presenter Display" aria-haspopup="dialog" title="Keep notes here and open a separate audience window">
+              ${renderToolbarIcon("screens")}<span>2 screens</span>
             </button>
           </div>
           <button type="button" class="presentation-icon-button" data-presentation-close title="Close" aria-label="Close presentation">×</button>

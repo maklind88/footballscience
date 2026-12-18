@@ -214,28 +214,67 @@ for (const width of [1414, 1024, 390]) {
 test('editing tools keep readable labels and full hit areas across layout boundaries', async ({ page }) => {
   await open(page);
   const bar = page.locator('.presentation-control-bar');
-  for (const width of [1470, 1320, 1201, 1200, 857, 761, 760, 501, 500, 390, 320]) {
+  for (const width of [1470, 1320, 1301, 1300, 1201, 1200, 911, 910, 857, 819, 818, 761, 760, 501, 500, 390, 371, 320]) {
     await page.setViewportSize({ width, height: 763 });
     const metrics = await bar.evaluate(el => {
-      const buttons = [...el.querySelectorAll('[data-presentation-text-toolbar] .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon')];
+      const buttons = [...el.querySelectorAll('[data-presentation-text-toolbar] .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon, .presentation-control-actions button')];
       const bounds = el.getBoundingClientRect();
-      const actions = el.querySelector('.presentation-control-actions').getBoundingClientRect();
+      const brand = el.querySelector('.presentation-control-brand').getBoundingClientRect();
       const invalid = buttons.filter(button => {
         const rect = button.getBoundingClientRect();
-        const text = button.lastElementChild.getBoundingClientRect();
+        const text = (button.lastElementChild || button).getBoundingClientRect();
         const overlaps = other => other.left < rect.right - 1 && other.right > rect.left + 1
           && other.top < rect.bottom - 1 && other.bottom > rect.top + 1;
         return rect.width < 43.9 || rect.height < 43.9 || text.height < 11
           || text.left < rect.left || text.right > rect.right || text.bottom > rect.bottom
-          || rect.left < bounds.left || rect.right > bounds.right || overlaps(actions)
+          || rect.left < bounds.left || rect.right > bounds.right || overlaps(brand)
           || buttons.some(item => item !== button && overlaps(item.getBoundingClientRect()));
       });
       return { invalid: invalid.map(b => b.textContent.trim()), count: buttons.length, height: bounds.height };
     });
     expect(metrics.invalid, String(width)).toEqual([]);
-    expect(metrics.count).toBe(13);
+    expect(metrics.count).toBe(17);
     if (width === 1470) expect(metrics.height).toBeLessThanOrEqual(68);
   }
+});
+
+test('meeting controls support keyboard navigation, typed dates and resizing an open calendar', async ({ page }) => {
+  await open(page);
+  const actions = page.getByRole('group', { name: 'Meeting controls' });
+  const date = actions.getByRole('button', { name: 'Open calendar', exact: true });
+  const present = actions.getByRole('button', { name: 'Start fullscreen', exact: true });
+  const display = actions.getByRole('button', { name: 'Presenter Display', exact: true });
+  await expect(present).toHaveText('Present');
+  await expect(display).toHaveText('2 screens');
+  await date.press('ArrowRight');
+  await expect(present).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(display).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(date).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const calendar = page.getByRole('dialog', { name: 'Choose presentation date' });
+  await expect(calendar).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 560 });
+  await expect.poll(() => calendar.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.top >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight
+      && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  const jump = calendar.getByLabel('Jump to date');
+  await jump.fill('2026-09-30');
+  await jump.press('Escape');
+  await expect(date).toHaveText('Thu 3 Dec 2026');
+  await date.locator('#presentationDateLabel').click();
+  await jump.fill('2026-09-30');
+  await jump.press('Enter');
+  await expect(date).toHaveText(/Wed 30 Sept? 2026/);
+  await expect(date).toBeFocused();
+  await date.click();
+  await page.keyboard.press('PageDown');
+  await expect(calendar.locator('[data-calendar-day="2026-10-30"]')).toBeFocused();
+  await calendar.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(date).toHaveText('Thu 3 Dec 2026');
 });
 
 test('editing keys skip disabled history, respect search input and keep the active tool distinct', async ({ page }) => {

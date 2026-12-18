@@ -165,16 +165,68 @@
 }
 .presentation-control-bar.is-organized .presentation-tool-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 10px; border: 1px solid #ffffff15; border-radius: 7px; background: #ffffff04; color: #d3dfe6; font: 550 11px/1.2 system-ui; white-space: nowrap; }
 .presentation-control-bar.is-organized .presentation-tool-button:hover { background: #ffffff0e; }
-.is-organized .presentation-control-actions { grid-area: actions; gap: 8px; padding-left: 12px; border-left: 1px solid #ffffff16; }
-.is-organized .presentation-control-actions .is-primary { min-width: 88px; background: #91edb6; border-color: transparent; color: #0b3120; }
-.is-organized .presentation-control-actions .is-primary:hover { background: #b1f7cc; }
-.is-organized .presentation-control-actions .is-primary span { font-size: 10px; margin: 0; }
-.is-organized .presentation-control-actions .presentation-icon-button { width: 26px; min-height: 32px; padding: 0; border: 0; background: transparent; color: #8da2ae; font: 400 23px/1 system-ui; }
-.is-organized .presentation-date-control { width: 132px; min-width: 132px; flex: 0 0 132px; }
-.is-organized .presentation-date-control input { min-height: 34px; padding: 0 26px 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #acbdc7; color-scheme: dark; font: 500 11px system-ui; font-variant-numeric: tabular-nums; }
-.is-organized .presentation-date-control input:hover { border-color: #ffffff20; }
-.is-organized .presentation-date-control input::-webkit-calendar-picker-indicator { opacity: 0; }
-.is-organized .presentation-date-picker-button { width: 22px; height: 24px; border: 0; outline: none; box-shadow: none; background: transparent; color: #a5b8c2; }
+.is-organized .presentation-control-actions {
+  grid-area: actions;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid #ffffff16;
+}
+.is-organized .presentation-start-group { display: flex; gap: 5px; }
+.is-organized .presentation-control-actions button {
+  display: flex;
+  transform: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 3px;
+  min-width: 44px;
+  height: var(--tool-height);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: #dfebf1;
+  font: 550 var(--tool-label)/14px system-ui;
+  white-space: nowrap;
+  letter-spacing: -.1px;
+  cursor: pointer;
+  transition: background-color .12s, border-color .12s;
+}
+.is-organized .presentation-control-actions :is(.has-svg, svg) {
+  width: var(--tool-size);
+  height: var(--tool-size);
+  flex: none;
+}
+.is-organized .presentation-control-actions button:hover { background: #ffffff10; }
+.is-organized .presentation-control-actions button:focus-visible {
+  outline: 2px solid #91edb6;
+  outline-offset: 1px;
+}
+.is-organized .presentation-date-picker-button .has-svg { color: #8ed3ff; }
+.is-organized .presentation-control-actions .presentation-date-picker-button {
+  min-width: 116px;
+  font-variant-numeric: tabular-nums;
+}
+.is-organized .presentation-control-actions [data-presentation-start] {
+  width: 74px;
+  background: #91edb6;
+  color: #0b3120;
+  font-weight: 700;
+}
+.is-organized .presentation-control-actions [data-presentation-start]:hover { background: #b1f7cc; }
+.is-organized .presentation-control-actions [data-presentation-display] {
+  width: 82px;
+  color: #aff4d1;
+  background: #15332f;
+  border-color: #83eeb84d;
+}
+.is-organized .presentation-control-actions [data-presentation-display]:hover { background: #214a41; }
+.is-organized .presentation-control-actions .presentation-icon-button {
+  color: #9eb1bd;
+  font: 400 23px/1 system-ui;
+}
 .is-organized :is(button,summary,input):focus-visible { outline: 2px solid #91edb6; outline-offset: 3px; }
 .is-organized button:disabled { opacity: .32; cursor: default; }
 @media (max-width: 1200px) {
@@ -184,14 +236,18 @@
 @media (max-width: 760px) {
   .presentation-control-bar.is-organized { grid-template-areas: "brand actions" "pass pass" "edit edit"; gap: 6px; padding: 8px; }
   .is-organized .presentation-control-brand > div { display: none; }
-  .is-organized .presentation-control-actions { gap: 5px; }
-  .is-organized .presentation-control-actions .is-primary { min-width: 78px; }
   .is-organized .presentation-pass-controls { --command-width: 72px; justify-content: center; }
   .is-organized .presentation-control-edit-slot { border-top: 1px solid #ffffff12; padding-top: 6px; }
   .is-organized .presentation-tool-popover { position: static; }
   .is-organized .presentation-tool-popover .presentation-tool-popover-panel { max-width: 100%; }
 }
 /* Compact rows retain their labels and don't borrow height from the slide. */
+@media (max-width: 910px), (min-width: 1201px) and (max-width: 1300px) {
+  .is-organized .presentation-control-actions { gap: 5px; }
+  .is-organized .presentation-control-actions .presentation-date-picker-button { min-width: 104px; }
+  .is-organized .presentation-control-actions [data-presentation-start] { width: 60px; }
+  .is-organized .presentation-control-actions [data-presentation-display] { width: 68px; }
+}
 @media (min-width: 761px) and (max-width: 1200px) {
   .is-organized .presentation-control-edit-slot { justify-content: flex-start; }
   .is-organized .presentation-pass-controls { --command-width: clamp(46px, 10vw - 30px, 66px); }
@@ -208,6 +264,7 @@
   .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar { --tool-divider: 2px; }
 }
 @media (max-width: 500px) {
+  .presentation-control-bar.is-organized { padding-block: 5px; gap: 5px; }
   .is-organized .presentation-pass-controls { --command-width: 100%; }
   .is-organized .presentation-pass-controls > * { flex: 1 1 0; min-width: 0; }
   .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
@@ -219,4 +276,8 @@
   .is-organized .presentation-text-toolbar > .presentation-history-controls { grid-column: span 8; }
   .presentation-control-bar.is-organized .presentation-text-toolbar::before,
   .presentation-control-bar.is-organized .presentation-text-toolbar::after { content: none; }
+}
+@media (max-width: 370px) {
+  .presentation-control-bar.is-organized .presentation-control-brand { display: none; }
+  .presentation-control-bar.is-organized .presentation-control-actions { gap: 3px; }
 }

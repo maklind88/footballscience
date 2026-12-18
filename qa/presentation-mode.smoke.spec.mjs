@@ -232,29 +232,20 @@ test("Presentation Mode opens from Home and renders the planned training deck", 
   await expect(presentation.locator("[data-presentation-pass-select]")).toHaveCount(0);
   await expect(presentation.locator("[data-presentation-date-input]")).toHaveValue(dateValue);
   await expect(presentation.locator("[data-presentation-date-picker]")).toBeVisible();
-  const dateIconStyle = await presentation.locator(".presentation-date-control").evaluate((control) => {
-    const button = control.querySelector("[data-presentation-date-picker]");
-    const icon = button ? getComputedStyle(button, "::before") : null;
-    const input = control.querySelector("[data-presentation-date-input]");
-    return {
-      borderColor: button ? getComputedStyle(button).borderTopColor : "",
-      buttonDisplay: button ? getComputedStyle(button).display : "",
-      controlWidth: control.getBoundingClientRect().width,
-      inputPaddingRight: input ? getComputedStyle(input).paddingRight : "",
-      inputWidth: input ? input.getBoundingClientRect().width : 0,
-      iconBorderColor: icon?.borderTopColor || "",
-      iconDisplay: icon?.display || "",
-      width: button ? getComputedStyle(button).width : "",
-    };
-  });
-  expect(["flex", "inline-flex"]).toContain(dateIconStyle.buttonDisplay);
-  expect(dateIconStyle.iconDisplay).toBe("block");
-  expect(dateIconStyle.borderColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(dateIconStyle.iconBorderColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(dateIconStyle.controlWidth).toBeGreaterThanOrEqual(130);
-  expect(dateIconStyle.inputWidth).toBeGreaterThanOrEqual(130);
-  expect(dateIconStyle.inputPaddingRight).not.toBe("0px");
-  expect(dateIconStyle.width).not.toBe("auto");
+  const dateControl = presentation.locator(".presentation-date-control");
+  const dateIcon = dateControl.locator("button svg");
+  await expect(dateIcon).toBeVisible();
+  const dateLabel = await dateControl.locator("button").innerText();
+  expect(dateLabel.trim()).toBe(new Date(dateValue + "T12:00:00").toLocaleDateString("en-GB", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric",
+  }).replace(",", ""));
+  const dateBounds = await dateControl.boundingBox();
+  const calendarHitArea = await dateControl.locator("button").boundingBox();
+  expect(calendarHitArea.width).toBeGreaterThanOrEqual(100);
+  expect(calendarHitArea.height).toBeGreaterThanOrEqual(44);
+  expect(calendarHitArea.width).toBeCloseTo(dateBounds.width, 0);
+  expect(calendarHitArea.height).toBeCloseTo(dateBounds.height, 0);
+  expect((await dateIcon.boundingBox()).width).toBeGreaterThanOrEqual(20);
   const datePickerButton = presentation.locator("[data-presentation-date-picker]");
   const normalDatePickerBox = await datePickerButton.boundingBox();
   expect(normalDatePickerBox).not.toBeNull();

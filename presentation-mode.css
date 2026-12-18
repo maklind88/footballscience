@@ -1008,82 +1008,6 @@ body.is-presentation-mode-open {
   min-width: 0;
 }
 
-.presentation-date-control {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 11.35rem;
-  width: 11.35rem;
-  min-width: 11.35rem;
-}
-
-.presentation-date-picker-button {
-  position: absolute;
-  top: 50%;
-  right: .32rem;
-  z-index: 2;
-  width: 1.78rem;
-  height: 1.78rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(248, 250, 252, .24);
-  border-radius: 7px;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, .38);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .14),
-    0 0 .75rem color-mix(in srgb, var(--presentation-accent, #38bdf8) 24%, transparent);
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
-  transform: translateY(-50%);
-}
-
-.presentation-date-picker-button::before,
-.presentation-date-picker-button::after {
-  content: "";
-  position: absolute;
-  display: block;
-}
-
-.presentation-date-picker-button::before {
-  inset: .43rem .45rem .36rem;
-  border: 1.8px solid currentColor;
-  border-radius: .18rem;
-  background:
-    linear-gradient(currentColor, currentColor) 0 33% / 100% 1.5px no-repeat,
-    radial-gradient(circle, currentColor 0 1.2px, transparent 1.4px) 28% 62% / .3rem .3rem no-repeat,
-    radial-gradient(circle, currentColor 0 1.2px, transparent 1.4px) 72% 62% / .3rem .3rem no-repeat;
-}
-
-.presentation-date-picker-button::after {
-  top: .34rem;
-  left: .64rem;
-  width: .48rem;
-  height: .18rem;
-  border-left: 1.8px solid currentColor;
-  border-right: 1.8px solid currentColor;
-}
-
-.presentation-date-picker-button:hover,
-.presentation-date-picker-button:focus-visible {
-  border-color: rgba(248, 250, 252, .56);
-  background: rgba(56, 189, 248, .2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .16),
-    0 0 .85rem color-mix(in srgb, var(--presentation-accent, #38bdf8) 28%, transparent);
-  transform: translateY(-50%);
-}
-
-.presentation-date-picker-button:active {
-  transform: translateY(-50%);
-}
-
-.presentation-date-picker-button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--presentation-accent, #38bdf8) 72%, #ffffff);
-  outline-offset: 2px;
-}
-
 .presentation-pass-controls input,
 .presentation-editor-strip select,
 .presentation-editor-strip input {
@@ -1110,15 +1034,6 @@ body.is-presentation-mode-open {
   accent-color: #f8fafc;
   color-scheme: dark;
   font-variant-numeric: tabular-nums;
-}
-
-.presentation-date-control input[type="date"] {
-  width: 100%;
-  min-width: 0;
-}
-
-.presentation-date-control input[type="date"]::-webkit-datetime-edit {
-  padding: 0;
 }
 
 .presentation-pass-controls input[type="date"]::-webkit-calendar-picker-indicator {

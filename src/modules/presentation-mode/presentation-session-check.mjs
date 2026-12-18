@@ -92,9 +92,14 @@ export function openSessionCheck({ documentRef, read, settings, onStart, dualDis
     return { ...report, changed };
   }
   function close() { dialog.close(); dialog.remove(); }
-  dialog.addEventListener("cancel", () => dialog.remove());
+  function cancel() {
+    close();
+    // A background refresh can replace the original launcher during review.
+    documentRef.querySelector(dualDisplay ? "[data-presentation-display]" : "[data-presentation-start]")?.focus({ preventScroll: true });
+  }
+  dialog.addEventListener("cancel", event => { event.preventDefault(); cancel(); });
   dialog.addEventListener("click", event => {
-    if (event.target.closest("[data-cancel]")) return close();
+    if (event.target.closest("[data-cancel]")) return cancel();
     const mode = event.target.closest("[data-mode]")?.dataset.mode;
     if (!mode) return;
     const report = refresh();

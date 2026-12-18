@@ -982,6 +982,7 @@ export function createPresentationModeController(dependencies = {}) {
   const localMediaHydrationIds = new Set();
   let root = null;
   let cancelSlideDialog = null;
+  let cancelDatePicker = null;
   const themePanel = createThemePanel({
     getRoot: () => root,
     getStyle: () => { const model=buildModel(); return normalizePresentationSlideStyle(model.slides[model.slideIndex]?.style); },
@@ -2363,6 +2364,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function open(dateValue = "", meetingType = "team", options = {}) {
+    cancelDatePicker?.();
     playbackSession.reset();
     cancelSlideDialog?.();
     cancelSlideDialog = null;
@@ -2405,6 +2407,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function close() {
+    cancelDatePicker?.();
     playbackSession.reset();
     inlineText.clear();
     cancelSlideDialog?.();
@@ -5095,9 +5098,11 @@ export function createPresentationModeController(dependencies = {}) {
     }
     const datePickerButton = event.target.closest("[data-presentation-date-picker]");
     if (datePickerButton) {
-      openPresentationDatePicker({ documentRef,
+      cancelDatePicker = openPresentationDatePicker({ documentRef,
         input: datePickerButton.closest(".presentation-date-control")?.querySelector("[data-presentation-date-input]"),
-        trigger: datePickerButton, today: getTodayValue() });
+        trigger: datePickerButton, today: getTodayValue(),
+        onClose: () => { cancelDatePicker = null; },
+      });
       return;
     }
     if (event.target.closest("[data-presentation-exit-fullscreen]")) {

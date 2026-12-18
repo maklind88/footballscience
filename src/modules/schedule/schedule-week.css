@@ -259,10 +259,6 @@
   border-radius: 7px;
 }
 
-.schedule-week-detail .schedule-week-summary {
-  margin-top: .5rem;
-}
-
 .schedule-week-entry p {
   max-width: 24ch;
 }

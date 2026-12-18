@@ -105,7 +105,7 @@ function renderActivities({ events, title, note, main, meta }, escape) {
       ${renderEntryContent(event, event.time, escape)}
       ${event.note ? `<p>${escape(event.note)}</p>` : ""}
     </li>`).join("");
-    return `<div><h3>Day schedule</h3><ol class="schedule-week-summary">${entries}</ol></div>`;
+    return `<ol class="schedule-week-summary">${entries}</ol>`;
   }
   if (!title && !note && !main) return "";
   return `<div>

@@ -66,6 +66,7 @@ test("Week honours the Planner order ahead of time, title and activity priority"
   assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training 09:00 Lift 08:00 Home game 16:00 Note/);
   const detail = html.split('<article id="scheduleWeekDetail"')[1];
   assert.match(detail, /MD\+2/);
+  assert.match(detail, /<\/header>\s*<ol class="schedule-week-summary">/);
   assert.match(detail, /Training.*09:00.*Pitch 2.*Lift.*08:00.*Home game.*16:00/s);
   for (const value of ["Training", "Lift", "Home game", "09:00", "Pitch 2"]) {
     assert.equal(detail.split(value).length - 1, 1, value);

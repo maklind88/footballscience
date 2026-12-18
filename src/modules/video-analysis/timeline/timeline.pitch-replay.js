@@ -4,7 +4,7 @@ import { createReplayVideo, drawReplayCrop } from "./replaySourceVideo.js";
 import { pairDistanceLabel } from "../services/playerPairCalibrationService.js";
 import { openMotionCalibration } from "./motionCalibrationDialog.js";
 
-const views = { Tactical:[0,.78], "Behind goal":[-Math.PI/2,.46], Overhead:[0,Math.PI/2-.001] };
+const views = { Tactical:[0,.78], "Behind goal":[-Math.PI/2,.46], Reverse:[Math.PI,.78], Overhead:[0,Math.PI/2-.001] };
 const button = (key,label,glyph) => `<button type="button" data-action="${key}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
 
 export function openPitchReplay(doc, source) {
@@ -23,9 +23,15 @@ export function openPitchReplay(doc, source) {
     ${button("close","Close 3D replay","x")}</header>
     <div class="fs-replay-stage">
       <main><output hidden></output><p role="status">Loading 3D...</p></main>
-      ${source.single ? '<aside><canvas aria-label="Selected player on original video"></canvas><small>Body Motion · 2D</small></aside>' : ""}
+      <aside ${source.single ? "" : "hidden"}>
+        ${source.single ? '<div data-player-view><canvas aria-label="Selected player on original video"></canvas><small>Body Motion · 2D</small></div>' : ""}
+        <div data-camera-view hidden></div>
+      </aside>
     </div>
-    <footer><div>${button("play","Play","play")}<input type="range" aria-label="Replay time" min="${startMs}" max="${endMs}" step="1" value="${source.at}"><time></time></div>
+    <footer><div>${button("play","Play","play")}<input type="range" aria-label="Replay time" min="${startMs}" max="${endMs}" step="1" value="${source.at}"><time></time>
+      <select aria-label="Playback speed" disabled>${[.25,.5,1,1.5,2].map(n => `<option value="${n}" ${n===1?"selected":""}>${n}x</option>`).join("")}</select>
+      <button type="button" data-action="original" aria-pressed="false" disabled>Original</button>
+    </div>
     <div>${button("out","Zoom out","minus")}${button("in","Zoom in","plus")}${button("reset","Reset view","refreshCw")}
       <input type="range" aria-label="Rotate pitch" min="-180" max="180" value="0">
       <label><input type="checkbox" checked>Runs</label>
@@ -34,7 +40,10 @@ export function openPitchReplay(doc, source) {
   doc.body.append(panel);
   panel.showModal();
   const host = panel.querySelector("main");
-  const crop = panel.querySelector("aside");
+  const crop = panel.querySelector("[data-player-view]");
+  const original = panel.querySelector("[data-camera-view]");
+  const cameraButton = panel.querySelector("[data-action=original]");
+  const speed = panel.querySelector("select");
   const [time, rotate, runs, distance] = panel.querySelectorAll("input");
   const status = host.querySelector("p"), label = host.querySelector("output");
   const play = panel.querySelector('[data-action="play"]');
@@ -54,7 +63,7 @@ export function openPitchReplay(doc, source) {
     calibrate.disabled = !video || checkingProfile;
     const plane = video && registration?.(video);
     const data = video && frame(ms,plane);
-    if (crop) drawReplayCrop(crop,video,data);
+    if (crop && !crop.hidden) drawReplayCrop(crop,video,data);
     const ready = !!data?.positions;
     status.hidden = ready;
     label.hidden = true;
@@ -106,14 +115,23 @@ export function openPitchReplay(doc, source) {
     createScene = null;
     status.hidden = false;
     status.textContent = message;
-    for (const el of panel.querySelectorAll("footer input,footer button,[data-view]")) el.disabled = true;
+    for (const el of panel.querySelectorAll("footer input,footer button,footer select,[data-view]")) el.disabled = true;
   }
   let player;
+  speed.onchange = () => player?.setSpeed(Number(speed.value));
   panel.onclick = event => {
     const btn = event.target.closest("button");
     if (!btn) return;
     const action = btn.dataset.action;
     if (action === "close") return panel.close();
+    if (action === "original") {
+      original.hidden = !original.hidden;
+      cameraButton.setAttribute("aria-pressed", String(!original.hidden));
+      if (crop) crop.hidden = !original.hidden;
+      else original.parentElement.hidden = original.hidden;
+      player?.update();
+      return;
+    }
     if (action === "calibrate" && currentVideo && !currentVideo.seeking && source.isCurrent()) {
       player.pause();
       calibrationDialog = openMotionCalibration(currentVideo, locate => {
@@ -154,9 +172,10 @@ export function openPitchReplay(doc, source) {
     if (!panel.open) return;
     createScene = module.createPitchScene;
     player = createReplayVideo(panel, source, {
+      original,
       draw(ms,video) {
         if (!createScene) return;
-        if (video) play.disabled = time.disabled = false;
+        if (video) cameraButton.disabled = speed.disabled = play.disabled = time.disabled = false;
         try { draw(ms,video); }
         catch { error("3D unavailable. Check WebGL or reload the page."); }
       }, playing, error,

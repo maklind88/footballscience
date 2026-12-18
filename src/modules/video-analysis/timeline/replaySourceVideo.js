@@ -14,6 +14,10 @@ export function createReplayVideo(panel, source, controls) {
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
+  if (controls.original) {
+    video.setAttribute("aria-label", "Original camera");
+    controls.original.append(video);
+  }
   function pause() {
     video.pause();
     win.cancelAnimationFrame(animation);
@@ -56,6 +60,7 @@ export function createReplayVideo(panel, source, controls) {
   video.src = url;
   return {
     seek, update, pause,
+    setSpeed(value) { video.playbackRate = value; },
     toggle() {
       if (!video.paused) return pause();
       if (video.currentTime*1000 >= end-2) seek(startMs);

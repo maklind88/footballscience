@@ -92,7 +92,7 @@ test("3D never substitutes simulated players for a missing original video", asyn
   await expect(page.locator("dialog.fs-pitch-replay")).toHaveCount(0);
 });
 
-for (const width of [1418,390]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
+for (const width of [1418,390,320]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
   await page.setViewportSize({width,height:758});
   await setup(page, {media:true});
   await row(page,"High Press").dblclick();
@@ -130,6 +130,12 @@ for (const width of [1418,390]) test("FS replay camera, rendered pixels and cont
   expect(before[0]).toBeGreaterThan(20);
   await panel.getByText("Behind goal").click();
   expect((await sample())[1]).not.toBe(before[1]);
+  await panel.getByText("Reverse", {exact:true}).click();
+  await expect(panel.getByText("Reverse", {exact:true})).toHaveAttribute("aria-pressed", "true");
+  await panel.getByText("Original", {exact:true}).click();
+  await expect(panel.locator("video")).toBeVisible();
+  await panel.getByLabel("Playback speed").selectOption("0.5");
+  await expect(panel.locator("video")).toHaveJSProperty("playbackRate", 0.5);
   await panel.getByText("Overhead").click();
   await panel.getByText("Distance").click();
   await expect(panel.locator("output")).toContainText("m");
@@ -138,6 +144,8 @@ for (const width of [1418,390]) test("FS replay camera, rendered pixels and cont
   const moving = (await sample())[1];
   await expect.poll(async () => (await sample())[1]).not.toBe(moving);
   await panel.getByTitle("Pause").click();
+  const currentMs = await panel.locator("video").evaluate(video => video.currentTime * 1000);
+  expect(Math.abs(currentMs - Number(await panel.getByLabel("Replay time").inputValue()))).toBeLessThan(100);
   await panel.getByTitle("Reset view").click();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({path:info.outputPath("pitch.png")});

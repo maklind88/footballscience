@@ -30,11 +30,11 @@ export function getSquadFacts({ ui, playerDetail }, context) {
 // Percentage anchors for Squad role codes, attacking up the pitch. A position
 // group such as Defender alone cannot tell us which specific role to plot.
 const anchors = {
-  GK: [50, 88],
-  LB: [16, 70], CB: [50, 74], RB: [84, 70],
+  GK: [50, 86],
+  LB: [16, 70], CB: [50, 73], RB: [84, 70],
   LWB: [15, 49], RWB: [85, 49],
   6: [50, 60], 8: [50, 47], 10: [50, 34],
-  LW: [17, 22], ST: [50, 14], RW: [83, 22],
+  LW: [17, 22], ST: [50, 16], RW: [83, 22],
 };
 
 function normalizeRole(value) {
@@ -44,15 +44,15 @@ function normalizeRole(value) {
   return Object.hasOwn(anchors, code) ? code : role;
 }
 
-const goalEnd = `<path d="M67 15v56h166V15M112 15v19h76V15M123 71a31 31 0 0 0 54 0M13 22a7 7 0 0 0 7-7m260 0a7 7 0 0 0 7 7"/>
-  <circle cx="150" cy="55" r="1.7" fill="currentColor" stroke="none"/>
-  <rect x="133" y="6" width="34" height="9" rx="1"/>
-  <path d="M133 10.5h34m-28-4v8m7-8v8m8-8v8m7-8v8" opacity=".65" stroke-width=".65"/>`;
+// As in Sessions Planner, the base of each post is 88% down the goal image.
+const goalEnd = `<path d="M69 26v60h162V26M113 26v20h74V26M123 86a34 34 0 0 0 54 0M13 32a6 6 0 0 0 6-6m262 0a6 6 0 0 0 6 6"/>
+  <circle cx="150" cy="65" r="1.7" fill="currentColor" stroke="none"/>
+  <image href="assets/set-pieces/pitch-goal-reference.png" x="129.3" y="4.18" width="41.4" height="24.8"/>`;
 
-const pitchLines = `<svg viewBox="0 0 300 372" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45">
-  <path d="M13 15h274v342H13zM13 186h274"/>
-  ${goalEnd}<g transform="rotate(180 150 186)">${goalEnd}</g>
-  <circle cx="150" cy="186" r="32"/><circle cx="150" cy="186" r="1.8" fill="currentColor"/>
+const pitchLines = `<svg viewBox="0 0 300 410" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+  <path d="M13 26h274v358H13zM13 205h274"/>
+  ${goalEnd}<g transform="rotate(180 150 205)">${goalEnd}</g>
+  <circle cx="150" cy="205" r="34"/><circle cx="150" cy="205" r="1.8" fill="currentColor"/>
 </svg>`;
 
 function renderPitch(primary, others) {
@@ -80,7 +80,6 @@ export function renderBioPitch(profile, squad, strongFoot = "") {
     .filter((role) => role && role !== primary);
   const fact = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
   return `<article class="idp-bio-facts" aria-label="Player details">
-    <header><h3>On the pitch</h3>${profile.position ? `<span>${escapeHtml(profile.position)}</span>` : ""}</header>
     <div class="idp-bio-pitch-layout">
       ${renderPitch(primary, others)}
       <div>

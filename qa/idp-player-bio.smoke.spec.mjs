@@ -6,7 +6,7 @@ const profileId = "6a133574-b346-4616-a756-076e8ec02020";
 const response = (notes = "", rowVersion = 0) => ({ ok: true, playerId: "p1", notes, profileId: rowVersion ? profileId : "", rowVersion });
 const tab = (page, name) => page.locator(".idp-profile-menu").getByRole("button", { name, exact: true });
 
-async function mount(page, { canEdit = true, getNotes, onSave } = {}) {
+async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = player } = {}) {
   const reads = [], writes = [];
   let saved = response();
   await page.route("**/__idp-profile", (route) => route.fulfill({
@@ -50,7 +50,7 @@ async function mount(page, { canEdit = true, getNotes, onSave } = {}) {
     module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => canEdit,
       teamName: "North Carolina Courage", currentUser: { id: "coach", role: "coach", status: "active" },
       getPlayerProfilesState: () => ({ players: [namesake, player] }) });
-  }, { player, canEdit });
+  }, { player: squadPlayer, canEdit });
   await page.locator('[data-idp-player="p1"]').click();
   await expect(tab(page, "IDP")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".idp-focus-overview")).toBeVisible();
@@ -72,6 +72,15 @@ for (const width of [1180, 390]) {
     await expect(bio.locator(".idp-bio-facts dd")).toHaveText(["LB", "CB, RB", "24", "21", "Left", "—"]);
     await expect(bio.locator(".idp-bio-pin:not(.is-secondary)")).toHaveText("LB");
     await expect(bio.locator(".idp-bio-pin.is-secondary")).toHaveText(["CB", "RB"]);
+    await expect(bio.locator(".idp-bio-facts > header")).toHaveCount(0);
+    const pitch = bio.getByRole("img", { name: "Primary position LB. Also plays CB, RB" });
+    await expect(pitch).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(pitch.locator('image[href="assets/set-pieces/pitch-goal-reference.png"]')).toHaveCount(2);
+    const legend = await bio.locator(".idp-bio-role-key dt").evaluateAll((labels) =>
+      labels.map((label) => getComputedStyle(label, "::before").backgroundColor));
+    expect(legend[0]).not.toBe(legend[1]);
+    await expect(pitch.locator('[data-role="LB"]')).toHaveCSS("background-color", legend[0]);
+    await expect(pitch.locator('[data-role="CB"]')).toHaveCSS("background-color", legend[1]);
     await expect(bio).not.toContainText("Unrelated Squad notes");
     await expect(bio.getByText("Getting to know Sam")).toBeVisible();
     await expect(bio.getByRole("button", { name: "Add notes" })).toBeVisible();
@@ -110,6 +119,21 @@ for (const width of [1180, 390]) {
     expect(writes).toEqual([{ action: "profile-conversation", playerId: "p1", body: { profileId: "", rowVersion: 0, notes } }]);
   });
 }
+
+test("the compact profile pitch keeps adjacent roles and both goals separated", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 763 });
+  const roles = ["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"];
+  await mount(page, { squadPlayer: { ...player, primaryRole: "8", secondaryRoles: roles } });
+  const pitch = page.locator(".idp-bio-pitch");
+  await expect(pitch.locator(".idp-bio-pin")).toHaveCount(roles.length);
+  const overlaps = await pitch.locator(".idp-bio-pin, image").evaluateAll((elements) => {
+    const boxes = elements.map((el) => el.getBoundingClientRect());
+    return boxes.some((a, index) => boxes.slice(index + 1).some((b) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+  });
+  expect(overlaps).toBe(false);
+  await pitch.screenshot({ path: info.outputPath("profile-all-roles.png") });
+});
 
 for (const width of [1180, 390]) {
   test(`Coach and player review steps together without revealing staff notes at ${width}px`, async ({ page }, info) => {

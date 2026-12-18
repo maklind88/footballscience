@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { openMedicalReportSection } from "./medical-report-navigation.mjs";
 
 export async function installMedicalWorkingFailure(page, marker) {
   await page.addInitScript(marker => {
@@ -43,7 +44,7 @@ export async function verifyMedicalWorkingAcceptance(page, { recordId, marker, b
       .some(row => row.id === recordId && row.comment === value), { recordId, value });
   expect(await hasRecord(marker)).toBe(true);
   expect(await page.evaluate(({ key, marker }) => localStorage.getItem(key)?.includes(marker) === true, { key, marker })).toBe(false);
-  await page.getByRole("button", { name: "Recovery", exact: true }).click();
+  await openMedicalReportSection(page, "Recovery");
   const panel = page.locator("[data-medical-draft-recovery]");
   await panel.getByText(/^Unsaved in this tab from /).click();
   await expect.poll(() => panel.evaluate((node, marker) => node.textContent.includes(marker), marker)).toBe(true);

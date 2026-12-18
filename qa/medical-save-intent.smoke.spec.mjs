@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMedicalReportSection } from "./helpers/medical-report-navigation.mjs";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
 const key = "football-medical-team-v1";
@@ -70,7 +71,8 @@ test("opening Medical with denied cache and recovery storage does not fabricate 
   const dialogs = [];
   page.on("dialog", async dialog => { dialogs.push(dialog.type()); await dialog.dismiss(); });
   await page.goto("/?workspace=medical-team"); await ready(page);
-  for (const tab of ["History", "Reports", "Availability"]) {
+  await openMedicalReportSection(page, "History");
+  for (const tab of ["Reports", "Availability"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
   }
   await expect(page.getByRole("button", { name: "Open Recovery", exact: true })).toHaveCount(0);

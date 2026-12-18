@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMedicalReportSection } from "./helpers/medical-report-navigation.mjs";
 import { key, draft, install, retain, list } from "./helpers/medical-draft-fixture.mjs";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
@@ -170,7 +171,7 @@ test("full auth bridge verifies via a fresh private GET without hydrating or wri
     (await import("/src/modules/medical/medical-runtime-accessors.mjs")).renderMedicalTeamWorkspace();
   }, draft);
   const panel = page.locator("[data-medical-draft-recovery]");
-  await page.getByRole("button", { name: "Recovery", exact: true }).click();
+  await openMedicalReportSection(page, "Recovery");
   await panel.getByText(/^Copy from /).click();
   await panel.getByRole("button", { name: "Check against central copy" }).click();
   await expect(panel).toContainText("matches central version 12");

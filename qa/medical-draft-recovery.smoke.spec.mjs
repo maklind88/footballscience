@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMedicalReportSection } from "./helpers/medical-report-navigation.mjs";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
 import { key, draft, install, retain, list } from "./helpers/medical-draft-fixture.mjs";
@@ -250,7 +251,7 @@ test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) 
   }
   await expect(page.locator("[data-medical-draft-recovery]")).toContainText("saved on this device");
   await page.reload(); await ready();
-  await page.getByRole("button", { name: "Recovery", exact: true }).click();
+  await openMedicalReportSection(page, "Recovery");
   await page.locator("[data-medical-draft-recovery] summary").first().click();
   await expect(page.locator("[data-medical-draft-recovery]")).toContainText(marker);
   expect(await page.evaluate(async () => (await import("/src/modules/medical/medical-runtime-accessors.mjs")).ensureMedicalState().records.find(row => row.id === "rescue-record").comment)).toBe("Central baseline");
@@ -421,7 +422,7 @@ for (const scenario of ["saved", "colleague", "race", "lost-reply"]) {
         .ensureMedicalState().records.some(row => row.id === "retry-record"))).toBe(true);
     };
     const openCopy = async () => {
-      await page.getByRole("button", { name: "Recovery", exact: true }).click();
+      await openMedicalReportSection(page, "Recovery");
       await page.getByText(/^Copy from /).first().click();
       await expect(page.getByRole("button", { name: "Retry central saving", exact: true })).toBeVisible();
     };

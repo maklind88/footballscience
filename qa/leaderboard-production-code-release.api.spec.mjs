@@ -69,7 +69,7 @@ test("baseline locks candidate, Files API, disabled production, and exact infra-
   expect(baseline.environments).toEqual({ plan: "leaderboard-production-code-release-plan", previewApply: "leaderboard-production-code-release-apply", reviewer: "maklind88", reviewerId: 279889782, externalOwnerAdminPredispatchAudit: { authority: "owner-admin-read-only", environmentSecrets: 0, environmentVariables: 0, runtimeVerified: false, status: "required-fresh-before-dispatch" } });
 });
 
-test("package delta permits only reviewed release, recovery, PDF and theme changes", () => {
+test("package delta permits only reviewed release, recovery, PDF, theme and Schedule changes", () => {
   const gitShow = (file) => execFileSync("git", ["-c", `safe.directory=${path.resolve(rootDir)}`, "show", `${baseline.candidate.sha}:${file}`], { cwd: rootDir, encoding: "utf8", env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" } });
   const candidate = JSON.parse(gitShow("package.json"));
   const additions = {
@@ -90,6 +90,15 @@ test("package delta permits only reviewed release, recovery, PDF and theme chang
     "save:interaction-policy": "node scripts/verify-text-input-save-policy.mjs",
   };
   const allowedReleaseCheckOverrides = {
+    // Schedule Week added these checks in 78a489bcd. Preserve all original checks and their order.
+    check: candidate.scripts.check.replace(
+      "node --check api/_lib/schedule-database.js",
+      "node --check api/_lib/schedule-database.js && node --check api/schedule-agenda.js && node --check api/_lib/schedule-agenda.js && node --check src/modules/schedule/schedule-agenda.mjs"
+    ),
+    "qa:contracts": candidate.scripts["qa:contracts"].replace(
+      "qa/schedule-adapter.api.spec.mjs",
+      "qa/schedule-adapter.api.spec.mjs qa/schedule-agenda.api.spec.mjs"
+    ),
     "qa:static": "npm run verify:local-isolation && npm run check && npm run release:rules && npm run release:incident-readiness && npm run storage:guard && npm run save:interaction-policy && npm run security:platform && npm run platform:readiness && npm run qa:supabase && npm run qa:perf && npm run architecture:budgets",
     "security:audit": "node scripts/run-security-audit.mjs",
     // Staff light-mode release 1347849e9292f68a83f16c6c28923d4405e5c01c.
@@ -99,12 +108,20 @@ test("package delta permits only reviewed release, recovery, PDF and theme chang
   for (const [key, value] of Object.entries(allowedReleaseCheckOverrides)) expect(packageJson.scripts[key]).toBe(value);
   const without = structuredClone(packageJson); for (const key of [...Object.keys(allowedAdditions), ...Object.keys(allowedReleaseCheckOverrides)]) delete without.scripts[key];
   const candidateWithout = structuredClone(candidate); for (const key of Object.keys(allowedReleaseCheckOverrides)) delete candidateWithout.scripts[key];
-  // Exact dependency and lockfile from reviewed PDF release 38aed7946cf9b364d925a8b7db468695839f2f54.
-  expect(without.dependencies["pdfjs-dist"]).toBe("6.5.438");
-  delete without.dependencies["pdfjs-dist"];
+  // Reviewed PDF release 38aed7946 and Schedule Week releases 78a489bcd and aa4ed47ec.
+  const addedDependencies = {
+    "pdfjs-dist": "6.5.438",
+    "@vercel/oidc": "6.0.4",
+    "google-auth-library": "11.4.1",
+    luxon: "3.7.2",
+  };
+  for (const [key, version] of Object.entries(addedDependencies)) {
+    expect(without.dependencies[key]).toBe(version);
+    delete without.dependencies[key];
+  }
   expect(without).toEqual(candidateWithout);
   expect(createHash("sha256").update(read("package-lock.json")).digest("hex"))
-    .toBe("aafb2eca6b94df7fbc21af6d4099a22676a5039f0946ebb83324d41e796efff4");
+    .toBe("5b69186b2b2efc79fbdc0bafeb6951968633583df29026e3d14a3d902838c40b");
 });
 
 test("workflow is pinned, dispatch-only, PLAN then separately approved PREVIEW-APPLY", () => {

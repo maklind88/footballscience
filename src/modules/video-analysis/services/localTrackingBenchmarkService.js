@@ -1,12 +1,9 @@
-import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
-
-async function responseJson(response) {
-  try { return await response.json(); } catch { return {}; }
-}
-
-function wait(milliseconds, win = window) {
-  return new Promise((resolve) => win.setTimeout(resolve, milliseconds));
-}
+import {
+  localVideoBridgeBaseUrl,
+  openLocalBridgeSession,
+  readBridgeResponse,
+  waitForBridgePoll,
+} from "./localPlaybackTranscodeService.js";
 
 function abortError() {
   if (typeof DOMException === "function") return new DOMException("Benchmark was cancelled.", "AbortError");
@@ -32,7 +29,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
       headers: { "x-football-science-session": sessionToken },
       signal: options.signal,
     });
-    const payload = await responseJson(response);
+    const payload = await readBridgeResponse(response);
     if (!response.ok) throw new Error(payload.error || "Could not read the local benchmark job.");
     const job = payload.job || {};
     options.onProgress?.({
@@ -46,7 +43,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
     if (["failed", "cancelled"].includes(job.status)) {
       throw new Error(job.error || "The local benchmark job did not complete.");
     }
-    await wait(300, win);
+    await waitForBridgePoll(300, win);
   }
   throw new Error("The local benchmark timed out before evaluation completed.");
 }
@@ -60,7 +57,7 @@ export async function evaluateLocalTrackingBenchmark(benchmark = {}, options = {
     headers: { "x-football-science-session": session.sessionToken },
     signal: options.signal,
   });
-  const capabilities = await responseJson(capabilityResponse);
+  const capabilities = await readBridgeResponse(capabilityResponse);
   if (!capabilityResponse.ok
     || !(capabilities.capabilities || []).includes("evaluate-tracking-benchmark")) {
     throw new Error(capabilities.error || "Update the local video app before running benchmarks.");
@@ -77,7 +74,7 @@ export async function evaluateLocalTrackingBenchmark(benchmark = {}, options = {
     },
     body: JSON.stringify(benchmark),
   });
-  const queued = await responseJson(response);
+  const queued = await readBridgeResponse(response);
   if (!response.ok || !queued.statusUrl) {
     throw new Error(queued.error || "The local benchmark job could not be started.");
   }

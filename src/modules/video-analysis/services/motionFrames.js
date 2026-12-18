@@ -109,7 +109,7 @@ function scan(video, times, anchor, capture, signal) {
 
 async function encodeFrame(canvas, budget, qualities) {
   for (const quality of qualities) {
-    const image = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+    const image = await new Promise(resolve => { canvas.toBlob(resolve, "image/jpeg", quality); });
     if (image?.type === "image/jpeg" && image.size <= budget) return image;
   }
   return null;

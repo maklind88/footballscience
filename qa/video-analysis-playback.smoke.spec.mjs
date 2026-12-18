@@ -730,8 +730,11 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await page.locator("[data-video-analysis-timeline-category]").first().click({ button: "right" });
   await expect(page.locator(".video-analysis-timeline-category-tray")).toContainText("1 clip selected");
   await expect(page.locator(".video-analysis-timeline-category-tray")).toContainText("Open clips");
+  const playhead = page.locator(".video-analysis-playhead");
+  const beforeMenuClick = await playhead.evaluate(element => element.style.left);
   await page.locator("[data-video-analysis-timeline-category-open]").click();
   await expect(page.locator(".video-analysis-timeline-category-view")).toBeVisible();
+  expect(await playhead.evaluate(element => element.style.left)).toBe(beforeMenuClick);
   await expect(page.locator(".video-analysis-timeline-category-view button")).toHaveCount(1);
   await expect(page.locator("[data-video-analysis-timeline-trim-edge]")).toHaveCount(0);
   await page.locator('[data-video-analysis-seek="clip-1"]').first().click();
@@ -958,7 +961,8 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(search).toHaveCSS("padding-inline-start", "34px");
   await expect(clearFilters).toHaveCSS("width", "36px");
   await expect(clearFilters.locator('svg[aria-hidden="true"]')).toBeVisible();
-  await expect(filters.locator("[data-clip-facet] summary")).toHaveCount(4);
+  await expect(filters.locator("[data-clip-facet] summary")).toHaveCount(5);
+  await expect(filters.getByLabel("Filter by staff", { exact: true })).toBeVisible();
   await expect(filters.getByRole("combobox", { name: "Search source" })).toHaveValue("all");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator(".video-analysis-clip-library-card__time")).toHaveCount(0);

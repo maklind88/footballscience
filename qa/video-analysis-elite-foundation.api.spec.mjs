@@ -115,6 +115,72 @@ test("elite spatial foundation projects tracks to true metres and builds unit me
   });
 });
 
+test("spatial measurements only use the calibration valid at the playhead", async () => {
+  const spatial = await import(moduleUrl("src/modules/video-analysis/services/spatialAnalysisService.js"));
+  const { pitchOverlayGeometry } = await import(moduleUrl("src/modules/video-analysis/services/pitchOverlayGeometryService.js"));
+  const { resolveDynamicGraphic } = await import(moduleUrl("src/modules/video-analysis/services/dynamicGraphicRenderService.js"));
+  const calibration = pitchCalibration();
+  const frame = calibration.frames[0];
+  frame.validToMs = 200;
+  const first = playerTrack("a", 0.1);
+  const second = playerTrack("b", 0.4);
+  const distance = { type: "distance", bindings: [{ trackId: "a" }, { trackId: "b" }] };
+  expect(spatial.projectTrackToPitch(first, calibration, 200)).toBeTruthy();
+  expect(spatial.calibrationFrameAt(calibration, 201)).toBeNull();
+  expect(pitchOverlayGeometry(calibration, 201).available).toBe(false);
+  expect(resolveDynamicGraphic(distance, [first, second], 1000, { calibration })).toMatchObject({
+    distanceM: null, requiresCalibration: true,
+  });
+  calibration.frames.push({ ...frame, atMs: 1000, validFromMs: 800, validToMs: 1000 });
+  expect(spatial.buildDistanceSeries(first, second, calibration, { endMs: 1000, stepMs: 500 })
+    .map(({ distanceM }) => distanceM)).toEqual([31.5, null, 31.5]);
+  expect(spatial.movementCurve(first, calibration, { endMs: 1000, stepMs: 500 }))
+    .toMatchObject({ distanceM: 0, sampleCount: 2 });
+  calibration.frames[1].confidence = 0;
+  expect(spatial.projectTrackToPitch(first, calibration, 1000)).toBeNull();
+});
+
+test("occlusion hides measured anchors while keeping the source point available for correction", async () => {
+  const geometry = await import(moduleUrl("src/modules/video-analysis/services/trackingGeometryService.js"));
+  const spatial = await import(moduleUrl("src/modules/video-analysis/services/spatialAnalysisService.js"));
+  const { resolveDynamicGraphic } = await import(moduleUrl("src/modules/video-analysis/services/dynamicGraphicRenderService.js"));
+  const calibration = pitchCalibration();
+  const first = playerTrack("a", 0.1);
+  const second = playerTrack("b", 0.4);
+  first.segments[0].points.push({ atMs: 500, x: 0.15, y: 0.5, confidence: 1, occluded: true });
+  const distance = { type: "distance", bindings: [{ trackId: "a" }, { trackId: "b" }] };
+  for (const atMs of [250, 500, 750]) {
+    expect(geometry.trackingPointAt(first, atMs).occluded).toBe(true);
+    expect(spatial.projectTrackToPitch(first, calibration, atMs)).toBeNull();
+    expect(spatial.unitMetricsAt([first, second], calibration, atMs).available).toBe(false);
+    expect(resolveDynamicGraphic(distance, [first, second], atMs, { calibration })).toMatchObject({
+      available: false, reason: "tracking-gap",
+    });
+  }
+  expect(resolveDynamicGraphic(distance, [first, second], 1000, { calibration }).distanceM).toBe(31.5);
+  const trail = resolveDynamicGraphic({ type: "trail", bindings: [{ trackId: "a" }] }, [first], 1000);
+  expect(trail.points).toHaveLength(1);
+});
+
+test("the spatial sidebar never fills a long tracking gap or joins the disconnected curves", async () => {
+  const spatial = await import(moduleUrl("src/modules/video-analysis/services/spatialAnalysisService.js"));
+  const { renderSpatialSidebar } = await import(moduleUrl("src/modules/video-analysis/components/SpatialAnalysisPanel.js"));
+  const calibration = pitchCalibration();
+  calibration.frames[0].validToMs = 14_000;
+  const objectTracks = [playerTrack("a", 0.1), playerTrack("b", 0.4)];
+  for (const { segments: [segment] } of objectTracks) {
+    segment.endMs = 14_000;
+    segment.points.push(...segment.points.map(point => ({ ...point, atMs: point.atMs + 13_000 })));
+  }
+  expect(spatial.projectTrackToPitch(objectTracks[0], calibration, 7000, { maxInterpolationGapMs: 14_000 })).toBeNull();
+  const html = renderSpatialSidebar({
+    timeline: { playheadMs: 7000 },
+    presentation: { spatial: { calibration }, tracking: { selectedTrackIds: ["a", "b"] } },
+  }, { startMs: 0, endMs: 14_000, objectTracks });
+  expect(html).toContain("<small>Pair</small><strong>--</strong>");
+  expect(html.match(/<polyline /g)).toHaveLength(2);
+});
+
 test("dynamic graphics declare whether tracking bindings are complete", async () => {
   const graphics = await import(moduleUrl("src/modules/video-analysis/domain/dynamicGraphic.model.js"));
   expect(graphics.dynamicGraphicReadiness({

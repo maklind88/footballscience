@@ -1,6 +1,12 @@
 import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
-import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
+import {
+  encodeBridgeHeader,
+  localVideoBridgeBaseUrl,
+  openLocalBridgeSession,
+  readBridgeResponse,
+  waitForBridgePoll,
+} from "./localPlaybackTranscodeService.js";
 import { fetchTrackingJobStatus } from "./trackingJobStatusService.js";
 import { BODY_MOTION_CAPABILITY, MOTION_FRAMES, validBodyMotionFrames } from "./bodyMotionContract.mjs";
 import { motionFrames } from "./motionFrames.js";
@@ -8,25 +14,6 @@ import {
   fetchTrackingCandidateStageEvidence,
   registeredTrackingCandidates,
 } from "./trackingCandidateEvidenceService.js";
-
-function encodePrompt(value = {}, win = window) {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return win.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function responseJson(response) {
-  try {
-    return await response.json();
-  } catch {
-    return {};
-  }
-}
-
-function delay(milliseconds, win = window) {
-  return new Promise((resolve) => win.setTimeout(resolve, milliseconds));
-}
 
 function optionalNumber(value) {
   const number = Number(value);
@@ -119,7 +106,7 @@ async function pollTrackingJob(statusUrl, sessionToken, options = {}) {
       };
     }
     if (["failed", "cancelled"].includes(job.status)) throw new Error(job.error || "Local tracking did not complete.");
-    await delay(450, win);
+    await waitForBridgePoll(450, win);
   }
   throw new Error("Local tracking timed out before the provider completed.");
 }
@@ -148,7 +135,7 @@ async function readTrackingCapabilities(baseUrl, fetcher, signal) {
     session = await openLocalBridgeSession(baseUrl, { fetcher, rejectedSession: session });
     response = await read(session);
   }
-  const payload = await responseJson(response);
+  const payload = await readBridgeResponse(response);
   if (!response.ok) throw new Error(payload.error || "The local processing service is not ready.");
   return { session, payload };
 }
@@ -272,7 +259,7 @@ async function runLocalTrackingStageRequest(options = {}, benchmarkOnly = false)
     headers["x-football-science-file-name"] = encodeURIComponent(
       file?.name || options.displayName || "match-video",
     );
-    headers["x-football-science-tracking-stage-request"] = encodePrompt(options.request, win);
+    headers["x-football-science-tracking-stage-request"] = encodeBridgeHeader(options.request, win);
   }
   const endpoint = benchmarkOnly ? "run-tracking-candidate-stage" : "run-tracking-stage";
   const response = await fetcher(`${baseUrl}/jobs/${endpoint}`, {
@@ -281,7 +268,7 @@ async function runLocalTrackingStageRequest(options = {}, benchmarkOnly = false)
     body: jsonTransport ? JSON.stringify(options.request) : file,
     signal: options.signal,
   });
-  const payload = await responseJson(response);
+  const payload = await readBridgeResponse(response);
   if (!response.ok) throw new Error(payload.error || "Could not start the local tracking stage.");
   const activeJob = {
     id: payload.job?.id,
@@ -308,7 +295,7 @@ async function runLocalTrackingStageRequest(options = {}, benchmarkOnly = false)
     headers: { "x-football-science-session": session.sessionToken },
     signal: options.signal,
   });
-  const artifact = await responseJson(artifactResponse);
+  const artifact = await readBridgeResponse(artifactResponse);
   if (!artifactResponse.ok || !validStageArtifact(artifact, provider)) {
     throw new Error("The local tracking provider returned an invalid stage artifact.");
   }
@@ -355,7 +342,7 @@ async function queueTrackingJob(options = {}) {
       options.file?.name || options.displayName || "match-video",
     ),
     "x-football-science-session": options.sessionToken,
-    [batch ? "x-football-science-tracking-prompts" : "x-football-science-tracking-prompt"]: encodePrompt(
+    [batch ? "x-football-science-tracking-prompts" : "x-football-science-tracking-prompt"]: encodeBridgeHeader(
       batch ? options.prompts : options.prompt,
       options.win,
     ),
@@ -370,7 +357,7 @@ async function queueTrackingJob(options = {}) {
   };
   if (!options.sourceArtifactId) request.body = options.file;
   const response = await options.fetcher(`${options.baseUrl}/jobs/${batch ? "track-objects" : "track-object"}`, request);
-  return { response, payload: await responseJson(response) };
+  return { response, payload: await readBridgeResponse(response) };
 }
 
 function normalizedLocalTrack(artifact = {}, prompt = {}, result = {}, options = {}, requestedSourceId = "") {
@@ -464,7 +451,7 @@ async function runLocalTrackingJob(options = {}, values = {}) {
       throw new Error("Selected video frames changed. Retry tracking.");
     }
     const artifactResponse = await fetcher(result.trackingUrl, { signal: options.signal });
-    const artifact = await responseJson(artifactResponse);
+    const artifact = await readBridgeResponse(artifactResponse);
     if (!artifactResponse.ok) throw new Error(artifact.error || "The local tracking artifact could not be opened.");
     if (cached && requestedSourceId && result.sourceSha256 !== cached.sha) {
       originals.delete(file);

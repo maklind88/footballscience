@@ -14,7 +14,6 @@ import {
 import { buildMediaOverlaySpec } from "../services/mediaOverlayExportService.js";
 import {
   activeMediaAngle,
-  activeVideoTimeFromMatchMs,
   buildMediaExportManifest,
   manifestSha256,
   mediaAnglesForState,

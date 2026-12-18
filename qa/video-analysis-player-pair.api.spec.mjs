@@ -88,6 +88,12 @@ test("a static whole-video homography, unsupported region or poor fit cannot dis
   }
 });
 
+test("a detached original video asks for reconnection before any bridge request", async () => {
+  const { trackLocalObject } = await import("../src/modules/video-analysis/services/localTrackingService.js");
+  expect(getLocalVideoFile(null)).toBeNull();
+  await expect(trackLocalObject({ win: {}, videoRef: null })).rejects.toThrow(/Reconnect the original local video/);
+});
+
 test("session reuse is bounded and requires the exact attached file and context", () => {
   const cache = createPlayerPairCache(), file = {}, tracks = [track(.2), track(.6)];
   const context = { key: "user:team:video:angle:clip:range", file };

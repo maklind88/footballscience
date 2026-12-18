@@ -1679,6 +1679,7 @@ function withVideoLibraryDate(state, calendarMonth, date = "") {
 }
 
 function paint(root, state) {
+  const context = runtime?.context || {};
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
@@ -1721,10 +1722,10 @@ function paint(root, state) {
   const activeTabId = activeAnalysisRoomTab(state);
   const sourceClips = activeTabId === "match-report" ? clipsForClipLibrary(state) : state.clips || [];
   const displayState = { ...state, clips: sourceClips, allClips: sourceClips };
-  syncFsPlayerGestureContainment(runtime?.context || {}, state);
+  syncFsPlayerGestureContainment(context, state);
   root.innerHTML = `
     <section class="analysis-room-shell">
-      ${renderAnalysisRoomHeader(runtime?.context || {}, activeTabId)}
+      ${renderAnalysisRoomHeader(context, activeTabId)}
       <section class="analysis-room-tab-panel" aria-label="${escapeHtml(analysisRoomTabLabel(activeTabId))}">
         <section class="video-analysis-shell">
           ${state.message || state.error ? `
@@ -1825,7 +1826,7 @@ function paint(root, state) {
   });
   restoreTagPanelEditor();
   if (video) {
-    applyPlaybackRate(runtime?.context || context, video);
+    applyPlaybackRate(context, video);
     if (previousSrc && (video.currentSrc || video.src) === previousSrc && Number.isFinite(previousTime)) {
       try {
         video.currentTime = previousTime;
@@ -1834,7 +1835,7 @@ function paint(root, state) {
         // Metadata can still be loading for a newly recreated local video element.
       }
     }
-    bindVideoRuntimeHandlers(video, runtime?.context || context);
+    bindVideoRuntimeHandlers(video, context);
     // Keep decoded frames through tag and staff refreshes, including while paused.
     for (const feed of root.querySelectorAll("[data-video-analysis-media-secondary]")) {
       const previous = secondaryFeeds.find(old => old.readyState >= 2 && !old.seeking && !old.error && old.src === feed.src &&
@@ -1845,12 +1846,12 @@ function paint(root, state) {
       };
     }
     runtime?.mediaRuntime?.controller.syncSecondaryVideos(video);
-    syncPlaybackControls(runtime?.context || context, video);
+    syncPlaybackControls(context, video);
     if (video.readyState >= 1) markNativePlaybackReady(video);
   }
   setupClipLibraryPreview(root, displayState);
   runtime?.mediaRuntime?.controller.camera.afterPaint(cameraFocus);
-  if (activeTabId === "presentation") thumbnails(runtime?.context || {}).ensureThumbnails();
+  if (activeTabId === "presentation") thumbnails(context).ensureThumbnails();
 }
 
 function canRefreshStaff(run, query) {

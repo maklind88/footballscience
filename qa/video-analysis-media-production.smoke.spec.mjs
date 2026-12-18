@@ -5,6 +5,13 @@ const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
 const primaryAngleId = "41c70a43-5ee1-43f7-9e56-8e1c1be3a725";
 const tacticalAngleId = "42c70a43-5ee1-43f7-9e56-8e1c1be3a725";
 
+async function selectTacticalAngle(page) {
+  const cameraPanel = page.getByRole("dialog", { name: "Cameras and media", exact: true });
+  const angle = cameraPanel.locator(`.video-analysis-media-angle [data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
+  await angle.click();
+  await expect(angle).toHaveAttribute("aria-pressed", "true");
+}
+
 async function openMediaWorkspace(page) {
   await page.addInitScript((ids) => {
     try {
@@ -177,7 +184,7 @@ test("media production switches synchronized cameras and edits replay/export sta
   await expect(page.locator(".video-analysis-media-angle")).toHaveCount(2);
   await expect(page.locator(".video-analysis-media-angle.is-active")).toContainText("Broadcast main");
 
-  await page.locator(`.video-analysis-media-angle [data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
+  await selectTacticalAngle(page);
   await expect(page.locator(".video-analysis-player h2")).toHaveText("Tactical wide");
   await page.getByRole("button", { name: "Angle settings" }).click();
   const offset = page.locator(`[data-video-analysis-media-angle-field="syncOffsetSeconds"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
@@ -250,7 +257,7 @@ test("media production preserves angle edits while a delayed camera seek settles
     };
   });
 
-  await page.locator(`.video-analysis-media-angle [data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
+  await selectTacticalAngle(page);
   const offset = page.locator(`[data-video-analysis-media-angle-field="syncOffsetSeconds"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
   await offset.fill("3.25");
   await page.evaluate(() => window.__flushHeldMediaFrame?.());

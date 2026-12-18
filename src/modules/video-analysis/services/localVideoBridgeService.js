@@ -150,7 +150,8 @@ export async function createLocalVideoReference(file, win = window) {
   return reference;
 }
 
-export function getLocalVideoFile(reference = {}) {
+export function getLocalVideoFile(reference) {
+  if (!reference) return null;
   if (typeof File !== "undefined" && reference.file instanceof File) return reference.file;
   const connections = localVideoFiles.get(reference.localVideoIdentifier);
   if (reference.objectUrl?.startsWith("blob:")) return connections?.get(reference.objectUrl) || null;

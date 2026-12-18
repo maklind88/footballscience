@@ -1,5 +1,6 @@
 import { calibrationReadiness } from "../domain/pitchCalibration.model.js";
 import { normalizeDynamicGraphic } from "../domain/dynamicGraphic.model.js";
+import { calibrationAt } from "../services/spatialAnalysisService.js";
 import { pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { buildPitchCalibration, pitchLandmarks } from "../services/pitchCalibrationSolveService.js";
 import { selectedPresentationItem, updatePresentationItem } from "../services/presentationService.js";
@@ -227,7 +228,7 @@ export function createSpatialController(options = {}) {
       updateState((current) => spatialPatch(current, { error: type === "unit-hull" ? "Assign at least three players to this unit." : "Select the required tracked players first." }));
       return false;
     }
-    if (type !== "movement-curve" && !calibrationReadiness(spatial.calibration).ready) {
+    if (type !== "movement-curve" && !calibrationAt(spatial.calibration, state.timeline?.playheadMs).ready) {
       updateState((current) => spatialPatch(current, { error: "Verify pitch calibration before adding metre layers." }));
       return false;
     }

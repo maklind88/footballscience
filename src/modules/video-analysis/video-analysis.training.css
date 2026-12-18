@@ -285,4 +285,7 @@ dialog.fs-training-editor .fs-sub select:user-invalid { border-color: #b21930; }
     max-width: 100%;
     flex-shrink: 1;
   }
+  #analysisRoomWorkspace .is-code-mode .video-analysis-player__bar .video-analysis-player__actions {
+    max-width: calc(100% - 96px);
+  }
 }

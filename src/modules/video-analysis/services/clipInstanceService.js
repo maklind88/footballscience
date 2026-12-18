@@ -267,10 +267,6 @@ function descriptorTypeForField(field = "") {
   return descriptorApiKeys[field] || field;
 }
 
-function descriptorValue(entry = {}) {
-  return entry.descriptor_value || entry.descriptorValue || entry.value || "";
-}
-
 function descriptorType(entry = {}) {
   return entry.descriptor_type || entry.descriptorType || entry.type || "";
 }

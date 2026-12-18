@@ -1,8 +1,8 @@
-import { calibrationReadiness } from "../domain/pitchCalibration.model.js";
 import { pitchLandmarks } from "../services/pitchCalibrationSolveService.js";
 import { pitchOverlayGeometry } from "../services/pitchOverlayGeometryService.js";
 import {
   buildDistanceSeries,
+  calibrationAt,
   pitchDistance,
   projectTrackToPitch,
   unitMetricsAt,
@@ -38,20 +38,23 @@ function metric(value, suffix = " m") {
 
 function renderSeries(values = []) {
   const available = values.filter((entry) => Number.isFinite(entry.distanceM));
-  if (available.length < 2) return `<p class="video-analysis-muted">Track continuity is needed for a distance curve.</p>`;
+  if (!values.some((entry, index) => Number.isFinite(entry.distanceM) && Number.isFinite(values[index - 1]?.distanceM))) return `<p class="video-analysis-muted">Track continuity is needed for a distance curve.</p>`;
   const minimum = Math.min(...available.map((entry) => entry.distanceM));
   const maximum = Math.max(...available.map((entry) => entry.distanceM));
   const span = Math.max(1, maximum - minimum);
-  const points = available.map((entry, index) => {
-    const x = (index / Math.max(1, available.length - 1)) * 300;
+  const lines = [];
+  values.forEach((entry, index) => {
+    if (!Number.isFinite(entry.distanceM)) return;
+    if (!Number.isFinite(values[index - 1]?.distanceM)) lines.push([]);
+    const x = index * 300 / (values.length - 1);
     const y = 62 - (((entry.distanceM - minimum) / span) * 50);
-    return `${Math.round(x)},${Math.round(y)}`;
-  }).join(" ");
+    lines.at(-1).push(`${Math.round(x)},${Math.round(y)}`);
+  });
   return `
     <div class="video-analysis-spatial-chart">
       <svg viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Distance over time">
         <line x1="0" y1="62" x2="300" y2="62"></line>
-        <polyline points="${escapeHtml(points)}"></polyline>
+        ${lines.filter(line => line.length > 1).map(line => `<polyline points="${escapeHtml(line.join(" "))}"></polyline>`).join("")}
       </svg>
       <span>${metric(minimum)}</span><span>${metric(maximum)}</span>
     </div>
@@ -69,17 +72,15 @@ function spatialMetrics(state = {}, item = {}) {
   const tracks = (item.objectTracks || []).filter((track) => track.status !== "archived");
   const atMs = currentMs(state);
   const pair = selectedTracks(state, tracks);
-  const options = { maxInterpolationGapMs: Math.max(1200, itemRange(item).endMs - itemRange(item).startMs) };
-  const pairPoints = pair.slice(0, 2).map((track) => projectTrackToPitch(track, calibration, atMs, options));
+  const pairPoints = pair.slice(0, 2).map((track) => projectTrackToPitch(track, calibration, atMs));
   const distanceM = pairPoints.length === 2 && pairPoints.every(Boolean) ? pitchDistance(pairPoints[0], pairPoints[1]) : null;
-  const unitA = unitMetricsAt(tracks.filter((track) => (spatial.unitAIds || []).includes(track.id)), calibration, atMs, options);
-  const unitB = unitMetricsAt(tracks.filter((track) => (spatial.unitBIds || []).includes(track.id)), calibration, atMs, options);
+  const unitA = unitMetricsAt(tracks.filter((track) => (spatial.unitAIds || []).includes(track.id)), calibration, atMs);
+  const unitB = unitMetricsAt(tracks.filter((track) => (spatial.unitBIds || []).includes(track.id)), calibration, atMs);
   const unitGapM = unitA.centroid && unitB.centroid ? pitchDistance(unitA.centroid, unitB.centroid) : null;
   const range = itemRange(item);
   const series = pair.length >= 2 ? buildDistanceSeries(pair[0], pair[1], calibration, {
     ...range,
     stepMs: Math.max(100, Math.round((range.endMs - range.startMs) / 40)),
-    ...options,
   }) : [];
   return { distanceM, pair, series, tracks, unitA, unitB, unitGapM };
 }
@@ -101,7 +102,7 @@ export function renderSpatialStage(state = {}) {
   const geometry = pitchOverlayGeometry(spatial.calibration || {}, currentMs(state));
   const lines = geometry.lines.map((line) => line.map((point) => `${Math.round(point.x * 1000)},${Math.round(point.y * 1000)}`).join(" "));
   return `
-    <div class="video-analysis-spatial-stage${calibrationReadiness(spatial.calibration).ready ? " is-ready" : " is-draft"}${spatial.captureLandmarkId ? " is-capturing" : ""}">
+    <div class="video-analysis-spatial-stage${calibrationAt(spatial.calibration, currentMs(state)).ready ? " is-ready" : " is-draft"}${spatial.captureLandmarkId ? " is-capturing" : ""}">
       ${lines.length ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${lines.map((line) => `<polyline points="${escapeHtml(line)}"></polyline>`).join("")}</svg>` : ""}
       ${points.map((point, index) => `<span class="video-analysis-calibration-point" style="left:${percent(point.imageX)}%;top:${percent(point.imageY)}%" title="${escapeHtml(point.label)}">${index + 1}</span>`).join("")}
       ${spatial.captureLandmarkId ? `<span class="video-analysis-calibration-capture">Click the selected landmark on the pitch</span>` : ""}
@@ -122,8 +123,8 @@ function renderTrackAssignments(metrics = {}, spatial = {}, selectedIds = []) {
 export function renderSpatialSidebar(state = {}, item = {}) {
   const spatial = state.presentation?.spatial || {};
   const points = currentPoints(spatial);
-  const readiness = calibrationReadiness(spatial.calibration);
-  const frame = spatial.calibration?.frames?.[0] || {};
+  const readiness = calibrationAt(spatial.calibration, currentMs(state));
+  const frame = readiness.frame || spatial.calibration?.frames?.[0] || {};
   const metrics = spatialMetrics(state, item || {});
   const selectedIds = state.presentation?.tracking?.selectedTrackIds || [];
   return `

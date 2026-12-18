@@ -1,31 +1,18 @@
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
-import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
-
-function encodeSpecification(value = {}, win = window) {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return win.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function responseJson(response) {
-  try {
-    return await response.json();
-  } catch {
-    return {};
-  }
-}
-
-function wait(milliseconds, win = window) {
-  return new Promise((resolve) => (win.setTimeout || setTimeout)(resolve, milliseconds));
-}
+import {
+  encodeBridgeHeader,
+  localVideoBridgeBaseUrl,
+  openLocalBridgeSession,
+  readBridgeResponse,
+  waitForBridgePoll,
+} from "./localPlaybackTranscodeService.js";
 
 async function localCapabilities(baseUrl, sessionToken, options = {}) {
   const response = await options.fetcher(`${baseUrl}/capabilities`, {
     headers: { "x-football-science-session": sessionToken },
     signal: options.signal,
   });
-  const payload = await responseJson(response);
+  const payload = await readBridgeResponse(response);
   if (!response.ok) throw new Error(payload.error || "The local media service is not ready.");
   return payload.capabilities || [];
 }
@@ -38,7 +25,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
       headers: { "x-football-science-session": sessionToken },
       signal: options.signal,
     });
-    const payload = await responseJson(response);
+    const payload = await readBridgeResponse(response);
     if (!response.ok) throw new Error(payload.error || "Could not read the local media job.");
     const job = payload.job || {};
     options.onProgress?.({
@@ -47,7 +34,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
     });
     if (job.status === "succeeded") return job.result || {};
     if (["failed", "cancelled"].includes(job.status)) throw new Error(job.error || "Local media processing did not complete.");
-    await wait(450, options.win);
+    await waitForBridgePoll(450, options.win);
   }
   throw new Error("Local media processing timed out.");
 }
@@ -73,7 +60,7 @@ export async function createLocalMediaProxy(options = {}) {
     headers: {
       "content-type": file.type || "application/octet-stream",
       "x-football-science-file-name": encodeURIComponent(file.name || options.videoRef?.displayName || "match-video"),
-      "x-football-science-proxy-spec": encodeSpecification({
+      "x-football-science-proxy-spec": encodeBridgeHeader({
         preset: options.preset,
         sourceIdentifier: options.videoRef?.localVideoIdentifier,
         angleId: options.angleId,
@@ -83,7 +70,7 @@ export async function createLocalMediaProxy(options = {}) {
     body: file,
     signal: options.signal,
   });
-  const queued = await responseJson(response);
+  const queued = await readBridgeResponse(response);
   if (!response.ok || !queued.statusUrl) throw new Error(queued.error || "The local proxy job could not be started.");
   options.onQueued?.({
     jobId: queued.job?.id || "",
@@ -99,7 +86,7 @@ export async function createLocalReplayBuffer(options = {}) {
   const response = await context.fetcher(`${context.baseUrl}/jobs/create-replay-buffer`, {
     method: "POST",
     headers: {
-      "x-football-science-replay-spec": encodeSpecification({
+      "x-football-science-replay-spec": encodeBridgeHeader({
         proxyId: proxy.artifactId,
         proxyAccessToken: proxy.artifactAccessToken,
         startMs: options.startMs,
@@ -112,7 +99,7 @@ export async function createLocalReplayBuffer(options = {}) {
     },
     signal: options.signal,
   });
-  const queued = await responseJson(response);
+  const queued = await readBridgeResponse(response);
   if (!response.ok || !queued.statusUrl) throw new Error(queued.error || "The local replay buffer could not be started.");
   options.onQueued?.({
     jobId: queued.job?.id || "",

@@ -1,4 +1,4 @@
-import { normalizePitchCalibration } from "../domain/pitchCalibration.model.js";
+import { calibrationReadiness, normalizePitchCalibration } from "../domain/pitchCalibration.model.js";
 import { trackingAnchorAt } from "./trackingGeometryService.js";
 
 const denominatorEpsilon = 1e-9;
@@ -17,16 +17,28 @@ function rounded(value, digits = 2) {
   return Math.round(finiteNumber(value) * factor) / factor;
 }
 
+function nearestValidFrame(frames, atMs) {
+  const targetMs = Math.round(Number(atMs));
+  if (!Number.isFinite(targetMs)) return null;
+  let nearest = null;
+  for (const frame of frames) {
+    if (targetMs < frame.validFromMs || targetMs > frame.validToMs) continue;
+    if (!nearest || Math.abs(frame.atMs - targetMs) < Math.abs(nearest.atMs - targetMs)) nearest = frame;
+  }
+  return nearest;
+}
+
 export function calibrationFrameAt(calibrationValue = {}, atMs = 0) {
+  return nearestValidFrame(normalizePitchCalibration(calibrationValue).frames, atMs);
+}
+
+export function calibrationAt(calibrationValue, atMs = 0) {
   const calibration = normalizePitchCalibration(calibrationValue);
-  const targetMs = Math.max(0, Math.round(finiteNumber(atMs)));
-  const validFrames = calibration.frames.filter((frame) => (
-    targetMs >= frame.validFromMs && targetMs <= frame.validToMs
-  ));
-  const candidates = validFrames.length ? validFrames : calibration.frames;
-  return candidates.slice().sort((first, second) => (
-    Math.abs(first.atMs - targetMs) - Math.abs(second.atMs - targetMs)
-  ))[0] || null;
+  const frame = nearestValidFrame(calibration.frames, atMs);
+  const ready = Boolean(frame)
+    && (frame.inputSpace !== "image-pixels" || (frame.imageWidth > 0 && frame.imageHeight > 0))
+    && calibrationReadiness({ ...calibration, frames: [frame] }).ready;
+  return { calibration, frame, ready };
 }
 
 export function applyHomography(point = {}, matrix = []) {
@@ -43,13 +55,12 @@ export function applyHomography(point = {}, matrix = []) {
 }
 
 export function projectImagePointToPitch(point = {}, calibrationValue = {}, atMs = 0) {
-  const calibration = normalizePitchCalibration(calibrationValue);
-  const frame = calibrationFrameAt(calibration, atMs);
-  if (!frame?.imageToPitchMatrix) return null;
+  const { calibration, frame, ready } = calibrationAt(calibrationValue, atMs);
+  if (!ready || !point || point.occluded) return null;
   const input = frame.inputSpace === "image-pixels"
     ? {
-      x: finiteNumber(point.x) * frame.imageWidth,
-      y: finiteNumber(point.y) * frame.imageHeight,
+      x: finiteNumber(point.x, Number.NaN) * frame.imageWidth,
+      y: finiteNumber(point.y, Number.NaN) * frame.imageHeight,
     }
     : point;
   const projected = applyHomography(input, frame.imageToPitchMatrix);
@@ -128,10 +139,10 @@ export function computeUnitMetrics(points = []) {
 }
 
 export function unitMetricsAt(tracks = [], calibration = {}, atMs = 0, options = {}) {
-  const points = tracks.map((track) => projectTrackToPitch(track, calibration, atMs, options)).filter(Boolean);
+  const points = tracks.map((track) => projectTrackToPitch(track, calibration, atMs, options));
   return {
     atMs: Math.max(0, Math.round(finiteNumber(atMs))),
-    ...computeUnitMetrics(points),
+    ...computeUnitMetrics(points.every(Boolean) ? points : []),
   };
 }
 
@@ -153,38 +164,18 @@ export function buildDistanceSeries(firstTrack = {}, secondTrack = {}, calibrati
   return values;
 }
 
-export function buildUnitGapSeries(firstUnitTracks = [], secondUnitTracks = [], calibration = {}, options = {}) {
-  const startMs = Math.max(0, Math.round(finiteNumber(options.startMs)));
-  const endMs = Math.max(startMs, Math.round(finiteNumber(options.endMs, startMs)));
-  const stepMs = Math.max(40, Math.round(finiteNumber(options.stepMs, 200)));
-  const values = [];
-  for (let atMs = startMs; atMs <= endMs; atMs += stepMs) {
-    const first = unitMetricsAt(firstUnitTracks, calibration, atMs, options);
-    const second = unitMetricsAt(secondUnitTracks, calibration, atMs, options);
-    const distanceM = first.centroid && second.centroid ? pitchDistance(first.centroid, second.centroid) : null;
-    values.push({
-      atMs,
-      distanceM: Number.isFinite(distanceM) ? rounded(distanceM) : null,
-      firstUnit: first,
-      secondUnit: second,
-      confidence: first.available && second.available ? rounded(Math.min(first.confidence, second.confidence), 3) : 0,
-    });
-  }
-  return values;
-}
-
 export function movementCurve(track = {}, calibration = {}, options = {}) {
   const startMs = Math.max(0, Math.round(finiteNumber(options.startMs)));
   const endMs = Math.max(startMs, Math.round(finiteNumber(options.endMs, startMs)));
   const stepMs = Math.max(40, Math.round(finiteNumber(options.stepMs, 200)));
   const points = [];
+  let previous = null;
+  let distanceM = 0;
   for (let atMs = startMs; atMs <= endMs; atMs += stepMs) {
     const point = projectTrackToPitch(track, calibration, atMs, options);
+    if (previous && point) distanceM += pitchDistance(previous, point);
     if (point) points.push(point);
-  }
-  let distanceM = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    distanceM += pitchDistance(points[index - 1], points[index]) || 0;
+    previous = point;
   }
   return {
     points,

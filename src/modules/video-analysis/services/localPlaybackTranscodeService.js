@@ -8,6 +8,26 @@ export function localVideoBridgeBaseUrl(win = window) {
   return String(win.FOOTBALL_SCIENCE_LOCAL_VIDEO_BRIDGE_URL || defaultBridgeUrl).replace(/\/+$/, "");
 }
 
+export function encodeBridgeHeader(value = {}, win = window) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return win.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function readBridgeResponse(response) {
+  try {
+    return await response.json();
+  } catch {
+    return {};
+  }
+}
+
+export function waitForBridgePoll(milliseconds, win = globalThis) {
+  const timer = win.setTimeout ? win : globalThis;
+  return new Promise((resolve) => { timer.setTimeout(resolve, milliseconds); });
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 1500, fetcher = fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -38,12 +58,7 @@ export async function openLocalBridgeSession(baseUrl, options = {}) {
     3000,
     options.fetcher || fetch,
   );
-  let payload = {};
-  try {
-    payload = await response.json();
-  } catch {
-    payload = {};
-  }
+  const payload = await readBridgeResponse(response);
   if (!response.ok || !payload.sessionToken) {
     throw new Error(payload.error || "The local video app must be updated before it can prepare video securely.");
   }
@@ -97,12 +112,7 @@ export async function createPlayableLocalCopy(reference = {}, win = window) {
     body: file,
   }, 45 * 60 * 1000);
 
-  let payload = {};
-  try {
-    payload = await response.json();
-  } catch {
-    payload = {};
-  }
+  const payload = await readBridgeResponse(response);
   if (!response.ok || !payload.playbackUrl) {
     throw new Error(payload.error || "Could not prepare a playable local copy.");
   }

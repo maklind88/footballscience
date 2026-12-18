@@ -175,7 +175,7 @@ async function finishDelivery(repository, delivery, assetId, clipId, confirmatio
       const delay = retryDelays[attemptIndex];
       const transient = retryableVerificationStatuses.has(error?.status) || error instanceof TypeError || error?.name === "TimeoutError";
       if (delay === undefined || !transient) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await new Promise((resolve) => { setTimeout(resolve, delay); });
     }
   }
 }

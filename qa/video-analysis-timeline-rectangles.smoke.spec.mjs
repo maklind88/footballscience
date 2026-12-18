@@ -197,6 +197,14 @@ for (const width of [1470, 390]) {
     expect(code.blocks.find(block => block.id === "tiny").width).toBeCloseTo(code.width * 100 / 120000, 1);
     await category.click();
     await expectSelectedContrast(category);
+    if (width === 390) {
+      const observations = page.locator('[data-fs-session="observations"]');
+      await expect(observations).toBeVisible();
+      await expect(observations).toBeDisabled();
+      const title = await page.locator(".video-analysis-player__bar h2").boundingBox();
+      expect(title.width).toBeGreaterThan(0);
+      expect(title.x + title.width).toBeLessThanOrEqual((await observations.boundingBox()).x);
+    }
     await phase.dblclick();
     const popup = page.locator("[data-video-analysis-clip-editor]");
     await expect(popup.getByRole("heading")).toHaveText("In Possession");

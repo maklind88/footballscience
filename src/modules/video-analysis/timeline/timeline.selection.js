@@ -5,7 +5,10 @@ export function selectTimelineGroup(state, clips, { toggle = false, category = n
   const selected = new Set(timelineSelectedClipIds(state));
   const alreadySelected = ids.length > 0 && ids.every(id => selected.has(id));
   if (toggle) {
-    for (const id of ids) alreadySelected ? selected.delete(id) : selected.add(id);
+    for (const id of ids) {
+      if (alreadySelected) selected.delete(id);
+      else selected.add(id);
+    }
   } else if (!alreadySelected) {
     selected.clear();
     for (const id of ids) selected.add(id);

@@ -1,5 +1,11 @@
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
-import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
+import {
+  encodeBridgeHeader,
+  localVideoBridgeBaseUrl,
+  openLocalBridgeSession,
+  readBridgeResponse,
+  waitForBridgePoll,
+} from "./localPlaybackTranscodeService.js";
 import {
   localPlayerClipSource,
   reuseLocalPlayerClipSource,
@@ -12,32 +18,13 @@ const knownPlayerClipConnections = new WeakMap();
 const pendingPlayerClipConnections = new WeakMap();
 const localAppUnavailable = "Could not reach the Football Science local video app. Open it on this computer and try again.";
 
-function encodeSpecification(value = {}, win = window) {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return win.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function responseJson(response) {
-  try {
-    return await response.json();
-  } catch {
-    return {};
-  }
-}
-
-function wait(milliseconds, win = window) {
-  return new Promise((resolve) => win.setTimeout(resolve, milliseconds));
-}
-
 async function localCapabilities(baseUrl, sessionToken, options = {}) {
   const fetcher = options.fetcher || fetch;
   const response = await fetcher(`${baseUrl}/capabilities`, {
     headers: { "x-football-science-session": sessionToken },
     signal: options.signal,
   });
-  const payload = await responseJson(response);
+  const payload = await readBridgeResponse(response);
   if (!response.ok) {
     const error = new Error(payload.error || "The local media service is not ready.");
     error.status = response.status;
@@ -137,7 +124,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
       headers: { "x-football-science-session": sessionToken },
       signal: options.signal,
     });
-    const payload = await responseJson(response);
+    const payload = await readBridgeResponse(response);
     if (!response.ok) throw new Error(payload.error || "Could not read the local export job.");
     const job = payload.job || {};
     const stage = job.stage || job.status || "rendering";
@@ -147,7 +134,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
     });
     if (job.status === "succeeded") return job.result || {};
     if (["failed", "cancelled"].includes(job.status)) throw new Error(job.error || "Local export did not complete.");
-    await wait(450, win);
+    await waitForBridgePoll(450, win);
   }
   throw new Error("Local export timed out before rendering completed.");
 }
@@ -165,7 +152,7 @@ async function uploadRenderOverlay(baseUrl, sessionToken, overlaySpec, options =
     body: JSON.stringify(overlaySpec),
     signal: options.signal,
   });
-  const payload = await responseJson(response);
+  const payload = await readBridgeResponse(response);
   if (!response.ok || !payload.overlay?.id) throw new Error(payload.error || "The graphics overlay could not be prepared.");
   if (payload.overlay.sha256 !== sha256) throw new Error("The graphics overlay failed its local checksum verification.");
   return payload.overlay;
@@ -228,7 +215,7 @@ export async function renderLocalMediaExport(options = {}) {
   const request = clipConnection?.fetcher || fetcher;
   const fileName = localExportFileName(file, options.videoRef);
   const commonHeaders = {
-    "x-football-science-export-spec": encodeSpecification(specification, win),
+    "x-football-science-export-spec": encodeBridgeHeader(specification, win),
     "x-football-science-session": session.sessionToken,
   };
   const binaryFile = {
@@ -251,7 +238,7 @@ export async function renderLocalMediaExport(options = {}) {
     options.onProgress?.({ stage: "waiting-to-render", ratio: 0 });
     response = await queueExport(source);
     if (response.status === 404) {
-      await responseJson(response);
+      await readBridgeResponse(response);
       const replacement = await localPlayerClipSource(clipConnection, sourceOptions, source);
       options.onProgress?.({ stage: "waiting-to-render", ratio: 0 });
       response = await queueExport(replacement);
@@ -261,7 +248,7 @@ export async function renderLocalMediaExport(options = {}) {
     response = await queueExport();
     if (playerClip && response.ok) options.onProgress?.({ stage: "waiting-to-render", ratio: 0 });
   }
-  const queued = await responseJson(response);
+  const queued = await readBridgeResponse(response);
   if (!response.ok || !queued.statusUrl) throw new Error(queued.error || "The local export job could not be started.");
   const statusUrl = playerClip ? localClipStatusUrl(queued.statusUrl, baseUrl) : queued.statusUrl;
   options.onQueued?.({

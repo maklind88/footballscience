@@ -1,12 +1,9 @@
-import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
-
-async function responseJson(response) {
-  try { return await response.json(); } catch { return {}; }
-}
-
-function wait(milliseconds, win = window) {
-  return new Promise((resolve) => win.setTimeout(resolve, milliseconds));
-}
+import {
+  localVideoBridgeBaseUrl,
+  openLocalBridgeSession,
+  readBridgeResponse,
+  waitForBridgePoll,
+} from "./localPlaybackTranscodeService.js";
 
 async function pollPublishJob(statusUrl, sessionToken, options = {}) {
   const win = options.win || window;
@@ -18,7 +15,7 @@ async function pollPublishJob(statusUrl, sessionToken, options = {}) {
       headers: { "x-football-science-session": sessionToken },
       signal: options.signal,
     });
-    const payload = await responseJson(response);
+    const payload = await readBridgeResponse(response);
     if (!response.ok) {
       throw Object.assign(new Error(payload.error || "Could not read the portable publishing job."), {
         localPublishJobEnded: [401, 404].includes(response.status),
@@ -33,7 +30,7 @@ async function pollPublishJob(statusUrl, sessionToken, options = {}) {
     if (["failed", "cancelled"].includes(job.status)) {
       throw Object.assign(new Error(job.error || "Portable review publishing did not complete."), { localPublishJobEnded: true });
     }
-    await wait(500, win);
+    await waitForBridgePoll(500, win);
   }
   throw new Error("Portable review publishing timed out.");
 }
@@ -55,7 +52,7 @@ async function startLocalPortablePublish(result, upload, options, win, fetcher) 
     headers: { "x-football-science-session": session.sessionToken },
     signal: options.signal,
   });
-  const capabilities = await responseJson(capabilityResponse);
+  const capabilities = await readBridgeResponse(capabilityResponse);
   if (!capabilityResponse.ok || !(capabilities.capabilities || []).includes("publish-export")) {
     throw Object.assign(new Error(capabilities.error || "Update the local video app before publishing portable reviews."), {
       localExportUnavailable: capabilityResponse.status === 401,
@@ -75,7 +72,7 @@ async function startLocalPortablePublish(result, upload, options, win, fetcher) 
     }),
     signal: options.signal,
   });
-  const queued = await responseJson(response);
+  const queued = await readBridgeResponse(response);
   if (!response.ok || !queued.statusUrl) {
     throw Object.assign(new Error(queued.error || "Portable publishing could not be started."), {
       localExportUnavailable: [401, 404].includes(response.status),

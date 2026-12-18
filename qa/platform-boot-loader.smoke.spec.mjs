@@ -27,13 +27,14 @@ async function prepareSignedOutBoot(page) {
   return releaseAuth;
 }
 
-for (const { label, width, theme, motion } of [
+for (const { label, width, height = 840, theme, motion } of [
   { label: "uses the light policy on a dark system", width: 390, theme: "light", motion: "no-preference" },
   { label: "uses the dark palette with the selectable theme", width: 1440, theme: "dark", motion: "no-preference" },
-  { label: "keeps the ball still with reduced motion", width: 390, theme: "dark", motion: "reduce" },
+  { label: "fits a short landscape screen", width: 640, height: 320, theme: "light", motion: "no-preference" },
+  { label: "keeps the circle still with reduced motion", width: 320, theme: "dark", motion: "reduce" },
 ]) {
   test(`football boot loader ${label}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 840 });
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: motion });
     if (theme === "dark") await enableSelectablePlatformTheme(page);
     const releaseAuth = await prepareSignedOutBoot(page);
@@ -52,9 +53,34 @@ for (const { label, width, theme, motion } of [
       const pitch = screen.locator(".platform-boot-pitch");
       await expect(pitch).toHaveAttribute("aria-hidden", "true");
       await expect(pitch).toBeInViewport({ ratio: 1 });
-      const ball = pitch.locator(".platform-boot-ball-motion");
-      await expect(ball).toHaveCSS("animation-name", motion === "reduce" ? "none" : "platform-boot-pass");
-      await expect(ball).not.toHaveCSS("animation-iteration-count", "infinite");
+      const ring = pitch.locator("svg");
+      await expect(ring).toBeInViewport({ ratio: 1 });
+      await expect(ring.locator(".platform-boot-trail")).toHaveCount(2);
+      await expect(screen.locator(".platform-boot-science")).toBeInViewport({ ratio: 1 });
+      const box = await ring.boundingBox();
+      expect(box.width).toBeCloseTo(box.height, 0);
+      expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+      const orbit = ring.locator(".platform-boot-orbit");
+      if (motion === "reduce") {
+        expect(await screen.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+      } else {
+        await expect(orbit).toHaveCSS("animation-name", "platform-boot-turn");
+        const turns = await orbit.evaluate(el => {
+          const [animation] = el.getAnimations();
+          animation.pause();
+          const duration = animation.effect.getTiming().duration;
+          return [0, .25, .5].map(fraction => {
+            animation.currentTime = duration * fraction;
+            const dot = el.querySelector("circle[cx='100']").getBoundingClientRect();
+            return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 };
+          });
+        });
+        expect(turns[0].x).toBeCloseTo(box.x + box.width, 0);
+        expect(turns[1].y).toBeCloseTo(box.y + box.height, 0);
+        expect(turns[2].x).toBeCloseTo(box.x, 0);
+        expect(await screen.evaluate(el => el.getAnimations({ subtree: true })
+          .every(animation => Number.isFinite(animation.effect.getTiming().iterations)))).toBe(true);
+      }
 
       const color = await screen.evaluate((element) => getComputedStyle(element).backgroundColor);
       const channels = (color.match(/\d+/g) || []).slice(0, 3).map(Number);

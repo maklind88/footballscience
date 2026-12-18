@@ -127,7 +127,9 @@ export function getHomeReminders(api) {
       .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
     for (const event of events.slice(0, 3)) {
       const detail = [event.type === "match" ? "Match" : "Training", formatHomeDate(event.date), event.time].filter(Boolean).join(" · ");
-      reminders.push(makeRow("date", event.date, event.title || "Schedule", detail, event.time || ""));
+      // The date is the navigation target. Several different events can share it and the time.
+      const row = makeRow("date", event.date, event.title || "Schedule", detail, event.time || "");
+      reminders.push({ ...row, eventId: event.id });
     }
   }
   return reminders;

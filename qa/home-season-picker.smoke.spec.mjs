@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 const teamId = "423faaf2-9a7a-4892-a851-b37516d24387";
 const summerSeason = { id: "575bacf9-ddb6-4203-8e05-918e895074d8", label: "Summer 2026", startsOn: "2026-06-01", endsOn: "2026-08-24" };
 const scheduleKey = "football-schedule-v1";
-const schedule = JSON.stringify({
+const defaultSchedule = JSON.stringify({
   importVersion: "ncc-2026-numbers-v1",
   selectedDate: "2026-12-04",
   selectedYear: 2026,
@@ -21,7 +21,7 @@ async function waitForHome(page) {
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === "home");
 }
 
-async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false } = {}) {
+async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
   await page.route("**/*", (route) => {
@@ -104,6 +104,8 @@ test("Coach tools respect the selected season, reminders and keyboard navigation
   await expect(dialog).toContainText("Winter Cup");
   await dialog.locator("[data-ack]").click();
   await expect(dialog.locator("[data-ack]")).toBeHidden();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await expect(dialog).not.toContainText("Winter Cup");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await seasonControl.click();
@@ -134,6 +136,71 @@ test("Coach tools respect the selected season, reminders and keyboard navigation
   await expect(page.locator('.schedule-planner-day[data-schedule-date="2026-08-15"]')).toHaveClass(/is-selected/);
   await expect(results).toBeHidden();
   await expect(dialog).toBeHidden();
+});
+
+test("Bell only shows new items across tabs, reloads and workspace changes", async ({ page, baseURL, context }) => {
+  await openHome(page, baseURL);
+  const second = await context.newPage();
+  await openHome(second, baseURL);
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await expect(bell).toHaveAttribute("data-unread");
+  await expect(second.locator("#homeNotifications")).toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog).toContainText("Winter Cup");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(second.locator("#homeNotifications")).not.toHaveAttribute("data-unread");
+  await second.close();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Schedule", exact: true }).first().click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+});
+
+test("Closing the bell leaves reminders below the visible part of the list unread", async ({ page, baseURL }) => {
+  const data = JSON.parse(defaultSchedule);
+  data.events.push(
+    { id: "training-1", date: "2026-12-13", type: "training", title: "First training" },
+    { id: "training-2", date: "2026-12-14", type: "training", title: "Last training" },
+  );
+  await openHome(page, baseURL, { schedule: JSON.stringify(data) });
+  await page.setViewportSize({ width: 844, height: 225 });
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await bell.press("Enter");
+  await expect(dialog.getByText("Winter Cup", { exact: true })).toBeInViewport();
+  const last = dialog.getByRole("button", { name: /Last training/ });
+  await expect(last).toHaveCount(1);
+  await expect(last).not.toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  await bell.press("Enter");
+  await expect(dialog).not.toContainText("Winter Cup");
+  await expect(dialog).toContainText("Last training");
+  await dialog.locator("[data-ack]").click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+});
+
+test("Choosing a bell reminder opens its date once and leaves the event in Schedule", async ({ page, baseURL }) => {
+  await openHome(page, baseURL);
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await bell.click();
+  await dialog.getByRole("button", { name: /Winter Cup/ }).click();
+  const day = page.locator('.schedule-planner-day[data-schedule-date="2026-12-12"]');
+  await expect(day).toHaveClass(/is-selected/);
+  await expect(day).toContainText("Winter Cup");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
 });
 
 test("Home search filters in place, dismisses outside and opens the clicked match", async ({ page, baseURL }, info) => {

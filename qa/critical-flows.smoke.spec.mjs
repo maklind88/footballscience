@@ -1015,11 +1015,7 @@ test("Chat launcher reading 99+ messages leaves the Schedule reminder unread", a
   const bell = page.locator("#homeNotifications");
   await expect(badge).toHaveText("99+");
   await expect(bell).toHaveAccessibleName("Notifications, unread");
-  await bell.press("Enter");
-  const reminders = page.getByRole("dialog", { name: "Notifications" });
-  await expect(reminders).toContainText("QA bell match");
-  await expect(reminders).not.toContainText("Team chat");
-  await page.keyboard.press("Escape");
+  // Read chat before opening the bell. Viewing the reminders now acknowledges them on dismissal.
   await launcher.press("Enter");
   await expect.poll(() => serverMessages.every(message => message.readBy.includes(qaChatCurrentUserId))).toBe(true);
   await page.locator(".dashboard-chat-widget-close").click();
@@ -1027,11 +1023,14 @@ test("Chat launcher reading 99+ messages leaves the Schedule reminder unread", a
   await expect(bell).toHaveAttribute("data-unread");
   await expect(bell).toHaveAccessibleName("Notifications, unread");
   await bell.press("Enter");
+  const reminders = page.getByRole("dialog", { name: "Notifications" });
   await expect(reminders).toContainText("QA bell match");
-  await reminders.getByRole("button", { name: "Mark reminders as read" }).click();
+  await expect(reminders).not.toContainText("Team chat");
   await page.keyboard.press("Escape");
   await expect(bell).not.toHaveAttribute("data-unread");
   await expect(bell).toHaveAccessibleName("Notifications");
+  await bell.press("Enter");
+  await expect(reminders.getByRole("status")).toHaveText("No new notifications");
 });
 
 test("Chat uses a branded native fallback when the browser tab is hidden", async ({ page }) => {

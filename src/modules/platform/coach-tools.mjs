@@ -1,5 +1,6 @@
 import { bindHomeSearch } from "./home-search.mjs";
 import { getHomeReminders } from "./coach-search.mjs";
+import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-reminders.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 
 const symbols = {
@@ -40,22 +41,37 @@ export function bindCoachTools(options) {
   const footer = dialog.querySelector("footer");
   let openedFor = "";
   let items = [];
-  // Acknowledgement only affects this device's Home reminders, never Chat receipts.
-  const storageKey = () => "fs-home-reminders-v1:" + scope();
-  const key = row => JSON.stringify([row.type, row.id, row.keywords]);
-  function seen() {
-    try {
-      const list = JSON.parse(doc.defaultView.localStorage.getItem(storageKey()));
-      return new Set(Array.isArray(list) ? list : []);
-    } catch { return new Set(); }
+  const history = createReminderHistory(doc.defaultView);
+  const viewed = new Set();
+  function pending() {
+    const current = scope();
+    return current ? history.unread(current, getHomeReminders(api)) : [];
   }
-  function hasUnread(reminders, known) {
-    return reminders.some(row => !known.has(key(row)));
-  }
-  function updateBell() {
-    const unread = Boolean(scope()) && hasUnread(getHomeReminders(api), seen());
+  function updateBell(rows = pending()) {
+    const unread = rows.length > 0;
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
+  }
+  // Only count rows actually shown in this snapshot. New arrivals and rows below the fold stay unread.
+  function rememberVisible() {
+    if (!dialog.open || !items.length) return;
+    const viewport = results.getBoundingClientRect();
+    items.forEach((row, index) => {
+      if (viewed.has(row)) return;
+      const rect = results.children[index].getBoundingClientRect();
+      const visible = Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top);
+      if (rect.height && visible >= rect.height / 2) viewed.add(row);
+    });
+  }
+  function acknowledge(rows) {
+    if (!openedFor || scope() !== openedFor || !rows.length) return;
+    history.acknowledge(openedFor, rows, api.dashboard.getTodayValue());
+    updateBell();
+  }
+  function dismiss() {
+    rememberVisible();
+    acknowledge([...viewed]);
+    dialog.close();
   }
   function resultContent(el, row) {
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
@@ -65,10 +81,11 @@ export function bindCoachTools(options) {
   }
   function render() {
     if (!openedFor || openedFor !== scope()) return dialog.close();
-    items = getHomeReminders(api);
-    const known = seen();
+    items = pending();
+    viewed.clear();
+    updateBell(items);
     results.replaceChildren();
-    footer.hidden = !hasUnread(items, known);
+    footer.hidden = !items.length;
     if (!items.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
@@ -84,10 +101,11 @@ export function bindCoachTools(options) {
         el.dataset.choice = String(index);
       }
       resultContent(el, row);
-      el.toggleAttribute("data-unread", !known.has(key(row)));
+      el.setAttribute("data-unread", "");
       results.append(el);
     });
     results.scrollTop = 0;
+    rememberVisible();
   }
   function openNotifications() {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
@@ -96,14 +114,16 @@ export function bindCoachTools(options) {
     doc.querySelectorAll(".platform-nav-more[open], .home-season-disclosure[open]").forEach(el => el.open = false);
     render();
     dialog.showModal();
+    rememberVisible();
     dialog.querySelector("[data-close]").focus();
   }
   function choose(index) {
     const row = items[index];
     if (!row || !openedFor || scope() !== openedFor) return dialog.close();
     // Check current permissions and record visibility again, even for an already open dialog.
-    if (!getHomeReminders(api).some(item => item.type === row.type && item.id === row.id && item.title === row.title)) return render();
-    dialog.close();
+    if (!pending().some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
+    viewed.add(row);
+    dismiss();
     activate(row);
   }
   function activate(row) {
@@ -120,20 +140,30 @@ export function bindCoachTools(options) {
 
   const homeSearch = bindHomeSearch({ api, scope, activate, resultContent });
   bell.addEventListener("click", openNotifications);
+  results.addEventListener("scroll", rememberVisible, { passive: true });
+  doc.defaultView.addEventListener("pagehide", () => {
+    if (dialog.open) dismiss();
+  });
+  doc.defaultView.addEventListener("storage", event => {
+    if (event.key !== reminderStorageKey(scope())) return;
+    if (dialog.open) render();
+    else updateBell();
+  });
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    dismiss();
+  });
   dialog.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) {
       const rect = dialog.getBoundingClientRect();
-      if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+      if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dismiss();
       return;
     }
-    if (button.hasAttribute("data-close")) return dialog.close();
+    if (button.hasAttribute("data-close")) return dismiss();
     if (button.hasAttribute("data-ack")) {
       if (!openedFor || openedFor !== scope()) return dialog.close();
-      const keys = [...seen(), ...items.map(key)].slice(-100);
-      try { doc.defaultView.localStorage.setItem(storageKey(), JSON.stringify(keys)); }
-      catch { return; }
-      updateBell();
+      acknowledge(items);
       render();
       dialog.querySelector("[data-close]").focus();
       return;
@@ -143,6 +173,7 @@ export function bindCoachTools(options) {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     items = [];
+    viewed.clear();
     openedFor = "";
     results.replaceChildren();
   });
@@ -151,7 +182,7 @@ export function bindCoachTools(options) {
     if (event.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      dialog.close();
+      dismiss();
       return;
     }
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;

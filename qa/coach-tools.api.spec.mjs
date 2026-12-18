@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { getCoachResults, getHomeReminders } from "../src/modules/platform/coach-search.mjs";
+import { createReminderHistory, reminderStorageKey } from "../src/modules/platform/coach-reminders.mjs";
 
 function setup(ids) {
   const active = {
@@ -121,4 +122,80 @@ test("The bell reads assigned open staff tasks and upcoming visible events indep
   expect(getHomeReminders(api).map(r => r.title)).toEqual(expected);
   active.workspaces = [{ id: "schedule" }];
   expect(getHomeReminders(api)).toEqual([]);
+});
+
+function reminderFixture() {
+  const values = new Map();
+  const localStorage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const scope = JSON.stringify(["coach", "team"]);
+  const history = createReminderHistory({ localStorage });
+  return { localStorage, scope, history };
+}
+
+test("The bell remembers individual events and preserves old acknowledgements without silencing a replacement", () => {
+  const { api } = setup(["home", "schedule"]);
+  const { localStorage, scope, history } = reminderFixture();
+  const event = { id: "one", date: "2026-08-15", time: "14:00", type: "training", title: "Staff training" };
+  const events = [event, { ...event, id: "two", title: "Other training" }];
+  api.getSchedule = () => ({ events });
+  const previous = JSON.stringify(["date", event.date, event.time]);
+  localStorage.setItem(reminderStorageKey(scope), JSON.stringify([previous, previous]));
+  const unread = () => history.unread(scope, getHomeReminders(api));
+  expect(unread().map(row => row.eventId)).toEqual(["two"]);
+  history.acknowledge(scope, unread(), event.date);
+  expect(unread()).toEqual([]);
+  event.title = "Edited title";
+  events.reverse();
+  expect(unread()).toEqual([]);
+  event.time = "16:00";
+  expect(unread().map(row => row.eventId)).toEqual(["one"]);
+  history.acknowledge(scope, unread(), event.date);
+  events.push({ ...event, id: "three", time: "14:00", title: "New entry" });
+  expect(unread().map(row => row.eventId)).toEqual(["three"]);
+  expect(localStorage.getItem(reminderStorageKey(scope))).not.toContain("training");
+});
+
+test("Reading the next three does not page through the calendar or mark later arrivals", () => {
+  const { api } = setup(["home", "schedule"]);
+  const { scope, history } = reminderFixture();
+  const events = [16, 17, 18, 19].map(day => ({
+    id: String(day), date: "2026-08-" + day, title: "Training", type: "training",
+  }));
+  api.getSchedule = () => ({ events });
+  const unread = () => history.unread(scope, getHomeReminders(api));
+  const visible = unread();
+  expect(visible).toHaveLength(3);
+  events.push({ ...events[0], id: "new", date: "2026-08-15" });
+  history.acknowledge(scope, visible, "2026-08-15");
+  expect(unread().map(row => row.eventId)).toEqual(["new"]);
+  history.acknowledge(scope, unread(), "2026-08-15");
+  expect(unread()).toEqual([]);
+  events.pop();
+  expect(unread()).toEqual([]);
+});
+
+test("Task receipts stay unique beyond 100 entries and isolated by account and team", () => {
+  const { localStorage, scope, history } = reminderFixture();
+  const rows = Array.from({ length: 105 }, (_, index) => ({ type: "task", id: String(index), keywords: "" }));
+  history.acknowledge(scope, rows, "2026-08-15");
+  history.acknowledge(scope, rows, "2026-08-15");
+  expect(JSON.parse(localStorage.getItem(reminderStorageKey(scope)))).toHaveLength(rows.length);
+  const reloaded = createReminderHistory({ localStorage });
+  expect(reloaded.unread(scope, rows)).toEqual([]);
+  expect(reloaded.unread(JSON.stringify(["other", "team"]), rows)).toEqual(rows);
+  expect(reloaded.unread(JSON.stringify(["coach", "other"]), rows)).toEqual(rows);
+  expect(reloaded.unread("", rows)).toEqual([]);
+  const next = { type: "task", id: "new", keywords: "" };
+  expect(reloaded.unread(scope, [...rows, next, next])).toEqual([next]);
+});
+
+test("Blocked storage keeps the bell quiet in the current tab without dropping new tasks", () => {
+  const history = createReminderHistory({ get localStorage() { throw Error("Storage disabled"); } });
+  const first = { type: "task", id: "a", keywords: "" };
+  const next = { ...first, id: "b" };
+  history.acknowledge("coach", [first], "2026-08-15");
+  expect(history.unread("coach", [first, next])).toEqual([next]);
 });

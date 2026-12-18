@@ -18,6 +18,7 @@ export function renderPlayerHeaderActions(state, options = {}) {
         ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Match halves" aria-label="Match halves">${playerHeaderIcon("calendarDays")}</button>` : ""}
       ${state.fsPlayer?.mode === "code" && state.canEdit && isTraining(state)
         ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Exercises & pitches" aria-label="Exercises & pitches">${playerHeaderIcon("calendarDays")}</button>` : ""}
+      ${hasVideo ? `<button type="button" class="video-analysis-player-header-button" data-fs-motion title="Body Motion &amp; 3D" aria-label="Body Motion &amp; 3D" aria-haspopup="dialog">${playerHeaderIcon("personStanding")}</button>` : ""}
       ${hasVideo ? renderCameraLayouts(state) : ""}
       ${renderMediaProductionToggle(state)}
       <button type="button" id="video-analysis-player-settings-trigger" class="video-analysis-player-header-button" data-video-analysis-player-settings popovertarget="video-analysis-player-settings-menu" aria-label="Settings" title="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="video-analysis-player-settings-menu">

@@ -411,11 +411,15 @@ function normalizedLocalTrack(artifact = {}, prompt = {}, result = {}, options =
   });
 }
 
+// Never use a filename (or a video id) to identify bytes on a reconnected camera.
+const originals = new WeakMap();
+
 async function runLocalTrackingJob(options = {}, values = {}) {
   const win = options.win || window;
   const fetcher = win.fetch?.bind(win) || fetch;
   const file = getLocalVideoFile(options.videoRef);
-  const requestedSourceId = String(options.sourceArtifactId || "").trim();
+  const cached = options.reuseOriginal && !options.sourceArtifactId && originals.get(file);
+  let requestedSourceId = String(options.sourceArtifactId || cached?.id || "").trim();
   if (!file && !requestedSourceId) throw new Error("Reconnect the original local video before tracking objects.");
   const baseUrl = localVideoBridgeBaseUrl(win);
   const { session, payload: capabilityPayload } = await readTrackingCapabilities(baseUrl, fetcher, options.signal);
@@ -435,6 +439,8 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   };
   let { response, payload: queued } = await queueTrackingJob(request);
   if (!response.ok && requestedSourceId && file && [404, 409, 410].includes(response.status)) {
+    originals.delete(file);
+    requestedSourceId = "";
     ({ response, payload: queued } = await queueTrackingJob({ ...request, sourceArtifactId: "" }));
   }
   if (!response.ok || !queued.statusUrl) throw new Error(queued.error || "The local tracking job could not be started.");
@@ -445,6 +451,13 @@ async function runLocalTrackingJob(options = {}, values = {}) {
     const artifactResponse = await fetcher(result.trackingUrl, { signal: options.signal });
     const artifact = await responseJson(artifactResponse);
     if (!artifactResponse.ok) throw new Error(artifact.error || "The local tracking artifact could not be opened.");
+    if (cached && requestedSourceId && result.sourceSha256 !== cached.sha) {
+      originals.delete(file);
+      throw new Error("Original video changed. Retry tracking.");
+    }
+    if (options.reuseOriginal && file && result.sourceArtifactId && /^[a-f0-9]{64}$/.test(result.sourceSha256)) {
+      originals.set(file, { id: result.sourceArtifactId, sha: result.sourceSha256 });
+    }
     return { artifact, requestedSourceId, result };
   } catch (error) {
     if (options.signal?.aborted) await cancelLocalTrackingJob(queuedJob, win).catch(() => false);

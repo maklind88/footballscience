@@ -1,4 +1,5 @@
 import { renderClipFilters } from "./components/ClipFilters.js";
+import { openVideoMotion } from "./timeline/videoMotion.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
@@ -3286,6 +3287,7 @@ export function resetVideoAnalysisRuntimeForTests() {
   runtime?.clipBrowser?.cancel();
   runtime?.timelineRowOrder?.dispose();
   runtime?.timelineClipEditor?.close();
+  runtime?.motionDialog?.close();
   clearToastDismissTimer(runtime);
   void runtime?.collaborationRuntime?.dispose?.();
   void runtime?.mediaRuntime?.dispose?.();
@@ -4569,6 +4571,14 @@ export function handleClick(event, context = {}) {
     return true;
   }
   if (handlePlayerHeaderClick(event, getRoot(context))) return true;
+  if (target.closest("[data-fs-motion]")) {
+    if (!run.motionDialog?.open) {
+      const modal = openVideoMotion(getRoot(context), run.store, () => run.context || context);
+      run.motionDialog = modal;
+      modal.addEventListener("close", () => { if (run.motionDialog === modal) run.motionDialog = null; }, { once:true });
+    }
+    return true;
+  }
   if (run.mediaRuntime.controller.handleClick(event)) return true;
   if (run.spatialRuntime.controller.handleClick(event)) return true;
   if (run.trackingRuntime.controller.handleClick(event)) return true;
@@ -6331,7 +6341,7 @@ export function handleKeydown(event, context = {}) {
   if (!isAnalysisRoomWorkspaceActive(context)) return false;
   const run = ensureRuntime(context);
   // A native modal owns its keys, including Escape, Space, Enter and Tab.
-  if (run.timelineClipEditor?.isOpen()) return false;
+  if (run.timelineClipEditor?.isOpen() || run.motionDialog?.open) return false;
   const root = getRoot(context);
   if (root.ownerDocument.querySelector(".fs-training-editor[open]")) return false;
   if (eventElement(event)?.closest?.("#fs-timeline-staff") || root.querySelector("#fs-timeline-staff:popover-open")) return false;

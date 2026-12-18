@@ -1,6 +1,6 @@
 import * as THREE from "../../../vendor/three-r180/three.module.min.js";
 
-export function createPitchScene(host, length, width) {
+export function createPitchScene(host, length, width, training=false) {
   const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
   renderer.setPixelRatio(Math.min(2, host.ownerDocument.defaultView.devicePixelRatio));
   host.prepend(renderer.domElement);
@@ -28,12 +28,15 @@ export function createPitchScene(host, length, width) {
   for (let i=0; i<18; i++) {
     mesh(new THREE.BoxGeometry(length/18+.01,.1,width),i%2 ? 0x398654 : 0x418f5b,-L+(i+.5)*length/18,-.05,0);
   }
-  line(0,0,.18,width);
-  ring(0,0,9.15,.18);
-  ring(0,0,.28,.28);
+  if (!training) {
+    line(0,0,.18,width);
+    ring(0,0,9.15,.18);
+    ring(0,0,.28,.28);
+  }
   for (const sign of [-1,1]) {
     line(0,sign*W,length,.18);
     line(sign*L,0,.18,width);
+    if (training) continue;
     for (const [depth,half] of [[16.5,20.16],[5.5,9.16]]) {
       line(sign*(L-depth),0,.18,half*2);
       for (const side of [-1,1]) line(sign*(L-depth/2),side*half,depth,.18);

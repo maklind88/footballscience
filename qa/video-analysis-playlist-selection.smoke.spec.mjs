@@ -54,6 +54,31 @@ async function setup(page, { media = false, canEdit = true } = {}) {
   }
 }
 
+test("Body Motion opens at the playhead, seeks the entire original and never writes a tag", async ({ page }) => {
+  await setup(page, {media:true});
+  const saves=()=>page.evaluate(()=>window.__videoAnalysisRequests.filter(r=>r.action?.startsWith("save")).length);
+  const before=await saves();
+  await page.locator("[data-video-analysis-video]").evaluate(v=>{v.pause();v.currentTime=2;});
+  await page.locator("[data-fs-motion]").click();
+  const modal=page.locator("dialog.fs-video-motion");
+  const start=modal.getByLabel("Go to video time");
+  await expect(start).toHaveValue("0:00:02");
+  await expect(modal.locator("[data-player-pair-status]")).toHaveText("Body Motion is not installed in FS Companion");
+  await modal.getByLabel("Next interval").click();
+  await expect(start).toHaveValue("0:00:03");
+  await expect(modal.getByLabel("Analysis time")).toHaveAttribute("max","6000");
+  await start.fill("0:01");
+  await start.press("Enter");
+  await expect(start).toHaveValue("0:00:01");
+  await modal.getByLabel("Analysis length").selectOption("15");
+  await expect(start).toHaveValue("0:00:00");
+  await page.setViewportSize({width:390,height:758});
+  expect(await modal.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  expect(await saves()).toBe(before);
+});
+
 test("3D never substitutes simulated players for a missing original video", async ({ page }) => {
   await setup(page);
   await row(page,"High Press").dblclick();

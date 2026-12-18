@@ -142,16 +142,27 @@ export async function createLocalVideoReference(file, win = window) {
     playbackCompatibility,
     objectUrl,
   });
-  localVideoFiles.set(reference.localVideoIdentifier, file);
+  // Two cameras can produce files with identical metadata. Only their
+  // object URLs identify the exact connections within this browser session.
+  const connections = localVideoFiles.get(reference.localVideoIdentifier) || new Map();
+  connections.set(reference.objectUrl, file);
+  localVideoFiles.set(reference.localVideoIdentifier, connections);
   return reference;
 }
 
 export function getLocalVideoFile(reference = {}) {
   if (typeof File !== "undefined" && reference.file instanceof File) return reference.file;
-  return localVideoFiles.get(reference.localVideoIdentifier) || null;
+  const connections = localVideoFiles.get(reference.localVideoIdentifier);
+  if (reference.objectUrl?.startsWith("blob:")) return connections?.get(reference.objectUrl) || null;
+  return connections?.size === 1 ? connections.values().next().value : null;
 }
 
 export function revokeLocalVideoReference(reference, win = window) {
   if (reference?.objectUrl?.startsWith("blob:")) win.URL.revokeObjectURL(reference.objectUrl);
-  if (reference?.localVideoIdentifier) localVideoFiles.delete(reference.localVideoIdentifier);
+  const connections = localVideoFiles.get(reference?.localVideoIdentifier);
+  const originalUrl = reference?.objectUrl?.startsWith("blob:") && reference.objectUrl;
+  if (connections && (originalUrl || connections.size === 1)) {
+    connections.delete(originalUrl || connections.keys().next().value);
+    if (!connections.size) localVideoFiles.delete(reference.localVideoIdentifier);
+  }
 }

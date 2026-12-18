@@ -2,6 +2,7 @@ import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { createReplayVideo, drawReplayCrop } from "./replaySourceVideo.js";
 import { pairDistanceLabel } from "../services/playerPairCalibrationService.js";
+import { openMotionCalibration } from "./motionCalibrationDialog.js";
 
 const views = { Tactical:[0,.78], "Behind goal":[-Math.PI/2,.46], Overhead:[0,Math.PI/2-.001] };
 const button = (key,label,glyph) => `<button type="button" data-action="${key}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
@@ -18,6 +19,7 @@ export function openPitchReplay(doc, source) {
   panel.innerHTML = `<header><div><strong>3D replay</strong><small>${source.single ? "Body Motion" : "Two-player tracking"}</small></div>
     <div role="group" aria-label="Camera perspective">${Object.keys(views).map(name =>
       `<button type="button" data-view="${name}" aria-pressed="${name === initial}">${name}</button>`).join("")}</div>
+    <button type="button" data-action="calibrate" disabled>Calibrate pitch</button>
     ${button("close","Close 3D replay","x")}</header>
     <div class="fs-replay-stage">
       <main><output hidden></output><p role="status">Loading 3D...</p></main>
@@ -38,31 +40,45 @@ export function openPitchReplay(doc, source) {
   const play = panel.querySelector('[data-action="play"]');
   let angle = portrait ? Math.PI/2 : 0, elevation = views[initial][1], zoom = 1, scene, profile, createScene, dimensions;
   rotate.value = angle*180/Math.PI;
-  const frame = ms => source.frame(ms,profile);
+  const calibrate = panel.querySelector('[data-action="calibrate"]');
+  let registration, currentVideo, calibrationDialog;
+  const observed = [];
+  const frame = (ms,plane) => source.frame(ms,profile,plane);
   play.disabled = time.disabled = true;
   function draw(ms, video) {
     if (!createScene || !panel.open) return;
     time.value = ms;
     panel.querySelector("time").textContent = formatVideoTime(ms-startMs);
-    const data = video && frame(ms);
+    currentVideo = video;
+    calibrate.disabled = !video;
+    const plane = video && registration?.(video);
+    const data = video && frame(ms,plane);
     if (crop) drawReplayCrop(crop,video,data);
     const ready = !!data?.positions;
     status.hidden = ready;
     label.hidden = true;
     if (!ready) {
+      observed.length = 0;
       panel.querySelector("small").textContent = source.single ? "Body Motion" : "Two-player tracking";
       status.textContent = !video ? "Seeking..." : data?.point ? "Pitch calibration unavailable here" : "No reliable calibrated positions here";
+      if (video && registration) status.textContent = !plane ? "Landmarks lost · Recalibrate" : "No reliable player inside the calibrated area";
       scene?.draw([],[],{angle,elevation,zoom,distance:false});
       return;
     }
-    const size = [data.length,data.width];
+    const size = [data.length,data.width,!!data.training];
     if (!scene || size.some((v,i) => v !== dimensions[i])) {
       scene?.dispose();
       dimensions = size;
       scene = createScene(host,...size);
     }
     const history = [];
-    if (runs.checked) {
+    if (data.assisted) {
+      // Never project a historical player with the current camera transform.
+      if (observed.length && (observed[0].ms>ms || ms-observed[0].ms>180)) observed.length=0;
+      if (!observed.length || ms-observed[0].ms>=80) observed.unshift({ms,positions:data.positions});
+      while (observed.at(-1)?.ms < ms-2000) observed.pop();
+      if (runs.checked) history.push(...observed.map(item=>item.positions));
+    } else if (runs.checked) {
       for (let t=ms; t>=Math.max(startMs, ms-2000); t-=100) {
         const sample = frame(t);
         if (!sample?.positions || data.estimated !== sample.estimated || sample.width !== data.width || sample.length !== data.length) break;
@@ -96,6 +112,15 @@ export function openPitchReplay(doc, source) {
     if (!btn) return;
     const action = btn.dataset.action;
     if (action === "close") return panel.close();
+    if (action === "calibrate" && currentVideo && !currentVideo.seeking && source.isCurrent()) {
+      player.pause();
+      calibrationDialog = openMotionCalibration(currentVideo, locate => {
+        observed.length=0;
+        registration=locate;
+        player.update();
+      });
+      return;
+    }
     if (action === "play") return player?.toggle();
     if (action === "in" || action === "out") zoom = Math.max(.65,Math.min(4,zoom*(action === "in" ? 1.25 : .8)));
     const view = action === "reset" ? initial : btn.dataset.view;
@@ -115,7 +140,7 @@ export function openPitchReplay(doc, source) {
   };
   const observer = new win.ResizeObserver(() => player?.update());
   observer.observe(host);
-  panel.onclose = () => { player?.dispose(); observer.disconnect(); scene?.dispose(); panel.remove(); };
+  panel.onclose = () => { calibrationDialog?.close(); player?.dispose(); observer.disconnect(); scene?.dispose(); panel.remove(); };
   Promise.all([import("./pitchScene.js"), Promise.resolve(source.profile).catch(() => null)]).then(([module, calibration]) => {
     if (!panel.open) return;
     profile = calibration;

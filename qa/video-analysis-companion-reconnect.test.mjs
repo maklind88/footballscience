@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createLocalVideoReference, revokeLocalVideoReference } from "../src/modules/video-analysis/services/localVideoBridgeService.js";
 import { inspectLocalTrackingProvider, trackLocalObjects } from "../src/modules/video-analysis/services/localTrackingService.js";
 
 let port = 48030;
@@ -66,5 +67,37 @@ test("the Companion capability check retries 401 only once and does not retry 40
     app.deny(denial);
     assert.equal((await inspectLocalTrackingProvider(app.win)).batchAvailable, false);
     assert.equal(app.calls.length, requests);
+  }
+});
+
+test("multiple windows reuse only the exact file, retry expired references and reject changed bytes", async () => {
+  const { win } = companion();
+  Object.assign(win,{URL,document:{createElement:()=>({canPlayType:()=>"probably"})}});
+  const first = new File(["avc1"],"match.mp4",{type:"video/mp4",lastModified:1});
+  const second = new File(["avc2"],"match.mp4",{type:"video/mp4",lastModified:1});
+  const sources = await Promise.all([first,second].map(file=>createLocalVideoReference(file,win)));
+  const requests = [];
+  const fetch = win.fetch;
+  let expired=false, hash="a".repeat(64);
+  win.fetch = async (url,opts) => {
+    if (url.endsWith("/jobs/track-objects")) {
+      requests.push(opts.body || opts.headers["x-football-science-tracking-source-id"]);
+      if (expired && !opts.body) return Response.json({},{status:404});
+    }
+    if (url.endsWith("/jobs/pair")) return Response.json({job:{status:"succeeded",result:{
+      sourceSha256:hash, sourceArtifactId:"prior",trackingUrl:new URL("/tracking/pair.json",url).href,
+    }}});
+    return fetch(url,opts);
+  };
+  const analyze = i=>trackLocalObjects({win,prompts,clipId:"clip",videoId:"video",videoRef:sources[i],reuseOriginal:true});
+  try {
+    await analyze(0); await analyze(0); await analyze(1);
+    expired=true;
+    await analyze(0);
+    assert.deepEqual(requests,[first,"prior",second,"prior",first]);
+    expired=false; hash="b".repeat(64);
+    await assert.rejects(analyze(0),/Original video changed/);
+  } finally {
+    sources.forEach(source=>revokeLocalVideoReference(source,win));
   }
 });

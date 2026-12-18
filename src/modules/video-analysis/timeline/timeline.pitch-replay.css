@@ -34,6 +34,34 @@ dialog.fs-pitch-replay[open] { display:grid; grid-template-rows:auto minmax(0,1f
 .fs-pitch-replay input[type=range] { min-width:0; flex:1; width:auto; }
 .fs-pitch-replay label { display:flex; gap:4px; align-items:center; }
 .fs-pitch-replay time { min-width:62px; font-variant-numeric:tabular-nums; }
+.fs-motion-calibration {
+  width:calc(100% - 16px); height:calc(100dvh - 16px); max-width:none; max-height:none;
+  margin:auto; padding:0; border:0; border-radius:8px; background:#101d23; color:white;
+  font:600 13px/1.35 system-ui; color-scheme:dark;
+}
+.fs-motion-calibration::backdrop { background:#06121ad9; }
+.fs-motion-calibration[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.fs-motion-calibration :is(header,footer,label) { display:flex; align-items:center; gap:8px; color:white; flex-wrap:wrap; }
+.fs-motion-calibration :is(header,footer) { padding:8px; background:#192329; }
+.fs-motion-calibration :is(strong,output) { flex:1; }
+.fs-motion-calibration :is(button,select,input) {
+  color:white; background:#253840; border:1px solid #48606c; border-radius:5px;
+  height:34px; width:auto; min-width:0; font:inherit; padding:0 8px;
+}
+.fs-motion-calibration input { width:84px; }
+.fs-motion-calibration button { display:grid; place-items:center; cursor:pointer; }
+.fs-motion-calibration footer button:last-child { background:#106750; border-color:#73d4bd; }
+.fs-motion-calibration :disabled { opacity:.55; cursor:default; }
+.fs-motion-calibration>div { min-width:0; min-height:0; overflow:hidden; display:grid; place-items:center; }
+.fs-motion-calibration canvas { display:block; cursor:crosshair; touch-action:none; }
+@media (max-width:660px) {
+  .fs-motion-calibration { font-size:11px; }
+  .fs-motion-calibration input { width:68px; }
+  .fs-motion-calibration header button { order:-1; }
+  .fs-motion-calibration output { flex-basis:48%; }
+  .fs-motion-calibration footer select { flex:1 1 72%; }
+  .fs-pitch-replay [data-action=calibrate] { font-size:11px; }
+}
 @media (max-width:660px) {
   .fs-replay-stage { flex-direction:column; }
   .fs-replay-stage aside { flex-basis:34%; }

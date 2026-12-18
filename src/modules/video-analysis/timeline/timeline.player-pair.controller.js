@@ -13,7 +13,7 @@ import { loadPairCalibration, estimatedPairDistance, pairDistanceLabel } from ".
 export function playerPairContext(state, clipId, range, context = {}) {
   const reference = activeMediaReference(state);
   const angle = activeMediaAngle(state);
-  const sourceRange = clipPreviewRange(state, range.startMs, range.endMs, reference?.durationMs);
+  const sourceRange = clipPreviewRange(state, range.startMs, range.endMs, range.sourceDurationMs ?? reference?.durationMs);
   const file = reference ? getLocalVideoFile(reference) : null;
   if (!file || !sourceRange || reference?.playbackWindow || reference?.playbackProxy) return null;
   const scope = buildLocalVideoHandleIdentity(state, context, { reference });
@@ -39,6 +39,7 @@ export function createPlayerPairCache() {
 }
 
 export function createPlayerPairController({ dialog, clipId, getState, getRange, getContext = () => ({}), cache, bodyCache,
+  onBusy, onResult,
   inspect = inspectLocalTrackingProvider, track = trackLocalObjects, analyzeBody = trackLocalBodyReplay, loadCalibration = loadPairCalibration }) {
   const win = dialog.ownerDocument.defaultView;
   const video = dialog.querySelector("[data-video-analysis-clip-preview]");
@@ -71,6 +72,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   function clearWork() {
     epoch += 1;
     job?.abort(); job = null;
+    onBusy?.(false);
     checking = false; pointer = null; boxes = []; promptAtMs = null;
     calibration = null;
     setSelecting(false);
@@ -169,6 +171,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     const current = epoch;
     const controller = new win.AbortController();
     job = controller;
+    onBusy?.(true);
     const state = getState(), range = getRange();
     const sourcePromptAtMs = video.currentTime * 1000;
     // A real sample after the visible end brackets the final frames; no extrapolation.
@@ -184,6 +187,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     status(body ? "Analyzing player" : "Tracking 0%"); paint();
     try {
       const request = { clipId, videoId: state.video?.id, videoRef: activeContext.reference, win, signal: controller.signal,
+        reuseOriginal: true,
         onProgress(progress) {
           if (disposed || current !== epoch) return;
           const stage = body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player") : "Tracking";
@@ -202,6 +206,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
         if (!result.frames?.length) throw new Error("No reliable joints. Select a clearer player.");
         motion = result; boxes = [];
         bodyCache?.set(activeContext, result);
+        onResult?.("body");
         video.currentTime = sourcePromptAtMs / 1000;
         if (replayAfterSelection) showReplay(activeContext, null, motion);
         return;
@@ -215,13 +220,14 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       }
       tracks = result; boxes = [];
       cache?.set(activeContext, tracks);
+      onResult?.("pair");
       void prepareCalibration(tracks, current);
       video.currentTime = sourcePromptAtMs / 1000;
       if (replayAfterSelection) showReplay(activeContext, tracks, null);
     } catch (error) {
       if (!disposed && current === epoch && error.name !== "AbortError") status(error.message || "Tracking failed. Retry.");
     } finally {
-      if (!disposed && current === epoch) { job = null; paint(); }
+      if (!disposed && current === epoch) { job = null; onBusy?.(false); paint(); }
     }
   }
 
@@ -285,8 +291,8 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     pitchDialog = openPitchReplay(dialog.ownerDocument, {
       range, at, isCurrent, file:source.file, sourceRange:source.sourceRange, single:!!single,
       profile:loadCalibration(track.metadata.localSourceSha256, win),
-      frame: (ms, profile) => (single ? bodyReplayFrame : pairReplayFrame)(
-        getState(), single || pair, profile, source.angle?.id || "", video, ms),
+      frame: (ms, profile, plane) => (single ? bodyReplayFrame : pairReplayFrame)(
+        getState(), single || pair, profile, source.angle?.id || "", video, ms, plane),
       onClose: seconds => { if (isCurrent()) video.currentTime = seconds; },
     });
   }
@@ -317,5 +323,6 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   listen(video, "emptied", () => { if (enabled) { hide(); tracks = null; } });
   const observer = new win.ResizeObserver(paint);
   observer.observe(canvas);
-  return { dispose() { disposed = true; pitchDialog?.close(); hide(); events.abort(); observer.disconnect(); } };
+  return { hide, get selecting() { return selecting || checking; },
+    dispose() { disposed = true; pitchDialog?.close(); hide(); events.abort(); observer.disconnect(); } };
 }

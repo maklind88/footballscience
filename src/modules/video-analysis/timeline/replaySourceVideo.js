@@ -55,7 +55,7 @@ export function createReplayVideo(panel, source, controls) {
   });
   video.src = url;
   return {
-    seek, update,
+    seek, update, pause,
     toggle() {
       if (!video.paused) return pause();
       if (video.currentTime*1000 >= end-2) seek(startMs);

@@ -276,7 +276,7 @@
 
 .video-analysis-clip-comparison__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -307,6 +307,71 @@
 
 .video-analysis-clip-comparison article > button {
   justify-self: start;
+}
+
+.fs-compare-frame {
+  display:grid;
+  place-items:center;
+  position:relative;
+  aspect-ratio:16/9;
+  min-height:140px;
+  width:100%;
+  overflow:hidden;
+  background:#101618;
+  color:white;
+  border-radius:5px;
+  text-align:center;
+}
+.fs-compare-frame video { position:absolute; width:100%; height:100%; object-fit:contain; }
+.fs-compare-frame > span {
+  position:absolute;
+  left:8px;
+  top:8px;
+  background:#09141ce0;
+  padding:4px 6px;
+  border-radius:4px;
+  font-size:11px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.fs-compare-frame [hidden] { display:none; }
+.fs-compare-frame > div { padding:30px 10px 10px; font-size:12px; }
+.fs-compare-frame p { margin:0 0 6px; }
+.video-analysis-clip-comparison article:has(video:not([hidden])) > button { display:none; }
+.video-analysis-clip-comparison article > label { display:flex; gap:6px; align-items:center; font-weight:600; font-size:12px; }
+.video-analysis-clip-comparison article > label input { width:86px; padding:5px; border-radius:5px; border:1px solid #cbd6ce; }
+.fs-compare-controls {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  background:#192429;
+  padding:8px;
+  gap:8px;
+  color:white;
+  border-radius:5px;
+  font-variant-numeric:tabular-nums;
+  font-size:12px;
+}
+.fs-compare-controls input { flex:1; min-width:70px; accent-color:#79d4b5; }
+.fs-compare-controls button, .fs-compare-controls select {
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  color:white;
+  border:1px solid #51616b;
+  background:#26363d;
+  cursor:pointer;
+  border-radius:5px;
+}
+.fs-compare-controls button:first-child { background:#116048; }
+.fs-compare-controls select { width:76px; }
+.fs-compare-controls button:disabled { opacity:.5; cursor:default; }
+.video-analysis-clip-comparison [role=alert]:empty { display:none; }
+@media (max-width:700px) {
+  .video-analysis-clip-comparison__grid { grid-template-columns:minmax(0,1fr); }
+  .fs-compare-controls input { flex-basis:100%; order:-1; }
+  .fs-compare-controls { gap:4px; }
 }
 
 .video-analysis-clip-library-groups {

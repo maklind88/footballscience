@@ -4,6 +4,7 @@ import {
   clipLibraryGroupBy,
   clipLibraryGroupModes,
   clipStartMs,
+  clipEndMs,
   playerEntries,
 } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
@@ -122,7 +123,7 @@ function renderOrganizer(count, clipCount, browse = {}) {
       </div>
       <div>
         <button type="button" data-video-analysis-clip-library-play-selected ${count ? "" : "disabled"}>${playerHeaderIcon("play")}Play selected</button>
-        <button type="button" data-video-analysis-clip-library-compare ${count > 1 ? "" : "disabled"}>Compare</button>
+        <button type="button" data-video-analysis-clip-library-compare title="Compare 2 to 4 clips" ${count > 1 && count <= 4 ? "" : "disabled"}>${count > 4 ? "Compare (2-4)" : "Compare"}</button>
         <button type="button" data-video-analysis-clip-library-create-playlist ${count ? "" : "disabled"}>Create playlist</button>
         <button type="button" data-video-analysis-clip-library-build-report ${count ? "" : "disabled"}>Build report</button>
         <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Clear selection" title="Clear selection" data-video-analysis-clip-library-clear-selected ${count ? "" : "disabled"}>${playerHeaderIcon("x")}</button>
@@ -134,28 +135,46 @@ function renderOrganizer(count, clipCount, browse = {}) {
 function renderComparison(state = {}, clips = []) {
   if (state.clipLibrary?.outputMode !== "comparison") return "";
   const selected = selectedClipIds(state);
-  const comparisonClips = clips.filter((clip) => selected.has(String(clip.id || ""))).slice(0, 4);
-  if (comparisonClips.length < 2) return "";
+  const comparisonClips = clips.filter((clip) => selected.has(String(clip.id || "")));
+  if (comparisonClips.length < 2 || comparisonClips.length > 4) return "";
   return `
     <section class="video-analysis-clip-comparison" aria-label="Selected clip comparison">
       <header>
         <div>
           <p class="video-analysis-kicker">Comparison</p>
-          <strong>${escapeHtml(`${comparisonClips.length} clips aligned by start time`)}</strong>
+          <strong>${comparisonClips.length} clips</strong>
         </div>
-        <button type="button" data-video-analysis-clip-library-close-output>Close</button>
+        <button type="button" data-video-analysis-clip-library-close-output title="Close comparison" aria-label="Close comparison">${playerHeaderIcon("x")}</button>
       </header>
       <div class="video-analysis-clip-comparison__grid">
-        ${comparisonClips.map((clip) => `
-          <article>
-            <span>${escapeHtml(`${formatVideoTime(clip.startMs || clip.start_ms)} - ${formatVideoTime(clip.endMs || clip.end_ms)}`)}</span>
+        ${comparisonClips.map((clip, i) => `
+          <article data-compare-clip="${escapeHtml(clip.id)}">
+            <div class="fs-compare-frame">
+              <video preload="metadata" muted playsinline aria-label="Clip ${"ABCD"[i]}" hidden></video>
+              <span>${"ABCD"[i]} · ${formatVideoTime(clipStartMs(clip))} - ${formatVideoTime(clipEndMs(clip))}</span>
+              <div><p role="status">Connecting video...</p>
+                <input type="file" accept="video/*" hidden>
+                <button type="button" data-compare-connect hidden>Reconnect local file</button>
+              </div>
+            </div>
             <strong>${escapeHtml(clipTitle(clip))}</strong>
+            <small>${escapeHtml(clip.matchTitle || clip.videoTitle || "")}</small>
             <small>${escapeHtml(`${primaryPlayerLabel(clip)} · ${clipOutcome(clip)}`)}</small>
             ${renderPrinciples(clip)}
+            <label>Start +<input type="number" min="0" step="0.001" value="0" aria-label="Start offset ${"ABCD"[i]} in seconds">s</label>
             ${renderClipSourceAction(clip, state)}
           </article>
         `).join("")}
       </div>
+      <div class="fs-compare-controls">
+        <button type="button" data-compare-play disabled title="Play together" aria-label="Play together">${playerHeaderIcon("play")}</button>
+        <button type="button" data-compare-replay disabled title="Replay together" aria-label="Replay together">${playerHeaderIcon("refreshCw")}</button>
+        <input type="range" data-compare-clock disabled aria-label="Comparison time" min="0" value="0">
+        <output></output>
+        <select aria-label="Comparison speed">${[0.25,0.5,1,1.5,2].map(n=>`<option value="${n}" ${n === 1 ? "selected" : ""}>${n}x</option>`).join("")}</select>
+        <button type="button" data-compare-reset title="Reset offsets" aria-label="Reset offsets">${playerHeaderIcon("undo2")}</button>
+      </div>
+      <small role="alert"></small>
     </section>
   `;
 }

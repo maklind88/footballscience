@@ -6,6 +6,7 @@ import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from
 import { clipLibraryFacetPatch, closeClipLibraryFacet, preserveClipLibraryFacet } from "./controllers/clipLibraryFacetControls.js";
 import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFilterDialog.js";
 import { openClipLibraryPlayerShare } from "./controllers/clipLibraryPlayerShare.js";
+import { bindClipComparison } from "./controllers/clipComparison.js";
 import { createClipLibraryBrowseController } from "./controllers/clipLibraryBrowseController.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
 import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
@@ -1722,6 +1723,7 @@ function paint(root, state) {
   const activeTabId = activeAnalysisRoomTab(state);
   const sourceClips = activeTabId === "match-report" ? clipsForClipLibrary(state) : state.clips || [];
   const displayState = { ...state, clips: sourceClips, allClips: sourceClips };
+  runtime?.disposeComparison?.();
   syncFsPlayerGestureContainment(context, state);
   root.innerHTML = `
     <section class="analysis-room-shell">
@@ -1850,6 +1852,8 @@ function paint(root, state) {
     if (video.readyState >= 1) markNativePlaybackReady(video);
   }
   setupClipLibraryPreview(root, displayState);
+  if (runtime) runtime.disposeComparison = bindClipComparison(root, displayState,
+    () => runtime?.store.getState() || {}, () => runtime?.context || context);
   runtime?.mediaRuntime?.controller.camera.afterPaint(cameraFocus);
   if (activeTabId === "presentation") thumbnails(context).ensureThumbnails();
 }
@@ -3277,6 +3281,7 @@ export function render(context = {}) {
 export function resetVideoAnalysisRuntimeForTests() {
   runtime?.staffSync?.stop();
   runtime?.clipBrowser?.cancel();
+  runtime?.disposeComparison?.();
   runtime?.timelineRowOrder?.dispose();
   runtime?.timelineClipEditor?.close();
   runtime?.motionDialog?.close();
@@ -5563,7 +5568,7 @@ export function handleClick(event, context = {}) {
         ...(state.clipLibrary || {}),
         outputMode: "comparison",
       },
-      message: "Comparison opened.",
+      message: "",
     }));
     return true;
   }

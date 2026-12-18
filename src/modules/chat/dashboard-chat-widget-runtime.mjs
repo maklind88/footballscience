@@ -1,6 +1,6 @@
 import { atChatBottom, captureChatAnchor, createChatViewport, getChatUnreadByThread, resolveChatAnchor } from "./chat-viewport.mjs";
 import { filterDashboardChatDirectCreateUsers } from "./chat-direct-create.mjs";
-import { syncDashboardChatComposerAction } from "./chat-composer-actions.mjs";
+import { resizeDashboardChatComposer, syncDashboardChatComposerAction } from "./chat-composer-actions.mjs";
 import { syncDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 
 export function filterDashboardChatInbox(root, value = "") {
@@ -651,14 +651,22 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
 
   function reconcileDashboardChatMessageList(currentList, nextList) {
     syncDashboardChatRegionAttributes(currentList, nextList);
-    const currentChildren = Array.from(currentList?.children || []);
-    const currentByKey = new Map(
-      currentChildren.map((child, index) => [getDashboardChatMessageListItemKey(child, index), child])
+    const nextByKey = new Map(
+      Array.from(nextList.children, (child, index) => [getDashboardChatMessageListItemKey(child, index), child])
     );
-    const retainedChildren = new Set();
+    const currentByKey = new Map();
 
-    Array.from(nextList?.children || []).forEach((nextChild, index) => {
-      const key = getDashboardChatMessageListItemKey(nextChild, index);
+    // Remove stale separators first so the messages after them can stay in place.
+    Array.from(currentList.children).forEach((child, index) => {
+      const key = getDashboardChatMessageListItemKey(child, index);
+      if (nextByKey.has(key) && !currentByKey.has(key)) {
+        currentByKey.set(key, child);
+      } else {
+        child.remove();
+      }
+    });
+
+    Array.from(nextByKey).forEach(([key, nextChild], index) => {
       const currentChild = currentByKey.get(key);
       let liveChild = currentChild;
 
@@ -685,13 +693,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       const positionElement = currentList.children[index] || null;
       if (liveChild !== positionElement) {
         currentList.insertBefore(liveChild, positionElement);
-      }
-      retainedChildren.add(liveChild);
-    });
-
-    Array.from(currentList?.children || []).forEach((child) => {
-      if (!retainedChildren.has(child)) {
-        child.remove();
       }
     });
   }
@@ -1161,9 +1162,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         : dashboardChatComposerDraftsByThread.get(renderedWidget.activeThreadId) || "";
       nextComposer.value = nextComposerDraft;
       syncDashboardChatComposerAction(nextComposer);
-      nextComposer.style.height = "auto";
-      nextComposer.style.height = `${Math.min(Math.max(nextComposer.scrollHeight || 0, 41), 136)}px`;
-      nextComposer.style.overflowY = (nextComposer.scrollHeight || 0) > 136 ? "auto" : "hidden";
+      resizeDashboardChatComposer(nextComposer);
       const characterCount = nextComposer.closest("[data-dashboard-chat-form]")?.querySelector("[data-dashboard-chat-character-count]");
       if (characterCount) {
         characterCount.textContent = `${String(nextComposerDraft || "").length}/${nextComposer.getAttribute("maxlength") || ""}`;

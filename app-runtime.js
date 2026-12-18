@@ -5,7 +5,7 @@ import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
 import { createDashboardChatAttachmentPreview } from "./src/modules/chat/chat-attachment-preview.mjs";
 import { createDashboardChatCamera } from "./src/modules/chat/chat-camera.mjs";
-import { syncDashboardChatComposerAction } from "./src/modules/chat/chat-composer-actions.mjs";
+import { resizeDashboardChatComposer, syncDashboardChatComposerAction } from "./src/modules/chat/chat-composer-actions.mjs";
 import { createDashboardChatVoiceRecorder } from "./src/modules/chat/chat-voice-recorder.mjs";
 import { createDashboardChatApiUiActions } from "./src/modules/chat/chat-api-ui-actions.mjs";
 import { createDashboardChatApiDomainRuntime } from "./src/modules/chat/dashboard-chat-api-domain-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
@@ -3827,14 +3827,6 @@ function insertDashboardChatComposerEmoji(nextEmoji = "") {
     currentEmojiMenu.open = false;
   }
   input.focus({ preventScroll: true });
-}
-function resizeDashboardChatComposer(input = null) {
-  if (!input) {
-    return;
-  }
-  input.style.height = "auto";
-  input.style.height = `${Math.min(Math.max(input.scrollHeight || 0, 41), 136)}px`;
-  input.style.overflowY = (input.scrollHeight || 0) > 136 ? "auto" : "hidden";
 }
 function getDashboardChatMentionContext(input = null) {
   if (!input) {

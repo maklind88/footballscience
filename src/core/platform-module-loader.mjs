@@ -35,104 +35,62 @@ export function createPlatformModuleLoader(options = {}) {
     return normalizeAssetHref(href, assetVersion);
   }
 
-  function loadStylesheet(key, href, attributes = {}) {
+  function loadAsset(cache, kind, key, href, attributes) {
     const resourceKey = String(key || href || "").trim();
-    if (!resourceKey) {
-      return Promise.resolve(null);
-    }
+    if (!resourceKey) return Promise.resolve(null);
+    if (cache.has(resourceKey)) return cache.get(resourceKey);
 
-    if (stylesheets.has(resourceKey)) {
-      return stylesheets.get(resourceKey);
-    }
-
-    const resolvedHref = versionedHref(href);
     const existing = resolveExistingElement(documentRef, attributes.id);
     if (existing) {
       const promise = Promise.resolve(existing);
-      stylesheets.set(resourceKey, promise);
+      cache.set(resourceKey, promise);
       return promise;
     }
+    if (!documentRef?.createElement || !documentRef?.head?.appendChild) return Promise.resolve(null);
 
-    if (!documentRef?.createElement || !documentRef?.head?.appendChild) {
-      const promise = Promise.resolve(null);
-      stylesheets.set(resourceKey, promise);
-      return promise;
-    }
-
-    const link = documentRef.createElement("link");
-    link.rel = "stylesheet";
-    link.href = resolvedHref;
-    if (attributes.id) {
-      link.id = attributes.id;
-    }
-    if (attributes.media) {
-      link.media = attributes.media;
+    const url = versionedHref(href);
+    const isScript = kind === "script";
+    const element = documentRef.createElement(isScript ? "script" : "link");
+    if (attributes.id) element.id = attributes.id;
+    if (isScript) {
+      element.src = url;
+      element.async = attributes.async !== false;
+      if (attributes.type) element.type = attributes.type;
+    } else {
+      element.rel = "stylesheet";
+      element.href = url;
+      if (attributes.media) element.media = attributes.media;
     }
 
     const promise = new Promise((resolve, reject) => {
-      link.onload = () => resolve(link);
-      link.onerror = () => {
-        if (attributes.required) {
-          reject(createLoadError("stylesheet", resourceKey, resolvedHref));
-          return;
-        }
-        resolve(null);
+      element.onload = () => {
+        element.onload = element.onerror = null;
+        resolve(element);
+      };
+      element.onerror = () => {
+        element.onload = element.onerror = null;
+        if (cache.get(resourceKey) === promise) cache.delete(resourceKey);
+        element.remove();
+        if (attributes.required) reject(createLoadError(kind, resourceKey, url));
+        else resolve(null);
       };
     });
-
-    stylesheets.set(resourceKey, promise);
-    documentRef.head.appendChild(link);
+    cache.set(resourceKey, promise);
+    try {
+      documentRef.head.appendChild(element);
+    } catch (error) {
+      cache.delete(resourceKey);
+      throw error;
+    }
     return promise;
   }
 
+  function loadStylesheet(key, href, attributes = {}) {
+    return loadAsset(stylesheets, "stylesheet", key, href, attributes);
+  }
+
   function loadScript(key, src, attributes = {}) {
-    const resourceKey = String(key || src || "").trim();
-    if (!resourceKey) {
-      return Promise.resolve(null);
-    }
-
-    if (scripts.has(resourceKey)) {
-      return scripts.get(resourceKey);
-    }
-
-    const resolvedSrc = versionedHref(src);
-    const existing = resolveExistingElement(documentRef, attributes.id);
-    if (existing) {
-      const promise = Promise.resolve(existing);
-      scripts.set(resourceKey, promise);
-      return promise;
-    }
-
-    if (!documentRef?.createElement || !documentRef?.head?.appendChild) {
-      const promise = Promise.resolve(null);
-      scripts.set(resourceKey, promise);
-      return promise;
-    }
-
-    const script = documentRef.createElement("script");
-    script.src = resolvedSrc;
-    script.async = attributes.async !== false;
-    if (attributes.id) {
-      script.id = attributes.id;
-    }
-    if (attributes.type) {
-      script.type = attributes.type;
-    }
-
-    const promise = new Promise((resolve, reject) => {
-      script.onload = () => resolve(script);
-      script.onerror = () => {
-        if (attributes.required) {
-          reject(createLoadError("script", resourceKey, resolvedSrc));
-          return;
-        }
-        resolve(null);
-      };
-    });
-
-    scripts.set(resourceKey, promise);
-    documentRef.head.appendChild(script);
-    return promise;
+    return loadAsset(scripts, "script", key, src, attributes);
   }
 
   function loadModule(key, importer) {

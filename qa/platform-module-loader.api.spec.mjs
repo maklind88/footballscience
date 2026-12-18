@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createPlatformModuleLoader, normalizeAssetHref } from "../src/core/platform-module-loader.mjs";
 
-function createFakeDocument() {
+function createFakeDocument({ failFirst = false } = {}) {
   const elementsById = new Map();
   const appended = [];
   const documentRef = {
@@ -11,7 +11,8 @@ function createFakeDocument() {
         if (element.id) {
           elementsById.set(element.id, element);
         }
-        queueMicrotask(() => element.onload?.());
+        const fail = failFirst && appended.length === 1;
+        queueMicrotask(() => fail ? element.onerror?.() : element.onload?.());
         return element;
       },
     },
@@ -20,6 +21,9 @@ function createFakeDocument() {
         tagName: String(tagName || "").toUpperCase(),
         onload: null,
         onerror: null,
+        remove() {
+          if (elementsById.get(this.id) === this) elementsById.delete(this.id);
+        },
       };
     },
     getElementById(id) {
@@ -89,4 +93,35 @@ test("deduplicates dynamic module imports and retries after failure", async () =
   await expect(loader.loadModule("temporary-module", failingImporter)).rejects.toThrow("temporary");
   await expect(loader.loadModule("temporary-module", failingImporter)).rejects.toThrow("temporary");
   expect(failedCalls).toBe(2);
+});
+
+for (const kind of ["Stylesheet", "Script"]) {
+  for (const required of [true, false]) {
+    test(kind + " retries a failed " + (required ? "required" : "optional") + " load", async () => {
+      const documentRef = createFakeDocument({ failFirst: true });
+      const loader = createPlatformModuleLoader({ documentRef });
+      const load = () => loader["load" + kind]("asset", "/asset", { id: "asset", required });
+      const first = load();
+      expect(load()).toBe(first);
+      if (required) await expect(first).rejects.toThrow("Failed to load");
+      else await expect(first).resolves.toBeNull();
+      expect(documentRef.getElementById("asset")).toBeNull();
+      expect(loader["has" + kind]("asset")).toBe(false);
+      const retry = load();
+      expect(load()).toBe(retry);
+      await expect(retry).resolves.toBe(documentRef.getElementById("asset"));
+      expect(load()).toBe(retry);
+      expect(documentRef.appended).toHaveLength(2);
+    });
+  }
+}
+
+test("a failed script cannot remove a replacement with the same id", async () => {
+  const documentRef = createFakeDocument({ failFirst: true });
+  const loader = createPlatformModuleLoader({ documentRef });
+  const first = loader.loadScript("app", "/app", { id: "app" });
+  const replacement = documentRef.head.appendChild({ id: "app" });
+  await expect(first).resolves.toBeNull();
+  await expect(loader.loadScript("app", "/app", { id: "app" })).resolves.toBe(replacement);
+  expect(documentRef.appended).toHaveLength(2);
 });

@@ -338,12 +338,12 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
       renderStageQuickActions(canEdit, focusId, idpInactive),
     ].filter(Boolean).join("");
     return `
-      <header class="idp-header is-player-context">
-        <div class="idp-title-lockup">
+      <header class="idp-header is-player-context workspace-top-card">
+        <div class="idp-title-lockup workspace-top-card__identity">
           ${renderPlayerHeaderMark(profile)}
-          <div>
+          <div class="workspace-top-card__copy">
             <div class="idp-profile-header-name">
-              <h1>${escapeHtml(profile.playerName || "Player")}</h1>
+              <h1 class="workspace-top-card__title">${escapeHtml(profile.playerName || "Player")}</h1>
               ${renderPlayerStatusBadge(status, profile.playerName || "Player", { inProfile: true })}
             </div>
             <div class="idp-profile-header-meta">
@@ -352,7 +352,7 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
             </div>
           </div>
         </div>
-        ${headerActions ? `<div class="idp-stage-toolbar">${headerActions}</div>` : ""}
+        ${headerActions ? `<div class="idp-stage-toolbar workspace-top-card__actions">${headerActions}</div>` : ""}
       </header>
     `;
   }

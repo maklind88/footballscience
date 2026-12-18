@@ -122,7 +122,8 @@ function scrollWorkspaceTop(activeRuntime = runtime) {
   if (!root) return;
   const win = activeRuntime?.context?.win || globalThis;
   const doc = getDocument(activeRuntime);
-  const target = root.querySelector?.(".idp-player-profile, .idp-overview-board") || root;
+  // Keep the workspace header in view when entering a player or switching tabs.
+  const target = root.querySelector?.(".idp-shell") || root;
   const scroll = () => {
     // A focus link may already have navigated to a specific card since the tab changed.
     if (target.isConnected === false || doc?.activeElement?.matches?.("[data-idp-focus-target]")) return;

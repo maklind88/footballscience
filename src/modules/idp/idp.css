@@ -27,7 +27,7 @@
   display: grid;
   gap: 14px;
   min-height: 100%;
-  padding: 14px 16px 18px;
+  padding: var(--platform-page-pad-y, 14px) var(--platform-page-pad-x, 16px) 18px;
   width: 100%;
 }
 
@@ -1942,7 +1942,7 @@ body.is-dark-mode .idp-team-mark.has-logo {
 
 @media (max-width: 760px) {
   .idp-shell {
-    padding: 12px;
+    padding: var(--platform-page-pad-y, 12px) var(--platform-page-pad-x, 12px) 12px;
   }
 
   .idp-title-lockup h1 {
@@ -3441,7 +3441,7 @@ body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
 }
 
 .idp-shell.is-profile-mode .idp-team-mark {
-  background: #f8fafc;
+  background: var(--fs-control-muted, #f8fafc);
   border-color: rgba(17, 24, 39, .08);
   color: #2457a6;
 }

@@ -1397,7 +1397,7 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).toContain('data-idp-profile-view="history"');
   expect(profileHtml).toContain("idp-profile-menu");
   expect(profileHtml).toContain("idp-header is-player-context");
-  expect(profileHtml).toContain("<h1>Player One</h1>");
+  expect(profileHtml).toContain('<h1 class="workspace-top-card__title">Player One</h1>');
   expect(profileHtml).not.toMatch(/<h1\b[^>]*>Player Development<\/h1>/);
   expect(profileHtml).not.toContain("<p>IDP</p>");
   expect(profileHtml).toContain('idp-profile-header-status is-info" data-idp-clip-status data-idp-profile-view="clip-bank"');
@@ -2816,7 +2816,7 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   );
   expect(html).toContain("No Active IDP");
   expect(html).toContain("idp-header is-player-context");
-  expect(html).toContain("<h1>Long Term Injury</h1>");
+  expect(html).toContain('<h1 class="workspace-top-card__title">Long Term Injury</h1>');
   expect(html).toContain('idp-profile-header-status is-neutral">No Active IDP</span>');
   expect(html).toMatch(/idp-profile-header-meta">\s*<span>Forward \/ ST<\/span>\s*<span class="idp-profile-header-coach"><small>IDP Coach<\/small> <strong>Unassigned<\/strong><\/span>/);
   expect(html).not.toContain("idp-profile-stage");

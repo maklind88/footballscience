@@ -1,8 +1,9 @@
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { meetingValues } from "./idp-profile-meeting.mjs";
+import { positionRatingFromForm, validPositionRatings } from "./idp-position-ratings.mjs";
 
-const isEditing = (mode) => mode === "conversation" || mode === "profile-meeting";
+const isEditing = (mode) => ["conversation", "profile-meeting", "position-rating"].includes(mode);
 
 function conversationScope(runtime, canEdit) {
   const { ui, playerDetail } = runtime.store.getState();
@@ -24,17 +25,18 @@ export function getConversation(runtime, canEdit) {
   return current;
 }
 
-function savedNotes(result, playerId) {
+function savedProfile(result, playerId) {
   if (!result?.ok || result.playerId !== playerId || typeof result.notes !== "string"
     || typeof result.profileId !== "string" || !Number.isInteger(result.rowVersion)
     || (result.profileId ? result.rowVersion < 1 : result.rowVersion !== 0)) {
     throw new Error("Could not verify conversation notes.");
   }
-  const { notes, profileId, rowVersion, meetings = [] } = result;
+  const { notes, profileId, rowVersion, meetings = [], positionRatings = {} } = result;
   if (!Array.isArray(meetings) || meetings.some((m) => !m?.playerStep || !m?.coachStep)) {
     throw new Error("Could not verify conversation history.");
   }
-  return { notes, profileId, rowVersion, meetings, status: "ready" };
+  if (!validPositionRatings(positionRatings)) throw new Error("Could not verify position ratings.");
+  return { notes, profileId, rowVersion, meetings, positionRatings, status: "ready" };
 }
 
 // Keep staff notes out of the dashboard, general profile payloads and persistent browser state.
@@ -52,7 +54,7 @@ export async function syncConversation(runtime, canEdit, { retry = false } = {})
   if (retry) runtime.paint(runtime);
   try {
     const result = await runtime.api.loadProfileConversation(selectedPlayerId, request.signal);
-    Object.assign(snapshot, savedNotes(result, selectedPlayerId));
+    Object.assign(snapshot, savedProfile(result, selectedPlayerId));
   } catch (error) {
     snapshot.status = [401, 403].includes(error?.status) ? "forbidden" : "unavailable";
   } finally {
@@ -61,26 +63,58 @@ export async function syncConversation(runtime, canEdit, { retry = false } = {})
   }
 }
 
-export async function saveConversation(runtime, canEdit, data, { meeting = false } = {}) {
+function profileEdit(data, { actionMode, actionDefault, selectedPlayerId }, current) {
+  if (actionMode === "position-rating") {
+    const entry = positionRatingFromForm(data, actionDefault, selectedPlayerId);
+    if ((current.positionRatings[entry.role] ?? null) === entry.rating) return null;
+    return { positionRating: entry };
+  }
+  if (actionMode === "profile-meeting") return { meeting: meetingValues(data) };
+  if (!data.has("notes")) throw new Error("Reopen the notes to continue.");
+  const notes = String(data.get("notes")).trim();
+  if (!notes && !current.notes) throw new Error("Enter a conversation summary.");
+  return notes === current.notes ? null : { notes };
+}
+
+function savedMessage(edit) {
+  if (edit.positionRating) {
+    const { role, rating } = edit.positionRating;
+    return rating ? `Rating saved for ${role}.` : `Rating removed for ${role}.`;
+  }
+  if (edit.meeting) return "Conversation saved for coaching staff.";
+  return edit.notes ? "Conversation notes saved." : "Conversation notes cleared.";
+}
+
+function matchesRatings(before, after, change) {
+  const expected = { ...before };
+  if (change?.rating === null) delete expected[change.role];
+  else if (change) expected[change.role] = change.rating;
+  return Object.keys(expected).length === Object.keys(after).length
+    && Object.entries(expected).every(([role, score]) => after[role] === score);
+}
+
+export async function saveConversation(runtime, canEdit, data, mode) {
   const current = getConversation(runtime, canEdit);
-  const { selectedPlayerId, actionMode } = runtime.store.getState().ui;
-  if (actionMode !== (meeting ? "profile-meeting" : "conversation") || current?.status !== "ready") {
+  const { ui } = runtime.store.getState();
+  if (!isEditing(mode) || ui.actionMode !== mode || current?.status !== "ready") {
     throw new Error("Reopen the player profile to continue.");
   }
-  const notes = String(data.get("notes") ?? "").trim();
-  const conflict = "This profile changed. Copy your draft, then close this dialog to load the latest version.";
+  const conflict = mode === "position-rating"
+    ? "This profile changed. Close this dialog to load the latest ratings, then try again."
+    : "This profile changed. Copy your draft, then close this dialog to load the latest version.";
   if (current.stale) throw new Error(conflict);
-  if (!meeting && !notes && !current.notes) throw new Error("Enter a conversation summary.");
-  if (meeting || notes !== current.notes) {
+  const edit = profileEdit(data, ui, current);
+  if (edit) {
     const { profileId, rowVersion } = current;
-    const edit = meeting ? { meeting: meetingValues(data) } : { notes };
     try {
-      const result = await runtime.api.saveProfileConversation(selectedPlayerId, { ...edit, profileId, rowVersion });
+      const result = await runtime.api.saveProfileConversation(ui.selectedPlayerId, { ...edit, profileId, rowVersion });
       if (getConversation(runtime, canEdit) !== current) return;
-      const saved = savedNotes(result, selectedPlayerId);
+      const saved = savedProfile(result, ui.selectedPlayerId);
       if (saved.rowVersion !== rowVersion + 1 || (profileId && profileId !== saved.profileId)
-        || (meeting && saved.meetings.length !== current.meetings.length + 1)) {
-        throw new Error("Could not verify the saved profile. Check the profile before trying again.");
+        || !matchesRatings(current.positionRatings, saved.positionRatings, edit.positionRating)
+        || (edit.meeting && saved.meetings.length !== current.meetings.length + 1)) {
+        current.stale = true;
+        throw new Error("Could not verify the saved profile. Close this dialog and check the latest version.");
       }
       Object.assign(current, saved);
     } catch (error) {
@@ -92,6 +126,5 @@ export async function saveConversation(runtime, canEdit, data, { meeting = false
       throw error;
     }
   }
-  const message = meeting ? "Conversation saved for coaching staff." : notes ? "Conversation notes saved." : "Conversation notes cleared.";
-  runtime.store.setState({ ui: { actionMode: "", message } });
+  runtime.store.setState({ ui: { actionMode: "", actionDefault: "", message: edit ? savedMessage(edit) : "" } });
 }

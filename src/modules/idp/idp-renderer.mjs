@@ -18,6 +18,7 @@ import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.
 import { renderObservationForm } from "./idp-observation-form.mjs";
 import { renderPlayerBio, renderConversationForm } from "./idp-player-bio.mjs";
 import { renderMeetingForm } from "./idp-profile-meeting.mjs";
+import { isPitchRole, positionRatingDialog } from "./idp-position-ratings.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
 import { renderGoalLogging } from "./idp-goal-logging.mjs";
@@ -1213,6 +1214,11 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const mode = state.ui?.actionMode || "";
   if (!canEdit || !mode) return "";
   const profile = state.playerDetail?.profile || {};
+  if (mode === "position-rating") {
+    const role = state.ui.actionDefault;
+    if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready" || !isPitchRole(role)) return "";
+    return renderFormDialog(positionRatingDialog(profile, role, options.conversation.positionRatings, renderFormDialogFooter));
+  }
   if (mode === "profile-meeting") {
     if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready") return "";
     return renderFormDialog({

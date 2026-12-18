@@ -1,7 +1,8 @@
+@import url("./idp-position-ratings.css");
+
 .idp-bio-facts {
   --bio-primary: #108348;
   --bio-alternate: #fac34b;
-  container: idp-pitch-card / inline-size;
   align-self: start;
 }
 .idp-bio-pitch-layout {
@@ -86,6 +87,13 @@
   height: 9px;
 }
 .idp-bio-role-key div + div dt::before { background: var(--bio-alternate); }
+.idp-bio-pitch.is-interactive + div .idp-bio-role-key dt::before {
+  box-shadow: inset 0 0 0 2px var(--bio-primary);
+  background: #fff;
+}
+.idp-bio-pitch.is-interactive + div .idp-bio-role-key div + div dt::before {
+  box-shadow: inset 0 0 0 2px var(--bio-alternate);
+}
 .idp-bio-facts .idp-bio-attributes {
   display: grid;
   grid-template-columns: .72fr 1.15fr 1fr 1.35fr;
@@ -98,19 +106,5 @@
 .idp-bio-attributes dt { font-size: .7rem; line-height: 1.35; }
 .idp-bio-attributes dd { font-size: .875rem; margin-top: 3px; }
 @media (max-width: 760px) {
-  @container idp-pitch-card (min-width: 270px) {
-    .idp-bio-pitch-layout { grid-template-columns: minmax(145px, .95fr) minmax(0, 1fr); }
-    .idp-bio-pitch { max-width: 210px; }
-    .idp-bio-role-key { align-items: start; flex-direction: column; }
-    .idp-bio-role-key > div { justify-content: start; }
-    .idp-bio-facts .idp-bio-attributes {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 7px;
-      margin-top: 10px;
-      padding-top: 10px;
-    }
-    .idp-bio-attributes > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px; }
-    .idp-bio-attributes > div + div { border: none; }
-    .idp-bio-attributes dd { margin-top: 0; font-size: .81rem; }
-  }
+  .idp-bio-pitch { max-width: 250px; }
 }

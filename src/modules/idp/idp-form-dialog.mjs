@@ -1,6 +1,7 @@
 import { mountReviewForm } from "./idp-review.mjs";
 import { mountGoalLogging } from "./idp-goal-logging.mjs";
 import { mountProfileMeeting } from "./idp-profile-meeting.mjs";
+import { mountPositionRating } from "./idp-position-ratings.mjs";
 import { mountObservationForm } from "./idp-observation-form.mjs";
 
 export function mountIdpFormDialog(root) {
@@ -32,12 +33,14 @@ export function mountIdpFormDialog(root) {
   mountObservationForm(dialog);
   mountGoalLogging(dialog);
   mountProfileMeeting(dialog);
+  mountPositionRating(dialog);
   dialog.showModal();
 }
 
 export async function saveIdpDialogForm(form, save, errorMessage) {
   if (form.dataset.saving === "true") return;
   const formData = new FormData(form);
+  const ratingOptions = form.querySelector("[data-idp-save-position] fieldset");
   // Reuse the same insert ID when retrying after a lost response.
   if (form.matches("[data-idp-add-goal-checkin], [data-idp-complete-review]")) {
     form.dataset.submissionId ||= globalThis.crypto?.randomUUID?.() || "";
@@ -48,6 +51,7 @@ export async function saveIdpDialogForm(form, save, errorMessage) {
   const closeButtons = form.closest("[data-idp-form-dialog]").querySelectorAll("[data-idp-close-action]");
   const submitLabel = submit.textContent;
   form.dataset.saving = "true";
+  if (ratingOptions) ratingOptions.disabled = true;
   submit.disabled = true;
   submit.textContent = "Saving…";
   feedback.hidden = true;
@@ -61,6 +65,7 @@ export async function saveIdpDialogForm(form, save, errorMessage) {
     feedback.focus();
   } finally {
     delete form.dataset.saving;
+    if (ratingOptions) ratingOptions.disabled = false;
     submit.disabled = false;
     submit.textContent = submitLabel;
     closeButtons.forEach((button) => { button.disabled = false; });

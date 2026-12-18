@@ -3,12 +3,14 @@ import { test, expect } from "@playwright/test";
 const player = { id: "p1", name: "Sam Park", position: "Defender", number: "21", birthDate: "2001-12-20",
   age: 18, primaryRole: "LB", secondaryRoles: ["CB", "RB"], preferredSide: "left", coachNotes: "Unrelated Squad notes" };
 const profileId = "6a133574-b346-4616-a756-076e8ec02020";
-const response = (notes = "", rowVersion = 0) => ({ ok: true, playerId: "p1", notes, profileId: rowVersion ? profileId : "", rowVersion });
+const profileIds = { p1: profileId, p2: "6a133574-b346-4616-a756-076e8ec02021" };
+const response = (notes = "", rowVersion = 0, playerId = "p1") =>
+  ({ ok: true, playerId, notes, profileId: rowVersion ? profileIds[playerId] : "", rowVersion });
 const tab = (page, name) => page.locator(".idp-profile-menu").getByRole("button", { name, exact: true });
 
-async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = player } = {}) {
+async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = player, initialProfile = response() } = {}) {
   const reads = [], writes = [];
-  let saved = response();
+  const profiles = new Map([["p1", initialProfile], ["p2", response("", 0, "p2")]]);
   await page.route("**/__idp-profile", (route) => route.fulfill({
     contentType: "text/html",
     body: '<!doctype html><html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body><main id="idpWorkspace"></main></body></html>',
@@ -18,25 +20,33 @@ async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = pla
     const query = new URL(request.url()).searchParams;
     const playerId = query.get("playerId");
     const action = query.get("action");
-    const profile = { playerId: "p1", playerName: player.name, position: "Old position" };
+    const profile = (id) => ({ playerId: id, playerName: player.name, position: "Old position" });
+    const saved = profiles.get(playerId);
     if (request.method() !== "GET") {
       const body = request.postDataJSON();
       writes.push({ action, playerId, body });
       if (onSave) return onSave(route);
-      if (body.meeting) {
+      const next = { ...saved, ...response(saved.notes, body.rowVersion + 1, playerId) };
+      if (body.positionRating) {
+        const { role, rating } = body.positionRating;
+        next.positionRatings = { ...saved.positionRatings, [role]: rating };
+        if (rating === null) delete next.positionRatings[role];
+        if (!Object.keys(next.positionRatings).length) delete next.positionRatings;
+      } else if (body.meeting) {
         const entry = { ...body.meeting, createdAt: "2026-12-18T19:15:00.000Z", coachName: "Alex" };
-        saved = { ...response(saved.notes, body.rowVersion + 1), meetings: [entry, ...saved.meetings || []] };
+        next.meetings = [entry, ...saved.meetings || []];
       } else {
-        saved = { ...saved, ...response(body.notes, body.rowVersion + 1) };
+        next.notes = body.notes;
       }
-      return route.fulfill({ json: saved });
+      profiles.set(playerId, next);
+      return route.fulfill({ json: next });
     }
     if (action === "profile-conversation") {
       reads.push(playerId);
       return getNotes ? getNotes(route, reads.length) : route.fulfill({ json: saved });
     }
-    if (action === "dashboard") return route.fulfill({ json: { players: [{ profile }] } });
-    if (action === "player") return route.fulfill({ json: { profile } });
+    if (action === "dashboard") return route.fulfill({ json: { players: [...profiles.keys()].map((id) => ({ profile: profile(id) })) } });
+    if (action === "player") return route.fulfill({ json: { profile: profile(playerId) } });
     return route.fulfill({ json: { feedback: [], hasUnread: false, sharing: { items: [] } } });
   });
   await page.goto("/__idp-profile");
@@ -70,17 +80,14 @@ for (const width of [1180, 390]) {
     await expect(page.locator(".idp-profile-header-meta > span").first()).toHaveText("Defender / LB");
     await expect(page.locator(".idp-profile-menu button")).toHaveText(["Player Profile", "IDP", "Goals", "Clip Bank", "Player Board", "History"]);
     await expect(bio.locator(".idp-bio-facts dd")).toHaveText(["LB", "CB, RB", "24", "21", "Left", "—"]);
-    await expect(bio.locator(".idp-bio-pin:not(.is-secondary)")).toHaveText("LB");
-    await expect(bio.locator(".idp-bio-pin.is-secondary")).toHaveText(["CB", "RB"]);
     await expect(bio.locator(".idp-bio-facts > header")).toHaveCount(0);
-    const pitch = bio.getByRole("img", { name: "Primary position LB. Also plays CB, RB" });
+    const pitch = bio.locator(".idp-bio-pitch");
+    await expect(pitch).toHaveAttribute("role", "group");
+    await expect(pitch.locator("button.idp-bio-pin")).toHaveCount(12);
+    await expect(pitch.locator(".idp-bio-pin.is-primary")).toHaveText("LB");
+    await expect(pitch.locator(".idp-bio-pin.is-secondary")).toHaveText(["CB", "RB"]);
     await expect(pitch).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(pitch.locator('image[href="assets/set-pieces/pitch-goal-reference.png"]')).toHaveCount(2);
-    const legend = await bio.locator(".idp-bio-role-key dt").evaluateAll((labels) =>
-      labels.map((label) => getComputedStyle(label, "::before").backgroundColor));
-    expect(legend[0]).not.toBe(legend[1]);
-    await expect(pitch.locator('[data-role="LB"]')).toHaveCSS("background-color", legend[0]);
-    await expect(pitch.locator('[data-role="CB"]')).toHaveCSS("background-color", legend[1]);
     await expect(bio).not.toContainText("Unrelated Squad notes");
     await expect(bio.getByText("Getting to know Sam")).toBeVisible();
     await expect(bio.getByRole("button", { name: "Add notes" })).toBeVisible();
@@ -125,7 +132,7 @@ test("the compact profile pitch keeps adjacent roles and both goals separated", 
   const roles = ["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"];
   await mount(page, { squadPlayer: { ...player, primaryRole: "8", secondaryRoles: roles } });
   const pitch = page.locator(".idp-bio-pitch");
-  await expect(pitch.locator(".idp-bio-pin")).toHaveCount(roles.length);
+  await expect(pitch.locator("button.idp-bio-pin")).toHaveCount(roles.length);
   const overlaps = await pitch.locator(".idp-bio-pin, image").evaluateAll((elements) => {
     const boxes = elements.map((el) => el.getBoundingClientRect());
     return boxes.some((a, index) => boxes.slice(index + 1).some((b) =>
@@ -135,10 +142,113 @@ test("the compact profile pitch keeps adjacent roles and both goals separated", 
   await pitch.screenshot({ path: info.outputPath("profile-all-roles.png") });
 });
 
+function ratingControls(page) {
+  const dialog = page.locator("[data-idp-form-dialog]");
+  return {
+    dialog,
+    pin: (role) => page.locator(`.idp-bio-pitch button.idp-bio-pin[data-role="${role}"]`),
+    choice: (name) => dialog.getByRole("radio", { name, exact: true }),
+    save: dialog.getByRole("button", { name: "Save rating" }),
+  };
+}
+
+const ratingWrite = (rowVersion, role, rating) => ({
+  action: "profile-conversation", playerId: "p1",
+  body: { profileId: rowVersion ? profileId : "", rowVersion, positionRating: { role, rating } },
+});
+
+for (const width of [1180, 390]) {
+  test(`Coaches can rate both assigned and other positions at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 763 });
+    const { writes } = await mount(page);
+    const { dialog, pin, choice, save } = ratingControls(page);
+    await pin("LB").press("Enter");
+    await expect(dialog.getByRole("heading")).toHaveText("Left back (LB)");
+    await expect(dialog.getByRole("radio")).toHaveCount(5);
+    await expect(save).toBeDisabled();
+    await choice("Natural").press("Space");
+    await expect(choice("Natural")).toBeChecked();
+    expect(writes).toEqual([]);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.screenshot({ path: info.outputPath(`position-dialog-${width}.png`) });
+    await save.press("Enter");
+    await expect(pin("LB")).toHaveAttribute("data-rating", "5");
+    await expect(pin("LB")).toBeFocused();
+    await pin("10").click();
+    await expect(dialog.getByRole("heading")).toHaveText("Attacking midfielder (10)");
+    await choice("Competent").check();
+    await save.click();
+    await expect(pin("10")).toHaveAttribute("data-rating", "3");
+    await expect(pin("LB")).toHaveAccessibleName(/Primary position.*Natural/);
+    await expect(pin("10")).not.toHaveCSS("background-color", await pin("LB").evaluate((el) => getComputedStyle(el).backgroundColor));
+    await expect(page.locator(".idp-bio-role-key dd")).toHaveText(["LB", "CB, RB"]);
+    await expect(page.locator(".idp-pitch-ratings dd")).toHaveText(["LB", "10"]);
+    expect(writes).toEqual([ratingWrite(0, "LB", 5), ratingWrite(1, "10", 3)]);
+    await page.screenshot({ path: info.outputPath(`profile-ratings-${width}.png`), fullPage: true });
+  });
+}
+
+test("Position edits, cancellation and removal stay scoped to one player and one role", async ({ page }) => {
+  const initialProfile = { ...response("Private note", 2), positionRatings: { LB: 5, CB: 3 },
+    meetings: [{ playerStep: "Show for the ball", coachStep: "Find examples" }] };
+  const { reads, writes } = await mount(page, { initialProfile });
+  const { dialog, pin, choice, save } = ratingControls(page);
+  const switchPlayer = async (id) => {
+    await page.locator("[data-idp-back-overview]").click();
+    await page.locator(`[data-idp-player="${id}"]`).click();
+    await tab(page, "Player Profile").click();
+    await expect(page.locator(".idp-bio-pitch button")).toHaveCount(12);
+  };
+  await pin("LB").click();
+  await expect(choice("Natural")).toBeChecked();
+  await expect(save).toBeDisabled();
+  await choice("Accomplished").check();
+  await save.click();
+  await expect(pin("LB")).toHaveAttribute("data-rating", "4");
+  await switchPlayer("p2");
+  await expect(page.locator(".idp-bio-pin[data-rating], .idp-pitch-ratings, .idp-bio-notes")).toHaveCount(0);
+  await switchPlayer("p1");
+  await expect(pin("LB")).toHaveAttribute("data-rating", "4");
+  await pin("LB").click();
+  await choice("Unfamiliar").check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(pin("LB")).toBeFocused();
+  await pin("LB").click();
+  await expect(choice("Accomplished")).toBeChecked();
+  await choice("Remove rating").check();
+  await save.click();
+  await expect(pin("LB")).toHaveAccessibleName(/Primary position.*Not rated/);
+  await expect(pin("CB")).toHaveAttribute("data-rating", "3");
+  await expect(page.locator(".idp-pitch-ratings dd")).toHaveText(["CB"]);
+  await expect(page.locator(".idp-bio-notes")).toHaveText(initialProfile.notes);
+  await expect(page.locator(".idp-bio-agreements > .idp-meeting-pair")).toContainText(initialProfile.meetings[0].playerStep);
+  expect(reads).toEqual(["p1", "p2", "p1"]);
+  expect(writes).toEqual([ratingWrite(2, "LB", 4), ratingWrite(3, "LB", null)]);
+});
+
+test("A conflicting rating reloads the other coach's assessment on close", async ({ page }) => {
+  const { reads, writes } = await mount(page, {
+    getNotes: (route, count) => route.fulfill({ json: { ...response("", count), positionRatings: { GK: count === 1 ? 1 : 4 } } }),
+    onSave: (route) => route.fulfill({ status: 409, json: {} }),
+  });
+  const { dialog, pin, choice, save } = ratingControls(page);
+  await pin("GK").click();
+  await expect(choice("Unfamiliar")).toBeChecked();
+  await choice("Developing").check();
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("profile changed");
+  await expect(choice("Developing")).toBeChecked();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(pin("GK")).toHaveAttribute("data-rating", "4");
+  expect(reads).toEqual(["p1", "p1"]);
+  expect(writes).toEqual([ratingWrite(1, "GK", 2)]);
+});
+
 for (const width of [1180, 390]) {
   test(`Coach and player review steps together without revealing staff notes at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 763 });
-    const { writes } = await mount(page);
+    const { writes } = await mount(page, { initialProfile: { ...response("", 1), positionRatings: { "6": 2 } } });
     const button = (name) => page.getByRole("button", { name, exact: true });
     const dialog = page.getByRole("dialog", { name: "Start conversation" });
     await button("Add notes").click();
@@ -148,6 +258,7 @@ for (const width of [1180, 390]) {
     await button("Start conversation").click();
     await expect(dialog).toBeVisible();
     await expect(page.locator("#idpWorkspace")).not.toContainText("Confidential");
+    await expect(page.locator(".idp-bio-pin[data-rating], .idp-pitch-ratings")).toHaveCount(0);
     await expect(dialog.getByText(/Nothing is sent/)).toBeVisible();
     await button("Review together").click();
     await expect(dialog.locator('[name="playerStep"]')).toBeFocused();
@@ -178,11 +289,12 @@ for (const width of [1180, 390]) {
     await dialog.screenshot({ path: info.outputPath(`review-${width}.png`) });
     await button("Save conversation").click();
     await expect(dialog).toHaveCount(0);
-    expect(writes[1]).toEqual({ action: "profile-conversation", playerId: "p1", body: { profileId, rowVersion: 1, meeting } });
+    expect(writes[1]).toEqual({ action: "profile-conversation", playerId: "p1", body: { profileId, rowVersion: 2, meeting } });
     await expect(button("Start conversation")).toBeFocused();
     await tab(page, "IDP").click();
     await tab(page, "Player Profile").click();
     await expect(page.locator(".idp-bio-voice")).toContainText("In Sam’s words");
+    await expect(ratingControls(page).pin("6")).toHaveAttribute("data-rating", "2");
     await expect(page.locator(".idp-bio-notes")).toHaveText("Confidential");
     await expect(page.locator(".idp-bio-notes")).toBeHidden();
     await expect(page.locator(".idp-bio-attributes dd")).toHaveText(["24", "21", "Left", "Right"]);
@@ -229,6 +341,8 @@ test("read-only access shows the conversation guide without requesting notes", a
   const { reads, writes } = await mount(page, { canEdit: false });
   await expect(page.getByText("Conversation starters")).toBeVisible();
   await expect(page.locator(".idp-player-bio button")).toHaveCount(0);
+  await page.locator('.idp-bio-pitch [data-role="LB"]').click();
+  await expect(page.locator("[data-idp-form-dialog]")).toHaveCount(0);
   expect({ reads, writes }).toEqual({ reads: [], writes: [] });
 });
 
@@ -238,7 +352,10 @@ test("failed reads can be retried and conflicts preserve drafts without overwrit
       : route.fulfill({ json: count === 2 ? response("First note", 1) : response("Newer note", 2) }),
     onSave: (route) => route.fulfill({ status: 409, json: {} }),
   });
-  await page.getByRole("button", { name: "Try again" }).click();
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.locator(".idp-bio-pitch button")).toHaveCount(0);
+  await retry.click();
   await page.getByRole("button", { name: "Edit notes" }).click();
   const input = page.getByRole("textbox", { name: "Conversation summary" });
   await expect(input).toHaveValue("First note");

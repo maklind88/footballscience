@@ -803,7 +803,7 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
-    if (runtime && ["evidence", "ownership", "review", "conversation", "profile-meeting"].includes(actionTrigger.dataset.idpAction)) {
+    if (runtime && ["evidence", "ownership", "review", "conversation", "profile-meeting", "position-rating"].includes(actionTrigger.dataset.idpAction)) {
       runtime.formDialogTrigger = actionTrigger;
     }
     runtime?.store.setState({
@@ -832,11 +832,12 @@ export function handleClick(event) {
 
 export function handleSubmit(event) {
   const form = event?.target;
-  if (form?.matches?.("[data-idp-save-conversation], [data-idp-save-meeting]")) {
+  if (form?.matches?.("[data-idp-save-conversation], [data-idp-save-meeting], [data-idp-save-position]")) {
     event.preventDefault();
     if (runtime && canEdit(runtime.context)) {
-      const meeting = form.hasAttribute("data-idp-save-meeting");
-      void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data, { meeting }), "Could not save. Try again.").catch(setError);
+      const mode = form.hasAttribute("data-idp-save-position") ? "position-rating"
+        : form.hasAttribute("data-idp-save-meeting") ? "profile-meeting" : "conversation";
+      void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data, mode), "Could not save. Try again.").catch(setError);
     }
     return;
   }

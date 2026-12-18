@@ -15,6 +15,9 @@ const conflict = fail(409, "The player profile changed. Reload the notes before 
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const meetingFields = ["playerStep", "coachStep", "identity", "strength", "feedback", "life"];
+// Keep the persisted V1 keys stable even if Squad changes its role options.
+const ratingRoles = new Set(["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"]);
+const validRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5;
 const normalize = (text) => text.replace(/\r\n?/g, "\n").trim();
 
 function parseMeeting(value) {
@@ -44,6 +47,14 @@ function parseEdit(body) {
     const meeting = parseMeeting(body.meeting);
     return meeting ? { meeting } : null;
   }
+  if (Object.hasOwn(body, "positionRating")) {
+    const value = body.positionRating;
+    if (!isRecord(value) || Object.keys(value).length !== 2 ||
+      !Object.hasOwn(value, "role") || !Object.hasOwn(value, "rating")) return null;
+    const { role, rating } = value;
+    if (!ratingRoles.has(role) || (rating === null ? !profileId : !validRating(rating))) return null;
+    return { positionRating: { role, rating } };
+  }
   if (!Object.hasOwn(body, "notes") || typeof notes !== "string" || notes.includes("\0") || notes.length > 1200) return null;
   if (!profileId && !notes.trim()) return null;
   return { notes: normalize(notes) || null };
@@ -67,13 +78,27 @@ function validMeetingRecord(entry) {
     && isDeepStrictEqual(answer, parseMeeting(answer));
 }
 
-function validHistory(metadata) {
+function validMetadata(metadata) {
   if (!isRecord(metadata)) return false;
+  if (Object.hasOwn(metadata, "staffPositionRatingsV1")) {
+    const ratings = metadata.staffPositionRatingsV1;
+    if (!isRecord(ratings) || !Object.entries(ratings).every(([role, rating]) => ratingRoles.has(role) && validRating(rating))) return false;
+  }
   if (!Object.hasOwn(metadata, "staffMeetingsV1")) return true;
   return Array.isArray(metadata.staffMeetingsV1) && metadata.staffMeetingsV1.every(validMeetingRecord);
 }
 
 function editFields(edit, profile, actor) {
+  if (edit.positionRating) {
+    const { role, rating } = edit.positionRating;
+    const metadata = { ...profile?.metadata };
+    const ratings = { ...metadata.staffPositionRatingsV1 };
+    if (rating === null) delete ratings[role];
+    else ratings[role] = rating;
+    if (Object.keys(ratings).length) metadata.staffPositionRatingsV1 = ratings;
+    else delete metadata.staffPositionRatingsV1;
+    return { metadata, updated_by: actor.id };
+  }
   if (!edit.meeting) return { learning_notes: edit.notes, updated_by: actor.id };
   const entry = { ...edit.meeting, createdAt: new Date().toISOString(), coachName: coachName(actor.profile) };
   const history = profile?.metadata.staffMeetingsV1 || [];
@@ -95,14 +120,16 @@ function matchesProfile(row, playerId) {
     && row.organization_id === idpScope.organizationId && row.team_id === idpScope.teamId
     && ["active", "watch", "completed"].includes(row.status)
     && Number.isInteger(row.row_version) && row.row_version > 0
-    && (row.learning_notes === null || typeof row.learning_notes === "string") && validHistory(row.metadata);
+    && (row.learning_notes === null || typeof row.learning_notes === "string") && validMetadata(row.metadata);
 }
 
 function projectNotes(playerId, row) {
   const meetings = row?.metadata.staffMeetingsV1;
+  const positionRatings = row?.metadata.staffPositionRatingsV1;
   return { status: 200, payload: {
     ok: true, playerId, profileId: row?.id || "", rowVersion: row?.row_version || 0, notes: row?.learning_notes || "",
     ...(meetings?.length ? { meetings } : {}),
+    ...(positionRatings && Object.keys(positionRatings).length ? { positionRatings } : {}),
   } };
 }
 
@@ -142,7 +169,7 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     if (mode === "read") return projectNotes(playerId, current);
 
     if ((current?.id || "") !== body.profileId || (current?.row_version || 0) !== body.rowVersion) return conflict;
-    // A version check protects the read-modify-write of metadata against concurrent notes and meetings.
+    // Every edit shares the profile version so notes, meetings and ratings cannot overwrite concurrent changes.
     const fields = editFields(edit, current, platform.actor);
     let saved;
     if (current) {
@@ -159,7 +186,7 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     if (!saved.ok) return saved.status === 409 ? conflict : unavailable;
     if (current && saved.payload?.length === 0) return conflict;
     const row = saved.payload?.[0];
-    const expectedNotes = edit.meeting ? (current?.learning_notes ?? null) : edit.notes;
+    const expectedNotes = fields.metadata ? (current?.learning_notes ?? null) : edit.notes;
     const expectedMetadata = fields.metadata || current?.metadata;
     if (saved.payload?.length !== 1 || !matchesProfile(row, playerId) || row.learning_notes !== expectedNotes
       || (expectedMetadata && !isDeepStrictEqual(row.metadata, expectedMetadata))

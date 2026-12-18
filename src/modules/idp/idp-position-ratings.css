@@ -1,0 +1,133 @@
+/* Filled circles show a staff assessment. Outlines indicate Squad roles only. */
+:is(.idp-bio-facts, .idp-position-dialog) [data-rating="5"] { --level-fill: #078148; --level-ink: #fff; }
+:is(.idp-bio-facts, .idp-position-dialog) [data-rating="4"] { --level-fill: #9fdb61; --level-ink: #1c390b; }
+:is(.idp-bio-facts, .idp-position-dialog) [data-rating="3"] { --level-fill: #ffcf4e; --level-ink: #472d00; }
+:is(.idp-bio-facts, .idp-position-dialog) [data-rating="2"] { --level-fill: #ff9651; --level-ink: #522304; }
+:is(.idp-bio-facts, .idp-position-dialog) [data-rating="1"] { --level-fill: #c83943; --level-ink: #fff; }
+
+.idp-bio-pitch.is-interactive .idp-bio-pin {
+  appearance: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  width: clamp(29px, 11cqi, 33px);
+  font-family: inherit;
+  font-size: clamp(.64rem, 4cqi, .73rem);
+  background: #f6f8fa;
+  color: #5b687c;
+  border: 1px solid #c8d2dd;
+  box-shadow: 0 0 0 2px #fff;
+}
+.idp-bio-pitch.is-interactive .idp-bio-pin::after {
+  content: "";
+  position: absolute;
+  inset: max(-6px, -1.8cqi);
+  border-radius: 50%;
+}
+.idp-bio-pitch.is-interactive .is-primary {
+  background: #e4f7eb;
+  color: #076435;
+  border: 2px solid var(--bio-primary);
+  box-shadow: 0 0 0 3px #cceedd;
+}
+.idp-bio-pitch.is-interactive .is-secondary {
+  background: #fffaeb;
+  border: 2px solid var(--bio-alternate);
+  color: #7a4a05;
+}
+.idp-bio-pitch.is-interactive .idp-bio-pin[data-rating] {
+  background: var(--level-fill);
+  color: var(--level-ink);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--level-fill) 32%, #fff);
+}
+.idp-bio-pitch.is-interactive .idp-bio-pin:is(:hover, :focus-visible) {
+  outline: 2px solid #0a4551;
+  outline-offset: 2px;
+  z-index: 1;
+}
+.idp-bio-facts .idp-pitch-hint {
+  text-align: center;
+  color: var(--idp-profile-muted);
+  font-size: .76rem;
+  margin: 7px 0 0;
+}
+.idp-bio-facts .idp-pitch-ratings {
+  margin: 12px auto 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  display: grid;
+  gap: 7px;
+  background: var(--idp-profile-soft);
+  font-size: .78rem;
+}
+.idp-pitch-ratings > div, .idp-pitch-ratings dt { display: flex; align-items: center; gap: 7px; }
+.idp-pitch-ratings > div { justify-content: space-between; }
+.idp-pitch-ratings dd { text-align: right; }
+.idp-pitch-ratings dt::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--level-fill);
+}
+
+.idp-position-dialog { --dialog-width: 410px; }
+.idp-position-dialog .idp-form-dialog-body { padding-block: 14px; }
+.idp-position-dialog fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.idp-position-dialog legend {
+  padding: 0;
+  margin-bottom: 9px;
+  font-size: .8rem;
+  font-weight: 650;
+  color: var(--idp-muted);
+}
+.idp-position-dialog .idp-action-form label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  border: 1px solid var(--idp-line);
+  border-radius: 9px;
+  padding: 9px 11px;
+  min-height: 46px;
+}
+.idp-position-dialog label + label { margin-top: 6px; }
+.idp-position-dialog .idp-action-form label[data-rating="clear"] { border-color: transparent; }
+.idp-position-dialog .idp-action-form label:hover { background: var(--dialog-section); }
+.idp-position-dialog .idp-action-form label:has(:checked) {
+  background: color-mix(in srgb, var(--idp-teal) 8%, var(--dialog-surface));
+  border-color: var(--idp-teal);
+  box-shadow: inset 0 0 0 1px var(--idp-teal);
+}
+.idp-position-dialog .idp-action-form label span { font-size: .88rem; color: var(--idp-ink); line-height: 1.4; }
+.idp-position-dialog label small {
+  display: block;
+  color: var(--idp-muted);
+  font-size: .76rem;
+  margin-top: 1px;
+  font-weight: 450;
+}
+.idp-position-dialog label b {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--level-fill, var(--dialog-section));
+  color: var(--level-ink, var(--idp-muted));
+  font-size: .85rem;
+}
+.idp-position-dialog .idp-action-form input[type="radio"] {
+  appearance: auto;
+  cursor: pointer;
+  accent-color: var(--dialog-accent);
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}

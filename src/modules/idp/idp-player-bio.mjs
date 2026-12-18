@@ -98,7 +98,7 @@ export function renderPlayerBio(profile, squad, conversation, meetingOpen = fals
   const ready = conversation?.status === "ready";
   const meetings = ready ? conversation.meetings || [] : [];
   return `<section class="idp-player-bio" aria-label="Player profile">
-    ${renderBioPitch(profile, squad, meetings[0]?.strongFoot)}
+    ${renderBioPitch(profile, squad, meetings[0]?.strongFoot, ready && !meetingOpen ? conversation.positionRatings : null)}
     <div class="idp-bio-conversation">
       ${ready ? renderVoice(name, meetings[0]) + renderAgreements(name, meetings)
         + (meetingOpen ? "" : renderPrivateNotes(conversation.notes)) : renderFallback(conversation)}

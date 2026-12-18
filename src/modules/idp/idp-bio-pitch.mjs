@@ -2,6 +2,7 @@ import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { createPlayerProfileAgeHelpers } from "../squad/player-profile-age-helpers.mjs";
 import { playerProfilePreferredSideOptions } from "../squad/player-profile-options.mjs";
 import { getPlayerProfileAgeCacheEntry } from "../squad/player-profile-runtime-accessors.mjs";
+import { isPitchRole, pitchPositions, renderPositionButton, renderPositionSummary } from "./idp-position-ratings.mjs";
 import { findSquadPlayer } from "./idp-adapter.mjs";
 
 const { getPlayerProfileDisplayAgeValue } = createPlayerProfileAgeHelpers({
@@ -27,21 +28,11 @@ export function getSquadFacts({ ui, playerDetail }, context) {
   };
 }
 
-// Percentage anchors for Squad role codes, attacking up the pitch. A position
-// group such as Defender alone cannot tell us which specific role to plot.
-const anchors = {
-  GK: [50, 86],
-  LB: [16, 70], CB: [50, 73], RB: [84, 70],
-  LWB: [15, 49], RWB: [85, 49],
-  6: [50, 60], 8: [50, 47], 10: [50, 34],
-  LW: [17, 22], ST: [50, 16], RW: [83, 22],
-};
-
 function normalizeRole(value) {
   const role = String(value ?? "").trim();
   const code = role.toUpperCase();
   if (code === "GOALKEEPER") return "GK";
-  return Object.hasOwn(anchors, code) ? code : role;
+  return isPitchRole(code) ? code : role;
 }
 
 // As in Sessions Planner, the base of each post is 88% down the goal image.
@@ -55,38 +46,42 @@ const pitchLines = `<svg viewBox="0 0 300 410" aria-hidden="true" fill="none" st
   <circle cx="150" cy="205" r="34"/><circle cx="150" cy="205" r="1.8" fill="currentColor"/>
 </svg>`;
 
-function renderPitch(primary, others) {
-  const secondary = others.filter((role) => Object.hasOwn(anchors, role));
-  const hasPrimary = Object.hasOwn(anchors, primary);
-  const plotted = hasPrimary ? [primary, ...secondary] : secondary;
+function renderPitch(primary, others, ratings) {
+  if (ratings) {
+    const buttons = pitchPositions.map((p) => renderPositionButton(p, primary, others, ratings)).join("");
+    return `<div class="idp-bio-pitch is-interactive" role="group" aria-label="Rate positions">
+      ${pitchLines}${buttons}
+    </div>`;
+  }
+  // Without staff access, show only positions already visible in Squad.
+  const secondary = others.filter(isPitchRole);
   const label = [
-    hasPrimary ? `Primary position ${primary}` : "",
+    isPitchRole(primary) ? `Primary position ${primary}` : "",
     secondary.length ? `Also plays ${secondary.join(", ")}` : "",
   ].filter(Boolean).join(". ");
-  const markers = plotted.map((role) => {
-    const [x, y] = anchors[role];
-    return `<span class="idp-bio-pin${role === primary ? "" : " is-secondary"}" data-role="${role}" style="left:${x}%;top:${y}%">${role}</span>`;
-  }).join("");
+  const markers = pitchPositions.filter(({ role }) => role === primary || secondary.includes(role))
+    .map(({ role, x, y }) => `<span class="idp-bio-pin ${role === primary ? "is-primary" : "is-secondary"}" data-role="${role}" style="left:${x}%;top:${y}%">${role}</span>`).join("");
   return `<div class="idp-bio-pitch" role="img" aria-label="${label || "No position mapped"}">
     ${pitchLines}
     ${markers || '<span class="idp-bio-pitch-empty">No position mapped</span>'}
   </div>`;
 }
 
-export function renderBioPitch(profile, squad, strongFoot = "") {
+export function renderBioPitch(profile, squad, strongFoot = "", ratings = null) {
   const position = normalizeRole(profile.position);
-  const primary = normalizeRole(profile.role) || (Object.hasOwn(anchors, position) ? position : "");
+  const primary = normalizeRole(profile.role) || (isPitchRole(position) ? position : "");
   const others = [...new Set((squad?.secondaryRoles || []).map(normalizeRole))]
     .filter((role) => role && role !== primary);
   const fact = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
   return `<article class="idp-bio-facts" aria-label="Player details">
     <div class="idp-bio-pitch-layout">
-      ${renderPitch(primary, others)}
+      ${renderPitch(primary, others, ratings)}
       <div>
         <dl class="idp-bio-role-key">
           ${fact("Primary", primary)}
           ${others.length ? fact("Also plays", others.join(", ")) : ""}
         </dl>
+        ${ratings ? renderPositionSummary(ratings) : ""}
         <dl class="idp-bio-attributes">
           ${fact("Age", squad?.age)}
           ${fact("Squad no.", profile.squadNumber)}

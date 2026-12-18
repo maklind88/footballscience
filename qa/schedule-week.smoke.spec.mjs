@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const training = "2027-01-14";
-const weekDay = (page, date) => page.locator(`#scheduleWeek [data-schedule-week-date="${date}"]`);
-const monthDay = (page, date) => page.locator(`.schedule-planner-day[data-schedule-date="${date}"]`);
+const weekDaySelector = date => `#scheduleWeek [data-schedule-week-date="${date}"]`;
+const monthDaySelector = date => `.schedule-planner-day[data-schedule-date="${date}"]`;
+const weekDay = (page, date) => page.locator(weekDaySelector(date));
+const monthDay = (page, date) => page.locator(monthDaySelector(date));
 const showWeek = (page) => page.locator('[data-schedule-mode="week"]').click();
 const savedPlans = (page) => page.evaluate(() => {
   const { events, dayNotes, viewMode } = JSON.parse(localStorage.getItem("football-schedule-v1"));
@@ -118,12 +120,14 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
   });
 }
 
-const activityColors = locator => locator.evaluateAll(chips => chips.map(chip => ({
-  title: (chip.querySelector("strong") || chip).textContent.trim(),
-  text: getComputedStyle(chip).color,
-  background: getComputedStyle(chip).backgroundColor,
-  marker: getComputedStyle(chip, "::before").backgroundColor,
-})));
+// Read styles in the same task as the lookup so a redraw cannot detach the chips.
+const activityColors = (page, selector) => page.evaluate(selector =>
+  Array.from(document.querySelectorAll(selector), chip => ({
+    title: (chip.querySelector("strong") || chip).textContent.trim(),
+    text: getComputedStyle(chip).color,
+    background: getComputedStyle(chip).backgroundColor,
+    marker: getComputedStyle(chip, "::before").backgroundColor,
+  })), selector);
 
 for (const theme of ["light", "dark"]) {
   test(`Week rows and details use Month colors for each activity in ${theme} mode`, async ({ page }) => {
@@ -138,7 +142,9 @@ for (const theme of ["light", "dark"]) {
     const month = new Map();
     for (let i = 11; i <= 17; i++) {
       const date = "2027-01-" + i;
-      month.set(date, await activityColors(monthDay(page, date).locator("[data-planner-event-id]")));
+      const entries = await activityColors(page, `${monthDaySelector(date)} [data-planner-event-id]`);
+      expect(entries.length).toBeGreaterThan(0);
+      month.set(date, entries);
     }
     const colors = [...month.values()].flat();
     expect(new Set(colors.map(activity => activity.marker)).size).toBe(9);
@@ -147,8 +153,8 @@ for (const theme of ["light", "dark"]) {
     for (const [date, expected] of month) {
       const row = weekDay(page, date);
       await row.click();
-      expect(await activityColors(row.locator(".schedule-week-activity"))).toEqual(expected);
-      expect(await activityColors(page.locator("#scheduleWeekDetail .schedule-week-activity"))).toEqual(expected);
+      expect(await activityColors(page, `${weekDaySelector(date)} .schedule-week-activity`)).toEqual(expected);
+      expect(await activityColors(page, "#scheduleWeekDetail .schedule-week-activity")).toEqual(expected);
     }
   });
 }

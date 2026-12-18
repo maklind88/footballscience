@@ -65,24 +65,39 @@ async function expectEqualFocusColumns(overview) {
   return boxes;
 }
 
+async function expectFullWidthObservations(page) {
+  await expect(page.getByRole("article", { name: "Next session" })).toHaveCount(0);
+  const board = page.locator(".idp-workflow-board");
+  const panel = board.locator(".idp-signal-stream-panel");
+  await expect(panel).toBeVisible();
+  const bounds = await board.boundingBox();
+  const observations = await panel.boundingBox();
+  expect(observations.x).toBeCloseTo(bounds.x, 1);
+  expect(observations.width).toBeCloseTo(bounds.width, 1);
+}
+
 test("long main focus, supporting focus and empty personal slot share one row at 1180px", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1180, height: 763 });
   const { writes } = await mount(page, { rows: [
     { ...focuses[0], title: "Appropriate save selection and execution based on ball-carrier/striker distance" },
     focuses[1],
-  ], goals: [], courageCoach: true });
+  ], goals: [], evidence: [], courageCoach: true });
   await page.locator("#idpWorkspace").evaluate((root) => { root.style.marginLeft = "88px"; });
   const overview = page.locator(".idp-focus-overview");
   await expectEqualFocusColumns(overview);
   await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
   await expect(page.locator(".idp-profile-all-goals")).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
-  const plan = page.getByRole("article", { name: "Next session" });
-  await expect(plan.getByRole("button", { name: "Open Exercise Bank" })).toBeVisible();
-  await expect(plan.locator("footer")).toHaveCount(0);
+  await expectFullWidthObservations(page);
+  await expect(page.getByText("No observations yet.", { exact: true })).toBeVisible();
   await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   expect(await overview.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await overview.screenshot({ path: testInfo.outputPath("focus-row-1180.png") });
+  await page.screenshot({ path: testInfo.outputPath("profile-empty-1180.png"), fullPage: true });
+  await overview.getByRole("button", { name: "0 Exercises", exact: true }).click();
+  await expect(page.getByText("No exercises linked to this focus.")).toBeVisible();
+  await page.getByRole("button", { name: "Show all exercises" }).click();
+  await expect(page.locator("[data-idp-board-select]")).toHaveCount(2);
   expect(writes).toEqual([]);
 });
 
@@ -124,9 +139,8 @@ for (const width of [1280, 390]) {
       expect(week.y).toBeGreaterThan(boxes[0].bottom);
       expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
     }
-    await expect(page.locator(".idp-plan-exercise")).toContainText("Drive diagonally");
+    await expectFullWidthObservations(page);
     await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
-    await expect(page.locator(".idp-plan-pitch")).toBeVisible();
     expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath(`staff-profile-${width}.png`), fullPage: true });
     await weekly.locator(".idp-week-checkin").click();
@@ -154,11 +168,12 @@ for (const width of [1280, 390]) {
     await button("2 Exercises").click();
     await expect(page.locator("[data-idp-board-select]")).toHaveCount(2);
     await expect(page.locator('[data-idp-board-select="drive"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-idp-board-select="drive"]')).toBeFocused();
     await button("Show all exercises").click();
     await expect(page.locator("[data-idp-board-select]")).toHaveCount(3);
     await back.click();
-    await page.locator("[data-idp-profile-exercise]").click();
-    await expect(page.locator('[data-idp-board-select="drive"]')).toBeFocused();
+    await button("Player Board").click();
+    await expect(page.locator('[data-idp-board-select="drive"]')).toContainText("Drive diagonally");
     await back.click();
     await page.getByLabel("Filter observations").selectOption("Coach Note");
     await expect(page.locator(".idp-stream-item")).toHaveCount(1);
@@ -166,7 +181,6 @@ for (const width of [1280, 390]) {
     await page.locator(".idp-observations-head [data-idp-action]").click();
     await expect(page.locator("[data-idp-add-evidence] [name=focusId]")).toHaveValue(main.id);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".idp-focus-plan footer")).toHaveCount(0);
     await page.getByLabel("Open quick actions").click();
     await page.getByRole("menuitem", { name: "Complete Review", exact: true }).click();
     await expect(page.locator("[data-idp-complete-review] [name=focusId]")).toHaveValue(main.id);
@@ -390,14 +404,7 @@ for (const width of [1450, 768, 390]) {
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
     await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
-    const observationsBox = await page.locator(".idp-signal-stream-panel").boundingBox();
-    const planBox = await page.getByRole("article", { name: "Next session" }).boundingBox();
-    if (width === 1450) {
-      expect(planBox.x).toBeGreaterThan(observationsBox.x + observationsBox.width);
-      expect(planBox.y).toBeCloseTo(observationsBox.y);
-    } else {
-      expect(planBox.y).toBeGreaterThan(observationsBox.y + observationsBox.height);
-    }
+    await expectFullWidthObservations(page);
     const toolbar = page.locator(".idp-profile-toolbar");
     const menu = toolbar.getByRole("navigation", { name: "Player profile navigation" });
     const selectedTab = menu.locator('button[aria-pressed="true"]');

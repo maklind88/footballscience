@@ -20,7 +20,6 @@ import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
 import { renderGoalLogging } from "./idp-goal-logging.mjs";
 import { linkedFocusItems, renderFocusOverview, mainProfileFocus } from "./idp-focus-overview.mjs";
-import { renderFocusPlan } from "./idp-focus-plan.mjs";
 import { canSharePlayerDevelopment, renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
@@ -1724,7 +1723,7 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
     </section>
     <section class="idp-workflow-board">
       ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
-      ${main ? renderFocusPlan(detail, main, links.exercise) : renderProfileGoalPanel(detail, canEdit, options)}
+      ${main ? "" : renderProfileGoalPanel(detail, canEdit, options)}
     </section>`;
 }
 

@@ -56,11 +56,8 @@
   fill: none;
 }
 .idp-focus-shortcuts svg { color: var(--focus-accent); }
-.idp-player-profile .idp-workflow-board:has(.idp-focus-plan) {
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  align-items: start;
-}
-.idp-player-profile .idp-workflow-board:has(.idp-focus-plan) > article {
+.idp-player-profile .idp-workflow-board > .idp-signal-stream-panel:only-child {
+  grid-column: 1 / -1;
   height: auto;
   min-height: 0;
   border-radius: 10px;
@@ -121,7 +118,4 @@ body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-linked-filt
 }
 @media (max-width: 600px) {
   .idp-focus-shortcuts button { min-height: 44px; }
-}
-@media (max-width: 900px) {
-  .idp-player-profile .idp-workflow-board:has(.idp-focus-plan) { grid-template-columns: minmax(0, 1fr); }
 }

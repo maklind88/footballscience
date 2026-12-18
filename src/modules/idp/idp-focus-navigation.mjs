@@ -5,7 +5,7 @@ import { listIdpPlayerBoardInterventions } from "./idp-player-board-helpers.mjs"
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
 export function handleProfileShortcut(event, runtime) {
-  const trigger = event?.target?.closest?.("[data-idp-profile-linked], [data-idp-profile-exercise]");
+  const trigger = event?.target?.closest?.("[data-idp-profile-linked]");
   if (!trigger || !runtime) return false;
   event.preventDefault();
   const { playerDetail, ui } = runtime.store.getState();
@@ -13,19 +13,17 @@ export function handleProfileShortcut(event, runtime) {
   if (!root.contains(trigger) || !playerDetail || ui.selectedPlayerId !== playerDetail.profile?.playerId
     || ui.actionMode || ui.clipPreviewOpen || ui.idpPlayerBoardOpen) return true;
   const main = mainProfileFocus(playerDetail);
-  const { idpProfileLinked: kind, idpProfileExercise: exerciseId, focusId } = trigger.dataset;
+  const { idpProfileLinked: kind, focusId } = trigger.dataset;
   if (!main || (focusId && main.id !== focusId)) return true;
   const navigation = { linkedFocusId: main.id, selectedFocusId: main.id, error: "", message: "" };
-  if (kind === "exercise" || exerciseId) {
+  if (kind === "exercise") {
     const exercises = linkedFocusItems(playerDetail, main.id).exercise;
-    const selected = exerciseId ? exercises.find((item) => item.id === exerciseId)
-      : listIdpPlayerBoardInterventions({ interventions: exercises })[0];
+    const selected = listIdpPlayerBoardInterventions({ interventions: exercises })[0];
     if (selected) {
       const button = openIdpPlayerBoardExercise(runtime, selected.id, navigation);
       button?.focus({ preventScroll: true });
       return true;
     }
-    if (exerciseId) return true;
     navigation.profileView = "player-board";
   } else if (kind === "goal") {
     navigation.profileView = "goals";

@@ -11,13 +11,11 @@ export function createGameSimulatorAutopilotShotCandidates(deps = {}) {
     getPlayerPressureLoad,
     getRecentPossessionSteps,
     getShotWindowProfile,
-    getState,
     isInsideOpponentBox,
     pitch,
   } = deps;
 
 function buildAutoPilotShotCandidate(carrier, startPoint, profile) {
-const state = getState();
 const teamId = carrier.team;
 const goalTarget = getAutoPilotShotTarget(teamId, carrier);
 const goalDistance = distance(startPoint, getOpponentGoalCenter(teamId));

@@ -57,10 +57,10 @@ test("game simulator controller loader composes simulator controllers without bi
       ["document", "fullscreenchange"],
       ["window", "resize"],
       ["window", "keydown"],
-      ["window", "keyup"],
       ["window", "blur"],
     ])
   );
+  expect(listeners).not.toContainEqual(["window", "keyup"]);
   expect(listeners).not.toContainEqual(["intro", "click"]);
   expect(listeners).not.toContainEqual(["fullscreen", "click"]);
 });

@@ -2,9 +2,7 @@ export function createGameSimulatorAutopilotPossessionPlanner(deps = {}) {
   const {
     chooseWeightedOption,
     clamp,
-    getAttackingDepth,
     getLaneForSideSign,
-    getPitchLaneKey,
     getPossessionRhythmContext,
     getWideSideSign,
     isTransitionAttackStyle,

@@ -7,7 +7,6 @@ export function createGameSimulatorAutopilotRecoveryFirstActionDecisions(deps = 
     distance,
     getActionSpaceValue,
     getAttackDirectionSign,
-    getAttackingDepth,
     getCarryLaneOpenSpaceScore,
     getNearestOpponentGapInCarryLane,
     getOffensiveRoleKey,

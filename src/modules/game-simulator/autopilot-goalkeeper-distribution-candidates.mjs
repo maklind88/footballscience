@@ -4,7 +4,6 @@ export function createGameSimulatorAutopilotGoalkeeperDistributionCandidates(dep
     computePassLaneClarity,
     computeTimeToCoverDistance,
     distance,
-    getAttackDirectionSign,
     getAutoPilotRoleStrength,
     getDepthPoint,
     getOffensiveRoleKey,
@@ -39,7 +38,6 @@ clamp(closePressers / 2, 0, 1) * 0.24,
 }
 
 function getGoalkeeperDirectReleaseTarget(teamId, runner, startPoint, profile) {
-const state = getState();
 const sideSign = getWideSideSign(runner) || getWideSideSign(startPoint) || 1;
 const roleKey = getOffensiveRoleKey(runner, teams[teamId]?.formation);
 const targetDepth =

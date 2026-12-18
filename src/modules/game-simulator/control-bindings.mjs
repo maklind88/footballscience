@@ -71,8 +71,6 @@ export function createSimulatorControlBindings(options = {}) {
     typeof options.executePlannedAction === "function" ? options.executePlannedAction : noop;
   const setKeyboardActionMode =
     typeof options.setKeyboardActionMode === "function" ? options.setKeyboardActionMode : noop;
-  const armKeyboardActionGrace =
-    typeof options.armKeyboardActionGrace === "function" ? options.armKeyboardActionGrace : noop;
   const clearKeyboardActionGrace =
     typeof options.clearKeyboardActionGrace === "function" ? options.clearKeyboardActionGrace : noop;
 
@@ -143,12 +141,6 @@ export function createSimulatorControlBindings(options = {}) {
     }
   }
 
-  function handleKeyUp(event) {
-    if (!isActiveWorkspace()) {
-      return;
-    }
-  }
-
   function handleBlur() {
     clearKeyboardActionGrace();
     if (getKeyboardActionMode() !== null) {
@@ -162,7 +154,6 @@ export function createSimulatorControlBindings(options = {}) {
     addListener(documentRef, "fullscreenchange", syncFullscreenSurfaces);
     addListener(windowRef, "resize", handleResize);
     addListener(windowRef, "keydown", handleKeyDown);
-    addListener(windowRef, "keyup", handleKeyUp);
     addListener(windowRef, "blur", handleBlur);
   }
 
@@ -177,7 +168,6 @@ export function createSimulatorControlBindings(options = {}) {
     destroy,
     handleBlur,
     handleKeyDown,
-    handleKeyUp,
     handleResize,
     syncFullscreenSurfaces,
   });

@@ -58,7 +58,6 @@ export function createSimulatorControllers(options = {}) {
     shouldIgnoreHotkey,
     executePlannedAction: options.executePlannedAction,
     setKeyboardActionMode: options.setKeyboardActionMode,
-    armKeyboardActionGrace: options.armKeyboardActionGrace,
     clearKeyboardActionGrace: options.clearKeyboardActionGrace,
   });
 

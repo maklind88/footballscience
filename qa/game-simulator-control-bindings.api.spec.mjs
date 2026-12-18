@@ -66,6 +66,7 @@ test("game simulator control bindings route simulator hotkeys only while active"
   const calls = [];
   let active = false;
   let keyboardMode = null;
+  const windowRef = createEventTarget();
   const bindings = createSimulatorControlBindings({
     isActiveWorkspace: () => active,
     getKeyboardActionMode: () => keyboardMode,
@@ -75,35 +76,37 @@ test("game simulator control bindings route simulator hotkeys only while active"
       keyboardMode = mode;
       calls.push(`mode:${mode || "none"}`);
     },
-    armKeyboardActionGrace: (mode) => calls.push(`grace:${mode}`),
+    windowRef,
   });
+  bindings.bind();
 
   const inactiveEnter = createKeyboardEvent("Enter");
-  bindings.handleKeyDown(inactiveEnter);
+  windowRef.dispatch("keydown", inactiveEnter);
   expect(inactiveEnter.defaultPrevented).toBe(false);
   expect(calls).toEqual([]);
 
   active = true;
   const enter = createKeyboardEvent("Enter");
-  bindings.handleKeyDown(enter);
+  windowRef.dispatch("keydown", enter);
   expect(enter.defaultPrevented).toBe(true);
   expect(calls).toEqual(["enter"]);
 
   const passDown = createKeyboardEvent("p");
-  bindings.handleKeyDown(passDown);
+  windowRef.dispatch("keydown", passDown);
   const passUp = createKeyboardEvent("p");
-  bindings.handleKeyUp(passUp);
+  windowRef.dispatch("keyup", passUp);
 
   expect(passDown.defaultPrevented).toBe(true);
   expect(calls).toEqual(["enter", "mode:pass"]);
 
   const dribbleDown = createKeyboardEvent("d");
-  bindings.handleKeyDown(dribbleDown);
-  bindings.handleKeyUp(createKeyboardEvent("d"));
+  windowRef.dispatch("keydown", dribbleDown);
+  windowRef.dispatch("keyup", createKeyboardEvent("d"));
   const shotDown = createKeyboardEvent("s");
-  bindings.handleKeyDown(shotDown);
-  bindings.handleKeyUp(createKeyboardEvent("s"));
+  windowRef.dispatch("keydown", shotDown);
+  windowRef.dispatch("keyup", createKeyboardEvent("s"));
 
+  bindings.destroy();
   expect(dribbleDown.defaultPrevented).toBe(true);
   expect(shotDown.defaultPrevented).toBe(true);
   expect(calls).toEqual([

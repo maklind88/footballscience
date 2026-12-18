@@ -330,7 +330,6 @@ export function createGameSimulatorCommandSimulationStep(deps = {}) {
       if (!target) {
         return;
       }
-      const fullDistance = distance(target.start, target.end);
       const movementPath = buildMovementPath(player, target.start, target.end);
       if (movementPath.totalDistance <= 0.001) {
         player.position = cloneVector(target.end);

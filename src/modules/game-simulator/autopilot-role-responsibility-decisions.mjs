@@ -2,7 +2,6 @@ export function createGameSimulatorAutopilotRoleResponsibilityDecisions(deps = {
   const {
     clamp,
     computePassLaneClarity,
-    distance,
     getActionSpaceValue,
     getAttackingDepth,
     getAutoPilotCandidatePattern,

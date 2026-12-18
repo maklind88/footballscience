@@ -2,7 +2,6 @@ export function createGameSimulatorAutopilotLiveContextHelpers(deps = {}) {
   const {
     clamp,
     cloneVector,
-    getAttackDirectionSign,
     getAttackingDepth,
     getAttackStyleRhythmProfile,
     getPlayerById,

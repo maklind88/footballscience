@@ -26,7 +26,6 @@ export function createGameSimulatorAutopilotFinalThirdCandidates(deps = {}) {
     isWideChannel,
     isWidePrincipleZone,
     lerp,
-    pitch,
     resolveBallActionProfile,
     teams,
   } = deps;
@@ -92,7 +91,6 @@ export function createGameSimulatorAutopilotFinalThirdCandidates(deps = {}) {
   }
 
   function getFinalThirdCombinationVariants(teamId, carrier, startPoint, profile) {
-  const state = getState();
   const attackingDepth = getAttackingDepth(startPoint, teamId);
   const startsWide = isWideChannel(startPoint);
   const byline = isBylineZone(startPoint, teamId);
@@ -265,7 +263,6 @@ export function createGameSimulatorAutopilotFinalThirdCandidates(deps = {}) {
   }
 
   function buildAutoPilotWideOverlapCandidate(carrier, startPoint, profile) {
-  const state = getState();
   const teamId = carrier.team;
   const carrierRoleKey = getOffensiveRoleKey(carrier, teams[teamId]?.formation);
   const attackingDepth = getAttackingDepth(startPoint, teamId);

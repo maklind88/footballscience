@@ -904,6 +904,7 @@ const defensiveLineBreakAdvantageTargets = createGameSimulatorAutopilotDefensive
   getOpponentPenaltySpot,
   getOpponentPressureAtPoint,
   getOtherTeamId,
+  getOwnGoalCenter,
   getPitchThreatProfile,
   getPlayerById,
   getPlayerPressureLoad,

@@ -14,7 +14,6 @@ export function createGameSimulatorAutopilotOffballPrincipleSupportTargets(deps 
     getPlayerById,
     getWideSideSign,
     isGoalkeeper,
-    isWidePrincipleZone,
     lerp,
     pitch,
     setAutopilotPrincipleTarget,
@@ -22,7 +21,6 @@ export function createGameSimulatorAutopilotOffballPrincipleSupportTargets(deps 
   } = deps;
 
 function getSupportUnderBallTarget(teamId, ballPoint, sideSign, profile) {
-const sign = getAttackDirectionSign(teamId);
 const depth = getAttackingDepth(ballPoint, teamId);
 const supportDepth = clamp(depth - 8.5 - profile.supportCompactness * 8, 18, 78);
 return getDepthPoint(teamId, supportDepth, {

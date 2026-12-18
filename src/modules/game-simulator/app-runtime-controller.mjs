@@ -104,6 +104,7 @@ export function createGameSimulatorAppRuntimeController(deps = {}) {
     lerp = noop,
     normalize = noop,
     pauseAutoPilotPlay = noop,
+    persistCurrentFrameSnapshot = noop,
     pitch = {},
     planAutoPilotNextAction = noop,
     platformModuleLoader,
@@ -228,7 +229,6 @@ await ensureGameSimulatorControllers();
 await gameSimulatorWorkspaceController?.launchFromIntro();
 }
 function pauseSimulatorForWorkspaceSwitch() {
-const shouldResetUnsavedSession = hasUnsavedSimulatorWork();
 cancelAutoPilotContinuation();
 if (state.autoPilotPlay) {
 state.autoPilotPlay.active = false;
@@ -243,9 +243,8 @@ ui.playPauseButton.textContent = "Start";
 if (state.keyboardActionMode !== null) {
 setKeyboardActionMode(null);
 }
-if (shouldResetUnsavedSession) {
-resetUnsavedSimulatorSession();
-}
+state.drag = null;
+clearKeyboardActionGrace();
 if (document.fullscreenElement === ui.pitchStage) {
 document.exitFullscreen?.().catch(() => {});
 }
@@ -549,7 +548,7 @@ gameSimulatorSequenceEngine = createGameSimulatorSequenceEngine({
   getSequenceFrameSnapshot: (...args) => getSequenceFrameSnapshot(...args),
   hasBallAction: (...args) => hasBallAction(...args),
   logEvent,
-  persistCurrentFrameSnapshot: (...args) => persistCurrentFrameSnapshot(...args),
+  persistCurrentFrameSnapshot,
   pitch,
   playerTendencyTemplates,
   resolveRecordedStepProfile: (...args) => resolveRecordedStepProfile(...args),
@@ -671,7 +670,7 @@ getPitchStageElement: () => ui.pitchStage,
 getIsActiveWorkspace: () => isGameSimulatorWorkspaceActive(),
 getOffensiveAutopilotEnabled: () => state.offensiveAutopilot,
 getKeyboardActionMode: () => state.keyboardActionMode,
-hasActiveMetricTooltip: () => Boolean(activeMetricTooltipTarget && !ui.metricTooltip?.hidden),
+hasActiveMetricTooltip,
 log: (message) => logEvent(message),
 onActionModeChanged: () => { updateModeButtons(); render(); },
 render,
@@ -685,7 +684,6 @@ resetIntro: resetGameSimulatorIntro,
 toggleSpaceAutopilotPlayback,
 executePlannedAction,
 setKeyboardActionMode,
-armKeyboardActionGrace,
 clearKeyboardActionGrace,
 requestAnimationFrame: (callback) => win.requestAnimationFrame(callback),
 });
@@ -1015,29 +1013,12 @@ executePlannedAction();
 ui.resetButton.addEventListener("click", () => {
 cancelAutoPilotContinuation();
 cancelSequenceAdvance();
-state = createInitialState();
+setAppState(createInitialState());
 resetSimulatorAnimationClock();
 ui.playPauseButton.textContent = "Start";
 ui.playbackSpeed.value = "1";
 ui.playbackSpeedLabel.textContent = "1.00x";
-ui.ballSpeed.value = "12";
-ui.ballSpeedLabel.textContent = "Auto";
-ui.dribbleSpeed.value = "4.5";
-ui.dribbleSpeedLabel.textContent = "Auto";
-if (ui.firstTouchSelect) {
-ui.firstTouchSelect.value = "auto";
-}
-if (ui.defensiveAggressionSelect) {
-ui.defensiveAggressionSelect.value = "balanced";
-}
-syncSurfaceControls();
-syncWeatherControls();
-syncFirstTouchControls();
-syncDefensiveAggressionControls();
-syncBallSpeedControls();
-syncDribbleSpeedControls();
 updateModeButtons();
-updateSequenceButtons();
 logEvent("Reset complete: new sequence starts with a kick-off.");
 render();
 });
@@ -1637,7 +1618,7 @@ toggleAutoV2DebugOverlay();
 });
 
   return Object.freeze({
-    applyTeamFormation, applyTeamIdentities, applySnapshot, animationFrame, armKeyboardActionGrace,
+    applyTeamFormation, applyTeamIdentities, applySnapshot, applyCommittedSnapshot, animationFrame, armKeyboardActionGrace,
     bindGameSimulatorLateUiEvents, bindGameSimulatorSequenceUiEvents, buildSnapshotFromFormations, canEditScenario, cancelSequenceAdvance, captureSnapshot, clearKeyboardActionGrace,
     clearSelectedPlayers, cloneRestartPhase, cloneScenarioInfo, cloneSequenceStep, cloneSnapshot, cloneTeamIdentities,
     cloneTeamIdentity, consumePointerActionMode, createCommittedSnapshotFromCurrentState, createLowBlockPressExample,
@@ -1650,7 +1631,7 @@ toggleAutoV2DebugOverlay();
     isGameSimulatorWorkspaceActive, isPitchFullscreenActive, isPlayerRenderedSelected, isPlayerSelected, isSelectionModifierActive,
     isSimulatorIntroActive, launchGameSimulatorFromIntro, loadLowBlockPressExample, loadSavedSequenceEntry, loadSequenceData,
     loadSequenceFromLocal, logEvent, markSequenceDirty, markSimulatorDirty, markSimulatorSaved, normalizeSelectedPlayerIds,
-    hideMetricTooltip, hasActiveMetricTooltip, positionMetricTooltip, showMetricTooltip,
+    ensureMetricTooltipLayer, hideMetricTooltip, hasActiveMetricTooltip, positionMetricTooltip, showMetricTooltip,
     pauseLiveSimulation, pauseSimulatorForWorkspaceSwitch, pointerController: gameSimulatorPointerController, queueGameSimulatorControllersLoad,
     queueNextSequenceStep, readSavedSequenceLibrary, removeSavedSequenceEntry, render, resetGameSimulatorIntro,
     resetSimulatorAnimationClock, resetTeamIdentities, resetUnsavedSimulatorSession, resumeLiveSimulation, sanitizeFileName,

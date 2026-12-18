@@ -7,17 +7,14 @@ export function createGameSimulatorActionSpaceGameSpaceAdjustments(deps = {}) {
     getAttackDirectionSign,
     getAttackingGameSpaceProfile,
     getNearestOpponentGap,
-    getOffensiveRoleKey,
     getPitchLaneIndex,
     getPitchLaneKey,
     getPitchSpaceProfile,
-    getPitchThreatProfile,
     getPlayerById,
     getPlayerPressureLoad,
     getTeamDensityAtPoint,
     getTeamSupportCountAroundPoint,
     isPlayerFacingForward,
-    teams,
     uniquePrincipleLabels,
   } = deps;
 

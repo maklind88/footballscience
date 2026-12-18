@@ -67,7 +67,6 @@ return kickoffOpeningProfiles[openingKey] ?? kickoffOpeningProfiles["secure-back
 }
 
 function getKickoffOpeningCandidateFit(openingProfile, candidate, startPoint, teamId, profile) {
-const state = getState();
 if (!openingProfile || !candidate?.receiver) {
 return {
 score: 0,

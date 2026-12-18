@@ -17,7 +17,6 @@ export function createGameSimulatorAutopilotDecisionContextHelpers(deps = {}) {
     getRecordedStepDuration,
     getRecordedStepPossessionTeamId,
     getTeamSupportCountAroundPoint,
-    isWideChannel,
     lerp,
     pitch,
     state,

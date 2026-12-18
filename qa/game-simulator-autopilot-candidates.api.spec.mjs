@@ -126,3 +126,17 @@ test("game simulator goalkeeper distribution candidate reads current state throu
     label: "gk build-out",
   });
 });
+
+test("autopilot counts nearby outfield teammates using the current session", () => {
+  let state = createCandidateDeps().getState();
+  const { getTeamSupportCountAroundPoint: count } = createGameSimulatorAutopilotCandidates(
+    createCandidateDeps({ getState: () => state })
+  );
+  const point = { x: 22, y: 34 };
+  state.players.push({ id: "A2", team: "away", position: point });
+  expect(count("home", point)).toBe(1);
+  expect(count("home", point, new Set(["H2"]))).toBe(0);
+  expect(count("home", point, new Set(), 11)).toBe(0);
+  state = { players: [] };
+  expect(count("home", point)).toBe(0);
+});

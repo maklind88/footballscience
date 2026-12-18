@@ -121,12 +121,12 @@ const {
 });
 
 function getTeamSupportCountAroundPoint(teamId, point, excludedIds = new Set(), radius = 12) {
-return state.players.reduce((count, player) => {
-if (player.team !== teamId || excludedIds.has(player.id) || isGoalkeeper(player)) {
-return count;
-}
-return count + (distance(player.position, point) <= radius ? 1 : 0);
-}, 0);
+  return getState().players.reduce((count, player) => {
+    if (player.team !== teamId || excludedIds.has(player.id) || isGoalkeeper(player)) {
+      return count;
+    }
+    return count + (distance(player.position, point) <= radius ? 1 : 0);
+  }, 0);
 }
 
 const autoPilotGoalkeeperDistributionCandidates = createGameSimulatorAutopilotGoalkeeperDistributionCandidates({

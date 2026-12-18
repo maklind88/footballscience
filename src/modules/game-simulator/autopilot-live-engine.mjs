@@ -126,7 +126,6 @@ export function createGameSimulatorAutopilotLiveEngine(deps = {}) {
     getAttackingThirdKey,
     getLaneCenterY,
     getSideLaneKeys,
-    autoPilotPossessionIntentLabels,
   } = createGameSimulatorAutopilotLiveContextHelpers({
     clamp,
     cloneVector,

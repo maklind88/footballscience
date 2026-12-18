@@ -6,7 +6,6 @@ export function createGameSimulatorCommandActionCompletions(deps = {}) {
     completeLiveActionPlayersBeforeCommit,
     finalizeCurrentActionStep,
     formatTime,
-    getPlayerBallControlPoint,
     logEvent,
     queueNextSequenceStep,
     scheduleAutoPilotContinuation,

@@ -92,12 +92,6 @@ x: point.x - sign * meters,
 y: point.y,
 });
 const presserTarget = context.presserTarget ?? goalSideOf(ball, 1.8);
-const coverDistance =
-context.phaseKey === "highPress"
-? 4.8
-: context.phaseKey === "lowBlock" || context.phaseKey === "boxDefending"
-? 6.8
-: 5.8;
 const supportDepth =
 context.phaseKey === "highPress"
 ? 4.6

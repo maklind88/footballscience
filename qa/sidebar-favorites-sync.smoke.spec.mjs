@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 
 const pinKey = `fs_sidebar_v1_${platformDefaultTeamId}`;
 const pin = '[data-sidebar-pin="scouting"]';
-const rail = '#workspaceList > [data-open-workspace]';
+const rail = '#workspaceList > button[data-open-workspace]';
 const syncStatus = '.sidebar-group-heading [role="status"]';
 
 async function installDevice(page, account, token) {
@@ -56,6 +56,12 @@ async function openSidebar(page) {
   await expect(page.locator(".platform-nav-more-trigger")).toBeVisible();
 }
 
+async function expectPinnedScouting(page) {
+  await expect.poll(() => page.locator(rail).evaluateAll(items =>
+    items.slice(0, 3).map(item => item.dataset.openWorkspace)
+  )).toEqual(["home", "player-profiles", "scouting"]);
+}
+
 test("Sidebar pins follow the same account across devices, including clearing the last favorite", async ({ page, browser, baseURL }) => {
   test.slow(); // Three complete application starts in two isolated storage contexts.
   const user = structuredClone(qaCoach);
@@ -69,7 +75,7 @@ test("Sidebar pins follow the same account across devices, including clearing th
     expect(account.writes).toEqual([]);
     await page.locator(".platform-nav-more-trigger").click();
     await page.locator(pin).click();
-    await expect(page.locator(rail).first()).toHaveAttribute("data-open-workspace", "scouting");
+    await expectPinnedScouting(page);
     await expect.poll(() => account.writes).toEqual([
       { token: "qa-device-one", body: { data: { [pinKey]: ["scouting"] } } },
     ]);
@@ -79,7 +85,7 @@ test("Sidebar pins follow the same account across devices, including clearing th
     const other = await second.newPage();
     const secondServer = await installDevice(other, account, "qa-device-two");
     await openSidebar(other);
-    await expect(other.locator(rail).first()).toHaveAttribute("data-open-workspace", "scouting");
+    await expectPinnedScouting(other);
     expect(account.reads.has("qa-device-two")).toBe(true);
     await other.locator(".platform-nav-more-trigger").click();
     await expect(other.locator(pin)).toHaveAttribute("aria-pressed", "true");

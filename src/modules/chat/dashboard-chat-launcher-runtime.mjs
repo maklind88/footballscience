@@ -66,18 +66,15 @@ export function createDashboardChatLauncherRuntime({
 
   // Move the existing root so the launcher keeps its unread count, focus and
   // event handlers. The open conversation always lives in its original layer.
-  function syncSidebarDock(root, isOpen) {
-    const toggle = documentRef?.getElementById?.("sidebarToggle");
-    const dock = Boolean(!isOpen && !dragState && root.querySelector?.(".dashboard-chat-launcher")
-      && toggle?.closest?.(".platform-sidebar-foot")
-      && toggle.getClientRects().length > 0
-      && windowRef.getComputedStyle(toggle).visibility === "visible");
+  function syncHeaderDock(root, isOpen) {
+    const slot = documentRef?.getElementById?.("platformChatDock");
+    const dock = Boolean(slot && !isOpen && !dragState && root.querySelector?.(".dashboard-chat-launcher"));
     if (dock === Boolean(floatingSlot)) return dock;
     const focused = documentRef.activeElement;
     if (dock) {
       floatingSlot = documentRef.createComment("Chat panel");
       root.before(floatingSlot);
-      toggle.before(root);
+      slot.append(root);
     } else {
       floatingSlot.replaceWith(root);
       floatingSlot = null;
@@ -129,7 +126,7 @@ export function createDashboardChatLauncherRuntime({
       return;
     }
     const isOpen = readState()?.isOpen;
-    if (syncSidebarDock(root, isOpen) || isOpen) {
+    if (syncHeaderDock(root, isOpen) || isOpen) {
       clearInlinePosition(root);
       return;
     }
@@ -288,10 +285,6 @@ export function createDashboardChatLauncherRuntime({
   function start() {
     const root = getRoot();
     root?.addEventListener("pointerdown", startDrag, { passive: true });
-    const toggle = documentRef?.getElementById?.("sidebarToggle");
-    if (toggle && typeof windowRef?.ResizeObserver === "function") {
-      new windowRef.ResizeObserver(requestPositionApply).observe(toggle);
-    }
     windowRef?.addEventListener?.("resize", requestPositionApply, { passive: true });
     windowRef?.addEventListener?.("orientationchange", requestPositionApply, { passive: true });
     documentRef?.addEventListener?.("fullscreenchange", requestAvailabilitySync);

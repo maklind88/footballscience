@@ -83,7 +83,7 @@ export function getCoachResults(api, query = "") {
 
 export function getHomeReminders(api) {
   const user = api.getUser();
-  if (!user?.id || api.getActive() !== "home") return [];
+  if (!user?.id) return [];
   const workspaces = visibleWorkspaces(api);
   if (!workspaces.some(w => w.id === "home")) return [];
   const reminders = [];

@@ -839,6 +839,28 @@ test("Chat typing stays in the active conversation across desktop sessions", asy
   }
 });
 
+async function expectDockedChatLauncher(page) {
+  const launcher = page.locator(".platform-masthead #platformChatDock > #dashboardChatWidgetRoot .dashboard-chat-launcher");
+  await expect(launcher).toBeVisible();
+  await expect(page.locator(".dashboard-chat-launcher")).toHaveCount(1);
+  await expect(launcher).toBeInViewport({ ratio: 1 });
+  await expect(launcher.locator(".dashboard-chat-launcher-icon svg")).toBeVisible();
+  const label = launcher.locator(".dashboard-chat-launcher-label");
+  await expect(label).toHaveCount(1);
+  await expect(label).toBeHidden();
+  await expect(launcher).toHaveAccessibleName(/^Open .*chat/i);
+  await expect(launcher).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(launcher).toHaveAttribute("aria-expanded", "false");
+  expect(await launcher.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const header = el.closest(".platform-masthead").getBoundingClientRect();
+    const bell = document.getElementById("homeNotifications").getBoundingClientRect();
+    return rect.top >= header.top && rect.bottom <= header.bottom && rect.left >= bell.right
+      && header.right - rect.right < rect.width && Math.abs(rect.top + rect.height / 2 - bell.top - bell.height / 2) <= 1;
+  })).toBe(true);
+  return launcher;
+}
+
 test("Chat launcher shows unread chat until the thread is opened", async ({ page }) => {
   await page.setViewportSize({ width: 1165, height: 764 });
   const messageId = `qa-chat-unread-${Date.now()}`;
@@ -901,36 +923,23 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
 
   await expect(page.locator('#workspaceList > .platform-nav-item[data-open-workspace="set-pieces-room"]')).toBeVisible();
   await expect(page.locator('.platform-nav-more-menu [data-open-workspace="set-pieces-room"]')).toHaveCount(0);
-  const launcher = page.locator(".dashboard-chat-launcher");
-  const label = launcher.locator(".dashboard-chat-launcher-label");
+  const launcher = await expectDockedChatLauncher(page);
   const badge = launcher.locator(".dashboard-chat-header-badge");
-  await expect(label).toBeVisible();
-  await expect(label).toHaveText("Chat");
   await expect(badge).toHaveText("1", { timeout: 8_000 });
   await expect(badge).toBeVisible();
-  const launcherLayout = await launcher.evaluate((element) => {
-    const button = element.getBoundingClientRect();
-    const icon = element.querySelector(".dashboard-chat-launcher-icon").getBoundingClientRect();
-    const label = element.querySelector(".dashboard-chat-launcher-label").getBoundingClientRect();
-    const badge = element.querySelector(".dashboard-chat-header-badge").getBoundingClientRect();
-    return {
-      inline: button.left <= icon.left && icon.right < label.left && label.right < badge.left && badge.right <= button.right,
-      badgeContained: button.top <= badge.top && badge.bottom <= button.bottom,
-    };
-  });
-  expect(launcherLayout).toEqual({ inline: true, badgeContained: true });
-  await expect(page.locator("#hubSidebar .dashboard-chat-launcher")).toBeVisible();
+  await expect(badge).toBeInViewport({ ratio: 1 });
+  await expect(launcher).toHaveAccessibleName(/, 1 unread chat message$/);
+  const initialBox = await launcher.boundingBox();
   await page.locator("#sidebarToggle").click();
-  await expect(label).toBeHidden();
+  await expectDockedChatLauncher(page);
   await expect(badge).toBeVisible();
-  await expect(launcher).toHaveCount(1);
-  await expect(launcher).toBeInViewport({ ratio: 1 });
+  expect(await launcher.boundingBox()).toEqual(initialBox);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(false);
 
   await launcher.press("Enter");
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await expect(page.locator("#hubSidebar #dashboardChatWidgetRoot")).toHaveCount(0);
+  await expect(page.locator(".platform-content > #dashboardChatWidgetRoot > .dashboard-chat-widget.is-open")).toBeVisible();
+  await expect(page.locator("#platformChatDock #dashboardChatWidgetRoot")).toHaveCount(0);
   const railToggle = page.locator(".dashboard-chat-rail-toggle");
   await expect(railToggle).toHaveCount(0);
   await expect
@@ -1256,33 +1265,12 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
   });
 
   await bootApp(page);
-  const launcher = page.locator("[data-dashboard-chat-widget-toggle]").first();
-  await expect(launcher).toBeVisible();
-  const label = launcher.locator(".dashboard-chat-launcher-label");
-  await expect(label).toHaveCount(1);
-  await expect(label).toBeHidden();
-  const launcherRect = await launcher.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return {
-      left: rect.left,
-      right: rect.right,
-      top: rect.top,
-      bottom: rect.bottom,
-      width: rect.width,
-      height: rect.height,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-    };
-  });
-  expect(launcherRect.width).toBeGreaterThan(0);
-  expect(launcherRect.height).toBeGreaterThan(0);
-  expect(launcherRect.left).toBeGreaterThanOrEqual(0);
-  expect(launcherRect.top).toBeGreaterThanOrEqual(0);
-  expect(launcherRect.right).toBeLessThanOrEqual(launcherRect.viewportWidth);
-  expect(launcherRect.bottom).toBeLessThanOrEqual(launcherRect.viewportHeight);
+  const launcher = await expectDockedChatLauncher(page);
+  await expect(launcher.locator(".dashboard-chat-header-badge.is-unread")).toHaveText("1");
+  await expect(launcher).toHaveAccessibleName(/, 1 unread chat message$/);
 
   await launcher.click();
-  const panel = page.locator(".dashboard-chat-widget.is-open");
+  const panel = page.locator(".platform-content > #dashboardChatWidgetRoot > .dashboard-chat-widget.is-open");
   const searchToggle = panel.locator("[data-dashboard-chat-search-toggle]");
   await expect(panel).toBeVisible();
   await expect(searchToggle).toBeHidden();
@@ -1293,58 +1281,34 @@ test("Chat launcher mobile stays inside the viewport and opens chat", async ({ p
   await expect(panel.locator("[data-dashboard-chat-list]")).toContainText("QA mobile launcher unread chat");
 });
 
-test("Chat launcher moves without opening and hides during immersive work", async ({ page }) => {
-  // Only the mobile fallback should float or persist a dragged position.
-  await page.setViewportSize({ width: 390, height: 844 });
+test("Chat launcher stays fixed across viewports and hides during immersive work", async ({ page }) => {
+  const key = "football-dashboard-chat-launcher-position-v1";
+  const saved = JSON.stringify({ left: 90, top: 485 });
+  await page.addInitScript(({ key, saved }) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, saved);
+  }, { key, saved });
+  const mobile = { width: 390, height: 844 };
+  await page.setViewportSize(mobile);
   await bootApp(page);
-  const launcher = page.locator(".dashboard-chat-launcher");
-  await expect(launcher).toBeVisible();
-  await expect(page.locator("#hubSidebar #dashboardChatWidgetRoot")).toHaveCount(0);
 
-  const initialBox = await launcher.boundingBox();
-  expect(initialBox).not.toBeNull();
-  const targetX = Math.max(90, initialBox.x - 180);
-  const targetY = Math.max(90, initialBox.y - 120);
-  await page.mouse.move(initialBox.x + initialBox.width / 2, initialBox.y + initialBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(targetX, targetY, { steps: 8 });
-  await page.mouse.up();
+  // Legacy floating coordinates must neither reposition the icon nor be overwritten by dragging.
+  for (const viewport of [mobile, { width: 1165, height: 764 }]) {
+    await page.setViewportSize(viewport);
+    const launcher = await expectDockedChatLauncher(page);
+    const box = await launcher.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 160, box.y + 140, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator(".dashboard-chat-widget.is-open")).toHaveCount(0);
+    expect(await launcher.boundingBox()).toEqual(box);
+    expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved);
 
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toHaveCount(0);
-  await expect
-    .poll(async () => {
-      const movedBox = await launcher.boundingBox();
-      return movedBox ? Math.abs(movedBox.x - (targetX - initialBox.width / 2)) <= 2 : false;
-    })
-    .toBe(true);
-  const storedPosition = await page.evaluate(() => JSON.parse(window.localStorage.getItem("football-dashboard-chat-launcher-position-v1") || "null"));
-  expect(Number.isFinite(storedPosition?.left)).toBe(true);
-  expect(Number.isFinite(storedPosition?.top)).toBe(true);
-
-  await launcher.click();
-  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
-  await page.locator(".dashboard-chat-widget-close").click();
-  await expect(launcher).toBeVisible();
-
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await waitForPlatformShell(page);
-  await dismissDashboardModal(page);
-  const restoredBox = await page.locator(".dashboard-chat-launcher").boundingBox();
-  expect(restoredBox).not.toBeNull();
-  expect(Math.abs(restoredBox.x - storedPosition.left)).toBeLessThanOrEqual(2);
-  expect(Math.abs(restoredBox.y - storedPosition.top)).toBeLessThanOrEqual(2);
-
-  await page.setViewportSize({ width: 1165, height: 764 });
-  const dock = page.locator("#hubSidebar .platform-sidebar-foot > #dashboardChatWidgetRoot");
-  await expect(dock.locator(".dashboard-chat-launcher")).toBeVisible();
-  await expect(launcher).toHaveCount(1);
-  expect(await dock.evaluate((root) => {
-    const toggle = document.getElementById("sidebarToggle");
-    const sidebar = document.getElementById("hubSidebar").getBoundingClientRect();
-    const rect = root.getBoundingClientRect();
-    return root.nextElementSibling === toggle && rect.bottom <= toggle.getBoundingClientRect().top
-      && rect.left >= sidebar.left && rect.right <= sidebar.right;
-  })).toBe(true);
+    await launcher.click();
+    await expect(page.locator(".platform-content > #dashboardChatWidgetRoot > .dashboard-chat-widget.is-open")).toBeVisible();
+    await page.locator(".dashboard-chat-widget-close").click();
+    await expect(launcher).toBeFocused();
+  }
 
   await page.evaluate(() => document.body.classList.add("is-video-analysis-fs-player-code-mode"));
   await expect(page.locator(".dashboard-chat-launcher")).toBeHidden();
@@ -1363,21 +1327,13 @@ test("Chat launcher moves without opening and hides during immersive work", asyn
   await page.evaluate(() => document.querySelector("[data-qa-external-dialog]")?.remove());
   await expect(page.locator(".dashboard-chat-launcher")).toBeVisible();
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(dock).toHaveCount(0);
-  await expect.poll(async () => (await launcher.boundingBox())?.x).toBeCloseTo(storedPosition.left, 0);
-  await expect
-    .poll(async () => {
-      const mobileBox = await page.locator(".dashboard-chat-launcher").boundingBox();
-      return Boolean(
-        mobileBox
-        && mobileBox.x >= 12
-        && mobileBox.y >= 12
-        && mobileBox.x + mobileBox.width <= 378
-        && mobileBox.y + mobileBox.height <= 832
-      );
-    })
-    .toBe(true);
+  await page.setViewportSize(mobile);
+  await expectDockedChatLauncher(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForPlatformShell(page);
+  await dismissDashboardModal(page);
+  await expectDockedChatLauncher(page);
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved);
 });
 
 test("Chat launcher sync overlay does not shift the open message list", async ({ page }) => {

@@ -278,6 +278,15 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
     }
     state.pendingWorkspaceRestoreId = workspaceKey;
     state.suppressWorkspaceCapture = true;
+    // New destinations share the shell scroller. Clear the prior offset before
+    // the destination renders so it can still focus a specific item or date.
+    if (workspaceKey !== getActiveWorkspaceId() && !state.workspaceScrollPositions.has(workspaceKey)) {
+      const content = doc?.querySelector?.(".platform-content");
+      if (content) {
+        content.scrollTop = 0;
+        content.scrollLeft = 0;
+      }
+    }
     return true;
   }
 

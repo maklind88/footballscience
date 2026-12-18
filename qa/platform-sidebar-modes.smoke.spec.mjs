@@ -5,8 +5,10 @@ async function railMetrics(sidebar) {
   return sidebar.evaluate((rail) => {
     const width = (element) => element.getBoundingClientRect().width;
     const items = Array.from(rail.querySelectorAll("#workspaceList > button, .platform-nav-more-trigger"));
-    const labelSelector = ".platform-nav-text, .platform-brand-home > div, .platform-sidebar-profile-label";
+    const labelSelector = ".platform-nav-text, .platform-sidebar-profile-label";
     const labels = Array.from(rail.querySelectorAll(labelSelector)).filter((label) => !label.closest(".platform-nav-more-menu"));
+    const bounds = rail.getBoundingClientRect();
+    const more = rail.querySelector(".platform-nav-more-trigger").getBoundingClientRect();
     const toggle = rail.querySelector("#sidebarToggle").getBoundingClientRect();
     const divider = rail.querySelector(".platform-sidebar-divider").getBoundingClientRect();
     const avatar = rail.querySelector("#coachAvatar").getBoundingClientRect();
@@ -15,8 +17,9 @@ async function railMetrics(sidebar) {
       iconWidth: Math.min(...items.map((item) => width(item.querySelector(".platform-nav-icon")))),
       labelsVisible: labels.every((label) => width(label) > 1),
       labelsClipped: labels.every((label) => width(label) <= 1),
-      headerFits: Array.from(rail.querySelectorAll(".platform-sidebar-head > button"), (button) => button.getBoundingClientRect())
-        .every((rect) => rect.left >= rail.getBoundingClientRect().left && rect.right <= rail.getBoundingClientRect().right),
+      itemsFit: items.map((item) => item.getBoundingClientRect())
+        .every((rect) => rect.left >= bounds.left && rect.right <= bounds.right),
+      moreAboveToggle: more.bottom <= toggle.top && toggle.top - more.bottom < more.height,
       toggleAtDividerEnd: divider.height > 0 && toggle.bottom <= divider.top
         && divider.top - toggle.bottom < 8 && divider.bottom <= avatar.top
         && Math.abs(toggle.right - divider.right) <= 1,
@@ -33,7 +36,11 @@ test("More pins a favorite without losing the displaced destination", async ({ p
   await expect(pin).toBeVisible();
   await pin.click();
   await expect(pin).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#workspaceList > [data-open-workspace]").first()).toHaveAttribute("data-open-workspace", "scouting");
+  const primary = page.locator("#workspaceList > button[data-open-workspace]");
+  await expect(primary.nth(0)).toHaveAttribute("data-open-workspace", "home");
+  await expect(primary.nth(1)).toHaveAttribute("data-open-workspace", "player-profiles");
+  await expect(primary.nth(2)).toHaveAttribute("data-open-workspace", "scouting");
+  await expect(page.locator('#workspaceList [data-open-workspace="home"]')).toHaveCount(1);
   await expect(page.locator('.platform-nav-more [data-open-workspace="analysis-room"]')).toBeVisible();
   await page.screenshot({ path: info.outputPath("sidebar-menu.png") });
   await page.keyboard.press("Escape");
@@ -55,11 +62,15 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   const schedule = sidebar.getByRole("button", { name: "Schedule", exact: true });
   const account = sidebar.getByRole("button", { name: "Open profile menu" });
   const more = sidebar.getByLabel("More sections", { exact: true });
+  const wordmark = page.locator(".platform-masthead .platform-wordmark");
+  await expect(wordmark).toBeVisible();
+  await expect(wordmark).toContainText("Football Science");
   await expect(toggle).toHaveAccessibleName("Collapse sidebar");
   await expect(toggle).toHaveAttribute("aria-controls", "hubSidebar");
   await expect(schedule).toHaveAttribute("aria-current", "page");
   const expanded = await railMetrics(sidebar);
-  expect(expanded.labelsVisible && expanded.headerFits).toBe(true);
+  expect(expanded.labelsVisible && expanded.itemsFit).toBe(true);
+  expect(expanded.moreAboveToggle).toBe(true);
   expect(expanded.toggleAtDividerEnd).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("sidebar-expanded.png") });
 
@@ -68,7 +79,9 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   await expect(toggle).toHaveAccessibleName("Expand sidebar");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   const collapsed = await railMetrics(sidebar);
-  expect(collapsed.labelsClipped && collapsed.headerFits).toBe(true);
+  expect(collapsed.labelsClipped && collapsed.itemsFit).toBe(true);
+  expect(collapsed.moreAboveToggle).toBe(true);
+  await expect(wordmark).toBeVisible();
   expect(collapsed.toggleAtDividerEnd).toBe(true);
   expect(collapsed.railWidth).toBeLessThan(expanded.railWidth - 60);
   expect(collapsed.iconWidth).toBeGreaterThan(expanded.iconWidth + 3);

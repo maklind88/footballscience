@@ -138,10 +138,13 @@ export function createSidebarFavorites({ win, getCurrentUser, getActiveTeam, rea
     pins = visible(pins);
     if (first) void refresh();
     recent = [...new Set([activeId, ...recent])].filter(available).slice(0, 3);
-    const primaryWorkspaces = [
+    // Keep Squad Room ahead of pins, even on accounts that already pinned it.
+    const priority = new Set([
+      ...primary.filter(item => item.id === "player-profiles"),
       ...pins.map(id => byId.get(id)),
-      ...primary.filter(item => !pins.includes(item.id)),
-    ].slice(0, Math.max(primary.length, pins.length));
+    ]);
+    const primaryWorkspaces = [...priority, ...primary.filter(item => !priority.has(item))]
+      .slice(0, Math.max(primary.length, priority.size));
     return {
       primaryWorkspaces,
       overflowWorkspaces: all.filter(item => !primaryWorkspaces.includes(item)),

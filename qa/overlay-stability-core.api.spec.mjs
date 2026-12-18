@@ -123,4 +123,10 @@ test("Overlay stability preserves platform workspace scroll positions", () => {
 
   expect(win.footballScienceOverlayStability.restoreWorkspace("schedule")).toBe(true);
   expect(contentScroller.scrollTop).toBe(720);
+  win.footballScienceOverlayStability.prepareWorkspaceRestore("home");
+  expect(contentScroller.scrollTop).toBe(0);
+  body.dataset.activeWorkspace = "home";
+  win.footballScienceOverlayStability.prepareWorkspaceRestore("schedule");
+  expect(win.footballScienceOverlayStability.restoreWorkspace("schedule")).toBe(true);
+  expect(contentScroller.scrollTop).toBe(720);
 });

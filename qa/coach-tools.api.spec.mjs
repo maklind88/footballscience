@@ -57,9 +57,13 @@ test("Search and notifications recheck permissions before accessing source data"
 });
 
 test("The bell reads only assigned open staff tasks, unread chat and upcoming visible events", () => {
-  const { api } = setup(["home", "schedule"]);
+  const { api, active } = setup(["home", "schedule"]);
   const task = { id: "a", title: "Review clips", status: "open", assignedTo: "coach", createdBy: "staff", scope: "team" };
   api.getTasks = () => [task, { ...task, assignedTo: "other" }, { ...task, status: "done" }, { ...task, scope: "personal" }];
   api.chatBadge = () => "3";
   expect(getHomeReminders(api).map(r => r.title)).toEqual(["Team chat", "Review clips", "Summer Cup", "Team training", "Final Cup"]);
+  api.getActive = () => "schedule";
+  expect(getHomeReminders(api).map(r => r.title)).toEqual(["Team chat", "Review clips", "Summer Cup", "Team training", "Final Cup"]);
+  active.workspaces = [{ id: "schedule" }];
+  expect(getHomeReminders(api)).toEqual([]);
 });

@@ -221,9 +221,16 @@ export function createPlatformNavigationController(options = {}) {
     let visibleWorkspaces = getVisibleWorkspaces();
     const isPlatformNav = ui.workspaceList.classList.contains("platform-nav");
     if (isPlatformNav) {
+      const arranged = favorites.arrange(
+        visibleSidebarItems(sidebarPrimaryOrder),
+        visibleSidebarItems(sidebarMoreOrder),
+        repairedState?.activeWorkspaceId,
+      );
       const markup = renderer.renderWorkspaceList({
         isPlatformNav,
-        ...favorites.arrange(visibleSidebarItems(sidebarPrimaryOrder), visibleSidebarItems(sidebarMoreOrder), repairedState?.activeWorkspaceId),
+        ...arranged,
+        // Home has a dedicated slot outside the customizable list and More.
+        primaryWorkspaces: [...visibleSidebarItems(["home"]), ...arranged.primaryWorkspaces],
         activeWorkspaceId: repairedState?.activeWorkspaceId,
       });
       // On window focus the shared state can refresh just before or after our

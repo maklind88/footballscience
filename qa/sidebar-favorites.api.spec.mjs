@@ -38,6 +38,17 @@ test("Sidebar pins keep one canonical trigger, promote up to three items and pre
   expect(model.arrange(primary, more).primaryWorkspaces).toEqual(primary);
 });
 
+test("A saved Squad Room pin stays above newer favorites without duplicating the destination", () => {
+  const { model, create } = fixture();
+  const squad = { id: "player-profiles", title: "Squad Room" };
+  const ordered = [squad, ...primary];
+  model.arrange(ordered, more, "schedule");
+  for (const id of [squad.id, "scouting", "staff"]) expect(model.toggle(id, [squad, ...items])).toBe(true);
+  const layout = create().arrange(ordered, more, "scouting");
+  expect(ids(layout.primaryWorkspaces)).toEqual([squad.id, "staff", "scouting", "schedule", "idp"]);
+  expect(ids(layout.overflowWorkspaces)).not.toContain(squad.id);
+});
+
 test("Sidebar defaults survive malformed storage and account, team or access changes", () => {
   const { model, actor, team, create, keys } = fixture();
   model.arrange(primary, more, "scouting");

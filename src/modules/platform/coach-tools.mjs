@@ -61,7 +61,7 @@ export function bindCoachTools(options) {
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
   }
   function updateBell() {
-    if (hub.hidden || api.getActive() !== "home" || !scope()) {
+    if (!scope()) {
       pendingReminders = false;
       bell.removeAttribute("data-unread");
       return;
@@ -194,7 +194,7 @@ export function bindCoachTools(options) {
     open(false);
   });
   const observer = new MutationObserver(() => {
-    if (dialog.open && (scope() !== openedFor || (notifications && api.getActive() !== "home"))) dialog.close();
+    if (dialog.open && scope() !== openedFor) dialog.close();
     updateBell();
   });
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });

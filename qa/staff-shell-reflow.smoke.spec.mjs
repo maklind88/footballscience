@@ -52,10 +52,11 @@ test("staff navigation stays reachable in narrow and short windows", async ({ pa
   await page.keyboard.press("Escape");
   await expect(profile).toBeFocused();
 
-  const home = page.getByRole("button", { name: "Open Home" });
+  const home = navigation.getByRole("button", { name: "Home", exact: true });
   await expect(home).toBeInViewport({ ratio: 0.99 });
   await home.press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await expect(home).toHaveAttribute("aria-current", "page");
 });
 
 test("IDP focus stays editable and saves explicitly through a narrow resize", async ({ page, baseURL }) => {

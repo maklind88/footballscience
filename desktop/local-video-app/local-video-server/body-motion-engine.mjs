@@ -19,6 +19,19 @@ export function createBodyMotionEngine(env = process.env) {
       run(ffmpeg, ["-version"], { env: childEnv, timeout: 5_000 })]).then(() => true, () => false)
     : Promise.resolve(false));
 
+  // Seek once before decoding. Both engines must sample the same pixels and
+  // frame origin, even on a variable-frame-rate source late in the match.
+  async function prepareWindow(input, output, prompt, signal) {
+    const duration = prompt.sourceEndMs - prompt.sourceStartMs;
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 30000) throw new Error("Invalid Body Motion range.");
+    await run(ffmpeg, ["-nostdin", "-v", "error", "-ss", String(prompt.sourceStartMs / 1000),
+      "-i", input, "-t", String(duration / 1000), "-map", "0:v:0", "-an", "-sn", "-dn",
+      "-vf", "scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos",
+      "-fps_mode", "passthrough", "-c:v", "ffv1", "-threads", "2", "-map_metadata", "-1", output],
+    { env:childEnv, signal, timeout:90000 });
+    return { ...prompt, sourceStartMs:0, sourceEndMs:duration, sourcePromptAtMs:prompt.sourcePromptAtMs - prompt.sourceStartMs };
+  }
+
   async function analyze(input, trackPath, prompt, sampleFps, signal) {
     if (!Number.isFinite(sampleFps) || sampleFps < 1 || sampleFps > 25) throw new Error("Body Motion requires a timed player track.");
     const frames = await fs.mkdtemp(path.join(path.dirname(trackPath), "body-frames-"));
@@ -38,5 +51,5 @@ export function createBodyMotionEngine(env = process.env) {
       await fs.rm(frames, { recursive: true, force: true });
     }
   }
-  return { available, analyze };
+  return { available, prepareWindow, analyze };
 }

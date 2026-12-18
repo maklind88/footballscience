@@ -209,6 +209,8 @@ export function createTrackingJobHandler(options = {}) {
         try {
           reportProgress({ stage: "tracking", ratio: 0.22 });
           await verifyTrackingFileSeal(inputPath, sourceSeal);
+          const windowPath = bodyMotion && options.bodyMotion.prepareWindow ? path.join(workDir, "body-window.mkv") : null;
+          const trackingPrompt = windowPath ? await options.bodyMotion.prepareWindow(inputPath, windowPath, prompt, signal) : prompt;
           const result = await (batch ? options.trackingEngine.trackObjects(
             inputPath,
             outputPath,
@@ -217,7 +219,7 @@ export function createTrackingJobHandler(options = {}) {
               signal,
               onProgress: (progress) => reportProgress({ ...progress, ratio: Math.max(0.22, Number(progress.ratio) || 0.22) }),
             },
-          ) : options.trackingEngine.trackObject(inputPath, outputPath, prompt, {
+          ) : options.trackingEngine.trackObject(windowPath || inputPath, outputPath, trackingPrompt, {
             signal,
             onProgress: (progress) => reportProgress({ ...progress, ratio: Math.max(0.22, Number(progress.ratio) || 0.22) }),
           }));
@@ -225,7 +227,14 @@ export function createTrackingJobHandler(options = {}) {
           if (bodyMotion) {
             reportProgress({ stage: "body motion", ratio: 0.96 });
             const artifact = JSON.parse(await fs.readFile(outputPath, "utf8"));
-            const frames = await options.bodyMotion.analyze(inputPath, outputPath, prompt, artifact.metadata?.sampleFps, signal);
+            const frames = await options.bodyMotion.analyze(windowPath || inputPath, outputPath, trackingPrompt, artifact.metadata?.sampleFps, signal);
+            if (windowPath) {
+              await fs.rm(windowPath);
+              // The match clock never changed. Restore the original camera clock
+              // before exposing the artifact bound to the original file hash.
+              const { sourceStartMs, sourceEndMs, sourcePromptAtMs } = prompt;
+              Object.assign(artifact.metadata, { sourceStartMs, sourceEndMs, sourcePromptAtMs });
+            }
             if (!validBodyMotionFrames(frames, prompt.startMs, prompt.endMs)) throw new Error("Invalid Body Motion output.");
             await verifyTrackingFileSeal(inputPath, sourceSeal);
             artifact.bodyMotion = { frames, promptId: prompt.id, angleId: prompt.angleId, sourceSha256 };
